@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BLOOD_VERSION: "0.0.23"
+
+jobs:
+  blood:
+    name: Blood (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood-ci
+          key: blood-archive-${{ runner.os }}-${{ runner.arch }}-v${{ env.BLOOD_VERSION }}
+      - run: clang --version
+      - name: Install Blood (SHA-256 verified)
+        run: bash scripts/install-blood-ci.sh
+      - run: blood check
+      - run: blood lint
+      - run: blood test

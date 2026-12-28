@@ -1,0 +1,50 @@
+# Blood build artifacts and stores
+.blood/
+target/
+*.profdata
+*.profraw
+
+# Node / JS / TypeScript / Wasm build outputs
+node_modules/
+dist/
+build/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Native build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.wasm.map
+*.dSYM/
+
+# Packaging and temporary outputs
+out/
+release/
+coverage/
+scratch/
+tmp/
+*.tmp
+*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Rendered media (committed test media goes under fixtures/ with -f and a licence note)
+*.mp4
+*.mov
+*.webm
+*.y4m
+*.pcm
