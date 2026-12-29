@@ -204,7 +204,7 @@ V8 hides costs that a plain interpreter has. `node packages/api/test/measure-qui
 
 | | Title card | 500 moving elements |
 | --- | --- | --- |
-| First frame | 6.3 ms | 64 ms |
+| First frame | 6.3 ms | 67 ms |
 | Later frames in order, median and 95th percentile | 2.7 and 3.5 ms | 36 and 39 ms |
 | Later frames shuffled, median and 95th percentile | 2.4 and 3.2 ms | 36 and 38 ms |
 
