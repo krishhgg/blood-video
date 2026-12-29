@@ -347,6 +347,8 @@ The same script records 1,182 fonts with other whole tables. These are maps of c
 
 If a font has several maps, Chromium takes the first of these: symbols (3, 0), Windows with all characters (3, 10), Unicode (0, 4), Unicode (0, 3) in format 12, Windows (3, 1), Unicode (0, 1), (0, 0), and (0, 3) in format 4. `parse` takes the same one. A map can point to a glyph that the font does not have. Chromium then draws nothing, and `glyph_id` fails with `Malformed`.
 
+This covers the damage that these recordings contain. `parse` may still load a font with other damage that Chromium refuses.
+
 Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
 
 - a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.
