@@ -1,10 +1,10 @@
-// Sequence, AbsoluteFill and Img against what the installed Remotion put into its page, for 60 frames of each tree.
+// Sequence, AbsoluteFill, Img and the components that place others in time, against what the installed Remotion put into its page, for 60 frames of each tree.
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createContext, createElement as h, type ReactNode, useContext } from "react";
+import { createContext, createElement as h, Fragment, type ReactNode, useContext } from "react";
 import type { ReplayedNode } from "./engine-host.ts";
 import { build, plain, type Tree } from "./fixtures/observe/src/evaluate.ts";
 
@@ -16,10 +16,11 @@ const { confirm, confirm2, confirm3 } = await import("./fixtures/observe/src/con
 const { edges, edges2 } = await import("./fixtures/observe/src/edges.ts");
 const { far } = await import("./fixtures/observe/src/far.ts");
 const { margin } = await import("./fixtures/observe/src/margin.ts");
+const { small } = await import("./fixtures/observe/src/small.ts");
 const { trees: heldoutTrees } = await import("./fixtures/observe/src/heldout.ts");
 
-const { AbsoluteFill, Composition, Img, registerRoot, Sequence, useCurrentFrame, useVideoConfig } = api;
-const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin }).map(([set, { trees }]) => [set, trees])) };
+const { AbsoluteFill, Composition, Folder, Img, registerRoot, Sequence, useCurrentFrame, useVideoConfig } = api;
+const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small }).map(([set, { trees }]) => [set, trees])) };
 
 const Probe = ({ id }: { id: string }) => {
   const { durationInFrames, width, height } = useVideoConfig();
@@ -28,7 +29,7 @@ const Probe = ({ id }: { id: string }) => {
 const AroundRoot = createContext("no value");
 const Context = () => h("i", null, useContext(AroundRoot));
 const Config = () => h("i", null, Object.keys(useVideoConfig()).join());
-const parts = { AbsoluteFill, Config, Context, Img, Probe, Sequence };
+const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Img, Probe, Sequence };
 
 const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
 const Classes = () => classNames.map((name) => h(AbsoluteFill, { key: name, className: name }));

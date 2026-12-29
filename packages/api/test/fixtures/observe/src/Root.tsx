@@ -1,4 +1,4 @@
-import { Component, createContext, createElement, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { Component, createContext, createElement, Fragment, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import * as api from "remotion";
 import { confirm, confirm2, confirm3 } from "./confirm";
 import * as development from "./development";
@@ -7,9 +7,10 @@ import { type Api, build, observe, plain, type Tree } from "./evaluate";
 import { far } from "./far";
 import { margin } from "./margin";
 import * as heldout from "./heldout";
+import { colors2, mixed, mixed2, small } from "./small";
 import * as springs from "./springs";
 
-const { AbsoluteFill, cancelRender, Composition, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } = api;
+const { AbsoluteFill, cancelRender, Composition, continueRender, delayRender, Folder, Freeze, Img, Loop, Sequence, Series, Still, Track, useCurrentFrame, useVideoConfig } = api;
 const emit = (value: unknown) => console.log(`OBSERVED ${JSON.stringify(value)}`);
 
 /** Runs `report` as soon as the page has been built, before the frame can be taken. */
@@ -23,7 +24,7 @@ const useReport = (report: () => void) =>
   });
 
 const { springs60, springs50, limits, steady } = springs;
-const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60, springs50, limits, steady, edges, edges2, ...far, ...margin };
+const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60, springs50, limits, steady, edges, edges2, ...small, mixed, mixed2, colors2, ...far, ...margin };
 type SetProps = { set: keyof typeof sets };
 
 /** One case per frame. */
@@ -64,7 +65,12 @@ const Handles = () => {
   });
   return <i>{text}</i>;
 };
-const parts = { AbsoluteFill, Config, Context, Handles, Img, Probe, Sequence };
+const LoopProbe = ({ id }: { id: string }) => <i id={id}>{JSON.stringify(plain([useCurrentFrame(), useVideoConfig().durationInFrames, Loop.useLoop()]))}</i>;
+/** `active` as a function, which data cannot hold. */
+const FreezeBelow = ({ below, ...props }: { below: number; frame: number; children: ReactNode }) => <Freeze {...props} active={(frame) => frame < below} />;
+const FreezeWhen = ({ value, ...props }: { value: unknown; frame: number; children: ReactNode }) => <Freeze {...props} active={() => value as boolean} />;
+const Wrapped = (props: { durationInFrames: number; children: ReactNode }) => <Series.Sequence {...props} />;
+const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Handles, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
 class Catch extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -89,7 +95,7 @@ const Trees = ({ set }: SetProps) => {
       trees: [...root.current!.children].map((holder) => {
         if (holder.querySelector("[data-error]")) return { error: true };
         const elements = [...holder.querySelectorAll("*")];
-        return set !== "development" ? { text: elements.flatMap((e) => (e.tagName === "I" ? [[e.id, e.textContent]] : [])) } : { text: holder.textContent, elements: elements.map(describe) };
+        return set !== "development" && !(set in small) ? { text: elements.flatMap((e) => (e.tagName === "I" ? [[e.id, e.textContent]] : [])) } : { text: holder.textContent, elements: elements.map(describe) };
       }),
     });
   });
@@ -118,12 +124,25 @@ const OddProps = (props: Record<string, unknown>) => {
   return null;
 };
 
+const Settings = () => {
+  const { id, width, height, fps, durationInFrames, defaultProps, props } = useVideoConfig();
+  const frame = useCurrentFrame();
+  useReport(() => emit({ still: { frame, id, width, height, fps, durationInFrames, defaultProps, props } }));
+  return null;
+};
+
 const size = { width: 64, height: 48, fps: 30 };
 export const Root = () => (
   <AroundRoot.Provider value="from around the composition">
     <Composition id="Values" component={Values} {...size} durationInFrames={Math.max(...Object.values(sets).map(({ cases }) => cases.length))} defaultProps={{ set: "development" }} />
     <Composition id="Trees" component={Trees} {...size} durationInFrames={60} defaultProps={{ set: "development" }} />
     <Composition id="Far" component={Trees} {...size} durationInFrames={100_060} defaultProps={{ set: "far1000" }} />
+    <Folder name="Outer">
+      <Folder name="Inner-1">
+        <Still id="Still" component={Settings} width={64} height={48} defaultProps={{ a: 1 }} />
+        <Still id="Still-2" component={Settings} width={64} height={48} {...{ fps: 25, durationInFrames: 50 }} />
+      </Folder>
+    </Folder>
     <Composition id="Classes" component={Classes} {...size} durationInFrames={1} />
     <Composition
       id="OddProps"

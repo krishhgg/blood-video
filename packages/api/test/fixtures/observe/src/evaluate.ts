@@ -7,6 +7,7 @@ export type Case =
   | { call: "easing"; curve: Curve; inputs: Value[] }
   | { call: "interpolate"; inputRange: Value[]; outputRange: Value[]; options?: Record<string, unknown>; easing?: Curve | Curve[]; inputs: Value[] }
   | { call: "spring" | "measureSpring"; options: Record<string, unknown>; vary: string; inputs: Value[] }
+  | { call: "interpolateColors"; inputRange: Value[]; outputRange: unknown[]; options?: Record<string, unknown>; easing?: Curve | Curve[]; inputs: Value[] }
   | { call: "staticFile"; inputs: unknown[] };
 /** JSON has no NaN, infinities, negative zero or undefined, so these are written as "#NaN" and so on. */
 export type Value = number | string;
@@ -16,6 +17,7 @@ type Easings = Record<string, (...args: never[]) => unknown>;
 export interface Api {
   Easing: object;
   interpolate: (...args: never[]) => unknown;
+  interpolateColors: (...args: never[]) => unknown;
   spring: (...args: never[]) => unknown;
   measureSpring: (...args: never[]) => unknown;
   staticFile: (...args: never[]) => unknown;
@@ -54,9 +56,10 @@ function run(api: Api, item: Case, input: unknown): unknown {
   switch (item.call) {
     case "easing":
       return curveOf(easing, item.curve)(input as number);
-    case "interpolate": {
+    case "interpolate":
+    case "interpolateColors": {
       const curve = item.easing && (typeof item.easing[0] === "string" ? curveOf(easing, item.easing as Curve) : (item.easing as Curve[]).map((one) => curveOf(easing, one)));
-      return call("interpolate", input, real(item.inputRange), real(item.outputRange), { ...(real(item.options ?? {}) as object), ...(curve ? { easing: curve } : {}) });
+      return call(item.call, input, real(item.inputRange), real(item.outputRange), { ...(real(item.options ?? {}) as object), ...(curve ? { easing: curve } : {}) });
     }
     case "spring":
     case "measureSpring": {
@@ -83,10 +86,14 @@ export const observe = (api: Api, item: Case): unknown[] =>
     }
   });
 
-/** A tree of components as data: [name, props, ...children]. "Probe" shows what the timing hooks return. */
-export type Tree = [name: string, props?: Record<string, unknown> | null, ...children: (Tree | string)[]];
+/** A tree of components as data: [name, props, ...children]. "Probe" shows what the timing hooks return, and "#list" is an array of its children. */
+export type Tree = [name: string, props?: Record<string, unknown> | null, ...children: (Tree | string | null)[]];
 
 export function build(createElement: (...args: never[]) => unknown, parts: Record<string, unknown>, [name, props, ...children]: Tree): unknown {
   const create = createElement as (...args: unknown[]) => unknown;
-  return create(parts[name] ?? name, real(props ?? {}), ...children.map((child) => (typeof child === "string" ? child : build(createElement, parts, child))));
+  return create(parts[name] ?? name, real(props ?? {}), ...children.map((child) => {
+    if (typeof child === "string" || child === null) return child;
+    if (child[0] !== "#list") return build(createElement, parts, child);
+    return (child.slice(2) as Tree[]).map(([name, props, ...inner], key) => build(createElement, parts, [name, { ...props, key }, ...inner]));
+  }));
 }

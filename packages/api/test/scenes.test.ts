@@ -1,0 +1,58 @@
+// Folder and Still: what they report, and what stays the same from frame to frame. Their timing is compared
+// with recorded pages in timing.test.ts.
+import { runJobs } from "./plain-engine.ts";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createElement as h } from "react";
+import type { Diagnostic } from "../src/problem.ts";
+
+const { ask, Replayer } = await import("./engine-host.ts");
+const { Composition, Folder, registerRoot, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
+const { engine } = await import("../src/engine.ts");
+const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
+
+const at = (type: unknown, props: object, line: number) => jsxDEV(type as never, props, undefined, false, { fileName: "src/Root.tsx", lineNumber: line, columnNumber: 5 });
+
+
+const Config = () => JSON.stringify([useCurrentFrame(), useVideoConfig()]);
+
+const size = { width: 64, height: 48 };
+const video = { ...size, fps: 30, durationInFrames: 12 };
+let folder = "Inner-1";
+registerRoot(() => [
+  h(Folder, { key: "outer", name: "Outer" }, h(Folder, { name: folder }, h(Still, { id: "Still", component: Config, ...size, defaultProps: { a: 1 } }), at(Still, { id: "Odd", component: Config, ...size, fps: 25, durationInFrames: 50, lazyComponent: () => {} }, 9))),
+  h(Composition, { key: "Config", id: "Config", component: Config, ...video }),
+]);
+
+const host = { engine, runJobs };
+const replayer = new Replayer();
+const textOf = (nodes: { text?: string; children?: object[] }[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
+const brief = (diagnostics: Diagnostic[]) => diagnostics.map(({ code, feature, source }) => [code, feature, source?.line]);
+async function show(composition: string, frame = 0) {
+  const result = await ask(host, { kind: "frame", composition, props: "{}", frame });
+  return { diagnostics: result.diagnostics, text: result.status === "frame" ? textOf(replayer.apply(result.bytes).tree()) : null };
+}
+
+
+test("a still is a composition of one frame at 1 fps, and a folder changes nothing", async () => {
+  const result = await ask(host, { kind: "list" });
+  assert.ok(result.status === "compositions");
+  const [still, odd] = result.compositions;
+  assert.deepEqual(still, { id: "Still", ...size, fps: 1, durationInFrames: 1, defaultProps: { a: 1 }, diagnostics: [] });
+  assert.deepEqual([odd!.fps, odd!.durationInFrames], [1, 1]);
+  assert.deepEqual(brief(odd!.diagnostics), [["BV3004", "<Still lazyComponent>", 9]]);
+  const { stills } = JSON.parse(readFileSync(join(import.meta.dirname, "observed-still.json"), "utf8")) as { stills: Record<string, unknown>[] };
+  const [frame, config] = JSON.parse((await show("Still")).text!) as [number, Record<string, unknown>];
+  assert.deepEqual(Object.fromEntries(Object.keys(stills[0]!).map((name) => [name, name === "frame" ? frame : config[name]])), stills[0]);
+  assert.deepEqual([stills[1]!["fps"], stills[1]!["durationInFrames"]], [1, 1], "also if the props say something else");
+});
+
+test("the name of a folder", async () => {
+  folder = "a b";
+  // The root is built once for a request, so another composition is needed to build it again.
+  await show("Still", 0);
+  const { diagnostics } = await show("Config", 0);
+  assert.match(diagnostics[0]!.message, /The name of a <Folder> may only have letters, digits, - and Chinese characters, but is "a b"/);
+});
