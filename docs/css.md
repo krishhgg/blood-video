@@ -76,7 +76,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 
 ## What elements start with
 
-Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser.
+Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
 
 ## How it is checked
 
