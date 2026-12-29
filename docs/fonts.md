@@ -110,7 +110,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 `rounding.blood`, before filling, at every size:
 
 1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
-2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The inner ends of the pieces are rounded from the upper end of the part down: how far a point lies below that end is rounded to 1/4 px and added to the rounded height of the end. A point never comes to lie below the lower end, and one at the same height as the point above it is left out.
+2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The inner ends of the pieces are rounded from the upper end of the part down: how far a point lies below that end is rounded to 1/4 px and added to the rounded height of the end. A point that would lie below the rounded lower end moves up to it, and one at the same height as the point above it is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px. For large ones this is probably wrong, see [Single glyphs](#single-glyphs).
 
 ### Step 2: contrast
@@ -160,9 +160,9 @@ How inner points are rounded was checked with curves that were not used to find 
 | 400 at 64 and 37 px, and 100 small ones under 7 transforms | 425,994 | 512,290 | **255,549** |
 | 400 bars with a very flat curve, in 4 setups | 169,894 | not measured | **70,730** |
 
-The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. What Chromium does with a point that comes to lie below the lower end is not certain. To leave it out instead of moving it up gives the same pixels in all captures.
+The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. Two more curves have an inner point that lies above the lower end before rounding, but already slightly below the rounded one. Moving it up to the rounded end, as we do, gives a sum of 28, and leaving it out 310.
 
-`curve_tests.blood` checks 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
+`curve_tests.blood` checks these two and 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 
 ### What a renderer does
 
@@ -200,7 +200,7 @@ Linux x86-64. 7,880 drawings for each colour pair: about 100 characters in Poppi
 
 One glyph still misses with both steps: the em dash of PT Serif Regular at 12 px and an offset of 1/4 px. Its SSIM is 0.942, 0.915, 0.915, 0.929, 0.929, 0.942 and 0.942 in the order above. The cause is one pixel: the dash reaches 1/64 px into its last column. Chromium leaves that pixel empty, and we draw it with 3 of 255 in black on white. The dash is one pixel high, so SSIM sees a wider box. The worst ink of all glyphs is 4.1% off, and was 28.9% off without the steps.
 
-We do not copy this. Chromium leaves an edge pixel of an upright rectangle empty if at most 1/32 of it is covered, but only in rectangles of 3 to 32 columns, and not in all of them. 3,425 new rectangles in 6 setups, recorded on Linux x86-64, contradict the rule for some large and some stretched ones, and it would have added 5 misses there.
+We do not copy this. Chromium leaves an edge pixel of an upright rectangle empty if at most 1/32 of it is covered, but only in rectangles of 3 to 32 columns, and not in all of them. 3,425 new rectangles, recorded on Linux x86-64, contradict the rule for some large and some stretched ones. They were drawn in 6 setups: at 64 px, at 64 px moved by 1/4 px, at 37 px moved by 1/2, at 51 px moved by 3/4, at 64 px mirrored top to bottom, and at 32 px stretched by 1.5 across and 1.25 down. Among these drawings the rule would have added 5 misses.
 
 Rule 3 of step 1 does not hold for large rectangles either. In them Chromium seems to round heights to 1/4 px, as in other glyphs. On the same rectangles, the top and bottom rows differ from ours by at most 8 of 255 up to a size of 1,024, and above it by up to 34, or 38 if stretched. That is about 1/8 px. The size is the number of columns, rounded up to a multiple of 4, times the number of rows. So the "l" of Poppins Bold at 96 px is above the limit with 16 x 72, and that of Poppins Regular is below it with 12 x 72. This limit was found in the captures afterwards and not confirmed with new ones. We do not apply it.
 

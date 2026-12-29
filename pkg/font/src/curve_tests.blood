@@ -51,10 +51,12 @@ test "curves become the pieces that Chromium draws" {
         let turned = Turn { a: 64 * ONE * 4 / 5, b: 64 * ONE * 3 / 5, c: -64 * ONE * 3 / 5, d: 64 * ONE * 4 / 5 }
         // The first glyph, how many, how they are turned, and the sum of all differences. First curves
         // around the limits of 3.75, 15.75 and 63.75 px and one of 63.84 px, then curves of any bend,
-        // bars with a flat curve, and the curves of any bend again.
-        let sets: [(u32, u32, Turn, i64); 7] = [
+        // bars with a flat curve, two with a point that would lie below the rounded lower end, and the
+        // curves of any bend again.
+        let sets: [(u32, u32, Turn, i64); 8] = [
             (0, 60, upright, 2378), (60, 40, upright, 10169), (100, 10, upright, 12105), (110, 1, upright, 715),
-            (111, 40, upright, 13559), (151, 100, upright, 1080), (111, 40, turned, 26950),
+            (111, 40, upright, 13559), (151, 100, upright, 1080), (251, 2, upright, 28),
+            (111, 40, turned, 26950),
         ]
         for (first, count, turn, most) in sets {
             let off = 0i64

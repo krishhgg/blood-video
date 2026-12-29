@@ -71,7 +71,7 @@ priv fn pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     let n = 2i64
     while n < 1024 && bend + ONE / 4 >= ONE * n * n { n *= 2 }
     // Chromium goes down from the upper end. It rounds how far below that end a point is, not where the
-    // point is, and no point comes to lie below the lower end.
+    // point is. A point that would lie below the rounded lower end moves up to it.
     let up = b.y < a.y
     let (top, low) = if up { (b, a) } else { (a, b) }
     let height = to_quarter(top).y
