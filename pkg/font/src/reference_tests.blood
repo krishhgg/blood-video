@@ -168,7 +168,8 @@ test "drawn glyphs match Chromium except for the known misses" {
             let s = score(m, left, top, width, height, d.view_of()[at..at + area])
             at += area
             checked += 1
-            if s.ssim < 0.95 || s.ink < 0.95 || s.ink > 1.05 {
+            // Not a number counts as a miss.
+            if !(s.ssim >= 0.95) || !(s.ink >= 0.95 && s.ink <= 1.05) {
                 misses.push("$font ${size}px U+${hex(code)} +$quarter")
             }
         }

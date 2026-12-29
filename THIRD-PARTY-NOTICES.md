@@ -88,8 +88,8 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 
 ## Reference tools
 
-`tools/reference/` installs these from npm. They are not copied into this repository and are not part of the renderer.
+`tools/reference/` and `pkg/font/testdata/capture.mjs` use these from npm. They are not copied into this repository and are not part of the renderer.
 
 - `playwright` and `playwright-core` 1.66.1, Apache-2.0.
-- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`.
+- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`. It also draws `glyphs.bin` and measures `lines.tsv` in `pkg/font/testdata/`.
 - `pngjs` 7.0.0, MIT.

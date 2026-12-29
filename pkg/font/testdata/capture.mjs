@@ -1,6 +1,6 @@
 // Records how Chromium places and draws text, for reference_tests.blood.
 //
-//   npm install playwright@1.57.0 pngjs@7.0.0 && npx playwright install chromium-headless-shell
+//   npm install playwright@1.66.1 pngjs@7.0.0 && npx playwright install chromium-headless-shell
 //   node pkg/font/testdata/capture.mjs      (from the repository root)
 //
 // Writes lines.tsv (glyph ids, positions and metrics) and glyphs.bin (drawn glyphs).
@@ -18,7 +18,7 @@ const CYRILLIC = ['Привет, Мир! Гдуша ТА', '(Aб) A)Б V. Б. V'
 const SIZES = [12, 16, 48, 160];
 const GLYPHS = [...'AegRS&8.=—'];
 
-const browser = await chromium.launch({ args: ['--font-render-hinting=none', '--force-device-scale-factor=1', '--disable-lcd-text'] });
+const browser = await chromium.launch({ args: ['--font-render-hinting=none', '--force-device-scale-factor=1', '--force-color-profile=srgb', '--disable-lcd-text'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 });
 const faces = FONTS.map((f, i) => `@font-face{font-family:F${i};src:url(data:font/ttf;base64,${readFileSync(`fixtures/fonts/${f}.ttf`, 'base64')})}`);
 const start = async () => {
