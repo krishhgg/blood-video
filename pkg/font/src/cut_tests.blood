@@ -1,0 +1,35 @@
+namespace font
+
+// testdata/cuts_font.py builds fonts with other kerning for each script, and testdata/capture_cuts.mjs records
+// by which of it Chromium sets the parts of a text with `·` or U+202F.
+
+test "a middle dot and a narrow space cut a text as in Chromium" {
+    provide { std.sys.Host } {
+        let names = ["usual", "latin", "mong", "copt"]
+        let off = ""
+        let (same, refused) = ([0u64; 4], [0u64; 4])
+        for k in 0..4 {
+            let f = parse(std.sys.Fs.read("pkg/font/testdata/cuts_${names[k]}.ttf")?)?
+            for row in std.sys.Fs.read_text("pkg/font/testdata/cuts.tsv")?.lines() {
+                let p = row.split("\t")
+                let bytes = std.bytes.Bytes.new()
+                for c in p[0].split(" ") { let _ = bytes.push_scalar(std.num.parse_u64_radix(c, 16)?.to_u32()) }
+                let kerning = p[k + 1].split(",")
+                // The kerning for Mongolian and Coptic, which we cannot set.
+                let is_foreign = kerning.any({ n => n == "160" || n == "320" })
+                let got = try {
+                    let run = f.shape(bytes.to_str() ?? "", px(100.0), ShapeOptions {})?
+                    std.text.join(["${std.f64.round((100.0 - to_px(g.advance)) * 10.0).to_i64()}" for g in run.glyphs], ",")
+                } catch {
+                    Unsupported { feature: .Script, codepoint, .. } => if codepoint == 0xB7 || codepoint == NARROW_SPACE { "refused" } else { "refused by another" },
+                    _ => ?
+                }
+                if got == "refused" { refused[k] += 1 } else { same[k] += 1 }
+                if got != p[k + 1] && !(got == "refused" && k > 1) { off.push("${names[k]} $row: $got\n") }
+                if is_foreign && got != "refused" { off.push("${names[k]} $row: not refused\n") }
+            }
+        }
+        assert off == ""
+        assert (same, refused) == ([760, 760, 604, 640], [0, 0, 156, 120])
+    }
+}

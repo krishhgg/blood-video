@@ -106,41 +106,35 @@ test "text without letters is Latin only if all of it is plain" {
         // Next to a letter it is Latin like the letter.
         assert width_of(two_scripts_with(0x6C61, 0x746E, 0x20AC), "€A", options) == "Feature.Substitution 0 ccmp"
     }
-    let f = parse(latin)?
-    let work = 1_000_000u64
-    let edges: [(u32, u32); 9] = [(0x20, LATN), (0xFF, LATN), (0x2B9, DFLT), (0x200A, DFLT), (0x2010, LATN), (0x2027, LATN), (0x202F, DFLT), (0x2030, DFLT), (0x20AC, DFLT)]
+    // `COMMON` stands for the default rules.
+    let edges: [(u32, u32); 9] = [(0x20, LATN), (0xFF, LATN), (0x2B9, COMMON), (0x200A, COMMON), (0x2010, LATN), (0x2027, LATN), (0x202F, MONG), (0x2030, COMMON), (0x20AC, COMMON)]
     for (c, script) in edges {
-        assert script_without_letters(f, [char_of('1'), char_of(c)], mut work)? == script
-        assert script_without_letters(f, [char_of(c), char_of('1')], mut work)? == script
+        assert script_alone(['1', c]) == script
+        assert script_alone([c, '1']) == script
     }
 }
 
-priv fn char_of(code: u32) -> Char { Char { code, at: 0, glyph: 1, script: COMMON } }
+/// The script of all of these characters together.
+priv fn script_alone(codes: [u32]) -> u32 {
+    let chars = [Char { code, at: 0, glyph: 1, script: COMMON } for code in codes]
+    resolve_scripts(mut chars)
+    for c in chars { assert c.script == chars[0].script }
+    chars[0].script
+}
 
 test "a narrow space without letters is refused if the font has rules for Mongolian" {
-    let work = 1_000_000u64
-    let f = parse(two_scripts(0x6D6F, 0x6E67))?
-    let said = try {
-        let _ = script_without_letters(f, [char_of('1'), char_of(0x202F)], mut work)?
-        "nothing"
-    } catch {
-        Unsupported { feature, codepoint, .. } => if feature == .Script && codepoint == 0x202F { "script" } else { "something else" },
-        _ => ?
-    }
-    assert said == "script"
     assert width_of(two_scripts_with(0x6D6F, 0x6E67, 0x202F), "\u{202F}", ShapeOptions {}) == "Feature.Script 0 "
     assert width_of(two_scripts_with(0x6D6F, 0x6E67, 0x2BC), "\u{2BC}", ShapeOptions {}) == "Feature.Script 0 "
-    assert script_without_letters(f, [char_of('1'), char_of(0x20AC)], mut work)? == DFLT
 }
 
 // For each character, whether Chromium lets it follow Latin, Greek and Cyrillic letters, and whether it
 // sets it by known rules without any.
 test "characters that belong to some scripts only are refused next to others" {
-    let rows: [(u32, bool, bool, bool, bool); 17] = [
-        (0xB7, true, true, false, true), (0x2BB, true, true, true, true), (0x2BC, true, false, true, false), (0x2C6, true, true, true, true),
+    let rows: [(u32, bool, bool, bool, bool); 15] = [
+        (0x2BB, true, true, true, true), (0x2BC, true, false, true, false), (0x2C6, true, true, true, true),
         (0x2C7, true, false, false, false), (0x2C8, true, true, true, true), (0x2C9, true, false, false, false), (0x2CB, true, false, false, false),
         (0x2CD, true, false, false, true), (0x2D7, true, false, false, false), (0x2D8, true, true, true, true), (0x2D9, true, false, false, false),
-        (0x374, false, true, false, false), (0x37E, true, true, true, true), (0x202F, true, false, false, true), (0x205D, false, true, false, false),
+        (0x374, false, true, false, false), (0x37E, true, true, true, true), (0x205D, false, true, false, false),
         (0x20AC, true, true, true, true),
     ]
     for (c, latin, greek, cyrillic, alone) in rows {

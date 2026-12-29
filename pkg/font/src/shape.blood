@@ -73,8 +73,9 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
     for c in chars {
         if lists(done, c.script) { continue }
         done.push(c.script)
+        if c.script == MONG || c.script == COPT { refuse_rules_for(f, c.script, chars, mut work)? }
         let (line, starters) = line_of(chars, c.script)
-        let plan = make_plan(f, if c.script == COMMON { script_without_letters(f, chars, mut work)? } else { c.script }, options, mut work)?
+        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
         if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
@@ -162,48 +163,68 @@ priv fn utf8_len(c: u32) -> u64 {
     if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
 }
 
-/// Gives shared characters such as spaces and digits the script before them, or the first one
-/// after them at the start of the text. A closing bracket takes the script of its opening one, if
-/// that is among the last 32 still open. Chromium forgets older ones too.
-priv fn resolve_scripts(mut chars: Vec<Char>) {
-    let current = COMMON
-    for c in chars {
-        if c.script != COMMON {
-            current = c.script
-            break
-        }
-    }
-    let open: Vec<(u64, u32)> = []
-    for c in mut chars {
-        if bracket(c.code) is .Some(b) {
-            if b % 2 == 0 {
-                if open.len() == 32 { open = open[1..].to_vec() }
-                open.push((b + 1, current))
-            } else {
-                let found = open.len()
-                while found > 0 && open[found - 1].0 != b { found -= 1 }
-                if found > 0 {
-                    current = open[found - 1].1
-                    open.truncate(found - 1)
-                }
-            }
-        }
-        if c.script == COMMON { c.script = current } else { current = c.script }
-    }
+/// A stretch of text with one script, or none yet. `allowed` has the scripts that it can still get.
+@derive(Copy)
+priv struct Stretch {
+    allowed: u32
+    script: u32
 }
 
-/// The script that text without any letter counts as, such as "11" or "€11". The language does not matter.
-priv fn script_without_letters(f: Font, chars: [Char], mut work: u64) -> u32 fails { Malformed, Unsupported } {
-    if chars.all({ c => is_plain(c.code) }) { return LATN }
-    for c in chars {
-        if c.code != NARROW_SPACE { continue }
-        for table in [f.gsub, f.gpos] {
-            let .Some(t) = table else { continue }
-            if has_script(f.data, t, MONG, mut work)? { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
-        }
-        break
+/// Gives shared characters such as spaces and digits the script of the letters around them: of those before
+/// them, or at the start of the text of those after them. A new stretch starts at a character that cannot
+/// have the script of the current one. So "1\u{202F}000 ₽" after Cyrillic letters has one of its own from the
+/// narrow space on. A closing bracket takes the script of its opening one, if that is among the last 32. Like
+/// Chromium, this forgets older ones, and those inside a closed pair, but not the opening bracket of that
+/// pair. So a second closing bracket takes its script too.
+priv fn resolve_scripts(mut chars: Vec<Char>) {
+    if chars.all({ c => c.script == COMMON && is_plain(c.code) }) {
+        for c in mut chars { c.script = LATN }
+        return
     }
-    DFLT
+    let stretches: Vec<Stretch> = [Stretch { allowed: ANY, script: COMMON }]
+    let owners = Vec.with_capacity<u64>(chars.len())
+    let open: Vec<(u64, u64)> = []
+    for c in chars {
+        let now = stretches.len() - 1
+        let (allowed, script) = choices(c)
+        if bracket(c.code) is .Some(b) && b % 2 == 1 {
+            let found = open.len()
+            while found > 0 && open[found - 1].0 != b { found -= 1 }
+            if found > 0 {
+                let from = open[found - 1].1
+                let s = stretches[from]
+                script = s.script
+                // What a stretch became at its end stays so.
+                let own = s.allowed & (SOME_COPTIC | SOME_MONGOLIAN)
+                allowed = if from < now && own != 0 { own } else { s.allowed }
+                open.truncate(found)
+            }
+        }
+        let current = stretches[now]
+        let both = current.allowed & allowed
+        if both == 0 {
+            stretches.push(Stretch { allowed, script })
+        } else if both != current.allowed {
+            stretches[now] = Stretch { allowed: both, script: only_script(both) ?? if current.script == COMMON { script } else { current.script } }
+        }
+        owners.push(stretches.len() - 1)
+        if bracket(c.code) is .Some(b) && b % 2 == 0 {
+            if open.len() == 32 { open = open[1..].to_vec() }
+            open.push((b + 1, stretches.len() - 1))
+        }
+    }
+    for i in 0..chars.len() { chars[i].script = stretches[owners[i]].script }
+}
+
+/// Fails if the font has rules for a script that we cannot set. Without them, its default rules count.
+priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fails { Malformed, Unsupported } {
+    for table in [f.gsub, f.gpos] {
+        let .Some(t) = table else { continue }
+        if !has_script(f.data, t, script, mut work)? { continue }
+        for c in chars {
+            if c.script == script && choices(c).1 == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+        }
+    }
 }
 
 /// The rules for one script and language under the given options.
