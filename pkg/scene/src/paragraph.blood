@@ -263,6 +263,9 @@ priv const UNIT: i64 = 1024
 /// recorded in `testdata/text.txt`.
 priv fn round_up(length: i64) -> i64 { (font.to_px(length).to_f32().to_f64() * 64.0).ceil().to_i64() }
 
+/// The same for a place inside a text, which Chromium keeps exactly. Measured: `testdata/fits.txt`.
+priv fn ceil(length: i64) -> i64 { -std.i64.div_floor(-length, UNIT) }
+
 /// How far a weight is from the wanted one, in the order that CSS Fonts looks for them.
 priv fn distance(weight: u32, wanted: u32) -> u32 {
     let (above, below) = (std.num.max(weight, wanted) - wanted, wanted - std.num.min(weight, wanted))
@@ -334,7 +337,28 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     if last is .Some(l) {
         if !shape_run(p, faces, l, start, end, line, done, mut out, mut found) { return .None }
     }
+    for i in 0..out.len() {
+        let .Text { from: a, to: b, .. } = p.parts[out[i].part] else { continue }
+        add_up(p, mut out[i], out[i].from > a, to < b && line.next == to)
+    }
     .Some(out)
+}
+
+/// Chromium keeps the glyphs in the middle of a line, and sets again those at its start that depend on
+/// the text before, and those at its end if no space follows. Then it adds up the widths of these parts
+/// in 32 bits, which changes the width of long lines. Measured in Chromium: `testdata/fits.txt`.
+priv fn add_up(p: Paragraph, mut s: Shaped, is_cut_before: bool, is_cut_after: bool) {
+    let (first, last) = (s.from, s.to)
+    while is_cut_before && first < s.to && !p.is_safe[first] { first += 1 }
+    while is_cut_after && last > s.from && !p.is_safe[last] { last -= 1 }
+    if first >= last { return }
+    let (start, end) = (0i64, 0i64)
+    for g in s.glyphs {
+        if s.from + g.at < first { start += g.advance }
+        if s.from + g.at >= last { end += g.advance }
+    }
+    let sum = font.to_px(start).to_f32() + font.to_px(s.exact - start - end).to_f32() + font.to_px(end).to_f32()
+    s.width = (sum.to_f64() * 64.0).ceil().to_i64()
 }
 
 /// The width of a part of the text if there is nothing around it. None if the font cannot set it.

@@ -100,12 +100,12 @@ These are refused with BV5001:
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
 
-Known differences from Chromium:
+Two differences from Chromium are known, and both come without a report:
 
-- **1/64 px:** Chromium adds up the widths of a long text in 32 bits, in an order that we have not found. About one of 10,000 random layouts has a text that is 1/64 px wider or narrower for that.
-- **A line that just fits:** if the room ends within 2/64 px of the last glyph, or of the space after it, that glyph can have the distance it has in the middle of a text instead of the one at an end. We saw this in one of 50,000 random layouts, and it moved the glyph by 0.8 px. In an element whose `letter-spacing` differs from the one around it, it moves by the difference of the two, which can be several pixels.
+- **Text that is not all Latin.** Digits, punctuation and spaces in another element, or behind a line break, can get the kerning of the wrong script. That happens in Cyrillic text too, such as `а <span>00</span>`. It moved text by up to 5 px in 48 of 1,200 random layouts in Latin and Cyrillic. Text in Latin alone is not affected.
+- **Lines wider than 1,024 px.** Their width can be off by 1/64 px if its exact value lies in the middle between two 32-bit numbers. We chose 69,502 pieces of large text, most of them close to a rounding step, and 3 were off.
 
-The place of a break can differ only if the first of the two happens in a line that fits the box to exactly 1/64 px. That was so in one of 11,400 layouts with much kerned text, in boxes made as wide as one of their lines or up to 3/64 px less.
+On 29 December 2026 we had compared about 90,000 layouts with Chrome Headless Shell 161.0.8219.4, most of them random. We know of no other in which text lies elsewhere. Many of them have lines that fit their box to 1/64 px. That does not prove that there is none.
 
 Chromium itself does not always give the same answer. It remembers how it set the first text in a font, and a later one can differ from the same text on a fresh page. We compare with a fresh page. For some kerned glyphs before a space, `Range.getClientRects()` gives other places than the picture has, or leaves the glyph out. We follow the picture and the boxes.
 
