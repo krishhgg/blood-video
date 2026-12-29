@@ -4,10 +4,11 @@ import { readFileSync, symlinkSync } from "node:fs";
 import { SourceMap, type SourceMapPayload } from "node:module";
 import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { createContext, runInContext } from "node:vm";
 import * as esbuild from "esbuild";
 import { type BundleResult, bundle } from "../src/bundle.ts";
-import { makeStrict, type Mode, modeOf } from "../src/strict-mode.ts";
+import { isLoose } from "../src/strict-mode.ts";
 import { BEFORE, moduleGraph, runLater } from "./module-graphs.ts";
 import { engines, project } from "./run-bundle.ts";
 
@@ -15,7 +16,7 @@ const apiPackage = join(import.meta.dirname, "api-double");
 const modes = resolve(import.meta.dirname, "../../../fixtures/modes");
 const read = (name: string) => readFileSync(join(modes, name), "utf8");
 const expected = JSON.parse(read("expected.json")) as Record<"loose" | "strict" | "strict through the tsconfig", Record<string, string>>;
-const cases = JSON.parse(read("cases.json")) as { name: string; strictTsconfig: boolean; files: Record<string, string>; modes: Record<string, keyof typeof expected> }[];
+const cases = JSON.parse(read("cases.json")) as { name: string; strictTsconfig: boolean; files: Record<string, string>; modes: Record<string, keyof typeof expected>; differs?: Record<string, string[]> }[];
 const checks = read("checks.js").trim();
 
 const strictTsconfig = { "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }) };
@@ -40,13 +41,14 @@ function takeOut(values: Record<string, string> | undefined, key: string): strin
   return value;
 }
 
-const secondBuild = /blood-video-modes:first/;
+/** Only in a bundle that has loose files. */
+const twoBundles = /\bbloodVideoModes\b/;
 
-for (const { name, strictTsconfig: isStrict, files, modes } of cases) {
+for (const { name, strictTsconfig: isStrict, files, modes, differs = {} } of cases) {
   test(`modes: ${name}`, async (t) => {
     const root = project(t, {
-      ...Object.fromEntries(Object.entries(files).map(([path, code]) => [path, code.replaceAll("CHECKS", () => checks)])),
       ...(isStrict && strictTsconfig),
+      ...Object.fromEntries(Object.entries(files).map(([path, code]) => [path, code.replaceAll("CHECKS", () => checks)])),
     });
     const wanted = Object.fromEntries(Object.entries(modes).map(([file, mode]) => [file, expected[mode]]));
     const code = script(await build(root));
@@ -60,7 +62,8 @@ for (const { name, strictTsconfig: isStrict, files, modes } of cases) {
     }
     if (isStrict) return; // Node reads no tsconfig.
     const node = 'globalThis.results = {}; await import("./src/index.js"); await new Promise((done) => setTimeout(done, 100)); console.log(JSON.stringify(results));';
-    assert.deepEqual(inNode(root, node), [wanted], "Node");
+    const [inIt] = inNode(root, node) as [typeof wanted];
+    for (const file of Object.keys(modes)) assert.equal(differs[file]?.includes("Node") ?? false, !isDeepStrictEqual(inIt[file], wanted[file]), `${file} in Node`);
   });
 }
 
@@ -96,14 +99,14 @@ test("a loose package can require remotion", async (t) => {
     "node_modules/dep/index.js": `const { AbsoluteFill } = require("remotion");\nmodule.exports = typeof AbsoluteFill + " " + (${TELL_MODE});\n`,
   });
   const code = script(await build(root));
-  assert.match(code, secondBuild);
+  assert.match(code, twoBundles);
   for (const run of Object.values(engines)) assert.equal(await run("globalThis.results = {};", code, "results.dep"), "function loose");
 });
 
-test("a pattern in a loose package finds CommonJS, JSON and assets, but no ES modules", async (t) => {
+test("a pattern in a loose package finds every kind of file, except those that are ES modules by name or package", async (t) => {
   const files = (pattern: string, more = {}) => ({
     "package.json": "{}",
-    "src/index.js": 'import dep from "dep";\nresults.dep = dep("a") + dep("b") + dep("c");\n',
+    "src/index.js": 'import dep from "dep";\nresults.dep = ["a", "b", "c", "d", "deep/er/e"].map(dep).join("");\n',
     "node_modules/dep/package.json": '{ "name": "dep" }',
     "node_modules/dep/index.js": `const inner = require("./inner.mjs");\nmodule.exports = (name) => ${pattern}.v + " " + (${TELL_MODE}) + inner.end;\n`,
     "node_modules/dep/inner.mjs": 'export const end = ", ";\n',
@@ -111,17 +114,23 @@ test("a pattern in a loose package finds CommonJS, JSON and assets, but no ES mo
     "node_modules/dep/parts/b.js": `"use strict";\nexports.v = "b " + (${TELL_MODE});\n`,
     "node_modules/dep/parts/c.js": 'module.exports = require("./c.json");\n',
     "node_modules/dep/parts/c.json": '{ "v": "c" }',
+    "node_modules/dep/parts/d.js": `export const v = "d " + (${TELL_MODE});\n`,
+    "node_modules/dep/parts/deep/er/e.js": `export const v = "e " + (${TELL_MODE});\n`,
     ...more,
   });
   const code = script(await build(project(t, files('require("./parts/" + name + ".js")'))));
-  for (const run of Object.values(engines)) assert.equal(await run("globalThis.results = {};", code, "results.dep"), "a loose loose, b strict loose, c loose, ");
+  for (const run of Object.values(engines)) assert.equal(await run("globalThis.results = {};", code, "results.dep"), "a loose loose, b strict loose, c loose, d strict loose, e strict loose, ");
 
-  const module = { "node_modules/dep/parts/d.js": 'export const v = "d";\n' };
+  const byPackage = { "node_modules/dep/parts/package.json": '{ "type": "module" }', "node_modules/dep/parts/a.js": "export {};\n", "node_modules/dep/parts/b.js": "export {};\n", "node_modules/dep/parts/c.js": "export {};\n", "node_modules/dep/parts/deep/er/package.json": "{}" };
   // The column of the path.
-  for (const [call, feature, column] of [["require", "require()", 36], ["import", "import()", 35]] as const) {
-    const refused = await build(project(t, files(`${call}("./parts/" + name + ".js")`, module)));
-    assert.equal(refused.ok, false);
-    assert.deepEqual(refused.diagnostics.map(({ code, feature, source }) => ({ code, feature, ...source })), [{ code: "BV1009", feature, file: "node_modules/dep/index.js", line: 2, column }]);
+  for (const [call, column] of [["require", 36], ["import", 35]] as const) {
+    for (const [names, more] of [[["a.js", "b.js", "c.js", "d.js"], byPackage], [["d.mjs"], { "node_modules/dep/parts/d.mjs": "export {};\n" }]] as const) {
+      const refused = await build(project(t, files(`${call}("./parts/" + name + ".${names[0].split(".")[1]}")`, more)));
+      assert.equal(refused.ok, false);
+      const at = { code: "BV1009", file: "node_modules/dep/index.js", line: 2, column };
+      const found = refused.diagnostics.map(({ code, feature, source }) => ({ code, feature, ...source })).sort((a, b) => (a.feature < b.feature ? -1 : 1));
+      assert.deepEqual(found, names.map((name) => ({ ...at, feature: `node_modules/dep/parts/${name}` })));
+    }
   }
 });
 
@@ -137,7 +146,7 @@ test("a loose package that nothing uses is left out, and the sizes are those of 
   });
   const result = await build(root);
   const code = script(result);
-  assert.match(code, secondBuild);
+  assert.match(code, twoBundles);
   assert.ok(result.ok);
   const size = (path: string) => result.inputs.find((input) => input.path === path)?.sizeInOutput;
   assert.equal(size("node_modules/unused/index.js"), 0);
@@ -145,12 +154,16 @@ test("a loose package that nothing uses is left out, and the sizes are those of 
   assert.equal(size("node_modules/dep/index.js"), block?.length);
 });
 
-test("use strict counts only as a directive", () => {
-  const mode = (code: string) => modeOf("cjs", code, false);
-  for (const code of ['"use strict"', "#!/usr/bin/env node\n'use strict';", '/* a */ // b\n"use other"; "use strict";']) assert.equal(mode(code), "says-strict", code);
-  for (const code of ["", '// "use strict"\nf();', 'f(); "use strict";', '("use strict");', '"use  strict";', "`use strict`;"]) assert.equal(mode(code), "loose", code);
-  assert.equal(modeOf("esm", "", false), "strict");
-  assert.equal(modeOf(undefined, "", true), "strict");
+test("use strict counts only as a directive", async () => {
+  const mode = async (code: string, path = "a.js") => ((await isLoose(path, "cjs", code, false)) ? "loose" : "strict");
+  const strict = ['"use strict"', "#!/usr/bin/env node\n'use strict';", '/* a */ // b\n"use other"; "use strict";', '"a\\"b"; "use strict";', '"use strict" // end', '"use strict"\nf()', '"use strict"; return <b />;'];
+  for (const code of strict) assert.equal(await mode(code), "strict", code);
+  const loose = ["", '// "use strict"\nf();', 'f(); "use strict";', '"use  strict";', "`use strict`;", '"use strict" + "x"', '"use strict".length', '"use strict", 1', '"use strict"\n+ 1', '"use strict" ? 1 : 2', 'f("use strict"); // end'];
+  for (const code of loose) assert.equal(await mode(code), "loose", code);
+  assert.equal(await mode('"use strict"; let a: number = <number>1;', "a.cts"), "strict");
+  assert.equal(await mode('let a: "use strict" = "use strict";', "a.ts"), "loose");
+  assert.equal(await isLoose("a.js", "esm", "", false), false);
+  assert.equal(await isLoose("a.js", undefined, "", true), false);
 });
 
 async function thrownAt(result: BundleResult): Promise<string[]> {
@@ -197,7 +210,7 @@ test("an error in an ES module that a loose package requires has its position", 
     "node_modules/loose/required.mjs": `${throwing("required")}export const a = 1;\n`,
   });
   const result = await build(root);
-  assert.match(script(result), secondBuild);
+  assert.match(script(result), twoBundles);
   assert.deepEqual((await thrownAt(result)).sort(), ["last: src/last.js:3:9", "loose: node_modules/loose/index.js:3:9", "required: node_modules/loose/required.mjs:3:9"]);
 });
 
@@ -227,6 +240,22 @@ function nodeLogs(entries: string[]): NodeLog[] {
   return found;
 }
 
+/** Each `log.push(` in the bundle must lead to the same call in its file. */
+function checkLogPositions(root: string, bundled: string, mapText: string) {
+  const map = new SourceMap(JSON.parse(mapText) as SourceMapPayload);
+  let count = 0;
+  for (const [line, text] of bundled.split("\n").entries()) {
+    for (const { index, 0: call } of text.matchAll(/\blog\.push\("\w+/g)) {
+      const origin = map.findEntry(line, index);
+      assert.ok("originalSource" in origin, text);
+      const original = readFileSync(join(root, origin.originalSource), "utf8").split("\n")[origin.originalLine]?.slice(origin.originalColumn);
+      assert.ok(original?.startsWith(call), `${text} leads to ${origin.originalSource}: ${original}`);
+      count++;
+    }
+  }
+  assert.ok(count > 0);
+}
+
 /** What each file logs, in Node, in esbuild's output without our changes, and in our bundle. */
 async function logs(t: TestContext, graphs: Record<string, string>[], entry: string) {
   const roots = graphs.map((files) => project(t, files));
@@ -241,8 +270,13 @@ async function logs(t: TestContext, graphs: Record<string, string>[], entry: str
   };
   const found = [];
   for (const [index, root] of roots.entries()) {
-    const plain = await esbuild.build({ entryPoints: [join(root, entry)], bundle: true, write: false, format: "iife", target: "es2023", tsconfigRaw: {}, logLevel: "silent" });
-    const bundled = script(await build(root, entry));
+    const plain = await esbuild.build({ absWorkingDir: root, entryPoints: [entry], metafile: true, bundle: true, write: false, format: "iife", target: "es2023", tsconfigRaw: {}, logLevel: "silent" });
+    const result = await build(root, entry);
+    const bundled = script(result);
+    assert.ok(result.ok);
+    const [plainFiles] = Object.values(plain.metafile.outputs).map(({ inputs }) => Object.keys(inputs).filter((input) => (inputs[input]?.bytesInOutput ?? 0) > 0).sort());
+    assert.deepEqual(result.inputs.filter(({ path, sizeInOutput }) => sizeInOutput > 0 && !path.startsWith("blood-video:")).map(({ path }) => path).sort(), plainFiles, `files of ${root}`);
+    checkLogPositions(root, bundled, Buffer.from(result.files["bundle.js.map"]).toString());
     found.push({ node: node[index], plain: await inEngine(plain.outputFiles[0]?.text ?? ""), ours: await inEngine(bundled), bundled });
   }
   return found;
@@ -318,7 +352,7 @@ test("files run in the same order as in Node, also in circles and when CommonJS 
   for (const [index, { node, plain, ours, bundled }] of found.entries()) {
     const { log } = wanted[index] ?? {};
     assert.deepEqual([node, plain.log, ours.log], [{ log, failed: null }, log, log]);
-    assert.match(bundled, secondBuild);
+    assert.match(bundled, twoBundles);
   }
 });
 
@@ -336,9 +370,9 @@ test("random projects run in the same order as in Node and in esbuild's own outp
     assert.ok(node);
     if (!isRefused(node)) assert.deepEqual({ log: ours.log, failed: null }, node, seed);
   }
-  const second = found.filter(({ bundled }) => secondBuild.test(bundled)).length;
+  const second = found.filter(({ bundled }) => twoBundles.test(bundled)).length;
   const refused = found.filter(({ node }) => node && isRefused(node)).length;
-  t.diagnostic(`${count} projects, ${second} with a second build, ${refused} refused by Node`);
+  t.diagnostic(`${count} projects, ${second} with loose files, ${refused} refused by Node`);
   assert.ok(second > count / 10 && second < count && refused < count / 10);
 });
 
@@ -372,33 +406,11 @@ test("styles keep their order and names when a loose package requires them", asy
   });
   const result = await build(root);
   const code = script(result);
-  assert.match(code, secondBuild);
+  assert.match(code, twoBundles);
   assert.ok(result.ok);
   const css = Buffer.from(result.files["styles.css"]).toString();
   const names = JSON.parse(await engines.V8("globalThis.results = {};", code, "JSON.stringify(results.names)")) as string[];
   assert.equal(new Set(names).size, 3);
   const rules = [...css.matchAll(/\.(\w+) \{\s*top: (\w+)/g)].map(([, name, top]) => [name, top]);
   assert.deepEqual(rules, [["first", "0"], ["plain", "0"], [names[0], "3px"], [names[1], "1px"], [names[2], "2px"], ["last", "0"]]);
-});
-
-test("output of esbuild in another form is refused", () => {
-  const input = { bytes: 1, imports: [] };
-  const inputs = { "a.js": input, "b.mjs": input };
-  const kinds = new Map<string, Mode>([["a.js", "loose"], ["b.mjs", "strict"]]);
-  const lines = ["// banner", "(() => {", "  // a.js", "  var require_a = __commonJS({", '    "a.js"() {', "    }", "  });", "  // b.mjs", "  require_a();", "})();", "/*! Licence */", ""];
-  const change = (from: string, to: string) => makeStrict(lines.join("\n").replace(from, () => to), inputs, kinds);
-  assert.deepEqual(String(change("", "")).split("\n"), lines.with(7, '  (() => { "use strict"; // b.mjs').with(9, "})();})();"));
-  // Another build may help here.
-  assert.deepEqual(makeStrict(lines.join("\n"), { ...inputs, "a.js": { bytes: 1, imports: [{ path: "b.mjs", kind: "require-call" }] } }, kinds), { pattern: null });
-  assert.deepEqual(change("var require_a = __commonJS({", "var a = 1;"), { pattern: null });
-  for (const [from, to] of [
-    ["(() => {", '"use strict";\n(() => {'],
-    ["})();", "}).call();"],
-    ["/*! Licence */", "more();"],
-    ["  // a.js\n", ""],
-    ["  // a.js", "  // a.js\n  var require_x = __commonJS({\n  });\n  // a.js"],
-    ["  // b.mjs\n  require_a();\n", ""],
-  ] as [string, string][]) {
-    assert.throws(() => change(from, to), /does not have the form that the bundler expects: .* Use the esbuild version in package-lock\.json\./, JSON.stringify([from, to]));
-  }
 });

@@ -63,13 +63,9 @@ The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"product
 
 ## Strict mode
 
-Each file runs in the mode that it would have in Remotion. [fixtures/modes](../../fixtures/modes/README.md) has the rules and one small project for each case.
+Each file runs in the mode that its kind asks for. [fixtures/modes](../../fixtures/modes/README.md) has the rules, one small project for each case, and the known differences from Remotion.
 
-`bundle.js` starts with the loose files, each in a function of its own. Everything after them is in one strict function. If esbuild's order does not allow that, the bundler builds a second time with an import that only names the loose files, so that they come first. A `require()` of an ES module in a loose file then goes through an object. The files still run in the same order.
-
-The bundler checks the form of esbuild's output and stops if it is not as expected, so esbuild is pinned to an exact version.
-
-One difference from Remotion is known. If the tsconfig is strict, Remotion lets the project's ES modules see a function outside the block that declares it. Here it is not defined there, as in Node.
+If every file is strict, the whole bundle is in one strict function. Otherwise the bundler builds twice more: once with only the loose files, and once with all others. Both results are in `bundle.js`, and only the second is in a strict function. Where a file needs one from the other side, its bundle has a small stand-in that asks for it when the code runs. So each file is there once, and the files run in the same order as in one bundle.
 
 ## Supported imports
 
@@ -81,7 +77,7 @@ One difference from Remotion is known. If the tsconfig is strict, Remotion lets 
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1020, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1020, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 
@@ -91,7 +87,10 @@ The bundler reports BV1001 to BV1020, listed in the [Diagnostics contract](../..
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
-- A CommonJS file in loose mode cannot load an ES module through a computed path, such as `require("./parts/" + name)`. That is BV1009.
+- A CommonJS file in loose mode cannot load an `.mjs` file, or a file of a package with `"type": "module"`, through a computed path such as `require("./parts/" + name)`. That is BV1009. Other files work.
+- Two `import()` calls of the same ES module in a loose file give two objects with the same contents.
+- A file that starts with `("use strict")` or `"use\x20strict"` is strict here. In the language neither is a directive.
+- A `data:` module is always strict.
 - If the tsconfig is strict, an octal number such as `010` in a CommonJS file of the project is accepted.
 - The npm package is not recognised behind a `compilerOptions.paths` alias that leads through a link in a `node_modules` folder which is not in or above the root or the importing file's folder, such as `src/sub/node_modules/remotion -> ../../../vendor/rem`. esbuild only reports the real path of the file, `vendor/rem/index.js`.
 - A file or folder with a backslash in its name cannot be imported.

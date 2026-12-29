@@ -1,139 +1,165 @@
-// ES modules are always strict, a CommonJS file only if it says so. One script holds both: esbuild puts every CommonJS
-// file in a function of its own, before the code that runs. So the loose files come first, and everything after them
-// goes into one strict function. If esbuild's own order does not allow that, a second build asks for a better one.
-// Nothing in a CommonJS file runs before the project requires it, so neither step changes the order in which files run.
-import { relative, resolve } from "node:path";
-import type { Metafile, Plugin } from "esbuild";
-import { toPosix } from "./assets.ts";
+// ES modules are always strict, a CommonJS file only if it says so, and one script holds both. So the loose files are
+// bundled apart from all others, and only the bundle of the others is in a strict function.
+// Each bundle has a stand-in for every file of the other one that it needs. A stand-in is a CommonJS file whose
+// module.exports is a getter, so each require() gives exactly what the file itself gives at that moment, also in a circle.
+// A file is in one of the two bundles and never in both, so it runs once.
+import { posix } from "node:path";
+import { type Loader, type Metafile, type Plugin, transform } from "esbuild";
+import type { Explanation } from "./diagnostics.ts";
 
-/**
- * - loose: a CommonJS file or a script. It runs in loose mode.
- * - says-strict: a CommonJS file with its own "use strict". It is right anywhere.
- * - strict: an ES module, or a file that the project's tsconfig makes strict.
- */
-export type Mode = "loose" | "says-strict" | "strict";
-export type Modes = ReadonlyMap<string, Mode>;
+type Inputs = Metafile["inputs"];
+type Import = Inputs[string]["imports"][number];
 
-/** Whether the file starts with "use strict", after comments and other directives. */
-function saysStrict(code: string): boolean {
-  const token = /\s+|;|#!.*|\/\/.*|\/\*[^]*?\*\/|"[^"\n]*"|'[^'\n]*'/y;
-  for (let found = token.exec(code); found; found = token.exec(code)) if (/^.use strict.$/.test(found[0])) return true;
-  return false;
+/** Where one input of esbuild comes from. */
+export interface Place {
+  path: string;
+  namespace: string;
+  /** The folder that its imports start from. */
+  folder: string;
+}
+
+const MODES = "bloodVideoModes";
+const NAMESPACE = "blood-video-modes";
+/** What esbuild calls the start of the loose bundle. */
+export const LOOSE_ENTRY = `${NAMESPACE}:entry`;
+
+/** The function around everything, and the strict one in it. `names` is what both bundles share. */
+export const FRAME = {
+  onlyStrict: (names: string) => ({ banner: `(() => { "use strict"; let ${names};`, footer: "})();" }),
+  loose: (names: string) => ({ banner: `(() => { let ${names}; const ${MODES} = { loose: {}, strict: {} };`, footer: "" }),
+  strict: { banner: '(() => { "use strict";', footer: "})();})();" },
+};
+
+/** Whether esbuild reads the file as one that starts with "use strict". The file must be free of errors. */
+async function saysStrict(path: string, code: string): Promise<boolean> {
+  if (!code.includes("use strict")) return false;
+  const loader: Loader = /\.[cm]?ts$/.test(path) ? "ts" : path.endsWith(".tsx") ? "tsx" : "jsx";
+  // Only strict code may not have this statement.
+  return transform(`${code}\n;with ({}) {}`, { loader, logLevel: "silent", tsconfigRaw: {} }).then(() => false, () => true);
 }
 
 /** `format` is what esbuild found. It is missing for a script without imports or exports. */
-export function modeOf(format: "cjs" | "esm" | undefined, code: string, strictByTsconfig: boolean): Mode {
-  if (format === "esm") return "strict";
-  if (saysStrict(code)) return "says-strict";
-  return strictByTsconfig ? "strict" : "loose";
+export async function isLoose(path: string, format: "cjs" | "esm" | undefined, code: string, strictByTsconfig: boolean): Promise<boolean> {
+  return format !== "esm" && !strictByTsconfig && !(await saysStrict(path, code));
 }
 
-/** Part of esbuild's output: a file, or the list of files for a require() or import() with a pattern in that file. */
-interface Block {
-  start: number;
-  input: string;
-  isPattern: boolean;
-  code: string[];
-  /** What the function around the code is called. */
-  name: string | undefined;
-}
+const quote = (text: string) => JSON.stringify(text);
+const standIn = (side: "loose" | "strict", input: string) => `Object.defineProperty(module, "exports", { get: () => ${MODES}.${side}[${quote(input)}]() });\n`;
 
-/** The order does not allow strict mode. `pattern` is the function that finds strict files for a loose one, if there is one. */
-export interface WrongOrder {
-  pattern: string | null;
-}
+/** What both bundles know from the first build, which had every file. */
+export class Sides {
+  readonly #inputs: Inputs;
+  readonly #loose: ReadonlySet<string>;
+  readonly #nameOf: (namespace: string, path: string) => string;
+  readonly #placeOf: (input: string) => Place;
 
-/**
- * Makes everything after the last loose file strict. That is not possible if a file before that point must be strict too
- * or needs a file after it. This only changes lines that no source maps to, and adds none, so the source map stays right.
- */
-export function makeStrict(script: string, inputs: Metafile["inputs"], modes: Modes): string | WrongOrder {
-  const unexpected = (what: string) => new Error(`esbuild's output does not have the form that the bundler expects: ${what}. Use the esbuild version in package-lock.json.`);
-  const lines = script.split("\n");
-  // The banner, "(() => {", the code, "})();", and then only comments with licences.
-  const isComments = (text: string) => text.replace(/\/\*[^]*?\*\/|\/\/.*/g, "").trim() === "";
-  const end = lines.findIndex((line, index) => line === "})();" && isComments(lines.slice(index + 1).join("\n")));
-  if (lines[1] !== "(() => {" || end === -1) throw unexpected("the code is not in one function");
-  const starts = lines.flatMap((line, start) => {
-    const [, pattern, input = ""] = /^ {2}\/\/ ((?:require|import)\(".*"\) in )?(.*)$/.exec(line) ?? [];
-    return Object.hasOwn(inputs, input) ? [{ start, input, isPattern: pattern !== undefined }] : [];
-  });
-  const blocks = starts.map((block, index): Block => {
-    const code = lines.slice(block.start + 1, starts[index + 1]?.start ?? end).filter((line) => line !== "");
-    return { ...block, code, name: code.map((line) => /^ {2}var (\S+) = __(?:commonJS|esm)\(\{$/.exec(line)?.[1]).find((name) => name !== undefined) };
-  });
-  for (const [input, mode] of modes) {
-    const count = blocks.filter((block) => block.input === input && !block.isPattern).length;
-    if (mode === "loose" && count !== 1) throw unexpected(`${input} is there ${count} times`);
-  }
-  const last = blocks.findLastIndex(({ input, isPattern }) => modes.get(input) === "loose" && !isPattern);
-  if (last === -1) {
-    lines[1] = '(() => { "use strict";';
-    return lines.join("\n");
+  constructor(inputs: Inputs, loose: ReadonlySet<string>, nameOf: (namespace: string, path: string) => string, placeOf: (input: string) => Place) {
+    this.#inputs = inputs;
+    this.#loose = loose;
+    this.#nameOf = nameOf;
+    this.#placeOf = placeOf;
   }
 
-  const [before, after] = [blocks.slice(0, last + 1), blocks.slice(last + 1)];
-  const foundBy = ({ code }: Block) => blocks.filter(({ name }) => name !== undefined && code.some((line) => line.includes(`${name}()`)));
-  const isReady = (block: Block) => {
-    if (block.isPattern) return !foundBy(block).some((found) => after.includes(found));
-    if (!/^ {2}var \S+ = __commonJS\(\{$/.test(block.code[0] ?? "") || block.code.at(-1) !== "  });" || modes.get(block.input) === "strict") return false;
-    // In a circle, esbuild may put a file before one that it requires. The strict function would hide that one from it.
-    return !after.some(({ input }) => inputs[block.input]?.imports.some(({ path }) => path === input));
-  };
-  if (!before.every(isReady)) {
-    const pattern = before.find((block) => block.isPattern && foundBy(block).some(({ input }) => modes.get(input) === "strict"));
-    return { pattern: /^ {2}var (\S+);$/.exec(pattern?.code[0] ?? "")?.[1] ?? null };
+  /** Files that the first build did not have. There must be none, because nobody would know their side. */
+  unknown(bundle: Inputs): string[] {
+    return Object.keys(bundle).filter((input) => !Object.hasOwn(this.#inputs, input) && !input.startsWith(`${NAMESPACE}:`));
   }
-  const next = after[0];
-  if (next === undefined) throw unexpected("no code follows the CommonJS files");
-  lines[next.start] = `  (() => { "use strict"; ${lines[next.start]?.trimStart()}`;
-  lines[end] = "})();})();";
-  return lines.join("\n");
-}
 
-const NAMESPACE = "blood-video-modes";
-export const LOOSE_FIRST = `${NAMESPACE}:first`;
+  /** The start of the loose bundle. It runs nothing. */
+  looseEntry(): string {
+    return [...this.#loose].map((input) => `${MODES}.loose[${quote(input)}] = () => require(${quote(`${NAMESPACE}:${input}`)});\n`).join("");
+  }
 
-/**
- * For the second build. LOOSE_FIRST must be the first import of the entry.
- * It names the loose files, so that esbuild puts them first, but runs none of them. When a CommonJS file requires a
- * file that must be strict, esbuild would put that one before it. So the call goes through an object that the strict
- * part fills in. The getter makes each require() do exactly what it does without the detour, also in a circle.
- */
-export function looseFirst(modes: Modes, inputs: Metafile["inputs"], root: string): Plugin {
-  const own = (name: string, contents: string) => ({ name: `${NAMESPACE}:${name}`, contents });
-  // esbuild names an input by its path in the root, or by its namespace and path.
-  const inputOf = (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`);
-  const importers = Object.keys(inputs).filter((input) => inputs[input]?.format !== "esm" && modes.has(input));
-  const targets = new Set(importers.flatMap((input) => inputs[input]?.imports ?? []).map(({ path }) => path).filter((path) => modes.get(path) === "strict"));
-  const require = (input: string) => `require(${JSON.stringify(`${NAMESPACE}:input/${input}`)})`;
-  const loose = [...modes].filter(([, mode]) => mode === "loose").map(([input]) => input);
-  const contents = new Map(
-    [
-      own("object", "module.exports = {};"),
-      own("first", [`import object from "${NAMESPACE}:object";`, `object.loose = () => [${loose.map(require).join(", ")}];`, ...[...targets].map((input) => `object[${JSON.stringify(input)}] = () => ${require(input)};`)].join("\n")),
-      ...[...targets].map((input) => own(`to/${input}.cjs`, `Object.defineProperty(module, "exports", { get: require("${NAMESPACE}:object")[${JSON.stringify(input)}] });`)),
-    ].map(({ name, contents }) => [name, contents]),
-  );
-  return {
-    name: NAMESPACE,
-    setup(build) {
-      const resolved = (name: string) => ({ path: name.slice(NAMESPACE.length + 1), namespace: NAMESPACE });
-      build.onResolve({ filter: new RegExp(`^${NAMESPACE}:`) }, ({ path, kind, resolveDir }) => {
-        const input = path.split(`${NAMESPACE}:input/`)[1];
-        if (input === undefined) return resolved(path);
-        const [, namespace, name] = /^(blood-video):(.*)$/.exec(input) ?? [];
-        // esbuild's own search also finds the package.json, which says how to read the file.
-        return namespace !== undefined && name !== undefined ? { path: name, namespace } : build.resolve(resolve(root, input), { kind, resolveDir, pluginData: NAMESPACE });
-      });
-      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ path }) => ({ contents: contents.get(`${NAMESPACE}:${path}`) ?? "", resolveDir: root }));
-      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
-        if (pluginData === NAMESPACE || (kind !== "require-call" && kind !== "dynamic-import")) return undefined;
-        if (!importers.includes(inputOf(namespace, importer))) return undefined;
-        const found = await build.resolve(path, { kind, importer, namespace, resolveDir, pluginData: NAMESPACE });
-        const target = inputOf(found.namespace, found.path);
-        return targets.has(target) ? resolved(`${NAMESPACE}:to/${target}.cjs`) : undefined;
-      });
-    },
-  };
+  /** For the bundle of the loose files. It cannot have a stand-in for the files in `refused`. */
+  loosePlugin(refused: ReadonlyMap<string, Explanation>): Plugin {
+    return {
+      name: NAMESPACE,
+      setup: (build) => {
+        build.onResolve({ filter: new RegExp(`^${NAMESPACE}:`) }, ({ path }) => {
+          const { path: file, namespace } = this.#placeOf(path.slice(NAMESPACE.length + 1));
+          return { path: file, namespace };
+        });
+        build.onResolve({ filter: /.*/ }, ({ path, kind, importer, namespace }) => {
+          const found = this.#inputs[this.#nameOf(namespace, importer)]?.imports.find((one) => one.original === path && one.kind === kind);
+          if (found === undefined || !this.#isStrict(found.path)) return undefined;
+          // The name ends in .cjs because esbuild reads .mjs as an ES module.
+          return { path: `${found.path}.cjs`, namespace: NAMESPACE, pluginData: found.path };
+        });
+        build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ pluginData }) => ({ contents: standIn("strict", pluginData as string), loader: "js" }));
+        // esbuild itself finds the files for a pattern, such as require(`./${name}.js`).
+        build.onLoad({ filter: /.*/ }, ({ path, namespace }) => {
+          const input = this.#nameOf(namespace, path);
+          const detail = refused.get(input);
+          if (detail !== undefined) return { errors: [{ text: detail.message, detail }] };
+          return this.#isStrict(input) ? { contents: standIn("strict", input), loader: "js" } : undefined;
+        });
+      },
+    };
+  }
+
+  /** The files for which a stand-in did not work: a pattern found them, and esbuild reads them as ES modules because of their name or package. */
+  unusable(looseBundle: Inputs): string[] {
+    return Object.keys(looseBundle).filter((input) => this.#isStrict(input) && looseBundle[input]?.format === "esm");
+  }
+
+  /** For the bundle of all other files. */
+  strictPlugin(): Plugin {
+    const wanted: { importer: string; import: Import }[] = [];
+    return {
+      name: NAMESPACE,
+      setup: (build) => {
+        build.onResolve({ filter: new RegExp(`^${NAMESPACE}:`) }, async ({ path }) => {
+          const one = wanted[Number(path.slice(NAMESPACE.length + 1))];
+          if (one === undefined) return undefined;
+          const { path: importer, namespace, folder } = this.#placeOf(one.importer);
+          const { original, path: file, kind } = one.import;
+          // Resolved as in the loose file itself. A file that a pattern found has no import of its own.
+          const found = await build.resolve(original ?? this.#placeOf(file).path, { kind, importer, namespace, resolveDir: folder });
+          return { ...found, warnings: [] };
+        });
+        build.onLoad({ filter: /.*/ }, ({ path, namespace }) => {
+          const input = this.#nameOf(namespace, path);
+          if (!this.#loose.has(input)) return undefined;
+          // Every import of the file is named here in the same order, so that stylesheets keep their order.
+          // The files that it reaches through other loose files come after that. Their own stand-ins may never run.
+          const lines = this.#reach(input).map((one) => {
+            const load = `() => require(${quote(`${NAMESPACE}:${wanted.push(one) - 1}`)});\n`;
+            return this.#loose.has(one.import.path) ? load : `${MODES}.strict[${quote(one.import.path)}] = ${load}`;
+          });
+          return { contents: lines.join("") + standIn("loose", input), loader: "js", resolveDir: this.#placeOf(input).folder };
+        });
+      },
+    };
+  }
+
+  #isStrict(input: string): boolean {
+    // esbuild makes an empty file for one that a package turns off for browsers.
+    return Object.hasOwn(this.#inputs, input) && !this.#loose.has(input) && !input.startsWith("(disabled):");
+  }
+
+  /** The files that esbuild finds for a pattern, such as `./parts/` + name. It does not list them itself. */
+  #matches(importer: string, pattern: string): Import[] {
+    if (!pattern.includes("*")) return [];
+    const parts = posix.join(posix.dirname(importer), pattern).split(/(\*\*\/|\*)/);
+    const text = parts.map((part) => (part === "**/" ? "(?:[^/]+/)*" : part === "*" ? "[^/]*" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
+    const names = new RegExp(`^${text}$`);
+    return Object.keys(this.#inputs).filter((input) => names.test(input)).sort().map((path) => ({ path, kind: "require-call" }));
+  }
+
+  /** The imports of a loose file, and of the loose files behind it. */
+  #reach(start: string): { importer: string; import: Import }[] {
+    const queue = [start];
+    const all: { importer: string; import: Import }[] = [];
+    for (const importer of queue) {
+      for (const one of this.#inputs[importer]?.imports ?? []) {
+        const imports = one.external === true ? this.#matches(importer, one.path) : [one];
+        for (const found of imports) {
+          if (!this.#loose.has(found.path) && !this.#isStrict(found.path)) continue;
+          all.push({ importer, import: found });
+          if (this.#loose.has(found.path) && !queue.includes(found.path)) queue.push(found.path);
+        }
+      }
+    }
+    return all;
+  }
 }

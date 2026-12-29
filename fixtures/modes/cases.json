@@ -224,5 +224,90 @@
       "later.js": "strict",
       "cjs": "loose"
     }
+  },
+  {
+    "name": "a tsconfig that is strict through a file that it extends",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "tsconfig.json": "{ \"extends\": \"./base.json\" }",
+      "base.json": "{ \"compilerOptions\": { \"strict\": true } }",
+      "src/index.js": "import \"./a.js\";\nexport {};\n",
+      "src/a.js": "results[\"a.js\"] = CHECKS();\nexports.a = 1;\n"
+    },
+    "modes": {
+      "a.js": "strict through the tsconfig"
+    },
+    "differs": {
+      "a.js": [
+        "Remotion"
+      ]
+    }
+  },
+  {
+    "name": ".mts, .cts and .ts files without imports",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.mts\";\nimport \"./b.cts\";\nimport \"./typed/c.ts\";\nexport {};\n",
+      "src/a.mts": "results[\"a.mts\"] = CHECKS();\n",
+      "src/b.cts": "results[\"b.cts\"] = CHECKS();\n",
+      "src/typed/package.json": "{ \"type\": \"module\" }",
+      "src/typed/c.ts": "results[\"c.ts\"] = CHECKS();\n"
+    },
+    "modes": {
+      "a.mts": "strict",
+      "b.cts": "loose",
+      "c.ts": "strict"
+    },
+    "differs": {
+      "a.mts": [
+        "Remotion"
+      ],
+      "c.ts": [
+        "Remotion"
+      ]
+    }
+  },
+  {
+    "name": ".mts, .cts and .ts files without imports with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.mts\";\nimport \"./b.cts\";\nimport \"./typed/c.ts\";\nexport {};\n",
+      "src/a.mts": "results[\"a.mts\"] = CHECKS();\n",
+      "src/b.cts": "results[\"b.cts\"] = CHECKS();\n",
+      "src/typed/package.json": "{ \"type\": \"module\" }",
+      "src/typed/c.ts": "results[\"c.ts\"] = CHECKS();\n"
+    },
+    "modes": {
+      "a.mts": "strict",
+      "b.cts": "loose",
+      "c.ts": "strict"
+    },
+    "differs": {
+      "a.mts": [
+        "Remotion"
+      ]
+    }
+  },
+  {
+    "name": "a .ts file that only imports a type",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.ts\";\nexport {};\n",
+      "src/a.ts": "import type { T } from \"./t.ts\";\nresults[\"a.ts\"] = CHECKS();\n",
+      "src/t.ts": "export type T = 1;\n"
+    },
+    "modes": {
+      "a.ts": "strict"
+    },
+    "differs": {
+      "a.ts": [
+        "Remotion",
+        "Node"
+      ]
+    }
   }
 ]

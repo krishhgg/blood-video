@@ -5,14 +5,17 @@ import { SourceMap, type SourceMapPayload } from "node:module";
 
 const PLACEHOLDER = '"blood-video:positions"';
 
-/** Part of every bundle. The name is long so that nothing else has it. */
+/** A variable around the whole bundle. The name is long so that nothing else has it. */
+export const KEYED_JSX_NAME = "bloodVideoKeyedJsx";
+
+/** Part of every bundle. */
 export const KEYED_JSX = `import { jsxDEV } from "react/jsx-dev-runtime";
-function bloodVideoKeyedJsx(index, type, { key, ...props }, ...children) {
+bloodVideoKeyedJsx = function (index, type, { key, ...props }, ...children) {
   const [fileName, lineNumber, columnNumber] = bloodVideoKeyedJsx.positions[index];
   if (children.length > 0) props.children = children.length === 1 ? children[0] : children;
   for (const name in type?.defaultProps) if (props[name] === undefined) props[name] = type.defaultProps[name];
   return jsxDEV(type, props, key, children.length > 1, { fileName, lineNumber, columnNumber });
-}
+};
 bloodVideoKeyedJsx.positions = ${PLACEHOLDER};
 `;
 

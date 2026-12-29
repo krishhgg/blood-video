@@ -1,6 +1,6 @@
 // Whole projects through the development bundler, in Node, in a bare V8 context and in QuickJS.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -225,6 +225,34 @@ test("an import that we do not have is named, not undefined", async (t) => {
 });
 
 // Last, because the bundle replaces the clock of this process.
+test("a CommonJS project with JSX renders, and a package may have JSX too", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, "src"));
+  mkdirSync(join(folder, "node_modules/badge"), { recursive: true });
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "node_modules/badge/package.json"), '{ "name": "badge", "main": "index.js" }');
+  writeFileSync(join(folder, "node_modules/badge/index.js"), 'exports.Badge = (p) => <b {...p} key="k">badge</b>;\n');
+  writeFileSync(
+    join(folder, "src/index.js"),
+    `const { Composition, registerRoot, useCurrentFrame } = require("remotion");
+const { Badge } = require("badge");
+const p = { id: "p" };
+const Video = () => <div {...p} key="k">frame {useCurrentFrame()} <Badge /></div>;
+registerRoot(() => <Composition id="Common" component={Video} width={6} height={4} fps={30} durationInFrames={9} />);
+`,
+  );
+  const script = await bundled(join(folder, "src/index.js"));
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { bytes, diagnostics } = await frame(await load(realm, script), "Common", 5);
+    assert.deepEqual(diagnostics, []);
+    const text = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? text(node.children!)).join("");
+    assert.equal(text(new Replayer().apply(bytes).tree()), "frame 5 badge");
+  }
+});
+
 test("Node and a context without Node's globals send the same bytes", async () => {
   assert.deepEqual(await messages(await load(nodeRealm(), titleCard), all), inOrder);
 });
