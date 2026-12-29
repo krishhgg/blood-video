@@ -1,0 +1,10 @@
+Package {
+    name: "bvideo.remux"
+    entry: "bvideo.remux.main"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.file", caps: [.Fs] }
+        Dep { name: "bvideo.mp4" }
+    ]
+    caps: [.Env, .Fs, .Stdio]
+}

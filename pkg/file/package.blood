@@ -1,0 +1,6 @@
+Package {
+    name: "bvideo.file"
+    deps: [Dep { name: "bvideo.contract" }]
+    test_deps: [Dep { name: "bvideo.mp4" }]
+    caps: [.Fs]
+}

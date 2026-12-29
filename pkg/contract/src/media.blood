@@ -232,7 +232,7 @@ pub fn Track.check(t: Track) -> () fails { MediaError } {
     }
 }
 
-/// The rules that every frame sink and encoder applies to its input and output. It holds the
+/// The rules that every encoder applies to its input and output. It holds the
 /// surfaces that are handed out, and the pictures still waiting for a packet.
 pub struct FrameRules { priv surfaces: Vec<u64>, priv last_pts: Option<i64>, priv waiting: Vec<i64> }
 
@@ -271,13 +271,25 @@ pub fn FrameRules.finish(r: FrameRules) -> () fails { MediaError } {
 }
 
 /// The packet rules, for a muxer to apply to its input. It holds one entry per track, and
-/// the show times that are later than the track's last decode time.
-pub struct PacketRules { priv last_dts: Vec<Option<i64>>, priv ahead: Vec<Vec<i64>> }
+/// the show times that are later than the track's last decode time. After an error, or after
+/// `finish` or `stop`, it refuses every call.
+pub struct PacketRules { priv last_dts: Vec<Option<i64>>, priv ahead: Vec<Vec<i64>>, priv stopped: bool }
 
-pub fn PacketRules.new() -> PacketRules { PacketRules { last_dts: [], ahead: [] } }
+pub fn PacketRules.new() -> PacketRules { PacketRules { last_dts: [], ahead: [], stopped: false } }
+
+/// Call when the muxer itself finds an error.
+pub fn PacketRules.stop(mut r: PacketRules) { r.stopped = true }
+
+/// Call first when the file is finished.
+pub fn PacketRules.finish(mut r: PacketRules) -> () fails { MediaError } {
+    if r.stopped { fail bad("the muxer has failed or finished") }
+    r.stopped = true
+}
 
 /// Checks a track and returns its number.
 pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { MediaError } {
+    if r.stopped { fail bad("the muxer has failed or finished") }
+    errdefer { r.stopped = true }
     track.check()?
     for last in r.last_dts {
         if last.is_some() { fail bad("track added after the first packet") }
@@ -288,6 +300,8 @@ pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { Me
 }
 
 pub fn PacketRules.check(mut r: PacketRules, track: u32, p: Packet) -> () fails { MediaError } {
+    if r.stopped { fail bad("the muxer has failed or finished") }
+    errdefer { r.stopped = true }
     let i = track.to_u64()
     if i >= r.last_dts.len() { fail bad("no such track") }
     if p.data.is_empty() { fail bad("packet has no data") }

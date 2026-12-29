@@ -1,0 +1,48 @@
+/// A test program for the muxer. `check.py` beside it makes the input and checks the output.
+namespace bvideo.remux
+
+@derive(Show)
+priv struct BadList { line: str }
+
+/// Muxes the packets that a list names. `args` are the list, a file with the packet bytes, and the
+/// output. A line of the list is one of:
+///
+/// - `video TIMESCALE WIDTH HEIGHT CONFIG_AT CONFIG_SIZE`
+/// - `sound SAMPLE_RATE CHANNELS CONFIG_AT CONFIG_SIZE`
+/// - `packet TRACK PTS DTS DURATION KEY AT SIZE`
+priv fn remux(args: Vec<str>) -> () needs { std.sys.Fs } fails { BadList, bvideo.contract.MediaError, std.sys.IoError, std.Malformed, std.Overflow } {
+    if args.len() != 3 { fail BadList { line: "expected: LIST BYTES OUTPUT" } }
+    let list = std.sys.Fs.read_text(args[0])?
+    let source = std.sys.Fs.open(args[1], .Read)?
+    defer std.sys.Fs.close_quiet(move source)
+    let w = bvideo.file.Writer.create(args[2], bvideo.mp4.Muxer.new())?
+    defer w.close()
+    for line in list.lines() {
+        let words = line.split(" ")
+        let n = [std.num.parse_i64(word)? for word in words.view_of()[1..]]
+        if words[0] == "video" && n.len() == 5 {
+            let config = std.sys.Fs.read_exact_at(source, n[3].to_u64(), n[4].to_u64())?
+            let _ = w.add_track(bvideo.contract.Track { timescale: n[0].to_u32(), format: .H264 { width: n[1].to_u32(), height: n[2].to_u32(), color: .Bt709Limited, config } })?
+        } else if words[0] == "sound" && n.len() == 4 {
+            let config = std.sys.Fs.read_exact_at(source, n[2].to_u64(), n[3].to_u64())?
+            let _ = w.add_track(bvideo.contract.Track { timescale: n[0].to_u32(), format: .Aac { sample_rate: n[0].to_u32(), channels: n[1].to_u16(), config } })?
+        } else if words[0] == "packet" && n.len() == 7 {
+            let data = std.sys.Fs.read_exact_at(source, n[5].to_u64(), n[6].to_u64())?
+            w.write(n[0].to_u32(), bvideo.contract.Packet { pts: n[1], dts: n[2], duration: n[3].to_u64(), key: n[4] == 1, data })?
+        } else {
+            fail BadList { line: line.clone() }
+        }
+    }
+    w.finish()?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { remux(std.os.args())?; 0 } catch {
+            BadList { line } => { std.sys.Stdio.eprintln("remux: $line"); 2 }
+            bvideo.contract.MediaError.Invalid { why } | bvideo.contract.MediaError.Unsupported { why } | bvideo.contract.MediaError.Failed { why } => { std.sys.Stdio.eprintln("remux: $why"); 1 }
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("remux: $path: ${kind.message()}"); 1 }
+            std.Malformed { .. } | std.Overflow { .. } => { std.sys.Stdio.eprintln("remux: a number in the list is wrong"); 2 }
+        }
+    }
+}

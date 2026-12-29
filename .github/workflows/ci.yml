@@ -47,6 +47,15 @@ jobs:
       - run: blood check
       - run: blood lint
       - run: blood test
+      # ffmpeg only makes the input and checks the output. Our code does not use it.
+      - name: Install ffmpeg for the MP4 check
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Check MP4 files with ffmpeg
+        if: runner.os == 'Linux'
+        run: |
+          blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
+          python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
 
   node:
     name: Node
