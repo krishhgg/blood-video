@@ -1,0 +1,19 @@
+namespace bvideo.draw
+
+test "a group is unsure if something reaches out of its box and it is not only moved" {
+    let own = box(10.0, 20.0, 100.0, 50.0)
+    let steps: fn(bvideo.contract.Rect) -> u32 = { inside => unsure_group_steps(box(10.0, 20.0, 100.0, 50.0), inside, false, 1.0) }
+    // The same box, a smaller one, and one that reaches out only by rounding.
+    assert steps(own) == 0 && steps(box(30.0, 30.0, 10.0, 10.0)) == 0 && steps(box(9.995, 20.0, 100.0, 50.0)) == 0
+    // One unit of layout on each side.
+    let unit = 0.015625f32
+    assert steps(box(10.0 - unit, 20.0, 50.0, 50.0)) == 255
+    assert steps(box(10.0, 20.0 - unit, 50.0, 50.0)) == 255
+    assert steps(box(10.0, 20.0, 100.0 + unit, 50.0)) == 255
+    assert steps(box(10.0, 20.0, 100.0, 50.0 + unit)) == 255
+    // An empty box counts with its place.
+    assert steps(box(10.0, 90.0, 0.0, 0.0)) == 255
+    // Moves by whole pixels change nothing, and a faint group can only differ by as much as it shows.
+    let far = box(10.0, 20.0, 100.0, 90.0)
+    assert unsure_group_steps(own, far, true, 0.5) == 0 && unsure_group_steps(own, far, false, 0.5) == 128
+}

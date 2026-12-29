@@ -1,0 +1,27 @@
+namespace bvideo.draw
+
+/// How much a group can differ from Chromium's at most, in steps of 255, because Chromium may draw it by itself first and
+/// put the finished picture in its place. What is in it is then blurred or moved a little, and we never do that. 0 if it
+/// does not happen. The caller should warn from 3 steps on: a flat area may differ by 2.
+///
+/// This is for an element with an opacity below 1, or in a pure scale with an `opacity` of 1. `own` is its border box. `inside`
+/// is the smallest box around the border boxes of all elements in it, after the transforms inside of it. Both are in the
+/// space of the element, without its own transform. Elements with nothing to draw count too, because they can cause this, and
+/// they are not in the list. So only the maker of the list can tell. What an `overflow: hidden` in the group cuts off does not
+/// count, and neither do shadows, outlines and glyphs.
+///
+/// `only_moves` says that all transforms around the element, on it and inside of it together are moves by whole pixels.
+///
+/// We do not know when exactly it happens, only that it does not if everything lies in the box. So this also counts groups
+/// that are the same in Chromium.
+pub fn unsure_group_steps(own: bvideo.contract.Rect, inside: bvideo.contract.Rect, only_moves: bool, opacity: f32) -> u32 {
+    if only_moves { return 0 }
+    let (a, b) = (own.x.to_f64(), inside.x.to_f64())
+    let (c, d) = (own.y.to_f64(), inside.y.to_f64())
+    let over = [a - b, c - d, b + inside.width.to_f64() - a - own.width.to_f64(), d + inside.height.to_f64() - c - own.height.to_f64()]
+    if (over.all { v => v <= OVER }) { return 0 }
+    (opacity.to_f64() * 255.0).ceil().to_u32()
+}
+
+/// Layout places boxes on 1/64 px. A box that reaches out by less than half of that does so only by rounding.
+priv const OVER: f64 = 0.0078125
