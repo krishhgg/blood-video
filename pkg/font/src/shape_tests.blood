@@ -1,0 +1,126 @@
+namespace font
+
+// The sample font has 1000 units per em. At 1000 px a unit is a pixel.
+priv const EM: i64 = 65536000
+
+priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
+    try {
+        let r = parse(data.clone())?.shape(text, EM, options)?
+        "${r.width / ONE}"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, at, tag, .. } => "$feature $at $tag",
+        OutOfRange.Position => "position",
+        OutOfRange.Size => "range",
+    }
+}
+
+test "glyphs follow each other by their advances" {
+    let r = parse(sample())?.shape("A B", EM, ShapeOptions {})?
+    assert r.glyphs.len() == 3
+    assert r.glyphs[0] == Glyph { id: 1, at: 0, x: 0, y: 0, advance: 600 * ONE }
+    assert r.glyphs[1] == Glyph { id: 4, at: 1, x: 600 * ONE, y: 0, advance: 450 * ONE }
+    assert r.glyphs[2] == Glyph { id: 2, at: 2, x: 1050 * ONE, y: 0, advance: 400 * ONE }
+    assert r.width == 1450 * ONE
+}
+
+test "advances keep fractions of a pixel" {
+    let r = parse(sample())?.shape("A", px(13.3), ShapeOptions {})?
+    // 0.6 * 13.3 px
+    assert r.width == px(7.98)
+}
+
+test "pairs are kerned by list, by class and by the old table" {
+    let list = sample_with("GPOS", layout_table("kern", 2, 0, [pair_list()]))
+    let grid = sample_with("GPOS", layout_table("kern", 9, 0, [pair_grid()]))
+    let old = sample_with("kern", old_kern())
+    assert width_of(list, "AB", ShapeOptions {}) == "950"
+    assert width_of(list, "BA", ShapeOptions {}) == "1000"
+    assert width_of(grid, "AB", ShapeOptions {}) == "930"
+    assert width_of(grid, "AA", ShapeOptions {}) == "1200"
+    assert width_of(old, "AB", ShapeOptions {}) == "970"
+    for f in [list, grid, old] {
+        assert width_of(f, "AB", ShapeOptions { kerning: false }) == "1000"
+    }
+}
+
+test "GPOS kerning replaces the old table" {
+    assert width_of(full_sample(), "AA", ShapeOptions {}) == "1200"
+    assert parse(full_sample())?.kern.is_some()
+}
+
+test "the first matching pair rule wins" {
+    let both = layout_table("kern", 2, 0, [pair_list(), words([1, 18, 4, 0, 1, 12, 1, 2, -900, 1, 1, 1])])
+    assert width_of(sample_with("GPOS", move both), "AB", ShapeOptions {}) == "950"
+}
+
+test "ligatures are reported where they start" {
+    let f = sample_with("GSUB", layout_table("liga", 4, 0, [ligature()]))
+    assert width_of(f, "AAB", ShapeOptions {}) == "Feature.Substitution 1 liga"
+    assert width_of(f, "BA", ShapeOptions {}) == "1000"
+    assert width_of(f, "AB", ShapeOptions { ligatures: false }) == "1000"
+}
+
+test "features that are off by default are ignored" {
+    let f = sample_with("GSUB", layout_table("ss01", 4, 0, [ligature()]))
+    assert width_of(f, "AB", ShapeOptions {}) == "1000"
+}
+
+test "contextual rules count only when they change something" {
+    let first_wins = sample_with("GSUB", layout_table("calt", 6, 0, [leave_alone(), change_before()]))
+    let changes = sample_with("GSUB", layout_table("calt", 6, 0, [change_before()]))
+    assert width_of(first_wins, "AB", ShapeOptions {}) == "1000"
+    assert width_of(changes, "AB", ShapeOptions {}) == "Feature.Substitution 0 calt"
+    assert width_of(changes, "A", ShapeOptions {}) == "600"
+}
+
+test "other positioning rules are reported" {
+    let f = sample_with("GPOS", layout_table("kern", 1, 0, [words([1, 8, 4, 9, 1, 1, 2])]))
+    assert width_of(f, "AB", ShapeOptions {}) == "Feature.Positioning 1 kern"
+    assert width_of(f, "A", ShapeOptions {}) == "600"
+}
+
+test "text this package cannot set is named" {
+    let f = sample()
+    assert width_of(f, "A€", ShapeOptions {}) == "Feature.MissingGlyph 1 "
+    assert width_of(f, "A\n", ShapeOptions {}) == "Feature.ControlCharacter 1 "
+    assert width_of(f, "שלום", ShapeOptions {}) == "Feature.BidirectionalText 0 "
+    assert width_of(f, "e\u{301}", ShapeOptions {}) == "Feature.MissingGlyph 0 "
+    assert width_of(f, "A\u{301}", ShapeOptions {}) == "Feature.CombiningMark 1 "
+    assert width_of(f, "A\u{200D}", ShapeOptions {}) == "Feature.InvisibleCharacter 1 "
+    assert width_of(f, "नमस्ते", ShapeOptions {}) == "Feature.Script 0 "
+    assert width_of(f, "😀", ShapeOptions {}) == "Feature.Script 0 "
+}
+
+test "shared characters join the script around them" {
+    let chars = [Char { code: c, at: 0, glyph: 1, script: script_of(c).unwrap_or(1) } for c in "1 (A) Б)".chars()]
+    resolve_scripts(mut chars)
+    // The closing bracket matches the opening one, which had the first letter's script.
+    assert [c.script for c in chars] == [LATN, LATN, LATN, LATN, LATN, LATN, CYRL, CYRL]
+}
+
+test "only the last 32 open brackets are remembered" {
+    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it.
+    for (between, script) in [(31u64, LATN), (32, CYRL)] {
+        let text = "A["
+        for _ in 0..between { text.push("(") }
+        text.push("Б]")
+        let chars = [Char { code: c, at: 0, glyph: 1, script: script_of(c).unwrap_or(1) } for c in text.chars()]
+        resolve_scripts(mut chars)
+        assert chars[chars.len() - 1].script == script
+    }
+}
+
+test "line metrics round each part on its own" {
+    let f = parse(sample())?
+    let m = f.line_metrics(px(12.0))?
+    // 9.6, 2.4 and 1.08 px
+    assert m == LineMetrics { ascent: 10 * ONE, descent: 2 * ONE, line_gap: ONE }
+    assert m.normal_height() == 13 * ONE
+}
+
+test "sizes outside the range are refused" {
+    assert (try parse(sample())?.line_metrics(-1)).is_err()
+    assert (try parse(sample())?.line_metrics(MAX_SIZE + 1)).is_err()
+    assert parse(sample())?.line_metrics(0)?.normal_height() == 0
+}

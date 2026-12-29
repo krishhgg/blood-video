@@ -1,0 +1,25 @@
+namespace font
+
+/// Vertical metrics of a font at one size, each rounded to a whole pixel the way browsers do.
+/// All are in 1/65536 px and measured away from the baseline.
+@derive(Copy, Eq, Show)
+pub struct LineMetrics {
+    pub ascent: i64
+    pub descent: i64
+    pub line_gap: i64
+}
+
+/// The height CSS calls `line-height: normal`.
+pub fn LineMetrics.normal_height(m: LineMetrics) -> i64 { m.ascent + m.descent + m.line_gap }
+
+pub fn Font.line_metrics(f: Font, size: i64) -> LineMetrics fails { OutOfRange } {
+    if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
+    LineMetrics {
+        ascent: whole(scale(f, f.ascent, size))
+        descent: whole(scale(f, f.descent, size))
+        line_gap: whole(scale(f, f.line_gap, size))
+    }
+}
+
+/// Rounds to a whole pixel, halves up.
+priv fn whole(v: i64) -> i64 { floor_div(v + ONE / 2, ONE) * ONE }

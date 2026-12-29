@@ -1,0 +1,212 @@
+namespace font
+
+/// How far glyph `i` is drawn from its pen position, and what is added to its advance.
+/// All in font units.
+@derive(Copy)
+priv struct Shift {
+    x: i64
+    y: i64
+    advance: i64
+}
+
+@derive(Copy)
+priv struct Pair {
+    first: Shift
+    second: Shift
+    /// The rule also moves the second glyph, so that glyph cannot start the next pair.
+    uses_second: bool
+}
+
+/// Applies GPOS rules and adds the results to `shifts`, which has an entry for each glyph of the
+/// text. Returns the first glyph that needs a rule other than pair kerning, if any.
+priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Runs, mut starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
+    for r in rules {
+        let l = read_lookup(d, t, r.lookup, mut work)?
+        find_starters(mut starters, d, t, l, 9, 7, mut work)?
+        if starters.list.is_empty() { continue }
+        let found = if l.flags & 6 == 0 {
+            kern(d, t, l, line, starters, mut shifts, mut work)?
+        } else {
+            kern(d, t, l, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut shifts, mut work)?
+        }
+        if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
+    }
+    .None
+}
+
+/// Applies the pairs of one lookup. Returns the first place where another kind of rule applies.
+priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
+    for (start, end) in line.spans {
+        let ids = line.ids.view_of()[start..end]
+        spend(mut work, 1 + end - start, t, l.at)?
+        let i = start
+        while i < end {
+            let step = 1u64
+            let next = starters.heads[line.slots[i]]
+            while next != NONE {
+                let starter = starters.list[next.to_u64()]
+                next = starter.next
+                let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 9)?
+                spend(mut work, 4, t, sub.at)?
+                if sub.kind != 2 {
+                    match other_rule(d, t, sub, l.flags, ids, i - start, mut work)? {
+                        .Differs => continue,
+                        .Keeps => break,
+                        .Replaces => { return .Some(line.places[i]) },
+                    }
+                }
+                if i + 1 == end { break }
+                if pair_rule(d, t, sub.at, line.ids[i], line.ids[i + 1], mut work)? is .Some(p) {
+                    add_shift(mut shifts[line.places[i]], p.first)
+                    add_shift(mut shifts[line.places[i + 1]], p.second)
+                    if p.uses_second { step = 2 }
+                    break
+                }
+            }
+            i += step
+        }
+    }
+    .None
+}
+
+/// Whether a rule that this package does not apply would act at glyph `i`, which it can start at.
+priv fn other_rule(d: [u8], t: Table, sub: Subtable, flags: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+    let at = sub.at
+    let format = u16_at(d, t, at)?
+    let acts = match sub.kind {
+        // Cursive: this glyph has a place to leave from and the next one a place to enter.
+        3 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            i + 1 < ids.len() && anchor(d, t, at, ids[i], 2, mut work)? && anchor(d, t, at, ids[i + 1], 0, mut work)?
+        }
+        // Marks, attached to a glyph before them. Which one that is depends on the flags in ways
+        // that were not measured.
+        4 | 5 | 6 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            flags & 6 != 0 || (i > 0 && coverage(d, t, follow(d, t, at, at + 4)?, ids[i - 1], mut work)?.is_some())
+        }
+        // GSUB has the same contextual rules, as kinds 5 and 6.
+        7 | 8 => { return in_context(d, t, Subtable { at, kind: sub.kind - 2 }, format, ids, i, mut work)? }
+        _ => true,
+    }
+    if acts { .Replaces } else { .Differs }
+}
+
+/// Whether a cursive rule has an anchor for the glyph: the entry at `field` 0, the exit at 2.
+priv fn anchor(d: [u8], t: Table, at: u64, glyph: u64, field: u64, mut work: u64) -> bool fails { Malformed } {
+    let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, glyph, mut work)? else { return false }
+    if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
+    u16_at(d, t, at + 6 + index * 4 + field)? != 0
+}
+
+priv fn add_shift(mut to: Shift, by: Shift) {
+    to.x += by.x
+    to.y += by.y
+    to.advance += by.advance
+}
+
+priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64, mut work: u64) -> Option<Pair> fails { Malformed } {
+    let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, a, mut work)? else { return .None }
+    let one = u16_at(d, t, at + 4)?
+    let two = u16_at(d, t, at + 6)?
+    let size_one = value_size(one)
+    let size = size_one + value_size(two)
+    let value = 0u64
+    match u16_at(d, t, at)? {
+        1 => {
+            // Pairs listed by glyph.
+            if index >= u16_at(d, t, at + 8)? { fail malformed(t, at, .BadValue) }
+            let set = follow(d, t, at, at + 10 + index * 2)?
+            if set == 0 { return .None }
+            let count = u16_at(d, t, set)?
+            let row = search(d, t, set + 2, 2 + size, count, b, mut work)?
+            if row == count { return .None }
+            let record = set + 2 + row * (2 + size)
+            if u16_at(d, t, record)? != b { return .None }
+            value = record + 2
+        }
+        2 => {
+            // A grid of glyph classes. A covered first glyph always matches, even with value 0.
+            let row = class_of(d, t, follow(d, t, at, at + 8)?, a, mut work)?
+            let column = class_of(d, t, follow(d, t, at, at + 10)?, b, mut work)?
+            let columns = u16_at(d, t, at + 14)?
+            if row >= u16_at(d, t, at + 12)? || column >= columns { return .None }
+            value = at + 16 + (row * columns + column) * size
+        }
+        _ => { fail malformed(t, at, .BadValue) }
+    }
+    .Some(Pair {
+        first: read_value(d, t, value, one)?
+        second: read_value(d, t, value + size_one, two)?
+        uses_second: two != 0
+    })
+}
+
+/// Bytes in a value record: two for each bit of its format.
+priv fn value_size(format: u64) -> u64 {
+    let bits = 0u64
+    let rest = format
+    while rest != 0 {
+        bits += rest & 1
+        rest >>= 1
+    }
+    bits * 2
+}
+
+/// Reads placement and horizontal advance. Device tables only adjust hinted sizes, so unhinted
+/// text ignores them, and vertical advance has no meaning here.
+priv fn read_value(d: [u8], t: Table, start: u64, format: u64) -> Shift fails { Malformed } {
+    let at = start
+    let v = Shift { x: 0, y: 0, advance: 0 }
+    if format & 1 != 0 {
+        v.x = i16_at(d, t, at)?
+        at += 2
+    }
+    if format & 2 != 0 {
+        v.y = i16_at(d, t, at)?
+        at += 2
+    }
+    if format & 4 != 0 { v.advance = i16_at(d, t, at)? }
+    v
+}
+
+/// Adds pairs from the old kern table. Returns false if it holds a kind this package cannot apply.
+priv fn kern_table(d: [u8], t: Table, line: Runs, mut shifts: Vec<Shift>, mut work: u64) -> bool fails { Malformed } {
+    if u16_at(d, t, 0)? != 0 { return false }
+    let tables = u16_at(d, t, 2)?
+    let at = 4u64
+    for _ in 0..tables {
+        spend(mut work, 4, t, at)?
+        // Horizontal pair list (format 0) with no special meaning.
+        if u16_at(d, t, at + 4)? != 1 { return false }
+        let count = u16_at(d, t, at + 6)?
+        need(t, at + 14, count * 6)?
+        // The stored length has 16 bits. In a large subtable it wraps around.
+        let len = u16_at(d, t, at + 2)?
+        let whole = 14 + count * 6
+        if len == whole & 0xFFFF { len = whole }
+        if len < 14 { fail malformed(t, at + 2, .BadValue) }
+        for (start, end) in line.spans {
+            spend(mut work, 1, t, at)?
+            for i in start + 1..end {
+                let row = pair_row(d, t, at + 14, count, (line.ids[i - 1] << 16) | line.ids[i], mut work)?
+                if row < count { shifts[line.places[i - 1]].advance += i16_at(d, t, at + 18 + row * 6)? }
+            }
+        }
+        at += len
+    }
+    true
+}
+
+/// Index of a glyph pair in a sorted list, or `count` if it is not there.
+priv fn pair_row(d: [u8], t: Table, at: u64, count: u64, pair: u64, mut work: u64) -> u64 fails { Malformed } {
+    let lo = 0u64
+    let hi = count
+    spend(mut work, 1, t, at)?
+    while lo < hi {
+        spend(mut work, 1, t, at)?
+        let mid = (lo + hi) / 2
+        if u32_at(d, t, at + mid * 6)? < pair { lo = mid + 1 } else { hi = mid }
+    }
+    if lo < count && u32_at(d, t, at + lo * 6)? == pair { lo } else { count }
+}

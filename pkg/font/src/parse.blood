@@ -1,5 +1,13 @@
 namespace font
 
+/// 1 px in the fixed-point numbers used for every size, offset and advance.
+///
+/// All arithmetic is on integers, so results do not depend on the CPU.
+pub const ONE: i64 = 65536
+
+/// Largest size: 8192 px per em.
+pub const MAX_SIZE: i64 = 536870912
+
 priv const HEAD: u32 = 0x68656164
 priv const HHEA: u32 = 0x68686561
 priv const MAXP: u32 = 0x6D617870
@@ -9,6 +17,11 @@ priv const NAME: u32 = 0x6E616D65
 priv const CMAP: u32 = 0x636D6170
 priv const LOCA: u32 = 0x6C6F6361
 priv const GLYF: u32 = 0x676C7966
+priv const KERN: u32 = 0x6B65726E
+priv const GPOS: u32 = 0x47504F53
+priv const GSUB: u32 = 0x47535542
+priv const GDEF: u32 = 0x47444546
+
 /// A TrueType font held in memory. Make one with `parse`.
 pub struct Font {
     priv data: Vec<u8>
@@ -27,6 +40,10 @@ pub struct Font {
     priv hmtx: Table
     priv loca: Table
     priv glyf: Table
+    priv kern: Option<Table>
+    priv gpos: Option<Table>
+    priv gsub: Option<Table>
+    priv gdef: Option<Table>
 }
 
 pub fn Font.family(f: Font) -> view str { f.family }
@@ -43,6 +60,17 @@ pub fn Font.glyph_count(f: Font) -> u32 { f.glyphs.to_u32() }
 /// Font units in one em. Divide outline coordinates by this and by `UNIT` to get ems.
 pub fn Font.units_per_em(f: Font) -> i64 { f.units }
 
+/// Pixels as a fixed-point number, rounded to nearest. NaN gives 0 and huge values saturate.
+pub fn px(v: f64) -> i64 {
+    let scaled = v * 65536.0
+    if scaled < 0.0 { (scaled - 0.5).to_i64() } else { (scaled + 0.5).to_i64() }
+}
+
+pub fn to_px(v: i64) -> f64 { v.to_f64() / 65536.0 }
+
+/// Font units scaled to `size`.
+priv fn scale(f: Font, units: i64, size: i64) -> i64 { mul_div(units, size, f.units) }
+
 /// Reads the font's tables. The bytes are untrusted: damaged files fail and never trap.
 pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let d = data.view_of()
@@ -53,8 +81,10 @@ pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
             fail Unsupported { feature, tag: tag_text(tag) }
         }
     }
+    let gsub = dir.find(GSUB)
+    let gpos = dir.find(GPOS)
     for tag in [0x6D6F7278u32, 0x6D6F7274, 0x6B657278] {
-        let replaced = dir.find(if tag == 0x6B657278 { 0x47504F53 } else { 0x47535542 }).is_some()
+        let replaced = if tag == 0x6B657278 { gpos.is_some() } else { gsub.is_some() }
         if dir.find(tag).is_some() && !replaced {
             fail Unsupported { feature: .AppleLayout, tag: tag_text(tag) }
         }
@@ -102,11 +132,13 @@ pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         .None => Names { family: "", style: "" },
     }
     let chars = find_char_map(d, dir.require(CMAP)?)?
+    let kern = dir.find(KERN)
+    let gdef = dir.find(GDEF)
     Font {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
         ascent: line.ascent, descent: -line.descent, line_gap: line.gap
-        chars, hmtx, loca, glyf
+        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef
         data: move data
     }
 }
@@ -258,6 +290,12 @@ priv fn push_utf8(mut out: std.bytes.Bytes, c: u32) {
         out.push_byte((0x80 | ((c >> 6) & 63)).to_u8())
         out.push_byte((0x80 | (c & 63)).to_u8())
     }
+}
+
+/// Horizontal advance in font units. `glyph` must be below `glyphs`.
+priv fn advance_units(f: Font, glyph: u64) -> i64 fails { Malformed } {
+    let row = std.num.min(glyph, f.long_metrics - 1)
+    u16_at(f.data, f.hmtx, row * 4)?.to_i64()
 }
 
 /// Left side bearing in font units.

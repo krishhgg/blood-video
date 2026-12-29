@@ -1,0 +1,190 @@
+namespace font
+
+// Structures shared by GSUB and GPOS: scripts, features, lookups, coverage and glyph classes.
+
+/// One lookup that is on by default, and the feature that turns it on.
+@derive(Copy)
+priv struct Rule {
+    feature: u32
+    lookup: u64
+}
+
+priv const KERN_FEATURE: u32 = 0x6B65726E
+
+/// Features that browsers turn on for all horizontal text from left to right, in both tables. A
+/// font may put any of them in GSUB or in GPOS, whatever they are meant for.
+///
+/// Measured: testdata/feature_fonts.py builds a font for each registered feature and each table, and
+/// testdata/capture_features.mjs asks Chromium 161 which of them change the text. HarfBuzz 15 gives
+/// the same list, except that `chws` is only on in Chromium.
+priv const DEFAULT_FEATURES: [u32; 23] = [
+    0x6162766D, 0x626C776D, 0x63616C74, 0x63636D70, 0x63687773, 0x636C6967, 0x63757273, 0x64697374 // abvm blwm calt ccmp chws clig curs dist
+    0x6B65726E, 0x6C696761, 0x6C6F636C, 0x6C747261, 0x6C74726D, 0x6D61726B, 0x6D6B6D6B, 0x72616E64 // kern liga locl ltra ltrm mark mkmk rand
+    0x72636C74, 0x726C6967, 0x7276726E, 0x48617266, 0x48415246, 0x42757A7A, 0x42555A5A // rclt rlig rvrn Harf HARF Buzz BUZZ
+]
+
+/// Those that `ShapeOptions.ligatures` turns off: liga, clig and calt.
+priv const LIGATURES: [u32; 3] = [0x6C696761, 0x636C6967, 0x63616C74]
+
+/// Features that browsers turn on for digits around a fraction slash: frac, numr and dnom.
+priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
+
+/// Offset of the rules for the script's default language, or 0 without any.
+priv fn default_language(d: [u8], t: Table, script: u32, mut work: u64) -> u64 fails { Malformed } {
+    let scripts = u16_at(d, t, 4)?
+    let count = u16_at(d, t, scripts)?
+    // The script itself, then the fallbacks browsers try, in order.
+    for wanted in [script, 0x44464C54u32, 0x64666C74, 0x6C61746E] {
+        spend(mut work, count, t, scripts)?
+        for i in 0..count {
+            let at = scripts + 2 + i * 6
+            if u32_at(d, t, at)? != wanted { continue }
+            let entry = part_at(d, t, scripts, at + 4)?
+            return follow(d, t, entry, entry)?
+        }
+    }
+    0
+}
+
+/// The lookups of the wanted features, once each, in the order they apply. A feature that the font
+/// marks as required is always wanted.
+priv fn active_rules(d: [u8], t: Table, script: u32, wanted: [u32], mut work: u64) -> Vec<Rule> fails { Malformed } {
+    let rules: Vec<Rule> = []
+    let language = default_language(d, t, script, mut work)?
+    if language == 0 { return rules }
+    let features = u16_at(d, t, 6)?
+    let required = u16_at(d, t, language + 2)?
+    if required != 0xFFFF { add_rules(d, t, features, required, [], mut rules, mut work)? }
+    for i in 0..u16_at(d, t, language + 4)? {
+        add_rules(d, t, features, u16_at(d, t, language + 6 + i * 2)?, wanted, mut rules, mut work)?
+    }
+    rules.sort_by { a, b => a.lookup.cmp(b.lookup) }
+    rules
+}
+
+/// Adds the lookups of feature `index` if it is one of `wanted`, or if `wanted` is empty.
+priv fn add_rules(d: [u8], t: Table, features: u64, index: u64, wanted: [u32], mut rules: Vec<Rule>, mut work: u64) fails { Malformed } {
+    spend(mut work, 4, t, features)?
+    if index >= u16_at(d, t, features)? { fail malformed(t, features, .BadValue) }
+    let at = features + 2 + index * 6
+    let tag = u32_at(d, t, at)?.to_u32()
+    if !wanted.is_empty() && !lists(wanted, tag) { return }
+    let feature = part_at(d, t, features, at + 4)?
+    for j in 0..u16_at(d, t, feature + 2)? {
+        let lookup = u16_at(d, t, feature + 4 + j * 2)?
+        spend(mut work, rules.len() + 1, t, feature)?
+        if !rules.any({ r => r.lookup == lookup }) { rules.push(Rule { feature: tag, lookup }) }
+    }
+}
+
+/// Whether the script's default language lists the feature, even if it has no lookups. A required
+/// feature does not count, as in HarfBuzz.
+priv fn has_feature(d: [u8], t: Table, script: u32, wanted: u32, mut work: u64) -> bool fails { Malformed } {
+    let language = default_language(d, t, script, mut work)?
+    if language == 0 { return false }
+    let features = u16_at(d, t, 6)?
+    let count = u16_at(d, t, features)?
+    let listed = u16_at(d, t, language + 4)?
+    spend(mut work, 2 * listed, t, language)?
+    for i in 0..listed {
+        let index = u16_at(d, t, language + 6 + i * 2)?
+        if index < count && u32_at(d, t, features + 2 + index * 6)? == wanted { return true }
+    }
+    false
+}
+
+@derive(Copy)
+priv struct Lookup {
+    at: u64
+    kind: u64
+    flags: u64
+    count: u64
+}
+
+priv fn read_lookup(d: [u8], t: Table, index: u64, mut work: u64) -> Lookup fails { Malformed } {
+    spend(mut work, 4, t, 8)?
+    let list = u16_at(d, t, 8)?
+    if index >= u16_at(d, t, list)? { fail malformed(t, list, .BadValue) }
+    let at = part_at(d, t, list, list + 2 + index * 2)?
+    Lookup { at, kind: u16_at(d, t, at)?, flags: u16_at(d, t, at + 2)?, count: u16_at(d, t, at + 4)? }
+}
+
+@derive(Copy)
+priv struct Subtable {
+    at: u64
+    kind: u64
+}
+
+/// Subtable `i`, following the extension kind to the real one.
+priv fn read_subtable(d: [u8], t: Table, l: Lookup, i: u64, extension: u64) -> Subtable fails { Malformed } {
+    let at = part_at(d, t, l.at, l.at + 6 + i * 2)?
+    if l.kind != extension { return Subtable { at, kind: l.kind } }
+    let kind = u16_at(d, t, at + 2)?
+    let offset = u32_at(d, t, at + 4)?
+    if u16_at(d, t, at)? != 1 || kind == extension || offset == 0 { fail malformed(t, at, .BadValue) }
+    Subtable { at: at + offset, kind }
+}
+
+/// Position of a glyph in a coverage table, or `.None` if the glyph is not covered. Without a
+/// table, `at` is 0 and no glyph is.
+priv fn coverage(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> Option<u64> fails { Malformed } {
+    if at == 0 { return .None }
+    spend(mut work, 1, t, at)?
+    let format = u16_at(d, t, at)?
+    let count = u16_at(d, t, at + 2)?
+    if format == 1 {
+        let i = search(d, t, at + 4, 2, count, glyph, mut work)?
+        return if i < count && u16_at(d, t, at + 4 + i * 2)? == glyph { .Some(i) } else { .None }
+    }
+    if format != 2 { fail malformed(t, at, .BadValue) }
+    // Ranges are start, end, first index. Find the first range that ends at or after the glyph.
+    let i = search(d, t, at + 6, 6, count, glyph, mut work)?
+    if i == count { return .None }
+    let start = u16_at(d, t, at + 4 + i * 6)?
+    if glyph < start { return .None }
+    .Some(u16_at(d, t, at + 8 + i * 6)? + (glyph - start))
+}
+
+/// Class of a glyph. Glyphs that are not listed are in class 0. Without a table, `at` is 0 and all
+/// glyphs are.
+priv fn class_of(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> u64 fails { Malformed } {
+    if at == 0 { return 0 }
+    spend(mut work, 1, t, at)?
+    let format = u16_at(d, t, at)?
+    if format == 1 {
+        let start = u16_at(d, t, at + 2)?
+        if glyph < start || glyph - start >= u16_at(d, t, at + 4)? { return 0 }
+        return u16_at(d, t, at + 6 + (glyph - start) * 2)?
+    }
+    if format != 2 { fail malformed(t, at, .BadValue) }
+    let count = u16_at(d, t, at + 2)?
+    let i = search(d, t, at + 6, 6, count, glyph, mut work)?
+    if i == count || glyph < u16_at(d, t, at + 4 + i * 6)? { return 0 }
+    u16_at(d, t, at + 8 + i * 6)?
+}
+
+/// Index of the first of `count` sorted values, `step` bytes apart, that is not below `v`.
+priv fn search(d: [u8], t: Table, at: u64, step: u64, count: u64, v: u64, mut work: u64) -> u64 fails { Malformed } {
+    let lo = 0u64
+    let hi = count
+    while lo < hi {
+        spend(mut work, 1, t, at)?
+        let mid = (lo + hi) / 2
+        if u16_at(d, t, at + mid * step)? < v { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+priv fn lists(tags: [u32], tag: u32) -> bool {
+    for t in tags {
+        if t == tag { return true }
+    }
+    false
+}
+
+/// What a font calls a glyph in GDEF: 1 base, 2 ligature, 3 mark, 0 if it does not say.
+priv fn glyph_kind(d: [u8], gdef: Option<Table>, glyph: u64, mut work: u64) -> u64 fails { Malformed } {
+    let .Some(t) = gdef else { return 0 }
+    let classes = u16_at(d, t, 4)?
+    class_of(d, t, classes, glyph, mut work)?
+}

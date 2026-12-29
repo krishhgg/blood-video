@@ -1,0 +1,143 @@
+namespace font
+
+// Most rules of a font concern glyphs that a line does not have. So each lookup is first asked
+// which of the line's glyphs can start its rules, once for each different glyph. Only the places
+// where a rule can start are then tried.
+
+/// All runs of one script, as a lookup sees them.
+priv struct Runs {
+    ids: Vec<u64>
+    /// Where each glyph is in the whole text.
+    places: Vec<u64>
+    /// Index of each glyph in `Starters.known`.
+    slots: Vec<u64>
+    /// Start and end of each run. No rule looks across.
+    spans: Vec<(u64, u64)>
+}
+
+priv const NONE: u32 = 0xFFFFFFFF
+
+/// A subtable with rules that can start at a glyph.
+@derive(Copy)
+priv struct Starter {
+    subtable: u32
+    slot: u32
+    /// The next one for the same glyph, or `NONE`.
+    next: u32
+}
+
+/// For one lookup at a time, the subtables that can start at each different glyph of a line.
+priv struct Starters {
+    /// The different glyphs, sorted.
+    known: Vec<u64>
+    /// The first starter of each of them, or `NONE`.
+    heads: Vec<u32>
+    list: Vec<Starter>
+}
+
+/// Collects the runs of `script` from the whole text.
+priv fn line_of(chars: [Char], script: u32) -> (Runs, Starters) {
+    let line = Runs { ids: [], places: [], slots: [], spans: [] }
+    for i in 0..chars.len() {
+        if chars[i].script != script { continue }
+        if i == 0 || chars[i - 1].script != script { line.spans.push((line.ids.len(), 0)) }
+        line.ids.push(chars[i].glyph)
+        line.places.push(i)
+        line.spans[line.spans.len() - 1].1 = line.ids.len()
+    }
+    let sorted = line.ids.clone()
+    sorted.sort()
+    let known: Vec<u64> = []
+    for id in sorted {
+        if known.is_empty() || known[known.len() - 1] != id { known.push(id) }
+    }
+    for id in line.ids { line.slots.push(first_not_below(known, id)) }
+    let heads = Vec.filled(known.len(), NONE)
+    (line, Starters { known, heads, list: [] })
+}
+
+priv fn first_not_below(sorted: [u64], v: u64) -> u64 {
+    let lo = 0u64
+    let hi = sorted.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if sorted[mid] < v { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+/// The line without the glyphs that the lookup passes over. Its flags can name bases or ligatures.
+/// Runs never contain marks, so the flags about marks change nothing.
+priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, flags: u64, line: Runs, mut work: u64) -> Runs fails { Malformed } {
+    let seen = Runs { ids: [], places: [], slots: [], spans: [] }
+    for (start, end) in line.spans {
+        spend(mut work, 4, t, 8)?
+        let from = seen.ids.len()
+        for i in start..end {
+            spend(mut work, 4, t, 8)?
+            let kind = glyph_kind(d, gdef, line.ids[i], mut work)?
+            if (kind == 1 && flags & 2 != 0) || (kind == 2 && flags & 4 != 0) { continue }
+            seen.ids.push(line.ids[i])
+            seen.places.push(line.places[i])
+            seen.slots.push(line.slots[i])
+        }
+        if seen.ids.len() > from { seen.spans.push((from, seen.ids.len())) }
+    }
+    seen
+}
+
+/// Finds the starters of a lookup. `extension` and `context` are the table's kinds for extension
+/// subtables and for contextual rules. Chained contextual rules have the kind after `context`.
+priv fn find_starters(mut s: Starters, d: [u8], t: Table, l: Lookup, extension: u64, context: u64, mut work: u64) fails { Malformed } {
+    for x in s.list { s.heads[x.slot.to_u64()] = NONE }
+    s.list.clear()
+    // Backwards, so that each glyph's starters end up in the font's order.
+    for i in 0..l.count {
+        let subtable = l.count - 1 - i
+        spend(mut work, 4, t, l.at)?
+        let sub = read_subtable(d, t, l, subtable, extension)?
+        let at = first_coverage(d, t, sub, context)?
+        if at != 0 { add_covered(mut s, d, t, at, subtable, mut work)? }
+    }
+}
+
+/// The coverage table for the first glyph of a subtable's rules, or 0 if it has none.
+priv fn first_coverage(d: [u8], t: Table, sub: Subtable, context: u64) -> u64 fails { Malformed } {
+    let chained = sub.kind == context + 1
+    if u16_at(d, t, sub.at)? != 3 || (sub.kind != context && !chained) { return follow(d, t, sub.at, sub.at + 2)? }
+    // The third contextual format has a coverage table for each glyph. Chained rules list the
+    // glyphs before the first one ahead of it, others have the number of actions in between.
+    let count = sub.at + 2 + if chained { 2 + 2 * u16_at(d, t, sub.at + 2)? } else { 0 }
+    if u16_at(d, t, count)? == 0 { fail malformed(t, count, .BadValue) }
+    follow(d, t, sub.at, count + if chained { 2 } else { 4 })?
+}
+
+/// Adds a starter for each known glyph in the coverage table, going through the shorter of the two.
+priv fn add_covered(mut s: Starters, d: [u8], t: Table, at: u64, subtable: u64, mut work: u64) fails { Malformed } {
+    let format = u16_at(d, t, at)?
+    let count = u16_at(d, t, at + 2)?
+    if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
+    if count >= s.known.len() {
+        for slot in 0..s.known.len() {
+            if coverage(d, t, at, s.known[slot], mut work)?.is_some() { s.add(t, at, subtable, slot, mut work)? }
+        }
+        return
+    }
+    let steps = 2 + 64 - s.known.len().leading_zeros()
+    spend(mut work, count * steps, t, at)?
+    for i in 0..count {
+        let start = u16_at(d, t, at + 4 + i * if format == 1 { 2 } else { 6 })?
+        let end = if format == 1 { start } else { u16_at(d, t, at + 6 + i * 6)? }
+        let slot = first_not_below(s.known, start)
+        while slot < s.known.len() && s.known[slot] <= end {
+            s.add(t, at, subtable, slot, mut work)?
+            slot += 1
+        }
+    }
+}
+
+priv fn Starters.add(mut s: Starters, t: Table, at: u64, subtable: u64, slot: u64, mut work: u64) fails { Malformed } {
+    spend(mut work, 4, t, at)?
+    s.list.push(Starter { subtable: subtable.to_u32(), slot: slot.to_u32(), next: s.heads[slot] })
+    s.heads[slot] = (s.list.len() - 1).to_u32()
+}

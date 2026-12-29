@@ -18,6 +18,15 @@ pub struct Malformed {
     pub problem: Problem
 }
 
+/// A size or position that this package refuses to compute.
+@derive(Copy, Eq, Show)
+pub enum OutOfRange {
+    /// Sizes run from 0 to `MAX_SIZE`.
+    Size
+    /// The font moves a glyph, or stretches the line, by an absurd distance.
+    Position
+}
+
 /// Something browsers handle and this package does not yet.
 @derive(Copy, Eq, Show)
 pub enum Feature {
@@ -31,11 +40,31 @@ pub enum Feature {
     AppleLayout
     /// The font only has a character map this package cannot read.
     CharacterMap
+    /// The font has no glyph for the character, so a browser would try the next font.
+    MissingGlyph
+    ControlCharacter
+    CombiningMark
+    /// Zero-width joiners, variation selectors, soft hyphens and similar.
+    InvisibleCharacter
+    BidirectionalText
+    /// The character is outside the scripts tested so far: Latin, Greek, Cyrillic and common symbols.
+    Script
+    /// The font replaces these glyphs by default, for example an fi ligature.
+    Substitution
+    /// Digits around U+2044, which browsers set as a fraction when the font can.
+    AutomaticFraction
+    /// The font moves these glyphs with a rule other than pair kerning.
+    Positioning
 }
 
-/// Browsers can use this font and this package cannot yet. `tag` is the table responsible, or empty.
+/// Browsers would draw this text differently from what this package can do, so nothing is drawn.
+///
+/// `at` is the byte offset in the text and `codepoint` the character there. Both are 0 when the
+/// whole font is unsupported. `tag` is the OpenType feature or table responsible, or empty.
 pub struct Unsupported {
     pub feature: Feature
+    pub at: u64 = 0
+    pub codepoint: u32 = 0
     pub tag: str = ""
 }
 
@@ -49,8 +78,31 @@ pub fn Unsupported.message(u: Unsupported) -> str {
         .BitmapGlyphs => "bitmap glyphs",
         .AppleLayout => "Apple layout tables",
         .CharacterMap => "this font's character map",
+        .MissingGlyph => "characters missing from the font",
+        .ControlCharacter => "control characters",
+        .CombiningMark => "combining marks",
+        .InvisibleCharacter => "invisible formatting characters",
+        .BidirectionalText => "right-to-left text",
+        .Script => "this script",
+        .Substitution => "glyph substitution such as ligatures",
+        .AutomaticFraction => "automatic fractions",
+        .Positioning => "glyph positioning other than pair kerning",
     }
     let out = "unsupported: $what"
     if !u.tag.is_empty() { out.push(" (${u.tag})") }
+    if u.codepoint != 0 || u.feature == .ControlCharacter { out.push(" at byte ${u.at}, U+${hex(u.codepoint)}") }
     out
+}
+
+priv fn hex(n: u32) -> str {
+    let digits: [u8] = b"0123456789ABCDEF"
+    let out = std.bytes.Bytes.new()
+    let shift: u32 = 24
+    while shift > 0 {
+        shift -= 4
+        if shift < 16 || (n >> shift) != 0 {
+            out.push_byte(digits[((n >> shift) & 15).to_u64()])
+        }
+    }
+    out.to_str() ?? ""
 }
