@@ -46,8 +46,9 @@ jobs:
         run: blood pkg fetch
       - run: blood check
       - run: blood lint
-      - run: blood test
-      - name: Count the hardware tests that ran
+      # On macOS the next step runs the hardware tests, so this one leaves them out.
+      - run: blood test ${{ runner.os == 'macOS' && '--skip-tag hardware' || '' }}
+      - name: Run and count the hardware tests
         if: runner.os == 'macOS'
         run: bash pkg/encode_mac/tools/count_hardware_tests.sh
 

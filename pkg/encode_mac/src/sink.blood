@@ -20,7 +20,8 @@ pub struct Config {
     pub rate_den: i64 = 1
     pub route: Route = .Nv12
     pub bit_rate: i32
-    /// Let the encoder use B-frames. Packets then arrive in decode order.
+    /// Let the encoder use B-frames. Packets then arrive in decode order, with decode times that
+    /// are not ready for the contract's muxer. See `Packet.decode`.
     pub reorder: bool = false
     /// The most frames given to the encoder and not yet returned. At least 4 with `reorder`.
     pub pending: u64 = 6
@@ -59,8 +60,9 @@ pub struct Packet {
     pub frame: u64
     /// Times are in units of `1 / timescale` seconds.
     pub presentation: i64
-    /// As VideoToolbox reports it. With B-frames it counts frames in decode order from zero and
-    /// is later than `presentation` for some of them, so a muxer has to shift one or the other.
+    /// As VideoToolbox reports it: frames in decode order, counted from zero. It is not shifted
+    /// yet, so with B-frames it is later than `presentation` for some of them. The contract does
+    /// not allow that, so those packets are not ready for the contract's muxer.
     pub decode: i64
     pub duration: i64
     pub timescale: i32
