@@ -1,4 +1,4 @@
-// Folder, Still, Freeze, Series and Loop: what they report, and what stays the same from frame to frame. Their timing is compared
+// Folder, Still, Freeze, Series, Loop and Track: what they report, and what stays the same from frame to frame. Their timing is compared
 // with recorded pages in timing.test.ts.
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { type ComponentType, createElement as h, type ReactNode, useState } from
 import type { Diagnostic } from "../src/problem.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
-const { Composition, Folder, Freeze, Loop, registerRoot, Series, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
+const { Composition, Folder, Freeze, Loop, registerRoot, Series, Still, Track, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
 
@@ -32,6 +32,7 @@ const cases: Record<string, { show: ComponentType; text?: string; error?: RegExp
   SceneText: { show: () => h(Series, null, "words"), error: /but has text/ },
   SceneAlone: { show: () => scene({}), error: /must be directly inside a <Series>/ },
   FreezeNoFrame: { show: () => h(Freeze, { children: "x" } as never), error: /<Freeze> needs a finite number as its "frame", but got undefined/ },
+  TrackStyle: { show: () => h(Track, { style: {} } as never), error: /A <Track> has no element of its own, so it cannot have "style"/ },
 };
 
 /** Shows at which frame it was built, and the frame now. */

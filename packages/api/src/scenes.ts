@@ -1,7 +1,7 @@
 // Components that place others in time. "Docs" is a page of https://www.remotion.dev/docs, and "recorded" is a page in test/observed-freeze.json, -series.json or -loop.json.
 import { Children, createElement, Fragment, isValidElement, type ReactElement, type ReactNode, useContext, useMemo } from "react";
 import { container, type SequenceProps } from "./components.ts";
-import { Clock, frozenAt, Iteration, type LoopInfo, report, useCurrentFrame } from "./timeline.ts";
+import { Clock, frozenAt, Iteration, type LoopInfo, report, type TimingProps, useCurrentFrame } from "./timeline.ts";
 import { problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 
@@ -38,6 +38,18 @@ export function Loop(props: LoopProps): ReactNode {
 }
 /** Docs, loop: the nearest loop around the component, or null. */
 Loop.useLoop = (): LoopInfo | null => useContext(Iteration);
+
+export interface TrackProps extends TimingProps {
+  children?: ReactNode;
+  width?: number;
+  height?: number;
+}
+
+/** Docs, track: a row in the Studio, with the timing of a Sequence and no element of its own. */
+export function Track(props: TrackProps): ReactNode {
+  for (const name of ["layout", "style", "className"]) if (name in props) throw new Error(`A <Track> has no element of its own, so it cannot have "${name}".`);
+  return container("Track", props, {}, "none");
+}
 
 export interface SeriesProps extends SequenceProps {}
 export interface SeriesSequenceProps extends Omit<SequenceProps, "from" | "loop"> {
