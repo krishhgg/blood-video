@@ -44,9 +44,19 @@ export function problem(code: keyof typeof CODES, feature: string, message: stri
   return { code: CODES[code], severity, feature: wellFormed(feature), message: wellFormed(message), source, fix: wellFormed(fix) };
 }
 
+/** Without JSON, where a toJSON on Array.prototype or Object.prototype would make different problems look the same. */
+export function addNew(to: Diagnostic[], found: Diagnostic): void {
+  for (const one of to) {
+    const [a, b] = [one.source, found.source];
+    const samePlace = a === b || (a !== null && b !== null && a.file === b.file && a.line === b.line && a.column === b.column);
+    if (samePlace && one.code === found.code && one.severity === found.severity && one.feature === found.feature && one.message === found.message && one.fix === found.fix) return;
+  }
+  to[to.length] = found;
+}
+
 // Problems met while project code runs. A project can catch the error that refuse() throws, so the record is what counts.
 let noted: Diagnostic[] = [];
-export const note = (found: Diagnostic): void => void noted.push(found);
+export const note = (found: Diagnostic): void => void (noted[noted.length] = found);
 export function takeNoted(): Diagnostic[] {
   const taken = noted;
   noted = [];

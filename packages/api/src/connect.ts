@@ -1,8 +1,9 @@
 // Joins the engine to a host that offers bloodVideo.connect(), as pkg/js does. Such a host runs promise jobs and timers by itself.
 import { type CompositionInfo } from "./composition.ts";
-import { engine, type Request } from "./engine.ts";
+import { engine, type Request, type Result } from "./engine.ts";
 import type { FontRequest } from "./environment.ts";
 import type { Diagnostic } from "./problem.ts";
+import { jsonOf } from "./text.ts";
 import { SceneWriter } from "./wire.ts";
 
 export interface Evaluation {
@@ -24,12 +25,19 @@ export interface Project {
   waitingFor(): string[];
 }
 
+// Project code runs between the frames and can change every built-in object. When a promise is resolved with an object, the engine
+// looks for "then" in it and in its prototypes, so a getter on Object.prototype would get the result and could change it. No
+// promise here carries a result that has a prototype or could inherit "then".
+const { defineProperty } = Object;
+
 /** `afterJobs` calls back when the engine has no promise jobs left. */
 export function projectFor(afterJobs: (run: () => void) => void): Project {
   let waitingFor: string[] = [];
+  let answer: Exclude<Result, { status: "waiting" }>;
   const jobsDone = () => new Promise<void>((resolve) => afterJobs(resolve));
 
-  async function settled(request: Request) {
+  /** Puts the result in `answer`. */
+  async function settle(request: Request): Promise<void> {
     // The project's timers are ours, so the host cannot run those that were set while it loaded.
     do await jobsDone();
     while (engine.fireLoadTimer());
@@ -39,7 +47,8 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
       const result = engine.poll();
       if (result.status !== "waiting") {
         waitingFor = [];
-        return result;
+        answer = result;
+        return;
       }
       waitingFor = result.on;
       for (const { id } of result.fonts) engine.settleFont(id, null);
@@ -49,16 +58,19 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
   return {
     waitingFor: () => waitingFor,
     async compositions() {
-      const result = await settled({ kind: "list" });
+      await settle({ kind: "list" });
+      const result = answer;
       if (result.status !== "compositions") throw new Error(texts(result.diagnostics));
       const errors = result.diagnostics.filter(({ severity }) => severity === "error");
       if (errors.length > 0) throw new Error(texts(errors));
+      defineProperty(result.compositions, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
       return result.compositions;
     },
     async evaluate({ composition, frame, props }) {
-      const result = await settled({ kind: "frame", composition, frame, props: JSON.stringify(props) });
-      if (result.status === "frame") return { ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
-      return { ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
+      await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
+      const result = answer;
+      if (result.status === "frame") return { __proto__: null, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
+      return { __proto__: null, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
     },
   };
 }

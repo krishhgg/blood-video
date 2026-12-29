@@ -4,11 +4,30 @@ import type { SourcePosition } from "./problem.ts";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ITEMS = 1_048_576;
+const HEADER = 20;
+
+function utf8Length(text: string): number {
+  let length = text.length;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) continue;
+    const low = text.charCodeAt(i + 1);
+    // Four bytes for the two units of a pair.
+    if (code >= 0xd800 && code < 0xdc00 && low >= 0xdc00 && low < 0xe000) i++;
+    else if (code < 0x800) {
+      length++;
+      continue;
+    }
+    length += 2;
+  }
+  return length;
+}
 
 export class ScriptWriter {
   #bytes = new Uint8Array(4096);
-  #at = 20;
+  #at = HEADER;
   #ops = 0;
+  #tooLarge = false;
 
   constructor(frame: number) {
     this.#bytes.set([0x42, 0x56, 0x53, 0x4f]); // "BVSO", then version 0 and the reserved field.
@@ -66,7 +85,7 @@ export class ScriptWriter {
   /** The message, or null when it is larger than the contract allows. Audio is refused elsewhere, so its list is empty. */
   finish(): Uint8Array | null {
     this.#u32(0);
-    if (this.#at > MAX_BYTES || this.#ops > MAX_ITEMS) return null;
+    if (this.#tooLarge || this.#ops > MAX_ITEMS) return null;
     this.#putU32(8, this.#at);
     this.#putU32(16, this.#ops);
     return this.#bytes.slice(0, this.#at);
@@ -75,9 +94,13 @@ export class ScriptWriter {
   #room(count: number) {
     const needed = this.#at + count;
     if (needed <= this.#bytes.length) return;
-    const twice = this.#bytes.length * 2;
-    // Above the limit it must keep doubling. Otherwise every operation would copy the whole buffer until finish() refuses.
-    const larger = new Uint8Array(Math.max(needed > MAX_BYTES ? twice : Math.min(twice, MAX_BYTES), needed));
+    if (needed > MAX_BYTES || this.#tooLarge) {
+      // Nobody will read these bytes. What follows writes over them, and the array ignores what does not fit.
+      this.#tooLarge = true;
+      this.#at = HEADER;
+      return;
+    }
+    const larger = new Uint8Array(Math.max(Math.min(this.#bytes.length * 2, MAX_BYTES), needed));
     larger.set(this.#bytes);
     this.#bytes = larger;
   }
@@ -108,8 +131,8 @@ export class ScriptWriter {
     this.#u32(source.column);
   }
   #text(text: string) {
-    // One UTF-16 unit takes at most three bytes.
-    this.#room(4 + text.length * 3);
+    // One UTF-16 unit takes at most three bytes. Counting them takes time, so only if they might not fit.
+    if (this.#at + 4 + text.length * 3 > this.#bytes.length) this.#room(4 + utf8Length(text));
     const start = this.#at;
     const bytes = this.#bytes;
     let at = start + 4;

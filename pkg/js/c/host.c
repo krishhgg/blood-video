@@ -611,13 +611,14 @@ static JSValue js_console(JSContext *ctx, JSValueConst this_val, int argc, JSVal
 
 /* ---- globals ---- */
 
-/* JS_SetPropertyStr would store a value that could not be made. Consumes `value`. */
+/* Always makes an own property. JS_SetPropertyStr would call a setter that a project put on Object.prototype, and would
+ * store a value that could not be made. Consumes `value`. */
 static int set_property(JSContext *ctx, JSValueConst object, const char *name, JSValue value) {
     if (JS_IsException(object) || JS_IsException(value)) {
         JS_FreeValue(ctx, value);
         return -1;
     }
-    return JS_SetPropertyStr(ctx, object, name, value) < 0 ? -1 : 0;
+    return JS_DefinePropertyValueStr(ctx, object, name, value, JS_PROP_C_W_E) < 0 ? -1 : 0;
 }
 
 static int install_console(JSContext *ctx, JSValueConst global) {

@@ -176,3 +176,22 @@ test "a result that holds itself is an error" {
         }
     }
 }
+
+test "setters of a project do not see the request of a frame, nor its result" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            const seen = [];
+            for (const name of ["frame", "composition", "props", "fonts", "stack", "diagnostics", "ops"]) {
+                Object.defineProperty(Object.prototype, name, { configurable: true, get() { seen.push("get " + name); return 9 }, set() { seen.push("set " + name) } });
+            }
+            bloodVideo.connect({
+                compositions: ({ props }) => [props.size],
+                waitingFor: () => [],
+                evaluate: ({ frame, composition, props }) => ({ ops: new Uint8Array([frame, composition.length, props.size]), diagnostics: [seen.join()], fonts: [], stack: "x" }),
+            })"#)?
+        defer Runtime.close(move rt)
+        let result = rt.evaluate("Title", r#"{"size":4}"#, 3, 0.0)?
+        assert result == Evaluation { ops: [3u8, 5u8, 4u8].to_vec(), diagnostics: "[\"\"]", fonts: Vec.new<FontRequest>(), stack: .Some("x") }
+        assert rt.compositions(r#"{"size":4}"#)? == "[4]"
+    }
+}

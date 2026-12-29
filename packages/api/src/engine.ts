@@ -3,9 +3,10 @@ import { createElement, type ReactElement } from "react";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, settleFont, undoChanges } from "./environment.ts";
-import { type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
+import { listKey } from "./text.ts";
 
 export type Request = { kind: "list" } | { kind: "frame"; composition: string; /** A JSON object. */ props: string; frame: number };
 
@@ -68,10 +69,7 @@ function forget() {
 }
 
 function collect() {
-  for (const found of takeNoted()) {
-    const text = JSON.stringify(found);
-    if (!diagnostics.some((known) => JSON.stringify(known) === text)) diagnostics.push(found);
-  }
+  for (const found of takeNoted()) addNew(diagnostics, found);
 }
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
@@ -86,7 +84,8 @@ function start(next: Request): void {
   if (stillLoading || leaving) finished = false;
   else begin(next);
 }
-const keyOf = (one: Request) => (one.kind === "list" ? "" : JSON.stringify([one.composition, one.props]));
+// Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
+const keyOf = (one: Request) => (one.kind === "list" ? "" : listKey([one.composition, one.props]));
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
   stillLoading = false;
