@@ -1,0 +1,67 @@
+/// Structural similarity between two 8-bit planes.
+///
+/// Formula and constants from Wang, Bovik, Sheikh and Simoncelli (2004): K1 0.01, K2 0.03,
+/// range 255. Windows are 8 by 8, evenly weighted, one every 4 pixels.
+namespace bvideo.encode_mac.ssim
+
+priv const C1: f64 = 6.5025
+priv const C2: f64 = 58.5225
+
+/// Mean SSIM. Each plane reads every `step`-th byte, so interleaved chroma works too.
+/// `offset` and `stride` are in bytes; `width` and `height` are in samples.
+pub fn plane(a: [u8], b: [u8], offset: u64, stride: u64, step: u64, width: u64, height: u64) -> f64 {
+    let cols = width / 4
+    let rows = height / 4
+    // Sums over 4 by 4 blocks: a, b, a*a, b*b, a*b.
+    let sums = Vec.filled<u32>(cols * rows * 5, 0)
+    for by in 0..rows {
+        for y in by * 4..by * 4 + 4 {
+            let at = offset + y * stride
+            for bx in 0..cols {
+                let sa: u32 = 0
+                let sb: u32 = 0
+                let aa: u32 = 0
+                let bb: u32 = 0
+                let ab: u32 = 0
+                for _ in 0u64..4u64 {
+                    let p = a[at].to_u32()
+                    let q = b[at].to_u32()
+                    sa += p
+                    sb += q
+                    aa += p * p
+                    bb += q * q
+                    ab += p * q
+                    at += step
+                }
+                let s = (by * cols + bx) * 5
+                sums[s] += sa
+                sums[s + 1] += sb
+                sums[s + 2] += aa
+                sums[s + 3] += bb
+                sums[s + 4] += ab
+            }
+        }
+    }
+    let total: f64 = 0.0
+    for by in 0..rows - 1 {
+        for bx in 0..cols - 1 {
+            let i = (by * cols + bx) * 5
+            let j = i + cols * 5
+            let ma = (sums[i] + sums[i + 5] + sums[j] + sums[j + 5]).to_f64() / 64.0
+            let mb = (sums[i + 1] + sums[i + 6] + sums[j + 1] + sums[j + 6]).to_f64() / 64.0
+            let va = (sums[i + 2] + sums[i + 7] + sums[j + 2] + sums[j + 7]).to_f64() / 64.0 - ma * ma
+            let vb = (sums[i + 3] + sums[i + 8] + sums[j + 3] + sums[j + 8]).to_f64() / 64.0 - mb * mb
+            let cov = (sums[i + 4] + sums[i + 9] + sums[j + 4] + sums[j + 9]).to_f64() / 64.0 - ma * mb
+            total += (2.0 * ma * mb + C1) * (2.0 * cov + C2) / ((ma * ma + mb * mb + C1) * (va + vb + C2))
+        }
+    }
+    total / ((rows - 1) * (cols - 1)).to_f64()
+}
+
+test "identical planes score one and flat planes score only their brightness" {
+    let a = Vec.filled<u8>(256, 100)
+    let b = Vec.filled<u8>(256, 150)
+    assert plane(a, a, 0, 16, 1, 16, 16) == 1.0
+    let want = (2.0 * 100.0 * 150.0 + C1) / (100.0 * 100.0 + 150.0 * 150.0 + C1)
+    assert std.f64.abs(plane(a, b, 0, 16, 1, 16, 16) - want) < 0.000001
+}

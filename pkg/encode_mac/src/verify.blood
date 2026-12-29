@@ -1,0 +1,141 @@
+namespace bvideo.encode_mac
+
+/// The lowest SSIM a decoded frame may have in any plane. This is the project's pass line.
+pub const MIN_SSIM: f64 = 0.99
+/// The largest error a pixel inside a flat patch may have, in 8-bit codes.
+pub const MAX_PATCH_ERROR: i64 = 2
+
+pub struct VideoReport { pub lines: Vec<str>, pub passed: bool }
+
+/// SSIM of the Y, Cb and Cr planes of two tightly packed NV12 frames.
+priv fn planes(a: [u8], b: [u8], width: u64, height: u64) -> [f64; 3] {
+    let size = width * height
+    [
+        ssim.plane(a, b, 0, width, 1, width, height),
+        ssim.plane(a, b, size, width, 2, width / 2, height / 2),
+        ssim.plane(a, b, size + 1, width, 2, width / 2, height / 2),
+    ]
+}
+
+priv fn lowest(p: [f64; 3]) -> f64 { std.f64.min(p[0], std.f64.min(p[1], p[2])) }
+
+/// `image` moved `by` pixels to the right. `by` must be even, for the chroma samples.
+priv fn moved(image: [u8], width: u64, height: u64, by: u64) -> Vec<u8> {
+    let out = Vec.new<u8>()
+    out.reserve(image.len())
+    for row in 0..height * 3 / 2 {
+        for x in 0..width { out.push(image[row * width + (if x < by { x % 2 } else { x - by })]) }
+    }
+    out
+}
+
+/// A black frame in video range.
+priv fn blank(width: u64, height: u64) -> Vec<u8> {
+    let out = Vec.filled<u8>(width * height, 16)
+    for _ in 0..width * height / 2 { out.push(128) }
+    out
+}
+
+priv fn code_error(got: u8, want: u8) -> i64 { std.i64.abs(got.to_i64() - want.to_i64()) }
+
+/// The largest error inside each flat patch, for Y, Cb and Cr. A 16-pixel border is left out,
+/// because the encoder may blur an edge into it.
+priv fn patch_errors(frame: [u8], width: u64, height: u64, mut worst: Vec<i64>) {
+    let border = 16 * (height / 1080)
+    for i in 0..scene.PATCHES.len() {
+        let c = scene.PATCHES[i]
+        let (y, cb, cr) = color.from_rgb(((c >> 16) & 255).to_f64(), ((c >> 8) & 255).to_f64(), (c & 255).to_f64())
+        let (left, top, size) = scene.patch_rect(i, height)
+        for row in top + border..top + size - border {
+            for x in left + border..left + size - border {
+                let chroma = width * height + row / 2 * width + x / 2 * 2
+                worst[i * 3] = std.num.max(worst[i * 3], code_error(frame[row * width + x], y))
+                worst[i * 3 + 1] = std.num.max(worst[i * 3 + 1], code_error(frame[chroma], cb))
+                worst[i * 3 + 2] = std.num.max(worst[i * 3 + 2], code_error(frame[chroma + 1], cr))
+            }
+        }
+    }
+}
+
+/// Compare decoded NV12 frames with the CPU reference. `more` fills the buffer to the size it is
+/// given, or returns false at the end of the video.
+///
+/// The same check also runs against a black frame, the next frame of the scene, and the right
+/// frame moved by two pixels. It passes only if all three fail it.
+pub fn check_video(height: u64, frames: u64, siting: color.Siting, more: (mut std.bytes.Bytes, u64) -> bool fails E) -> VideoReport fails E {
+    let width = height * 16 / 9
+    let size = width * height * 3 / 2
+    let lows: [f64; 3] = [1.0, 1.0, 1.0]
+    let sums: [f64; 3] = [0.0, 0.0, 0.0]
+    // The best score each wrong picture reached.
+    let blank_best: f64 = -1.0
+    let next_best: f64 = -1.0
+    let moved_best: f64 = -1.0
+    let worst = Vec.filled<i64>(scene.PATCHES.len() * 3, 0)
+    let black = blank(width, height)
+    let seen: u64 = 0
+    let want = color.to_nv12(scene.reference(width, height, 0), width, height, siting)
+    let buffer = std.bytes.Bytes.new()
+    while more(mut buffer, size)? {
+        let got = std.slice.to_vec(buffer.view_of()[0..size])
+        let rest = std.slice.to_vec(buffer.view_of()[size..])
+        buffer.clear()
+        buffer.push_bytes(rest)
+        let next = color.to_nv12(scene.reference(width, height, seen + 1), width, height, siting)
+        let p = planes(got, want, width, height)
+        for i in 0u64..3u64 {
+            lows[i] = std.f64.min(lows[i], p[i])
+            sums[i] += p[i]
+        }
+        blank_best = std.f64.max(blank_best, lowest(planes(got, black, width, height)))
+        next_best = std.f64.max(next_best, lowest(planes(got, next, width, height)))
+        moved_best = std.f64.max(moved_best, lowest(planes(got, moved(want, width, height, 2), width, height)))
+        patch_errors(got, width, height, mut worst)
+        want = move next
+        seen += 1
+    }
+    let n = std.f64.max(seen.to_f64(), 1.0)
+    let largest: i64 = 0
+    let lines: Vec<str> = [
+        "frames=$seen expected=$frames",
+        "ssim_min y=${lows[0]} cb=${lows[1]} cr=${lows[2]}",
+        "ssim_mean y=${sums[0] / n} cb=${sums[1] / n} cr=${sums[2] / n}",
+        "wrong pictures, best score: blank=$blank_best next_frame=$next_best moved_2px=$moved_best",
+    ]
+    for i in 0..scene.PATCHES.len() {
+        let c = scene.PATCHES[i]
+        lines.push("patch rgb=${(c >> 16) & 255},${(c >> 8) & 255},${c & 255} largest_error y=${worst[i * 3]} cb=${worst[i * 3 + 1]} cr=${worst[i * 3 + 2]}")
+        for k in 0u64..3u64 { largest = std.num.max(largest, worst[i * 3 + k]) }
+    }
+    let passed = seen == frames && lowest(lows) >= MIN_SSIM && largest <= MAX_PATCH_ERROR
+        && blank_best < MIN_SSIM && next_best < MIN_SSIM && moved_best < MIN_SSIM
+    lines.push("largest patch error=$largest")
+    lines.push(if passed { "PASS" } else { "FAIL" })
+    VideoReport { lines, passed }
+}
+
+/// Run the check over the reference itself, after `change`.
+priv fn check_reference(frames: u64, change: (Vec<u8>, u64) -> Vec<u8> from { change }) -> VideoReport {
+    let at: u64 = 0
+    check_video(1080, 2, .Left) { mut buffer, _ =>
+        if at < frames {
+            let image = color.to_nv12(scene.reference(1920, 1080, at), 1920, 1080, .Left)
+            buffer.push_bytes(change(image, at))
+            at += 1
+            true
+        } else { false }
+    }
+}
+
+test "the check accepts the right video" {
+    assert check_reference(2, { image, _ => image.clone() }).passed
+}
+
+test "the check refuses blank, late, moved, short and miscoloured video" {
+    assert !check_reference(2, { _, _ => blank(1920, 1080) }).passed
+    assert !check_reference(2, { _, at => color.to_nv12(scene.reference(1920, 1080, at + 1), 1920, 1080, .Left) }).passed
+    assert !check_reference(2, { image, _ => moved(image, 1920, 1080, 2) }).passed
+    assert !check_reference(1, { image, _ => image.clone() }).passed
+    // Three codes brighter: SSIM barely notices, the patches do.
+    assert !check_reference(2, { image, _ => [if v < 250 { v + 3 } else { v } for v in image] }).passed
+}

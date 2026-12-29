@@ -1,0 +1,151 @@
+/// The test scene. Every shape is a rectangle of integers and every pixel is integer
+/// arithmetic, so the GPU and the CPU reference must agree byte for byte.
+namespace bvideo.encode_mac.scene
+
+/// One rectangle to draw. The layout matches `Quad` in `shaders.blood`.
+@derive(Copy)
+@repr(C)
+pub struct Quad {
+    pub x: i32
+    pub y: i32
+    pub w: i32
+    pub h: i32
+    pub kind: i32
+    /// Colours are `0xRRGGBB`.
+    pub c0: i32
+    pub c1: i32
+    pub p0: i32 = 0
+    pub p1: i32 = 0
+    pub p2: i32 = 0
+    pub p3: i32 = 0
+    pub pad: i32 = 0
+}
+
+pub const FLAT: i32 = 0
+/// `c0` to `c1` from left to right.
+pub const RAMP: i32 = 1
+/// Red grows to the right, green grows downwards, blue is constant.
+pub const FIELD: i32 = 2
+pub const DISC: i32 = 3
+/// Cells of `p0` pixels in `c0` and `c1`, moved by (`p1`, `p2`).
+pub const CHECKER: i32 = 4
+/// A bar of half size (`p2`, `p3`), turned by cosine `p0` and sine `p1`, both times 1024.
+pub const BAR: i32 = 5
+
+pub const PATCHES: [i32; 12] = [
+    0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0x00FFFF,
+    0xFF00FF, 0xFFFF00, 0x808080, 0x404040, 0xC68642, 0x1E90FF,
+]
+
+/// Where patch `i` lies, as x, y and size in pixels. The scene keeps this area still.
+pub fn patch_rect(i: u64, height: u64) -> (u64, u64, u64) {
+    let s = height / 1080
+    ((96 + i * 144) * s, 912 * s, 96 * s)
+}
+
+/// A position that moves back and forth between 0 and `span`.
+priv fn bounce(t: i64, span: i64) -> i32 {
+    let m = t % (2 * span)
+    (if m > span { 2 * span - m } else { m }).to_i32()
+}
+
+/// The shapes of one frame, back to front. `height` is 1080 or 2160, at 16:9.
+pub fn quads(width: u64, height: u64, frame: u64) -> Vec<Quad> {
+    let s = (height / 1080).to_i32()
+    let n = frame.to_i64()
+    let k = frame.to_i32()
+    let out: Vec<Quad> = []
+    out.push(Quad { x: 0, y: 0, w: width.to_i32(), h: height.to_i32(), kind: FIELD, c0: 0x202850, c1: 0xD0B050 })
+    out.push(Quad { x: 96 * s, y: 72 * s, w: 816 * s, h: 480 * s, kind: CHECKER, c0: 0x283040, c1: 0xD8D0C0, p0: 24 * s, p1: k * 5 * s, p2: k * 3 * s })
+    out.push(Quad { x: 1008 * s, y: 72 * s, w: 816 * s, h: 144 * s, kind: CHECKER, c0: 0x203020, c1: 0xE0E0E0, p0: 8 * s, p1: k * 2 * s, p2: 0 })
+    out.push(Quad { x: (96 + bounce(n * 11, 1200)) * s, y: 600 * s, w: 528 * s, h: 120 * s, kind: RAMP, c0: 0x102040, c1: 0xF0C020 })
+    out.push(Quad { x: (120 + bounce(n * 9, 560)) * s, y: (96 + bounce(n * 7, 280)) * s, w: 161 * s, h: 161 * s, kind: DISC, c0: 0xE04030, c1: 0 })
+    out.push(Quad { x: (1040 + bounce(n * 8, 600)) * s, y: (250 + bounce(n * 5, 180)) * s, w: 121 * s, h: 121 * s, kind: DISC, c0: 0x30B0E0, c1: 0 })
+    out.push(Quad { x: (1700 - bounce(n * 13, 1500)) * s, y: 750 * s, w: 101 * s, h: 101 * s, kind: DISC, c0: 0xF0F0F0, c1: 0 })
+    let (sin, cos) = std.f64.sin_cos(frame.to_f64() * 0.05)
+    out.push(Quad {
+        x: 1250 * s, y: 240 * s, w: 360 * s, h: 360 * s, kind: BAR, c0: 0xFFD040, c1: 0,
+        p0: std.f64.round(cos * 1024.0).to_i32(), p1: std.f64.round(sin * 1024.0).to_i32(), p2: 160 * s, p3: 24 * s,
+    })
+    for i in 0..PATCHES.len() {
+        let (x, y, size) = patch_rect(i, height)
+        out.push(Quad { x: x.to_i32(), y: y.to_i32(), w: size.to_i32(), h: size.to_i32(), kind: FLAT, c0: PATCHES[i], c1: 0 })
+    }
+    out
+}
+
+@inline
+priv fn channel(c: i32, shift: i32) -> i32 { (c >> shift) & 255 }
+
+@inline
+priv fn mix(q: Quad, shift: i32, at: i32, last: i32) -> i32 {
+    let a = channel(q.c0, shift)
+    a + (channel(q.c1, shift) - a) * at / last
+}
+
+/// The colour of one pixel of `q` as `0xRRGGBB`, or -1 outside the shape.
+priv fn shade(q: Quad, dx: i32, dy: i32) -> i32 {
+    if q.kind == FLAT { return q.c0 }
+    if q.kind == RAMP {
+        let last = q.w - 1
+        return (mix(q, 16, dx, last) << 16) | (mix(q, 8, dx, last) << 8) | mix(q, 0, dx, last)
+    }
+    if q.kind == FIELD {
+        return (mix(q, 16, dx, q.w - 1) << 16) | (mix(q, 8, dy, q.h - 1) << 8) | channel(q.c0, 0)
+    }
+    if q.kind == DISC {
+        let u = 2 * dx - (q.w - 1)
+        let v = 2 * dy - (q.h - 1)
+        return if u * u + v * v <= q.w * q.w { q.c0 } else { -1 }
+    }
+    if q.kind == CHECKER {
+        return if (((dx + q.p1) / q.p0 + (dy + q.p2) / q.p0) & 1) == 0 { q.c0 } else { q.c1 }
+    }
+    let u = dx - q.w / 2
+    let v = dy - q.h / 2
+    let along = u * q.p0 + v * q.p1
+    let across = v * q.p0 - u * q.p1
+    if std.i32.abs(along) <= q.p2 * 1024 && std.i32.abs(across) <= q.p3 * 1024 { q.c0 } else { -1 }
+}
+
+/// Draw a frame on the CPU as tightly packed BGRA.
+pub fn reference(width: u64, height: u64, frame: u64) -> Vec<u8> {
+    let out = Vec.filled<u8>(width * height * 4, 255)
+    for q in quads(width, height, frame) {
+        for dy in 0..q.h {
+            let at = ((q.y + dy).to_u64() * width + q.x.to_u64()) * 4
+            for dx in 0..q.w {
+                let c = shade(q, dx, dy)
+                if c >= 0 {
+                    out[at] = (c & 255).to_u8()
+                    out[at + 1] = ((c >> 8) & 255).to_u8()
+                    out[at + 2] = ((c >> 16) & 255).to_u8()
+                }
+                at += 4
+            }
+        }
+    }
+    out
+}
+
+test "every shape stays inside the frame for the whole run" {
+    for frame in 0u64..150u64 {
+        for q in quads(1920, 1080, frame) {
+            assert q.x >= 0 && q.y >= 0 && q.w > 0 && q.h > 0
+            assert q.x + q.w <= 1920 && q.y + q.h <= 1080
+        }
+    }
+}
+
+test "patches hold their exact colour" {
+    let pixels = reference(1920, 1080, 77)
+    for i in 0..PATCHES.len() {
+        let (x, y, size) = patch_rect(i, 1080)
+        for (px, py) in [(x, y), (x + size - 1, y + size - 1)] {
+            let at = (py * 1920 + px) * 4
+            assert pixels[at].to_i32() == PATCHES[i] & 255
+            assert pixels[at + 1].to_i32() == (PATCHES[i] >> 8) & 255
+            assert pixels[at + 2].to_i32() == (PATCHES[i] >> 16) & 255
+        }
+    }
+}
