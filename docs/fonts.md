@@ -74,6 +74,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
+- Ligatures, such as fi in PT Serif: every GSUB rule that puts one glyph in the place of several (lookup type 4, also through extension lookups), in any feature that browsers apply by default, and for the language of the text. `ligatures: false` turns off liga, clig and calt.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 
 ## Reported as unsupported
@@ -84,11 +85,12 @@ In text:
 
 - Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
 - Characters the font lacks. A browser would try the next font.
-- Any glyph substitution that browsers apply by default, such as fi in PT Serif. The check follows the font's own rules, so "fan" in PT Serif is fine and "fin" is reported.
+- Any other glyph substitution that browsers apply by default, such as contextual alternates (calt) and most local forms (locl). The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
+- A ligature that its font calls a mark, and one around glyphs that its rule passes over.
 - Digits next to U+2044, if the font can set fractions.
 - Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
 
-Both checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
+The checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
 
 Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
 
@@ -96,7 +98,7 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 
 A font can have rules for one language. PT Serif has other forms of Ş and Ţ for Romanian, for example. `ShapeOptions.language` takes the nearest `lang` attribute: `font.Language.of("ro")`.
 
-- `shape` uses the font's rules for that language, or the script's default ones if it has none. Kerning is applied. A substitution is reported like any other, with the tag `locl` for local forms, and only if the text contains such a glyph.
+- `shape` uses the font's rules for that language, or the script's default ones if it has none. Kerning is applied. Ligatures are too. Any other substitution is reported, with the tag `locl` for local forms, and only if the text contains such a glyph.
 - Which rules belong to a tag was measured: all two-letter codes, with common scripts and regions. For Chinese only plain `zh` counts, because there regions and scripts change the rules. For other tags, such as `fil`, `zh-TW` or `el-polyton`, we do not know the browser's choice. If any language's rules would change the text, `shape` reports `Feature.Language`.
 - Without a language, text counts as English. Chromium takes the language it runs in when a page has no `lang`, or an empty one: English with `LANG` unset, C or English, and Romanian with `LANG=ro_RO.UTF-8`. We fix it to English, so that all machines agree. Page settings such as `navigator.language` do not matter. A `Content-Language` meta tag does, and counts as `lang` on the page.
 
@@ -104,6 +106,7 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 
 - **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two.
 - **Pass on the script.** Spaces, digits and punctuation take the script of the text around them, in the whole paragraph. That goes across elements, fonts, `<br>` and wrapped lines, but not into or out of an absolutely positioned element. So ask `font.scripts_of` for the text of the whole paragraph, and give `shape_part` each run with its part of that list. `shape` only looks at its own text. The rules, also for text without letters, are below. Recorded in Chromium 161.0.8219.4 on Linux x86-64 with a font that kerns differently for each script. `testdata/scripts.tsv` has 408 texts in PT Serif with the Cyrillic letters from a second file. All are placed as in Chromium, up to 1/32 px. If each run is shaped with `shape` alone, 34 of them are off by more than half a pixel.
+- **Expect fewer glyphs than characters.** `at` of a ligature is the byte of its first character. The next glyph's `at` tells where it ends. See "Ligatures" below.
 - **Pass on `lang`.** A `lang` attribute can change glyphs, so the nearest one must reach `shape`.
 
 ### Weights in one file
@@ -219,6 +222,22 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 - Kerning applies across spaces in page text. Canvas `measureText` leaves it out in PT Serif.
 - A `letter-spacing` other than 0 turns off liga, clig and calt, in GSUB and in GPOS. So does `font-variant-ligatures: none`. Pass `ligatures: false` for both.
 - `font-variant-ligatures: no-common-ligatures` turns off liga and clig but not calt. `shape` has no option for that yet, so layout must report it.
+
+### Ligatures
+
+`shape` follows the OpenType specification. Two points that it leaves open were recorded in Chromium 161.0.8219.4 on Linux x86-64, with 542 small fonts (`testdata/ligature_fonts.py` and `testdata/capture_ligatures.mjs`):
+
+- The font's lookups apply in their order, whatever features they belong to. Only those of rvrn go before all others. That holds for all 506 pairs of default features.
+- A lookup can pass over ligatures or bases. What a new ligature is, the font's table of glyph kinds (GDEF) says. If the font has no such table, a new ligature counts as a ligature and every other glyph as a base.
+
+`shape` gives the same glyphs for all 506 pairs and for 26 of the 36 other fonts. It reports the other 10. `testdata/ligatures.tsv` holds 72 lines of PT Serif with the glyph ids, places and widths from Chromium. All are equal, up to 1/64 px.
+
+These rules are for the code that lays out text. They were recorded in the same version, in PT Serif, Roboto, Lato and Cormorant Garamond at 60 px:
+
+- **Across elements:** a ligature also forms across `<span>`s and separate text nodes, if both sides have the same font, size, language and font settings. A different colour, background, underline, opacity or `position: relative` does not prevent it. The element with its first letter gets the whole width and the whole glyph, in its colour. The rest gets width 0.
+- **None forms** across a different `lang`, `letter-spacing`, `font-kerning`, weight or size, across padding, a margin or a border, an inline block, `unicode-bidi: isolate` or an absolutely positioned element, even an empty one.
+- **Letter spacing** turns ligatures off, even 0.001px.
+- **Line breaks:** each line is shaped by itself. A break inside "ffi" gives "f" and an fi ligature, for example. A soft hyphen where the line does not break leaves the ligature whole.
 
 ## Drawing like Chromium
 

@@ -55,7 +55,7 @@ priv fn kern(d: [u8], t: Table, l: Lookup, drift: Drift, line: Runs, starters: S
                     match other_rule(d, t, sub, l.flags, ids, i - start, mut work)? {
                         .Differs => continue,
                         .Keeps => break,
-                        .Replaces => { return .Some(line.places[i]) },
+                        .Replaces | .Joins { .. } => { return .Some(line.places[i]) },
                     }
                 }
                 if i + 1 == end { break }

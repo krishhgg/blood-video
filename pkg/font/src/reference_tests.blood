@@ -159,10 +159,44 @@ test "text from two files is placed as in Chromium with the scripts of the whole
     }
 }
 
-test "ligatures and fractions in PT Serif are reported" {
+test "ligatures match Chromium in glyphs, places and width" {
+    provide { std.sys.Host } {
+        let regular = reference_font(2)?
+        let bold = reference_font(3)?
+        let checked = 0u64
+        let joined = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/ligatures.tsv")?.lines() {
+            let p = row.split("\t")
+            let f = if p[0] == "400" { regular } else { bold }
+            let run = f.shape(p[6], std.num.parse_i64(p[1])? * ONE, ShapeOptions { language: .Some(Language.of(p[2])) })?
+            assert [g.id.to_i64() for g in run.glyphs] == numbers(p[5])
+            assert distance(std.num.parse_i64(p[3])? * STEP, run.width) <= STEP
+            let starts = numbers(p[4])
+            let at = 0u64
+            let next = 0u64
+            let i = 0u64
+            for c in p[6].chars() {
+                if next < run.glyphs.len() && run.glyphs[next].at == at {
+                    assert distance(starts[i] * STEP, run.glyphs[next].x) <= STEP
+                    next += 1
+                } else {
+                    joined += 1
+                }
+                at += utf8_len(c)
+                i += 1
+            }
+            assert next == run.glyphs.len()
+            checked += 1
+        }
+        assert checked == 72 && joined == 264
+    }
+}
+
+test "fractions in PT Serif are reported and ligatures are not" {
     provide { std.sys.Host } {
         let serif = reference_font(2)?
-        assert why(serif, "a fine day", true)? == .Some(.Substitution)
+        assert why(serif, "a fine day", true)? == .None
+        assert serif.shape("a fine day", 16 * ONE, ShapeOptions {})?.glyphs.len() == 9
         assert why(serif, "a fine day", false)? == .None
         assert why(serif, "a fan", true)? == .None
         assert why(serif, "1⁄2", true)? == .Some(.AutomaticFraction)

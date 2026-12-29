@@ -9,7 +9,7 @@ export const isText = (file: string): boolean => /\.(blood|[cm]?[jt]sx?|c|h|m|me
 
 /** What a Python import is called in a notice. */
 const PYTHON_NAMES: Record<string, string> = { PIL: "Pillow" };
-const PYTHON_STANDARD = new Set("base64 collections hashlib html io json math os pathlib random re struct subprocess sys tempfile unicodedata zlib".split(" "));
+const PYTHON_STANDARD = new Set("base64 collections hashlib html io itertools json math os pathlib random re struct subprocess sys tempfile unicodedata zlib".split(" "));
 
 /** The third-party parts that a file brings in, by the name or path that a notice must have in it. */
 function foreignParts(file: string, text: string): string[] {

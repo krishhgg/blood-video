@@ -42,15 +42,15 @@ priv fn language_table(high: i64, low: i64, tag: str, kind: i64, move body: Vec<
 
 test "text without a language is English" {
     let f = parse(with_system(0x454E, 0x4720))?
-    assert refused(f, "AB", ShapeOptions {})? == .Some(.Substitution)
-    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("")) })? == .Some(.Substitution)
-    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("de")) })? == .None
+    assert glyphs_of(f, "AB", ShapeOptions {})? == [3]
+    assert glyphs_of(f, "AB", ShapeOptions { language: .Some(Language.of("")) })? == [3]
+    assert glyphs_of(f, "AB", ShapeOptions { language: .Some(Language.of("de")) })? == [1, 2]
 }
 
-test "rules of the chosen language are reported and others are not" {
+test "rules of the chosen language are applied and others are not" {
     let f = parse(romanian())?
     let ro = ShapeOptions { language: .Some(Language.of("ro")) }
-    assert refused(f, "AB", ro)? == .Some(.Substitution)
+    assert glyphs_of(f, "AB", ro)? == [3]
     assert refused(f, "BA", ro)? == .None
     assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("en")) })? == .None
     assert refused(f, "AB", ShapeOptions {})? == .None
@@ -71,12 +71,13 @@ test "an unknown language is reported if only fractions depend on it" {
 }
 
 test "a language listed in both tables is compared once" {
-    let gpos = language_table(0x524F, 0x4D20, "kern", 2, pair_list())
+    // Kerning of a feature that is off, so that only the ligature is in doubt.
+    let gpos = language_table(0x524F, 0x4D20, "ss01", 2, pair_list())
     let gsub = language_table(0x524F, 0x4D20, "locl", 4, ligature())
     let f = parse(assemble(replace(replace(sample_parts(), "GPOS", move gpos), "GSUB", move gsub)))?
     let work = 1_000_000u64
     let plan = make_plan(f, 0x6C61746E, ShapeOptions { language: .Some(Language.of("ron")) }, mut work)?
-    assert plan.doubts.len() == 1
+    assert plan.doubt == 0 && plan.substitutions.len() == 1 && plan.substitutions[0].system == 0x524F4D20
 }
 
 /// Rules that replace a space: `rlig` for the default script and `ccmp` for another one.

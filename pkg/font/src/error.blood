@@ -53,7 +53,8 @@ pub enum Feature {
     BidirectionalText
     /// The character is outside the scripts tested so far: Latin, Greek, Cyrillic and common symbols.
     Script
-    /// The font replaces these glyphs by default, for example an fi ligature.
+    /// The font replaces these glyphs by default, in a way other than a ligature, for example with
+    /// contextual forms.
     Substitution
     /// We do not know which of the font's language rules a browser would use, and they matter here.
     /// `tag` is one of them.
@@ -91,7 +92,7 @@ pub fn Unsupported.message(u: Unsupported) -> str {
         .InvisibleCharacter => "invisible formatting characters",
         .BidirectionalText => "right-to-left text",
         .Script => "this script",
-        .Substitution => "glyph substitution such as ligatures",
+        .Substitution => "glyph substitution other than ligatures",
         .Language => "language rules for this language tag",
         .AutomaticFraction => "automatic fractions",
         .Positioning => "glyph positioning other than pair kerning",

@@ -20,7 +20,7 @@ pub struct ShapeOptions {
 @derive(Copy, Eq, Show)
 pub struct Glyph {
     pub id: u32
-    /// Byte offset of its character in the text.
+    /// Byte offset of its character in the text. For a ligature, of its first character.
     pub at: u64
     /// Where the glyph's origin goes, from the start of the run and the baseline.
     pub x: i64
@@ -103,15 +103,27 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
 
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0, x_change: 0, y_change: 0, advance_change: 0 })
     let done: Vec<u32> = []
-    for c in chars {
-        if lists(done, c.script) { continue }
-        done.push(c.script)
-        if is_foreign(c.script) { refuse_rules_for(f, c.script, chars, mut work.left)? }
-        let (line, starters) = line_of(chars, c.script)
-        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work.left)?
-        if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
-        let hit = check_substitutions(f, chars, line, mut starters, plan, mut work.left)?
-        if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
+    for n in 0..chars.len() {
+        let script = chars[n].script
+        if lists(done, script) { continue }
+        done.push(script)
+        if is_foreign(script) { refuse_rules_for(f, script, chars, mut work.left)? }
+        let (line, starters) = line_of(chars, script)
+        let plan = make_plan(f, if script == COMMON { DFLT } else { script }, options, mut work.left)?
+        if plan.doubt != 0 { fail refuse(chars[line.places[0]], .Language, plan.doubt) }
+        check_fractions(chars, line, plan)?
+        if f.gsub is .Some(t) {
+            let hit = substitute(f.data, t, f.gdef, plan.substitutions, mut line, mut starters, mut work.left)?
+            if hit is .Some((h, feature)) { fail refuse(chars[h.glyph], feature, h.feature) }
+            for c in mut chars {
+                if c.script == script { c.is_joined = true }
+            }
+            for i in 0..line.ids.len() {
+                if line.ids[i] >= f.glyphs { fail malformed(t, 0, .BadValue) }
+                chars[line.places[i]].glyph = line.ids[i]
+                chars[line.places[i]].is_joined = false
+            }
+        }
         let moved = apply_positions(f, line, mut starters, plan, size, options.weight, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
     }
@@ -120,6 +132,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     let pen = 0i64
     for i in 0..chars.len() {
         let c = chars[i]
+        if c.is_joined { continue }
         let s = shifts[i]
         for v in [s.x, s.y, s.advance] {
             if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
@@ -179,6 +192,8 @@ priv struct Char {
     at: u64
     glyph: u64
     script: u32
+    /// Part of a ligature that starts at an earlier character.
+    is_joined: bool = false
 }
 
 priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
@@ -308,28 +323,23 @@ priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fai
 
 /// The rules for one script and language under the given options.
 priv struct Plan {
+    /// With the substitutions that only other languages have, if we cannot tell which language a
+    /// browser would use.
     substitutions: Vec<Rule>
     positions: Vec<Rule>
     /// The font can set fractions.
     fractions: bool
     /// Pairs come from the old kern table.
     old_kerning: bool
-    /// What would change for other languages, if we cannot tell which one a browser would use.
-    doubts: Vec<Doubt>
-}
-
-priv struct Doubt {
-    system: u32
-    /// The change could affect any text.
-    always: bool
-    /// Substitutions that only this language system has.
-    extra: Vec<Rule>
+    /// Another language system that could change any text, if we cannot tell the language, or 0.
+    doubt: u32
 }
 
 priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let language = options.language ?? NO_LANGUAGE
     let plan = plan_for(f, script, language, options, mut work)?
     if language.known { return plan }
+    let extra: Vec<Rule> = []
     // Both tables usually list the same systems.
     let seen: Set<u32> = Set.new()
     for table in [f.gsub, f.gpos] {
@@ -339,18 +349,26 @@ priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) ->
             let other = plan_for(f, script, Language { systems: [system, 0, 0], known: true }, options, mut work)?
             spend(mut work, plan.substitutions.len() * other.substitutions.len(), t, 0)?
             let same_pairs = [r.lookup for r in other.positions] == [r.lookup for r in plan.positions]
-            let lost = plan.substitutions.any({ r => !other.substitutions.any({ o => o.lookup == r.lookup }) })
-            let always = lost || !same_pairs || other.fractions != plan.fractions || other.old_kerning != plan.old_kerning
-            let extra = [o for o in other.substitutions if !plan.substitutions.any({ r => r.lookup == o.lookup })]
-            if always || !extra.is_empty() { plan.doubts.push(Doubt { system, always, extra: move extra }) }
+            let lost = plan.substitutions.any({ r => !other.substitutions.any({ o => order_of(o) == order_of(r) }) })
+            if lost || !same_pairs || other.fractions != plan.fractions || other.old_kerning != plan.old_kerning {
+                plan.doubt = system
+                return plan
+            }
+            for o in other.substitutions {
+                spend(mut work, extra.len(), t, 0)?
+                if plan.substitutions.any({ r => order_of(r) == order_of(o) }) || extra.any({ r => order_of(r) == order_of(o) }) { continue }
+                extra.push(Rule { feature: o.feature, lookup: o.lookup, system })
+            }
         }
     }
+    for r in extra { plan.substitutions.push(r) }
+    plan.substitutions.sort_by { a, b => order_of(a).cmp(order_of(b)) }
     plan
 }
 
 priv fn plan_for(f: Font, script: u32, language: Language, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let d = f.data.view_of()
-    let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some(), doubts: [] }
+    let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some(), doubt: 0 }
     // Features can share lookups, so switched off ones must go before the lookups are collected.
     let wanted = [w for w in DEFAULT_FEATURES if (options.ligatures || !lists(LIGATURES, w)) && (options.kerning || w != KERN_FEATURE)]
     if f.gsub is .Some(t) {
@@ -373,19 +391,7 @@ priv fn sets_fractions(d: [u8], t: Table, script: u32, language: Language, swap:
     active_rules(d, t, script, language, FRACTIONS, swap, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
 }
 
-/// The first glyph that another language's rules would change, if the language is in doubt.
-priv fn in_doubt(f: Font, line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed } {
-    for doubt in plan.doubts {
-        if doubt.always { return .Some(Hit { glyph: line.places[0], feature: doubt.system }) }
-        let .Some(t) = f.gsub else { continue }
-        if find_substitution(f.data, t, f.gdef, doubt.extra, line, mut starters, mut work)? is .Some(h) {
-            return .Some(Hit { glyph: h.glyph, feature: doubt.system })
-        }
-    }
-    .None
-}
-
-priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
+priv fn check_fractions(chars: [Char], line: Runs, plan: Plan) fails { Unsupported } {
     for (start, end) in line.spans {
         let run = chars[line.places[start]..line.places[start] + end - start]
         for i in 0..run.len() {
@@ -395,8 +401,6 @@ priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: St
             }
         }
     }
-    let .Some(t) = f.gsub else { return .None }
-    find_substitution(f.data, t, f.gdef, plan.substitutions, line, mut starters, mut work)?
 }
 
 priv fn is_digit(c: Char) -> bool { c.code >= '0' && c.code <= '9' }
