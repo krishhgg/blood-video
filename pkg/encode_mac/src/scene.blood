@@ -2,6 +2,30 @@
 /// arithmetic, so the GPU and the CPU reference must agree byte for byte.
 namespace bvideo.encode_mac.scene
 
+/// The scene exists only in these sizes.
+@derive(Copy, Eq)
+pub enum Size { Hd, Uhd }
+
+@derive(Copy)
+pub struct BadHeight { pub height: u64 }
+
+pub fn Size.from_height(height: u64) -> Size fails { BadHeight } {
+    match height {
+        1080 => .Hd,
+        2160 => .Uhd,
+        _ => fail BadHeight { height },
+    }
+}
+
+/// Pixels here for each pixel at 1920x1080.
+pub fn Size.scale(s: Size) -> u64 {
+    match s { .Hd => 1, .Uhd => 2 }
+}
+
+pub fn Size.width(s: Size) -> u64 { 1920 * s.scale() }
+
+pub fn Size.height(s: Size) -> u64 { 1080 * s.scale() }
+
 /// One rectangle to draw. The layout matches `Quad` in `shaders.blood`.
 @derive(Copy)
 @repr(C)
@@ -38,8 +62,8 @@ pub const PATCHES: [i32; 12] = [
 ]
 
 /// Where patch `i` lies, as x, y and size in pixels. The scene keeps this area still.
-pub fn patch_rect(i: u64, height: u64) -> (u64, u64, u64) {
-    let s = height / 1080
+pub fn patch_rect(i: u64, size: Size) -> (u64, u64, u64) {
+    let s = size.scale()
     ((96 + i * 144) * s, 912 * s, 96 * s)
 }
 
@@ -49,13 +73,13 @@ priv fn bounce(t: i64, span: i64) -> i32 {
     (if m > span { 2 * span - m } else { m }).to_i32()
 }
 
-/// The shapes of one frame, back to front. `height` is 1080 or 2160, at 16:9.
-pub fn quads(width: u64, height: u64, frame: u64) -> Vec<Quad> {
-    let s = (height / 1080).to_i32()
+/// The shapes of one frame, back to front.
+pub fn quads(size: Size, frame: u64) -> Vec<Quad> {
+    let s = size.scale().to_i32()
     let n = frame.to_i64()
     let k = frame.to_i32()
     let out: Vec<Quad> = []
-    out.push(Quad { x: 0, y: 0, w: width.to_i32(), h: height.to_i32(), kind: FIELD, c0: 0x202850, c1: 0xD0B050 })
+    out.push(Quad { x: 0, y: 0, w: size.width().to_i32(), h: size.height().to_i32(), kind: FIELD, c0: 0x202850, c1: 0xD0B050 })
     out.push(Quad { x: 96 * s, y: 72 * s, w: 816 * s, h: 480 * s, kind: CHECKER, c0: 0x283040, c1: 0xD8D0C0, p0: 24 * s, p1: k * 5 * s, p2: k * 3 * s })
     out.push(Quad { x: 1008 * s, y: 72 * s, w: 816 * s, h: 144 * s, kind: CHECKER, c0: 0x203020, c1: 0xE0E0E0, p0: 8 * s, p1: k * 2 * s, p2: 0 })
     out.push(Quad { x: (96 + bounce(n * 11, 1200)) * s, y: 600 * s, w: 528 * s, h: 120 * s, kind: RAMP, c0: 0x102040, c1: 0xF0C020 })
@@ -68,8 +92,8 @@ pub fn quads(width: u64, height: u64, frame: u64) -> Vec<Quad> {
         p0: std.f64.round(cos * 1024.0).to_i32(), p1: std.f64.round(sin * 1024.0).to_i32(), p2: 160 * s, p3: 24 * s,
     })
     for i in 0..PATCHES.len() {
-        let (x, y, size) = patch_rect(i, height)
-        out.push(Quad { x: x.to_i32(), y: y.to_i32(), w: size.to_i32(), h: size.to_i32(), kind: FLAT, c0: PATCHES[i], c1: 0 })
+        let (x, y, side) = patch_rect(i, size)
+        out.push(Quad { x: x.to_i32(), y: y.to_i32(), w: side.to_i32(), h: side.to_i32(), kind: FLAT, c0: PATCHES[i], c1: 0 })
     }
     out
 }
@@ -109,9 +133,10 @@ priv fn shade(q: Quad, dx: i32, dy: i32) -> i32 {
 }
 
 /// Draw a frame on the CPU as tightly packed BGRA.
-pub fn reference(width: u64, height: u64, frame: u64) -> Vec<u8> {
-    let out = Vec.filled<u8>(width * height * 4, 255)
-    for q in quads(width, height, frame) {
+pub fn reference(size: Size, frame: u64) -> Vec<u8> {
+    let width = size.width()
+    let out = Vec.filled<u8>(width * size.height() * 4, 255)
+    for q in quads(size, frame) {
         for dy in 0..q.h {
             let at = ((q.y + dy).to_u64() * width + q.x.to_u64()) * 4
             for dx in 0..q.w {
@@ -130,7 +155,7 @@ pub fn reference(width: u64, height: u64, frame: u64) -> Vec<u8> {
 
 test "every shape stays inside the frame for the whole run" {
     for frame in 0u64..150u64 {
-        for q in quads(1920, 1080, frame) {
+        for q in quads(.Hd, frame) {
             assert q.x >= 0 && q.y >= 0 && q.w > 0 && q.h > 0
             assert q.x + q.w <= 1920 && q.y + q.h <= 1080
         }
@@ -138,14 +163,22 @@ test "every shape stays inside the frame for the whole run" {
 }
 
 test "patches hold their exact colour" {
-    let pixels = reference(1920, 1080, 77)
+    let pixels = reference(.Hd, 77)
     for i in 0..PATCHES.len() {
-        let (x, y, size) = patch_rect(i, 1080)
-        for (px, py) in [(x, y), (x + size - 1, y + size - 1)] {
+        let (x, y, side) = patch_rect(i, .Hd)
+        for (px, py) in [(x, y), (x + side - 1, y + side - 1)] {
             let at = (py * 1920 + px) * 4
             assert pixels[at].to_i32() == PATCHES[i] & 255
             assert pixels[at + 1].to_i32() == (PATCHES[i] >> 8) & 255
             assert pixels[at + 2].to_i32() == (PATCHES[i] >> 16) & 255
         }
+    }
+}
+
+test "heights the scene does not have are refused" {
+    assert Size.from_height(1080)?.width() == 1920 && Size.from_height(2160)?.width() == 3840
+    for height in [0u64, 720, 1079, 1440, 4320] {
+        let refused = try { let _ = Size.from_height(height)?; false } catch { BadHeight { .. } => true }
+        assert refused
     }
 }
