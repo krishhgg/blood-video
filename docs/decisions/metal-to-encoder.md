@@ -63,6 +63,44 @@ Under heavier load (14 to 19) speeds at 1080p spread widely on every route, for 
 - CPU energy comes from `proc_pid_rusage` and covers our process only. It leaves out the GPU and the encoder, which cannot be read without administrator rights.
 - The clip compresses easily: about 5 Mbit/s at 1080p, against a target of 20.
 
+## Colours of flat areas: still open
+
+A pixel is flat if every pixel up to 16 pixels away has its colour. In flat areas, red, green and blue may be off by at most 4 of 255. **The encoder misses this line today**: it is off by up to 7 on moving coloured edges, although the video uses a small part of the bit rate it may have.
+
+We tried Apple's `MaxAllowedFrameQP`, which limits how coarsely a frame is compressed, and **do not use it**. Apple M5, macOS 26.2, 1920x1080 at 30 fps, 90 frames, target 20 Mbit/s, one run each. Every run but the last returned 90 frames.
+
+| Content | Highest QP | Largest error in flat areas | Flat pixels off by more than 4, in all frames | Lowest SSIM | Size | Time |
+|---|---|---|---|---|---|---|
+| Boxes | none | **5** | 5 | 0.9995 | 156 KB | 0.37 s |
+| | 20 | **6** | 9 | 0.9997 | 157 KB | 0.35 s |
+| | 15 | 4 | 0 | 0.9999 | 234 KB | 0.34 s |
+| | 10 | 3 | 0 | 1.0000 | 324 KB | 0.34 s |
+| | 5 | 3 | 0 | 1.0000 | 360 KB | 0.34 s |
+| Slow dark gradient | none | 4 | 0 | 0.9990 | 95 KB | 0.33 s |
+| | 20 | 4 | 0 | 0.9990 | 94 KB | 0.33 s |
+| | 15 | 4 | 0 | 0.9985 | 225 KB | 0.34 s |
+| | 10 | **5** | 24 | 0.9988 | 416 KB | 0.33 s |
+| | 5 | 3 | 0 | 0.9995 | 649 KB | 0.33 s |
+| Moving coloured edges | none | **7** | 11624, in 67 frames | 0.9968 | 900 KB | 0.34 s |
+| | 20 | **6** | 466 | 0.9979 | 894 KB | 0.35 s |
+| | 15 | **5** | 4 | 0.9994 | 1.04 MB | 0.35 s |
+| | 10 | 3 | 0 | 1.0000 | 1.14 MB | 0.35 s |
+| | 5 | 3 | 0 | 1.0000 | 1.23 MB | 0.34 s |
+| Noise | none | no flat area | | 0.1046 | 11.3 MB, 30 Mbit/s | 0.40 s |
+| | 20 | | | 0.9880 | 189 MB, 505 Mbit/s | 2.47 s |
+| | 15 | | | 0.9963 | 275 MB, 734 Mbit/s | 3.27 s |
+| | 10 | | | 0.9988 | 385 MB, 1027 Mbit/s | 4.09 s |
+| | 5 | | | none | the encoder hung | 120 s |
+
+- Only 5 passes the line on all flat content.
+- The encoder keeps the QP limit and gives up the bit rate. It dropped no frame in the runs that finished.
+- **On noise with the highest QP set to 5, the encoder hung.** After 120 seconds it reported status -17691 for the first picture. Later encodes hung too, also without a limit. The machine restarted later with a kernel panic in the encoder's driver (`dart-ave`). The cause is not proven. **Do not repeat this on a computer that somebody is using.**
+- Not measured: a cut from flat to noise, 60 fps, and 2160p.
+
+The program that made this table is not in the repository. It gave the encoder NV12 frames and compared the video, decoded by ffmpeg, with the RGB pictures. SSIM is the lowest of Y, Cb and Cr in any frame, with windows of 8 by 8.
+
+Next candidates, not tried yet: Apple's `Quality` and `SpatialAdaptiveQPLevel`.
+
 ## Evidence that no pixel is read back
 
 1. All pixel reads in the package go through one function, which counts them. The count is 0 on both direct routes and 150 on the readback route.
