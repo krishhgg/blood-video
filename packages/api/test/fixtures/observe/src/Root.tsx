@@ -2,7 +2,10 @@ import { Component, createContext, createElement, type ReactNode, useContext, us
 import * as api from "remotion";
 import { confirm, confirm2, confirm3 } from "./confirm";
 import * as development from "./development";
+import { edges, edges2 } from "./edges";
 import { type Api, build, observe, plain, type Tree } from "./evaluate";
+import { far } from "./far";
+import { margin } from "./margin";
 import * as heldout from "./heldout";
 import * as springs from "./springs";
 
@@ -19,8 +22,9 @@ const useReport = (report: () => void) =>
     }
   });
 
-type SetProps = { set: "development" | "heldout" | "confirm" | "confirm2" | "confirm3" | "springs" | "springs60" | "springs50" | "limits" | "steady" };
-const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60: springs.springs60, springs50: springs.springs50, limits: springs.limits, steady: springs.steady };
+const { springs60, springs50, limits, steady } = springs;
+const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60, springs50, limits, steady, edges, edges2, ...far, ...margin };
+type SetProps = { set: keyof typeof sets };
 
 /** One case per frame. */
 const Values = ({ set }: SetProps) => {
@@ -119,6 +123,7 @@ export const Root = () => (
   <AroundRoot.Provider value="from around the composition">
     <Composition id="Values" component={Values} {...size} durationInFrames={Math.max(...Object.values(sets).map(({ cases }) => cases.length))} defaultProps={{ set: "development" }} />
     <Composition id="Trees" component={Trees} {...size} durationInFrames={60} defaultProps={{ set: "development" }} />
+    <Composition id="Far" component={Trees} {...size} durationInFrames={100_060} defaultProps={{ set: "far1000" }} />
     <Composition id="Classes" component={Classes} {...size} durationInFrames={1} />
     <Composition
       id="OddProps"

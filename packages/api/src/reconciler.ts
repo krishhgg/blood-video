@@ -1,0 +1,159 @@
+import { createContext, type ReactNode } from "react";
+import createReconciler from "react-reconciler";
+import { DefaultEventPriority } from "react-reconciler/constants.js";
+import { cancelReactWork, doReactWork, handOverToProject, planReactWork } from "./environment.ts";
+import { refuse } from "./problem.ts";
+import { sourceOf } from "./sources.ts";
+import { type Container, HostElement, type HostNode, HostText, ID_PREFIX, place, type Props, take } from "./tree.ts";
+
+let commits = 0;
+/** Grows each time React changes the tree. */
+export const commitCount = (): number => commits;
+
+// The parts of React's own tree that we read. React has no function for this question. react-reconciler is pinned to one version.
+interface Fiber {
+  tag: number;
+  subtreeFlags: number;
+  memoizedState: unknown;
+  alternate: Fiber | null;
+  child: Fiber | null;
+  sibling: Fiber | null;
+}
+interface Root {
+  current: Fiber;
+}
+interface MountContainer extends Container {
+  root: Root | null;
+  mayWait: boolean;
+}
+/** Set in a commit in which a <Suspense> hides or shows its children. */
+const VISIBILITY = 8192;
+const SUSPENSE = 13;
+/** A <Suspense> has a state only while it shows its fallback. */
+function hasFallback(fiber: Fiber): boolean {
+  if (fiber.tag === SUSPENSE && fiber.memoizedState !== null) return true;
+  for (let child = fiber.child; child !== null; child = child.sibling) if (hasFallback(child)) return true;
+  return false;
+}
+
+const nothing = () => {};
+let priority = 0;
+
+/** What a ref gets. There is no DOM element, so using it is reported instead of giving undefined. */
+function publicInstance(node: HostNode): object {
+  const tag = node instanceof HostElement ? node.tag : "text";
+  const report = (part: string | symbol) =>
+    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", node instanceof HostElement ? node.source : null);
+  return new Proxy({}, { get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
+}
+const instances = new WeakMap<HostNode, object>();
+
+const reconciler = createReconciler({
+  supportsMutation: true,
+  supportsPersistence: false,
+  supportsHydration: false,
+  isPrimaryRenderer: true,
+  createInstance(type: string, props: Props) {
+    if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
+    return new HostElement(type, props);
+  },
+  createTextInstance: (text: string) => new HostText(text),
+  appendInitialChild: (parent: Container, child: HostNode) => void parent.children.push(child),
+  finalizeInitialChildren: () => false,
+  shouldSetTextContent: () => false,
+  appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
+  appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
+  insertBefore: place,
+  insertInContainerBefore: place,
+  removeChild: take,
+  removeChildFromContainer: take,
+  clearContainer: (container: Container) => void (container.children = []),
+  commitUpdate: (node: HostElement, _type: string, _old: Props, props: Props) => node.update(props),
+  commitTextUpdate: (node: HostText, _old: string, text: string) => void (node.text = text),
+  hideInstance: (node: HostElement) => node.setHidden(true),
+  unhideInstance: (node: HostElement) => node.setHidden(false),
+  hideTextInstance: (node: HostText) => void (node.hidden = true),
+  unhideTextInstance: (node: HostText) => void (node.hidden = false),
+  getRootHostContext: () => null,
+  getChildHostContext: (context: null) => context,
+  getPublicInstance: (node: HostNode) => {
+    const known = instances.get(node) ?? publicInstance(node);
+    instances.set(node, known);
+    return known;
+  },
+  prepareForCommit: () => null,
+  resetAfterCommit(container: MountContainer) {
+    commits++;
+    // The tree that React has just finished. It becomes the current one right after this.
+    if (((container.root!.current.alternate?.subtreeFlags ?? 0) & VISIBILITY) !== 0) container.mayWait = true;
+  },
+  preparePortalMount: nothing,
+  // React would show a loaded component a little later, to avoid flicker. A frame has to have it at once.
+  scheduleTimeout: planReactWork,
+  cancelTimeout: cancelReactWork,
+  noTimeout: -1,
+  getInstanceFromNode: () => null,
+  beforeActiveInstanceBlur: nothing,
+  afterActiveInstanceBlur: nothing,
+  prepareScopeUpdate: nothing,
+  getInstanceFromScope: () => null,
+  detachDeletedInstance: nothing,
+  setCurrentUpdatePriority: (next: number) => void (priority = next),
+  getCurrentUpdatePriority: () => priority,
+  resolveUpdatePriority: () => priority || DefaultEventPriority,
+  trackSchedulerEvent: nothing,
+  resolveEventType: () => null,
+  resolveEventTimeStamp: () => -1.1,
+  shouldAttemptEagerTransition: () => false,
+  requestPostPaintCallback: nothing,
+  maySuspendCommit: () => false,
+  maySuspendCommitOnUpdate: () => false,
+  maySuspendCommitInSyncRender: () => false,
+  preloadInstance: () => true,
+  startSuspendingCommit: () => null,
+  suspendInstance: nothing,
+  suspendOnActiveViewTransition: nothing,
+  waitForCommitToBeReady: () => null,
+  getSuspendedCommitReason: () => null,
+  NotPendingTransition: null,
+  HostTransitionContext: createContext(null),
+  resetFormInstance: nothing,
+} as unknown as Parameters<typeof createReconciler>[0]);
+
+// createReconciler() has loaded React's scheduler, which keeps the timers and the clock that it found.
+handOverToProject();
+
+const MOST_ROUNDS = 1000;
+
+/** One React root and the tree it builds. */
+export class Mount {
+  readonly container: MountContainer = { children: [], root: null, mayWait: false };
+  /** An error boundary of the project has caught an error. It keeps showing that, although a later frame may be fine. */
+  caught = false;
+  readonly #root: ReturnType<typeof reconciler.createContainer>;
+
+  constructor(onError: (error: unknown) => void) {
+    // What to show after an error that the project catches is its own business. Problems of ours have been noted by then.
+    const onCaught = () => void (this.caught = true);
+    this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onError, onCaught, nothing, nothing, null);
+    this.container.root = this.#root as unknown as Root;
+  }
+  /** True while a <Suspense> shows its fallback. React tells nobody, so this looks for one, but only after something was hidden or shown. */
+  isWaiting(): boolean {
+    if (this.container.mayWait) this.container.mayWait = hasFallback(this.container.root!.current);
+    return this.container.mayWait;
+  }
+  render(element: ReactNode): void {
+    reconciler.updateContainerSync(element, this.#root, null, null);
+  }
+}
+
+/** Does everything React has planned: renders, effects and what they lead to. Returns false if there is no end to it. */
+export function finishReactWork(): boolean {
+  for (let round = 0; round < MOST_ROUNDS; round++) {
+    reconciler.flushSyncWork();
+    const effects = reconciler.flushPassiveEffects();
+    if (!doReactWork() && !effects) return true;
+  }
+  return false;
+}

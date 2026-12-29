@@ -59,7 +59,7 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits` and `steady`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000` and `margin100000`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
@@ -71,8 +71,13 @@ The `development` cases were chosen by hand while the code was written. The othe
 | `confirm` | 0 of 5,571 | 148 of 3,600 | `freeze` in a `Sequence` that begins before its parent |
 | `confirm2` | 0 of 971 | 1 of 7,200 | Rounding at the end of a `Sequence` with fractional times |
 | `confirm3` | 0 of 503 | 1 of 9,000 | The same, in a case that the fix did not cover |
+| `edges` | – | 12 of 12,000 | The same. In this set every `Sequence` has fractional times that begin and end exactly on a frame. |
+| `edges2` | – | 0 of 12,000 | |
+| `far1000`, `far10000`, `far100000` | – | 0 of 27,000 | Like `edges`, for the 60 frames from frame 1,000, 10,000 and 100,000 |
 
-A page is one tree of `Sequence` elements at one frame. This package has no `Sequence` yet, so nothing here compares the pages. All causes among the values are fixed.
+A page is one tree of `Sequence` elements at one frame. All causes are fixed.
+
+The last cause was rounding: `-5.13 + 10.13` is 5.000000000000001 in JavaScript, but Remotion ends that `Sequence` at frame 5. We count a begin or an end as being on a frame when only rounding keeps it off, with a margin of up to and including `4 * Number.EPSILON` of the largest number involved. The `margin0`, `margin1000` and `margin100000` sets were written by hand to find that border: they move a begin or an end by one step at a time, near frames 10, 15, 17, 1,010 and 100,010, and inside a `Sequence` that began long before. All 19 borders in them agree with it. They were recorded before the margin was set, so they are not a held-out test. The sets in the table do not reach the border.
 
 The first run of these sets used a formula for springs at low frame rates whose source could not be shown. It has been removed, so for springs these results say nothing about the code that is here now. The five sets under "Known gaps" were recorded later.
 
@@ -83,3 +88,61 @@ Left out, because the installed Remotion did not return in time: `measureSpring(
 ## Diagnostics
 
 The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes).
+
+## Components and hooks
+
+| Name | Supported |
+| --- | --- |
+| `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`. Not `calculateMetadata` or `lazyComponent`. `schema` is not applied, with a warning. |
+| `useCurrentFrame`, `useVideoConfig` | Everything |
+| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `Audio` | Always refused, at the place where it is written |
+
+Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
+
+- **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
+- **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
+- **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
+- **Refs** have no DOM element. Reading anything from one is an error.
+- **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+
+### Repeatable frames
+
+The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
+
+- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors.
+- While the project loads they give the same values in every run, with a warning.
+- Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
+- A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
+- An error in a timer fails the frame, like an error in a component. An error in a timer while the project loads is reported once with every frame, and the timer is stopped.
+- A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
+- After an error boundary has caught an error, the next frame starts from a fresh tree.
+- **The time zone is UTC on every computer.** Remotion uses the one of the computer, or of its browser. `new Date(2020, 0, 1)`, `getHours()` and text without a zone all mean UTC here.
+- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. Any other text is an error. Remotion gives an invalid date for some of those texts, and guesses others.
+- `Intl`, `toLocaleString()` and its relatives, `localeCompare()` and `toLocaleUpperCase()` are errors, also while the project loads. Their results depend on the language of the computer, and not every engine has them. `Temporal` is removed.
+
+A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.
+
+State that a component keeps from earlier frames is not detected: a counter in `useState` or `useRef` still depends on the order of the frames.
+
+## Interface for the engine
+
+A bundle connects itself in one of two ways.
+
+**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. `evaluate` returns two fields more than that host reads today:
+
+- `fonts` lists the font files that text may use. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
+- `stack` belongs to an error that the project threw.
+
+If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
+
+**Any other host** uses the global `bloodVideo`:
+
+1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again.
+2. Call `start({ kind: "list" })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
+3. Run the promise jobs until there are none, then call `poll()`.
+4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for.
+5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
+
+The same composition and props stay mounted from frame to frame, in any order. Other props start again. Messages go on from the last one in both cases, so the receiver keeps one tree for the life of the bundle. After BV9001 the bundle has to be loaded again.
