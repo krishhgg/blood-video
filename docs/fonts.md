@@ -108,7 +108,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 `rounding.blood`, before filling, at every size:
 
 1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
-2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 4 px, and twice as many each time the bend is four times larger. The ends of the pieces are rounded the same way, and an inner end at the same height as the one before is left out.
+2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The ends of the pieces are rounded the same way, and an inner end at the same height as the one before is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px.
 
 ### Step 2: contrast
@@ -124,7 +124,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 
 Many fonts build letters from contours that overlap. A mask counts such an area once. It fills by the nonzero rule: a spot is inside if the contours around it, plus 1 for each that turns one way and minus 1 for each that turns the other, do not add up to 0. So contours that turn the same way are one shape, and one that turns the other way cuts a hole.
 
-Chromium does the same, whether the font sets the overlap flags of the glyf table or not. `testdata/capture_overlaps.mjs` records it on Linux arm64 and `overlap_tests.blood` checks it:
+Chromium does the same, whether the font sets the overlap flags of the glyf table or not. `testdata/capture_overlaps.mjs` records it on Linux and `overlap_tests.blood` checks it:
 
 - 180 shapes of overlapping boxes, 60 of them composite glyphs: no pixel differs by more than 2 of 255.
 - 180 random shapes with slanted edges: the mean difference per edge pixel is 2.1 to 2.7, against 2.1 for triangles without overlaps. 10 of about 5,100 edge pixels differ by more than 64, and the most by 103. They are where contours of opposite directions meet, or where one contour crosses itself. Our values there are the exact area. Chromium gives more in some and less in others.
@@ -138,7 +138,18 @@ The two steps were worked out from Chromium's output for shapes that are not let
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
-- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 5.8 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were made after the rules were fixed. So curves are the part that is still approximate. Bends above about 96 px were not measured.
+- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 5.7 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were made after the rules were fixed. So curves are the part that is still approximate.
+
+The limits for curves come from 600 random curves that bend by about 3.75, 15 or 60 px, and were then checked with 800 others. A curve tells which number of pieces Chromium used if one choice is clearly closer than the other:
+
+| Curves for the check | Tell | Wrong with 4, 16, 64, 256 px | Wrong with 3.75, 15, 60, 240 px | Wrong with 3.75, 15.75, 63.75, 255.75 px |
+| --- | --- | --- | --- | --- |
+| Around 4 px | 126 | 39 | 4 | **4** |
+| Around 16 px | 130 | 7 | 34 | **6** |
+| Around 64 px | 144 | 7 | 38 | **5** |
+| Around 256 px | 136 | 1 | 34 | **1** |
+
+Around 256 px the captures do not show whether the 1/4 px is there. Larger bends were not measured. Why a few curves do not follow the rule is not known. `curve_tests.blood` checks 110 more curves around the first three limits, which `testdata/curves_font.py` builds and `testdata/capture_curves.mjs` records on Linux x86-64.
 
 ### What a renderer does
 
@@ -162,13 +173,13 @@ Chrome Headless Shell 161.0.8219.4, `--font-render-hinting=none`, scale factor 1
 
 ### Single glyphs
 
-Linux arm64. 7,880 drawings for each colour pair: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. Chromium's coverage is read from the colour channel with the widest range, as a whole number from 0 to 255. Each cell gives the SSIM misses, then the ink misses.
+Linux x86-64. 7,880 drawings for each colour pair: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. Chromium's coverage is read from the colour channel with the widest range, as a whole number from 0 to 255. Each cell gives the SSIM misses, then the ink misses.
 
 | Text on background | Exact | Rounding only | Contrast only | Both |
 | --- | --- | --- | --- | --- |
 | #000000 on #ffffff | 12, 265 | 1, 18 | 13, 168 | **1, 5** |
-| #ffffff on #000000 | 23, 2,158 | 1, 2,327 | 16, 138 | **1, 0** |
-| #f4ead8 on #0b1f24 | 22, 2,005 | 1, 2,114 | 16, 156 | **1, 3** |
+| #ffffff on #000000 | 23, 2,158 | 1, 2,331 | 16, 138 | **1, 0** |
+| #f4ead8 on #0b1f24 | 22, 2,005 | 1, 2,118 | 16, 156 | **1, 3** |
 | #a9c5c4 on #0b1f24 | 17, 757 | 1, 494 | 16, 175 | **1, 3** |
 | #d5dfdb on #0b1f24 | 17, 805 | 1, 544 | 16, 169 | **1, 3** |
 | #8fb0b0 on #0b1f24 | 17, 390 | 1, 125 | 16, 185 | **1, 5** |
@@ -206,7 +217,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 628, 317 and 31 times. The 31 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 628, 317 and 31 times. The 31 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`.
 
 ## Speed and memory
 
