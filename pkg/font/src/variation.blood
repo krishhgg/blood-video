@@ -1,0 +1,235 @@
+namespace font
+
+// Fonts whose weight can be chosen freely. `fvar` names the axis, `avar` bends it, and `HVAR` says how
+// the widths change along it. The roundings were measured in Chromium: see docs/fonts.md.
+
+/// How bold to set text in a font that covers a range of weights. Make one with `Font.weight_at`.
+/// Equal values give equal glyphs in the same font.
+@derive(Copy, Eq, Hash, Show)
+pub struct Weight {
+    /// The place on the axis in 1/16384: -16384 is the lightest, 0 the font's own weight and 16384 the
+    /// boldest.
+    priv place: i16
+}
+
+/// The weight that the font file has by itself, and the only one of a font without an axis.
+pub fn Weight.fixed() -> Weight { Weight { place: 0 } }
+
+/// The weight axis. Values are in 1/65536.
+@derive(Copy)
+priv struct Axis {
+    least: i64
+    normal: i64
+    most: i64
+    /// The table with the points of the bend, where they begin and how many there are.
+    bend: Table
+    bend_at: u64
+    bends: u64
+}
+
+priv const WGHT: u32 = 0x77676874
+priv const FVAR: u32 = 0x66766172
+priv const AVAR: u32 = 0x61766172
+
+/// How the widths change with the weight. `map` says where in the table it lists the row of each glyph,
+/// or is 0.
+@derive(Copy)
+priv struct Widths {
+    table: Table
+    map: u64
+    /// False if the table is damaged. Chromium then never changes a width.
+    usable: bool
+}
+
+/// Reads `fvar` and `avar`. A font with another axis than the weight is unsupported.
+priv fn read_axis(d: [u8], fvar: Table, avar: Option<Table>) -> Axis fails { Malformed, Unsupported } {
+    if u16_at(d, fvar, 0)? != 1 { fail malformed(fvar, 0, .BadValue) }
+    let list = u16_at(d, fvar, 4)?
+    let count = u16_at(d, fvar, 8)?
+    let size = u16_at(d, fvar, 10)?
+    if count == 0 || size < 20 { fail malformed(fvar, 8, .BadValue) }
+    for i in 0..count {
+        let tag = u32_at(d, fvar, list + i * size)?.to_u32()
+        if tag != WGHT { fail Unsupported { feature: .VariableFont, tag: tag_text(tag) } }
+    }
+    if count > 1 { fail malformed(fvar, 8, .BadValue) }
+    let least = fixed_at(d, fvar, list + 4)?
+    let normal = fixed_at(d, fvar, list + 8)?
+    let most = fixed_at(d, fvar, list + 12)?
+    if least > normal || normal > most { fail malformed(fvar, list + 4, .BadValue) }
+    let .Some(t) = avar else { return Axis { least, normal, most, bend: fvar, bend_at: 0, bends: 0 } }
+    let version = u16_at(d, t, 0)?
+    if version == 2 { fail Unsupported { feature: .VariableFont, tag: "avar" } }
+    if version != 1 || u16_at(d, t, 6)? != 1 { fail malformed(t, 0, .BadValue) }
+    let bends = u16_at(d, t, 8)?
+    check_bend(d, t, bends)?
+    Axis { least, normal, most, bend: t, bend_at: 10, bends }
+}
+
+priv fn fixed_at(d: [u8], t: Table, at: u64) -> i64 fails { Malformed } { u32_at(d, t, at)?.to_i32().to_i64() }
+
+/// The points must rise, and leave both ends and the middle of the axis where they are.
+priv fn check_bend(d: [u8], t: Table, bends: u64) fails { Malformed } {
+    if bends == 0 { return }
+    let kept = 0u64
+    for i in 0..bends {
+        let at = 10 + 4 * i
+        let from = i16_at(d, t, at)?
+        let to = i16_at(d, t, at + 2)?
+        if i > 0 && (from <= i16_at(d, t, at - 4)? || to < i16_at(d, t, at - 2)?) { fail malformed(t, at, .BadValue) }
+        if from == to && (from == -16384 || from == 0 || from == 16384) { kept += 1 }
+    }
+    if kept != 3 { fail malformed(t, 8, .BadValue) }
+}
+
+/// The lightest and the boldest weight, if the font has an axis for it. They are whole numbers from 1 to
+/// 1000, as in CSS. If none lies on the axis, both are the next one.
+pub fn Font.weight_range(f: Font) -> Option<(u32, u32)> {
+    let .Some(a) = f.axis else { return .None }
+    let low = std.num.max(1, std.num.min(floor_div(a.least + 65535, 65536), 1000))
+    let high = std.num.max(1, std.num.min(floor_div(a.most, 65536), 1000))
+    .Some((low.to_u32(), std.num.max(low, high).to_u32()))
+}
+
+/// The weight for text that asks for `wanted`, in a font face for the weights `from` to `to`: the
+/// `font-weight` of its `@font-face`. A font without an axis has only `Weight.fixed()`.
+pub fn Font.weight_at(f: Font, wanted: u32, from: u32, to: u32) -> Weight fails { Malformed } {
+    let .Some(a) = f.axis else { return Weight.fixed() }
+    let low = std.num.min(from, to)
+    let high = std.num.max(from, to)
+    let asked = std.num.max(low, std.num.min(wanted, high)).to_i64() * 65536
+    let v = std.num.max(a.least, std.num.min(asked, a.most))
+    if v == a.normal { return Weight.fixed() }
+    // Chromium rounds here to 1/65536, after the bend again, and then to 1/16384.
+    let place = mul_div(v - a.normal, 65536, if v < a.normal { a.normal - a.least } else { a.most - a.normal })
+    Weight { place: floor_div(bent(f.data, a, place)? + 2, 4).to_i16() }
+}
+
+/// Applies `avar` to a place in 1/65536.
+priv fn bent(d: [u8], a: Axis, place: i64) -> i64 fails { Malformed } {
+    for i in 1..a.bends {
+        let at = a.bend_at + 4 * i
+        let to = i16_at(d, a.bend, at)?
+        if place > 4 * to { continue }
+        let from = i16_at(d, a.bend, at - 4)?
+        let start = i16_at(d, a.bend, at - 2)?
+        return 4 * start + mul_div(place - 4 * from, i16_at(d, a.bend, at + 2)? - start, to - from)
+    }
+    place
+}
+
+/// Reads the header of `HVAR`. Its regions and its map must be readable as a whole.
+priv fn read_widths(d: [u8], t: Table) -> Widths {
+    let broken = Widths { table: t, map: 0, usable: false }
+    try {
+        // Chromium accepts every version.
+        need(t, 0, 20)?
+        let store = u32_at(d, t, 4)?
+        let regions = store + u32_at(d, t, store + 2)?
+        let axes = u16_at(d, t, regions)?
+        if axes == 0 { return broken }
+        need(t, regions + 4, 6 * axes * u16_at(d, t, regions + 2)?)?
+        need(t, store + 8, 4 * u16_at(d, t, store + 6)?)?
+        let map = u32_at(d, t, 8)?
+        if map == 0 || !map_known(d, t, map) { return Widths { table: t, map: 0, usable: true } }
+        let (at, count, bytes) = map_rows(d, t, map)?
+        need(t, at, count * bytes)?
+        Widths { table: t, map: if count == 0 { 0 } else { map }, usable: true }
+    } catch {
+        Malformed { .. } => broken,
+    }
+}
+
+/// Without a map that it knows, Chromium takes one row for each glyph from the first list.
+priv fn map_known(d: [u8], t: Table, map: u64) -> bool {
+    try { u8_at(d, t, map)? <= 1 && map_rows(d, t, map)?.2 > 0 } catch { Malformed { .. } => false }
+}
+
+/// Where the rows of the map begin, how many there are and how many bytes each takes.
+priv fn map_rows(d: [u8], t: Table, map: u64) -> (u64, u64, u64) fails { Malformed } {
+    let bytes = ((u8_at(d, t, map + 1)? >> 4) & 3) + 1
+    if u8_at(d, t, map)? == 0 { (map + 4, u16_at(d, t, map + 2)?, bytes) } else { (map + 6, u32_at(d, t, map + 2)?, bytes) }
+}
+
+/// Whether a list of changes can be read as a whole. Chromium ignores the others.
+priv fn list_usable(d: [u8], t: Table, data: u64, region_count: u64) -> bool {
+    try {
+        let words = u16_at(d, t, data + 2)?
+        let small: u64 = if words & 0x8000 != 0 { 2 } else { 1 }
+        let wide = words & 0x7FFF
+        let count = u16_at(d, t, data + 4)?
+        need(t, data + 6, 2 * count + u16_at(d, t, data)? * small * (wide + std.num.max(count, wide)))?
+        for i in 0..count {
+            if u16_at(d, t, data + 6 + 2 * i)? >= region_count { return false }
+        }
+        true
+    } catch {
+        Malformed { .. } => false,
+    }
+}
+
+/// How much wider the glyph is at this weight than in the font's own, in whole font units.
+priv fn width_change(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
+    // Chromium does not look at the table for the font's own weight, even if a rule in it applies to all.
+    if weight.place == 0 { return 0 }
+    let .Some(w) = f.hvar else { return 0 }
+    if !w.usable { return 0 }
+    let t = w.table
+    let d = f.data.view_of()
+    let store = u32_at(d, t, 4)?
+    let map = w.map
+    if map == 0 { return stored_change(d, t, store, 0, glyph, weight, mut work)? }
+    let (first, count, bytes) = map_rows(d, t, map)?
+    // Glyphs past the end of the map share its last entry.
+    let at = first + std.num.min(glyph, count - 1) * bytes
+    let packed = 0u64
+    for i in 0..bytes { packed = (packed << 8) | u8_at(d, t, at + i)? }
+    let bits = ((u8_at(d, t, map + 1)? & 15) + 1).to_u32()
+    stored_change(d, t, store, packed >> bits, packed & ((1u64 << bits) - 1), weight, mut work)?
+}
+
+/// Adds up one row of an item variation store, and rounds halves up.
+priv fn stored_change(d: [u8], t: Table, store: u64, list: u64, row: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
+    // This pair means that nothing changes.
+    if list == 0xFFFF && row == 0xFFFF { return 0 }
+    let regions = store + u32_at(d, t, store + 2)?
+    if u16_at(d, t, regions)? != 1 { fail malformed(t, regions, .BadValue) }
+    if list >= u16_at(d, t, store + 6)? { return 0 }
+    // An offset of 0 means that there is no such list.
+    let offset = u32_at(d, t, store + 8 + 4 * list)?
+    let data = store + offset
+    if offset == 0 || data + 6 > t.len { return 0 }
+    let listed = u16_at(d, t, data + 4)?
+    spend(mut work, 1 + listed, t, data)?
+    if !list_usable(d, t, data, u16_at(d, t, regions + 2)?) { return 0 }
+    // A glyph without a row does not change in Chromium.
+    if row >= u16_at(d, t, data)? { return 0 }
+    let words = u16_at(d, t, data + 2)?
+    // The first `wide` numbers of a row take twice as many bytes as the others.
+    let small: u64 = if words & 0x8000 != 0 { 2 } else { 1 }
+    let wide = words & 0x7FFF
+    let at = data + 6 + 2 * listed + row * small * (wide + std.num.max(listed, wide))
+    let sum = 0i64
+    for i in 0..listed {
+        let bytes = if i < wide { 2 * small } else { small }
+        let change = match bytes {
+            1 => u8_at(d, t, at)?.to_i8().to_i64(),
+            2 => i16_at(d, t, at)?,
+            _ => fixed_at(d, t, at)?,
+        }
+        at += bytes
+        let r = regions + 4 + 6 * u16_at(d, t, data + 6 + 2 * i)?
+        sum += change * part_of(i16_at(d, t, r)?, i16_at(d, t, r + 2)?, i16_at(d, t, r + 4)?, weight.place.to_i64())
+    }
+    floor_div(sum + 32768, 65536)
+}
+
+/// How much of a change applies at this place, in 1/65536: Chromium rounds it to that, halves up. It grows
+/// from the start of the region to its peak and falls to its end. Regions that the specification calls
+/// invalid apply everywhere.
+priv fn part_of(start: i64, peak: i64, end: i64, place: i64) -> i64 {
+    let valid = start <= peak && peak <= end && peak != 0 && !(start < 0 && end > 0)
+    if !valid || place == peak { return 65536 }
+    if place <= start || place >= end { return 0 }
+    if place < peak { mul_div(place - start, 65536, peak - start) } else { mul_div(end - place, 65536, end - peak) }
+}

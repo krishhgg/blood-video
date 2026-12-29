@@ -105,6 +105,37 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 - **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two.
 - **Pass on `lang`.** A `lang` attribute can change glyphs, so the nearest one must reach `shape`.
 
+### Weights in one file
+
+A variable font covers a range of weights in one file. `parse` still refuses these fonts, because their outlines and kerning are not read at other weights yet. The widths are done, and will count once the rest is:
+
+```blood
+let weight = f.weight_at(600, 100, 900)?       // font-weight, then the range in @font-face
+let run = f.shape(text, size, font.ShapeOptions { weight })?
+```
+
+Equal `Weight` values give equal glyphs in the same font, so a cache can use them as part of its key.
+
+This is how Chromium 161.0.8219.4 finds a width. All of it was worked out from its output:
+
+1. The weight is held inside the range of the `@font-face`, whichever end comes first, and then inside the axis of the font.
+2. Its distance from the font's own weight, as a part of that side of the axis, is rounded to 1/65536. `avar` bends it, the result is rounded to 1/65536 again and then to 1/16384.
+3. At the font's own weight nothing changes, whatever the tables say. Elsewhere the changes from `HVAR` are added up and rounded to a whole font unit, halves up. How much of a change applies, between the ends of its region and its peak, is rounded to 1/65536 before. No glyph gets narrower than 0.
+4. From there it goes on as in any other font.
+
+`testdata/variable_font.py` builds two fonts whose widths show each of these steps, and `testdata/capture_variable.mjs` records them at 868 settings of weight and range on Linux x86-64. `variable_tests.blood` checks that all 11,284 widths are the same. In 31 variable fonts from Google Fonts, 65,472 widths at 200, 16 and 13.3 px were compared too, and all are the same up to the 1/64 px that a page can tell.
+
+Chromium loads a font whose `HVAR` is damaged, unless the table is empty, and the widths then change only as far as it can read them:
+
+- If the regions or the rows of the map end outside of the table, no width changes.
+- If the head of the map cannot be read or has an unknown format, the font counts as one without a map.
+- A list of changes that ends outside of the table or names a region that does not exist changes nothing.
+- Versions are not looked at.
+
+`font` does the same. `testdata/variable_damage.tsv` holds the answers for 3,516 copies of the two fonts, cut off or with one byte changed. 3,441 give the widths of Chromium. The other 75 have a glyph more than 32,767 px wide, where Chromium's numbers overflow. These fail with `OutOfRange`.
+
+Only whole numbers are taken for the weight. Chromium seems to cut others to a quarter: 433.3 gave the widths of 433.25. Fonts with other axes, with version 2 of `avar`, or without `HVAR` are refused.
+
 ## How Chromium lays out a line
 
 Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
