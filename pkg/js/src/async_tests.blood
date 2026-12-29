@@ -1,0 +1,409 @@
+/// Promises, timers, limits and the inputs that make a frame depend only on its number.
+namespace bvideo.js
+
+priv fn open_configured(config: Config, source: str) -> Runtime needs { Engine } fails { Error } {
+    let rt = Runtime.open(config)?
+    errdefer Runtime.close(move rt)
+    rt.load("test.js", source)?
+    rt
+}
+
+priv fn failure(mut rt: Runtime, frame: u32) -> Option<Error> needs { Engine } {
+    match try rt.render(frame, 0.0) {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// The frame's error in a runtime of its own, since a runtime that failed refuses the next frame.
+priv fn failure_alone(config: Config, source: str, frame: u32) -> Option<Error> needs { Engine } fails { Error } {
+    let rt = open_configured(config, source)?
+    defer Runtime.close(move rt)
+    failure(mut rt, frame)
+}
+
+/// The message and stack of the frame's exception or run limit, or "" if it did neither.
+priv fn failure_text(mut rt: Runtime, frame: u32) -> str needs { Engine } {
+    match failure(mut rt, frame) {
+        .Some(.Exception { message }) => message,
+        .Some(.RunLimit { message }) => "run limit: $message",
+        _ => "",
+    }
+}
+
+test "waits for a promise by moving virtual time, not by sleeping" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            bloodVideo.onFrame(async (frame) => {
+                const before = performance.now();
+                await new Promise((done) => setTimeout(done, 20000));
+                await new Promise((done) => setTimeout(done, 5000));
+                return new Uint8Array([frame, (performance.now() - before) / 1000]);
+            })"#)?
+        defer Runtime.close(move rt)
+        let start = std.perf.now_ns()
+        assert rt.render(3, 100.0)? == [3u8, 25u8]
+        assert rt.render(1, 0.0)? == [1u8, 25u8]
+        assert std.perf.now_ns() - start < 5000000000
+    }
+}
+
+test "timers run in due order, then in creation order, and intervals can stop themselves" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            bloodVideo.onFrame(() => new Promise((done) => {
+                const seen = [];
+                setTimeout(() => seen.push(30), 30);
+                setTimeout(() => seen.push(10), 10);
+                setTimeout(() => seen.push(11), 10);
+                let ticks = 0;
+                const id = setInterval(() => {
+                    seen.push(100 + ++ticks);
+                    if (ticks === 2) { clearInterval(id); setTimeout(() => done(new Uint8Array(seen)), 100); }
+                }, 12);
+            }))"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [10u8, 11u8, 101u8, 102u8, 30u8]
+    }
+}
+
+test "promise jobs run after each timer, before the next one" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            bloodVideo.onFrame(() => new Promise((done) => {
+                const log = [];
+                queueMicrotask(() => log.push(1));
+                Promise.resolve().then(() => log.push(2));
+                let cancelled;
+                setTimeout(() => {
+                    log.push(3);
+                    Promise.resolve().then(() => log.push(4));
+                    setTimeout(() => log.push(7), 0);
+                    clearTimeout(cancelled);
+                }, 10);
+                cancelled = setTimeout(() => log.push(99), 10);
+                setTimeout(() => { log.push(5); queueMicrotask(() => log.push(6)); }, 10);
+                setTimeout(() => done(new Uint8Array(log)), 20);
+            }))"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8]
+    }
+}
+
+test "an interval of 0 ms still moves time" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            bloodVideo.onFrame(() => new Promise((done) => {
+                let ticks = 0;
+                const id = setInterval(() => {
+                    if (++ticks === 3) { clearInterval(id); done(new Uint8Array([ticks, performance.now()])); }
+                }, 0);
+            }))"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [3u8, 3u8]
+    }
+}
+
+test "rejections are reported with their stack, including ones nobody awaited" {
+    provide { Engine } {
+        let source = r#"
+            async function loadFont() { await null; throw new Error("font missing") }
+            bloodVideo.onFrame((frame) => {
+                if (frame === 0) return loadFont();
+                if (frame === 1) loadFont();
+                if (frame === 2) { loadFont(); return new Promise(() => {}) }
+                return new Uint8Array([frame]);
+            })"#
+        for frame in 0u32..3 {
+            let rt = open_with(source)?
+            defer Runtime.close(move rt)
+            let message = failure_text(mut rt, frame)
+            assert message.starts_with("Error: font missing\n")
+            assert message.contains("at loadFont (test.js:2:")
+        }
+    }
+}
+
+test "a rejection that is handled later in the frame is no error" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            async function loadFont() { await null; throw new Error("font missing") }
+            bloodVideo.onFrame((frame) => {
+                const rejected = frame === 0 ? loadFont() : Promise.reject(new Error("early"));
+                const handle = () => { rejected.catch(() => {}) };
+                if (frame === 2) queueMicrotask(handle);
+                else if (frame === 3) return new Promise((done) => setTimeout(() => { handle(); done(new Uint8Array([3])) }, 10));
+                else handle();
+                return new Uint8Array([frame]);
+            })"#)?
+        defer Runtime.close(move rt)
+        for frame in 0u32..4 { assert rt.render(frame, 0.0)? == [frame.to_u8()] }
+    }
+}
+
+test "a frame that cannot finish is reported" {
+    provide { Engine } {
+        let source = r#"
+            bloodVideo.onFrame((frame) => {
+                if (frame === 0) return new Promise(() => {});
+                if (frame === 1) return new Promise(() => { setInterval(() => {}, 1000) });
+                if (frame === 2) (function spin() { for (;;) {} })();
+                if (frame === 3) console.log({ toJSON() { for (;;) {} } });
+                if (frame === 4) (function next() { queueMicrotask(next) })();
+                if (frame === 5) (function loop() { setTimeout(loop, 0) })();
+                return new Uint8Array(1);
+            })"#
+        let config = Config { run_limit_ms: 50.0 }
+        assert failure_alone(config, source, 0)? is .Some(Error.Stalled { .. })
+        assert failure_alone(config, source, 1)? is .Some(Error.WaitLimit { .. })
+        let rt = open_configured(config, source)?
+        defer Runtime.close(move rt)
+        let message = failure_text(mut rt, 2)
+        assert message.starts_with("run limit: InternalError: interrupted")
+        assert message.contains("at spin (test.js:5:")
+        assert failure_alone(config, source, 3)? is .Some(Error.RunLimit { .. })
+        assert failure_alone(config, source, 4)? is .Some(Error.RunLimit { .. })
+        let endless = match failure_alone(Config {}, source, 5)? {
+            .Some(.WaitLimit { reason }) => reason,
+            _ => "",
+        }
+        assert endless.contains("10000 timers ran in a row")
+    }
+}
+
+test "after an error the runtime refuses every call" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            let late = 0;
+            bloodVideo.onFrame((frame) => {
+                if (frame === 1) { setTimeout(() => { late++ }, 0); throw new Error("frame one") }
+                return new Uint8Array([frame, late]);
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [0u8, 0u8]
+        assert failure_text(mut rt, 1).starts_with("Error: frame one\n")
+        assert failure(mut rt, 2) == .Some(Error.Failed)
+        assert failure(mut rt, 0) == .Some(Error.Failed)
+        assert try { rt.load("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
+        assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
+        assert try { rt.evaluate("A", "{}", 0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        assert rt.stats().heap_used_bytes > 0
+    }
+}
+
+test "time and timer numbers in a frame do not depend on earlier frames" {
+    provide { Engine } {
+        let source = r#"
+            bloodVideo.onFrame(async (frame) => {
+                const id = setTimeout(() => {}, 0);
+                await new Promise((done) => setTimeout(done, frame === 0 ? 10000 : 0.3));
+                return new Uint8Array(new Float64Array([performance.now(), id]).buffer);
+            })"#
+        let reused = open_with(source)?
+        defer Runtime.close(move reused)
+        let fresh = open_with(source)?
+        defer Runtime.close(move fresh)
+        let _ = reused.render(0, 0.0)?
+        let bytes = reused.render(1, 0.0)?
+        assert bytes == fresh.render(1, 0.0)?
+        // 0.3
+        assert bytes[0..8] == [0x33u8, 0x33, 0x33, 0x33, 0x33, 0x33, 0xd3, 0x3f]
+    }
+}
+
+test "timers that a frame leaves behind are dropped and reported" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            let ticks = 0;
+            bloodVideo.onFrame(async (frame) => {
+                if (frame === 1) setInterval(() => { ticks++ }, 10);
+                if (frame === 2) await new Promise((done) => setTimeout(done, 100));
+                return new Uint8Array([ticks]);
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [0u8]
+        assert !rt.stats().left_timers()
+        assert rt.render(1, 0.0)? == [0u8]
+        assert rt.stats().left_timers()
+        assert rt.render(2, 0.0)? == [0u8]
+    }
+}
+
+test "timers set while loading finish before the first frame" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            let ticks = 0;
+            setInterval(() => { ticks++ }, 100);
+            const ready = new Promise((done) => setTimeout(done, 250, 7));
+            bloodVideo.onFrame(async () => new Uint8Array([await ready, ticks, performance.now()]))"#)?
+        defer Runtime.close(move rt)
+        assert rt.stats().left_timers()
+        assert rt.render(5, 9.0)? == [7u8, 2u8, 9u8]
+        let guarded = open_with("setTimeout(() => { throw new Error('too late') }, 3600000); bloodVideo.onFrame(() => new Uint8Array(1))")?
+        defer Runtime.close(move guarded)
+        assert guarded.render(0, 0.0)? == [0u8]
+    }
+}
+
+priv fn refuses_config(config: Config) -> bool needs { Engine } fails { Error } {
+    try {
+        Runtime.close(move Runtime.open(config)?)
+        false
+    } catch {
+        Error.BadInput { .. } => true,
+        e => fail e,
+    }
+}
+
+test "limits must be numbers in range" {
+    provide { Engine } {
+        for bad in [0.0f64 / 0.0, 1.0 / 0.0, 1e20, -1.0] {
+            assert refuses_config(Config { wait_limit_ms: bad })?
+            assert refuses_config(Config { run_limit_ms: bad })?
+        }
+        assert !refuses_config(Config { wait_limit_ms: 1e11, run_limit_ms: 1e11 })?
+        assert !refuses_config(Config { wait_limit_ms: 0.0, run_limit_ms: 0.0 })?
+    }
+}
+
+test "too many timers are an error, and their memory counts" {
+    provide { Engine } {
+        let many = open_with("bloodVideo.onFrame(() => { for (let i = 0; i < 10001; i++) setTimeout(() => {}, 5) })")?
+        defer Runtime.close(move many)
+        assert failure_text(mut many, 0).starts_with("RangeError: more than 10000 timers are waiting")
+        let wide = open_configured(Config { memory_limit_bytes: 4194304 }, r#"
+            const args = new Array(1000).fill(1);
+            bloodVideo.onFrame(() => { for (let i = 0; i < 9000; i++) setTimeout(() => {}, 5, ...args) })"#)?
+        defer Runtime.close(move wide)
+        assert failure_text(mut wide, 0).contains("out of memory")
+    }
+}
+
+test "random numbers and dates depend only on the config and the frame" {
+    provide { Engine } {
+        let source = r#"
+            const atLoad = Math.random();
+            bloodVideo.onFrame((frame) => {
+                const values = new Float64Array([atLoad, Math.random(), Math.random(), Date.now(), new Date().getTimezoneOffset(), performance.now()]);
+                return new Uint8Array(values.buffer);
+            })"#
+        let config = Config { random_seed: 7, epoch_ms: 1767225600000.0 }
+        let first = open_configured(config, source)?
+        defer Runtime.close(move first)
+        let second = open_configured(config, source)?
+        defer Runtime.close(move second)
+        let nine = first.render(9, 300.0)?
+        let _ = second.render(2, 66.0)?
+        assert second.render(9, 300.0)? == nine
+        assert first.render(10, 300.0)? != nine
+        let other = open_configured(Config { random_seed: 8, epoch_ms: 1767225600000.0 }, source)?
+        defer Runtime.close(move other)
+        assert other.render(9, 300.0)? != nine
+        assert first.stats().used_random()
+        assert first.stats().used_date()
+    }
+}
+
+test "the date starts at the configured epoch in UTC and moves with the frame" {
+    provide { Engine } {
+        let rt = open_configured(Config { epoch_ms: 1767225600000.0 }, r#"
+            bloodVideo.onFrame(() => {
+                const now = new Date();
+                return new Uint8Array([now.getFullYear() - 2000, now.getMonth(), now.getDate(), now.getHours(), now.getSeconds()]);
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 2000.0)? == [26u8, 0u8, 1u8, 0u8, 2u8]
+        assert !rt.stats().used_random()
+    }
+}
+
+test "bundles find process.env and timers while they load" {
+    provide { Engine } {
+        let rt = open_with("const early = [typeof setTimeout, process.env.NODE_ENV].join(); bloodVideo.onFrame(() => Uint8Array.from(early, (c) => c.charCodeAt(0)))")?
+        defer Runtime.close(move rt)
+        assert std.text.from_utf8(rt.render(0, 0.0)?)? == "function,production"
+    }
+}
+
+test "console output is collected with levels" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            console.log("size", 12, { a: [1, null] }, undefined);
+            const loop = {}; loop.self = loop;
+            console.warn(loop);
+            bloodVideo.onFrame(() => { console.error(new Error("late")); return new Uint8Array(0) })"#)?
+        defer Runtime.close(move rt)
+        assert rt.take_log() == [
+            LogLine { level: .Info, text: "size 12 {\"a\":[1,null]} undefined" },
+            LogLine { level: .Warn, text: "[object Object]" },
+        ]
+        assert rt.render(0, 0.0)?.is_empty()
+        let lines = rt.take_log()
+        assert lines.len() == 1
+        assert lines[0].level == .Error
+        assert lines[0].text.starts_with("Error: late\n    at ")
+        assert rt.take_log().is_empty()
+    }
+}
+
+test "console output has a size limit that is reported" {
+    provide { Engine } {
+        let rt = open_with("for (let i = 0; i < 2000; i++) console.log('x'.repeat(1000)); bloodVideo.onFrame(() => new Uint8Array(1))")?
+        defer Runtime.close(move rt)
+        let lines = rt.take_log()
+        assert lines.len() == 1044
+        assert lines[1043].text.contains("the rest is dropped")
+    }
+}
+
+test "one very long console call is dropped, not built" {
+    provide { Engine } {
+        let rt = open_configured(Config { memory_limit_bytes: 4194304 }, r#"
+            const text = "x".repeat(200000);
+            bloodVideo.onFrame(() => { console.log(...new Array(200).fill(text)); return new Uint8Array(1) })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [0u8]
+        let lines = rt.take_log()
+        assert lines.len() == 1
+        assert lines[0].text.contains("the rest is dropped")
+    }
+}
+
+test "errors thrown while printing are not lost" {
+    provide { Engine } {
+        let source = r#"
+            bloodVideo.onFrame((frame) => {
+                const error = new Error("printed");
+                Object.defineProperty(error, "stack", { get() { throw new Error("from stack") } });
+                console.log(frame === 0 ? error : { toJSON() { throw new RangeError("from toJSON") } });
+                return new Uint8Array(1);
+            })"#
+        let first = open_with(source)?
+        defer Runtime.close(move first)
+        assert failure_text(mut first, 0).starts_with("Error: from stack")
+        let second = open_with(source)?
+        defer Runtime.close(move second)
+        assert failure_text(mut second, 1).starts_with("RangeError: from toJSON")
+        let fine = open_with("bloodVideo.onFrame(() => { console.log({ big: 1n }, Symbol('s')); return new Uint8Array(1) })")?
+        defer Runtime.close(move fine)
+        assert fine.render(0, 0.0)? == [0u8]
+        assert fine.take_log()[0].text == "[object Object] [symbol]"
+    }
+}
+
+test "text with half a surrogate pair stays readable" {
+    provide { Engine } {
+        let rt = open_with(r#"bloodVideo.onFrame(() => { console.log("a\ud800b"); throw new Error("bad \udc00 name") })"#)?
+        defer Runtime.close(move rt)
+        assert failure_text(mut rt, 0).starts_with("Error: bad \u{fffd} name\n")
+        assert rt.take_log()[0].text == "a\u{fffd}b"
+    }
+}
+
+test "a memory limit fails the frame instead of the process" {
+    provide { Engine } {
+        let rt = open_configured(Config { memory_limit_bytes: 8388608 }, "const keep = []; bloodVideo.onFrame(() => { for (;;) keep.push(new Uint8Array(1 << 20)) })")?
+        defer Runtime.close(move rt)
+        assert failure_text(mut rt, 0).contains("out of memory")
+    }
+}

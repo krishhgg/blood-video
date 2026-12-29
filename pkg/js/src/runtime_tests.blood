@@ -42,17 +42,6 @@ test "exceptions carry the message and a stack with positions" {
     }
 }
 
-test "a frame that throws leaves the runtime usable" {
-    provide { Engine } {
-        let rt = open_with("bloodVideo.onFrame((f) => { if (f === 1) throw new Error('frame one'); return new Uint8Array([f]) })")?
-        defer Runtime.close(move rt)
-        assert rt.render(0, 0.0)? == [0u8]
-        let failed = try { rt.render(1, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
-        assert failed.starts_with("Error: frame one\n")
-        assert rt.render(2, 0.0)? == [2u8]
-    }
-}
-
 test "endless recursion is an exception, not a crash" {
     provide { Engine } {
         let message = load_error("(function deep() { return deep() + 1 })()")?
@@ -192,6 +181,7 @@ priv fn outcome(mut rt: Runtime, source: str) -> str needs { Engine } fails { Er
         Error.Exception { message } => message,
         Error.BadInput { reason } => reason,
         Error.OutOfMemory => "OutOfMemory",
+        Error.Failed => "Failed",
         e => fail e,
     }
 }
@@ -208,9 +198,9 @@ test "code that takes more than the memory limit ends the runtime" {
             let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
             defer Runtime.close(move rt)
             assert outcome(mut rt, source)? == "OutOfMemory"
-            assert outcome(mut rt, "1")? == "OutOfMemory"
-            assert try { let _ = rt.compile("a.js", "1")?; false } catch { Error.OutOfMemory => true, e => fail e }
-            assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.OutOfMemory => true, e => fail e }
+            assert outcome(mut rt, "1")? == "Failed"
+            assert try { let _ = rt.compile("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
+            assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
         }
         // Memory that only the parser needs does not count. This takes it about 3 MiB.
         let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
@@ -244,11 +234,18 @@ test "code over the size limit is refused before it is parsed" {
         assert outcome(mut rt, ")".repeat(101))? == reason
         assert try { let _ = rt.compile("a.js", over)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
         assert outcome(mut rt, "eval(' '.repeat(100)); (0, eval)(' '.repeat(100))")? == "ok"
-        assert outcome(mut rt, "eval(')'.repeat(101))")?.starts_with("RangeError: ${reason}")
-        assert outcome(mut rt, "(0, eval)(')'.repeat(101))")?.starts_with("RangeError: ${reason}")
-        assert outcome(mut rt, "new Function(')'.repeat(101))")?.starts_with("RangeError: the source has ")
         // The project may catch it, and the runtime stays usable.
         assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
+        assert outcome(mut rt, "try { new Function(')'.repeat(101)) } catch {}")? == "ok"
+        for (code, start) in [
+            ("eval(')'.repeat(101))", "RangeError: ${reason}"),
+            ("(0, eval)(')'.repeat(101))", "RangeError: ${reason}"),
+            ("new Function(')'.repeat(101))", "RangeError: the source has "),
+        ] {
+            let other = Runtime.open(Config { max_source_bytes: 100 })?
+            defer Runtime.close(move other)
+            assert outcome(mut other, code)?.starts_with(start)
+        }
         for max_source_bytes in [0u64, 8388608] {
             let usual = Runtime.open(Config { max_source_bytes })?
             defer Runtime.close(move usual)
@@ -273,6 +270,39 @@ test "due timers and promise jobs run after a frame without waiting" {
             })"#)?
         defer Runtime.close(move rt)
         assert rt.render(0, 0.0)? == [1u8, 2u8, 0u8, 0u8]
+        assert rt.stats().left_timers()
+    }
+}
+
+test "eight runtimes on worker threads give the same bytes, and deep recursion there is an exception" {
+    provide { Engine, std.tasks.PoolTasks } {
+        let source = r#"
+            bloodVideo.onFrame(async (frame) => {
+                if (frame === 99) (function deep() { return deep() + 1 })();
+                await new Promise((done) => setTimeout(done, frame));
+                let sum = Math.random();
+                for (let i = 0; i < 2000; i++) sum += Math.sin(sum + i);
+                return new Uint8Array(new Float64Array([sum, performance.now()]).buffer);
+            })"#
+        let results = std.tasks.for_n_bounded(8, 8) { lane =>
+            try {
+                let rt = open_with(source)?
+                defer Runtime.close(move rt)
+                let all = Vec.new<Vec<u8>>()
+                for step in 0u32..8 { all.push(rt.render((step + lane.to_u32()) % 8, 0.0)?) }
+                let deep = match try rt.render(99, 0.0) { .Err(.Exception { message }) => message, _ => "" }
+                (all, deep)
+            } catch {
+                e => (Vec.new<Vec<u8>>(), "$e"),
+            }
+        }
+        assert results.len() == 8
+        for lane in 0..8 {
+            let (all, deep) = results[lane]
+            assert deep.starts_with("RangeError: Maximum call stack size exceeded")
+            assert all.len() == 8
+            for step in 0..8 { assert all[step] == results[0].0[(step + lane) % 8] }
+        }
     }
 }
 
