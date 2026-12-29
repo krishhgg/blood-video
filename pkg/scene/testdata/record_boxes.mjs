@@ -3,9 +3,11 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
+//   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
+// "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -18,7 +20,8 @@ import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
-const withFlex = process.argv[2] === "flex";
+const withWords = process.argv[2] === "words";
+const withFlex = process.argv[2] === "flex" || withWords;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -39,6 +42,60 @@ const space = () => pick(["0", "3px", "11.3px", "4%"]);
 const inset = () => pick(["0", "10px", "-6.6px", "15%", "auto"]);
 const align = ["stretch", "flex-start", "flex-end", "center", "baseline"];
 const spread = ["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"];
+
+const list = (value, most) => Array.from({ length: 1 + Math.floor(next() * most) }, value).join(" ");
+const em = () => pick(["0.5em", "2em", "-1em", "1rem", "3rem", "0"]);
+const emSize = () => pick(["0.5em", "2em", "1rem", "5rem", "0em"]);
+const line = () => pick(["thin", "medium", "thick", "0", "4px", "0.4em", "0.3px"]);
+const lineStyle = () => pick(["solid", "solid", "none", "hidden"]);
+
+// Words that the lists in `style` leave out. They come last, so they also replace what is there.
+function words(parentIsFlex, isFlex, isAbsolute) {
+  const out = [];
+  const add = (chance, name, value) => some(chance) && out.push(`${name}: ${value()}`);
+  const every = [...align, "normal", "normal"];
+  add(isAbsolute ? 0.5 : parentIsFlex ? 0.3 : 0.05, "align-self", () => pick([...every, "auto"]));
+  add(isFlex ? 0.3 : 0.1, "align-items", () => pick(every));
+  add(isFlex ? 0.3 : 0.1, "justify-content", () => pick([...spread, "normal", "stretch"]));
+  add(isFlex ? 0.2 : 0.05, "align-content", () => pick(isFlex ? [...spread, "normal"] : ["normal", "stretch"]));
+  add(isFlex ? 0.2 : 0.1, "gap", () => pick(["normal", "normal 7px", "7px normal", "1em", "0.5rem 3%"]));
+  add(isFlex ? 0.2 : 0.05, "row-gap", () => pick(["normal", "8px", "1em", "4%"]));
+  add(isFlex ? 0.2 : 0.05, "column-gap", () => pick(["normal", "8px", "1em", "4%"]));
+  add(parentIsFlex ? 0.3 : 0.05, "flex", () => pick(["none", "auto", "1", "2 3", "1 1 40px", "0 0 30%", "50px", "3em 1", "0 1 auto", "0", "1 1 0", "40px 2 3", "0px", "0%"]));
+  if (parentIsFlex) add(0.1, "flex-basis", () => pick(["2em", "3rem", "0.5em"]));
+  add(0.06, "font-size", () => pick(["20px", "0.5em", "150%", "2rem", "0"]));
+  if (parentIsFlex && isFlex && some(0.1)) out.push("flex-direction: column", "flex-wrap: wrap", `width: ${pick(["100px", "33.3px", "240px"])}`);
+  add(0.08, "width", emSize);
+  add(0.08, "height", emSize);
+  add(0.06, "min-width", () => pick(["auto", emSize()]));
+  add(0.06, "min-height", () => pick(["auto", emSize()]));
+  add(0.06, "max-width", () => pick(["none", emSize()]));
+  add(0.06, "max-height", () => pick(["none", emSize()]));
+  add(0.08, "margin", () => list(() => pick([side(), em()]), 4));
+  add(0.08, "padding", () => list(() => pick([space(), emSize()]), 4));
+  for (const name of ["top", "right", "bottom", "left"]) {
+    add(0.04, `margin-${name}`, () => pick([side(), em()]));
+    add(0.04, `padding-${name}`, () => pick([space(), emSize()]));
+    add(0.03, `border-${name}`, () => `${line()} ${lineStyle()} red`);
+    add(0.02, `border-${name}-width`, line);
+    add(0.02, `border-${name}-style`, lineStyle);
+    add(0.06, name, () => pick([inset(), em()]));
+  }
+  add(0.06, "inset", () => list(() => pick([inset(), em()]), 4));
+  add(0.05, "border-width", () => list(line, 4));
+  add(0.05, "border-style", () => list(lineStyle, 4));
+  add(0.05, "border", () => pick(["solid", "none", "red solid thin", "hidden 9px", "6px", "red", "2em solid"]));
+  add(0.08, "box-sizing", () => pick(["content-box", "border-box"]));
+  add(0.05, "overflow", () => pick(["visible", "hidden"]));
+  add(0.05, "transform", () => pick(["none", "translate(0)", "scale(1)", "rotate(0deg)", "skewX(0)", "matrix(1, 0, 0, 1, 0, 0)"]));
+  add(0.05, "z-index", () => pick(["auto", "0", "-1", "3"]));
+  add(0.05, "opacity", () => pick(["0.5", "20%"]));
+  add(0.05, "text-align", () => pick(["start", "end"]));
+  if (!isAbsolute) add(0.06, "position", () => "static");
+  // After lengths in em, which it changes all the same.
+  add(0.06, "font-size", () => pick(["20px", "0.5em", "2rem", "0"]));
+  return out;
+}
 
 function style(parentIsFlex) {
   const out = [];
@@ -84,6 +141,16 @@ function style(parentIsFlex) {
   }
   add(isAbsolute ? 0.4 : parentIsFlex ? 0.25 : 0.05, "align-self", () => pick(align));
   add(0.1, "text-align", () => pick(["center", "right", "left"]));
+  if (withWords) {
+    // Each name once, as in the style object of a React element.
+    const last = new Map();
+    for (const one of [...out, ...words(parentIsFlex, flex, isAbsolute)]) {
+      const name = one.slice(0, one.indexOf(":"));
+      last.delete(name);
+      last.set(name, one);
+    }
+    out.splice(0, out.length, ...last.values());
+  }
   return [out.join("; "), flex, isAbsolute && some(0.4)];
 }
 
@@ -146,7 +213,25 @@ const flexRules = [
   box("position: absolute; display: flex; flex-wrap: wrap", box("flex-basis: 50px; width: 120px; height: 9px; overflow: hidden")),
   box("width: 90px", box("position: absolute; left: 600px; display: flex; flex-wrap: wrap", box("flex-basis: 50px; width: 120px; height: 9px; overflow: hidden") + box(small))),
 ];
-const rules = process.argv[2] === "images" ? [] : withFlex ? flexRules : blockRules;
+// `normal` stretches an absolute box between `top` and `bottom`, but not an image.
+const wordRules = [];
+for (const parent of ["", "display: flex", "display: flex; align-items: normal", "display: flex; align-items: stretch", "display: flex; align-items: center"]) {
+  for (const own of ["", "auto", "normal", "stretch"]) {
+    const css = `position: absolute; top: 0; bottom: 0; width: 100px${own && `; align-self: ${own}`}`;
+    const image = (more) => `<img src="../title-card/public/river.png" style="display: block; ${css}${more}" />`;
+    wordRules.push(box(`position: relative; height: 200px; ${parent}`, image("") + image("; max-height: 60px") + image("; bottom: auto") + box(css) + box("width: 9px; height: 9px")));
+  }
+}
+wordRules.push(
+  // The space is shared out as in Chromium: 120 and 80 px. The specification would give 100 and 100.
+  box("display: flex; width: 200px", box("box-sizing: border-box; flex: 1 1 0px; padding: 0 20px; height: 9px") + box("box-sizing: border-box; flex: 1 1 0px; height: 9px")),
+  // A column that wraps, with a width of its own, in a row.
+  box("display: flex", box("display: flex; flex-direction: column; flex-wrap: wrap; width: 100px; height: 100px", box("width: 50%; height: 20px"))),
+  box("display: flex", box("display: flex; flex-direction: column; flex-wrap: wrap; width: 100px; height: 100px", box("width: 50%; height: 60px") + box("width: 50%; height: 60px") + box("height: 10%"))),
+  // Lengths that together are longer than the longest one are refused. These are not.
+  box("display: flex", box("width: 9000000px; height: 9px; flex-shrink: 0").repeat(3)),
+);
+const rules = { images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);

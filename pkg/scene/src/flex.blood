@@ -81,12 +81,27 @@ priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l:
         }
     }
 
+    if write {
+        let across = cross_gap * std.num.max(rows.len().to_i64() - 1, 0)
+        for line in rows {
+            let length = main_gap * (line.to - line.from - 1).to_i64()
+            let widest = line.cross
+            for i in line.from..line.to {
+                let item = items[i]
+                length += item.main_margin.0.abs() + std.num.max(item.base, item.main) + item.main_margin.1.abs()
+                widest = std.num.max(widest, item.cross_margin.0.abs() + item.cross + item.cross_margin.1.abs())
+            }
+            check_reach(boxes, at, length, mut l)
+            across += widest
+        }
+        check_reach(boxes, at, across, mut l)
+    }
     for line in rows {
         place_along(mut items, line, s, main, main_gap)
         for i in line.from..line.to { place_across(boxes, line, at, inside, mut items[i], mut l)? }
     }
-    if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !has_plain_columns(boxes, at, rows.len(), mut l)? {
-        l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width, or remove flex-wrap.")
+    if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !(s.width is .Set(.Px(_))) && !has_plain_columns(boxes, at, rows.len(), mut l)? {
+        l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width in px, or remove flex-wrap.")
     }
     if write { write_items(boxes, items, inside, s, main, cross, mut l)? }
 
@@ -250,8 +265,8 @@ priv fn share(boxes: Vec<LayoutBox>, mut items: Vec<Item>, line: Line, main: i64
     let done = 0i64
     for i in 0..sizes.len() {
         exact += sizes[i]
-        let size = limit((exact + 0.5).floor()) - done
-        items[line.from + i].main = std.num.max(size, 0)
+        let size = (exact + 0.5).floor().to_i64() - done
+        items[line.from + i].main = std.num.clamp(size, 0, MAX_UNITS)
         done += size
     }
 }

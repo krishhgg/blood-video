@@ -43,7 +43,7 @@ priv fn read_style(declarations: Vec<Named>, move start: Style, mut found: Findi
                 v.finish()?
             } catch {
                 BadValue { .. } => found.error("BV2002", "${d.name}: ${d.value}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for ${d.name}."),
-                UnknownProperty { .. } => found.error("BV2001", d.name, "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+                UnknownProperty { .. } => found.error("BV2001", "${d.name}: ${d.value}", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
             }
         }
     }
@@ -130,7 +130,10 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
         "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
         "align-items" => c.style.align_items = read_align(mut v)?,
-        "align-self" => c.style.align_self = if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) },
+        "align-self" => {
+            c.style.self_is_normal = v.take_word("normal")
+            c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+        },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {

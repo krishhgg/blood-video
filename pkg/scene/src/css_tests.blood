@@ -191,6 +191,11 @@ test "families, weights and opacity" {
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
 }
 
+test "elements start as in the page of a Remotion project" {
+    assert styled("").border_box && !styled("box-sizing: content-box").border_box
+    assert styled("").text.language == .Some("en")
+}
+
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
     assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
@@ -203,6 +208,8 @@ test "what is not supported is reported" {
     assert found.list.len() == 1
     assert found.list[0].feature == "width: 3vw"
     assert found.list[0].is_valid()
+    let _ = style_in(declarations("filter: blur(4px)"), mut found)
+    assert found.list[1].feature == "filter: blur(4px)"
 }
 
 priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {

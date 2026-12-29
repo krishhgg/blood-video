@@ -15,16 +15,21 @@ priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l
     let s = boxes[at].style
     let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
     for child in boxes[at].children {
+        // `left` and `top` can take back what the flow has added up, so they count by themselves.
+        let shift = (0i64, 0i64)
         match boxes[child].style.position {
             .Static => {},
             .Relative => {
                 let i = boxes[child].style.inset
                 let width = p.width - p.border.across() - p.padding.across()
-                l.placed[child].x += offset(i.d, width) ?? -(offset(i.b, width) ?? 0)
-                l.placed[child].y += offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0)
+                shift = (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0))
             },
             .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
         }
+        check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
+        check_reach(boxes, child, y.abs() + l.placed[child].y.abs() + shift.1.abs(), mut l)
+        l.placed[child].x += shift.0
+        l.placed[child].y += shift.1
         finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
 }
@@ -61,7 +66,8 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
     let align = s.align_self ?? Align.Stretch
     let height: Option<i64> = .None
-    if top.is_some() && bottom.is_some() && (!is_image || s.align_self.is_some()) && s.height == .Auto && align == .Stretch {
+    // `normal` is `start` for an image, see CSS Box Alignment 3, section 6.2.2.
+    if top.is_some() && bottom.is_some() && (!is_image || (s.align_self.is_some() && !s.self_is_normal)) && s.height == .Auto && align == .Stretch {
         height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
     }
     let width: Option<i64> = if is_image {
@@ -97,6 +103,8 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
         // Browsers move such a box back in a way that depends on the parent too.
         l.found.error("BV5001", "align-self", "this absolute box is longer than the space between `top` and `bottom`", boxes[at].source, "Remove `align-self`, `top` or `bottom`.")
     }
+    check_reach(boxes, at, area.width + (left ?? 0).abs() + (right ?? 0).abs() + across + done.width + margin.left.abs() + margin.right.abs(), mut l)
+    check_reach(boxes, at, area.height + (top ?? 0).abs() + (bottom ?? 0).abs() + down + done.height + margin.top.abs() + margin.bottom.abs(), mut l)
     let new_x = solve(area.width, left, right, done.width, (margin.left, margin.right), (s.margin.d == .Auto, s.margin.b == .Auto), .None, true)
     let new_y = solve(area.height, top, bottom, done.height, (margin.top, margin.bottom), (s.margin.a == .Auto, s.margin.c == .Auto), s.align_self, false)
     l.placed[at].x = new_x.map({ move v => v + area.x - x }) ?? rest_x

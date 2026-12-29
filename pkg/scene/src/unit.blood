@@ -44,3 +44,4 @@ pub struct Strut { priv above: i64 = 0, priv below: i64 = 0 }
 fn Strut.of(margin: i64) -> Strut { Strut { above: std.num.max(margin, 0), below: std.num.min(margin, 0) } }
 fn Strut.join(a: Strut, b: Strut) -> Strut { Strut { above: std.num.max(a.above, b.above), below: std.num.min(a.below, b.below) } }
 fn Strut.sum(s: Strut) -> i64 { s.above + s.below }
+fn Strut.reach(s: Strut) -> i64 { s.above - s.below }
