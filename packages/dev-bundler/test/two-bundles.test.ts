@@ -68,6 +68,39 @@ test("each file runs once and is one object, also if both sides use it", async (
   assert.deepEqual(out.slice(0, -3).sort(), ["index", "linked", "loose", "shared", "shared-esm", "shared-loose", "shared-strict"]);
 });
 
+const STRICT = '"use strict";\n';
+const asks = 'out.push(["off", Object.keys(require("dep")), Object.keys(require("dep/more.js")), require("dep").a === undefined]);\n';
+const OFF: Files = {
+  loose: asks,
+  strict: STRICT + asks,
+  "an ES module": 'import * as all from "dep";\nimport one, { a } from "dep";\nimport more from "dep/more.js";\nout.push(["off", Object.keys(one), Object.keys(more), a === undefined && all.b === undefined]);\n',
+};
+const DEP: Record<string, Files> = {
+  loose: { "index.js": 'out.push("dep runs");\nexports.a = 1;\nexports.b = 2;\n', "more.js": "exports.more = 1;\n" },
+  strict: { "index.js": `${STRICT}out.push("dep runs");\nexports.a = 1;\nexports.b = 2;\n`, "more.js": `${STRICT}exports.more = 1;\n` },
+  "an ES module": { "index.js": 'out.push("dep runs");\nexport const a = 1;\nexport const b = 2;\n', "more.js": "export const more = 1;\n" },
+};
+for (const [offKind, offCode] of Object.entries(OFF)) {
+  for (const [depKind, depFiles] of Object.entries(DEP)) {
+    test(`a package turned off for browsers is empty for the one that does it, and real for others: off is ${offKind}, dep is ${depKind}`, async (t) => {
+      for (const order of [["off", "dep", "loose", "strict"], ["strict", "loose", "dep", "off"]]) {
+        const user = "exports.sees = (a) => [a === require(\"dep\").a, require(\"dep\").b, require(\"dep/more.js\").more];\n";
+        const files = {
+          "package.json": "{}",
+          "src/index.js": `${order.map((one) => `import * as ${one} from "${one}";\n`).join("")}out.push(["project", dep.a, loose.sees(dep.a), strict.sees(dep.a)]);\n`,
+          ...pkg("off", { "index.js": offCode }, { browser: { dep: false, "dep/more.js": false } }),
+          ...pkg("dep", depFiles),
+          ...pkg("loose", { "index.js": user }),
+          ...pkg("strict", { "index.js": STRICT + user }),
+        };
+        const out = await outOf(project(t, files));
+        assert.deepEqual(out.filter((one) => one === "dep runs"), ["dep runs"]);
+        assert.deepEqual(out.filter((one) => one !== "dep runs"), [["off", [], [], true], ["project", 1, [true, 2, 1], [true, 2, 1]]]);
+      }
+    });
+  }
+}
+
 test("a circle over the border in the middle of a start gives what there is so far", async (t) => {
   const files = {
     "package.json": "{}",
