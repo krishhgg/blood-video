@@ -72,6 +72,13 @@ priv fn spend(mut l: Layout, steps: u64) -> () fails { TooComplex } {
     l.work -= steps
 }
 
+/// Chromium cuts off every sum of lengths at `MAX_UNITS`, so boxes that reach further end up in places
+/// that follow no other rule.
+priv fn check_reach(boxes: Vec<LayoutBox>, at: u64, length: i64, mut l: Layout) {
+    if length <= MAX_UNITS && length >= -MAX_UNITS { return }
+    l.found.error("BV5001", "layout", "boxes that reach further than 33 million pixels are not supported", boxes[at].source, "Use smaller lengths.")
+}
+
 priv fn borders(s: Style) -> Edges {
     Edges { top: s.border.a.width.to_i64() * PX, right: s.border.b.width.to_i64() * PX, bottom: s.border.c.width.to_i64() * PX, left: s.border.d.width.to_i64() * PX }
 }
@@ -329,6 +336,7 @@ priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write
         if pending { top = strut }
         is_first = false
         y = place + done.height
+        if write { check_reach(boxes, at, y, mut l) }
         strut = done.bottom
     }
     Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline }

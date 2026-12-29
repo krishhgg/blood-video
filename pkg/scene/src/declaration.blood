@@ -130,7 +130,10 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
         "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
         "align-items" => c.style.align_items = read_align(mut v)?,
-        "align-self" => c.style.align_self = if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) },
+        "align-self" => {
+            c.style.self_is_normal = v.take_word("normal")
+            c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+        },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {

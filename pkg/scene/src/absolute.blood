@@ -25,6 +25,8 @@ priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l
             },
             .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
         }
+        check_reach(boxes, child, x + l.placed[child].x, mut l)
+        check_reach(boxes, child, y + l.placed[child].y, mut l)
         finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
 }
@@ -61,7 +63,8 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
     let align = s.align_self ?? Align.Stretch
     let height: Option<i64> = .None
-    if top.is_some() && bottom.is_some() && (!is_image || s.align_self.is_some()) && s.height == .Auto && align == .Stretch {
+    // `normal` is `start` for an image, see CSS Box Alignment 3, section 6.2.2.
+    if top.is_some() && bottom.is_some() && (!is_image || (s.align_self.is_some() && !s.self_is_normal)) && s.height == .Auto && align == .Stretch {
         height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
     }
     let width: Option<i64> = if is_image {
