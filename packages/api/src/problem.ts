@@ -29,6 +29,7 @@ export const CODES = {
   styleValue: "BV3011",
   rawHtml: "BV3012",
   neverSettles: "BV3013",
+  timerLeft: "BV3014",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   audio: "BV7001",
@@ -50,6 +51,8 @@ export function takeNoted(): Diagnostic[] {
   noted = [];
   return taken;
 }
+
+export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
 
 /** Thrown after its diagnostic has been noted. */
 export class Refusal extends Error {

@@ -94,6 +94,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
+| BV3014 | Timer still running when the frame was complete |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded |
 | BV7001 | Sound not supported |

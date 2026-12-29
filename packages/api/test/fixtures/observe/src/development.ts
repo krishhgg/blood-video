@@ -150,6 +150,11 @@ export const trees: Tree[] = [
     [{ from: 5, durationInFrames: 10 }, { from: 2, durationInFrames: 20, freeze: 30 }, { from: 1 }], [{ from: 5 }, { from: 2, freeze: 3 }, { from: -8, freeze: 1 }],
     [{ freeze: 3 }, { from: -10, freeze: 2 }], [{ freeze: 20 }, { from: 4, freeze: 2 }, { from: 1 }], [{ from: 6, freeze: 2 }, { from: -4, freeze: 1 }], [{ from: 6, freeze: 2 }, { from: 1, freeze: 9 }],
   ] satisfies Record<string, number>[][]).map((chain) => chain.reduceRight<Tree>((inner, timing, depth) => ["Sequence", timing, ["Probe", { id: `depth ${depth}` }], inner], "end" as unknown as Tree)),
+  // How far a begin or an end may be from a frame and still count as being on it.
+  ...[6, 9, 12, 13, 14].flatMap((digits) => [1, 3].flatMap((size): Tree[] => {
+    const little = Number(`${size}e-${digits}`);
+    return [["Sequence", { durationInFrames: 10 + little }, probe()], ["Sequence", { from: 10 + little }, probe()], ["Sequence", { durationInFrames: 10 - little }, probe()], ["Sequence", { from: 10 - little }, probe()]];
+  })),
 ];
 
 /** Classes that might switch off an inline style of AbsoluteFill. */
