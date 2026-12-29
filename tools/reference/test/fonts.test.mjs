@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { launch } from "../lib/browser.mjs";
-import { checkFonts } from "../lib/fonts.mjs";
+import { checkFonts, fontProblem } from "../lib/fonts.mjs";
 
 const files = {
   "Poppins 400": "poppins/Poppins-Regular.ttf",
@@ -16,6 +16,12 @@ const rule = (name, file = files[name]) => {
   return `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(data:font/ttf;base64,${data}); }`;
 };
 const all = Object.keys(files);
+
+test("fontProblem refuses an installed font with the right name", () => {
+  const problem = (isCustomFont) => fontProblem({ family: "Poppins", weight: "400", fonts: [{ isCustomFont, familyName: "Poppins", postScriptName: "Poppins-Regular" }] });
+  assert.equal(problem(true), null);
+  assert.match(problem(false), /but was drawn with Poppins-Regular/);
+});
 
 test("checkFonts, in the real browser", async (t) => {
   const browser = await launch();

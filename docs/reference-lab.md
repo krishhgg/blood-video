@@ -10,6 +10,9 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
+| `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
+| `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
+| `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
@@ -17,7 +20,7 @@ Each refusal project has an `expected.json` with the feature, its first frame, a
 
 The river picture and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
 
-You need Node 22 or newer. From the repository root:
+You need Node 22.18 or newer. From the repository root:
 
 ```sh
 npm --prefix fixtures ci
@@ -54,11 +57,19 @@ The browser does not paint a background that an opaque image covers completely. 
 
 ### Other machines
 
-- **Layout JSON must match exactly on Linux x64 and arm64.** A reviewer's arm64 capture of the first 41 pages gave the same JSON files byte for byte.
-- **Pictures may differ by 1 step of 255 where text is drawn under a scale transform.** In that capture, 40 of 41 pictures were identical. In `transform-text.png`, 766 pixels in the `scale(2)` text differed by 1 step.
-- The references are from x64. `verify-layout.mjs --against` needs every byte to match, so it reports that picture on arm64. Compare it there with a largest difference of 1.
+**Linux x64 is the reference.** `--against` needs every byte to match, so on arm64 it reports the pictures below.
 
-The six pages added after that capture have not been drawn on arm64 yet.
+A reviewer captured all 47 pages on Linux arm64:
+
+- **Layout JSON must match exactly on Linux x64 and arm64.** All 47 JSON files did.
+- 45 of the 47 pictures were identical. Two differed:
+
+| Picture | Where | Pixels | Largest difference | SSIM | Worst window |
+| --- | --- | --- | --- | --- | --- |
+| `transform-text.png` | text under `scale(2)` | 766 | 1 | 0.9999998 | 0.99996 |
+| `image-scaled.png` | the rotated and scaled image | 11,797 | 9 | 0.9998 | 0.9952 |
+
+The title card frames 31 to 148 also differ on arm64, because they show a rotated and scaled image. Frames 0 to 30, frame 149 and all observed values were identical. That render was made before the frames had grey text edges.
 
 ### What the JSON holds
 
@@ -96,6 +107,56 @@ node tools/reference/compare.mjs REFERENCE CANDIDATE \
 - Exit codes: 0 passed, 1 failed, 2 could not compare, 3 no limit given.
 
 The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_sample_covariance=False`) to 12 decimal places on four of the layout pages.
+
+## Remotion references
+
+`capture-remotion.mjs` runs the pinned Remotion 4.0.550 through its documented API. It writes the 150 title card frames as lossless PNG, an MP4 with the default H.264 settings, and the observed values.
+
+```sh
+npm --prefix fixtures ci
+npm --prefix tools/reference ci
+(cd tools/reference && npx playwright install-deps chromium)   # Linux system packages
+node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/title-card/reference/linux-x64
+```
+
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
+
+Judge a render of ours with the crops, so that missing text cannot hide in the whole-frame score:
+
+```sh
+node tools/reference/compare.mjs out/remotion/run-1/frames OUR_FRAMES --boxes fixtures/title-card/crops.json --min-ssim N
+```
+
+**This is not quite a default Remotion render.** We start its browser with `--disable-lcd-text`, through the documented `chromiumOptions.flags`. By default, Remotion on Linux draws some text with LCD edges: red, green and blue cover different shares of an edge pixel, so the edge is coloured. That suits one kind of screen and not a video, and it depends on the layer, so the headline was grey while the summary was not. Our renderer draws grey edges, and could never match coloured ones. We compared all 150 frames with and without the flag on Linux x64. The coloured edges are gone. Rounding also moved, by 1 step of 255 in the opening title and by at most 2 in the picture while it fades in. Nothing else outside the text changed. `environment.json` lists it under `changedFromRemotionDefaults`, and the capture fails if text in the frames has coloured edges.
+
+**The two reference browsers differ.** Remotion 4.0.550 downloads its own Chrome Headless Shell, version 158.0.8127.2. The layout references use 161.0.8219.4 from Playwright 1.66.1. Each `environment.json` has its version and flags. Compare the title card with the Remotion frames only.
+
+Remotion sets `--video-threads` anew for each launch, and the value can change between two runs on one machine. `environment.json` names that flag without its value, so that two runs can have the same bytes. Every other flag is recorded as it was.
+
+### Observed values
+
+`fixtures/title-card/reference/linux-x64/values/` has one file each for `Easing`, `interpolate`, `spring` (with `measureSpring`) and `Sequence`. A case has the call, its options, the inputs and the outputs at full precision. JSON has no `NaN`, infinities or negative zero, so these are strings. A call that threw has `{ "error": message }`.
+
+In `sequence.json` each case has 60 entries, one per composition frame. `null` means that the child was not mounted.
+
+The values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+
+## Baseline
+
+```sh
+node tools/reference/baseline.mjs --runs 5 --out out/baseline.json
+```
+
+Each run is a new process that bundles, opens one browser, renders, encodes and exits. The browser has Remotion's own flags, without our `--disable-lcd-text`. The script reports the median and range of the total time and of the time to the first frame, and the peak memory of the whole process tree. By default it tries concurrency 1, 2, 4 and so on up to the core count, and Remotion's documented default: half of the CPU threads, at most 8. `--concurrency 1,2` sets the values.
+
+- The order rotates between rounds. One warm-up run is not counted.
+- Before each run it records CPU use over one second, the load average and free memory. Do not trust a run that started on a busy machine.
+- If the range of another concurrency overlaps with the best one, the script says that there is no clear winner.
+- On Linux it samples memory every 100 ms and reports PSS, which divides shared pages between processes. On macOS it samples every 250 ms and reports RSS, which counts shared pages once per process and so reads too high. A peak shorter than the interval can be missed.
+- The first frame time comes from the progress callback, so it can be a little late.
+- `--frames` shortens the render to test the script. The result is then marked `"complete": false`.
+
+There is no baseline in this repository yet. It needs a quiet machine.
 
 ## Clean room
 

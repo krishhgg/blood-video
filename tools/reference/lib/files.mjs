@@ -10,7 +10,7 @@ export function save(path, content) {
   writeFileSync(path, typeof content === "string" || Buffer.isBuffer(content) ? content : toJson(content));
 }
 
-/** Pretty JSON, with small flat objects and arrays kept on one line so that diffs stay readable. */
+/** Pretty JSON, with lists of numbers and small flat objects kept on one line so that diffs stay readable. */
 export function toJson(value) {
   const print = (v, indent) => {
     if (v === null || typeof v !== "object") return JSON.stringify(v);
@@ -22,7 +22,7 @@ export function toJson(value) {
     if (entries.length === 0) return open + close;
     if (flat) {
       const line = `${open}${isArray ? "" : " "}${parts(indent).join(", ")}${isArray ? "" : " "}${close}`;
-      if (line.length <= 160) return line;
+      if (line.length <= 160 || (isArray && !v.some((x) => typeof x === "string" && x.length > 20))) return line;
     }
     const inner = `${indent}  `;
     return `${open}\n${parts(inner).map((p) => inner + p).join(",\n")}\n${indent}${close}`;
@@ -51,7 +51,7 @@ export function differences(left, right, ignore = []) {
 }
 
 /** Checks a folder against its own SHA256SUMS. Lists wrong hashes, and files that only one side has. */
-export function hashListProblems(dir) {
+export function hashListProblems(dir, mayBeMissing = () => false) {
   const listed = new Map();
   for (const line of readFileSync(join(dir, "SHA256SUMS"), "utf8").split("\n").slice(0, -1)) {
     const match = line.match(/^([0-9a-f]{64}) {2}(.+)$/);
@@ -62,7 +62,7 @@ export function hashListProblems(dir) {
   const present = new Set(listFiles(dir).filter((file) => file !== "SHA256SUMS"));
   if (listed.size === 0) return ["SHA256SUMS: lists no files"];
   return [...new Set([...listed.keys(), ...present])].sort().flatMap((file) => {
-    if (!present.has(file)) return [`${file}: listed but missing`];
+    if (!present.has(file)) return mayBeMissing(file) ? [] : [`${file}: listed but missing`];
     if (!listed.has(file)) return [`${file}: not listed`];
     return sha256(readFileSync(join(dir, file))) === listed.get(file) ? [] : [`${file}: hash does not match`];
   });

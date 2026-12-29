@@ -11,9 +11,11 @@ export const settle = (page) =>
     await Promise.all([...document.images].map((image) => image.decode())); // Rejects a broken picture.
     const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const root = document.getElementById("root");
-    root.style.display = "none";
+    const inline = [root.style.getPropertyValue("display"), root.style.getPropertyPriority("display")];
+    root.style.setProperty("display", "none", "important");
     await nextFrame();
     root.style.removeProperty("display");
+    if (inline[0]) root.style.setProperty("display", ...inline);
     await nextFrame();
     const { width, height } = root.getBoundingClientRect();
     return { width, height };

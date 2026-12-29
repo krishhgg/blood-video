@@ -128,6 +128,7 @@ function checkOptions(options) {
     if (!Object.hasOwn(LIMITS, name)) throw new Error(`Unknown limit "${name}". The limits are ${Object.keys(LIMITS).join(", ")}`);
     if (!Number.isFinite(value) || value < 0 || value > LIMITS[name]) throw new Error(`Limit ${name} must be a number from 0 to ${LIMITS[name]}, got ${value}`);
   }
+  if ("maxDifference" in limits && !Number.isInteger(limits.maxDifference)) throw new Error(`Limit maxDifference must be a whole number, got ${limits.maxDifference}`);
   if ("boxSsim" in limits && Object.keys(boxes).length === 0) throw new Error("Limit boxSsim needs at least one box");
   return { boxes, limits };
 }

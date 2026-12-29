@@ -44,6 +44,12 @@ test("hashListProblems notices every kind of damage", (t) => {
   assert.deepEqual(damaged((dir) => writeFileSync(join(dir, "c"), "x")), ["c: not listed"]);
   assert.deepEqual(damaged((dir) => rmSync(join(dir, "a"))), ["a: listed but missing"]);
   assert.deepEqual(damaged(sums(`${"0".repeat(64)}  corrupted.png\n`)), ["a: not listed", "corrupted.png: listed but missing", "sub/b: not listed"]);
+  const gone = folder(t, { a: "1", b: "2" });
+  save(join(gone, "SHA256SUMS"), hashList(gone, ["a", "b"]));
+  for (const file of ["a", "b"]) rmSync(join(gone, file));
+  assert.deepEqual(hashListProblems(gone, (file) => file === "a"), ["b: listed but missing"]);
   assert.match(damaged(sums("garbage\n"))[0], /cannot read the line/);
+  const twice = (dir) => writeFileSync(join(dir, "SHA256SUMS"), hashList(dir, ["a", "a", "sub/b"]));
+  assert.deepEqual(damaged(twice), ["SHA256SUMS: a is listed twice"]);
   assert.match(damaged(sums(""))[0], /lists no files/);
 });

@@ -2,11 +2,12 @@
   "name": "blood-video-reference",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.18.0" },
   "scripts": {
     "install-browser": "playwright install --only-shell chromium",
     "layout": "node capture-layout.mjs",
-    "verify": "node verify-layout.mjs",
+    "verify": "node verify-layout.mjs && node verify-remotion.mjs",
+    "baseline": "node baseline.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
