@@ -1,0 +1,92 @@
+/// RGB pictures to I420, in BT.709 limited range. `docs/contracts/media.md` has the formulas and
+/// `docs/decisions/chroma-filter.md` the filter for chroma.
+namespace bvideo.yuv
+
+/// Converts an opaque RGB frame with an even width and height. The planes have no padding.
+/// `into` gives its memory to the result, so a caller can use one buffer for every frame.
+pub fn to_i420(frame: bvideo.contract.CpuFrame, move into: Vec<u8>) -> bvideo.contract.CpuFrame fails { bvideo.contract.MediaError } {
+    frame.check()?
+    // Where red and blue are in a pixel.
+    let (red, blue) = match frame.picture.format {
+        .Rgba8 => (0u64, 2u64),
+        .Bgra8 => (2u64, 0u64),
+        .Nv12 | .I420 => fail bvideo.contract.MediaError.Unsupported { why: "only RGB pictures can be converted to I420" },
+    }
+    if frame.picture.alpha is .Premultiplied { fail bvideo.contract.MediaError.Unsupported { why: "H.264 has no alpha, so the picture must be opaque" } }
+    let picture = bvideo.contract.Picture { format: .I420, color: .Bt709Limited, ..frame.picture }
+    // An odd size has no whole chroma sample at its edge.
+    picture.check()?
+
+    let w = picture.width.to_u64()
+    let h = picture.height.to_u64()
+    let half = w / 2
+    let bytes = move into
+    if bytes.len() != w * h * 3 / 2 { bytes = Vec.filled<u8>(w * h * 3 / 2, 0) }
+    let source: [u8] = frame.bytes
+    let start = frame.planes[0].offset
+    let stride = frame.planes[0].stride
+    for y in 0..h {
+        let from = start + y * stride
+        luma_row(source[from..from + w * 4], red, blue, mut bytes, y * w, w)
+    }
+    for y in 0..h / 2 {
+        let from = start + y * 2 * stride
+        let upper = source[from..from + w * 4]
+        let lower = source[from + stride..from + stride + w * 4]
+        chroma_row(upper, lower, red, 1, blue, false, mut bytes, w * h + y * half, half)
+        chroma_row(upper, lower, red, 1, blue, true, mut bytes, w * h + (h / 2 + y) * half, half)
+    }
+    bvideo.contract.CpuFrame {
+        picture,
+        planes: [
+            bvideo.contract.Plane { offset: 0, stride: w },
+            bvideo.contract.Plane { offset: w * h, stride: half },
+            bvideo.contract.Plane { offset: w * h + half * (h / 2), stride: half },
+        ],
+        bytes,
+    }
+}
+
+@inline
+priv fn weighted(r: i64, g: i64, b: i64) -> i64 { 2126 * r + 7152 * g + 722 * b }
+
+@inline
+priv fn luma(r: u32, g: u32, b: u32) -> u8 { (16 + (219 * (2126 * r + 7152 * g + 722 * b) + 1275000) / 2550000).to_u8() }
+
+/// Cb and Cr of a colour whose channels are each the sum of eight.
+@inline
+priv fn chroma_blue(r: i64, g: i64, b: i64) -> u8 {
+    // 128 is inside the fraction, which keeps it above zero: the division then rounds down.
+    ((448 * (10000 * b - weighted(r, g, b)) + (4731780 + 128 * 9463560) * 8) / (9463560 * 8)).to_u8()
+}
+
+@inline
+priv fn chroma_red(r: i64, g: i64, b: i64) -> u8 {
+    ((448 * (10000 * r - weighted(r, g, b)) + (4015740 + 128 * 8031480) * 8) / (8031480 * 8)).to_u8()
+}
+
+/// One row of `count` luma samples, written from `to` on.
+priv fn luma_row(row: [u8], red: u64, blue: u64, mut out: Vec<u8>, to: u64, count: u64) {
+    for x in 0..count {
+        out[to + x] = luma(row[x * 4 + red].to_u32(), row[x * 4 + 1].to_u32(), row[x * 4 + blue].to_u32())
+    }
+}
+
+/// One row of Cb, or of Cr. A sample sits on an even column, between two rows. It takes that column
+/// twice and each neighbour once, in both rows. Left of the picture, its first column repeats.
+priv fn chroma_row(upper: [u8], lower: [u8], red: u64, green: u64, blue: u64, is_red: bool, mut out: Vec<u8>, to: u64, count: u64) {
+    for x in 0..count {
+        let at = x * 8
+        let before = if x == 0 { 0 } else { at - 4 }
+        let r = column_sum(upper, lower, before, at, red)
+        let g = column_sum(upper, lower, before, at, green)
+        let b = column_sum(upper, lower, before, at, blue)
+        out[to + x] = if is_red { chroma_red(r, g, b) } else { chroma_blue(r, g, b) }
+    }
+}
+
+@inline
+priv fn column_sum(upper: [u8], lower: [u8], before: u64, at: u64, channel: u64) -> i64 {
+    upper[before + channel].to_i64() + 2 * upper[at + channel].to_i64() + upper[at + 4 + channel].to_i64()
+        + lower[before + channel].to_i64() + 2 * lower[at + channel].to_i64() + lower[at + 4 + channel].to_i64()
+}
