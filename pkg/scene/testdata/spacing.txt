@@ -1,0 +1,888 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6349,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">а 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,9396,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">α 000 α</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,9485,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">a 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,10151,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1· 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,5,0,0,8704,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">а·000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,7322,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1 000 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,14144,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">а 1 000 ₽ а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,15053,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1 000 а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,9280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1 000 a</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,10151,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">(1 000)</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8884,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">а (1 000) а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,15130,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">1 000,00 €</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,9,0,0,12877,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; white-space: nowrap">а 1 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,8,0,0,12122,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6349,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">а 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8628,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">α 000 α</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8717,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">a 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8359,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1· 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,5,0,0,7168,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">а·000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6042,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1 000 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13888,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">а 1 000 ₽ а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13517,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1 000 а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8768,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1 000 a</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8359,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">(1 000)</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8884,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">а (1 000) а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13338,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">1 000,00 €</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,9,0,0,12621,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: -1px; white-space: nowrap">а 1 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,8,0,0,11098,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6349,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">а 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8820,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">α 000 α</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8909,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">a 1 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8807,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1· 000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,5,0,0,7552,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">а·000</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6362,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1 000 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13952,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">а 1 000 ₽ а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13901,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1 000 а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8896,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1 000 a</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8807,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">(1 000)</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8884,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">а (1 000) а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13786,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">1 000,00 €</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,9,0,0,12685,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; white-space: nowrap">а 1 000 ₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,8,0,0,11354,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 50px">а 1 000 000 ₽ а 0</div></div>
+0,0,40960,23040 0,0,3200,9216
+0,0,0,0,1472,1536+2,6,0,1536,6592,1536+8,10,0,3072,3840,1536+12,12,0,4608,1280,1536+14,14,0,6144,1472,1536+16,16,0,7680,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 50px">1 000 000 ₽ 00 1 0</div></div>
+0,0,40960,23040 0,0,3200,7680
+0,4,0,0,6400,1536+6,8,0,1536,3840,1536+10,10,0,3072,1280,1536+12,13,0,4608,2560,1536+15,17,0,6144,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 50px">a 1 000 000 α 0 0 0</div></div>
+0,0,40960,23040 0,0,3200,9216
+0,0,0,0,1472,1536+2,6,0,1536,7360,1536+8,10,0,3072,4416,1536+12,14,0,4608,4032,1536+16,16,0,6144,1280,1536+18,18,0,7680,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 90px">а 1 000 000 ₽ а 0</div></div>
+0,0,40960,23040 0,0,5760,7680
+0,0,0,0,1472,1536+2,6,0,1536,6592,1536+8,10,0,3072,3840,1536+12,14,0,4608,4224,1536+16,16,0,6144,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 90px">1 000 000 ₽ 00 1 0</div></div>
+0,0,40960,23040 0,0,5760,6144
+0,4,0,0,6400,1536+6,8,0,1536,3840,1536+10,13,0,3072,5312,1536+15,17,0,4608,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 90px">a 1 000 000 α 0 0 0</div></div>
+0,0,40960,23040 0,0,5760,7680
+0,0,0,0,1472,1536+2,6,0,1536,7360,1536+8,10,0,3072,4416,1536+12,14,0,4608,4032,1536+16,18,0,6144,4032,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 130px">а 1 000 000 ₽ а 0</div></div>
+0,0,40960,23040 0,0,8320,6144
+0,0,0,0,1472,1536+2,6,0,1536,6592,1536+8,12,0,3072,6592,1536+14,16,0,4608,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 130px">1 000 000 ₽ 00 1 0</div></div>
+0,0,40960,23040 0,0,8320,4608
+0,4,0,0,6400,1536+6,10,0,1536,6592,1536+12,17,0,3072,7872,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 130px">a 1 000 000 α 0 0 0</div></div>
+0,0,40960,23040 0,0,8320,7680
+0,0,0,0,1472,1536+2,6,0,1536,7360,1536+8,10,0,3072,4416,1536+12,16,0,4608,6784,1536+18,18,0,6144,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 190px">а 1 000 000 ₽ а 0</div></div>
+0,0,40960,23040 0,0,12160,4608
+0,6,0,0,9536,1536+8,14,0,1536,9536,1536+16,16,0,3072,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 190px">1 000 000 ₽ 00 1 0</div></div>
+0,0,40960,23040 0,0,12160,3072
+0,8,0,0,11712,1536+10,17,0,1536,10624,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 190px">a 1 000 000 α 0 0 0</div></div>
+0,0,40960,23040 0,0,12160,4608
+0,6,0,0,10304,1536+8,14,0,1536,9920,1536+16,18,0,3072,4032,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 230px">а 1 000 000 ₽ а 0</div></div>
+0,0,40960,23040 0,0,14720,3072
+0,6,0,0,9536,1536+8,16,0,1536,12480,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 230px">1 000 000 ₽ 00 1 0</div></div>
+0,0,40960,23040 0,0,14720,3072
+0,10,0,0,14464,1536+12,17,0,1536,7872,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; width: 230px">a 1 000 000 α 0 0 0</div></div>
+0,0,40960,23040 0,0,14720,4608
+0,6,0,0,10304,1536+8,16,0,1536,12672,1536+18,18,0,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а 1<span style="letter-spacing: -1px"> 00</span>0 а</div></div>
+0,0,40960,23040 0,0,40960,1536 4416,0,3840,1536
+0,2,0,0,4416,1536 0,2,4416,0,3840,1536 0,2,8256,0,4224,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а <span style="letter-spacing: -1px">1 </span>000 а 1</div></div>
+0,0,40960,23040 0,0,40960,1536 2944,0,2496,1536
+0,1,0,0,2944,1536 0,1,2944,0,2496,1536 0,6,5440,0,9728,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">1 0<span style="letter-spacing: -1px">00 а 1</span></div></div>
+0,0,40960,23040 0,0,40960,1536 3840,0,7424,1536
+0,2,0,0,3840,1536 0,5,3840,0,7424,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а 1 0<span style="color: red">00</span> 0</div></div>
+0,0,40960,23040 0,0,40960,1536 6976,0,2560,1536
+0,4,0,0,6976,1536 0,1,6976,0,2560,1536 0,1,9536,0,2752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а 1<span style="letter-spacing: 0px"> 00</span>0 а</div></div>
+0,0,40960,23040 0,0,40960,1536 4416,0,3840,1536
+0,2,0,0,4416,1536 0,2,4416,0,3840,1536 0,2,8256,0,4224,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а <span style="letter-spacing: 0px">1 </span>000 а 1</div></div>
+0,0,40960,23040 0,0,40960,1536 2944,0,2560,1536
+0,1,0,0,2944,1536 0,1,2944,0,2560,1536 0,6,5504,0,9728,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">1 0<span style="letter-spacing: 0px">00 а 1</span></div></div>
+0,0,40960,23040 0,0,40960,1536 3840,0,7680,1536
+0,2,0,0,3840,1536 0,5,3840,0,7680,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; font-kerning: none; white-space: nowrap">а 1 0<span style="color: red">00</span> 0</div></div>
+0,0,40960,23040 0,0,40960,1536 6976,0,2560,1536
+0,4,0,0,6976,1536 0,1,6976,0,2560,1536 0,1,9536,0,2752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; font-kerning: none; white-space: nowrap">а 1<span style="letter-spacing: 3px"> 00</span>0 а</div></div>
+0,0,40960,23040 0,0,40960,1536 3840,0,3840,1536
+0,2,0,0,3840,1536 0,2,3840,0,3840,1536 0,2,7680,0,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; font-kerning: none; white-space: nowrap">а <span style="letter-spacing: 3px">1 </span>000 а 1</div></div>
+0,0,40960,23040 0,0,40960,1536 2560,0,2752,1536
+0,1,0,0,2560,1536 0,1,2560,0,2752,1536 0,6,5312,0,8960,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; font-kerning: none; white-space: nowrap">1 0<span style="letter-spacing: 3px">00 а 1</span></div></div>
+0,0,40960,23040 0,0,40960,1536 3840,0,8448,1536
+0,2,0,0,3840,1536 0,5,3840,0,8448,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0px; font-kerning: none; white-space: nowrap">а 1 0<span style="color: red">00</span> 0</div></div>
+0,0,40960,23040 0,0,40960,1536 6400,0,2560,1536
+0,4,0,0,6400,1536 0,1,6400,0,2560,1536 0,1,8960,0,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px">€а( 1·–₽а 0·</div></div>
+0,0,40960,23040 0,0,3840,3072
+0,6,0,0,9632,1536+7,11,0,1536,6880,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px">0α</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,1,0,0,2432,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px"><span style="letter-spacing: 0.07em">  </span></div></div>
+0,0,40960,23040 0,0,3840,1536 0,0,1370,1536
+1,1,0,0,1370,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"> ) €α€,</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,6,0,0,8768,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 0.07em">  1</span><span style="letter-spacing: 0.07em"> а</span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,2560,1536 2560,0,2740,1536
+1,2,0,0,2560,1536 0,1,2560,0,2740,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">а</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,0,0,0,1376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">–</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,0,0,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px">, –)α0)a<span style="letter-spacing: 0.07em">а</span></div></div>
+0,0,40960,23040 0,0,13760,1536 9728,0,1370,1536
+0,7,0,0,9728,1536 0,0,9728,0,1370,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">0––α</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,3,0,0,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"><span style="letter-spacing: -1px">а  </span><span style="letter-spacing: 0.07em"> </span></div></div>
+0,0,40960,23040 0,0,6400,1536 0,0,3712,1536 3712,0,1280,1536
+0,2,0,0,3712,1536 0,0,3712,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px"><span style="letter-spacing: 0px"> </span>₽10(–а€₽а</div></div>
+0,0,40960,23040 0,0,3840,4608 0,0,0,1536
+- 0,4,0,0,7360,1536+5,6,0,1536,2944,1536+7,8,0,3072,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px">, ·0аaа1 ·</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,9,0,0,13760,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px">a0 00·а₽)<span style="letter-spacing: 3px"> ,€₽</span>aα (а€</div></div>
+0,0,40960,23040 0,0,6400,4608 0,0,13888,3072
+0,8,0,0,10944,1536 0,1,10944,0,2944,1536+2,3,0,1536,2944,1536 0,1,2944,1536,2432,1536+3,5,0,3072,3648,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">0 )₽·а </div></div>
+0,0,40960,23040 0,0,40960,1536
+0,5,0,0,8256,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">)</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,0,0,0,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px">а€₽·</div></div>
+0,0,40960,23040 0,0,3840,3072
+0,1,0,0,2752,1536+2,3,0,1536,2752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">)α₽(0α( )</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,8,0,0,13248,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px"><span style="letter-spacing: 0.07em">,а  а</span>, 0₽ <span style="letter-spacing: -1px">0</span></div></div>
+0,0,40960,23040 0,0,6400,4608 0,0,2740,3072 3840,3072,1280,1536
+0,1,0,0,2740,1536+3,4,0,1536,2650,1536 0,0,2650,1536,1280,1536+2,4,0,3072,3840,1536 0,0,3840,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">€аα)) а, αa  (а·0 ₽</div></div>
+0,0,40960,23040 0,0,6400,3072
+0,4,0,0,7360,1536+6,18,0,1536,19136,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px">а₽,·1€, aa0 ·</div></div>
+0,0,40960,23040 0,0,3840,4608
+0,6,0,0,8512,1536+8,10,0,1536,3648,1536+12,12,0,3072,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"> (α</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,2,0,0,3936,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap">–)  (1</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,5,0,0,7872,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">₽а α</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,3,0,0,5408,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap"><span style="letter-spacing: -1px"> €001</span>· € 0 ,а</div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,4864,1536
+1,4,0,0,4864,1536 0,7,4864,0,11008,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 215px"> ( 11€0– </div></div>
+0,0,40960,23040 0,0,13760,1536
+1,7,0,0,8960,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">)) 0·  aα</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,8,0,0,11520,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 215px"> ) аαa₽ а··  <span style="letter-spacing: 3px">0(–</span></div></div>
+0,0,40960,23040 0,0,13760,3072 0,1536,4416,1536
+1,11,0,0,16192,1536 0,2,0,1536,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px"> 1aа  а </div></div>
+0,0,40960,23040 0,0,3840,1536
+1,7,0,0,8704,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">ааа0 )</div></div>
+0,0,40960,23040 0,0,3840,3072
+0,3,0,0,5120,1536+5,5,0,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 150px">(), 1 a0<span style="letter-spacing: 3px">а,)–</span><span style="letter-spacing: 0px"> ––</span></div></div>
+0,0,40960,23040 0,0,9600,3072 11008,0,5888,1536 0,1536,2560,1536
+0,7,0,0,11008,1536 0,3,11008,0,5888,1536 1,2,0,1536,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 0px">) </span>₽·( )₽(  ,</div></div>
+0,0,40960,23040 0,0,9600,3072 0,0,2560,1536
+0,1,0,0,2560,1536 0,4,2560,0,6080,1536+5,9,0,1536,4864,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 0.07em">,</span>0а((,00· </div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,1370,1536
+0,0,0,0,1370,1536 0,8,1370,0,10944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px">–€ –  ₽а  ,αаа</div></div>
+0,0,40960,23040 0,0,9600,3072
+0,3,0,0,5120,1536+4,13,0,1536,12800,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap"><span style="letter-spacing: -1px">€)а </span></div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,3648,1536
+0,2,0,0,3648,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px"> а   <span style="letter-spacing: -1px">–</span><span style="letter-spacing: -1px">((</span></div></div>
+0,0,40960,23040 0,0,3840,3072 0,1536,1280,1536 1280,1536,2560,1536
+1,3,0,0,3840,1536 0,0,0,1536,1280,1536 0,1,1280,1536,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">·)а </div></div>
+0,0,40960,23040 0,0,6400,1536
+0,3,0,0,5696,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 0.07em">1 </span><span style="letter-spacing: 0.07em"> </span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,2650,1536 2650,0,1280,1536
+0,1,0,0,2650,1536 0,0,2650,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px">α(€)a<span style="letter-spacing: 0px"> </span>,</div></div>
+0,0,40960,23040 0,0,13760,1536 6080,0,1280,1536
+0,4,0,0,6080,1536 0,0,6080,0,1280,1536 0,0,7360,0,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"><span style="letter-spacing: 0.07em">)</span></div></div>
+0,0,40960,23040 0,0,13760,1536 0,0,1370,1536
+0,0,0,0,1370,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px"><span style="letter-spacing: 3px"> ₽ ₽ </span>)0α00<span style="letter-spacing: 0px">€ ·0·</span></div></div>
+0,0,40960,23040 0,0,3840,4608 0,0,3840,1536 0,1536,8256,3072
+1,3,0,0,3840,1536 0,4,0,1536,6976,1536 0,0,6976,1536,1280,1536+2,4,0,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">–α1–₽а ),αаα,а·а–</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,16,0,0,23104,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px">α0а<span style="letter-spacing: 3px">  0α</span> а€–– а</div></div>
+0,0,40960,23040 0,0,6400,3072 3840,0,5504,1536
+0,2,0,0,3840,1536 0,3,3840,0,5504,1536 0,4,9344,0,6400,1536+6,6,0,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px">1a)–</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,3,0,0,4864,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px"><span style="letter-spacing: 0.07em">аa </span>0  a  ·а0</div></div>
+0,0,40960,23040 0,0,3840,3072 0,0,4109,1536
+0,2,0,0,4109,1536 0,3,4109,0,5504,1536+6,8,0,1536,4128,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap"><span style="letter-spacing: 0.07em">  </span></div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,1370,1536
+1,1,0,0,1370,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px">€ (₽–₽α 0 а  </div></div>
+0,0,40960,23040 0,0,3840,4608
+0,4,0,0,6400,1536+5,6,0,1536,2656,1536+8,12,0,3072,6688,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 150px"> 0(<span style="letter-spacing: 0px"> </span><span style="letter-spacing: 0.07em">),</span></div></div>
+0,0,40960,23040 0,0,9600,1536 3840,0,1280,1536 5120,0,2560,1536
+0,2,0,0,3840,1536 0,0,3840,0,1280,1536 0,1,5120,0,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">00₽а €·100– ааαа(</div></div>
+0,0,40960,23040 0,0,3840,3072
+0,10,0,0,16192,1536+11,16,0,1536,8832,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">),</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,1,0,0,2432,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">€<span style="letter-spacing: -1px">а</span></div></div>
+0,0,40960,23040 0,0,3840,1536 1472,0,1216,1536
+0,0,0,0,1472,1536 0,0,1472,0,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap">   )</div></div>
+0,0,40960,23040 0,0,40960,1536
+1,3,0,0,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap"> ,  ·–,a,0а₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,11,0,0,15360,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px"> 01   a 0</div></div>
+0,0,40960,23040 0,0,13760,1536
+1,8,0,0,9728,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap">0α0аа·а1 ,α–0</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,12,0,0,18752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: -1px">аαа</span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,3648,1536
+0,2,0,0,3648,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">0  )а) €1а,αа0 ·<span style="letter-spacing: 3px">а – а</span></div></div>
+0,0,40960,23040 0,0,9600,4608 0,1536,17280,3072
+0,5,0,0,8256,1536+7,15,0,1536,13248,1536 0,2,13248,1536,4032,1536+4,4,0,3072,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px">α 0a 0a  )(</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,10,0,0,13376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px"> </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,0,0,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">–  </div></div>
+0,0,40960,23040 0,0,3840,3072
+0,0,0,0,1472,1536+1,2,0,1536,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"><span style="letter-spacing: -1px">а1а–</span></div></div>
+0,0,40960,23040 0,0,6400,1536 0,0,4864,1536
+0,3,0,0,4864,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px">·00 1</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,4,0,0,6080,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">α)</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,1,0,0,2752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px">)a·€,)<span style="letter-spacing: 3px">a</span></div></div>
+0,0,40960,23040 0,0,13760,1536 7296,0,1472,1536
+0,5,0,0,7296,1536 0,0,7296,0,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px">·аα–а ₽1 аa(α₽· ₽ </div></div>
+0,0,40960,23040 0,0,9600,4608
+0,3,0,0,5120,1536+4,7,0,1536,5120,1536+9,16,0,3072,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px"> ₽<span style="letter-spacing: -1px">, ,</span><span style="letter-spacing: 0px">₽  )</span></div></div>
+0,0,40960,23040 0,0,3840,4608 0,0,3840,3072 0,3072,5120,1536
+0,1,0,0,2560,1536 0,0,2560,0,1280,1536+2,2,0,1536,1280,1536 0,3,0,3072,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px">0аа· 0 ·а  € </div></div>
+0,0,40960,23040 0,0,9600,3072
+0,5,0,0,7296,1536+7,12,0,1536,7424,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap">аa₽а ₽α0</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,7,0,0,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px"><span style="letter-spacing: 0px">– 00</span></div></div>
+0,0,40960,23040 0,0,13760,1536 0,0,5120,1536
+0,3,0,0,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px">€·  α(   €0 –a a  ( ·</div></div>
+0,0,40960,23040 0,0,13760,4608
+0,6,0,0,9632,1536+9,15,0,1536,9632,1536+18,20,0,3072,4128,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">0 α 1₽ 0 0, 0(€</div></div>
+0,0,40960,23040 0,0,6400,6144
+0,0,0,0,1472,1536+2,5,0,1536,5888,1536+7,7,0,3072,1472,1536+9,14,0,4608,8064,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">  аа( €₽)€  ,<span style="letter-spacing: 3px">)аα0–</span></div></div>
+0,0,40960,23040 0,0,40960,1536 15840,0,7360,1536
+1,12,0,0,15840,1536 0,4,15840,0,7360,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">α·a1·</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,4,0,0,6880,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap"><span style="letter-spacing: 0.07em">)·, </span>,₽α  ( 1</div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,5479,1536
+0,3,0,0,5479,1536 0,7,5479,0,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">0 </div></div>
+0,0,40960,23040 0,0,6400,1536
+0,1,0,0,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px">  а0 (₽–а a а0 )01</div></div>
+0,0,40960,23040 0,0,6400,7680
+0,3,0,0,5120,1536+5,7,0,1536,3840,1536+8,10,0,3072,3840,1536+12,13,0,4608,2560,1536+15,17,0,6144,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap">0€0₽(₽₽аα</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,8,0,0,11520,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 215px"><span style="letter-spacing: 0px">₽ 1)  </span>·,,,  0)1</div></div>
+0,0,40960,23040 0,0,13760,3072 0,0,7680,1536
+0,5,0,0,7680,1536 0,3,7680,0,5888,1536+5,8,0,1536,5888,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px"> € </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,2,0,0,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">( аα 1 1€а0 –</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,12,0,0,16320,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap"><span style="letter-spacing: -1px">0 </span>а(· 0  α<span style="letter-spacing: 0px">,(α</span></div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,2560,1536 14336,0,3840,1536
+0,1,0,0,2560,1536 0,7,2560,0,11776,1536 0,2,14336,0,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px"> 0)₽<span style="letter-spacing: 3px">· –·</span></div></div>
+0,0,40960,23040 0,0,13760,1536 3648,0,5888,1536
+1,3,0,0,3648,1536 0,3,3648,0,5888,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px">€a )₽,0  –0 1 0a€а€ )α €</div></div>
+0,0,40960,23040 0,0,3840,10752
+0,1,0,0,2432,1536+3,3,0,1536,1216,1536+4,7,0,3072,4864,1536+9,9,0,4608,1216,1536+10,12,0,6144,3648,1536+14,21,0,7680,9856,1536+23,23,0,9216,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px">a( ·(1·</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,6,0,0,9632,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px">₽,α((0а– (€ 0,a α ₽</div></div>
+0,0,40960,23040 0,0,9600,4608
+0,7,0,0,9728,1536+8,10,0,1536,3648,1536+12,18,0,3072,8512,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px"><span style="letter-spacing: 3px">α   €</span>аα </div></div>
+0,0,40960,23040 0,0,13760,1536 0,0,6976,1536
+0,4,0,0,6976,1536 0,1,6976,0,2432,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap"><span style="letter-spacing: 0.07em">)</span>a0 ,   1</div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,1370,1536
+0,0,0,0,1370,1536 0,7,1370,0,11776,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 3px">––,  </span>( )α )– </div></div>
+0,0,40960,23040 0,0,9600,4608 0,0,3840,3072
+0,2,0,0,3840,1536+4,4,0,1536,1472,1536 0,3,1472,1536,5056,1536+5,7,0,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">–1</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,1,0,0,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap"><span style="letter-spacing: -1px">,0 </span>–– a(  ·a</div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,3648,1536
+0,2,0,0,3648,1536 0,8,3648,0,12384,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap">–а 1а,,а· €</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,15808,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px">( €0</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,3,0,0,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">) <span style="letter-spacing: 3px">) €1а</span></div></div>
+0,0,40960,23040 0,0,40960,1536 2560,0,6592,1536
+0,1,0,0,2560,1536 0,4,2560,0,6592,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">–1₽01   (a1</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"><span style="letter-spacing: 0px">–α( 0</span><span style="letter-spacing: -1px">а0₽€ –</span></div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,6400,1536 0,0,10048,3072
+0,4,0,0,6400,1536 0,2,6400,0,3648,1536+3,5,0,1536,3648,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">₽€ ,€₽–aαаа₽а αα)₽</div></div>
+0,0,40960,23040 0,0,6400,6144
+0,3,0,0,5504,1536+4,6,0,1536,4128,1536+7,12,0,3072,8256,1536+14,17,0,4608,5504,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">а0) 11αа1₽₽ ₽a₽а,)</div></div>
+0,0,40960,23040 0,0,3840,4608
+0,9,0,0,14144,1536+10,10,0,1536,1472,1536+12,17,0,3072,8832,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px"><span style="letter-spacing: 0.07em">–· ,(</span>0 )а–а1а·, 0α</div></div>
+0,0,40960,23040 0,0,6400,4608 0,0,5479,3072
+0,3,0,0,5479,1536+4,4,0,1536,1370,1536 0,4,1370,1536,6880,1536+5,12,0,3072,11008,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"><span style="letter-spacing: 0.07em">)–</span><span style="letter-spacing: 3px">1</span></div></div>
+0,0,40960,23040 0,0,13760,1536 0,0,2740,1536 2740,0,1472,1536
+0,1,0,0,2740,1536 0,0,2740,0,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">0···)–</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,5,0,0,7680,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">  –₽(</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,4,0,0,6880,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap"><span style="letter-spacing: 3px"> </span><span style="letter-spacing: 0.07em">α €)₽</span></div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,1280,1536 1280,0,6848,1536
+0,0,0,0,1280,1536 0,4,1280,0,6848,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">,, €<span style="letter-spacing: 0.07em"> а)</span>0 1€,αα€·</div></div>
+0,0,40960,23040 0,0,40960,1536 5056,0,4020,1536
+0,3,0,0,5056,1536 0,2,5056,0,4020,1536 0,8,9076,0,10944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">аα1α00а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8512,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px"> € 0а·,α10a1aα1</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,14,0,0,20352,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">а· 1₽ ·0αа0</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,10,0,0,16192,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">,<span style="letter-spacing: 3px"> </span></div></div>
+0,0,40960,23040 0,0,3840,1536 1280,0,0,1536
+0,0,0,0,1280,1536 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap">,1(·α)α</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,8960,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">a€ ,ααα 0а)</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,10,0,0,14080,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">0а<span style="letter-spacing: 0.07em">а (</span></div></div>
+0,0,40960,23040 0,0,40960,1536 2752,0,3930,1536
+0,1,0,0,2752,1536 0,2,2752,0,3930,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px">₽·₽00·)а  </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,8,0,0,11008,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">a –€    0, (a€ ₽<span style="letter-spacing: 0.07em"> α,</span></div></div>
+0,0,40960,23040 0,0,40960,1536 19456,0,4109,1536
+0,15,0,0,19456,1536 0,2,19456,0,4109,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap"> €₽011€ </div></div>
+0,0,40960,23040 0,0,40960,1536
+0,6,0,0,10304,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"> α1аa<span style="letter-spacing: -1px">₽)а </span><span style="letter-spacing: 3px"> a</span></div></div>
+0,0,40960,23040 0,0,6400,3072 7168,0,3648,1536 0,1536,1472,1536
+0,4,0,0,7168,1536 0,2,7168,0,3648,1536 1,1,0,1536,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px"><span style="letter-spacing: 3px">₽</span><span style="letter-spacing: 3px">а  )</span>·</div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,1472,1536 0,0,4416,3072
+0,0,0,0,1472,1536 0,1,1472,0,2944,1536+3,3,0,1536,1472,1536 0,0,1472,1536,1376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px"><span style="letter-spacing: -1px">а₽))</span> ₽а)0 </div></div>
+0,0,40960,23040 0,0,6400,1536 0,0,4864,1536
+0,3,0,0,4864,1536 0,5,4864,0,7488,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 60px">0аа ,0 1 </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,8,0,0,11328,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">–1 ·,<span style="letter-spacing: -1px"> </span>€а,· a</div></div>
+0,0,40960,23040 0,0,13760,3072 6400,0,1216,1536
+0,4,0,0,6400,1536 0,0,6400,0,1216,1536 0,3,7616,0,5120,1536+5,5,0,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px"><span style="letter-spacing: 0.07em">(  </span></div></div>
+0,0,40960,23040 0,0,3840,1536 0,0,3930,1536
+0,2,0,0,3930,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">0  0 )0 </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,7,0,0,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">  1 α1₽€ – 0 00а1<span style="letter-spacing: 0.07em">)0€ a1</span></div></div>
+0,0,40960,23040 0,0,6400,4608 9344,3072,8218,1536
+0,6,0,0,9920,1536+7,9,0,1536,4416,1536+10,16,0,3072,9344,1536 0,5,9344,3072,8218,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px"><span style="letter-spacing: 0.07em">а)</span> а  ·а–аa,₽</div></div>
+0,0,40960,23040 0,0,3840,4608 0,0,2740,1536
+0,1,0,0,2740,1536 0,6,2740,0,8960,1536+7,9,0,1536,3840,1536+10,10,0,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap">(</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,0,0,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">а₽α€ 0 – α€1  </div></div>
+0,0,40960,23040 0,0,13760,3072
+0,7,0,0,10240,1536+8,13,0,1536,7680,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">α₽а   € ·   </div></div>
+0,0,40960,23040 0,0,3840,4608
+0,2,0,0,3840,1536+6,6,0,1536,1280,1536+8,11,0,3072,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"><span style="letter-spacing: 0.07em">1  а</span><span style="letter-spacing: 3px">,–0·₽</span>  0аа,</div></div>
+0,0,40960,23040 0,0,13760,3072 0,0,5300,1536 0,0,8244,3072
+0,3,0,0,5300,1536 0,1,5300,0,2944,1536+2,4,0,1536,4416,1536 0,5,4416,1536,8256,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">) <span style="letter-spacing: 3px">€·а </span></div></div>
+0,0,40960,23040 0,0,3840,3072 0,1536,4416,1536
+0,0,0,0,1472,1536 0,2,0,1536,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">     €·–·аα 110₽–</div></div>
+0,0,40960,23040 0,0,3840,7680
+1,1,0,0,1472,1536+3,3,0,1536,1472,1536+5,7,0,3072,4416,1536+8,10,0,4608,4416,1536+12,16,0,6144,7360,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 215px">₽ а–(·</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,5,0,0,8832,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px"><span style="letter-spacing: 3px">   </span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,1280,1536
+2,2,0,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"><span style="letter-spacing: 0px">₽ a·</span>aа 1( а</div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,2560,3072
+0,0,0,0,1280,1536+2,3,0,1536,2560,1536 0,6,2560,1536,9728,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">a(α ·0,€</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,7,0,0,11776,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap"> <span style="letter-spacing: 3px">€0–аα</span><span style="letter-spacing: 3px"> ·</span></div></div>
+0,0,40960,23040 0,0,40960,1536 1280,0,6784,1536 8064,0,2944,1536
+0,0,0,0,1280,1536 0,4,1280,0,6784,1536 0,1,8064,0,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"><span style="letter-spacing: 0.07em">₽a€</span> ) )</div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,4109,1536
+0,2,0,0,4109,1536 0,1,4109,0,2944,1536+3,3,0,1536,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">€0€a  α <span style="letter-spacing: -1px">(0</span><span style="letter-spacing: 3px">a·</span></div></div>
+0,0,40960,23040 0,0,6400,3072 4128,1536,2432,1536 6560,1536,2944,1536
+0,3,0,0,5504,1536+5,7,0,1536,4128,1536 0,1,4128,1536,2432,1536 0,1,6560,1536,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">, · · 1<span style="letter-spacing: 3px">0</span></div></div>
+0,0,40960,23040 0,0,3840,3072 3840,1536,1472,1536
+0,2,0,0,3840,1536+4,6,0,1536,3840,1536 0,0,3840,1536,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px"><span style="letter-spacing: -1px">00</span> α  €а</div></div>
+0,0,40960,23040 0,0,9600,3072 0,0,2432,1536
+0,1,0,0,2432,1536 0,1,2432,0,2944,1536+3,5,0,1536,4032,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">α ₽а,–·</div></div>
+0,0,40960,23040 0,0,6400,4608
+0,0,0,0,1376,1536+2,5,0,1536,5504,1536+6,6,0,3072,1376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">·  (0α·₽)</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,8,0,0,11520,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px"><span style="letter-spacing: 3px"> 0·0α(</span>₽ –0а)–</div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,8832,1536
+0,5,0,0,8832,1536 0,2,8832,0,3648,1536+3,6,0,1536,4864,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">,, а·а</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,5,0,0,8256,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">а0· 0 ·,0</div></div>
+0,0,40960,23040 0,0,13760,1536
+0,8,0,0,11520,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">(1 ) ₽<span style="letter-spacing: 3px">α· ,1</span></div></div>
+0,0,40960,23040 0,0,9600,1536 7872,0,6784,1536
+0,5,0,0,7872,1536 0,4,7872,0,6784,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px">α0 ,) ·α))0</div></div>
+0,0,40960,23040 0,0,6400,1536
+0,10,0,0,14080,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap"><span style="letter-spacing: 3px">0a </span>  – а0€(</div></div>
+0,0,40960,23040 0,0,40960,1536 0,0,4416,1536
+0,2,0,0,4416,1536 0,7,4416,0,11776,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"> αa)€<span style="letter-spacing: 3px"> €– </span></div></div>
+0,0,40960,23040 0,0,6400,3072 1472,1536,4416,1536
+0,3,0,0,5696,1536+4,4,0,1536,1472,1536 0,2,1472,1536,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">)0 ) , αa₽а</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,10,0,0,13760,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 215px">a€ ₽,–а·0  ₽ €</div></div>
+0,0,40960,23040 0,0,13760,3072
+0,5,0,0,7680,1536+6,13,0,1536,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px"><span style="letter-spacing: 0.07em">)0),–·</span></div></div>
+0,0,40960,23040 0,0,6400,3072 0,0,6848,3072
+0,4,0,0,6848,1536+5,5,0,1536,1370,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px">0€)а₽€а </div></div>
+0,0,40960,23040 0,0,6400,3072
+0,4,0,0,6400,1536+5,6,0,1536,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px">а </div></div>
+0,0,40960,23040 0,0,6400,1536
+0,1,0,0,2656,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px">a€аa    <span style="letter-spacing: 0.07em"> ·</span><span style="letter-spacing: -1px">(</span></div></div>
+0,0,40960,23040 0,0,6400,4608 1216,3072,2740,1536 3956,3072,1216,1536
+0,3,0,0,4864,1536+5,5,0,1536,1216,1536+7,7,0,3072,1216,1536 0,1,1216,3072,2740,1536 0,0,3956,3072,1216,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: 0px">аα ,· </span><span style="letter-spacing: 0px">( а</span></div></div>
+0,0,40960,23040 0,0,9600,3072 0,0,7680,1536 0,0,8960,3072
+0,5,0,0,7680,1536 0,0,7680,0,1280,1536+2,2,0,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 60px"><span style="letter-spacing: 3px"> (   </span></div></div>
+0,0,40960,23040 0,0,3840,1536 0,0,3840,1536
+0,2,0,0,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 150px">aа1€0</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,4,0,0,6880,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">  €( а–a)) 0</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,11,0,0,15040,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">0₽€  а ,а€a<span style="letter-spacing: -1px"> а)a1</span></div></div>
+0,0,40960,23040 0,0,40960,1536 14752,0,6080,1536
+0,10,0,0,14752,1536 0,4,14752,0,6080,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">,α₽ а–   <span style="letter-spacing: -1px">а </span></div></div>
+0,0,40960,23040 0,0,6400,4608 3840,3072,2432,1536
+0,2,0,0,4416,1536+4,5,0,1536,2944,1536+6,8,0,3072,3840,1536 0,1,3840,3072,2432,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 100px"> €0– </div></div>
+0,0,40960,23040 0,0,6400,1536
+0,3,0,0,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px"><span style="letter-spacing: -1px">)€</span></div></div>
+0,0,40960,23040 0,0,6400,1536 0,0,2432,1536
+0,1,0,0,2432,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px"> 0–  </div></div>
+0,0,40960,23040 0,0,9600,1536
+1,4,0,0,5312,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px"><span style="letter-spacing: 0px"> </span><span style="letter-spacing: 0px">0, ,0 </span>αa    0</div></div>
+0,0,40960,23040 0,0,3840,3072 0,0,1280,1536 1280,0,7680,1536
+0,0,0,0,1280,1536 0,5,1280,0,7680,1536 0,2,8960,0,4416,1536+4,6,0,1536,4416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: -1px">а 0а,а</span><span style="letter-spacing: 0.07em">0)α</span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,7424,1536 7424,0,4109,1536
+0,5,0,0,7424,1536 0,2,7424,0,4109,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 100px"> ₽· a<span style="letter-spacing: 0.07em">·₽–</span></div></div>
+0,0,40960,23040 0,0,6400,1536 6080,0,4109,1536
+0,4,0,0,6080,1536 0,2,6080,0,4109,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 100px"><span style="letter-spacing: 3px">α₽α0€0</span> 0 α 1),</div></div>
+0,0,40960,23040 0,0,6400,1536 0,0,8832,1536
+0,5,0,0,8832,1536 0,7,8832,0,10240,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">–·α1  01₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,8,0,0,12000,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: -1px">₽  </span>а1₽₽ α1–(аа 0(0</div></div>
+0,0,40960,23040 0,0,9600,4608 0,0,3776,1536
+0,2,0,0,3776,1536 0,3,3776,0,5120,1536+5,7,0,1536,3840,1536+8,14,0,3072,8960,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 215px"><span style="letter-spacing: -1px">аа₽·  </span><span style="letter-spacing: -1px">()0)0</span><span style="letter-spacing: 3px">а€0 , </span></div></div>
+0,0,40960,23040 0,0,13760,3072 0,0,7296,1536 7296,0,6080,1536 0,0,17792,3072
+0,5,0,0,7296,1536 0,4,7296,0,6080,1536 0,2,13376,0,4416,1536+4,5,0,1536,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px"><span style="letter-spacing: 3px">–a– ,</span>,(1,α , 010а</div></div>
+0,0,40960,23040 0,0,3840,6144 0,0,4416,3072
+0,2,0,0,4416,1536+4,4,0,1536,1472,1536 0,0,1472,1536,1280,1536+1,4,0,3072,5120,1536+6,11,0,4608,7680,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 150px">аa)· a € </div></div>
+0,0,40960,23040 0,0,9600,1536
+0,8,0,0,12384,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap">₽ a·α0  </div></div>
+0,0,40960,23040 0,0,40960,1536
+0,7,0,0,10816,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 215px"><span style="letter-spacing: 0.07em">₽  a· </span>₽–, 0·1</div></div>
+0,0,40960,23040 0,0,13760,3072 0,0,8218,1536
+0,5,0,0,8218,1536 0,2,8218,0,3648,1536+4,6,0,1536,3648,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; white-space: nowrap">·– (0<span style="letter-spacing: 0px">а00 а</span> а –a(0  </div></div>
+0,0,40960,23040 0,0,40960,1536 7360,0,6400,1536
+0,4,0,0,7360,1536 0,4,7360,0,6400,1536 0,8,13760,0,13248,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 60px">€</div></div>
+0,0,40960,23040 0,0,3840,1536
+0,0,0,0,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"><span style="letter-spacing: -1px"> a</span><span style="letter-spacing: 3px"> </span>α1 )–а€</div></div>
+0,0,40960,23040 0,0,13760,1536 0,0,2432,1536 2432,0,1472,1536
+0,1,0,0,2432,1536 0,0,2432,0,1472,1536 0,6,3904,0,9344,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">  a</div></div>
+0,0,40960,23040 0,0,6400,1536
+1,2,0,0,2944,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px"><span style="letter-spacing: 0px">  (</span>,α</div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,3840,1536
+0,2,0,0,3840,1536 0,1,3840,0,2752,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px"><span style="letter-spacing: -1px">€а  0а</span>))01</div></div>
+0,0,40960,23040 0,0,9600,3072 0,0,3776,3072
+0,1,0,0,2432,1536+3,5,0,1536,3776,1536 0,3,3776,1536,5888,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px">₽ a(€(</div></div>
+0,0,40960,23040 0,0,9600,1536
+0,5,0,0,7296,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px">1aα₽а,, </div></div>
+0,0,40960,23040 0,0,13760,1536
+0,7,0,0,11008,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: 0.07em">α ,₽</span>·,  а€ (аa </div></div>
+0,0,40960,23040 0,0,9600,4608 0,0,4109,3072
+0,2,0,0,4109,1536+3,3,0,1536,1370,1536 0,5,1370,1536,7680,1536+7,10,0,3072,5120,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px"> аа α )·а</div></div>
+0,0,40960,23040 0,0,6400,3072
+1,2,0,0,2944,1536+4,8,0,1536,7360,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">α 1<span style="letter-spacing: 0px">·, а·0</span></div></div>
+0,0,40960,23040 0,0,6400,1536 4416,0,7680,1536
+0,2,0,0,4416,1536 0,5,4416,0,7680,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; white-space: nowrap">) а00001,<span style="letter-spacing: 0.07em"> α</span></div></div>
+0,0,40960,23040 0,0,40960,1536 11072,0,2740,1536
+0,8,0,0,11072,1536 0,1,11072,0,2740,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; white-space: nowrap"> · ()  € a  (0а₽</div></div>
+0,0,40960,23040 0,0,40960,1536
+0,15,0,0,20480,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 0px; width: 150px"><span style="letter-spacing: -1px"> 0(</span></div></div>
+0,0,40960,23040 0,0,9600,1536 0,0,3840,1536
+0,2,0,0,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 60px">aa €)0₽а </div></div>
+0,0,40960,23040 0,0,3840,1536
+0,8,0,0,13056,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; width: 215px"><span style="letter-spacing: -1px">  а00</span>α,· ₽  a</div></div>
+0,0,40960,23040 0,0,13760,3072 0,0,4928,1536
+1,4,0,0,4928,1536 0,5,4928,0,8256,1536+7,7,0,1536,1376,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 100px">00–0·   ₽·0 00)а),а0 </div></div>
+0,0,40960,23040 0,0,6400,4608
+0,2,0,0,4416,1536+3,5,0,1536,4416,1536+7,20,0,3072,20416,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 3px; width: 150px">(–()а₽ <span style="letter-spacing: 3px">00</span>а  </div></div>
+0,0,40960,23040 0,0,9600,4608 7360,1536,2944,1536
+0,1,0,0,2944,1536+2,6,0,1536,7360,1536 0,1,7360,1536,2944,1536 0,0,10304,1536,1472,1536+2,2,0,3072,1472,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: 1.5px; white-space: nowrap"> (α)0· –·<span style="letter-spacing: 0.07em"> ·</span></div></div>
+0,0,40960,23040 0,0,40960,1536 12000,0,2740,1536
+0,8,0,0,12000,1536 0,1,12000,0,2740,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; font-kerning: none; letter-spacing: -1px; width: 150px">1 (    <span style="letter-spacing: 0.07em">  ,1</span></div></div>
+0,0,40960,23040 0,0,9600,3072 0,0,8832,3072
+0,5,0,0,7552,1536 0,0,7552,0,1280,1536+2,3,0,1536,2560,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 155px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,9920,4608 0,3072,3815,1536
+0,3,0,0,5082,1536+4,7,0,1536,5082,1536 1,3,0,3072,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 157px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10048,4608 0,3072,3815,1536
+0,3,0,0,5082,1536+4,7,0,1536,5082,1536 1,3,0,3072,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 159px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10176,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 161px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10304,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 163px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10432,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 165px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10560,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 167px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10688,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 169px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10816,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 171px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,10944,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 173px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11072,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 175px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11200,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 177px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11328,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 179px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11456,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 181px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11584,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 183px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11712,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 185px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11840,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 187px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,11968,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 189px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,12096,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 191px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,12224,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 3px; width: 193px">1 0–1 00<span style="color: red"> 1 0</span></div></div>
+0,0,40960,23040 0,0,12352,3072 0,1536,3815,1536
+0,7,0,0,10138,1536 1,3,0,1536,3815,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 121px"><span style="letter-spacing: 10px">1 0 а 0 0 </span>а 0</div></div>
+0,0,40960,23040 0,0,7744,4608 64,0,7680,3072
+0,4,64,0,7680,1536+6,8,1984,1536,5760,1536 0,2,3904,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 127px"><span style="letter-spacing: 10px">1 0 а 0 0 </span>а 0</div></div>
+0,0,40960,23040 0,0,8128,4608 448,0,7680,3072
+0,4,448,0,7680,1536+6,8,2368,1536,5760,1536 0,2,4288,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 133px"><span style="letter-spacing: 10px">1 0 а 0 0 </span>а 0</div></div>
+0,0,40960,23040 0,0,8512,4608 832,0,7680,3072
+0,4,832,0,7680,1536+6,8,2752,1536,5760,1536 0,2,4672,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 139px"><span style="letter-spacing: 10px">1 0 а 0 0 </span>а 0</div></div>
+0,0,40960,23040 0,0,8896,4608 1216,0,7680,3072
+0,4,1216,0,7680,1536+6,8,3136,1536,5760,1536 0,2,5056,3072,3840,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 211px"><span style="letter-spacing: 10px">1 0 а 0 </span>а</div></div>
+0,0,40960,23040 0,0,13504,3072 1984,0,11520,1536
+0,6,1984,0,11520,1536 0,0,12224,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 217px"><span style="letter-spacing: 10px">1 0 а 0 </span>а</div></div>
+0,0,40960,23040 0,0,13888,3072 2368,0,11520,1536
+0,6,2368,0,11520,1536 0,0,12608,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 223px"><span style="letter-spacing: 10px">1 0 а 0 </span>а</div></div>
+0,0,40960,23040 0,0,14272,3072 2752,0,11520,1536
+0,6,2752,0,11520,1536 0,0,12992,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; text-align: right; width: 229px"><span style="letter-spacing: 10px">1 0 а 0 </span>а</div></div>
+0,0,40960,23040 0,0,14656,3072 3136,0,11520,1536
+0,6,3136,0,11520,1536 0,0,13376,1536,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 10px; font-kerning: none; width: 121px"><span>1 00–1 0–00</span><span> а</span></div></div>
+0,0,40960,23040 0,0,7744,4608 0,0,7680,3072 0,3072,1920,1536
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1920,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 10px; font-kerning: none; width: 140px"><span>1 00–1 0–00</span><span> а</span></div></div>
+0,0,40960,23040 0,0,8960,4608 0,0,7680,3072 0,3072,1920,1536
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1920,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 10px; font-kerning: none; width: 159px"><span>1 00–1 0–00</span><span> а</span></div></div>
+0,0,40960,23040 0,0,10176,4608 0,0,7680,3072 0,3072,1920,1536
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1920,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 10px; font-kerning: none; width: 178px"><span>1 00–1 0–00</span><span> а</span></div></div>
+0,0,40960,23040 0,0,11392,4608 0,0,7680,3072 0,3072,1920,1536
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1920,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; width: 121px"><span style="letter-spacing: 10px">1 00–1 0–00</span> а</div></div>
+0,0,40960,23040 0,0,7744,4608 0,0,7680,3072
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; width: 133px"><span style="letter-spacing: 10px">1 00–1 0–00</span> а</div></div>
+0,0,40960,23040 0,0,8512,4608 0,0,7680,3072
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; width: 145px"><span style="letter-spacing: 10px">1 00–1 0–00</span> а</div></div>
+0,0,40960,23040 0,0,9280,4608 0,0,7680,3072
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1280,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; letter-spacing: 0; font-kerning: none; width: 157px"><span style="letter-spacing: 10px">1 00–1 0–00</span> а</div></div>
+0,0,40960,23040 0,0,10048,4608 0,0,7680,3072
+0,4,0,0,6400,1536+5,10,0,1536,7680,1536 1,1,0,3072,1280,1536

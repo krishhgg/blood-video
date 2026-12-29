@@ -44,6 +44,17 @@ priv fn script_table(d: [u8], t: Table, script: u32, mut work: u64) -> u64 fails
     0
 }
 
+/// Whether the font has rules for exactly this script.
+priv fn has_script(d: [u8], t: Table, script: u32, mut work: u64) -> bool fails { Malformed } {
+    let scripts = u16_at(d, t, 4)?
+    let count = u16_at(d, t, scripts)?
+    spend(mut work, count, t, scripts)?
+    for i in 0..count {
+        if u32_at(d, t, scripts + 2 + i * 6)? == script { return true }
+    }
+    false
+}
+
 /// Offset of the first language system that the script has, else of its default one, else 0.
 priv fn language_system(d: [u8], t: Table, script: u32, language: Language, mut work: u64) -> u64 fails { Malformed } {
     let entry = script_table(d, t, script, mut work)?

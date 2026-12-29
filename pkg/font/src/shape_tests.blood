@@ -96,8 +96,8 @@ test "text this package cannot set is named" {
 test "shared characters join the script around them" {
     let chars = [Char { code: c, at: 0, glyph: 1, script: script_of(c).unwrap_or(1) } for c in "1 (A) Б)".chars()]
     resolve_scripts(mut chars)
-    // The closing bracket matches the opening one, which had the first letter's script.
-    assert [c.script for c in chars] == [LATN, LATN, LATN, LATN, LATN, LATN, CYRL, CYRL]
+    // Both closing brackets match the opening one, which had the first letter's script. Recorded in Chromium.
+    assert [c.script for c in chars] == [LATN, LATN, LATN, LATN, LATN, LATN, CYRL, LATN]
 }
 
 test "only the last 32 open brackets are remembered" {
