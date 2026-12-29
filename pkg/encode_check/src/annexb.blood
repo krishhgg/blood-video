@@ -1,0 +1,72 @@
+/// H.264 byte stream (Annex B) output, for checking only. The MP4 muxer is a later task.
+namespace bvideo.encode_check.annexb
+
+@derive(Copy)
+pub struct BadLength { at: u64 }
+
+/// Append SPS and PPS with start codes. They belong before each key packet.
+pub fn append_sets(mut out: std.bytes.Bytes, sets: Vec<Vec<u8>>) {
+    for set in sets {
+        out.push_u32_be(1)
+        out.push_bytes(set)
+    }
+}
+
+/// Append `packet`, whose units each start with a big-endian length of `length_size` bytes,
+/// with start codes instead.
+pub fn append(mut out: std.bytes.Bytes, packet: [u8], length_size: u64) fails { BadLength } {
+    let at: u64 = 0
+    while at < packet.len() {
+        if length_size == 0 || packet.len() - at < length_size { fail BadLength { at } }
+        let size: u64 = 0
+        for i in at..at + length_size { size = size * 256 + packet[i].to_u64() }
+        let start = at + length_size
+        if size == 0 || size > packet.len() - start { fail BadLength { at } }
+        out.push_u32_be(1)
+        out.push_bytes(packet[start..start + size])
+        at = start + size
+    }
+}
+
+/// SPS, then PPS, out of an AVCDecoderConfigurationRecord with one of each.
+pub fn sets(config: [u8]) -> Vec<Vec<u8>> fails { BadLength } {
+    let out: Vec<Vec<u8>> = []
+    // Six bytes come before the SPS, and a count before the PPS.
+    let at: u64 = 6
+    for _ in 0u64..2u64 {
+        if config.len() < at + 2 { fail BadLength { at } }
+        let size = config[at].to_u64() * 256 + config[at + 1].to_u64()
+        if size == 0 || size > config.len() - at - 2 { fail BadLength { at } }
+        out.push(std.slice.to_vec(config[at + 2..at + 2 + size]))
+        at += size + 3
+    }
+    out
+}
+
+test "parameter sets come back out of a decoder configuration" {
+    let config: Vec<u8> = [1, 100, 0, 40, 255, 225, 0, 2, 0x67, 100, 1, 0, 1, 0x68, 0xFD]
+    assert sets(config)? == [[0x67, 100], [0x68]]
+    for length in [0u64, 7, 9, 12, 13] {
+        let refused = try { let _ = sets(config.view_of()[0..length])?; false } catch { BadLength { .. } => true }
+        assert refused
+    }
+}
+
+test "lengths become start codes and parameter sets go first" {
+    let out = std.bytes.Bytes.new()
+    let packet: Vec<u8> = [0, 0, 0, 2, 0x65, 7, 0, 0, 0, 1, 9]
+    append_sets(mut out, [[0x67, 1], [0x68, 2]])
+    append(mut out, packet, 4)?
+    let want: Vec<u8> = [0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 2, 0, 0, 0, 1, 0x65, 7, 0, 0, 0, 1, 9]
+    assert out.view_of().eq(want)
+}
+
+test "a length that runs past the packet is refused" {
+    // The last one is a length of zero with nothing after it.
+    let cases: Vec<Vec<u8>> = [[0, 0, 0, 3, 1, 2], [0, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0]]
+    for bad in cases {
+        let out = std.bytes.Bytes.new()
+        let refused = try { append(mut out, bad, 4)?; false } catch { BadLength { .. } => true }
+        assert refused
+    }
+}

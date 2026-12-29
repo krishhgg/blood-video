@@ -1,0 +1,623 @@
+/// Apple's hardware H.264 encoder, with the functions and rules of `docs/contracts/media.md`.
+///
+/// Every picture reaches VideoToolbox as an NV12 surface. RGB pictures are converted on the GPU, so
+/// a GPU frame is never copied to the CPU, and a CPU frame gets the same colours.
+namespace bvideo.encode_mac
+
+@derive(Copy)
+pub struct Config {
+    pub width: u32
+    pub height: u32
+    /// Ticks per second.
+    pub timescale: u32
+    /// The usual length of a frame in ticks. It tells the encoder the frame rate.
+    pub frame_duration: u64
+    /// Bits per second, on average.
+    pub bit_rate: i32
+    /// Let the encoder use B-frames.
+    pub reorder: bool = false
+    /// Whether `acquire` asks for CPU frames. `encode` takes both kinds in either case.
+    pub cpu_frames: bool = false
+    /// The most surfaces in use at once, by the renderer and the encoder together. At least 4 with
+    /// `reorder`, because the encoder then holds 3 frames until it gets another.
+    pub surfaces: u64 = 6
+}
+
+pub const NO_GPU: str = "this machine has no Metal device"
+/// Virtual machines often have no hardware encoder.
+pub const NO_ENCODER: str = "this machine has no hardware H.264 encoder"
+
+priv const MIN_REORDER_SURFACES: u64 = 4
+/// Frames to move decode times back by with `reorder`. The Apple M5 encoder needs 2. Its stream
+/// allows for 4 reference frames, so 4 leaves room for other models. `decode_time` fails if one
+/// needs more.
+priv const REORDER_SHIFT: u64 = 4
+/// How long the encoder may take over one picture before we call it stuck.
+priv const STALL_MS: u64 = 5000
+priv const BGRA: i32 = 1111970369
+priv const NV12: i32 = 875704438
+priv const H264: u32 = 1635148593
+/// `kVTCouldNotFindVideoEncoderErr` and `kVTVideoEncoderNotAvailableNowErr`.
+priv const NO_ENCODER_FOUND: i32 = -12908
+priv const NO_ENCODER_FREE: i32 = -12915
+
+// The callback's memory: a header of 8-byte words, then one record per surface.
+priv const CTX_SEMAPHORE: u64 = 0
+priv const CTX_LOCK: u64 = 1
+priv const CTX_COUNT: u64 = 2
+priv const CTX_CAPACITY: u64 = 3
+priv const CTX_RECORDS: u64 = 4
+/// Sample, status.
+priv const RECORD_WORDS: u64 = 2
+
+/// What `open_with` connects. Only `Hardware` is for real use.
+@derive(Copy, Eq)
+priv enum Kind {
+    Hardware
+    /// Only converts, for tests on machines without an encoder.
+    Absent
+    /// Asks for the CPU encoder, to test that it is refused.
+    Software
+}
+
+/// Owns the surfaces, the GPU objects and the encoder for one video. Always `close` it.
+pub linear struct Encoder {
+    priv config: Config
+    priv owned: Vec<Ref>
+    priv device: Ref
+    priv queue: Ref
+    priv pipeline: Ref
+    /// RGB surfaces to draw into, and the NV12 surfaces that the encoder reads.
+    priv sources: Ref
+    priv encodable: Ref
+    priv session: Option<Ref>
+    priv semaphore: Ref
+    priv context: std.ffi.MutPtr<u64>
+    priv rules: bvideo.contract.FrameRules
+    /// Surfaces that the renderer holds.
+    priv held: u64
+    priv sent: u64
+    priv received: u64
+    /// Packets that wait for the next call that can return them.
+    priv ready: Vec<bvideo.contract.Packet>
+    /// SPS and PPS, from the first key packet.
+    priv sets: Vec<Vec<u8>>
+    priv uploaded: u64
+    priv finished: bool
+    /// The first encoder error. Later calls repeat it.
+    priv broken: Option<str>
+}
+
+priv fn invalid(why: str) -> bvideo.contract.MediaError { .Invalid { why: why.clone() } }
+priv fn unsupported(why: str) -> bvideo.contract.MediaError { .Unsupported { why: why.clone() } }
+priv fn failed(why: str) -> bvideo.contract.MediaError { .Failed { why: why.clone() } }
+
+/// The value behind an address constant of a framework.
+pub fn constant(p: std.ffi.Ptr<Ref>) -> Ref needs { std.Unsafe } { p.read() }
+
+pub fn check(step: str, status: i32) fails { bvideo.contract.MediaError } {
+    if status != 0 { fail failed("$step: status $status") }
+}
+
+pub fn some(value: Option<Ref>, step: str) -> Ref fails { bvideo.contract.MediaError } {
+    let .Some(r) = value else { fail failed("no $step") }
+    r
+}
+
+/// Keep `r` until everything in `owned` is released.
+pub fn keep(mut owned: Vec<Ref>, value: Option<Ref>, step: str) -> Ref fails { bvideo.contract.MediaError } {
+    let r = some(value, step)?
+    owned.push(r)
+    r
+}
+
+priv fn number(mut owned: Vec<Ref>, n: i32) -> Ref needs { Foundation } fails { bvideo.contract.MediaError } {
+    keep(mut owned, Foundation.number(.None, 3, [n]), "number")?
+}
+
+priv fn dictionary(mut owned: Vec<Ref>, pairs: [(Ref, Ref)]) -> Ref needs { Foundation } fails { bvideo.contract.MediaError } {
+    let d = keep(mut owned, Foundation.dictionary(.None, 0, Foundation.dictionary_keys(), Foundation.dictionary_values()), "dictionary")?
+    for (k, v) in pairs { Foundation.dictionary_set(d, k, v) }
+    d
+}
+
+/// IOSurface storage that Metal can use.
+priv fn surface_attributes(mut owned: Vec<Ref>, width: u32, height: u32, format: i32) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    dictionary(mut owned, [
+        (constant(CoreVideo.format_key()), number(mut owned, format)?),
+        (constant(CoreVideo.width_key()), number(mut owned, width.to_i32())?),
+        (constant(CoreVideo.height_key()), number(mut owned, height.to_i32())?),
+        (constant(CoreVideo.surface_key()), dictionary(mut owned, [])?),
+        (constant(CoreVideo.metal_key()), constant(Foundation.cf_true())),
+    ])?
+}
+
+priv fn surface_pool(mut owned: Vec<Ref>, width: u32, height: u32, format: i32) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let pool: Option<Ref> = .None
+    check("surface pool", CoreVideo.new_pool(.None, .None, surface_attributes(mut owned, width, height, format)?, mut pool))?
+    keep(mut owned, pool, "surface pool")?
+}
+
+/// A pool of BGRA surfaces like the ones `acquire` hands out, for drawing without an encoder.
+pub fn bgra_pool(mut owned: Vec<Ref>, width: u32, height: u32) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    surface_pool(mut owned, width, height, BGRA)?
+}
+
+pub fn new_surface(pool: Ref) -> Ref needs { CoreVideo } fails { bvideo.contract.MediaError } {
+    let buffer: Option<Ref> = .None
+    check("surface", CoreVideo.new_buffer(.None, pool, .None, mut buffer))?
+    some(buffer, "surface")?
+}
+
+pub fn release_all(owned: Vec<Ref>) needs { Foundation } {
+    for r in owned { Foundation.release(r) }
+}
+
+/// Compile Metal source and return the library.
+pub fn compile(mut owned: Vec<Ref>, device: Ref, source: str) -> Ref needs { Apple } fails { bvideo.contract.MediaError } {
+    let error: Option<Ref> = .None
+    let text = provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(source) catch { std.Malformed { .. } => fail failed("shader source has a null byte") }
+        keep(mut owned, Foundation.string(.None, c, 0x08000100), "string")?
+    }
+    let library = Metal.new_library(device, text, .None, mut error)
+    if library is .None { fail failed("shader: ${error_text(error)}") }
+    keep(mut owned, library, "library")?
+}
+
+pub fn function(mut owned: Vec<Ref>, library: Ref, name: std.ffi.CStr) -> Ref needs { Foundation, Metal } fails { bvideo.contract.MediaError } {
+    let label = keep(mut owned, Foundation.string(.None, name, 0x08000100), "string")?
+    keep(mut owned, Metal.new_function(library, label), "shader function")?
+}
+
+pub fn error_text(error: Option<Ref>) -> str needs { Foundation } {
+    let .Some(e) = error else { return "no message" }
+    Foundation.utf8(Foundation.description(e)).to_str() ?? "unreadable message"
+}
+
+/// A view of one plane of a surface. Pixel formats: 80 is BGRA, 10 is one byte, 30 is two bytes.
+pub fn texture(device: Ref, buffer: Ref, format: u64, plane: u64, width: u64, height: u64, usage: u64) -> Ref needs { Apple } fails { bvideo.contract.MediaError } {
+    let d = Metal.texture_descriptor(Metal.texture_descriptor_class(), format, width, height, 0)
+    Metal.set_usage(d, usage)
+    let surface = some(CoreVideo.surface(buffer), "IOSurface")?
+    some(Metal.new_texture(device, d, surface, plane), "texture")?
+}
+
+/// Start recorded GPU work and wait until it is done.
+pub fn run_gpu(commands: Ref) needs { Metal } fails { bvideo.contract.MediaError } {
+    Metal.commit(commands)
+    Metal.wait(commands)
+    if Metal.status(commands) != 4 { fail failed("GPU work failed") }
+}
+
+/// Only a missing encoder may count as one. Tests skip on it, so any other failure must stay visible.
+priv fn session_error(status: i32) -> bvideo.contract.MediaError {
+    if status == NO_ENCODER_FOUND || status == NO_ENCODER_FREE { unsupported(NO_ENCODER) } else { failed("create session: status $status") }
+}
+
+priv fn specification(mut owned: Vec<Ref>, kind: Kind) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if kind is .Software { return dictionary(mut owned, [(constant(Video.enable_hardware()), constant(Foundation.cf_false()))])? }
+    dictionary(mut owned, [(constant(Video.require_hardware()), constant(Foundation.cf_true()))])?
+}
+
+/// Whole frames per second, rounded up. The encoder refuses 0.
+priv fn whole_rate(config: Config) -> i32 {
+    ((config.timescale.to_u64() + config.frame_duration - 1) / config.frame_duration).to_i32()
+}
+
+priv fn is_hardware(session: Ref) -> bool needs { Apple, std.Unsafe } {
+    let value: Option<Ref> = .None
+    let _ = Video.get(session, constant(Video.using_hardware()), .None, mut value)
+    let .Some(v) = value else { return false }
+    defer Foundation.release(v)
+    v.raw == constant(Foundation.cf_true()).raw
+}
+
+priv fn open_session(mut owned: Vec<Ref>, config: Config, kind: Kind, context: std.ffi.MutPtr<u64>) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let wanted = specification(mut owned, kind)?
+    let source = surface_attributes(mut owned, config.width, config.height, NV12)?
+    let created: Option<Ref> = .None
+    let status = Video.create(
+        .None, config.width.to_i32(), config.height.to_i32(), H264, wanted, source,
+        .None, Video.callback(), std.ffi.MutPtr.from_raw<u8>(context.raw()), mut created,
+    )
+    let .Some(session) = created else { fail session_error(status) }
+    errdefer {
+        Video.invalidate(session)
+        Foundation.release(session)
+    }
+    check("create session", status)?
+    if !is_hardware(session) { fail failed("the encoder runs on the CPU") }
+
+    let no = constant(Foundation.cf_false())
+    let settings = [
+        ("profile", constant(Video.profile_key()), constant(Video.profile_high())),
+        ("real time", constant(Video.real_time()), no),
+        ("reordering", constant(Video.reordering()), if config.reorder { constant(Foundation.cf_true()) } else { no }),
+        ("bit rate", constant(Video.bit_rate()), number(mut owned, config.bit_rate)?),
+        ("frame rate", constant(Video.frame_rate()), number(mut owned, whole_rate(config))?),
+        ("keyframe interval", constant(Video.key_interval()), number(mut owned, 60)?),
+        ("primaries", constant(Video.primaries()), constant(CoreVideo.primaries_709())),
+        ("transfer", constant(Video.transfer()), constant(CoreVideo.transfer_709())),
+        ("matrix", constant(Video.matrix()), constant(CoreVideo.matrix_709())),
+    ]
+    for (name, key, value) in settings { check(name, Video.set(session, key, value))? }
+    check("prepare", Video.prepare(session))?
+    session
+}
+
+/// Open the GPU and a hardware H.264 High profile encoder. Never falls back to software.
+/// Fails with `Unsupported` and `NO_GPU` or `NO_ENCODER` if the machine lacks one.
+pub fn Encoder.open(config: Config) -> Encoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } { open_with(config, .Hardware)? }
+
+priv fn check_config(c: Config) fails { bvideo.contract.MediaError } {
+    bvideo.contract.Picture { format: .Nv12, color: .Bt709Limited, alpha: .Opaque, width: c.width, height: c.height }.check()?
+    if c.timescale == 0 || c.timescale.to_u64() > bvideo.contract.MAX_INT { fail invalid("timescale is out of range") }
+    if c.frame_duration == 0 || c.frame_duration > bvideo.contract.MAX_INT { fail invalid("frame duration is out of range") }
+    if c.bit_rate <= 0 { fail invalid("bit rate must be above zero") }
+    if c.surfaces < (if c.reorder { MIN_REORDER_SURFACES } else { 1 }) { fail invalid("too few surfaces") }
+}
+
+priv fn open_with(config: Config, kind: Kind) -> Encoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    check_config(config)?
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    let owned: Vec<Ref> = []
+    errdefer release_all(owned)
+    let .Some(device) = Metal.default_device() else { fail unsupported(NO_GPU) }
+    owned.push(device)
+    let queue = keep(mut owned, Metal.new_queue(device), "command queue")?
+    let library = compile(mut owned, device, SHADERS)?
+    let error: Option<Ref> = .None
+    let pipeline = Metal.new_compute_pipeline(device, function(mut owned, library, c"to_nv12")?, mut error)
+    if pipeline is .None { fail failed("shader: ${error_text(error)}") }
+    let pipeline = keep(mut owned, pipeline, "pipeline")?
+    let sources = surface_pool(mut owned, config.width, config.height, BGRA)?
+    let encodable = surface_pool(mut owned, config.width, config.height, NV12)?
+
+    let semaphore = keep(mut owned, System.semaphore(0), "semaphore")?
+    let capacity = config.surfaces + 1
+    let memory = System.allocate(std.ffi.CSize.from_u64(CTX_RECORDS + capacity * RECORD_WORDS), std.ffi.CSize.from_u64(8))
+    if memory.is_null() { fail failed("out of memory") }
+    errdefer System.free(memory)
+    let context = std.ffi.MutPtr.from_raw<u64>(memory.raw())
+    context.write_at(CTX_SEMAPHORE, semaphore.raw)
+    context.write_at(CTX_CAPACITY, capacity)
+    let session: Option<Ref> = if kind is .Absent { .None } else { .Some(open_session(mut owned, config, kind, context)?) }
+    Encoder {
+        config, owned: std.mem.take(mut owned), device, queue, pipeline, sources, encodable, session, semaphore, context,
+        rules: bvideo.contract.FrameRules.new(), held: 0, sent: 0, received: 0, ready: [], sets: [], uploaded: 0,
+        finished: false, broken: .None,
+    }
+}
+
+/// VideoToolbox calls this on a thread of its own, once per picture. It only records the result
+/// and wakes the renderer. There are never more unread records than surfaces, so the ring cannot
+/// overflow.
+@target(os: "macos")
+@c_fn("bvideo_encode_mac_output")
+pub fn output_callback(context: Option<std.ffi.Ptr<u8>>, _tag: Option<std.ffi.Ptr<u8>>, status: i32, _flags: u32, sample: Option<Ref>) {
+    provide { System, Foundation, std.Unsafe } {
+        let .Some(raw) = context else { return }
+        let c = std.ffi.MutPtr.from_raw<u64>(raw.raw())
+        let lock = std.ffi.MutPtr.from_raw<u32>(c.add(CTX_LOCK).raw())
+        System.lock(lock)
+        let count = c.read_at(CTX_COUNT)
+        let at = CTX_RECORDS + count % c.read_at(CTX_CAPACITY) * RECORD_WORDS
+        c.write_at(at, if sample is .Some(s) { Foundation.retain(s).raw } else { 0 })
+        c.write_at(at + 1, std.i32.to_u32(status).to_u64())
+        c.write_at(CTX_COUNT, count + 1)
+        System.unlock(lock)
+        let _ = System.semaphore_signal(Ref { raw: c.read_at(CTX_SEMAPHORE) })
+    }
+}
+
+/// SPS, then PPS.
+priv fn parameter_sets(format: Ref) -> Vec<Vec<u8>> needs { Video, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let sets: Vec<Vec<u8>> = []
+    let count = std.ffi.CSize.from_u64(1)
+    while sets.len() < count.to_u64() {
+        let bytes = std.ffi.Ptr.null<u8>()
+        let size = std.ffi.CSize.from_u64(0)
+        let length_size: i32 = 0
+        check("parameter sets", Video.parameter_set(format, std.ffi.CSize.from_u64(sets.len()), mut bytes, mut size, mut count, mut length_size))?
+        if length_size != 4 { fail failed("the encoder does not use 4-byte lengths") }
+        sets.push([bytes.read_at(k) for k in 0..size.to_u64()])
+    }
+    sets
+}
+
+/// The AVCDecoderConfigurationRecord of ISO/IEC 14496-15 for 8-bit 4:2:0 High profile.
+priv fn decoder_config(sets: Vec<Vec<u8>>) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    if sets.len() != 2 || sets[0].len() < 4 || sets[0][1] != 100 { fail failed("the encoder did not write one High profile SPS and one PPS") }
+    let out = std.bytes.Bytes.new()
+    // Version, then profile, compatibility and level from the SPS, 4-byte lengths, one SPS.
+    out.push_bytes([1, sets[0][1], sets[0][2], sets[0][3], 0xFF, 0xE1])
+    out.push_u16_be(sets[0].len().to_u16())
+    out.push_bytes(sets[0])
+    out.push_bytes([1])
+    out.push_u16_be(sets[1].len().to_u16())
+    out.push_bytes(sets[1])
+    // 4:2:0, 8 bits of luma and of chroma, no SPS extension.
+    out.push_bytes([0xFD, 0xF8, 0xF8, 0])
+    std.bytes.Bytes.into_vec(move out)
+}
+
+/// A sample is a key packet unless its first attachment says that it is not.
+priv fn is_key(attachments: Option<Ref>) -> bool needs { Foundation, Video, std.Unsafe } {
+    let .Some(list) = attachments else { return true }
+    if Foundation.array_count(list) == 0 { return true }
+    let .Some(not_sync) = Foundation.dictionary_get(Foundation.array_at(list, 0), constant(Video.not_sync())) else { return true }
+    not_sync.raw != constant(Foundation.cf_true()).raw
+}
+
+/// A time from the encoder, which must use our timescale.
+priv fn ticks(time: MediaTime, timescale: u32) -> i64 fails { bvideo.contract.MediaError } {
+    if time.flags & 1 == 0 || time.timescale.to_i64() != timescale.to_i64() { fail failed("the encoder changed the timescale") }
+    time.value
+}
+
+/// Move a decode time back by `shift` ticks, the same for every packet of a video.
+priv fn decode_time(decode: i64, pts: i64, shift: u64) -> i64 fails { bvideo.contract.MediaError } {
+    let dts = decode - shift.to_i64()
+    if dts > pts { fail failed("the encoder reorders more pictures than expected") }
+    dts
+}
+
+priv fn read_packet(sample: Ref, config: Config) -> bvideo.contract.Packet needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let pts = ticks(Video.presentation(sample), config.timescale)?
+    let decode = Video.decode(sample)
+    // Without B-frames the encoder may leave the decode time unset: it equals the show time.
+    let decode = if decode.flags & 1 == 0 { pts } else { ticks(decode, config.timescale)? }
+    let block = some(Video.data(sample), "sample data")?
+    let data = Vec.filled<u8>(Video.data_length(block).to_u64(), 0)
+    check("copy packet", Video.copy_data(block, std.ffi.CSize.from_u64(0), std.ffi.CSize.from_u64(data.len()), mut data))?
+    bvideo.contract.Packet {
+        pts, dts: decode_time(decode, pts, if config.reorder { REORDER_SHIFT * config.frame_duration } else { 0 })?,
+        duration: ticks(Video.duration(sample), config.timescale)?.to_u64(),
+        key: is_key(Video.attachments(sample, 0)), data,
+    }
+}
+
+/// Take one result of the encoder, waiting for at most `wait_ms`. Returns false if none came.
+priv fn take_output(mut e: Encoder, wait_ms: u64) -> bool needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let deadline = if wait_ms == 0 { 0 } else { System.deadline(0, wait_ms.to_i64() * 1000000) }
+    if System.semaphore_wait(e.semaphore, deadline) != 0 { return false }
+    let at = CTX_RECORDS + e.received % e.context.read_at(CTX_CAPACITY) * RECORD_WORDS
+    let raw = e.context.read_at(at)
+    e.received += 1
+    defer { if raw != 0 { Foundation.release(Ref { raw }) } }
+    check("encode picture", std.u32.to_i32(e.context.read_at(at + 1).to_u32()))?
+    if raw == 0 { fail failed("the encoder dropped a picture") }
+    let packet = read_packet(Ref { raw }, e.config)?
+    if packet.key {
+        let sets = parameter_sets(some(Video.format(Ref { raw }), "sample format")?)?
+        if e.sets.is_empty() { e.sets = move sets } else if e.sets != sets { fail failed("the encoder changed its configuration") }
+    }
+    e.rules.packet(packet)?
+    e.ready.push(move packet)
+    true
+}
+
+/// Convert an RGB surface to NV12 on the GPU, and wait for it. `swap` means the bytes are RGBA.
+priv fn convert(e: Encoder, source: Ref, swap: bool) -> Ref needs { Apple } fails { bvideo.contract.MediaError } {
+    let (width, height) = (e.config.width.to_u64(), e.config.height.to_u64())
+    let out = new_surface(e.encodable)?
+    errdefer Foundation.release(out)
+    let from = texture(e.device, source, 80, 0, width, height, 1)?
+    defer Foundation.release(from)
+    let luma = texture(e.device, out, 10, 0, width, height, 2)?
+    defer Foundation.release(luma)
+    let chroma = texture(e.device, out, 30, 1, width / 2, height / 2, 2)?
+    defer Foundation.release(chroma)
+    let commands = some(Metal.command_buffer(e.queue), "command buffer")?
+    let pass = some(Metal.compute_encoder(commands), "compute encoder")?
+    Metal.set_compute_pipeline(pass, e.pipeline)
+    Metal.set_texture(pass, from, 0)
+    Metal.set_texture(pass, luma, 1)
+    Metal.set_texture(pass, chroma, 2)
+    Metal.set_flag(pass, [if swap { 1 } else { 0 }], 4, 0)
+    Metal.dispatch(pass, move GpuSize { width: width / 2, height: height / 2, depth: 1 }, move GpuSize { width: 16, height: 16, depth: 1 })
+    Metal.end_encoding(pass)
+    run_gpu(commands)?
+    out
+}
+
+/// Copy a CPU frame into a new surface.
+priv fn upload(mut e: Encoder, frame: bvideo.contract.CpuFrame) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let (width, height) = (e.config.width.to_u64(), e.config.height.to_u64())
+    let planar = frame.picture.format is .Nv12 | .I420
+    let out = new_surface(if planar { e.encodable } else { e.sources })?
+    errdefer Foundation.release(out)
+    check("lock surface", CoreVideo.lock(out, 0))?
+    defer { let _ = CoreVideo.unlock(out, 0) }
+    // Rows of source plane `i` go to plane `to` of the surface.
+    let copy_rows: Vec<(u64, u64, u64)> = [(0u64, if planar { width } else { width * 4 }, height)]
+    if frame.picture.format is .Nv12 { copy_rows.push((1, width, height / 2)) }
+    for (i, row, rows) in copy_rows {
+        let plane = std.ffi.CSize.from_u64(i)
+        let base = if planar { CoreVideo.plane_base(out, plane) } else { CoreVideo.base(out) }
+        let stride = if planar { CoreVideo.plane_stride(out, plane) } else { CoreVideo.stride(out) }
+        for y in 0..rows {
+            let at = frame.planes[i].offset + y * frame.planes[i].stride
+            let _ = System.copy_in(base.add(y * stride.to_u64()), frame.bytes.view_of()[at..at + row], std.ffi.CSize.from_u64(row))
+        }
+        e.uploaded += rows * row
+    }
+    if frame.picture.format is .I420 {
+        let base = CoreVideo.plane_base(out, std.ffi.CSize.from_u64(1))
+        let stride = CoreVideo.plane_stride(out, std.ffi.CSize.from_u64(1)).to_u64()
+        for y in 0..height / 2 { for x in 0..width / 2 { for c in 0u64..2u64 {
+            let plane = frame.planes[c + 1]
+            base.write_at(y * stride + x * 2 + c, frame.bytes[plane.offset + y * plane.stride + x])
+        } } }
+        e.uploaded += width * height / 2
+    }
+    out
+}
+
+/// The surface to encode for a frame, as a new reference.
+priv fn encodable_surface(mut e: Encoder, frame: bvideo.contract.Frame) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    match frame {
+        .Gpu { frame: g } => convert(e, Ref { raw: g.handle }, false)?,
+        .Cpu { frame: c } => {
+            let copy = upload(mut e, c)?
+            if c.picture.format is .Nv12 | .I420 { return copy }
+            defer Foundation.release(copy)
+            convert(e, copy, c.picture.format is .Rgba8)?
+        },
+    }
+}
+
+priv fn surface_picture(c: Config) -> bvideo.contract.Picture {
+    bvideo.contract.Picture { format: .Bgra8, color: .Srgb, alpha: .Opaque, width: c.width, height: c.height }
+}
+
+/// Refuse a call that comes after `finish` or after an encoder error.
+priv fn check_open(e: Encoder) fails { bvideo.contract.MediaError } {
+    if e.broken is .Some(why) { fail failed(why) }
+    if e.finished { fail invalid("finish was already called") }
+}
+
+/// Remember an encoder error, so that no later call can hide it. A mistake of the caller leaves
+/// the encoder usable.
+priv fn remember(mut e: Encoder, error: bvideo.contract.MediaError) {
+    if error is .Failed { why } && e.broken is .None { e.broken = .Some(why.clone()) }
+}
+
+/// A BGRA surface to draw into. This waits while the renderer and the encoder use all surfaces.
+pub fn Encoder.acquire(mut e: Encoder, timeout_ms: u32) -> bvideo.contract.Target needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    check_open(e)?
+    if e.config.cpu_frames { return .CpuBuffer }
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    next_surface(mut e, timeout_ms.to_u64()) catch { error => {
+        remember(mut e, error)
+        fail error
+    } }
+}
+
+priv fn next_surface(mut e: Encoder, timeout_ms: u64) -> bvideo.contract.Target needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let until = System.nanoseconds(8) + timeout_ms * 1000000
+    while take_output(mut e, 0)? {}
+    while e.held + e.sent - e.received >= e.config.surfaces {
+        let now = System.nanoseconds(8)
+        // If the renderer holds every surface, no packet can free one.
+        if now >= until || e.sent == e.received { return .Busy }
+        let _ = take_output(mut e, (until - now + 999999) / 1000000)?
+    }
+    let frame = bvideo.contract.GpuFrame { handle: new_surface(e.sources)?.raw, picture: surface_picture(e.config) }
+    e.rules.hand_out(frame)
+    e.held += 1
+    .Surface { frame }
+}
+
+/// Give back a surface that will not be encoded. This also works after an error or `finish`.
+pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) needs { Apple } fails { bvideo.contract.MediaError } {
+    e.rules.take_back(surface)?
+    e.held -= 1
+    Foundation.release(Ref { raw: surface.handle })
+}
+
+/// Encode the next picture. GPU work on a surface must be complete. Finished packets go to `out`.
+pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if frame is .Gpu { frame: g } {
+        e.rules.take_back(g)?
+        e.held -= 1
+    }
+    defer { if frame is .Gpu { frame: g } { Foundation.release(Ref { raw: g.handle }) } }
+    defer out.append_move(std.mem.take(mut e.ready))
+    check_open(e)?
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    submit(mut e, frame, pts, duration) catch { error => {
+        remember(mut e, error)
+        fail error
+    } }
+}
+
+priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let picture = match frame { .Gpu { frame: g } => g.picture, .Cpu { frame: c } => c.picture }
+    if picture.width != e.config.width || picture.height != e.config.height { fail invalid("the frame has another size than the video") }
+    if frame is .Gpu { .. } && picture.format != .Bgra8 { fail invalid("a surface is always BGRA") }
+    if picture.alpha != .Opaque { fail unsupported("H.264 has no alpha") }
+    e.rules.push(frame, pts, duration)?
+    let session = some(e.session, "encoder")?
+    while e.sent - e.received >= e.config.surfaces {
+        if !take_output(mut e, STALL_MS)? { fail failed("the encoder returned nothing for ${STALL_MS} ms") }
+    }
+    let surface = encodable_surface(mut e, frame)?
+    defer Foundation.release(surface)
+    for (key, value) in [
+        (CoreVideo.primaries_key(), CoreVideo.primaries_709()),
+        (CoreVideo.transfer_key(), CoreVideo.transfer_709()),
+        (CoreVideo.matrix_key(), CoreVideo.matrix_709()),
+        (CoreVideo.chroma_key(), CoreVideo.chroma_left()),
+    ] { CoreVideo.attach(surface, constant(key), constant(value), 1) }
+    let timescale = e.config.timescale.to_i32()
+    let time = MediaTime { value: pts, timescale, flags: 1, epoch: 0 }
+    let length = MediaTime { value: duration.to_i64(), timescale, flags: 1, epoch: 0 }
+    check("submit picture", Video.encode(session, surface, move time, move length, .None, .None, .None))?
+    e.sent += 1
+    while take_output(mut e, 0)? {}
+}
+
+/// Wait for the last packet. Fails if a picture gave none.
+pub fn Encoder.finish(mut e: Encoder, mut out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    check_open(e)?
+    e.finished = true
+    defer out.append_move(std.mem.take(mut e.ready))
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    drain(mut e) catch { error => {
+        remember(mut e, error)
+        fail error
+    } }
+}
+
+priv fn drain(mut e: Encoder) -> bvideo.contract.EncodeReport needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let session = some(e.session, "encoder")?
+    check("finish", Video.complete(session, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 }))?
+    while take_output(mut e, 0)? {}
+    e.rules.finish()?
+    let name: Option<Ref> = .None
+    check("encoder name", Video.get(session, constant(Video.encoder_id()), .None, mut name))?
+    let name = some(name, "encoder name")?
+    defer Foundation.release(name)
+    bvideo.contract.EncodeReport {
+        encoder: Foundation.utf8(name).to_str() ?? "unreadable", hardware: is_hardware(session),
+        // Nothing in this file reads a surface, so there is nothing to count.
+        frames: e.sent, packets: e.received, readback_bytes: 0,
+    }
+}
+
+/// The track for a muxer. Known once the first packet exists.
+pub fn Encoder.track(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
+    if e.sets.is_empty() { fail invalid("there is no packet yet") }
+    bvideo.contract.Track {
+        timescale: e.config.timescale,
+        format: .H264 { width: e.config.width, height: e.config.height, color: .Bt709Limited, config: decoder_config(e.sets)? },
+    }
+}
+
+/// Bytes of CPU frames copied into surfaces.
+pub fn Encoder.uploaded_bytes(e: Encoder) -> u64 { e.uploaded }
+
+/// Stop the encoder and release everything, also after an error. Surfaces still with the renderer
+/// stay valid until it releases them itself.
+pub fn Encoder.close(move e: Encoder) needs { Apple, std.Unsafe } {
+    let Encoder { owned, session, context, received, .. } = e
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    if session is .Some(v) {
+        let _ = Video.complete(v, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 })
+        Video.invalidate(v)
+        Foundation.release(v)
+    }
+    for i in received..context.read_at(CTX_COUNT) {
+        let raw = context.read_at(CTX_RECORDS + i % context.read_at(CTX_CAPACITY) * RECORD_WORDS)
+        if raw != 0 { Foundation.release(Ref { raw }) }
+    }
+    release_all(owned)
+    System.free(std.ffi.MutPtr.from_raw<u8>(context.raw()))
+}

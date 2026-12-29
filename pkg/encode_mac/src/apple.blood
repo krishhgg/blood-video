@@ -12,27 +12,31 @@ namespace bvideo.encode_mac
 /// A Core Foundation or Objective-C pointer. It is never null. Copying it does not retain it.
 @derive(Copy)
 @repr(transparent)
-priv struct Ref { priv raw: u64 }
+pub struct Ref { priv raw: u64 }
+
+/// The address, for a surface handle of the contract.
+pub fn Ref.address(r: Ref) -> u64 { r.raw }
+pub fn Ref.at(address: u64) -> Ref { Ref { raw: address } }
 
 /// `CMTime`: `value / timescale` seconds.
 @derive(Copy)
 @repr(C)
-priv struct MediaTime {
-    priv value: i64
-    priv timescale: i32
-    priv flags: u32
-    priv epoch: i64
+pub struct MediaTime {
+    pub value: i64
+    pub timescale: i32
+    pub flags: u32
+    pub epoch: i64
 }
 
 @derive(Copy)
 @repr(C)
-priv struct GpuSize {
-    priv width: u64
-    priv height: u64
-    priv depth: u64
+pub struct GpuSize {
+    pub width: u64
+    pub height: u64
+    pub depth: u64
 }
 
-priv extern service Foundation {
+pub extern service Foundation {
     fn pool_push() -> u64 = "objc_autoreleasePoolPush"
     fn pool_pop(token: u64) = "objc_autoreleasePoolPop"
     fn retain(o: Ref) -> Ref = "objc_retain"
@@ -44,7 +48,6 @@ priv extern service Foundation {
     fn number(alloc: Option<Ref>, kind: i64, @ptr value: [i32]) -> Option<Ref> = "CFNumberCreate"
     fn dictionary(alloc: Option<Ref>, capacity: i64, keys: std.ffi.Ptr<u8>, values: std.ffi.Ptr<u8>) -> Option<Ref> = "CFDictionaryCreateMutable"
     fn dictionary_set(d: Ref, key: Ref, value: Ref) = "CFDictionarySetValue"
-    fn cf_description(o: Ref) -> Option<Ref> = "CFCopyDescription"
     fn array(alloc: Option<Ref>, values: Option<std.ffi.Ptr<u8>>, count: i64, callbacks: Option<std.ffi.Ptr<u8>>) -> Option<Ref> = "CFArrayCreate"
     fn array_count(a: Ref) -> i64 = "CFArrayGetCount"
     fn array_at(a: Ref, i: i64) -> Ref = "CFArrayGetValueAtIndex"
@@ -58,9 +61,8 @@ priv extern service Foundation {
     @c_symbol("kCFBooleanFalse") fn cf_false() -> std.ffi.Ptr<Ref>
 }
 
-priv extern service System {
+pub extern service System {
     fn allocate(count: std.ffi.CSize, size: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "calloc"
-    fn copy_out(@ptr mut to: [u8], from: std.ffi.MutPtr<u8>, count: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "memcpy"
     fn copy_in(to: std.ffi.MutPtr<u8>, @ptr from: [u8], count: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "memcpy"
     fn free(p: std.ffi.MutPtr<u8>) = "free"
     fn semaphore(value: i64) -> Option<Ref> = "dispatch_semaphore_create"
@@ -71,24 +73,14 @@ priv extern service System {
     fn unlock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_unlock"
     fn nanoseconds(clock: u32) -> u64 = "clock_gettime_nsec_np"
     fn pause(microseconds: u32) -> i32 = "usleep"
-    fn process_id() -> i32 = "getpid"
-    fn process_usage(pid: i32, flavor: i32, @ptr mut out: [u64]) -> i32 = "proc_pid_rusage"
 }
 
-priv extern service Metal {
+pub extern service Metal {
     fn default_device() -> Option<Ref> = "MTLCreateSystemDefaultDevice"
     @objc("newCommandQueue") fn new_queue(device: Ref) -> Option<Ref>
     @objc("newLibraryWithSource:options:error:") fn new_library(device: Ref, source: Ref, options: Option<Ref>, mut error: Option<Ref>) -> Option<Ref>
     @objc("newFunctionWithName:") fn new_function(library: Ref, name: Ref) -> Option<Ref>
 
-    @objc_class("MTLRenderPipelineDescriptor") fn pipeline_descriptor_class() -> Ref
-    @objc("new") fn new_object(class: Ref) -> Ref
-    @objc("setVertexFunction:") fn set_vertex(d: Ref, f: Ref)
-    @objc("setFragmentFunction:") fn set_fragment(d: Ref, f: Ref)
-    @objc("colorAttachments") fn attachments(d: Ref) -> Ref
-    @objc("objectAtIndexedSubscript:") fn attachment(list: Ref, i: u64) -> Ref
-    @objc("setPixelFormat:") fn set_pixel_format(attachment: Ref, format: u64)
-    @objc("newRenderPipelineStateWithDescriptor:error:") fn new_render_pipeline(device: Ref, d: Ref, mut error: Option<Ref>) -> Option<Ref>
     @objc("newComputePipelineStateWithFunction:error:") fn new_compute_pipeline(device: Ref, f: Ref, mut error: Option<Ref>) -> Option<Ref>
 
     @objc_class("MTLTextureDescriptor") fn texture_descriptor_class() -> Ref
@@ -97,32 +89,20 @@ priv extern service Metal {
     @objc("newTextureWithDescriptor:iosurface:plane:") fn new_texture(device: Ref, d: Ref, surface: Ref, plane: u64) -> Option<Ref>
 
     @objc("commandBuffer") fn command_buffer(queue: Ref) -> Option<Ref>
-    @objc_class("MTLRenderPassDescriptor") fn render_pass_class() -> Ref
-    @objc("renderPassDescriptor") fn render_pass(class: Ref) -> Ref
-    @objc("setTexture:") fn set_target(attachment: Ref, texture: Ref)
-    @objc("setLoadAction:") fn set_load(attachment: Ref, action: u64)
-    @objc("setStoreAction:") fn set_store(attachment: Ref, action: u64)
-    @objc("renderCommandEncoderWithDescriptor:") fn render_encoder(commands: Ref, pass: Ref) -> Option<Ref>
-    @objc("setRenderPipelineState:") fn set_render_pipeline(encoder: Ref, pipeline: Ref)
-    @objc("setVertexBytes:length:atIndex:") fn set_vertex_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
-    @objc("setVertexBytes:length:atIndex:") fn set_frame_size(encoder: Ref, @ptr size: [i32], length: u64, index: u64)
-    @objc("setFragmentBytes:length:atIndex:") fn set_fragment_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
-    @objc("drawPrimitives:vertexStart:vertexCount:instanceCount:") fn draw(encoder: Ref, primitive: u64, start: u64, vertices: u64, instances: u64)
     @objc("computeCommandEncoder") fn compute_encoder(commands: Ref) -> Option<Ref>
     @objc("setComputePipelineState:") fn set_compute_pipeline(encoder: Ref, pipeline: Ref)
+    @objc("setBytes:length:atIndex:") fn set_flag(encoder: Ref, @ptr flag: [i32], length: u64, index: u64)
     @objc("setTexture:atIndex:") fn set_texture(encoder: Ref, texture: Ref, index: u64)
     @objc("dispatchThreads:threadsPerThreadgroup:") fn dispatch(encoder: Ref, move grid: GpuSize, move group: GpuSize)
     @objc("endEncoding") fn end_encoding(encoder: Ref)
     @objc("commit") fn commit(commands: Ref)
     @objc("waitUntilCompleted") fn wait(commands: Ref)
     @objc("status") fn status(commands: Ref) -> u64
-    @objc("GPUStartTime") fn gpu_start(commands: Ref) -> f64
-    @objc("GPUEndTime") fn gpu_end(commands: Ref) -> f64
 }
 
-priv extern service CoreVideo {
+pub extern service CoreVideo {
     fn new_pool(alloc: Option<Ref>, pool_attributes: Option<Ref>, buffer_attributes: Ref, mut out: Option<Ref>) -> i32 = "CVPixelBufferPoolCreate"
-    fn new_buffer(alloc: Option<Ref>, pool: Ref, limits: Ref, mut out: Option<Ref>) -> i32 = "CVPixelBufferPoolCreatePixelBufferWithAuxAttributes"
+    fn new_buffer(alloc: Option<Ref>, pool: Ref, limits: Option<Ref>, mut out: Option<Ref>) -> i32 = "CVPixelBufferPoolCreatePixelBufferWithAuxAttributes"
     fn surface(buffer: Ref) -> Option<Ref> = "CVPixelBufferGetIOSurface"
     fn lock(buffer: Ref, flags: u64) -> i32 = "CVPixelBufferLockBaseAddress"
     fn unlock(buffer: Ref, flags: u64) -> i32 = "CVPixelBufferUnlockBaseAddress"
@@ -137,7 +117,6 @@ priv extern service CoreVideo {
     @c_symbol("kCVPixelBufferHeightKey") fn height_key() -> std.ffi.Ptr<Ref>
     @c_symbol("kCVPixelBufferIOSurfacePropertiesKey") fn surface_key() -> std.ffi.Ptr<Ref>
     @c_symbol("kCVPixelBufferMetalCompatibilityKey") fn metal_key() -> std.ffi.Ptr<Ref>
-    @c_symbol("kCVPixelBufferPoolAllocationThresholdKey") fn threshold_key() -> std.ffi.Ptr<Ref>
     @c_symbol("kCVImageBufferColorPrimariesKey") fn primaries_key() -> std.ffi.Ptr<Ref>
     @c_symbol("kCVImageBufferColorPrimaries_ITU_R_709_2") fn primaries_709() -> std.ffi.Ptr<Ref>
     @c_symbol("kCVImageBufferTransferFunctionKey") fn transfer_key() -> std.ffi.Ptr<Ref>
@@ -149,7 +128,7 @@ priv extern service CoreVideo {
 }
 
 /// The callback takes a context, the frame's tag, a status, flags and the finished sample.
-priv extern service Video {
+pub extern service Video {
     fn create(
         alloc: Option<Ref>, width: i32, height: i32, codec: u32, specification: Ref, source_attributes: Ref,
         data_alloc: Option<Ref>, callback: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, i32, u32, Option<Ref>) -> ()>, context: std.ffi.MutPtr<u8>, mut out: Option<Ref>,
@@ -160,7 +139,7 @@ priv extern service Video {
     fn prepare(session: Ref) -> i32 = "VTCompressionSessionPrepareToEncodeFrames"
     fn encode(
         session: Ref, buffer: Ref, move time: MediaTime, move duration: MediaTime,
-        properties: Option<Ref>, tag: std.ffi.Ptr<u8>, flags: Option<std.ffi.Ptr<u32>>,
+        properties: Option<Ref>, tag: Option<std.ffi.Ptr<u8>>, flags: Option<std.ffi.Ptr<u32>>,
     ) -> i32 = "VTCompressionSessionEncodeFrame"
     fn complete(session: Ref, move until: MediaTime) -> i32 = "VTCompressionSessionCompleteFrames"
     fn invalidate(session: Ref) = "VTCompressionSessionInvalidate"
@@ -198,8 +177,6 @@ priv extern service Video {
     @c_symbol("kVTCompressionPropertyKey_ColorPrimaries") fn primaries() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTCompressionPropertyKey_TransferFunction") fn transfer() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTCompressionPropertyKey_YCbCrMatrix") fn matrix() -> std.ffi.Ptr<Ref>
-    @c_symbol("kVTCompressionPropertyKey_PixelBufferPoolIsShared") fn pool_shared() -> std.ffi.Ptr<Ref>
-    @c_symbol("kVTCompressionPropertyKey_VideoEncoderPixelBufferAttributes") fn encoder_attributes() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTCompressionPropertyKey_EncoderID") fn encoder_id() -> std.ffi.Ptr<Ref>
 }
 

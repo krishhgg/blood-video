@@ -3,7 +3,7 @@
 //
 //   clang -O2 -dynamiclib -framework CoreVideo -framework IOSurface -framework Metal \
 //       -framework Foundation -o count_reads.dylib count_reads.m
-//   DYLD_INSERT_LIBRARIES=./count_reads.dylib ./encode_mac encode nv12 1080 150 20 out.h264
+//   DYLD_INSERT_LIBRARIES=./count_reads.dylib ./encode_check encode gpu 1080 150 20 out.h264
 //
 // This is Objective-C because dyld reads replacements from a Mach-O __interpose section, which
 // Blood cannot emit. It sees only this process.

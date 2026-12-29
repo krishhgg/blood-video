@@ -1,6 +1,8 @@
 Package {
     name: "encode_mac"
-    entry: "bvideo.encode_mac.main"
+    deps: [
+        Dep { name: "bvideo.contract", source: .Path { path: "../contract" } }
+    ]
     ffi: Ffi {
         symbols: [
             // Apple framework functions, constants and classes.
@@ -8,22 +10,16 @@ Package {
             // The C runtime.
             "bvideo_encode_mac_output", "calloc", "clock_gettime_nsec_np",
             "dispatch_semaphore_create", "dispatch_semaphore_signal", "dispatch_semaphore_wait",
-            "dispatch_time", "free", "getpid", "memcpy", "objc_autoreleasePoolPop",
+            "dispatch_time", "free", "memcpy", "objc_autoreleasePoolPop",
             "objc_autoreleasePoolPush", "objc_release", "objc_retain", "os_unfair_lock_lock",
-            "os_unfair_lock_unlock", "proc_pid_rusage", "usleep",
+            "os_unfair_lock_unlock", "usleep",
             // Objective-C selectors.
-            "GPUEndTime", "GPUStartTime", "UTF8String", "colorAttachments", "commandBuffer",
-            "commit", "computeCommandEncoder", "dispatchThreads:threadsPerThreadgroup:",
-            "drawPrimitives:vertexStart:vertexCount:instanceCount:", "endEncoding",
-            "localizedDescription", "new", "newCommandQueue",
-            "newComputePipelineStateWithFunction:error:", "newFunctionWithName:",
-            "newLibraryWithSource:options:error:", "newRenderPipelineStateWithDescriptor:error:",
-            "newTextureWithDescriptor:iosurface:plane:", "objectAtIndexedSubscript:",
-            "renderCommandEncoderWithDescriptor:", "renderPassDescriptor",
-            "setComputePipelineState:", "setFragmentBytes:length:atIndex:", "setFragmentFunction:",
-            "setLoadAction:", "setPixelFormat:", "setRenderPipelineState:",
-            "setStoreAction:", "setTexture:", "setTexture:atIndex:", "setUsage:",
-            "setVertexBytes:length:atIndex:", "setVertexFunction:", "status",
+            "UTF8String", "commandBuffer", "commit", "computeCommandEncoder",
+            "dispatchThreads:threadsPerThreadgroup:", "endEncoding", "localizedDescription",
+            "newCommandQueue", "newComputePipelineStateWithFunction:error:", "newFunctionWithName:",
+            "newLibraryWithSource:options:error:", "newTextureWithDescriptor:iosurface:plane:",
+            "setBytes:length:atIndex:", "setComputePipelineState:", "setTexture:atIndex:",
+            "setUsage:", "status",
             "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "waitUntilCompleted",
         ]
         macos: Link { frameworks: ["CoreFoundation", "Foundation", "CoreMedia", "CoreVideo", "IOSurface", "Metal", "VideoToolbox"] }
