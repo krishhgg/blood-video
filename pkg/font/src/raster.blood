@@ -14,8 +14,10 @@ pub struct Mask {
 
 /// Most pixels in one mask: 8192 by 8192.
 priv const MAX_AREA: u64 = 67108864
-/// Most straight pieces in one outline.
-priv const MAX_PIECES: u64 = 1048576
+/// Most straight pieces in one outline, and most parts of the border that they leave. Crossing edges
+/// can leave far more parts than there are edges, for few steps each. The heaviest glyph found in 29
+/// real fonts, some with rough textures, has 11,077 pieces and 10,723 parts at 8192 px.
+priv const MAX_PIECES: u64 = 262144
 /// Most work to fill one outline: steps from pixel to pixel, and pieces looked at per band.
 priv const MAX_STEPS: u64 = 33554432
 /// Farthest point from the origin, a million pixels. Keeps curve arithmetic inside 64 bits.
@@ -265,7 +267,7 @@ priv fn outside(move lines: Vec<Edge>, mut steps: u64) -> Vec<Edge> fails { OutO
             winding += l.edge.sign
             let border = if before == 0 { 1 } else if winding == 0 { -1 } else { 0 }
             if border != l.border {
-                if l.border != 0 { out.push(part_of(l, y)) }
+                if l.border != 0 { add_part(mut out, l, y)? }
                 l.border = border
                 l.since = y
             }
@@ -278,7 +280,7 @@ priv fn outside(move lines: Vec<Edge>, mut steps: u64) -> Vec<Edge> fails { OutO
                 live.swap(kept, i)
                 kept += 1
             } else if live[i].border != 0 {
-                out.push(part_of(live[i], y))
+                add_part(mut out, live[i], y)?
             }
         }
         live.truncate(kept)
@@ -291,9 +293,10 @@ priv fn x_at(e: Edge, y: i64) -> i64 {
     e.a.x + floor_div((e.b.x - e.a.x) * (y - e.a.y), e.b.y - e.a.y)
 }
 
-/// The part of a border from where it began down to `y`.
-priv fn part_of(l: Live, y: i64) -> Edge {
-    Edge { a: Spot { x: x_at(l.edge, l.since), y: l.since }, b: Spot { x: x_at(l.edge, y), y }, sign: l.border }
+/// Adds the part of a border from where it began down to `y`.
+priv fn add_part(mut out: Vec<Edge>, l: Live, y: i64) fails { OutOfRange } {
+    if out.len() == MAX_PIECES { fail OutOfRange.Mask }
+    out.push(Edge { a: Spot { x: x_at(l.edge, l.since), y: l.since }, b: Spot { x: x_at(l.edge, y), y }, sign: l.border })
 }
 
 /// The full area of a pixel, doubled: 2 * ONE * ONE.

@@ -456,6 +456,18 @@ test "looking for starters takes the shorter way and is paid for" {
     assert few.list.is_empty() && few.heads[0] == NONE && budget <= 800
 }
 
+test "a lookup has a limit on its starters" {
+    // One range that covers all of 512 glyphs, for one subtable after the other.
+    let d = words([2, 1, 0, 1000, 0])
+    let t = Table { tag: GPOS, at: 0, len: d.len() }
+    let s = Starters { known: [i for i in 0u64..512], heads: Vec.filled(512, NONE), list: [] }
+    let work = 10_000_000u64
+    for i in 0..MAX_STARTERS / 512 { add_covered(mut s, d, t, 0, i, mut work)? }
+    assert s.list.len() == MAX_STARTERS
+    let more = try { add_covered(mut s, d, t, 0, 9999, mut work)?; "accepted" } catch { Malformed { problem, .. } => "$problem" }
+    assert more == "Problem.TooComplex" && work > 1_000_000 && s.list.len() == MAX_STARTERS
+}
+
 test "runs of one script stay apart" {
     let chars = [Char { code: c, at: 0, glyph: 9 - c.to_u64() % 3, script: script_of(c).unwrap_or(1) } for c in "ABБC".chars()]
     let (line, starters) = line_of(chars, LATN)

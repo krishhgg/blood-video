@@ -230,4 +230,6 @@ Each lookup is first asked which of the line's different glyphs can start its ru
 
 Fonts of up to 1 MB that were made to waste time took about 30 ms at most for 1,000 characters, on one core of an Arm Neoverse-V2.
 
-Drawing has limits on points, pieces, pixels and steps too.
+Lists that grow with the font have a limit on their length too, because a list can grow a lot for few steps. A lookup may have 262,144 places to start in a line. The most that 29 real fonts needed was 2,412.
+
+Drawing has limits on points, pieces, pixels and steps. An outline may have 262,144 straight pieces, and the border that is left of it may have as many parts. The heaviest glyph found in 29 real fonts has 11,077 pieces and 10,723 parts at 8192 px. A glyph over a limit is reported as `OutOfRange` with `Mask`.

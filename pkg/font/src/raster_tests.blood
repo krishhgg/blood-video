@@ -105,6 +105,21 @@ test "crossing edges are cut where they cross" {
     assert area > 17.9 && area < 18.1
 }
 
+test "even a shallow crossing cuts the border" {
+    // The second edge passes the first by 8/65536 px, exactly halfway down.
+    let first = Edge { a: Spot { x: 0, y: 0 }, b: Spot { x: 8, y: ONE }, sign: 1 }
+    let second = Edge { a: Spot { x: 8, y: 0 }, b: Spot { x: 0, y: ONE }, sign: -1 }
+    let steps = 0u64
+    let parts = outside([first, second], mut steps)?
+    assert parts.len() == 4
+    for p in parts {
+        // The shape always starts left of where it ends, and the parts meet in the middle.
+        let upper = p.a.y == 0
+        assert if upper { p.b.y == ONE / 2 && p.b.x == 4 } else { p.a.y == ONE / 2 && p.a.x == 4 && p.b.y == ONE }
+        assert if upper { p.a.x == if p.sign == 1 { 0 } else { 8 } } else { p.b.x == if p.sign == 1 { 0 } else { 8 } }
+    }
+}
+
 test "finding the border is paid for" {
     let down = Edge { a: Spot { x: 0, y: 0 }, b: Spot { x: ONE, y: ONE }, sign: 1 }
     let up = Edge { a: Spot { x: ONE, y: 0 }, b: Spot { x: 0, y: ONE }, sign: -1 }
@@ -115,6 +130,59 @@ test "finding the border is paid for" {
     let spent = MAX_STEPS
     let refused: Option<Vec<Edge>> = try outside([down, up], mut spent)
     assert refused.is_none()
+}
+
+/// The edges of `copies` lattices side by side. Each has 8 strips, 4 for each direction, that cross
+/// each other at the same heights in all copies.
+priv fn lattices(copies: i64) -> Vec<Edge> {
+    let lines: Vec<Edge> = []
+    for i in 0..copies {
+        for k in 0i64..4 {
+            for side in 0i64..2 {
+                let x = (i * 128 + k * 8 + side * 4) * 1024
+                let sign = 1 - 2 * side
+                lines.push(Edge { a: Spot { x, y: 0 }, b: Spot { x: x + 64 * 1024, y: 256 * ONE }, sign })
+                lines.push(Edge { a: Spot { x: x + 64 * 1024, y: 0 }, b: Spot { x, y: 256 * ONE }, sign })
+            }
+        }
+    }
+    lines
+}
+
+test "a small outline cannot ask for an endless border" {
+    // 16 edges leave 80 parts, for about 11 steps each.
+    let steps = 0u64
+    let one = outside(lattices(1), mut steps)?.len()
+    assert one == 80 && steps < 12 * one
+    // The most copies that fit, and one more.
+    let fit = MAX_PIECES / one
+    assert outside(lattices(fit.to_i64()), mut steps)?.len() == fit * one
+    steps = 0
+    let refused: Option<Vec<Edge>> = try outside(lattices(fit.to_i64() + 1), mut steps)
+    assert refused.is_none()
+    // It is the length that stopped it, not the work.
+    assert steps < MAX_STEPS / 4
+}
+
+/// Boxes on top of each other, with a gap in between. Each has two border parts.
+priv fn stacked(count: u64) -> Vec<Edge> {
+    let lines: Vec<Edge> = []
+    for i in 0i64..count.to_i64() {
+        lines.push(Edge { a: Spot { x: 0, y: 2 * i }, b: Spot { x: 0, y: 2 * i + 1 }, sign: 1 })
+        lines.push(Edge { a: Spot { x: ONE, y: 2 * i }, b: Spot { x: ONE, y: 2 * i + 1 }, sign: -1 })
+    }
+    lines
+}
+
+test "the longest border is allowed and one part more is not" {
+    let steps = 0u64
+    assert outside(stacked(MAX_PIECES / 2), mut steps)?.len() == MAX_PIECES
+    let lines = stacked(MAX_PIECES / 2)
+    // An edge alone is a border of one part.
+    lines.push(Edge { a: Spot { x: 0, y: 8 * ONE * ONE }, b: Spot { x: 0, y: 9 * ONE * ONE }, sign: 1 })
+    let refused: Option<Vec<Edge>> = try outside(move lines, mut steps)
+    assert refused.is_none()
+    assert steps < MAX_STEPS
 }
 
 test "bands do not change the result" {
