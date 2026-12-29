@@ -56,6 +56,7 @@ function unmount() {
   mounted.mount.render(null);
   finishReactWork();
   mounted = null;
+  scene.leaveTree();
   forget();
   leaving = true;
 }
