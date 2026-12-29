@@ -402,7 +402,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if !p.is_decoration_seen(at, has_background) { return }
     let shape = p.shape(at)
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
-        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, where a browser can end a blurred shadow with a hard edge", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
+        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: a browser can end it with a hard edge", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
     }
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
