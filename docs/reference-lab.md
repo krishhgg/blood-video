@@ -212,7 +212,7 @@ node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motio
 
 It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
 
-**The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes.
+**The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
 
 The last two boxes have the frame as their `key`, so each frame has a new box. Without the keys the capture fails on frame 30, because motion goes to a new `animate` value by real time and reads `initial` only once.
 
