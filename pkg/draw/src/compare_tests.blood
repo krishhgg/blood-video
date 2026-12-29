@@ -1,0 +1,147 @@
+namespace bvideo.draw
+
+// Helpers for tests: pictures, lists written by hand, and the comparison with Chromium.
+
+/// Colour from 0xrrggbb.
+priv fn hex(rgb: u32, alpha: f32) -> bvideo.contract.Color {
+    bvideo.contract.Color.from_srgb8((rgb >> 16).to_u8(), (rgb >> 8 & 255).to_u8(), (rgb & 255).to_u8(), alpha)
+}
+
+priv fn at(x: f32, y: f32) -> bvideo.contract.Point { bvideo.contract.Point { x, y } }
+
+priv fn box(x: f32, y: f32, width: f32, height: f32) -> bvideo.contract.Rect { bvideo.contract.Rect { x, y, width, height } }
+
+/// Four radii as CSS orders them, each the same in both directions.
+priv fn rounded(rect: bvideo.contract.Rect, a: f32, b: f32, c: f32, d: f32) -> bvideo.contract.RoundedRect {
+    bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii { top_left: at(a, a), top_right: at(b, b), bottom_right: at(c, c), bottom_left: at(d, d) })
+}
+
+priv fn fill(rect: bvideo.contract.Rect, rgb: u32) -> bvideo.contract.Command { bvideo.contract.Command.FillRect { rect, color: hex(rgb, 1.0) } }
+
+priv fn fill_rounded(shape: bvideo.contract.RoundedRect, rgb: u32) -> bvideo.contract.Command {
+    bvideo.contract.Command.FillRoundedRect { shape, color: hex(rgb, 1.0) }
+}
+
+/// A CSS transform with its origin: first move `ox`, `oy` to zero, then the matrix, then back.
+priv fn turn(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, ox: f64, oy: f64) -> bvideo.contract.Command {
+    bvideo.contract.Command.PushTransform { matrix: bvideo.contract.Transform {
+        a: a.to_f32(), b: b.to_f32(), c: c.to_f32(), d: d.to_f32()
+        e: plain(e + ox - (a * ox + c * oy)), f: plain(f + oy - (b * ox + d * oy))
+    } }
+}
+
+/// No negative zero, which the format refuses.
+priv fn plain(v: f64) -> f32 { if v == 0.0 { 0.0 } else { v.to_f32() } }
+
+priv fn rotate(degrees: f64, ox: f64, oy: f64) -> bvideo.contract.Command {
+    let (s, c) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
+    turn(c, s, -s, c, 0.0, 0.0, ox, oy)
+}
+
+priv const PAPER: u32 = 0xf6f1e7
+
+/// A page of the reference lab: 640 by 360, on the paper colour.
+priv fn page(move commands: Vec<bvideo.contract.Command>) -> bvideo.contract.DisplayList {
+    let all: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 640.0, 360.0), PAPER)]
+    all.append_move(move commands)
+    bvideo.contract.DisplayList { width: 640, height: 360, resources: [], commands: all }
+}
+
+priv fn reference(name: str) -> Vec<u8> needs { std.sys.Fs } fails { image.Error, std.sys.IoError } {
+    image.decode(std.sys.Fs.read("fixtures/layout/reference/linux-x64/$name.png")?, image.Caps.default())?.pixels
+}
+
+/// How two pictures of the same size differ.
+@derive(Copy, Show)
+priv struct Difference {
+    /// Mean SSIM of the worst channel.
+    ssim: f64
+    /// Largest difference of a channel.
+    largest: u32
+    /// Largest difference where the 5 by 5 pixels around have one colour in both pictures.
+    flat: u32
+    /// Pixels with any difference.
+    pixels: u64
+}
+
+priv fn channel_gap(a: [u8], b: [u8], i: u64) -> u32 {
+    let gap = 0u32
+    for c in 0..4u64 { gap = std.num.max(gap, if a[i + c] > b[i + c] { (a[i + c] - b[i + c]).to_u32() } else { (b[i + c] - a[i + c]).to_u32() }) }
+    gap
+}
+
+priv fn is_flat(a: [u8], i: u64, stride: u64) -> bool {
+    for dy in 0..5u64 {
+        for dx in 0..5u64 {
+            let j = i + dy * stride + dx * 4 - 2 * stride - 8
+            for c in 0..4u64 {
+                if a[j + c] != a[i + c] { return false }
+            }
+        }
+    }
+    true
+}
+
+priv fn compare(a: [u8], b: [u8], width: u64, height: u64) -> Difference {
+    assert a.len() == b.len() && a.len() == width * height * 4
+    let out = Difference { ssim: 1.0, largest: 0, flat: 0, pixels: 0 }
+    for y in 0..height {
+        for x in 0..width {
+            let i = (y * width + x) * 4
+            let gap = channel_gap(a, b, i)
+            if gap == 0 { continue }
+            out.pixels += 1
+            out.largest = std.num.max(out.largest, gap)
+            if gap <= out.flat || x < 2 || y < 2 || x + 2 >= width || y + 2 >= height { continue }
+            if is_flat(a, i, width * 4) && is_flat(b, i, width * 4) { out.flat = gap }
+        }
+    }
+    for c in 0..3u64 { out.ssim = std.f64.min(out.ssim, ssim(a, b, width, height, c)) }
+    out
+}
+
+/// SSIM of one channel, as tools/reference/lib/compare.mjs computes it: windows of 11 by 11 with a
+/// Gaussian of sigma 1.5, averaged over all that fit inside.
+priv fn ssim(a: [u8], b: [u8], width: u64, height: u64, channel: u64) -> f64 {
+    let kernel = [std.f64.exp(-(i.to_f64() - 5.0) * (i.to_f64() - 5.0) / 4.5) for i in 0..11u64]
+    let sum = 0.0f64
+    for k in kernel { sum += k }
+    for k in mut kernel { k /= sum }
+    let across = width - 10
+    // Weighted sums over 11 columns of a, b, aa, bb and ab, for each row.
+    let rows = Vec.with_capacity<[f64; 5]>(across * height)
+    for y in 0..height {
+        for x in 0..across {
+            let s: [f64; 5] = [0.0; 5]
+            for k in 0..11u64 {
+                let i = (y * width + x + k) * 4 + channel
+                let (p, q, w) = (a[i].to_f64(), b[i].to_f64(), kernel[k])
+                s = [s[0] + w * p, s[1] + w * q, s[2] + w * p * p, s[3] + w * q * q, s[4] + w * p * q]
+            }
+            rows.push(s)
+        }
+    }
+    let total = 0.0f64
+    for y in 0..height - 10 {
+        for x in 0..across {
+            let s: [f64; 5] = [0.0; 5]
+            for k in 0..11u64 {
+                let r = rows[(y + k) * across + x]
+                for n in 0..5u64 { s[n] += kernel[k] * r[n] }
+            }
+            let both = s[0] * s[1]
+            let squares = s[0] * s[0] + s[1] * s[1]
+            total += (2.0 * both + 6.5025) * (2.0 * (s[4] - both) + 58.5225) / ((squares + 6.5025) * (s[2] + s[3] - squares + 58.5225))
+        }
+    }
+    total / (across * (height - 10)).to_f64()
+}
+
+/// Draws a page and checks the pass lines against Chromium's picture.
+priv fn check_page(name: str, list: bvideo.contract.DisplayList) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, image.Error, std.sys.IoError } {
+    let frame = draw(list, [])?
+    let want = reference(name)?
+    let d = compare(frame.bytes, want, 640, 360)
+    assert d.ssim >= 0.985
+    assert d.flat <= 2
+}

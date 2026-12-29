@@ -1,0 +1,74 @@
+namespace bvideo.draw
+
+// testdata/capture_blend.mjs records blend.tsv, shapes.tsv and shapes.png.
+
+priv fn numbers(field: str) -> Vec<f64> { [std.num.parse_f64(n) ?? 1000000.0 for n in field.split(",")] }
+
+/// A CSS colour.
+priv fn css(field: str, alpha: str) -> bvideo.contract.Color {
+    let c = numbers(field)
+    bvideo.contract.Color.from_srgb8(c[0].to_u8(), c[1].to_u8(), c[2].to_u8(), numbers(alpha)[0].to_f32())
+}
+
+priv fn seen(f: bvideo.contract.CpuFrame, x: u64) -> str {
+    let p = pixel(f, x, 0)
+    std.enc.hex_str([p[0], p[1], p[2]])
+}
+
+test "stacks of translucent layers and their edges have the bytes of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (stacks, edges) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/blend.tsv")?.lines() {
+            let field = line.split("\t")
+            let (over, under) = (css(field[1], field[2]), css(field[3], "1"))
+            if field[0] == "stack" {
+                // Column n has n + 1 layers.
+                let commands: Vec<bvideo.contract.Command> = [.FillRect { rect: box(0.0, 0.0, 25.0, 1.0), color: under }]
+                for n in 0..25u64 { commands.push(.FillRect { rect: box(n.to_f32(), 0.0, 25.0, 1.0), color: over }) }
+                let f = draw(small(25, 1, commands), [])?
+                let want = field[4].split(" ")
+                for n in 0..25u64 { assert seen(f, n) == want[n] }
+                stacks += 1
+            } else {
+                let part = numbers(field[4])[0].to_f32()
+                let f = draw(small(4, 1, [.FillRect { rect: box(0.0, 0.0, 4.0, 1.0), color: under }, .FillRect { rect: box(part, 0.0, 3.0, 1.0), color: over }]), [])?
+                assert "${seen(f, 0)} ${seen(f, 1)} ${seen(f, 3)}" == field[5]
+                edges += 1
+            }
+        }
+        assert stacks == 40 && edges == 600
+    }
+}
+
+test "small shapes cover the pixels that they cover in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/shapes.png")?, image.Caps.default())?
+        let lines = std.sys.Fs.read_text("pkg/draw/testdata/shapes.tsv")?.lines()
+        assert lines.len() == 288
+        // The kinds of shapes, and the largest mean difference of an edge pixel, in 1/255. Round corners
+        // have more, because Chromium follows a curve in another way.
+        for (kind, name, limit) in [(0u64, "round", 2.8f64), (1, "turned", 2.1), (2, "turned round", 3.8), (3, "almost level", 1.9)] {
+            let (count, sum) = (0u64, 0u64)
+            for page in [kind, kind + 4] {
+                let commands: Vec<bvideo.contract.Command> = []
+                for i in 0..36u64 {
+                    let field = lines[page * 36 + i].split("\t")
+                    assert field[0] == name
+                    let size = [numbers(field[k])[0].to_f32() for k in 1..4u64]
+                    let m = floats(field[4])
+                    commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } })
+                    commands.push(fill_rounded(rounded(box(0.0, 0.0, size[0], size[1]), size[2], size[2], size[2], size[2]), WHITE))
+                    commands.push(.PopTransform)
+                }
+                let f = draw(small(240, 240, commands), [])?
+                for i in 0..57600u64 {
+                    let (a, b) = (f.bytes[i * 4], want.pixels[(page * 57600 + i) * 4])
+                    if a == b && (a == 0 || a == 255) { continue }
+                    count += 1
+                    sum += (a.to_i64() - b.to_i64()).abs().to_u64()
+                }
+            }
+            assert count > 4000 && sum.to_f64() / count.to_f64() <= limit
+        }
+    }
+}

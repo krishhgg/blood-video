@@ -1,0 +1,148 @@
+namespace bvideo.draw
+
+/// `a * b / 255` to the nearest whole number, for `a` and `b` up to 255.
+@inline
+priv fn mul255(a: u32, b: u32) -> u32 {
+    let t = a * b + 128
+    (t + (t >> 8)) >> 8
+}
+
+/// Red, green, blue and alpha as bytes, multiplied by alpha.
+@derive(Copy, Eq, Show)
+priv struct Rgba { r: u8, g: u8, b: u8, a: u8 }
+
+@inline
+priv fn to_byte(v: f64) -> u8 { std.f64.clamp(v + 0.5, 0.0, 255.0).to_u8() }
+
+/// Alpha becomes a byte first, and then the colour is multiplied by that byte, as in Chromium.
+priv fn rgba(c: bvideo.contract.Color) -> Rgba {
+    let a = to_byte(c.a.to_f64() * 255.0)
+    // Else 0 / 0 for a clear colour.
+    if a == 0 { return Rgba { r: 0, g: 0, b: 0, a } }
+    let scale = a.to_f64() / c.a.to_f64()
+    Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a }
+}
+
+priv enum Paint {
+    Solid { color: Rgba },
+    Linear { gradient: Gradient },
+}
+
+/// Colours along a line, already in surface coordinates: the offset at a point is `x * p.x + y * p.y + c`.
+priv struct Gradient { x: f64, y: f64, c: f64, parts: Vec<Part> }
+
+/// From offset `from` to the next part, the colour is `start + slope * (offset - from)`, in 1/255.
+priv struct Part { from: f64, start: [f64; 4], slope: [f64; 4] }
+
+priv fn channels(c: bvideo.contract.Color) -> [f64; 4] {
+    [c.r.to_f64() * 255.0, c.g.to_f64() * 255.0, c.b.to_f64() * 255.0, c.a.to_f64() * 255.0]
+}
+
+priv const FLAT: [f64; 4] = [0.0; 4]
+
+/// Far from the end of f64, and far above every gradient whose colours can be told apart.
+priv const STEEPEST: f64 = 1.0e200
+
+/// The paint for a gradient from `start` to `end` in the coordinates that `m` maps to the surface.
+priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, stops: Vec<bvideo.contract.Stop>, m: Matrix) -> Paint {
+    let last = stops[stops.len() - 1]
+    if start == end { return Paint.Solid { color: rgba(last.color) } }
+    let back = inverse(m)
+    let dx = end.x.to_f64() - start.x.to_f64()
+    let dy = end.y.to_f64() - start.y.to_f64()
+    let square = dx * dx + dy * dy
+    let gx = dx / square
+    let gy = dy / square
+    let x = gx * back.a + gy * back.b
+    let y = gx * back.c + gy * back.d
+    let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
+    // So steep that offsets on the surface could overflow: like no length at all.
+    if !(x.abs() <= STEEPEST && y.abs() <= STEEPEST && c.abs() <= STEEPEST) { return Paint.Solid { color: rgba(last.color) } }
+    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: channels(stops[0].color), slope: FLAT }]
+    for i in 1..stops.len() {
+        let from = stops[i - 1].offset.to_f64()
+        let length = stops[i].offset.to_f64() - from
+        // Two stops at one offset make a hard edge. No pixel falls between them, so the slope is not used.
+        let a = channels(stops[i - 1].color)
+        let b = channels(stops[i].color)
+        let slope = FLAT
+        for k in 0..4u64 { slope[k] = (b[k] - a[k]) / length }
+        parts.push(Part { from, start: a, slope })
+    }
+    parts.push(Part { from: last.offset.to_f64(), start: channels(last.color), slope: FLAT })
+    Paint.Linear { gradient: Gradient { x, y, c, parts } }
+}
+
+/// The last part that starts at or before `t`, so that at a hard edge the later colour counts. The first
+/// part also covers everything before it. The time does not grow with the stops that a row passes.
+priv fn part_at(parts: Vec<Part>, t: f64) -> u64 {
+    let (low, high) = (0u64, parts.len())
+    while high - low > 1 {
+        let middle = (low + high) / 2
+        if t >= parts[middle].from { low = middle } else { high = middle }
+    }
+    low
+}
+
+/// Writes the colours of the pixels `from..to` of row `y`.
+priv fn shade(g: Gradient, y: u64, from: u64, to: u64, mut out: Vec<u8>) {
+    let row = g.y * (y.to_f64() + 0.5) + g.c
+    let k = 0u64
+    let n = g.parts.len()
+    for x in from..to {
+        let t = g.x * (x.to_f64() + 0.5) + row
+        if (k + 1 < n && t >= g.parts[k + 1].from) || (k > 0 && t < g.parts[k].from) { k = part_at(g.parts, t) }
+        let p = g.parts[k]
+        let d = t - p.from
+        let alpha = to_byte(p.start[3] + p.slope[3] * d)
+        out[x * 4 + 3] = alpha
+        for c in 0..3u64 {
+            // f64 rounding could leave a colour one step stronger than its alpha, and blending it would overflow.
+            // No test shows it, because it needs a difference below 1e-13 right at the rounding point.
+            out[x * 4 + c] = std.num.min(to_byte(p.start[c] + p.slope[c] * d), alpha)
+        }
+    }
+}
+
+/// Draws one colour over the pixels of the row that begins at `start`, each weighted by its coverage.
+priv fn blend_solid(mut rows: [u8], start: u64, color: Rgba, coverage: Vec<u8>, span: Span) {
+    for x in span.from..span.to {
+        let at = start + x * 4
+        if color.a == 255 && x >= span.full_from && x < span.full_to {
+            rows[at] = color.r
+            rows[at + 1] = color.g
+            rows[at + 2] = color.b
+            rows[at + 3] = 255
+        } else {
+            // Chromium rounds down here, unlike for gradients. In a stack of translucent colours that adds up.
+            let part = coverage[x].to_u32() + 1
+            let left = 256 - (color.a.to_u32() * part >> 8)
+            rows[at] = ((color.r.to_u32() * part >> 8) + (rows[at].to_u32() * left >> 8)).to_u8()
+            rows[at + 1] = ((color.g.to_u32() * part >> 8) + (rows[at + 1].to_u32() * left >> 8)).to_u8()
+            rows[at + 2] = ((color.b.to_u32() * part >> 8) + (rows[at + 2].to_u32() * left >> 8)).to_u8()
+            rows[at + 3] = ((color.a.to_u32() * part >> 8) + (rows[at + 3].to_u32() * left >> 8)).to_u8()
+        }
+    }
+}
+
+/// The same with the colours in `source`, which begin with column 0.
+priv fn blend_row(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec<u8>, span: Span) {
+    for x in span.from..span.to {
+        let k = x * 4
+        if source[k + 3] == 255 && x >= span.full_from && x < span.full_to {
+            for c in 0..4u64 { rows[start + k + c] = source[k + c] }
+        } else {
+            over(mut rows, start + k, Rgba { r: source[k], g: source[k + 1], b: source[k + 2], a: source[k + 3] }, coverage[x].to_u32())
+        }
+    }
+}
+
+/// Source-over: `color * coverage + what is there * (1 - alpha * coverage)`, each to the nearest step.
+@inline
+priv fn over(mut row: [u8], at: u64, color: Rgba, coverage: u32) {
+    let left = 255 - mul255(color.a.to_u32(), coverage)
+    row[at] = (mul255(color.r.to_u32(), coverage) + mul255(row[at].to_u32(), left)).to_u8()
+    row[at + 1] = (mul255(color.g.to_u32(), coverage) + mul255(row[at + 1].to_u32(), left)).to_u8()
+    row[at + 2] = (mul255(color.b.to_u32(), coverage) + mul255(row[at + 2].to_u32(), left)).to_u8()
+    row[at + 3] = (mul255(color.a.to_u32(), coverage) + mul255(row[at + 3].to_u32(), left)).to_u8()
+}

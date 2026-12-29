@@ -1,0 +1,51 @@
+namespace bvideo.draw
+
+// testdata/capture_outlines.mjs records the boxes in outlines.tsv.
+
+priv fn floats(field: str) -> Vec<f32> { [(std.num.parse_f64(n) ?? 1000000.0).to_f32() for n in field.split(" ")] }
+
+test "boxes, corners, and turned and sheared boxes cover each row as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let cases = 0u64
+        let (sum_of_errors, sum_of_shears) = (0.0f64, 0.0f64)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/outlines.tsv")?.lines() {
+            let field = line.split("\t")
+            let (b, r, m) = (floats(field[0]), floats(field[1]), floats(field[2]))
+            let rows = floats(field[3])
+            let shape = bvideo.contract.RoundedRect.reduced(box(b[0], b[1], b[2], b[3]), bvideo.contract.Radii { top_left: at(r[0], r[4]), top_right: at(r[1], r[5]), bottom_right: at(r[2], r[6]), bottom_left: at(r[3], r[7]) })
+            let frame = draw(bvideo.contract.DisplayList { width: 256, height: 256, resources: [], commands: [
+                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                fill_rounded(shape, 0x000000),
+                .PopTransform,
+            ] }, [])?
+            let total = 0.0f64
+            let count = 0u64
+            for y in 0..256u64 {
+                let sum = 0u64
+                for x in 0..256u64 { sum += frame.bytes[(y * 256 + x) * 4 + 3].to_u64() }
+                if sum > 0 { count += 1 }
+                total += (sum.to_f64() - (if y < rows.len() { rows[y].to_f64() } else { 0.0 })).abs() / 255.0
+            }
+            let error = total / count.to_f64()
+            cases += 1
+            if cases > 48 {
+                // Shears. An edge that is almost level turns 1/100 px of height into 1/5 px of width.
+                let steep = m[0] == 1.0 && m[2] == 0.0
+                let flat = m[0] == 20.0
+                assert error <= if steep { 0.027 } else if flat { 0.46 } else { 0.078 }
+                sum_of_shears += error
+                continue
+            }
+            // Mean error of a row's covered width in px. The rules differ by more than this at the radii tested.
+            let square = r[1] == 0.0
+            let upright = m[0] * m[1] == 0.0
+            let single = r[0] == 0.0 && !square
+            let ellipse = r[1] != r[5]
+            let limit = if square && upright { 0.0 } else if square { 0.022 } else if single { 0.05 } else if ellipse { 0.27 } else { 0.106 }
+            assert error <= limit
+            sum_of_errors += error
+        }
+        assert cases == 128
+        assert sum_of_errors / 48.0 <= 0.041 && sum_of_shears / 80.0 <= 0.0435
+    }
+}

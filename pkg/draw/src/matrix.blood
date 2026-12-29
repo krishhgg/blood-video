@@ -1,0 +1,54 @@
+namespace bvideo.draw
+
+// Geometry uses only +, -, *, / and square roots of f64. IEEE 754 fixes the result of each, and Blood
+// does not fuse a multiplication with an addition, so all machines get the same numbers.
+
+@derive(Copy, Eq, Show)
+priv struct Spot { x: f64, y: f64 }
+
+/// Maps `(x, y)` to `(a*x + c*y + e, b*x + d*y + f)`.
+@derive(Copy, Eq, Show)
+priv struct Matrix { a: f64, b: f64, c: f64, d: f64, e: f64, f: f64 }
+
+priv const IDENTITY: Matrix = Matrix { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+
+/// Largest number in a matrix. With coordinates that fit an f32, no later product overflows.
+priv const MAX_MATRIX: f64 = 1000000000000.0
+
+/// `inner` first, then `m`. None if a number is too large to draw with. If both together
+/// flatten everything to a line, the result maps everything to one point: rounding would give a shape on that line an area.
+priv fn combine(m: Matrix, inner: bvideo.contract.Transform) -> Option<Matrix> {
+    let (a, b, c) = (inner.a.to_f64(), inner.b.to_f64(), inner.c.to_f64())
+    let (d, e, f) = (inner.d.to_f64(), inner.e.to_f64(), inner.f.to_f64())
+    let out = Matrix {
+        a: m.a * a + m.c * b
+        b: m.b * a + m.d * b
+        c: m.a * c + m.c * d
+        d: m.b * c + m.d * d
+        e: m.a * e + m.c * f + m.e
+        f: m.b * e + m.d * f + m.f
+    }
+    for v in [out.a, out.b, out.c, out.d, out.e, out.f] {
+        if !(v.abs() <= MAX_MATRIX) { return .None }
+    }
+    // The numbers of `inner` have 24 bits, so its products are exact. Those of `out` find transforms that
+    // flatten only together, because their numbers become too small for an f64.
+    if a * d == b * c || out.a * out.d == out.b * out.c { return .Some(Matrix { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: out.e, f: out.f }) }
+    .Some(out)
+}
+
+@inline
+priv fn place(m: Matrix, p: Spot) -> Spot { Spot { x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f } }
+
+/// The way back. The numbers are not finite if the determinant is 0.
+priv fn inverse(m: Matrix) -> Matrix {
+    let det = m.a * m.d - m.b * m.c
+    Matrix {
+        a: m.d / det
+        b: -m.b / det
+        c: -m.c / det
+        d: m.a / det
+        e: (m.c * m.f - m.d * m.e) / det
+        f: (m.b * m.e - m.a * m.f) / det
+    }
+}
