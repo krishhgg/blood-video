@@ -1,0 +1,335 @@
+namespace bvideo.draw
+
+// Coverage is the exact area of a polygon inside each pixel. Chromium does the same, but its polygon
+// is not quite the shape: corners become a few straight pieces, and heights are rounded to 1/4 px.
+// docs/drawing.md has the measurements that these rules come from.
+
+/// Edge positions are whole numbers of 1/65536 px.
+priv const ONE: i64 = 65536
+/// The area of a pixel, doubled.
+priv const FULL: i64 = 8589934592
+/// A curve that bends less than this many pixels becomes two pieces. Four times the bend, twice the pieces.
+priv const BEND: f64 = 3.75
+/// Curves for a quarter of an ellipse: one if `P0 - 2 P1 + P2` is at most this long, where P1 is the
+/// corner of the box around it. Four times the length, twice the curves. A circle reaches it at a
+/// radius of 4.12 px.
+priv const ONE_CURVE: f64 = 5.82842712474619
+
+/// A sloped or upright line on the surface. `ay` is above `by`, and `sign` tells which way the
+/// outline ran.
+@derive(Copy)
+priv struct Edge { ax: i64, ay: i64, bx: i64, by: i64, sign: i64 }
+
+/// A convex outline, cut off at the borders of the surface.
+priv struct Shape {
+    /// From top to bottom, by upper end.
+    edges: Vec<Edge>
+    /// The rows it touches.
+    top: u64
+    bottom: u64
+}
+
+/// Which pixels of one row are covered. All in `full_from..full_to` are covered completely, and
+/// outside `from..to` none is.
+@derive(Copy, Eq, Show)
+priv struct Span { from: u64, to: u64, full_from: u64, full_to: u64 }
+
+priv const NOTHING: Span = Span { from: 0, to: 0, full_from: 0, full_to: 0 }
+
+/// The outline of `r` on a surface of `width` by `height` pixels.
+priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape {
+    let x0 = r.rect.x.to_f64()
+    let y0 = r.rect.y.to_f64()
+    let x1 = x0 + r.rect.width.to_f64()
+    let y1 = y0 + r.rect.height.to_f64()
+    let c = r.radii
+    // A box with upright sides keeps its exact place.
+    let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
+    let exact = !square.contains(false) && ((m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 && m.d == 0.0))
+    let spots: Vec<Spot> = []
+    // Clockwise from the left end of the top left corner. A corner goes from one side to the next.
+    add_corner(mut spots, m, Spot { x: x0, y: y0 }, c.top_left, 1.0, 1.0, false, exact)
+    add_corner(mut spots, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact)
+    add_corner(mut spots, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact)
+    add_corner(mut spots, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact)
+    let inside = cut(move spots, width.to_f64(), height.to_f64())
+    let edges: Vec<Edge> = []
+    let n = inside.len()
+    for i in 0..n {
+        let p = inside[i]
+        let q = inside[if i + 1 == n { 0 } else { i + 1 }]
+        let (px, py, qx, qy) = (to_fixed(p.x), to_fixed(p.y), to_fixed(q.x), to_fixed(q.y))
+        if py < qy { edges.push(Edge { ax: px, ay: py, bx: qx, by: qy, sign: 1 }) }
+        if py > qy { edges.push(Edge { ax: qx, ay: qy, bx: px, by: py, sign: -1 }) }
+    }
+    if edges.is_empty() { return Shape { edges, top: 0, bottom: 0 } }
+    edges.sort_by { a, b => a.ay.cmp(b.ay) }
+    let bottom = 0i64
+    for e in edges { bottom = std.num.max(bottom, e.by) }
+    let top = edges[0].ay / ONE
+    Shape { edges, top: top.to_u64(), bottom: ((bottom + ONE - 1) / ONE).to_u64() }
+}
+
+@inline
+priv fn to_fixed(v: f64) -> i64 { (v * 65536.0 + 0.5).floor().to_i64() }
+
+priv fn is_square(radius: bvideo.contract.Point) -> bool { radius.x == 0.0 || radius.y == 0.0 }
+
+/// To a multiple of 1/`steps`, halves up.
+@inline
+priv fn to_step(v: f64, steps: f64) -> f64 { (v * steps + 0.5).floor() / steps }
+
+@inline
+priv fn to_64th(p: Spot) -> Spot { Spot { x: to_step(p.x, 64.0), y: to_step(p.y, 64.0) } }
+
+@inline
+priv fn to_quarter(p: Spot) -> Spot { Spot { x: p.x, y: to_step(p.y, 4.0) } }
+
+/// Adds the corner at `at`. `inward_x` and `inward_y` point from it into the rectangle. `flip` starts
+/// at the horizontal side instead of the vertical one.
+priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool) {
+    if is_square(radius) {
+        let p = place(m, at)
+        out.push(if exact { p } else { to_quarter(to_64th(p)) })
+        return
+    }
+    let ex = inward_x * radius.x.to_f64()
+    let ey = inward_y * radius.y.to_f64()
+    // For a quarter ellipse, P0 - 2 P1 + P2 is the sum of its two half axes.
+    let lx = m.a * ex + m.c * ey
+    let ly = m.b * ex + m.d * ey
+    let length = std.f64.sqrt(lx * lx + ly * ly)
+    let curves = 1u64
+    let limit = ONE_CURVE
+    while curves < 1024 && length > limit {
+        curves *= 2
+        limit *= 4.0
+    }
+    // Maps the unit square to the corner, seen from `at`.
+    let start = place(m, at)
+    let corner = Matrix { a: m.a * ex, b: m.b * ex, c: m.c * ey, d: m.d * ey, e: start.x, f: start.y }
+    for i in 0..curves {
+        let u = quarter(if flip { curves - i } else { i }, curves)
+        let v = quarter(if flip { curves - i - 1 } else { i + 1 }, curves)
+        // The tangents at both ends of the arc meet here.
+        let k = 1.0 + u.x * v.x + u.y * v.y
+        add_curve(mut out, arc_spot(corner, u), arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k }), arc_spot(corner, v))
+    }
+}
+
+@inline
+priv fn arc_spot(corner: Matrix, u: Spot) -> Spot { to_64th(place(corner, Spot { x: 1.0 - u.x, y: 1.0 - u.y })) }
+
+/// Adds a quadratic curve. One that turns up or down is first cut where it turns.
+priv fn add_curve(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
+    let first = c.y - a.y
+    let second = b.y - c.y
+    if (first < 0.0 && second > 0.0) || (first > 0.0 && second < 0.0) {
+        let t = first / (first - second)
+        let near = between(a, c, t)
+        let far = between(c, b, t)
+        let turn = between(near, far, t)
+        add_pieces(mut out, a, Spot { x: near.x, y: turn.y }, turn)
+        add_pieces(mut out, turn, Spot { x: far.x, y: turn.y }, b)
+    } else {
+        add_pieces(mut out, a, c, b)
+    }
+}
+
+@inline
+priv fn between(a: Spot, b: Spot, t: f64) -> Spot { Spot { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t } }
+
+priv fn add_pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
+    let x = (a.x - 2.0 * c.x + b.x).abs()
+    let y = (a.y - 2.0 * c.y + b.y).abs()
+    let bend = std.f64.max(x, y) + std.f64.min(x, y) / 2.0
+    let n = 2u64
+    let limit = BEND
+    while n < 1024 && bend >= limit {
+        n *= 2
+        limit *= 4.0
+    }
+    let last = to_quarter(a)
+    out.push(last)
+    for i in 1..n {
+        let t = i.to_f64() / n.to_f64()
+        let p = to_quarter(between(between(a, c, t), between(c, b, t), t))
+        // A point that stays on the same height is left out.
+        if p.y != last.y {
+            out.push(p)
+            last = p
+        }
+    }
+    out.push(to_quarter(b))
+}
+
+/// The point after `i` of `n` equal steps around a quarter of the unit circle, from (1, 0) to (0, 1).
+/// `n` is a power of two. It halves the angle again and again, which needs square roots only.
+priv fn quarter(i: u64, n: u64) -> Spot {
+    if i == 0 { return Spot { x: 1.0, y: 0.0 } }
+    if i == n { return Spot { x: 0.0, y: 1.0 } }
+    let low = Spot { x: 1.0, y: 0.0 }
+    let high = Spot { x: 0.0, y: 1.0 }
+    let (from, step) = (0u64, n)
+    while true {
+        let x = low.x + high.x
+        let y = low.y + high.y
+        let length = std.f64.sqrt(x * x + y * y)
+        let half = Spot { x: x / length, y: y / length }
+        step /= 2
+        if i == from + step { return half }
+        if i > from + step {
+            low = half
+            from += step
+        } else {
+            high = half
+        }
+    }
+    low
+}
+
+/// The part of a convex polygon inside 0 to `width` and 0 to `height`.
+priv fn cut(move spots: Vec<Spot>, width: f64, height: f64) -> Vec<Spot> {
+    let out = move spots
+    for side in 0..4u64 {
+        let outside = 0u64
+        for p in out {
+            if depth(p, side, width, height) < 0.0 { outside += 1 }
+        }
+        if outside == 0 { continue }
+        let kept: Vec<Spot> = []
+        let n = out.len()
+        for i in 0..n {
+            let p = out[i]
+            let q = out[if i + 1 == n { 0 } else { i + 1 }]
+            let dp = depth(p, side, width, height)
+            let dq = depth(q, side, width, height)
+            if dp >= 0.0 { kept.push(p) }
+            if (dp >= 0.0) != (dq >= 0.0) {
+                let t = dp / (dp - dq)
+                let x = p.x + (q.x - p.x) * t
+                let y = p.y + (q.y - p.y) * t
+                // Exactly on the border: for a huge shape, x or y is off by many pixels.
+                kept.push(match side {
+                    0 => Spot { x: 0.0, y },
+                    1 => Spot { x: width, y },
+                    2 => Spot { x, y: 0.0 },
+                    _ => Spot { x, y: height },
+                })
+            }
+        }
+        out = move kept
+    }
+    out
+}
+
+/// How far `p` is inside one border. Negative outside.
+@inline
+priv fn depth(p: Spot, side: u64, width: f64, height: f64) -> f64 {
+    match side {
+        0 => p.x,
+        1 => width - p.x,
+        2 => p.y,
+        _ => height - p.y,
+    }
+}
+
+/// Writes the coverage of row `y`, 0 to 255, into `out` at the columns of the returned span. `cells`
+/// has two entries more than the surface has columns. They are 0 before and after.
+///
+/// Each cell holds a difference: the sum from the left gives twice the area covered in each pixel.
+/// The row depends on nothing but `y`, so rows can be drawn in any order and on any thread.
+priv fn cover(s: Shape, y: u64, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
+    if y < s.top || y >= s.bottom { return NOTHING }
+    let row_top = y.to_i64() * ONE
+    let row_end = row_top + ONE
+    // The cells that edges going down and edges going up have changed.
+    let down = Touched { from: out.len() + 2, to: 0 }
+    let up = Touched { from: out.len() + 2, to: 0 }
+    for e in s.edges {
+        if e.ay >= row_end { break }
+        if e.by <= row_top { continue }
+        let y0 = std.num.max(e.ay, row_top)
+        let y1 = std.num.min(e.by, row_end)
+        let x0 = e.at(y0)
+        let x1 = e.at(y1)
+        let touched = add_edge(mut cells, x0, x1, (y1 - y0) * e.sign)
+        if e.sign > 0 { down.include(touched) } else { up.include(touched) }
+    }
+    // Between the left and the right edges of a convex shape the coverage does not change.
+    let left = if down.from <= up.from { down } else { up }
+    let right = if down.from <= up.from { up } else { down }
+    if left.to >= right.from {
+        left.to = std.num.max(left.to, right.to)
+        right = Touched { from: left.to, to: left.to }
+    }
+    let width = out.len()
+    let sum = 0i64
+    for x in left.from..std.num.min(left.to, width) {
+        sum += cells[x]
+        out[x] = to_coverage(sum)
+    }
+    let middle = to_coverage(sum)
+    let (middle_from, middle_to) = (std.num.min(left.to, width), std.num.min(right.from, width))
+    for x in middle_from..middle_to { out[x] = middle }
+    for x in middle_to..std.num.min(right.to, width) {
+        sum += cells[x]
+        out[x] = to_coverage(sum)
+    }
+    for x in left.from..left.to { cells[x] = 0 }
+    for x in right.from..right.to { cells[x] = 0 }
+    let to = std.num.min(std.num.max(left.to, right.to), width)
+    if middle == 255 { Span { from: left.from, to, full_from: middle_from, full_to: middle_to } } else { Span { from: left.from, to, full_from: to, full_to: to } }
+}
+
+@derive(Copy)
+priv struct Touched { from: u64, to: u64 }
+
+@inline
+priv fn Touched.include(mut t: Touched, more: Touched) {
+    t.from = std.num.min(t.from, more.from)
+    t.to = std.num.max(t.to, more.to)
+}
+
+/// Where the edge crosses height `y`.
+@inline
+priv fn Edge.at(e: Edge, y: i64) -> i64 {
+    if y == e.ay || e.ax == e.bx { return e.ax }
+    if y == e.by { return e.bx }
+    e.ax + floor_div((e.bx - e.ax) * (y - e.ay), e.by - e.ay)
+}
+
+@inline
+priv fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a / b
+    if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
+}
+
+@inline
+priv fn to_coverage(doubled: i64) -> u8 {
+    let area = if doubled < 0 { -doubled } else { doubled }
+    ((std.num.min(area, FULL) * 255 + FULL / 2) / FULL).to_u8()
+}
+
+/// Adds a piece inside one row that goes from `x0` to `x1`. `height` is negative for an edge going up.
+priv fn add_edge(mut cells: Vec<i64>, x0: i64, x1: i64, height: i64) -> Touched {
+    let low = std.num.min(x0, x1)
+    let high = std.num.max(x0, x1)
+    let first = low / ONE
+    // A piece that ends exactly between two pixels belongs to the one on its left.
+    let last = if high > low { (high - 1) / ONE } else { first }
+    let x = low
+    let done = 0i64
+    for cell in first..last + 1 {
+        let x_end = std.num.min(high, (cell + 1) * ONE)
+        let reached = if cell == last { height } else { height * (x_end - low) / (high - low) }
+        let part = reached - done
+        // Twice the mean distance from the pixel's left border.
+        let inset = x + x_end - 2 * cell * ONE
+        cells[cell.to_u64()] += part * (2 * ONE - inset)
+        cells[cell.to_u64() + 1] += part * inset
+        x = x_end
+        done = reached
+    }
+    Touched { from: first.to_u64(), to: last.to_u64() + 2 }
+}

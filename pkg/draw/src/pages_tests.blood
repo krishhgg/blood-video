@@ -1,0 +1,102 @@
+namespace bvideo.draw
+
+// Pages of fixtures/layout, written as display lists by hand, against Chromium's pictures of them.
+
+test "rounded-corners" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let oval = bvideo.contract.RoundedRect.reduced(box(210.0, 20.0, 160.0, 120.0), bvideo.contract.Radii { top_left: at(80.0, 30.0), top_right: at(80.0, 30.0), bottom_right: at(80.0, 30.0), bottom_left: at(80.0, 30.0) })
+        check_page("rounded-corners", page([
+            fill_rounded(rounded(box(20.0, 20.0, 160.0, 120.0), 10.0, 30.0, 50.0, 0.0), 0x2f6f7a),
+            fill_rounded(oval, 0xe8a35c),
+            fill_rounded(rounded(box(400.0, 20.0, 200.0, 60.0), 999.0, 999.0, 999.0, 999.0), 0xc0566a),
+            fill_rounded(rounded(box(20.0, 180.0, 120.0, 120.0), 100.0, 60.0, 20.0, 90.0), 0x7c9a5e),
+            // A border, then the background inside it. Chromium leaves the background out under an opaque border.
+            fill_rounded(rounded(box(180.0, 180.0, 196.0, 136.0), 24.0, 24.0, 24.0, 24.0), 0x12282e),
+            fill_rounded(rounded(box(188.0, 188.0, 180.0, 120.0), 16.0, 16.0, 16.0, 16.0), 0xe8a35c),
+            // Layout moves boxes to whole pixels: 420.5 to 421, 180.25 to 180.
+            fill_rounded(rounded(box(421.0, 180.0, 120.0, 100.0), 12.5, 12.5, 12.5, 12.5), 0x2f6f7a),
+        ]))?
+    }
+}
+
+priv fn stop(offset: f32, rgb: u32, alpha: f32) -> bvideo.contract.Stop { bvideo.contract.Stop { offset, color: hex(rgb, alpha) } }
+
+/// A CSS gradient at `degrees` over a whole box: the line goes through the centre, and the corners
+/// farthest along it get the colours at 0 and 1.
+priv fn gradient(rect: bvideo.contract.Rect, degrees: f64, move stops: Vec<bvideo.contract.Stop>) -> bvideo.contract.Command {
+    let (s, c) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
+    let (w, h) = (rect.width.to_f64(), rect.height.to_f64())
+    let half = (w * s.abs() + h * c.abs()) / 2.0
+    let (x, y) = (rect.x.to_f64() + w / 2.0, rect.y.to_f64() + h / 2.0)
+    bvideo.contract.Command.FillLinearGradient {
+        shape: rounded(rect, 0.0, 0.0, 0.0, 0.0)
+        start: at(plain(x - s * half), plain(y + c * half))
+        end: at(plain(x + s * half), plain(y - c * half))
+        stops
+    }
+}
+
+test "gradients" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // "to bottom right" points across the diagonal between the other two corners.
+        let corner = 90.0 + std.f64.atan2(190.0, 150.0) * 180.0 / 3.141592653589793
+        check_page("gradients", page([
+            gradient(box(20.0, 20.0, 190.0, 150.0), 180.0, [stop(0.0, 0x2f6f7a, 1.0), stop(1.0, 0xe8a35c, 1.0)]),
+            gradient(box(225.0, 20.0, 190.0, 150.0), 90.0, [stop(0.0, 0x2f6f7a, 1.0), stop(1.0, 0xe8a35c, 1.0)]),
+            gradient(box(430.0, 20.0, 190.0, 150.0), 45.0, [stop(0.0, 0x12282e, 1.0), stop(0.4, 0xc0566a, 1.0), stop(1.0, 0xf6f1e7, 1.0)]),
+            gradient(box(20.0, 190.0, 190.0, 150.0), corner, [stop(0.0, 0x7c9a5e, 1.0), stop(1.0, 0x12282e, 1.0)]),
+            gradient(box(225.0, 190.0, 190.0, 150.0), 200.0, [
+                stop(0.25, 0xe8a35c, 1.0), stop(0.25, 0x2f6f7a, 1.0), stop(0.75, 0x2f6f7a, 1.0), stop(0.75, 0xc0566a, 1.0),
+            ]),
+            gradient(box(430.0, 190.0, 190.0, 150.0), 90.0, [stop(0.0, 0xc0566a, 0.0), stop(1.0, 0xc0566a, 1.0)]),
+        ]))?
+    }
+}
+
+test "transforms" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let commands: Vec<bvideo.contract.Command> = []
+        let add = 0u64
+        let shear = std.f64.tan(20.0 * 3.141592653589793 / 180.0)
+        let (s, c) = std.f64.sin_cos(15.0 * 3.141592653589793 / 180.0)
+        for (rect, rgb, push) in [
+            (box(40.0, 60.0, 90.0, 70.0), 0x2f6f7au32, turn(1.0, 0.0, 0.0, 1.0, 20.0, 10.0, 0.0, 0.0)),
+            (box(190.0, 60.0, 90.0, 70.0), 0xe8a35c, turn(1.0, 0.0, 0.0, 1.0, 45.0, -17.5, 0.0, 0.0)),
+            (box(340.0, 60.0, 90.0, 70.0), 0xc0566a, turn(1.3, 0.0, 0.0, 0.7, 0.0, 0.0, 385.0, 95.0)),
+            (box(490.0, 60.0, 90.0, 70.0), 0x7c9a5e, rotate(30.0, 535.0, 95.0)),
+            (box(40.0, 210.0, 90.0, 70.0), 0x2f6f7a, turn(0.8 * c, 0.8 * s, -0.8 * s, 0.8 * c, 30.0 * c, 30.0 * s, 85.0, 245.0)),
+            (box(190.0, 210.0, 90.0, 70.0), 0xe8a35c, turn(1.0, 0.0, shear, 1.0, 0.0, 0.0, 235.0, 245.0)),
+            (box(340.0, 210.0, 90.0, 70.0), 0xc0566a, turn(1.0, 0.0, 0.0, 1.0, 10.5, 3.25, 0.0, 0.0)),
+            (box(490.0, 210.0, 90.0, 70.0), 0x7c9a5e, rotate(45.0, 490.0, 210.0)),
+        ] {
+            commands.push(push.clone())
+            commands.push(fill(rect, rgb))
+            commands.push(.PopTransform)
+            add += 1
+        }
+        assert add == 8
+        check_page("transforms", page(move commands))?
+    }
+}
+
+test "transform-nested" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (s, c) = std.f64.sin_cos(20.0 * 3.141592653589793 / 180.0)
+        check_page("transform-nested", page([
+            rotate(-12.0, 190.0, 140.0),
+            fill(box(80.0, 60.0, 220.0, 160.0), 0x2f6f7a),
+            turn(1.2 * c, 1.2 * s, -1.2 * s, 1.2 * c, 0.0, 0.0, 220.0, 160.0),
+            fill(box(100.0, 80.0, 120.0, 80.0), 0xe8a35c),
+            .PopTransform,
+            .PopTransform,
+            rotate(8.0, 470.0, 150.0),
+            fill_rounded(rounded(box(380.0, 80.0, 180.0, 140.0), 30.0, 30.0, 30.0, 30.0), 0x12282e),
+            .PushClip { shape: rounded(box(380.0, 80.0, 180.0, 140.0), 30.0, 30.0, 30.0, 30.0) },
+            rotate(-20.0, 470.0, 160.0),
+            fill(box(360.0, 130.0, 220.0, 60.0), 0xc0566a),
+            .PopTransform,
+            .PopClip,
+            .PopTransform,
+        ]))?
+    }
+}
