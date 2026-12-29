@@ -1,0 +1,80 @@
+/// BT.709 in video range: 8-bit luma 16 to 235, chroma 16 to 240 around 128.
+namespace bvideo.encode_mac.color
+
+/// Where a chroma sample sits between the two luma columns it covers.
+@derive(Copy, Eq)
+pub enum Siting { Left, Center }
+
+priv const KR: f64 = 0.2126
+priv const KG: f64 = 0.7152
+priv const KB: f64 = 0.0722
+
+priv fn luma(r: f64, g: f64, b: f64) -> f64 { KR * r + KG * g + KB * b }
+
+priv fn code(x: f64) -> u8 { std.f64.floor(x + 0.5).to_u8() }
+
+/// The Y, Cb and Cr codes of one colour with channels from 0 to 255.
+pub fn from_rgb(r: f64, g: f64, b: f64) -> (u8, u8, u8) {
+    let y = luma(r, g, b)
+    (
+        code(16.0 + 219.0 * y / 255.0),
+        code(128.0 + 224.0 * (b - y) / (2.0 * (1.0 - KB)) / 255.0),
+        code(128.0 + 224.0 * (r - y) / (2.0 * (1.0 - KR)) / 255.0),
+    )
+}
+
+/// Convert tightly packed BGRA to tightly packed NV12. Both sizes must be even.
+/// Chroma is filtered before the matrix: for `Left`, one-two-one across and an average down.
+pub fn to_nv12(bgra: [u8], width: u64, height: u64, siting: Siting) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(width * height * 3 / 2)
+    for i in 0..width * height {
+        let (y, _, _) = from_rgb(bgra[i * 4 + 2].to_f64(), bgra[i * 4 + 1].to_f64(), bgra[i * 4].to_f64())
+        out.push(y)
+    }
+    for cy in 0..height / 2 {
+        for cx in 0..width / 2 {
+            let mid = cx * 2
+            // Columns and weights out of four.
+            let (left, left_weight) = if siting is .Left { (if mid == 0 { 0u64 } else { mid - 1 }, 1u64) } else { (mid, 0u64) }
+            let right = mid + 1
+            let right_weight: u64 = if siting is .Left { 1 } else { 2 }
+            let sums: [u64; 3] = [0, 0, 0]
+            for row in cy * 2..cy * 2 + 2 {
+                for c in 0u64..3u64 {
+                    sums[c] += bgra[(row * width + left) * 4 + c].to_u64() * left_weight
+                        + bgra[(row * width + mid) * 4 + c].to_u64() * 2
+                        + bgra[(row * width + right) * 4 + c].to_u64() * right_weight
+                }
+            }
+            let (_, cb, cr) = from_rgb(sums[2].to_f64() / 8.0, sums[1].to_f64() / 8.0, sums[0].to_f64() / 8.0)
+            out.push(cb)
+            out.push(cr)
+        }
+    }
+    out
+}
+
+test "known BT.709 video range codes" {
+    // Worked by hand from ITU-R BT.709: 16 + 219 Y', 128 + 224 Pb, 128 + 224 Pr.
+    assert from_rgb(0.0, 0.0, 0.0) == (16, 128, 128)
+    assert from_rgb(255.0, 255.0, 255.0) == (235, 128, 128)
+    assert from_rgb(255.0, 0.0, 0.0) == (63, 102, 240)
+    assert from_rgb(0.0, 255.0, 0.0) == (173, 42, 26)
+    assert from_rgb(0.0, 0.0, 255.0) == (32, 240, 118)
+    assert from_rgb(128.0, 128.0, 128.0) == (126, 128, 128)
+}
+
+test "siting changes a colour edge and nothing else" {
+    // Two rows of black, black, red, red.
+    let row: Vec<u8> = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255]
+    let image: Vec<u8> = []
+    image.append_copy(row)
+    image.append_copy(row)
+    let left = to_nv12(image, 4, 2, .Left)
+    let center = to_nv12(image, 4, 2, .Center)
+    assert left.view_of()[0..8].eq(center.view_of()[0..8])
+    // Cr: the second sample sits on a red column, with a quarter from its black neighbour.
+    assert left[11] == 212
+    assert center[11] == 240
+    assert left[9] == 128 && center[9] == 128
+}

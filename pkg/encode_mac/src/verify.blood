@@ -1,0 +1,243 @@
+namespace bvideo.encode_mac
+
+/// The lowest mean SSIM a decoded frame may have in any plane. This is the project's pass line.
+pub const MIN_SSIM: f64 = 0.99
+/// The largest error a pixel inside a flat patch may have, in 8-bit codes.
+pub const MAX_PATCH_ERROR: i64 = 2
+/// The lowest SSIM of any 8 by 8 window. Not part of the pass line: it finds damage too small for
+/// the mean. Our NV12 encodes reach 0.755 at 1080p with 20 Mbit/s and 0.684 at 2160p with 60.
+pub const MIN_WINDOW_SSIM: f64 = 0.5
+/// The largest change of brightness or colour of any 64 by 64 tile, in 8-bit codes. SSIM hardly
+/// sees such a change. Our NV12 encodes stay at 0.5 or below.
+pub const MAX_SHIFT: f64 = 2.0
+
+/// What one video measured, against the CPU reference.
+priv struct Measured {
+    priv expected: u64
+    priv seen: u64
+    /// Bytes after the last whole frame.
+    priv left_over: u64
+    /// Y, Cb and Cr: the lowest mean of any frame, the lowest window, and the largest tile shift.
+    priv mean: [f64; 3]
+    priv window: [f64; 3]
+    priv shift: [f64; 3]
+    priv patch_error: i64
+    /// The best mean each wrong picture reached.
+    priv blank: f64
+    priv next: f64
+    priv moved: f64
+}
+
+pub struct VideoReport { pub lines: Vec<str>, pub passed: bool, priv measured: Measured }
+
+/// Every reason to refuse the video. It passes only when there is none.
+priv fn problems(m: Measured) -> Vec<str> {
+    let out: Vec<str> = []
+    if m.seen == 0 || m.seen != m.expected { out.push("wrong frame count: ${m.seen}, expected ${m.expected}") }
+    if m.left_over != 0 { out.push("${m.left_over} bytes after the last whole frame") }
+    if lowest(m.mean) < MIN_SSIM { out.push("a frame is below SSIM $MIN_SSIM") }
+    if lowest(m.window) < MIN_WINDOW_SSIM { out.push("a window is below SSIM $MIN_WINDOW_SSIM") }
+    if std.f64.max(m.shift[0], std.f64.max(m.shift[1], m.shift[2])) > MAX_SHIFT { out.push("a tile is brighter or darker by more than $MAX_SHIFT codes") }
+    if m.patch_error > MAX_PATCH_ERROR { out.push("a flat patch is off by more than $MAX_PATCH_ERROR codes") }
+    if m.blank >= MIN_SSIM { out.push("a black frame would pass") }
+    if m.next >= MIN_SSIM { out.push("the next frame would pass") }
+    if m.moved >= MIN_SSIM { out.push("a frame moved by 2 pixels would pass") }
+    out
+}
+
+/// Y, Cb and Cr of two tightly packed NV12 frames.
+priv fn planes(a: [u8], b: [u8], width: u64, height: u64) -> [ssim.Score; 3] {
+    let size = width * height
+    [
+        ssim.plane(a, b, 0, width, 1, width, height),
+        ssim.plane(a, b, size, width, 2, width / 2, height / 2),
+        ssim.plane(a, b, size + 1, width, 2, width / 2, height / 2),
+    ]
+}
+
+priv fn lowest(p: [f64; 3]) -> f64 { std.f64.min(p[0], std.f64.min(p[1], p[2])) }
+
+priv fn lowest_mean(p: [ssim.Score; 3]) -> f64 { lowest([p[0].mean, p[1].mean, p[2].mean]) }
+
+/// `image` moved `by` pixels to the right. `by` must be even, for the chroma samples.
+priv fn moved(image: [u8], width: u64, height: u64, by: u64) -> Vec<u8> {
+    let out = Vec.new<u8>()
+    out.reserve(image.len())
+    for row in 0..height * 3 / 2 {
+        for x in 0..width { out.push(image[row * width + (if x < by { x % 2 } else { x - by })]) }
+    }
+    out
+}
+
+/// A black frame in video range.
+priv fn blank(width: u64, height: u64) -> Vec<u8> {
+    let out = Vec.filled<u8>(width * height, 16)
+    for _ in 0..width * height / 2 { out.push(128) }
+    out
+}
+
+priv fn code_error(got: u8, want: u8) -> i64 { std.i64.abs(got.to_i64() - want.to_i64()) }
+
+/// The largest error inside each flat patch, for Y, Cb and Cr. A 16-pixel border is left out,
+/// because the encoder may blur an edge into it.
+priv fn patch_errors(frame: [u8], size: scene.Size, mut worst: Vec<i64>) {
+    let width = size.width()
+    let border = 16 * size.scale()
+    for i in 0..scene.PATCHES.len() {
+        let c = scene.PATCHES[i]
+        let (y, cb, cr) = color.from_rgb(((c >> 16) & 255).to_f64(), ((c >> 8) & 255).to_f64(), (c & 255).to_f64())
+        let (left, top, side) = scene.patch_rect(i, size)
+        for row in top + border..top + side - border {
+            for x in left + border..left + side - border {
+                let chroma = width * size.height() + row / 2 * width + x / 2 * 2
+                worst[i * 3] = std.num.max(worst[i * 3], code_error(frame[row * width + x], y))
+                worst[i * 3 + 1] = std.num.max(worst[i * 3 + 1], code_error(frame[chroma], cb))
+                worst[i * 3 + 2] = std.num.max(worst[i * 3 + 2], code_error(frame[chroma + 1], cr))
+            }
+        }
+    }
+}
+
+/// Compare decoded NV12 frames with the CPU reference. `more` fills the buffer to the size it is
+/// given. At the end of the video it returns false and leaves what it could read in the buffer.
+///
+/// The same check also runs against a black frame, the next frame of the scene, and the right
+/// frame moved by two pixels. It passes only if all three fail it.
+pub fn check_video(size: scene.Size, frames: u64, siting: color.Siting, more: (mut std.bytes.Bytes, u64) -> bool fails E) -> VideoReport fails E {
+    let (width, height) = (size.width(), size.height())
+    let bytes = width * height * 3 / 2
+    let m = Measured {
+        expected: frames, seen: 0, left_over: 0, mean: [1.0, 1.0, 1.0], window: [1.0, 1.0, 1.0], shift: [0.0, 0.0, 0.0],
+        patch_error: 0, blank: -1.0, next: -1.0, moved: -1.0,
+    }
+    let sums: [f64; 3] = [0.0, 0.0, 0.0]
+    let worst = Vec.filled<i64>(scene.PATCHES.len() * 3, 0)
+    let black = blank(width, height)
+    let want = color.to_nv12(scene.reference(size, 0), width, height, siting)
+    let buffer = std.bytes.Bytes.new()
+    while more(mut buffer, bytes)? {
+        let got = std.slice.to_vec(buffer.view_of()[0..bytes])
+        let rest = std.slice.to_vec(buffer.view_of()[bytes..])
+        buffer.clear()
+        buffer.push_bytes(rest)
+        let next = color.to_nv12(scene.reference(size, m.seen + 1), width, height, siting)
+        let p = planes(got, want, width, height)
+        for i in 0u64..3u64 {
+            m.mean[i] = std.f64.min(m.mean[i], p[i].mean)
+            m.window[i] = std.f64.min(m.window[i], p[i].worst)
+            m.shift[i] = std.f64.max(m.shift[i], p[i].shift)
+            sums[i] += p[i].mean
+        }
+        m.blank = std.f64.max(m.blank, lowest_mean(planes(got, black, width, height)))
+        m.next = std.f64.max(m.next, lowest_mean(planes(got, next, width, height)))
+        m.moved = std.f64.max(m.moved, lowest_mean(planes(got, moved(want, width, height, 2), width, height)))
+        patch_errors(got, size, mut worst)
+        want = move next
+        m.seen += 1
+    }
+    m.left_over = buffer.len()
+    for e in worst { m.patch_error = std.num.max(m.patch_error, e) }
+    let n = std.f64.max(m.seen.to_f64(), 1.0)
+    let lines: Vec<str> = [
+        "frames=${m.seen} expected=$frames",
+        "ssim_min y=${m.mean[0]} cb=${m.mean[1]} cr=${m.mean[2]}",
+        "ssim_mean y=${sums[0] / n} cb=${sums[1] / n} cr=${sums[2] / n}",
+        "worst window ssim y=${m.window[0]} cb=${m.window[1]} cr=${m.window[2]}",
+        "largest tile shift y=${m.shift[0]} cb=${m.shift[1]} cr=${m.shift[2]}",
+        "wrong pictures, best score: blank=${m.blank} next_frame=${m.next} moved_2px=${m.moved}",
+    ]
+    for i in 0..scene.PATCHES.len() {
+        let c = scene.PATCHES[i]
+        lines.push("patch rgb=${(c >> 16) & 255},${(c >> 8) & 255},${c & 255} largest_error y=${worst[i * 3]} cb=${worst[i * 3 + 1]} cr=${worst[i * 3 + 2]}")
+    }
+    lines.push("largest patch error=${m.patch_error}")
+    let found = problems(m)
+    for problem in found { lines.push("problem: $problem") }
+    lines.push(if found.is_empty() { "PASS" } else { "FAIL" })
+    VideoReport { lines, passed: found.is_empty(), measured: m }
+}
+
+priv const GOOD: Measured = Measured {
+    expected: 2, seen: 2, left_over: 0, mean: [0.998, 0.992, 0.992], window: [0.9, 0.9, 0.9], shift: [1.0, 1.0, 1.0],
+    patch_error: 0, blank: 0.2, next: 0.9, moved: 0.9,
+}
+
+test "each measurement can refuse a video on its own" {
+    assert problems(GOOD) == []
+    let bad: Vec<Measured> = [
+        Measured { seen: 1, ..GOOD },
+        Measured { seen: 0, expected: 0, ..GOOD },
+        Measured { left_over: 1, ..GOOD },
+        Measured { mean: [0.998, 0.992, 0.989], ..GOOD },
+        Measured { window: [0.9, MIN_WINDOW_SSIM - 0.01, 0.9], ..GOOD },
+        Measured { shift: [1.0, 1.0, MAX_SHIFT + 0.1], ..GOOD },
+        Measured { patch_error: 3, ..GOOD },
+        Measured { blank: 0.99, ..GOOD },
+        Measured { next: 0.99, ..GOOD },
+        Measured { moved: 0.99, ..GOOD },
+    ]
+    for m in bad { assert problems(m).len() == 1 }
+}
+
+/// Run the check on the reference itself, after `change`, with `extra` bytes at the end.
+priv fn check_reference(expected: u64, frames: u64, extra: u64, change: (Vec<u8>, u64) -> Vec<u8> from { change }) -> VideoReport {
+    let at: u64 = 0
+    check_video(.Hd, expected, .Left) { mut buffer, _ =>
+        if at < frames {
+            let image = color.to_nv12(scene.reference(.Hd, at), 1920, 1080, .Left)
+            buffer.push_bytes(change(image, at))
+            at += 1
+            true
+        } else {
+            buffer.push_bytes(Vec.filled<u8>(extra, 0))
+            false
+        }
+    }
+}
+
+test "the check accepts the right video" {
+    let report = check_reference(2, 2, 0, { image, _ => image.clone() })
+    assert report.passed && report.measured.window == [1.0, 1.0, 1.0]
+    // The wrong pictures were really compared: each has its own score, and none is untouched.
+    let m = report.measured
+    assert m.blank > -1.0 && m.blank < 0.5
+    assert m.next > 0.5 && m.next < MIN_SSIM && m.moved > 0.5 && m.moved < MIN_SSIM && m.next != m.moved
+}
+
+test "the check refuses no video, missing frames and left-over bytes" {
+    assert !check_reference(0, 0, 0, { image, _ => image.clone() }).passed
+    assert !check_reference(2, 1, 0, { image, _ => image.clone() }).passed
+    assert !check_reference(1, 1, 7, { image, _ => image.clone() }).passed
+}
+
+test "each wrong picture is recognised when it is the video" {
+    assert check_reference(1, 1, 0, { _, _ => blank(1920, 1080) }).measured.blank == 1.0
+    assert check_reference(1, 1, 0, { _, at => color.to_nv12(scene.reference(.Hd, at + 1), 1920, 1080, .Left) }).measured.next == 1.0
+    assert check_reference(1, 1, 0, { image, _ => moved(image, 1920, 1080, 2) }).measured.moved == 1.0
+}
+
+/// Whether the only things wrong with one changed frame are in the worst window. The mean and
+/// the patches accept it.
+priv fn only_windows_refuse(change: (Vec<u8>, u64) -> Vec<u8> from { change }) -> bool {
+    let report = check_reference(1, 1, 0, change)
+    let m = report.measured
+    !report.passed && problems(Measured { window: [1.0, 1.0, 1.0], shift: [0.0, 0.0, 0.0], ..m }) == []
+}
+
+test "a small black hole and a brighter picture are refused by the worst window" {
+    assert only_windows_refuse({ image, _ =>
+        let out = image.clone()
+        for y in 300..340 { for x in 1300..1340 { out[y * 1920 + x] = 16 } }
+        out
+    })
+    assert only_windows_refuse({ image, _ =>
+        let out = image.clone()
+        for i in 0u64..880u64 * 1920u64 { out[i] = std.num.min(out[i].to_i64() + 6, 255).to_u8() }
+        out
+    })
+}
+
+test "a colour error inside a flat patch is refused" {
+    let report = check_reference(1, 1, 0, { image, _ => [if v < 250 { v + 3 } else { v } for v in image] })
+    assert !report.passed && report.measured.patch_error == 3
+}
