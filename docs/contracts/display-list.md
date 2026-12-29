@@ -36,7 +36,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 
 | Number | Name | Fields |
 |---|---|---|
-| 1 | PushTransform | `matrix: Transform` |
+| 1 | PushTransform | `matrix: Transform`, `pure_scale: bool` |
 | 2 | PopTransform | |
 | 3 | PushClip | `shape: RoundedRect` |
 | 4 | PopClip | |
@@ -53,7 +53,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
 - **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
-- **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform.
+- **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing or DrawImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
@@ -61,6 +61,22 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+
+## Pure scales
+
+`pure_scale` says a fact about the page. It is true exactly if the product of the element's own transform functions has `b = c = e = f = 0` and is not the identity. The place of the element and its `transform-origin` do not matter for this, although they are in `matrix`.
+
+| True | False |
+| --- | --- |
+| `scale(1.2)`, `scale(1.2, 1)`, `scale(0)` | `scale(1)`, `scale(2) scale(0.5)` |
+| `scaleX(-1)`, `matrix(1.2, 0, 0, 1.2, 0, 0)` | `translate(5px) scale(1.2)`, any other move |
+| `scale(1.2) scale(0.9)`, `scale(1.2) translate(0px)` | turns and skews |
+
+An element with `left`, `top` or another origin, or in another transform, has the same value as without. A message with `pure_scale: true` and a `b` or `c` that is not 0, or with `a = d = 1`, is refused. A move in the matrix is allowed.
+
+**What a backend does.** From this PushTransform to its PopTransform everything is a group: it is drawn to a clear surface, and that is then composited once, with an opacity of 1. The clips that are open around the element cover the result once, instead of each drawing. So a background and a border that end at such a clip inside of a pixel leave no seam there. This also holds without a clip around, because the steps of 255 are rounded in another way. A group in which only one drawing can be seen, and no transform, clip or layer is opened, needs no surface of its own. That drawing keeps its transform, also for the colours of a gradient.
+
+**How far shadows reach in a group.** This holds for a pure scale and for a PushLayer with an opacity below 1. The surface of the group is the box around the drawings in it, and what lies outside is cut off. A BoxShadow counts there with the box of its shape, moved by the offset and made larger by `spread + 1.5 * blur` on each side. The sides of this box go outwards to whole numbers in the space of the shadow, and once more to whole pixels after the transform. This second time a side that reaches less than 0.001 px into a pixel does not count for that pixel: it often lies exactly between two, and the numbers of the list are only `f32`. The [deviation](#shadows) is the same in all directions, so after a transform that stretches, a shadow can reach further than this. Then it ends there with a hard edge, unless something else makes the surface larger. Without a group nothing is cut off.
 
 ## Clips inside each other
 
@@ -73,17 +89,18 @@ Two clips that both cover half of the same pixel can leave half or a quarter of 
 3. No PushLayer with an opacity below 1 was opened between them and is still open. One with an opacity of 1 does not matter.
 4. Nothing was drawn between them that uses the outer clip, see below.
 
-The two shapes are intersected in their own space, before any transform and any rounding. Two boxes give the box that they share, which is empty if they do not meet. A box and a rounded rectangle give the rounded rectangle. The result can become one with the next clip inside it. Only the last shape is placed on the surface and rounded.
+The two shapes are intersected in their own space, before any transform and any rounding. Two boxes give the box that they share, which is empty if they do not meet. A box and a rounded rectangle give the rounded rectangle. The result can become one with the next clip inside it. Only the last shape is placed on the surface and rounded. The four sides of the result are kept as `f64`: written back as `x` and `width` in `f32`, an edge can move by 1 step. Whether one shape contains the other is compared on the right and the lower side after rounding both to `f32`.
 
 **All other clips multiply their coverage,** each rounded by itself: `(a * b + 127) / 255`, rounded down.
 
-**A drawing uses the clips** that are open around it if its box shares an area with them. That is the box before anything is rounded, in the space of the drawing. The clips and the frame count there as boxes too: a clip seen through a transform is the smallest upright box around it. These details matter:
+**A drawing uses the clips** that are open around it if its box shares an area with them. That is the box before anything is rounded, in the space of the drawing. The clips and the frame count there as boxes too: a clip seen through a transform is the smallest upright box around it. That box is taken again at each PushTransform, from the box before, and not once from the product of all transforms. After a turn by 45 degrees and one back it is larger than the clip. These details matter:
 
-- A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only counts inside a layer with an opacity below 1. Text, shadows, gradients and images always count.
+- Here a group is a layer with an opacity below 1 or a [pure scale](#pure-scales).
+- A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients and images always count.
 - A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs.
-- Inside a layer with an opacity below 1, a PushClip counts like a drawing, also if nothing is drawn in it.
+- Inside a group a PushClip counts like a drawing, also if nothing is drawn in it, but it only uses the clips around that group.
 - Nothing in a layer with an opacity below 0.0004 counts.
-- If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a layer with an opacity below 1 is open between a clip and the drawing, all clips around that layer are used.
+- If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a group is open between a clip and the drawing, all clips around that group are used.
 
 A clip stays used until it is popped.
 

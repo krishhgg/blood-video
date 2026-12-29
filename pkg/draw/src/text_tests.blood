@@ -168,7 +168,7 @@ test "glyphs under a transform are placed and drawn as in Chromium" {
         for line in std.sys.Fs.read_text("pkg/draw/testdata/turned.tsv")?.lines() {
             let field = line.split("\t")
             let (m, size, x, y) = (floats(field[2]), floats(field[1])[0], floats(field[3])[0], floats(field[4])[0])
-            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: x, f: y } })
+            commands.push(transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: x, f: y }))
             commands.push(.DrawGlyphs { font: 0, size, color: hex(0xf4ead8, 1.0), glyphs: [bvideo.contract.Glyph { id: if field[0] == "r" { r } else if field[0] == "-" { hyphen } else { big_r }, x: 0.0, y: 0.0 }] })
             commands.push(.PopTransform)
             cases += 1

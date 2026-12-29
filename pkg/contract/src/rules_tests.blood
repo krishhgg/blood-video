@@ -629,6 +629,17 @@ test "the DisplayList header is checked field by field" {
     assert reason(display_error(patched(kind, 28, 3))) == "unknown resource kind"
 }
 
+priv fn scaled(a: f32, b: f32, c: f32, d: f32, pure_scale: bool) -> Command {
+    .PushTransform { matrix: Transform { a, b, c, d, e: 7.0, f: 0.0 }, pure_scale }
+}
+
+test "a pure scale only scales or mirrors, and does something" {
+    for (a, b, c, d, good) in [(1.2f32, 0.0f32, 0.0f32, 1.2f32, true), (1.0, 0.0, 0.0, 0.5, true), (0.5, 0.0, 0.0, 1.0, true), (-1.0, 0.0, 0.0, 1.0, true), (0.0, 0.0, 0.0, 0.0, true), (1.0, 0.0, 0.0, 1.0, false), (1.2, 0.1, 0.0, 1.2, false), (1.2, 0.0, 0.1, 1.2, false)] {
+        assert list_verdict([], [scaled(a, b, c, d, true), .PopTransform])? == (if good { "ok" } else { "a pure scale turns, skews or does nothing" })
+        assert list_verdict([], [scaled(a, b, c, d, false), .PopTransform])? == "ok"
+    }
+}
+
 test "unknown numbers, flags and text are refused" {
     // The first operation's number is at 20, its id at 22.
     let remove = raw_scene([.Remove { id: 1 }], [])?
@@ -640,13 +651,17 @@ test "unknown numbers, flags and text are refused" {
     let source = raw_scene([.SetSource { id: 1, source: .None }], [])?
     assert scene_reason(source) == "ok"
     assert scene_reason(patched(source, 26, 2)) == "flag is not 0 or 1"
+    // The flag of a transform follows its six numbers.
+    let scale = finish_message(raw_display([], [scaled(1.2, 0.0, 0.0, 1.2, false), .PopTransform])?)?
+    assert display_error(scale) == .None && display_error(patched(scale, 58, 1)) == .None
+    assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
     assert reason(display_error(patched(pop, 32, 7))) == "unknown command number"
 }
 
 test "floats are finite and never negative zero" {
     // The first f32 of a transform is at 34. The volume's f64 is at 38.
-    let f32s = finish_message(raw_display([], [.PushTransform { matrix: Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 } }, .PopTransform])?)?
+    let f32s = finish_message(raw_display([], [.PushTransform { matrix: Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 }, pure_scale: false }, .PopTransform])?)?
     let f64s = raw_scene([], [clip()])?
     assert display_error(f32s) == .None && scene_error(f64s) == .None
     let why = "number is not finite, or is negative zero"

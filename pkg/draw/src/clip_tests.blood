@@ -1,26 +1,53 @@
 namespace bvideo.draw
 
 /// Cases without a round corner or a turned edge that are not equal, with their pixels and the largest difference.
-priv const CLIPS_MISSED: [(str, u64, u32); 17] = [
+priv const CLIPS_MISSED: [(str, u64, u32); 6] = [
     ("boxes, three with other parts, a quarter to the right", 1, 3)
-    ("order, a box that just reaches in before", 2, 1)
     ("groups, two in a whole clip, a quarter to the right", 540, 1)
     ("images, even at 384 384 768 576, 0.6, moved", 303, 1)
     ("images, even at 384 384 768 576, 0.6, moved in a clip", 303, 1)
-    // The image itself ends inside of a pixel.
-    ("images, even at 336 384 768 576, 1, upright in a clip", 26, 1)
-    ("images, even at 336 384 768 576, 0.6, upright", 32, 1)
-    ("images, even at 336 384 768 576, 0.6, upright in a clip", 26, 1)
-    ("images, even at 384 304 768 576, 1, upright in a clip", 22, 1)
-    ("images, even at 384 304 768 576, 0.6, upright", 43, 1)
-    ("images, even at 384 304 768 576, 0.6, upright in a clip", 40, 1)
-    ("images, alpha at 336 384 768 576, 1, upright in a clip", 30, 1)
-    ("images, alpha at 336 384 768 576, 0.6, upright", 23, 1)
-    ("images, alpha at 336 384 768 576, 0.6, upright in a clip", 28, 1)
-    ("images, alpha at 384 304 768 576, 1, upright in a clip", 40, 1)
-    ("images, alpha at 384 304 768 576, 0.6, upright", 38, 1)
-    ("images, alpha at 384 304 768 576, 0.6, upright in a clip", 37, 1)
+    ("order, a box beside it before", 2, 1)
+    ("order, a box above before", 2, 1)
 ]
+
+/// The same for the cases with a pure scale, without those in a round clip. docs/drawing.md has the reasons.
+priv const SCALES_MISSED: [(str, u64, u32); 18] = [
+    ("pure, a gradient on a box", 513, 2)
+    ("not pure, a gradient on a box", 561, 2)
+    ("pure, a ring on a box", 50, 1)
+    ("not pure, a ring on a box", 29, 1)
+    ("pure, a shadow and its box", 2, 1)
+    ("not pure, a shadow and its box", 5, 1)
+    ("other, a turn", 17, 3)
+    ("other, a skew", 24, 5)
+    ("place, a turn around", 97, 7)
+    ("by chance 42", 1, 4)
+    ("by chance 78", 20, 5)
+    ("by chance 85", 43, 11)
+    ("alone, a gradient, scaled", 234, 1)
+    ("alone, a gradient, scaled, in a group", 150, 1)
+    ("alone, a gradient, mirrored", 882, 1)
+    ("alone, a gradient, mirrored, in a group", 616, 1)
+    ("alone, a gradient, scaled by a plain matrix", 234, 1)
+    ("alone, a gradient, scaled by a plain matrix, in a group", 150, 1)
+]
+
+/// Draws the case of one line from clips.tsv or scales.tsv, and compares it with cell `i` of the picture.
+priv fn drawn_case(line: str, want: image.Image, i: u64) -> (str, Vec<u8>, Difference) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, bvideo.picture.Error, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let field = line.split("\t")
+    let s = sheet()
+    s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
+    for (n, noisy) in [(0u8, "even"), (1, "alpha")] {
+        s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(n) })
+        s.drawer.add_picture(hash(n), noise(noisy)?)
+    }
+    let open: Vec<bvideo.contract.Command> = []
+    if field[1].contains("group 0") { add_part(mut s, "image 4 4 48 36 even", mut open)? }
+    for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+    let bytes = s.drawer.draw(s.list, [])?.bytes
+    let d = compare(bytes, crop(want.pixels, want.w.to_u64(), [i % 10 * 56, i / 10 * 44, 56, 44]), 56, 44)
+    (field[0].clone(), bytes, d)
+}
 
 // No case has a text, so none of these numbers depends on glyphs.
 test "clips inside each other have the bytes of Chromium" {
@@ -31,33 +58,55 @@ test "clips inside each other have the bytes of Chromium" {
         let (turned, round) = ([0u64, 0, 0], [0u64, 0, 0])
         let all: Vec<u8> = []
         for line in std.sys.Fs.read_text("pkg/draw/testdata/clips.tsv")?.lines() {
-            let field = line.split("\t")
-            let name = field[0]
-            let s = sheet()
-            s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
-            for (i, noisy) in [(0u8, "even"), (1, "alpha")] {
-                s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
-                s.drawer.add_picture(hash(i), noise(noisy)?)
-            }
-            let open: Vec<bvideo.contract.Command> = []
-            if field[1].contains("group 0") { add_part(mut s, "image 4 4 48 36 even", mut open)? }
-            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
-            let frame = s.drawer.draw(s.list, [])?
-            let d = compare(frame.bytes, crop(want.pixels, want.w.to_u64(), [cases % 10 * 56, cases / 10 * 44, 56, 44]), 56, 44)
+            let (name, bytes, d) = drawn_case(line, want, cases)?
             if d.pixels == 0 { equal += 1 }
             if name.starts_with("edges, ") {
                 turned = [turned[0] + 1, turned[1] + d.pixels, std.num.max(turned[2], d.largest.to_u64())]
             } else if name.starts_with("round, ") {
                 round = [round[0] + 1, round[1] + d.pixels, std.num.max(round[2], d.largest.to_u64())]
             } else if CLIPS_MISSED.any({ m => m.0 == name && m.1 == d.pixels && m.2 == d.largest }) { missed += 1 } else { assert d.pixels == 0 }
-            all.push_bytes(frame.bytes)
+            all.push_bytes(bytes)
             cases += 1
         }
-        assert cases == 485 && equal == 358 && missed == CLIPS_MISSED.len()
+        assert cases == 485 && equal == 369 && missed == CLIPS_MISSED.len()
         assert turned == [5, 458, 7]
         assert round == [117, 3141, 62]
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "484ad31f55f5d66ffb6acce5bb02957ac7e00a256eb6066abce8aad5056f773a"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "13f5629af9cfaae0458fa10e3c0ba89fa658fdae47f84f41090a3fe50171c14e"
+    }
+}
+
+// No case has a text.
+test "elements that are only scaled have the bytes of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/scales.png")?, image.Caps.default())?
+        let (cases, equal, missed) = (0u64, 0u64, 0u64)
+        // Of the cases in a round clip: how many, the pixels that differ, and the largest difference.
+        let round = [0u64, 0, 0]
+        // The same for stretched shadows, and for those with a turned box.
+        let (stretched, turned) = ([0u64, 0, 0], [0u64, 0, 0])
+        let all: Vec<u8> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/scales.tsv")?.lines() {
+            let (name, bytes, d) = drawn_case(line, want, cases)?
+            if d.pixels == 0 { equal += 1 }
+            if name.contains("round clip") {
+                round = [round[0] + 1, round[1] + d.pixels, std.num.max(round[2], d.largest.to_u64())]
+            } else if name.starts_with("stretched, ") {
+                if name.ends_with("turned inside") {
+                    turned = [turned[0] + 1, turned[1] + d.pixels, std.num.max(turned[2], d.largest.to_u64())]
+                } else {
+                    stretched = [stretched[0] + 1, stretched[1] + d.pixels, std.num.max(stretched[2], d.largest.to_u64())]
+                }
+            } else if SCALES_MISSED.any({ m => m.0 == name && m.1 == d.pixels && m.2 == d.largest }) { missed += 1 } else { assert d.pixels == 0 }
+            all.push_bytes(bytes)
+            cases += 1
+        }
+        assert cases == 284 && equal == 201 && missed == SCALES_MISSED.len()
+        assert round == [18, 1093, 22]
+        // 38 of the 54 differ. Two pixels of them by 2 steps, all others by 1.
+        assert stretched == [54, 989, 2]
+        assert turned == [9, 573, 50]
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "94dc3d72f63217e79b39c4f6f0fbce59c12da62a56ec482bff7be669acbfda1f"
     }
 }
 
@@ -68,30 +117,30 @@ priv const PAGES: [(str, u64, u32); 29] = [
     ("cell 1:11,9", 2, 14)
     ("cell 3:16,9", 3, 14)
     ("cell 2:10,21", 4, 24)
-    ("cell 2:14,16", 19, 56)
+    ("cell 2:14,16", 9, 1)
     ("cell 4:13,30", 14, 2)
     ("cell 2:14,21", 2, 6)
     ("cell 3:4,24", 14, 13)
-    ("cell 3:1,25", 13, 6)
+    ("cell 3:1,25", 4, 5)
     ("cell 4:7,3", 0, 0)
     ("cell 3:17,19", 0, 0)
     ("cell 4:13,16", 2, 1)
     ("cell 1:12,4", 4, 11)
     ("cell 4:17,3", 0, 0)
-    ("cell 1:6,3", 10, 2)
+    ("cell 1:6,3", 0, 0)
     ("cell 1:6,10", 0, 0)
     ("cell 2:1,5", 0, 0)
     ("cell 3:4,6", 2, 3)
     ("cell 4:17,11", 14, 1)
-    ("cell 1:15,29", 8, 11)
+    ("cell 1:15,29", 6, 11)
     ("cell 4:9,26", 12, 14)
-    ("cell 1:0,15", 4, 37)
-    ("cell 4:6,24", 7, 29)
-    ("cell 1:5,30", 22, 25)
-    ("cell 3:17,8", 2, 25)
-    ("cell 2:8,30", 4, 16)
-    ("cell 2:2,5", 15, 16)
-    ("cell 4:13,20", 2, 13)
+    ("cell 1:0,15", 0, 0)
+    ("cell 4:6,24", 0, 0)
+    ("cell 1:5,30", 1, 1)
+    ("cell 3:17,8", 0, 0)
+    ("cell 2:8,30", 0, 0)
+    ("cell 2:2,5", 0, 0)
+    ("cell 4:13,20", 19, 1)
 ]
 
 // Here the boxes of the page do not lie on whole pixels, and the list only has them after they were moved there.
@@ -115,6 +164,42 @@ test "clips in pages differ from Chromium as far as the docs say" {
             i += 1
         }
         assert i == PAGES.len()
+    }
+}
+
+/// Draws a gradient alone, 20 px wide at the start of its own space, between `before` and as many pops.
+priv fn gradient_after(before: Vec<bvideo.contract.Command>, after: Vec<bvideo.contract.Command>) -> Vec<u8> needs { std.tasks.Tasks } fails { Error } {
+    let commands = before.clone()
+    commands.push(run_across(box(0.0, 0.0, 20.0, 10.0)))
+    for c in after { commands.push(c.clone()) }
+    draw_once(small(60, 40, commands), [])?.bytes
+}
+
+priv fn run_across(rect: bvideo.contract.Rect) -> bvideo.contract.Command {
+    let stops: Vec<bvideo.contract.Stop> = [bvideo.contract.Stop { offset: 0.0, color: hex(0x000000, 1.0) }, bvideo.contract.Stop { offset: 1.0, color: hex(0xffffff, 1.0) }]
+    .FillLinearGradient { shape: rounded(rect, 0.0, 0.0, 0.0, 0.0), start: at(rect.x, 0.0), end: at(rect.x + rect.width, 0.0), stops }
+}
+
+test "a gradient alone in a scaled element or a group keeps its own transform" {
+    provide { std.tasks.PoolTasks } {
+        for (a, d, e, left) in [(2.0f32, 2.0f32, 10.0f32, true), (-1.0, 1.0, 50.0, false)] {
+            let m = bvideo.contract.Transform { a, b: 0.0, c: 0.0, d, e, f: 5.0 }
+            let (pure, other): (bvideo.contract.Command, bvideo.contract.Command) = (.PushTransform { matrix: m, pure_scale: true }, .PushTransform { matrix: m, pure_scale: false })
+            let want = gradient_after([other.clone()], [.PopTransform])?
+            assert gradient_after([pure.clone()], [.PopTransform])? == want
+            // Dark at its start, which is the left end unless it is mirrored.
+            let row = [want[(10 * 60 + x) * 4] for x in 0..60u64]
+            let (first, last) = if left { (row[12], row[47]) } else { (row[48], row[31]) }
+            assert first < 20 && last > 235
+            // With an opacity the transform lies in the group or around it. Only the rounding may differ.
+            let group: bvideo.contract.Command = .PushLayer { opacity: 0.5 }
+            let around = gradient_after([other.clone(), group.clone()], [.PopLayer, .PopTransform])?
+            for inner in [pure, other] {
+                let got = gradient_after([group.clone(), inner.clone()], [.PopTransform, .PopLayer])?
+                assert got.len() == around.len()
+                for i in 0..got.len() { assert (got[i].to_i64() - around[i].to_i64()).abs() <= 1 }
+            }
+        }
     }
 }
 
@@ -188,11 +273,11 @@ test "a group uses a clip that was already used alone, and all around it" {
     }
 }
 
-priv fn scale_by(k: f32) -> bvideo.contract.Command { .PushTransform { matrix: bvideo.contract.Transform { a: k, b: 0.0, c: 0.0, d: k, e: 0.0, f: 0.0 } } }
+priv fn scale_by(k: f32) -> bvideo.contract.Command { transform(bvideo.contract.Transform { a: k, b: 0.0, c: 0.0, d: k, e: 0.0, f: 0.0 }) }
 
 test "clips without a common area stay empty under a transform" {
     provide { std.tasks.PoolTasks } {
-        let turn: bvideo.contract.Command = .PushTransform { matrix: bvideo.contract.Transform { a: 0.6, b: 0.8, c: -0.8, d: 0.6, e: 0.0, f: 0.0 } }
+        let turn: bvideo.contract.Command = transform(bvideo.contract.Transform { a: 0.6, b: 0.8, c: -0.8, d: 0.6, e: 0.0, f: 0.0 })
         // One beside the clip around it, and one without a width.
         for (x, width) in [(50.0f32, 10.0f32), (20.0, 0.0)] {
             for change in [scale_by(1.0), turn.clone()] {
@@ -222,7 +307,7 @@ test "very large, very small and flat transforms do not open an empty clip" {
         assert half_twice(mut s, both)? == 128
         // Everything becomes one point, by one transform or only by six together. The clip lies around that point.
         for (count, k, want) in [(1u64, 0.0f32, 128u8), (6, 1e-30, 128), (1, 0.5, 64)] {
-            let flat: Vec<bvideo.contract.Command> = [.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 20.0, f: 20.0 } }]
+            let flat: Vec<bvideo.contract.Command> = [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 20.0, f: 20.0 })]
             for _ in 0..count { flat.push(scale_by(k)) }
             flat.append_move(grouped_clip(box(-5.0, -5.0, 9.0, 9.0)))
             for _ in 0..count + 1 { flat.push(.PopTransform) }

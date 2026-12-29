@@ -22,12 +22,20 @@ priv fn fill_rounded(shape: bvideo.contract.RoundedRect, rgb: u32) -> bvideo.con
     bvideo.contract.Command.FillRoundedRect { shape, color: hex(rgb, 1.0) }
 }
 
+/// A transform as the whole CSS transform of an element.
+priv fn transform(matrix: bvideo.contract.Transform) -> bvideo.contract.Command {
+    .PushTransform { matrix, pure_scale: matrix.e == 0.0 && matrix.f == 0.0 && only_scales(matrix) }
+}
+
+priv fn only_scales(m: bvideo.contract.Transform) -> bool { m.b == 0.0 && m.c == 0.0 && !(m.a == 1.0 && m.d == 1.0) }
+
 /// A CSS transform with its origin: first move `ox`, `oy` to zero, then the matrix, then back.
 priv fn turn(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, ox: f64, oy: f64) -> bvideo.contract.Command {
-    bvideo.contract.Command.PushTransform { matrix: bvideo.contract.Transform {
+    let matrix = bvideo.contract.Transform {
         a: a.to_f32(), b: b.to_f32(), c: c.to_f32(), d: d.to_f32()
         e: plain(e + ox - (a * ox + c * oy)), f: plain(f + oy - (b * ox + d * oy))
-    } }
+    }
+    .PushTransform { matrix, pure_scale: e == 0.0 && f == 0.0 && only_scales(matrix) }
 }
 
 /// No negative zero, which the format refuses.

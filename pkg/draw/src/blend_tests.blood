@@ -94,7 +94,7 @@ test "small shapes cover the pixels that they cover in Chromium" {
                     assert field[0] == name
                     let size = [numbers(field[k])[0].to_f32() for k in 1..4u64]
                     let m = floats(field[4])
-                    commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } })
+                    commands.push(transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }))
                     commands.push(fill_rounded(rounded(box(0.0, 0.0, size[0], size[1]), size[2], size[2], size[2], size[2]), WHITE))
                     commands.push(.PopTransform)
                 }

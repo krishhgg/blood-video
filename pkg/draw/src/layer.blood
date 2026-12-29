@@ -74,7 +74,7 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, scaled: bool, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, clips: u64 }
 
 /// Draws a row of colours with an opacity over the row that begins at `start`. If the clips are `plain`, a pixel
 /// is covered completely or not at all, and everything is rounded once. Else the opacity is rounded first.
@@ -191,6 +191,22 @@ priv fn moved(b: Bounds, m: Matrix) -> Bounds {
 
 priv fn bounds_of_area(a: Area) -> Bounds { Bounds { from: Spot { x: a.left.to_f64(), y: a.top.to_f64() }, to: Spot { x: a.right.to_f64(), y: a.bottom.to_f64() } } }
 
+/// The sides of a layer often lie exactly between two pixels, but the numbers of a list are only `f32`. A side
+/// that reaches less than this into a pixel does not touch it.
+priv const NEAR: f64 = 0.001
+
+/// The whole pixels that a box touches after a transform, if its sides go outwards to whole numbers before.
+priv fn area_around(b: Bounds, m: Matrix, width: u32, height: u32) -> Area {
+    let r = moved(Bounds { from: Spot { x: b.from.x.floor(), y: b.from.y.floor() }, to: Spot { x: b.to.x.ceil(), y: b.to.y.ceil() } }, m)
+    let (w, h) = (width.to_f64(), height.to_f64())
+    Area {
+        left: std.f64.clamp((r.from.x + NEAR).floor(), 0.0, w).to_u64()
+        top: std.f64.clamp((r.from.y + NEAR).floor(), 0.0, h).to_u64()
+        right: std.f64.clamp((r.to.x - NEAR).ceil(), 0.0, w).to_u64()
+        bottom: std.f64.clamp((r.to.y - NEAR).ceil(), 0.0, h).to_u64()
+    }
+}
+
 priv fn bounds_of(r: bvideo.contract.Rect) -> Bounds {
     let f = frame_of(bvideo.contract.RoundedRect { rect: r, radii: SQUARE })
     Bounds { from: f.from, to: f.to }
@@ -202,14 +218,17 @@ priv fn shared(a: Bounds, b: Bounds) -> Bounds {
 
 priv fn has_area(b: Bounds) -> bool { b.from.x < b.to.x && b.from.y < b.to.y }
 
-/// Where a command draws, in its own space. None if it draws nothing. Clear boxes and rings only count in a group.
-priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix, in_group: bool) -> Option<Bounds> {
-    if flattens(m) { return .None }
-    let clear = match command {
+/// Whether a command draws a box or a ring that nobody can see.
+priv fn is_clear(command: bvideo.contract.Command) -> bool {
+    match command {
         .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } => rgba(color, 1.0).a == 0,
         _ => false,
     }
-    if clear && !in_group { return .None }
+}
+
+/// Where a command draws, in its own space. None if it draws nothing.
+priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix) -> Option<Bounds> {
+    if flattens(m) { return .None }
     let bounds = match command {
         .FillRect { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } => bounds_of(to),

@@ -56,7 +56,7 @@ priv fn placed(list: bvideo.contract.DisplayList) -> Vec<Placed> {
     let (matrix, outer) = (IDENTITY, IDENTITY)
     for command in list.commands {
         match command {
-            .PushTransform { matrix: inner } => { matrix = combine(matrix, inner) ?? outer },
+            .PushTransform { matrix: inner, .. } => { matrix = combine(matrix, inner) ?? outer },
             .PopTransform => { matrix = outer },
             .BoxShadow { shape, offset, blur, spread, opaque_box, .. } => {
                 if (try shape.outside(spread, offset)) is .Ok(cast) {
@@ -272,7 +272,7 @@ test "wild shadows neither crash nor leave a colour stronger than its alpha" (se
             for v in mut m { v = plain((r.below(4001).to_f64() - 2000.0) / 1000.0 * [1.0f64, 1.0, 0.0, 0.00001, 10000.0][r.below(5)]) }
             let radius = [0.0f32, 3.0, 1000.0][r.below(3)]
             let list = small(23, 17, [
-                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
                 .BoxShadow { shape: rounded(box(wild(mut r), wild(mut r), wild(mut r).abs(), wild(mut r).abs()), radius, radius, 0.0, radius), offset: at(wild(mut r), wild(mut r)), blur: wild(mut r).abs(), spread: wild(mut r), color: hex(0xc0566a, 0.7), opaque_box: r.below(2) == 0 },
                 .PopTransform,
             ])
@@ -305,5 +305,5 @@ test "a shadow with a radius that f32 cannot hold on the surface is an error" {
     let side = 40000000000000000000000000000.0f32
     let r = 10000000000000000000000000000.0f32
     let shadow = bvideo.contract.Command.BoxShadow { shape: rounded(box(0.0, 0.0, side, side), r, r, r, r), offset: at(0.0, 0.0), blur: 4.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }
-    provide { std.tasks.PoolTasks } { assert problem(small(60, 50, [.PushTransform { matrix: far }, shadow, .PopTransform])) == .Some(Error.TooLarge { command: 1 }) }
+    provide { std.tasks.PoolTasks } { assert problem(small(60, 50, [transform(far), shadow, .PopTransform])) == .Some(Error.TooLarge { command: 1 }) }
 }

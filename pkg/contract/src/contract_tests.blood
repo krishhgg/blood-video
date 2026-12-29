@@ -51,7 +51,7 @@ priv fn golden_display() -> DisplayList {
         commands: [
             .FillRect { rect: Rect { x: 0.0, y: 0.0, width: 1280.0, height: 720.0 }, color: navy },
             .PushLayer { opacity: 0.5 },
-            .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 12.0 } },
+            .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 12.0 }, pure_scale: false },
             .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5), opaque_box: true },
             .FillLinearGradient {
                 shape: card
@@ -64,7 +64,7 @@ priv fn golden_display() -> DisplayList {
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
-            .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 352.0, f: 400.0 } },
+            .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
                 size: 64.0
@@ -113,7 +113,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "33ce8ca44480abab86409b9d2f0349e6658f853dcf1de9bce9c4532056b2d0b0"
+        assert std.enc.hex_str(display_hash(want)) == "6e04f7090e412475d759d08d818723fc7399d9b8b7deb5e052659fe41bf74d73"
     }
 }
 
@@ -242,7 +242,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
         let scope = t.pick(4)
-        if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) } }) }
+        if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
         list.commands.push(draw_paint(mut t))

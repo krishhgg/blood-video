@@ -5,7 +5,8 @@
 // Run it from the repository root after `npm --prefix tools/reference ci`. It reads cells.tsv and writes
 // cells.png with one page in each cell of 20 by 20 px. A line of cells.tsv has a name, the display list that the
 // painter made of the page, in the words of capture_layers.mjs, and the page. `frame` is a ring by its outer and
-// its inner box, and `fall` a gradient from the upper to the lower end. PICTURE is noise-even.png. No page has
+// its inner box, and `fall` a gradient from the upper to the lower end. `pure` behind a `move` was added by
+// hand where the element is only scaled. PICTURE is noise-even.png. No page has
 // a text.
 //
 // Layout moves boxes to whole pixels before the painter sees them, and Chromium decides some things before that.

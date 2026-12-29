@@ -23,7 +23,7 @@ test "pictures are scaled, turned and cut as in Chromium" {
             let to = box(to[0], to[1], to[2], to[3])
             // One surface for each, because the place on it decides ties.
             let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 72.0, 60.0), 0x0b1f24)]
-            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: plain(m[1].to_f64()), c: plain(m[2].to_f64()), d: m[3], e: m[4], f: m[5] } })
+            commands.push(transform(bvideo.contract.Transform { a: m[0], b: plain(m[1].to_f64()), c: plain(m[2].to_f64()), d: m[3], e: m[4], f: m[5] }))
             if r > 0.0 { commands.push(.PushClip { shape: rounded(to, r, r, r, r) }) }
             commands.push(.DrawImage { image: (names.find_index { n => n == field[1] } ?? 9).to_u32(), from: box(plain(from[0].to_f64()), plain(from[1].to_f64()), from[2], from[3]), to })
             if r > 0.0 { commands.push(.PopClip) }
@@ -345,7 +345,7 @@ test "the scale of a turned picture is the length of its sides" {
             let d = Drawer.new(0, 1000)
             d.add_picture(hash(7), six())
             let list = draw_image(all, all)
-            list.commands = [.PushTransform { matrix: bvideo.contract.Transform { a: 0.0, b: across, c: -down, d: 0.0, e: 3.0, f: 0.0 } }, list.commands[0].clone(), .PopTransform]
+            list.commands = [transform(bvideo.contract.Transform { a: 0.0, b: across, c: -down, d: 0.0, e: 3.0, f: 0.0 }), list.commands[0].clone(), .PopTransform]
             let _ = d.draw(list, [])?
             assert d.album.copies.len() == copies
         }
@@ -411,7 +411,7 @@ test "wild parts and transforms of pictures neither crash nor leave a colour str
             for v in mut m { v = plain((r.below(4001).to_f64() - 2000.0) / 1000.0 * [1.0f64, 1.0, 0.0, 0.00001, 10000.0][r.below(5)]) }
             let (x, y) = (r.below(3700).to_f32() / 100.0, r.below(2400).to_f32() / 100.0)
             let list = small(23, 17, [
-                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
                 .DrawImage { image: 0, from: box(x, y, (37.0 - x) / (1 + r.below(3)).to_f32(), (24.0 - y) / (1 + r.below(900)).to_f32()), to: box(wild(mut r), wild(mut r), wild(mut r).abs(), wild(mut r).abs()) },
                 .PopTransform,
             ])
