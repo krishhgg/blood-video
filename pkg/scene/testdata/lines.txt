@@ -1003,3 +1003,21 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 50px; text-align: left; width: 112.5px"><span>A” VA-V Yo </span>A” AV</div></div>
 0,0,40960,23040 0,0,7200,21120 0,0,7290,12672
 0,1,0,0,3175,4224+3,6,0,4224,7290,4224+8,9,0,8448,3540,4224 0,1,0,12672,3303,4224+3,4,0,16896,4045,4224
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 20px">?-·</div></div>
+0,0,40960,23040 0,0,1280,3456
+0,1,0,0,1150,1728+2,2,0,1728,308,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 10px">?-·</div></div>
+0,0,40960,23040 0,0,640,3456
+0,0,0,0,606,1728+1,2,0,1728,852,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 30px">a--é</div></div>
+0,0,40960,23040 0,0,1920,3456
+0,2,0,0,1735,1728+3,3,0,1728,644,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 20px">a--é</div></div>
+0,0,40960,23040 0,0,1280,3456
+0,1,0,0,1191,1728+2,3,0,1728,1188,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-size: 20px">a--é</div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,1191,3456
+0,1,0,0,1191,1728+2,3,0,1728,1188,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 30px">a -éa</div></div>
+0,0,40960,23040 0,0,1920,1728
+0,4,0,0,2741,1728

@@ -135,7 +135,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
     let ends: Vec<End> = []
     for next in from + 1..p.text.len() + 1 {
         let is_last = next == p.text.len() || p.text.byte(next - 1) == 0x0A
-        if !is_last && (room.is_none() || !p.breaks[next]) { continue }
+        if !is_last && (room.is_none() || !p.breaks[next] || keeps_hyphen(p.text, from, next)) { continue }
         let seen = next
         while seen > from && (p.text.byte(seen - 1) == 0x20 || p.text.byte(seen - 1) == 0x0A) { seen -= 1 }
         ends.push(End { seen, past: seen, next, reset: seen, reset_look: 0, is_over: false, is_doubtful: false, is_kept: line.is_kept, is_last })

@@ -1,5 +1,6 @@
 /// Where a line of text may end. Every rule here was measured in Chromium, by pairs and threes of
-/// characters in a box without width. `testdata/record_breaks.mjs` repeats that.
+/// characters in a box without width, and by threes of which two fit in the box.
+/// `testdata/record_breaks.mjs` repeats that.
 namespace bvideo.scene
 
 /// Kinds of characters. The first one of the members names the kind. A line may break between it
@@ -74,6 +75,15 @@ priv fn breaks_of(text: str) -> (Vec<bool>, Option<u32>) {
     (out, .None)
 }
 
+/// Whether a hyphen starts the line and keeps what follows it, so that the line cannot end at `next`. In
+/// "--·" the second hyphen lets go of the dot on the line of the first one, but not on its own line.
+/// UAX #14 has that as LB20a. `breaks_of` does not know where lines start.
+priv fn keeps_hyphen(text: str, from: u64, next: u64) -> bool {
+    if next != from + 1 || text.byte(from) != '-' { return false }
+    for c in text[next..].chars() { return !follows('-', kind_of(code(c)) ?? ' ') }
+    false
+}
+
 /// Whether a line may start with character `i`.
 priv fn can_break(chars: Vec<u32>, kinds: Vec<u32>, i: u64) -> bool {
     let (left, right) = (kinds[i - 1], kinds[i])
@@ -82,7 +92,7 @@ priv fn can_break(chars: Vec<u32>, kinds: Vec<u32>, i: u64) -> bool {
     if left == ' ' { return true }
     // Hyphens stay with the word after them if there is nothing before them.
     if left == '-' && right == '0' && i > 1 && (is_number(chars[i - 2]) || is_letter(chars[i - 2])) { return true }
-    if left == '-' && right == '§' && before != ' ' && before != '-' && before != '?' && before != 0xA0 { return true }
+    if left == '-' && right == '§' && before != ' ' && before != 0xA0 { return true }
     if left == '–' && before != ' ' && before != 0xA0 { return right == '—' || right == 0xA0 || follows('—', right) }
     if !follows(left, right) { return false }
     // Numbers stay together with their unit, as in "(12)€" and "€(12)".
