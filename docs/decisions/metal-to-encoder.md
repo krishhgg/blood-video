@@ -1,6 +1,74 @@
 # From Metal to the hardware encoder
 
-**Status: draft.** This page lists what the FrameSink and Encoder contracts must carry. It comes from Apple's public documentation. Nothing on it has been measured yet. Measurements and the choice of route follow with `pkg/encode_mac`.
+**Decision: convert to NV12 on the GPU, and give that surface to the encoder.** A frame drawn with Metal reaches Apple's hardware H.264 encoder without a CPU copy. The code and checks are in `pkg/encode_mac`.
+
+## The two routes
+
+| | NV12 from a compute pass | BGRA straight in |
+|---|---|---|
+| CPU readbacks | 0 | 0 |
+| Lowest SSIM at 1080p: Y, Cb, Cr | 0.9983, 0.9922, 0.9917 | 0.9979, **0.9859, 0.9861** |
+| Lowest SSIM at 2160p: Y, Cb, Cr | 0.9992, 0.9951, 0.9954 | 0.9989, 0.9923, 0.9924 |
+| Largest error in a flat patch | 0 codes | 1 code |
+| Encoder shares our surface pool | yes | no |
+
+The pass line is 0.99, so BGRA misses it at 1080p. NV12 also costs little, and leaves the colour maths in our hands.
+
+**BGRA hides a conversion.** The list of input formats the encoder reports (`VideoEncoderPixelBufferAttributes`) has no BGRA, and `PixelBufferPoolIsShared` is false on that route. VideoToolbox must therefore convert each frame into a surface of its own. Neither left nor centre chroma in our reference matches its result to 0.99, so its chroma filter is not ours.
+
+**What we could not see:** which hardware does that conversion, and how long it takes. It takes no pixel locks in our process, and the encoder's helper process used under 0.1 s of CPU time for 150 frames at 2160p on every route, so a CPU conversion is unlikely. It did not slow the encoder either.
+
+## Measurements
+
+Apple M5, macOS 26.2, 150 frames, B-frames off. Each value is the median over runs, with the lowest and highest run in brackets where they matter. There were 9 runs per route at 1080p and 3 at 2160p, with the routes taking turns. The laptop was in use, at a load average of 8 to 10.
+
+| 1920x1080 | NV12 | BGRA | CPU readback |
+|---|---|---|---|
+| Draw, GPU ms per frame | 0.55 | 0.55 | 0.55 |
+| Convert, GPU ms per frame | 0.21 | hidden | hidden |
+| Copy, CPU ms per frame | 0 | 0 | 0.97 (0.88 to 1.36) |
+| Encode, ms per frame | 3.63 | 3.63 | 3.63 |
+| Frames per second | 259 (191 to 266) | 252 (165 to 266) | 260 (232 to 265) |
+| Peak memory, MB | 185 | 149 | 166 |
+| CPU energy, mJ per run | 257 (201 to 290) | 252 (234 to 294) | 765 (674 to 877) |
+
+| 3840x2160 | NV12 | BGRA | CPU readback |
+|---|---|---|---|
+| Draw, GPU ms per frame | 2.10 | 2.10 | 2.10 |
+| Convert, GPU ms per frame | 0.81 | hidden | hidden |
+| Copy, CPU ms per frame | 0 | 0 | 4.88 (4.12 to 5.26) |
+| Encode, ms per frame | 13.72 | 13.73 | 13.74 |
+| Frames per second | 72.0 (71.9 to 72.1) | 71.6 (69.5 to 71.8) | 71.2 (68.6 to 71.3) |
+| Peak memory, MB | 354 | 339 | 404 |
+| CPU energy, mJ per run | 517 (257 to 632) | 450 (324 to 478) | 2410 (1760 to 2506) |
+
+**Skipping the readback did not make this scene faster.** The encoder is the slowest step and the other steps overlap with it. What it saves is CPU work: about a third of the energy at 1080p and a fifth at 2160p. That should matter more once the CPU is also running JavaScript and layout, but we have not measured that.
+
+Under heavier load (14 to 19) speeds at 1080p spread widely on every route, for example 51 to 260 frames per second for BGRA. Those runs are not in the tables.
+
+- Encode time is the median gap between two finished frames while more are waiting.
+- Frames per second excludes opening the encoder, which took about 75 ms at 1080p and 75 to 92 ms at 2160p.
+- CPU energy comes from `proc_pid_rusage` and covers our process only. It leaves out the GPU and the encoder, which cannot be read without administrator rights.
+- The clip compresses easily: about 5 Mbit/s at 1080p, against a target of 20.
+
+## Evidence that no pixel is read back
+
+1. All pixel reads in the package go through one function, which counts them. The count is 0 on both direct routes and 150 on the readback route.
+2. `tools/count_reads.m` replaces the system's own functions and counts calls from every library in the process, Apple's included.
+
+| 150 frames at 1080p | NV12 | BGRA | CPU readback |
+|---|---|---|---|
+| `CVPixelBufferLockBaseAddress` | 0 | 0 | 300 |
+| `IOSurfaceLock` | 0 | 0 | 300 |
+| Metal texture reads | 0 | 0 | 0 |
+| Bytes through `memcpy` and `memmove` | 15 MB | 16 MB | 2505 MB |
+
+One 1080p frame is 8.3 MB, so 15 MB in total cannot be 150 frames. The tool cannot see copies that a compiler wrote inline, or other processes. We did not take an Instruments trace, because it needs developer mode, which only an administrator can turn on.
+
+## What surprised us
+
+- **Decode times need a shift.** With B-frames on, VideoToolbox counts decode times 0, 1, 2 in decode order, so some frames decode after they should be shown. The MP4 muxer must shift them, or use signed composition offsets.
+- **"Hardware" must be required.** The session is asked for hardware only, and the answer is read back. Virtual machines may have no encoder, so tests that need one report themselves as skipped.
 
 ## What a frame must carry
 
