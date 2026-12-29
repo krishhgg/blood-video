@@ -121,11 +121,12 @@ An element with a transform has coordinates of its own, from the whole pixel on 
 
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
-Clips, corners and scales still differ from Chromium in single pixels at edges. Each number is the largest that we saw, of 255, on Linux arm64:
+Clips, corners and scales still differ from Chromium in single pixels at edges. What the drawing itself does in another way is in [drawing.md](drawing.md#known-differences). Each number is the largest that we saw, of 255, on Linux arm64:
 
 | Known difference | How far off |
 |---|---|
 | The edges of turned and skewed boxes | 43 |
+| A diagonal gradient with two colours at the same place, if the centres of pixels lie exactly on the border between them. The last digit then decides which colour such a pixel has. Whether there are such pixels depends on the size of the box and on the angle, not on the percentage alone. In 108 gradients from black to white it was 146 pixels in 14 of them. In boxes of 100x100 and 120x80 it was up to 66 pixels. | as far as the two colours |
 | Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 45 |
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
 | Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
