@@ -1,3 +1,31 @@
 Package {
     name: "encode_mac"
+    entry: "bvideo.encode_mac.main"
+    ffi: Ffi {
+        symbols: [
+            // Apple framework functions, constants and classes.
+            "kCF*", "kCM*", "kCV*", "kVT*", "CF*", "CM*", "CV*", "VT*", "MTL*",
+            // The C runtime.
+            "bvideo_encode_mac_output", "calloc", "clock_gettime_nsec_np",
+            "dispatch_semaphore_create", "dispatch_semaphore_signal", "dispatch_semaphore_wait",
+            "dispatch_time", "free", "getpid", "memcpy", "objc_autoreleasePoolPop",
+            "objc_autoreleasePoolPush", "objc_release", "objc_retain", "os_unfair_lock_lock",
+            "os_unfair_lock_unlock", "proc_pid_rusage", "usleep",
+            // Objective-C selectors.
+            "GPUEndTime", "GPUStartTime", "UTF8String", "colorAttachments", "commandBuffer",
+            "commit", "computeCommandEncoder", "dispatchThreads:threadsPerThreadgroup:",
+            "drawPrimitives:vertexStart:vertexCount:instanceCount:", "endEncoding",
+            "localizedDescription", "new", "newCommandQueue",
+            "newComputePipelineStateWithFunction:error:", "newFunctionWithName:",
+            "newLibraryWithSource:options:error:", "newRenderPipelineStateWithDescriptor:error:",
+            "newTextureWithDescriptor:iosurface:plane:", "objectAtIndexedSubscript:",
+            "renderCommandEncoderWithDescriptor:", "renderPassDescriptor",
+            "setComputePipelineState:", "setFragmentBytes:length:atIndex:", "setFragmentFunction:",
+            "setLoadAction:", "setPixelFormat:", "setRenderPipelineState:",
+            "setStoreAction:", "setTexture:", "setTexture:atIndex:", "setUsage:",
+            "setVertexBytes:length:atIndex:", "setVertexFunction:", "status",
+            "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "waitUntilCompleted",
+        ]
+        macos: Link { frameworks: ["CoreFoundation", "Foundation", "CoreMedia", "CoreVideo", "IOSurface", "Metal", "VideoToolbox"] }
+    }
 }

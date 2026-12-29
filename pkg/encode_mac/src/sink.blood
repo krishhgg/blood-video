@@ -1,0 +1,703 @@
+namespace bvideo.encode_mac
+
+/// How a frame gets from the render target to the encoder.
+@derive(Copy, Eq, Show)
+pub enum Route {
+    /// The render target itself goes to the encoder.
+    Bgra
+    /// A compute pass writes BT.709 video range NV12, and that goes to the encoder.
+    Nv12
+    /// The render target is copied to the CPU and into a new surface. Only for comparison.
+    Readback
+}
+
+@derive(Copy)
+pub struct Config {
+    pub width: u64
+    pub height: u64
+    /// Frames per second, as a fraction.
+    pub rate_num: i32 = 30
+    pub rate_den: i64 = 1
+    pub route: Route = .Nv12
+    pub bit_rate: i32
+    /// Let the encoder use B-frames. Packets then arrive in decode order, with decode times that
+    /// are not ready for the contract's muxer. See `Packet.decode`.
+    pub reorder: bool = false
+    /// The most frames given to the encoder and not yet returned. At least 4 with `reorder`.
+    pub pending: u64 = 6
+}
+
+@derive(Show)
+pub enum Error {
+    NoGpu
+    /// This machine has no hardware H.264 encoder, or none is free. Virtual machines often have
+    /// none. Any other failure to open one is `Video`.
+    NoHardwareEncoder { status: i32 }
+    /// The encoder opened, but it runs on the CPU.
+    SoftwareEncoder
+    /// Width and height must be even and not zero. The rates and `pending` must be above zero, and
+    /// `pending` must be at least 4 with `reorder`.
+    BadConfig
+    /// `finish` was called already, so the sink takes no more frames.
+    Finished
+    /// The encoder returned a frame that was never given to it.
+    UnknownFrame { tag: u64 }
+    /// A frame must draw something.
+    NoQuads
+    TooManyQuads { count: u64 }
+    Shader { message: str }
+    Gpu { step: str }
+    Video { step: str, status: i32 }
+    Dropped { frame: u64 }
+    /// The encoder returned nothing for five seconds.
+    Stalled { sent: u64, received: u64 }
+    MixedTimescales { presentation: i32, other: i32 }
+    WrongCount { sent: u64, received: u64 }
+}
+
+/// One encoded frame, in decode order.
+pub struct Packet {
+    pub frame: u64
+    /// Times are in units of `1 / timescale` seconds.
+    pub presentation: i64
+    /// As VideoToolbox reports it: frames in decode order, counted from zero. It is not shifted
+    /// yet, so with B-frames it is later than `presentation` for some of them. The contract does
+    /// not allow that, so those packets are not ready for the contract's muxer.
+    pub decode: i64
+    pub duration: i64
+    pub timescale: i32
+    pub keyframe: bool
+    /// SPS, then PPS. Filled for keyframes only.
+    pub sets: Vec<Vec<u8>>
+    /// Units with a big-endian length of `length_size` bytes in front of each.
+    pub bytes: Vec<u8>
+    pub length_size: u64
+}
+
+@derive(Copy)
+pub struct Timing {
+    pub draw_ms: f64 = 0.0
+    pub convert_ms: f64 = 0.0
+    /// CPU time spent copying pixels, in the `Readback` route.
+    pub copy_ms: f64 = 0.0
+    /// From submission until the encoder's callback. Includes waiting behind earlier frames.
+    pub encode_ms: f64 = 0.0
+    /// Since the encoder returned the previous frame. While frames are waiting for the encoder,
+    /// this is what one frame costs it.
+    pub encode_step_ms: f64 = 0.0
+}
+
+@derive(Copy)
+pub struct Counters {
+    /// Frames whose pixels the CPU read, and how many bytes.
+    pub readbacks: u64 = 0
+    pub readback_bytes: u64 = 0
+    pub sent: u64 = 0
+    pub received: u64 = 0
+    /// Times the renderer had to wait because every surface or encoder slot was taken.
+    pub waits: u64 = 0
+}
+
+/// Work given to the GPU and not yet to the encoder.
+@derive(Copy)
+priv struct Flight {
+    priv frame: u64
+    priv draw: Ref
+    priv convert: Option<Ref>
+    priv target: Ref
+    priv converted: Option<Ref>
+}
+
+/// Metal's limit for data passed without a buffer object.
+priv const MAX_QUAD_BYTES: u64 = 4096
+/// With B-frames the encoder keeps frames until a later one arrives. The Apple M5 encoder stalls
+/// with 3 pending frames and runs with 4. It refuses `MaxFrameDelayCount`, so we cannot set a
+/// limit. An encoder that keeps more still ends in `Error.Stalled`, not in a hang.
+priv const MIN_REORDER_PENDING: u64 = 4
+/// GPU frames allowed ahead of the one being handed to the encoder.
+priv const GPU_AHEAD: u64 = 3
+priv const MACOS: u8 = 1
+priv const BGRA: i32 = 1111970369
+priv const NV12: i32 = 875704438
+priv const H264: u32 = 1635148593
+priv const POOL_FULL: i32 = -6689
+/// `kVTCouldNotFindVideoEncoderErr` and `kVTVideoEncoderNotAvailableNowErr`.
+priv const NO_ENCODER_FOUND: i32 = -12908
+priv const NO_ENCODER_FREE: i32 = -12915
+
+// The callback's memory: a header of 8-byte words, then one record per pending frame.
+priv const CTX_SEMAPHORE: u64 = 0
+priv const CTX_LOCK: u64 = 1
+priv const CTX_COUNT: u64 = 2
+priv const CTX_CAPACITY: u64 = 3
+priv const CTX_RECORDS: u64 = 4
+/// Sample, tag, status, flags, time.
+priv const RECORD_WORDS: u64 = 5
+
+/// What `open_with` connects. Only `Hardware` is for real use.
+@derive(Copy, Eq)
+priv enum Encoder {
+    Hardware
+    /// Draws without encoding, for tests on machines without an encoder.
+    Absent
+    /// Asks for the CPU encoder, to test that it is refused.
+    Software
+}
+
+/// Owns the surfaces, the GPU objects and the encoder for one video.
+pub linear struct Sink {
+    priv config: Config
+    priv owned: Vec<Ref>
+    priv device: Ref
+    priv queue: Ref
+    priv draw_pipeline: Ref
+    priv convert_pipeline: Ref
+    priv targets: Ref
+    priv encodable: Ref
+    priv limits: Ref
+    priv session: Option<Ref>
+    priv semaphore: Ref
+    priv context: std.ffi.MutPtr<u64>
+    priv taken: u64
+    priv last_finished: u64
+    priv flights: Vec<Flight>
+    priv sent_at: Vec<u64>
+    priv timings: Vec<Timing>
+    priv counters: Counters
+    priv staging: Vec<u8>
+    priv finished: bool
+}
+
+priv fn constant(p: std.ffi.Ptr<Ref>) -> Ref needs { std.Unsafe } { p.read() }
+
+priv fn check(step: str, status: i32) fails { Error } {
+    if status != 0 { fail Error.Video { step: step.clone(), status } }
+}
+
+priv fn some(value: Option<Ref>, step: str) -> Ref fails { Error } {
+    let .Some(r) = value else { fail Error.Gpu { step: step.clone() } }
+    r
+}
+
+/// Keep `r` until the setup it belongs to is torn down.
+priv fn keep(mut owned: Vec<Ref>, value: Option<Ref>, step: str) -> Ref fails { Error } {
+    let r = some(value, step)?
+    owned.push(r)
+    r
+}
+
+priv fn text(mut owned: Vec<Ref>, s: std.ffi.CStr) -> Ref needs { Foundation } fails { Error } {
+    keep(mut owned, Foundation.string(.None, s, 0x08000100), "string")?
+}
+
+priv fn number(mut owned: Vec<Ref>, n: i32) -> Ref needs { Foundation } fails { Error } {
+    keep(mut owned, Foundation.number(.None, 3, [n]), "number")?
+}
+
+priv fn dictionary(mut owned: Vec<Ref>, pairs: [(Ref, Ref)]) -> Ref needs { Foundation } fails { Error } {
+    let d = keep(mut owned, Foundation.dictionary(.None, 0, Foundation.dictionary_keys(), Foundation.dictionary_values()), "dictionary")?
+    for (k, v) in pairs { Foundation.dictionary_set(d, k, v) }
+    d
+}
+
+/// What our surfaces and the encoder's input have in common: IOSurface storage that Metal can use.
+priv fn surface_attributes(mut owned: Vec<Ref>, config: Config, format: i32) -> Ref needs { Apple, std.Unsafe } fails { Error } {
+    dictionary(mut owned, [
+        (constant(CoreVideo.format_key()), number(mut owned, format)?),
+        (constant(CoreVideo.width_key()), number(mut owned, config.width.to_i32())?),
+        (constant(CoreVideo.height_key()), number(mut owned, config.height.to_i32())?),
+        (constant(CoreVideo.surface_key()), dictionary(mut owned, [])?),
+        (constant(CoreVideo.metal_key()), constant(Foundation.cf_true())),
+    ])?
+}
+
+priv fn error_text(error: Option<Ref>) -> str needs { Foundation } {
+    let .Some(e) = error else { return "no message" }
+    Foundation.utf8(Foundation.description(e)).to_str() ?? "unreadable message"
+}
+
+priv fn function(mut owned: Vec<Ref>, library: Ref, name: std.ffi.CStr) -> Ref needs { Foundation, Metal } fails { Error } {
+    let label = text(mut owned, name)?
+    keep(mut owned, Metal.new_function(library, label), "shader function")?
+}
+
+priv fn release_all(owned: Vec<Ref>) needs { Foundation } {
+    for r in owned { Foundation.release(r) }
+}
+
+/// Only a missing encoder may count as one. Tests skip on it, so any other failure must stay visible.
+priv fn session_error(status: i32) -> Error {
+    if status == NO_ENCODER_FOUND || status == NO_ENCODER_FREE { .NoHardwareEncoder { status } } else { .Video { step: "create session", status } }
+}
+
+priv fn specification(mut owned: Vec<Ref>, encoder: Encoder) -> Ref needs { Apple, std.Unsafe } fails { Error } {
+    if encoder is .Software { return dictionary(mut owned, [(constant(Video.enable_hardware()), constant(Foundation.cf_false()))])? }
+    dictionary(mut owned, [(constant(Video.require_hardware()), constant(Foundation.cf_true()))])?
+}
+
+priv fn open_session(mut owned: Vec<Ref>, config: Config, encoder: Encoder, context: std.ffi.MutPtr<u64>) -> Ref needs { Apple, std.Unsafe } fails { Error } {
+    let yes = constant(Foundation.cf_true())
+    let wanted = specification(mut owned, encoder)?
+    let source = surface_attributes(mut owned, config, if config.route is .Nv12 { NV12 } else { BGRA })?
+    let created: Option<Ref> = .None
+    let status = Video.create(
+        .None, config.width.to_i32(), config.height.to_i32(), H264, wanted, source,
+        .None, Video.callback(), std.ffi.MutPtr.from_raw<u8>(context.raw()), mut created,
+    )
+    let .Some(session) = created else { fail session_error(status) }
+    errdefer {
+        Video.invalidate(session)
+        Foundation.release(session)
+    }
+    check("create session", status)?
+    let hardware: Option<Ref> = .None
+    let _ = Video.get(session, constant(Video.using_hardware()), .None, mut hardware)
+    let accelerated = if hardware is .Some(h) { h.raw == yes.raw } else { false }
+    if hardware is .Some(h) { Foundation.release(h) }
+    if !accelerated { fail Error.SoftwareEncoder }
+
+    let reorder = if config.reorder { yes } else { constant(Foundation.cf_false()) }
+    let settings = [
+        ("profile", constant(Video.profile_key()), constant(Video.profile_high())),
+        ("real time", constant(Video.real_time()), constant(Foundation.cf_false())),
+        ("reordering", constant(Video.reordering()), reorder),
+        ("bit rate", constant(Video.bit_rate()), number(mut owned, config.bit_rate)?),
+        ("frame rate", constant(Video.frame_rate()), number(mut owned, whole_rate(config))?),
+        ("keyframe interval", constant(Video.key_interval()), number(mut owned, 60)?),
+        ("primaries", constant(Video.primaries()), constant(CoreVideo.primaries_709())),
+        ("transfer", constant(Video.transfer()), constant(CoreVideo.transfer_709())),
+        ("matrix", constant(Video.matrix()), constant(CoreVideo.matrix_709())),
+    ]
+    for (name, key, value) in settings { check(name, Video.set(session, key, value))? }
+    check("prepare", Video.prepare(session))?
+    session
+}
+
+/// Whole frames per second, rounded up. The encoder refuses 0.
+priv fn whole_rate(config: Config) -> i32 { ((config.rate_num.to_i64() + config.rate_den - 1) / config.rate_den).to_i32() }
+
+priv fn build(mut owned: Vec<Ref>, config: Config, encoder: Encoder, semaphore: Ref, context: std.ffi.MutPtr<u64>) -> Sink needs { Apple, std.Unsafe } fails { Error } {
+    let .Some(device) = Metal.default_device() else { fail Error.NoGpu }
+    owned.push(device)
+    let queue = keep(mut owned, Metal.new_queue(device), "command queue")?
+
+    let error: Option<Ref> = .None
+    let source = provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(SHADERS) catch { std.Malformed { .. } => c"" }
+        text(mut owned, c)?
+    }
+    let library = Metal.new_library(device, source, .None, mut error)
+    if library is .None { fail Error.Shader { message: error_text(error) } }
+    let library = keep(mut owned, library, "library")?
+
+    let d = Metal.new_object(Metal.pipeline_descriptor_class())
+    owned.push(d)
+    Metal.set_vertex(d, function(mut owned, library, c"scene_vertex")?)
+    Metal.set_fragment(d, function(mut owned, library, c"scene_fragment")?)
+    Metal.set_pixel_format(Metal.attachment(Metal.attachments(d), 0), 80)
+    let draw = Metal.new_render_pipeline(device, d, mut error)
+    if draw is .None { fail Error.Shader { message: error_text(error) } }
+    let draw_pipeline = keep(mut owned, draw, "draw pipeline")?
+    let convert = Metal.new_compute_pipeline(device, function(mut owned, library, c"to_nv12")?, mut error)
+    if convert is .None { fail Error.Shader { message: error_text(error) } }
+    let convert_pipeline = keep(mut owned, convert, "convert pipeline")?
+
+    let targets: Option<Ref> = .None
+    check("render pool", CoreVideo.new_pool(.None, .None, surface_attributes(mut owned, config, BGRA)?, mut targets))?
+    let targets = keep(mut owned, targets, "render pool")?
+    let encodable: Option<Ref> = .None
+    let format = if config.route is .Nv12 { NV12 } else { BGRA }
+    check("encoder pool", CoreVideo.new_pool(.None, .None, surface_attributes(mut owned, config, format)?, mut encodable))?
+    let encodable = keep(mut owned, encodable, "encoder pool")?
+    let most = (config.pending + GPU_AHEAD + 1).to_i32()
+    let limits = dictionary(mut owned, [(constant(CoreVideo.threshold_key()), number(mut owned, most)?)])?
+
+    let session: Option<Ref> = if encoder is .Absent { .None } else { .Some(open_session(mut owned, config, encoder, context)?) }
+    Sink {
+        config, owned: std.mem.take(mut owned), device, queue, draw_pipeline, convert_pipeline, targets, encodable, limits,
+        session, semaphore, context, taken: 0, last_finished: 0, flights: [], sent_at: [], timings: [],
+        counters: Counters {}, staging: [], finished: false,
+    }
+}
+
+/// Open the GPU and a hardware H.264 High profile encoder. Never falls back to software.
+pub fn Sink.open(config: Config) -> Sink needs { Apple, std.Unsafe } fails { Error } { open_with(config, .Hardware)? }
+
+priv fn open_with(config: Config, encoder: Encoder) -> Sink needs { Apple, std.Unsafe } fails { Error } {
+    if config.width == 0 || config.height == 0 || config.width % 2 != 0 || config.height % 2 != 0 { fail Error.BadConfig }
+    if config.rate_num <= 0 || config.rate_den <= 0 || config.bit_rate <= 0 || config.pending == 0 { fail Error.BadConfig }
+    if config.reorder && config.pending < MIN_REORDER_PENDING { fail Error.BadConfig }
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    let owned: Vec<Ref> = []
+    errdefer release_all(owned)
+    let semaphore = keep(mut owned, System.semaphore(0), "semaphore")?
+    let capacity = config.pending + 1
+    let words = CTX_RECORDS + capacity * RECORD_WORDS
+    let memory = System.allocate(std.ffi.CSize.from_u64(words), std.ffi.CSize.from_u64(8))
+    if memory.is_null() { fail Error.Gpu { step: "allocate" } }
+    errdefer System.free(memory)
+    let context = std.ffi.MutPtr.from_raw<u64>(memory.raw())
+    context.write_at(CTX_SEMAPHORE, semaphore.raw)
+    context.write_at(CTX_CAPACITY, capacity)
+    build(mut owned, config, encoder, semaphore, context)?
+}
+
+/// VideoToolbox calls this on a thread of its own, once per frame. It only records the result
+/// and wakes the renderer. At most `pending` records are unread, so the ring cannot overflow.
+@target(os: "macos")
+@c_fn("bvideo_encode_mac_output")
+pub fn output_callback(context: Option<std.ffi.Ptr<u8>>, tag: Option<std.ffi.Ptr<u8>>, status: i32, flags: u32, sample: Option<Ref>) {
+    provide { System, Foundation, std.Unsafe } {
+        let .Some(raw) = context else { return }
+        let c = std.ffi.MutPtr.from_raw<u64>(raw.raw())
+        let lock = std.ffi.MutPtr.from_raw<u32>(c.add(CTX_LOCK).raw())
+        System.lock(lock)
+        let count = c.read_at(CTX_COUNT)
+        let at = CTX_RECORDS + count % c.read_at(CTX_CAPACITY) * RECORD_WORDS
+        c.write_at(at, if sample is .Some(s) { Foundation.retain(s).raw } else { 0 })
+        c.write_at(at + 1, if tag is .Some(t) { t.raw() } else { 0 })
+        c.write_at(at + 2, std.i32.to_u32(status).to_u64())
+        c.write_at(at + 3, flags.to_u64())
+        c.write_at(at + 4, System.nanoseconds(8))
+        c.write_at(CTX_COUNT, count + 1)
+        System.unlock(lock)
+        let _ = System.semaphore_signal(Ref { raw: c.read_at(CTX_SEMAPHORE) })
+    }
+}
+
+/// The parameter sets, or none unless `wanted`, and the size of the length before each unit.
+priv fn parameter_sets(format: Ref, wanted: bool) -> (Vec<Vec<u8>>, u64) needs { Video, std.Unsafe } fails { Error } {
+    let sets: Vec<Vec<u8>> = []
+    let length_size: i32 = 0
+    let i: u64 = 0
+    loop {
+        let bytes = std.ffi.Ptr.null<u8>()
+        let size = std.ffi.CSize.from_u64(0)
+        let count = std.ffi.CSize.from_u64(0)
+        check("parameter sets", Video.parameter_set(format, std.ffi.CSize.from_u64(i), mut bytes, mut size, mut count, mut length_size))?
+        if !wanted { break }
+        sets.push([bytes.read_at(k) for k in 0..size.to_u64()])
+        i += 1
+        if i >= count.to_u64() { break }
+    }
+    (sets, length_size.to_u64())
+}
+
+/// A sample is a keyframe unless its first attachment says that it is not.
+priv fn is_keyframe(attachments: Option<Ref>) -> bool needs { Foundation, Video, std.Unsafe } {
+    let .Some(list) = attachments else { return true }
+    if Foundation.array_count(list) == 0 { return true }
+    let .Some(not_sync) = Foundation.dictionary_get(Foundation.array_at(list, 0), constant(Video.not_sync())) else { return true }
+    not_sync.raw != constant(Foundation.cf_true()).raw
+}
+
+priv fn same_timescale(presentation: i32, other: i32) fails { Error } {
+    if presentation != other { fail Error.MixedTimescales { presentation, other } }
+}
+
+/// The frame behind a tag. Tags are the frame number plus one, so that none is a null pointer.
+priv fn tagged_frame(tag: u64, frames: u64) -> u64 fails { Error } {
+    if tag == 0 || tag > frames { fail Error.UnknownFrame { tag } }
+    tag - 1
+}
+
+priv fn read_packet(sample: Ref, frame: u64) -> Packet needs { Apple, std.Unsafe } fails { Error } {
+    let presentation = Video.presentation(sample)
+    let decode = Video.decode(sample)
+    let has_decode = (decode.flags & 1) == 1
+    if has_decode { same_timescale(presentation.timescale, decode.timescale)? }
+    let duration = Video.duration(sample)
+    same_timescale(presentation.timescale, duration.timescale)?
+    let keyframe = is_keyframe(Video.attachments(sample, 0))
+    let (sets, length_size) = parameter_sets(some(Video.format(sample), "sample format")?, keyframe)?
+    let block = some(Video.data(sample), "sample data")?
+    let bytes = Vec.filled<u8>(Video.data_length(block).to_u64(), 0)
+    check("copy packet", Video.copy_data(block, std.ffi.CSize.from_u64(0), std.ffi.CSize.from_u64(bytes.len()), mut bytes))?
+    Packet {
+        frame, presentation: presentation.value,
+        // Without B-frames the encoder may leave the decode time unset: it equals the presentation time.
+        decode: if has_decode { decode.value } else { presentation.value },
+        duration: duration.value, timescale: presentation.timescale,
+        keyframe, sets, bytes, length_size,
+    }
+}
+
+/// Take one finished frame. Returns false if there is none and `wait` is false.
+priv fn take_output(mut s: Sink, wait: bool, mut out: Vec<Packet>) -> bool needs { Apple, std.Unsafe } fails { Error } {
+    let deadline = if wait { System.deadline(0, 5_000_000_000) } else { 0 }
+    if System.semaphore_wait(s.semaphore, deadline) != 0 {
+        if wait { fail Error.Stalled { sent: s.counters.sent, received: s.counters.received } }
+        return false
+    }
+    let at = CTX_RECORDS + s.taken % s.context.read_at(CTX_CAPACITY) * RECORD_WORDS
+    let raw = s.context.read_at(at)
+    let tag = s.context.read_at(at + 1)
+    let status = std.u32.to_i32(s.context.read_at(at + 2).to_u32())
+    let finished = s.context.read_at(at + 4)
+    s.taken += 1
+    s.counters.received += 1
+    defer { if raw != 0 { Foundation.release(Ref { raw }) } }
+    let frame = tagged_frame(tag, s.timings.len())?
+    s.timings[frame].encode_ms = (finished - s.sent_at[frame]).to_f64() / 1000000.0
+    if s.last_finished != 0 && finished > s.last_finished { s.timings[frame].encode_step_ms = (finished - s.last_finished).to_f64() / 1000000.0 }
+    s.last_finished = finished
+    check("encode frame", status)?
+    if raw == 0 { fail Error.Dropped { frame } }
+    out.push(read_packet(Ref { raw }, frame)?)
+    true
+}
+
+/// Hand a finished surface to the encoder, waiting while it already holds `pending` frames.
+priv fn submit(mut s: Sink, buffer: Ref, frame: u64, mut out: Vec<Packet>) needs { Apple, std.Unsafe } fails { Error } {
+    let session = some(s.session, "no encoder")?
+    // The stream does not carry the chroma position: VideoToolbox leaves it out, and left is what
+    // H.264 then means. We attach it because the encoder may convert the picture.
+    while s.counters.sent - s.counters.received >= s.config.pending {
+        s.counters.waits += 1
+        let _ = take_output(mut s, true, mut out)?
+    }
+    for (key, value) in [
+        (CoreVideo.primaries_key(), CoreVideo.primaries_709()),
+        (CoreVideo.transfer_key(), CoreVideo.transfer_709()),
+        (CoreVideo.matrix_key(), CoreVideo.matrix_709()),
+        (CoreVideo.chroma_key(), CoreVideo.chroma_left()),
+    ] { CoreVideo.attach(buffer, constant(key), constant(value), 1) }
+    let den = s.config.rate_den
+    s.sent_at[frame] = System.nanoseconds(8)
+    let time = MediaTime { value: frame.to_i64() * den, timescale: s.config.rate_num, flags: 1, epoch: 0 }
+    let duration = MediaTime { value: den, timescale: s.config.rate_num, flags: 1, epoch: 0 }
+    check("submit frame", Video.encode(session, buffer, move time, move duration, .None, std.ffi.Ptr.from_raw<u8>(frame + 1), .None))?
+    s.counters.sent += 1
+}
+
+/// A free surface from `pool`. The pool has a fixed size, so this waits when all are in use.
+priv fn acquire(mut s: Sink, pool: Ref, mut out: Vec<Packet>) -> Ref needs { Apple, std.Unsafe } fails { Error } {
+    let idle: u64 = 0
+    loop {
+        let buffer: Option<Ref> = .None
+        let status = CoreVideo.new_buffer(.None, pool, s.limits, mut buffer)
+        if status == 0 { return some(buffer, "surface")? }
+        if status != POOL_FULL { check("surface", status)? }
+        s.counters.waits += 1
+        if s.counters.sent > s.counters.received {
+            let _ = take_output(mut s, true, mut out)?
+        } else {
+            // Every frame is back, but the system still holds a surface for a moment.
+            idle += 1
+            if idle > 10000 { fail Error.Stalled { sent: s.counters.sent, received: s.counters.received } }
+            let _ = System.pause(100)
+        }
+    }
+}
+
+priv fn texture(s: Sink, buffer: Ref, format: u64, plane: u64, usage: u64) -> Ref needs { Apple } fails { Error } {
+    let div = plane + 1
+    let d = Metal.texture_descriptor(Metal.texture_descriptor_class(), format, s.config.width / div, s.config.height / div, 0)
+    Metal.set_usage(d, usage)
+    let surface = some(CoreVideo.surface(buffer), "IOSurface")?
+    some(Metal.new_texture(s.device, d, surface, plane), "texture")?
+}
+
+/// Record and start the draw. The command buffer keeps the texture alive.
+priv fn start_draw(s: Sink, target: Ref, quads: [scene.Quad]) -> Ref needs { Apple } fails { Error } {
+    let view = texture(s, target, 80, 0, 5)?
+    defer Foundation.release(view)
+    let commands = some(Metal.command_buffer(s.queue), "command buffer")?
+    let pass = Metal.render_pass(Metal.render_pass_class())
+    let attachment = Metal.attachment(Metal.attachments(pass), 0)
+    Metal.set_target(attachment, view)
+    // Clear to black, because quads need not cover the frame.
+    Metal.set_load(attachment, 2)
+    Metal.set_store(attachment, 1)
+    let encoder = some(Metal.render_encoder(commands, pass), "render encoder")?
+    let size = quads.len() * std.mem.size_of<scene.Quad>()
+    let frame = [s.config.width.to_i32(), s.config.height.to_i32()]
+    Metal.set_render_pipeline(encoder, s.draw_pipeline)
+    Metal.set_vertex_bytes(encoder, quads, size, 0)
+    Metal.set_frame_size(encoder, frame, 8, 1)
+    Metal.set_fragment_bytes(encoder, quads, size, 0)
+    Metal.draw(encoder, 4, 0, 4, quads.len())
+    Metal.end_encoding(encoder)
+    Metal.commit(commands)
+    Foundation.retain(commands)
+}
+
+priv fn start_convert(s: Sink, target: Ref, converted: Ref) -> Ref needs { Apple } fails { Error } {
+    let source = texture(s, target, 80, 0, 5)?
+    defer Foundation.release(source)
+    let luma = texture(s, converted, 10, 0, 2)?
+    defer Foundation.release(luma)
+    let chroma = texture(s, converted, 30, 1, 2)?
+    defer Foundation.release(chroma)
+    let commands = some(Metal.command_buffer(s.queue), "command buffer")?
+    let encoder = some(Metal.compute_encoder(commands), "compute encoder")?
+    Metal.set_compute_pipeline(encoder, s.convert_pipeline)
+    Metal.set_texture(encoder, source, 0)
+    Metal.set_texture(encoder, luma, 1)
+    Metal.set_texture(encoder, chroma, 2)
+    let grid = GpuSize { width: s.config.width / 2, height: s.config.height / 2, depth: 1 }
+    Metal.dispatch(encoder, move grid, move GpuSize { width: 16, height: 16, depth: 1 })
+    Metal.end_encoding(encoder)
+    Metal.commit(commands)
+    Foundation.retain(commands)
+}
+
+priv fn await_gpu(commands: Ref) -> f64 needs { Metal } fails { Error } {
+    Metal.wait(commands)
+    if Metal.status(commands) != 4 { fail Error.Gpu { step: "command buffer failed" } }
+    (Metal.gpu_end(commands) - Metal.gpu_start(commands)) * 1000.0
+}
+
+/// The only place where this package lets the CPU read pixels. Every call is counted.
+/// `rows` of `row_bytes` bytes land tightly packed at `offset` in `into`.
+priv fn read_plane(mut counters: Counters, base: std.ffi.MutPtr<u8>, stride: u64, row_bytes: u64, rows: u64, mut into: Vec<u8>, offset: u64) needs { System, std.Unsafe } {
+    for y in 0..rows {
+        let at = offset + y * row_bytes
+        let _ = System.copy_out(mut into.items.slice_mut(at, at + row_bytes), base.add(y * stride), std.ffi.CSize.from_u64(row_bytes))
+    }
+    counters.readback_bytes += rows * row_bytes
+}
+
+/// Wait until the GPU no longer uses the surfaces, then give them back. Every path ends here,
+/// also when a draw failed: its convert pass may still be running.
+priv fn release_flight(f: Flight) needs { Foundation, Metal } {
+    Metal.wait(f.draw)
+    if f.convert is .Some(c) {
+        Metal.wait(c)
+        Foundation.release(c)
+    }
+    Foundation.release(f.draw)
+    Foundation.release(f.target)
+    if f.converted is .Some(c) { Foundation.release(c) }
+}
+
+/// Copy the drawn frame to the CPU, then into a surface for the encoder.
+priv fn copy_through_cpu(mut s: Sink, target: Ref, mut out: Vec<Packet>) -> Ref needs { Apple, std.Unsafe } fails { Error } {
+    let row = s.config.width * 4
+    if s.staging.is_empty() { s.staging = Vec.filled<u8>(row * s.config.height, 0) }
+    let fresh = acquire(mut s, s.encodable, mut out)?
+    errdefer Foundation.release(fresh)
+    check("lock for reading", CoreVideo.lock(target, 1))?
+    read_plane(mut s.counters, CoreVideo.base(target), CoreVideo.stride(target).to_u64(), row, s.config.height, mut s.staging, 0)
+    s.counters.readbacks += 1
+    let _ = CoreVideo.unlock(target, 1)
+    check("lock for writing", CoreVideo.lock(fresh, 0))?
+    let base = CoreVideo.base(fresh)
+    let stride = CoreVideo.stride(fresh).to_u64()
+    for y in 0..s.config.height {
+        let _ = System.copy_in(base.add(y * stride), s.staging.view_of()[y * row..(y + 1) * row], std.ffi.CSize.from_u64(row))
+    }
+    let _ = CoreVideo.unlock(fresh, 0)
+    fresh
+}
+
+/// Wait for the oldest GPU frame and give it to the encoder. The encoder never sees a surface
+/// that the GPU may still be writing.
+priv fn retire(mut s: Sink, mut out: Vec<Packet>) needs { Apple, std.Unsafe } fails { Error } {
+    let f = s.flights.remove(0) catch { std.NotFound { .. } => return }
+    defer release_flight(f)
+    s.timings[f.frame].draw_ms = await_gpu(f.draw)?
+    if f.convert is .Some(c) { s.timings[f.frame].convert_ms = await_gpu(c)? }
+    if s.config.route is .Readback {
+        let start = System.nanoseconds(8)
+        let copy = copy_through_cpu(mut s, f.target, mut out)?
+        defer Foundation.release(copy)
+        s.timings[f.frame].copy_ms = (System.nanoseconds(8) - start).to_f64() / 1000000.0
+        submit(mut s, copy, f.frame, mut out)?
+    } else {
+        submit(mut s, f.converted ?? f.target, f.frame, mut out)?
+    }
+}
+
+/// Draw the next frame and queue it for encoding. Finished packets are appended to `out`.
+/// This call waits when the encoder falls behind.
+pub fn Sink.render(mut s: Sink, quads: [scene.Quad], mut out: Vec<Packet>) needs { Apple, std.Unsafe } fails { Error } {
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    if s.finished { fail Error.Finished }
+    while take_output(mut s, false, mut out)? {}
+    if quads.is_empty() { fail Error.NoQuads }
+    if quads.len() * std.mem.size_of<scene.Quad>() > MAX_QUAD_BYTES { fail Error.TooManyQuads { count: quads.len() } }
+    if s.flights.len() >= GPU_AHEAD { retire(mut s, mut out)? }
+    let frame = s.timings.len()
+    let target = acquire(mut s, s.targets, mut out)?
+    errdefer Foundation.release(target)
+    let converted: Option<Ref> = if s.config.route is .Nv12 { .Some(acquire(mut s, s.encodable, mut out)?) } else { .None }
+    errdefer { if converted is .Some(c) { Foundation.release(c) } }
+    let draw = start_draw(s, target, quads)?
+    errdefer {
+        Metal.wait(draw)
+        Foundation.release(draw)
+    }
+    let convert: Option<Ref> = if converted is .Some(c) { .Some(start_convert(s, target, c)?) } else { .None }
+    s.timings.push(Timing {})
+    s.sent_at.push(0)
+    s.flights.push(Flight { frame, draw, convert, target, converted })
+}
+
+/// Encode everything still queued and wait for the last packet. Fails unless every frame came back.
+/// After this call, also when it failed, the sink can only be closed.
+pub fn Sink.finish(mut s: Sink, mut out: Vec<Packet>) needs { Apple, std.Unsafe } fails { Error } {
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    if s.finished { fail Error.Finished }
+    s.finished = true
+    while !s.flights.is_empty() { retire(mut s, mut out)? }
+    let session = some(s.session, "no encoder")?
+    check("finish", Video.complete(session, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 }))?
+    while take_output(mut s, false, mut out)? {}
+    if s.counters.sent != s.counters.received || s.counters.sent != s.timings.len() {
+        fail Error.WrongCount { sent: s.counters.sent, received: s.counters.received }
+    }
+}
+
+/// Stop the encoder and release everything. Safe after an error, with frames still in flight.
+pub fn Sink.close(move s: Sink) needs { Apple, std.Unsafe } {
+    let Sink { owned, session, context, flights, taken, .. } = s
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    for f in flights { release_flight(f) }
+    if session is .Some(v) {
+        let _ = Video.complete(v, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 })
+        Video.invalidate(v)
+        Foundation.release(v)
+    }
+    for i in taken..context.read_at(CTX_COUNT) {
+        let raw = context.read_at(CTX_RECORDS + i % context.read_at(CTX_CAPACITY) * RECORD_WORDS)
+        if raw != 0 { Foundation.release(Ref { raw }) }
+    }
+    release_all(owned)
+    System.free(std.ffi.MutPtr.from_raw<u8>(context.raw()))
+}
+
+pub fn Sink.counters(s: Sink) -> Counters { s.counters }
+
+/// One entry per frame, in presentation order.
+pub fn Sink.timings(s: Sink) -> view Vec<Timing> { s.timings }
+
+/// What VideoToolbox says about its input, as text: whether it shares the client's surface pool,
+/// the attributes the encoder wants, and the encoder's name.
+pub fn Sink.describe(s: Sink) -> Vec<(str, str)> needs { Apple, std.Unsafe } {
+    let out: Vec<(str, str)> = []
+    let .Some(session) = s.session else { return out }
+    let pool = Foundation.pool_push()
+    defer Foundation.pool_pop(pool)
+    for (name, key) in [
+        ("hardware", Video.using_hardware()), ("encoder", Video.encoder_id()),
+        ("pool_shared", Video.pool_shared()), ("encoder_input", Video.encoder_attributes()),
+    ] {
+        let value: Option<Ref> = .None
+        let status = Video.get(session, constant(key), .None, mut value)
+        let shown = "unavailable, status $status"
+        if value is .Some(v) {
+            if Foundation.cf_description(v) is .Some(d) {
+                shown = Foundation.utf8(d).to_str() ?? "unreadable"
+                Foundation.release(d)
+            }
+            Foundation.release(v)
+        }
+        out.push((name.clone(), shown))
+    }
+    out
+}
