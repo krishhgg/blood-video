@@ -153,7 +153,7 @@ test "random flex boxes are as in Chromium" {
 }
 
 test "layouts that once differed are as in Chromium or refused" {
-    provide { std.sys.Host } { assert compare("reduced.txt")? == (76, 16) }
+    provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }
 
 priv fn repeated(text: str, times: u64) -> str {

@@ -393,16 +393,15 @@ priv fn item_space(item: Item, s: Style, inside: Inside) -> Space {
     Space { width: .Some(item.main), height: if item.is_stretched { .Some(item.cross) } else { .None }, base: inside.width, base_height }
 }
 
-/// Whether there is an image anywhere in a box. With `is_share`, only one whose height or limit for
-/// it is in %.
-priv fn has_image(boxes: Vec<LayoutBox>, at: u64, is_share: bool, mut l: Layout) -> bool fails { TooComplex } {
+/// Whether there is an image anywhere in a box whose height, or a limit for it, is in %.
+priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fails { TooComplex } {
     spend(mut l, 1)?
     for child in boxes[at].children {
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         if boxes[child].content is .Image { .. } {
-            if !is_share || c.height is .Set(.Percent(_)) || c.min_height is .Set(.Percent(_)) || c.max_height is .Set(.Percent(_)) { return true }
-        } else if has_image(boxes, child, is_share, mut l)? { return true }
+            if c.height is .Set(.Percent(_)) || c.min_height is .Set(.Percent(_)) || c.max_height is .Set(.Percent(_)) { return true }
+        } else if has_image_share(boxes, child, mut l)? { return true }
     }
     false
 }
@@ -426,7 +425,7 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
         }
     }
     let has_gap = count > 1 && (s.row_gap is .Percent(_) || s.column_gap is .Percent(_))
-    !has_gap && l.columns[at] == columns && !has_image(boxes, at, true, mut l)?
+    !has_gap && l.columns[at] == columns && !has_image_share(boxes, at, mut l)?
 }
 
 /// Whether an item has a size across that is a share of the width of this box.
@@ -462,7 +461,7 @@ priv fn write_items(boxes: Vec<LayoutBox>, items: Vec<Item>, inside: Inside, s: 
     for item in items {
         if column && !boxes[item.at].knows_width && has_share_down(boxes, item.at, mut l)? {
             // The width of the box was not known at first, and the margin follows it.
-            l.found.error("BV5001", "margin in %", "a margin or padding in % above or below something in this box changes a size, and the width of the box follows from its contents or from flex-wrap", boxes[item.at].source, "Give the margins in px, or give the box a width.")
+            l.found.error("BV5001", "margin in %", "a margin or an image's padding in % above or below something in this box changes a size, and the width that it is a share of is not certain", boxes[item.at].source, "Give the margin or padding in px, or give the box a `width` in px, without `min-width`, `max-width` or side padding in %.")
         }
         let _ = flow(boxes, item.at, item_space(item, s, inside), true, mut l)?
         let along = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }

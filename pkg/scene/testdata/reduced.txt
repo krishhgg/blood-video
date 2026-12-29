@@ -718,3 +718,5 @@
 0,0,40960,12800 0,0,2560,10240 0,0,2560,3840 0,3840,1920,3840
 <div style="position: relative; width: 640px; height: 360px"><div style="position: absolute"><div style="display: flex; flex-direction: column"><div style="width: 40px; min-width: 50%"><div style="display: flex"><img src="../title-card/public/river.png" style="display: block; width: 50px; margin-top: 20%" /></div></div></div></div></div>
 0,0,40960,23040 0,0,2560,4512 0,0,2560,4512 0,0,2560,4512 0,0,2560,4512 0,512,3200,4000
+<div style="position: relative; width: 640px; height: 360px"><div style="position: absolute"><div style="display: flex; flex-direction: column"><div style="box-sizing: border-box; width: 40px; padding: 0 5%"><div style="display: flex"><img src="../title-card/public/river.png" style="display: block; width: 50px; margin-top: 20%" /></div></div></div></div></div>
+0,0,40960,23040 0,0,2560,4460 0,0,2560,4460 0,0,2560,4460 128,0,2304,4460 128,460,3200,4000
