@@ -62,7 +62,7 @@ test "a font with other tables loads only if it does in Chromium, and takes the 
                 let f = parse(move data)?
                 // Chromium draws nothing for a glyph that does not exist, and `glyph_id` fails.
                 let id: Option<u32> = try { .Some(f.glyph_id(0xE000)?) } catch { Malformed { .. } => .None }
-                let m = f.line_metrics(100 * ONE)?
+                let m = f.line_metrics(100 * ONE, Weight.fixed())?
                 let work = LINE_WORK
                 let width: i64 = if id.is_none() { 0 } else if (id ?? 0) == 0 { other } else { advance_of(f, units_at(f, (id ?? 0).to_u64(), Weight.fixed(), mut work)?, 100 * ONE) * 64 / ONE }
                 "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},$width"
@@ -176,7 +176,7 @@ test "maps that share their bytes many times are refused" {
 /// Ascent, descent and the width of U+E000 at 100 px, in 64ths of a pixel as in the recordings.
 priv fn measured(move data: Vec<u8>) -> str fails { Malformed, Unsupported, OutOfRange } {
     let f = parse(move data)?
-    let m = f.line_metrics(100 * ONE)?
+    let m = f.line_metrics(100 * ONE, Weight.fixed())?
     let work = LINE_WORK
     let width = advance_of(f, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
     "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},${width * 64 / ONE}"

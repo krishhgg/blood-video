@@ -31,14 +31,20 @@ priv const WGHT: u32 = 0x77676874
 priv const FVAR: u32 = 0x66766172
 priv const AVAR: u32 = 0x61766172
 
+/// Lists of changes with the weight, at `at` in a table.
+@derive(Copy)
+priv struct Store {
+    table: Table
+    at: u64
+}
+
 /// How the widths change with the weight. `map` says where in the table it lists the row of each glyph,
 /// or is 0.
 @derive(Copy)
 priv struct Widths {
-    table: Table
+    /// None if the table is damaged. Chromium then never changes a width.
+    store: Option<Store>
     map: u64
-    /// False if the table is damaged. Chromium then never changes a width.
-    usable: bool
 }
 
 /// Reads `fvar` and `avar`. A font with another axis than the weight is unsupported.
@@ -120,23 +126,33 @@ priv fn bent(d: [u8], a: Axis, place: i64) -> i64 fails { Malformed } {
 
 /// Reads the header of `HVAR`. Its regions and its map must be readable as a whole.
 priv fn read_widths(d: [u8], t: Table) -> Widths {
-    let broken = Widths { table: t, map: 0, usable: false }
+    let broken = Widths { store: .None, map: 0 }
     try {
         // Chromium accepts every version.
         need(t, 0, 20)?
-        let store = u32_at(d, t, 4)?
-        let regions = store + u32_at(d, t, store + 2)?
-        let axes = u16_at(d, t, regions)?
-        if axes == 0 { return broken }
-        need(t, regions + 4, 6 * axes * u16_at(d, t, regions + 2)?)?
-        need(t, store + 8, 4 * u16_at(d, t, store + 6)?)?
+        let store = read_store(d, t, u32_at(d, t, 4)?)
+        if store.is_none() { return broken }
         let map = u32_at(d, t, 8)?
-        if map == 0 || !map_known(d, t, map) { return Widths { table: t, map: 0, usable: true } }
+        if map == 0 || !map_known(d, t, map) { return Widths { store, map: 0 } }
         let (at, count, bytes) = map_rows(d, t, map)?
         need(t, at, count * bytes)?
-        Widths { table: t, map: if count == 0 { 0 } else { map }, usable: true }
+        Widths { store, map: if count == 0 { 0 } else { map } }
     } catch {
         Malformed { .. } => broken,
+    }
+}
+
+/// The lists of changes at `at`, if Chromium can use them.
+priv fn read_store(d: [u8], t: Table, at: u64) -> Option<Store> {
+    try {
+        let regions = at + u32_at(d, t, at + 2)?
+        let axes = u16_at(d, t, regions)?
+        if axes == 0 { return .None }
+        need(t, regions + 4, 6 * axes * u16_at(d, t, regions + 2)?)?
+        need(t, at + 8, 4 * u16_at(d, t, at + 6)?)?
+        Option.Some(Store { table: t, at })
+    } catch {
+        Malformed { .. } => .None,
     }
 }
 
@@ -184,31 +200,51 @@ priv fn units_at(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fail
 
 /// How much wider the glyph is at this weight than in the font's own, in whole font units.
 priv fn width_change(f: Font, w: Widths, glyph: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
-    if !w.usable { return 0 }
-    let t = w.table
+    let .Some(store) = w.store else { return 0 }
+    let t = store.table
     let d = f.data.view_of()
-    let store = u32_at(d, t, 4)?
     let map = w.map
-    if map == 0 { return stored_change(d, t, store, 0, glyph, weight, mut work)? }
+    if map == 0 { return whole_change(stored_change(d, store, 0, glyph, weight, true, mut work)?) }
     let (first, count, bytes) = map_rows(d, t, map)?
     // Glyphs past the end of the map share its last entry.
     let at = first + std.num.min(glyph, count - 1) * bytes
     let packed = 0u64
     for i in 0..bytes { packed = (packed << 8) | u8_at(d, t, at + i)? }
     let bits = ((u8_at(d, t, map + 1)? & 15) + 1).to_u32()
-    stored_change(d, t, store, packed >> bits, packed & ((1u64 << bits) - 1), weight, mut work)?
+    whole_change(stored_change(d, store, packed >> bits, packed & ((1u64 << bits) - 1), weight, true, mut work)?)
 }
 
-/// Adds up one row of an item variation store, and rounds halves up.
-priv fn stored_change(d: [u8], t: Table, store: u64, list: u64, row: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
+/// Rounds 1/65536 font units to whole ones, halves up.
+priv fn whole_change(v: i64) -> i64 { floor_div(v + 32768, 65536) }
+
+/// Fails unless Chromium can use every list, for tables where a damaged one has other effects than in
+/// `HVAR`.
+priv fn check_store(d: [u8], t: Table, at: u64) -> Store fails { Malformed } {
+    let regions = at + u32_at(d, t, at + 2)?
+    if u16_at(d, t, at)? != 1 || u16_at(d, t, regions)? != 1 { fail malformed(t, at, .BadValue) }
+    let count = u16_at(d, t, regions + 2)?
+    need(t, regions + 4, 6 * count)?
+    let work = LINE_WORK
+    for i in 0..u16_at(d, t, at + 6)? {
+        let list = part32_at(d, t, at, at + 8 + 4 * i)?
+        spend(mut work, 1 + u16_at(d, t, list + 4)?, t, list)?
+        if !list_usable(d, t, list, count) { fail malformed(t, list, .BadValue) }
+    }
+    Store { table: t, at }
+}
+
+/// Adds up one row of an item variation store, in 1/65536 font unit. For widths, Chromium rounds how much
+/// of each change applies.
+priv fn stored_change(d: [u8], s: Store, list: u64, row: u64, weight: Weight, is_rounded: bool, mut work: u64) -> i64 fails { Malformed } {
     // This pair means that nothing changes.
     if list == 0xFFFF && row == 0xFFFF { return 0 }
-    let regions = store + u32_at(d, t, store + 2)?
+    let t = s.table
+    let regions = s.at + u32_at(d, t, s.at + 2)?
     if u16_at(d, t, regions)? != 1 { fail malformed(t, regions, .BadValue) }
-    if list >= u16_at(d, t, store + 6)? { return 0 }
+    if list >= u16_at(d, t, s.at + 6)? { return 0 }
     // An offset of 0 means that there is no such list.
-    let offset = u32_at(d, t, store + 8 + 4 * list)?
-    let data = store + offset
+    let offset = u32_at(d, t, s.at + 8 + 4 * list)?
+    let data = s.at + offset
     if offset == 0 || data + 6 > t.len { return 0 }
     let listed = u16_at(d, t, data + 4)?
     spend(mut work, 1 + listed, t, data)?
@@ -230,17 +266,23 @@ priv fn stored_change(d: [u8], t: Table, store: u64, list: u64, row: u64, weight
         }
         at += bytes
         let r = regions + 4 + 6 * u16_at(d, t, data + 6 + 2 * i)?
-        sum += change * part_of(i16_at(d, t, r)?, i16_at(d, t, r + 2)?, i16_at(d, t, r + 4)?, weight.place.to_i64())
+        let (part, whole) = share_of(i16_at(d, t, r)?, i16_at(d, t, r + 2)?, i16_at(d, t, r + 4)?, weight.place.to_i64())
+        sum += if is_rounded { change * mul_div(part, 65536, whole) } else { mul_div(change * 65536, part, whole) }
     }
-    floor_div(sum + 32768, 65536)
+    sum
 }
 
-/// How much of a change applies at this place, in 1/65536: Chromium rounds it to that, halves up. It grows
-/// from the start of the region to its peak and falls to its end. Regions that the specification calls
-/// invalid apply everywhere.
+/// How much of a change applies at this place, in 1/65536: Chromium rounds it to that, halves up.
 priv fn part_of(start: i64, peak: i64, end: i64, place: i64) -> i64 {
+    let (part, whole) = share_of(start, peak, end, place)
+    mul_div(part, 65536, whole)
+}
+
+/// The same before rounding, as a fraction. It grows from the start of the region to its peak and falls to
+/// its end. Regions that the specification calls invalid apply everywhere.
+priv fn share_of(start: i64, peak: i64, end: i64, place: i64) -> (i64, i64) {
     let valid = start <= peak && peak <= end && peak != 0 && !(start < 0 && end > 0)
-    if !valid || place == peak { return 65536 }
-    if place <= start || place >= end { return 0 }
-    if place < peak { mul_div(place - start, 65536, peak - start) } else { mul_div(end - place, 65536, end - peak) }
+    if !valid || place == peak { return (1, 1) }
+    if place <= start || place >= end { return (0, 1) }
+    if place < peak { (place - start, peak - start) } else { (end - place, end - peak) }
 }

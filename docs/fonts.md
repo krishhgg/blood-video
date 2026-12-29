@@ -78,7 +78,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 
 ## Reported as unsupported
 
-In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files that are still packed, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
+In fonts: CFF outlines, variable fonts with another axis than the weight, font collections, WOFF and WOFF2 files that are still packed, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
 
 In text:
 
@@ -108,11 +108,12 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 
 ### Weights in one file
 
-A variable font covers a range of weights in one file. `parse` still refuses these fonts, because their kerning and their replaced glyphs are not read at other weights yet. Widths and outlines are done, and will count once the rest is:
+A variable font covers a range of weights in one file. Widths, outlines, kerning and line heights follow the weight. A glyph that the font replaces at some weights is reported there. The code that lays out pages does not choose weights yet, and reports these fonts.
 
 ```blood
 let weight = f.weight_at(600, 100, 900)?       // font-weight, then the range in @font-face
 let run = f.shape(text, size, font.ShapeOptions { weight })?
+let line = f.line_metrics(size, weight)?
 let mask = f.mask_turned(run.glyphs[0].id, weight, font.Turn.upright(size), dx, dy, tone)?
 ```
 
@@ -150,7 +151,7 @@ Only whole numbers are taken for the weight. Chromium seems to cut others to a q
 
 `testdata/moves_font.py` builds two fonts for these steps, with 16 units to an em, so that a whole unit is easy to see. `testdata/capture_moves.mjs` records them on Linux x86-64: 309 rows of widths, which are all the same, and 480 drawings, with an SSIM above 0.96 and ink within 3%. Among them are contours that overlap at some weights only. The rounding to 1/64 was found with real fonts, and an independent measurement of single points confirmed it exactly.
 
-32 variable fonts from Google Fonts were compared at 13, 48 and 160 px and at weights 250, 333, 450, 617 and 755, with 40 letters each. JetBrains Mono, the only one without `HVAR`, is among them. Of 19,200 drawings, 90 are of six letters that their font replaces by another glyph at some weights (`rvrn`), such as a dollar sign without the inner bar. That is not read yet. For the other 19,110:
+32 variable fonts from Google Fonts were compared at 13, 48 and 160 px and at weights 250, 333, 450, 617 and 755, with 40 letters each. JetBrains Mono, the only one without `HVAR`, is among them. Of 19,200 drawings, 90 are of six letters that their font replaces by another glyph at some weights (`rvrn`), such as a dollar sign without the inner bar. `shape` reports those. For the other 19,110:
 
 | Size | Lowest SSIM | Mean SSIM | Ink | Outside the pass lines |
 |---|---|---|---|---|
@@ -158,13 +159,41 @@ Only whole numbers are taken for the weight. Chromium seems to cut others to a q
 | 48 px | 0.990 | 0.9994 | 0.984 to 1.021 | 0 |
 | 160 px | 0.994 | 0.9992 | 0.995 to 1.007 | 0 |
 
-The 13 are light letters whose ink is off by up to 7%. A thin edge there lies close to where Chromium fills one more quarter of a pixel. Static cuts of six of these fonts at weight 250 have it too, in 2 of 240 letters.
+The 13 miss the line for ink, which is 5%. Each of them has an SSIM of at least 0.967. A thin edge there lies close to where Chromium fills one more quarter of a pixel. The last column has the ink of a static cut of the same weight, made with fontTools 4.63.0. It misses in 4 of the same letters. In most others it is close, since the points of a cut are rounded to whole font units, which moves that edge.
+
+| At 13 px | Letter | SSIM | Ink | Ink of a static cut |
+|---|---|---|---|---|
+| Lora 250 | Ö | 0.989 | 1.054 | 1.054 |
+| Lora 333 | Ö | 0.989 | 1.054 | 1.054 |
+| Manrope 450 | t | 0.981 | 1.069 | 0.998 |
+| Montserrat 250 | ç | 0.994 | 1.059 | 1.005 |
+| Raleway 250 | 0 | 0.984 | 0.938 | 0.940 |
+| Raleway 333 | 0 | 0.990 | 0.949 | 0.952 |
+| Roboto 250 | o | 0.991 | 0.948 | 0.997 |
+| Saira 250 | & | 0.994 | 1.052 | 1.006 |
+| Source Sans 3 250 | o | 0.973 | 1.068 | 1.008 |
+| Source Sans 3 250 | $ | 0.991 | 1.051 | 1.005 |
+| Source Sans 3 250 | ö | 0.986 | 1.060 | 1.007 |
+| Source Sans 3 250 | ø | 0.967 | 1.068 | 1.020 |
+| Space Grotesk 250 | 8 | 0.987 | 0.933 | 0.933 |
 
 A damaged `gvar` does not stop Chromium from loading a font, unless the table is empty. It reads the moves for widths and for drawing in two ways, which disagree about damaged numbers. `font` never draws something else than Chromium: it gives the same, or it fails with `Malformed` when the glyph is used. `testdata/moves_damage.tsv` holds the answers for 2,768 copies of a font with one byte of `gvar` changed. Of 47,056 glyphs in them, 45,701 have the widths of Chromium and, where the recording can tell, its drawing. 1,355 fail. Two things are taken over from Chromium: a table whose head cannot be read counts as missing, and a set that asks for a peak that is not there is left out.
 
-One case is known to differ. In a font without `HVAR`, a set of moves with its peak at the font's own weight changes the widths in Chromium even at that weight. `font` does not look at `gvar` there.
+`parse` refuses a font in which a set of moves has its peak at the font's own weight. In Chromium such a set can change widths even at that weight, where `font` moves nothing. None of 548 families from Google Fonts has one.
 
 On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. Each point of a glyph counts once itself, and once more for each composite glyph that it is in, and each part counts 8. The heaviest glyph of 495 variable fonts from Google Fonts needs 41,576, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
+
+#### Kerning, replaced glyphs and line heights
+
+- **Kerning.** The changes of the values in GPOS are in `GDEF`. Chromium does not round them, neither the sum nor how much of each change applies. At the font's own weight there are none. An offset to a change that cannot be read counts as no change.
+- **Replaced glyphs.** GSUB and GPOS can list other lookups for a feature, under conditions on the weight. The first entry whose conditions all hold counts, with both ends included. No conditions always hold, and one of an unknown kind never does. Chromium reads these lists in fonts without an axis too, as at the font's own weight. `shape` uses the lookups they lead to, so a replaced glyph is reported like any other, mostly with the tag `rvrn`.
+- **Line heights.** `MVAR` can change ascent, descent and line gap (hasc, hdsc, hlgp), whichever table they come from. Each change is rounded to a whole font unit. The changes of the `usWin` values (hcla, hcld) have no effect.
+
+`testdata/pairs_font.py` builds fonts for all of this, and `testdata/capture_pairs.mjs` records them on Linux x86-64: 3,975 widths of kerned pairs, 308 rows of replaced glyphs and 156 line heights. All are the same.
+
+485 variable families from Google Fonts were compared with their Latin letters at five weights, 237 short texts each. 564,157 widths could be set. All are the same except for 19, which are off by 1/64 px. So are all 4,850 line heights. 10,568 texts were reported, 528 of them because of `rvrn`. Ten more families were refused, because they have colour glyphs.
+
+If one of these tables is damaged, Chromium ignores all of it or uses parts of it, and `font` fails with `Malformed` or gives the same as Chromium. `testdata/pairs_damage.tsv` has the answers for fonts with one byte of `GDEF`, `GSUB` or `MVAR` changed.
 
 ## How Chromium lays out a line
 

@@ -117,16 +117,18 @@ test "only the last 32 open brackets are remembered" {
 
 test "line metrics round each part on its own" {
     let f = parse(sample())?
-    let m = f.line_metrics(px(12.0))?
+    let m = f.line_metrics(px(12.0), Weight.fixed())?
     // 9.6, 2.4 and 1.08 px
     assert m == LineMetrics { ascent: 10 * ONE, descent: 2 * ONE, line_gap: ONE }
     assert m.normal_height() == 13 * ONE
 }
 
 test "sizes outside the range are refused" {
-    assert (try parse(sample())?.line_metrics(-1)).is_err()
-    assert (try parse(sample())?.line_metrics(MAX_SIZE + 1)).is_err()
-    assert parse(sample())?.line_metrics(0)?.normal_height() == 0
+    for size in [-1i64, MAX_SIZE + 1] {
+        let m: Option<LineMetrics> = try parse(sample())?.line_metrics(size, Weight.fixed())
+        assert m.is_none()
+    }
+    assert parse(sample())?.line_metrics(0, Weight.fixed())?.normal_height() == 0
 }
 
 test "digits after a narrow space in another element are refused with it" {

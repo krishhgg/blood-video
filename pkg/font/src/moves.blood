@@ -28,6 +28,38 @@ priv fn moves_usable(d: [u8], t: Table) -> bool {
     }
 }
 
+/// Whether a set of moves has its peak in the middle of the axis, so that it applies at all weights.
+priv fn has_lasting_moves(d: [u8], t: Table) -> bool fails { Malformed } {
+    let work = MAX_MOVES
+    let long = u16_at(d, t, 14)? & 1 != 0
+    let base = u32_at(d, t, 16)?
+    let peaks = shared_peaks(d, t)?
+    for glyph in 0..u16_at(d, t, 12)? {
+        let at = 20 + glyph * (if long { 4 } else { 2 })
+        spend(mut work, 1, t, at)?
+        let start = if long { u32_at(d, t, at)? } else { u16_at(d, t, at)? * 2 }
+        let end = if long { u32_at(d, t, at + 4)? } else { u16_at(d, t, at + 2)? * 2 }
+        // Damage is reported when the glyph is drawn.
+        if end < start + 4 || base + end > t.len { continue }
+        let g = Table { tag: GVAR, at: t.at + base + start, len: end - start }
+        let head = 4u64
+        for _ in 0..u16_at(d, g, 0)? & 0x0FFF {
+            spend(mut work, 1, t, at)?
+            if head + 6 > g.len { break }
+            let kind = u16_at(d, g, head + 2)?
+            let row = kind & 0x0FFF
+            if kind & 0x8000 != 0 {
+                if i16_at(d, g, head + 4)? == 0 { return true }
+                head += 2
+            } else if row < peaks && i16_at(d, t, u32_at(d, t, 8)? + 2 * row)? == 0 {
+                return true
+            }
+            head += if kind & 0x4000 != 0 { 8 } else { 4 }
+        }
+    }
+    false
+}
+
 /// The moves of a glyph's points at this weight, then those of its four measuring points: the origin, the
 /// end of its width, and two for vertical text. Empty if nothing moves. `ends` are the ends of the
 /// contours. For a composite glyph, `points` has one entry for each part and `ends` none.

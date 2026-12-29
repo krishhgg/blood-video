@@ -17,6 +17,7 @@ priv const NAME: u32 = 0x6E616D65
 priv const CMAP: u32 = 0x636D6170
 priv const LOCA: u32 = 0x6C6F6361
 priv const HVAR: u32 = 0x48564152
+priv const MVAR: u32 = 0x4D564152
 priv const GLYF: u32 = 0x676C7966
 priv const POST: u32 = 0x706F7374
 priv const KERN: u32 = 0x6B65726E
@@ -46,6 +47,10 @@ pub struct Font {
     priv gpos: Option<Table>
     priv gsub: Option<Table>
     priv gdef: Option<Table>
+    /// How kerning changes with the weight.
+    priv drift: Option<Store>
+    /// How the height of lines does, if the table lists that at all.
+    priv mvar: Option<Table>
     priv hvar: Option<Widths>
     priv gvar: Option<Table>
     priv axis: Option<Axis>
@@ -78,9 +83,11 @@ priv fn scale(f: Font, units: i64, size: i64) -> i64 { mul_div(units, size, f.un
 
 /// Reads the font's tables. The bytes are untrusted: damaged files fail and never trap.
 pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
-    // `read_font` knows the widths of these, but not yet their outlines and kerning.
-    if directory(data)?.find(FVAR).is_some() { fail Unsupported { feature: .VariableFont, tag: tag_text(FVAR) } }
-    read_font(move data)?
+    let f = read_font(move data)?
+    // In Chromium such moves can change a glyph at the font's own weight too, where `font` moves nothing.
+    // Of 548 families from Google Fonts none has any.
+    if f.gvar is .Some(t) && has_lasting_moves(f.data, t)? { fail Unsupported { feature: .VariableFont, tag: tag_text(GVAR) } }
+    f
 }
 
 priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
@@ -140,6 +147,8 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         if !moves_usable(d, t) { gvar = .None }
     }
 
+    if gsub is .Some(t) { check_swaps(d, t)? }
+    if gpos is .Some(t) { check_swaps(d, t)? }
     let line = Line {
         ascent: i16_at(d, hhea, 4)?
         descent: i16_at(d, hhea, 6)?
@@ -164,11 +173,15 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let chars = find_char_map(d, cmap)?
     let kern = dir.find(KERN)
     let gdef = dir.find(GDEF)
+    let drift: Option<Store> = .None
+    if gdef is .Some(t) && axis.is_some() { drift = read_drift(d, t)? }
+    let mvar: Option<Table> = if axis.is_some() { dir.find(MVAR) } else { .None }
+    if mvar is .Some(t) { check_line_changes(d, t)? }
     Font {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
         ascent: line.ascent, descent: -line.descent, line_gap: line.gap
-        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
+        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, drift, mvar, hvar, gvar, axis
         data: move data
     }
 }

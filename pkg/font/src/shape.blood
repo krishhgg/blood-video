@@ -44,8 +44,8 @@ priv const CHAR_WORK: u64 = 3_000
 /// first one still counts, and behind 32 to 70 it does not.
 priv const MAX_OPEN: u64 = 32
 
-/// Largest move of one glyph by all rules together, in font units.
-priv const MAX_SHIFT: i64 = 1073741824
+/// Largest move of one glyph by all rules together, in 1/65536 font unit.
+priv const MAX_SHIFT: i64 = 70368744177664
 /// Widest glyph in font units, so that its product with any size stays inside 64 bits.
 priv const MAX_UNITS: i64 = 2147483647
 /// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
@@ -112,7 +112,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         let hit = check_substitutions(f, chars, line, mut starters, plan, mut work.left)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
-        let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work.left)?
+        let moved = apply_positions(f, line, mut starters, plan, options.weight, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
     }
 
@@ -131,14 +131,22 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         let advance = advance_of(f, units, drawn_size(size))
         if options.weight.place != 0 && advance >= 32768 * ONE { fail OutOfRange.Position }
         // Text that is too small to draw has no width, not even a negative one.
-        if drawn_size(size) > 0 { advance += shift_of(f, s.advance, size) }
-        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + shift_of(f, s.x, size), y: -shift_of(f, s.y, size), advance })
+        let kerned = scale_shift(f, s.advance, size)
+        if options.weight.place != 0 && distance(kerned, 0) >= 32768 * ONE { fail OutOfRange.Position }
+        if drawn_size(size) > 0 { advance += kerned }
+        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + scale_shift(f, s.x, size), y: -scale_shift(f, s.y, size), advance })
         pen += advance
         if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
     work.width += distance(pen, 0)
     if work.width > MAX_WIDTH { fail OutOfRange.Position }
     Run { glyphs, width: pen }
+}
+
+/// Scales a number from kerning, in 1/65536 font unit. Apart, because the product of all of it and the
+/// size does not fit.
+priv fn scale_shift(f: Font, v: i64, size: i64) -> i64 {
+    scale(f, floor_div(v, 65536), size) + mul_div(v & 65535, size, f.units * 65536)
 }
 
 /// A CSS `font-size` in pixels as Chromium uses it: cut to two decimals, in 32 bits, so that 8.4 gives
@@ -352,12 +360,14 @@ priv fn plan_for(f: Font, script: u32, language: Language, options: ShapeOptions
     // Features can share lookups, so switched off ones must go before the lookups are collected.
     let wanted = [w for w in DEFAULT_FEATURES if (options.ligatures || !lists(LIGATURES, w)) && (options.kerning || w != KERN_FEATURE)]
     if f.gsub is .Some(t) {
-        plan.fractions = sets_fractions(d, t, script, language, mut work)?
-        plan.substitutions = active_rules(d, t, script, language, wanted, mut work)?
+        let swap = swap_at(d, t, options.weight, mut work)?
+        plan.fractions = sets_fractions(d, t, script, language, swap, mut work)?
+        plan.substitutions = active_rules(d, t, script, language, wanted, swap, mut work)?
     }
     if f.gpos is .Some(t) {
-        if sets_fractions(d, t, script, language, mut work)? { plan.fractions = true }
-        plan.positions = active_rules(d, t, script, language, wanted, mut work)?
+        let swap = swap_at(d, t, options.weight, mut work)?
+        if sets_fractions(d, t, script, language, swap, mut work)? { plan.fractions = true }
+        plan.positions = active_rules(d, t, script, language, wanted, swap, mut work)?
         // Browsers use the old table only if GPOS does not name kerning for this script.
         if has_feature(d, t, script, language, KERN_FEATURE, mut work)? { plan.old_kerning = false }
     }
@@ -365,8 +375,8 @@ priv fn plan_for(f: Font, script: u32, language: Language, options: ShapeOptions
 }
 
 /// Whether the table has rules for fractions. A required feature of another kind does not count.
-priv fn sets_fractions(d: [u8], t: Table, script: u32, language: Language, mut work: u64) -> bool fails { Malformed } {
-    active_rules(d, t, script, language, FRACTIONS, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
+priv fn sets_fractions(d: [u8], t: Table, script: u32, language: Language, swap: u64, mut work: u64) -> bool fails { Malformed } {
+    active_rules(d, t, script, language, FRACTIONS, swap, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
 }
 
 /// The first glyph that another language's rules would change, if the language is in doubt.
@@ -397,10 +407,10 @@ priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: St
 
 priv fn is_digit(c: Char) -> bool { c.code >= '0' && c.code <= '9' }
 
-priv fn apply_positions(f: Font, line: Runs, mut starters: Starters, plan: Plan, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn apply_positions(f: Font, line: Runs, mut starters: Starters, plan: Plan, weight: Weight, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
     let d = f.data.view_of()
     if f.gpos is .Some(t) {
-        let hit = position(d, t, f.gdef, plan.positions, line, mut starters, mut shifts, mut work)?
+        let hit = position(d, t, f.gdef, Drift { store: f.drift, weight }, plan.positions, line, mut starters, mut shifts, mut work)?
         if hit.is_some() { return hit }
     }
     if plan.old_kerning && f.kern is .Some(t) {

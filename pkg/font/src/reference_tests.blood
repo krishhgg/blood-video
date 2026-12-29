@@ -43,7 +43,7 @@ test "lines match Chromium in glyphs, advances, width and height" {
             assert distance(std.num.parse_i64(p[2])? * STEP, run.width) <= ONE / 2
 
             // Chromium rounds these to whole pixels, so they must be equal.
-            let m = f.line_metrics(size)?
+            let m = f.line_metrics(size, Weight.fixed())?
             assert std.num.parse_i64(p[3])? * STEP == m.ascent + m.descent
             assert std.num.parse_i64(p[4])? * STEP == m.normal_height()
             assert std.num.parse_i64(p[5])? * STEP == m.ascent + floor_div(m.line_gap / 2, ONE) * ONE

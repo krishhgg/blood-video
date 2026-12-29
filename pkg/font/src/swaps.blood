@@ -1,0 +1,84 @@
+namespace font
+
+// GSUB and GPOS can list other lookups for some features, for a part of the weight axis: a dollar sign
+// without its inner bar in bold text, for example. A font without an axis counts as at its own weight.
+
+/// Where the list of replaced features begins, or 0.
+priv fn swap_list(d: [u8], t: Table) -> u64 fails { Malformed } {
+    if u16_at(d, t, 2)? == 0 { 0 } else { u32_at(d, t, 10)? }
+}
+
+/// The features that are replaced at this weight, or 0. The first entry whose conditions hold counts.
+priv fn swap_at(d: [u8], t: Table, weight: Weight, mut work: u64) -> u64 fails { Malformed } {
+    let list = swap_list(d, t)?
+    if list == 0 { return 0 }
+    for i in 0..u32_at(d, t, list + 4)? {
+        let at = list + 8 + 8 * i
+        spend(mut work, 2, t, at)?
+        let set = u32_at(d, t, at)?
+        if set != 0 && !conditions_hold(d, t, list + set, weight, mut work)? { continue }
+        let swap = u32_at(d, t, at + 4)?
+        return if swap == 0 { 0 } else { list + swap }
+    }
+    0
+}
+
+priv fn conditions_hold(d: [u8], t: Table, set: u64, weight: Weight, mut work: u64) -> bool fails { Malformed } {
+    for i in 0..u16_at(d, t, set)? {
+        let at = set + u32_at(d, t, set + 2 + 4 * i)?
+        spend(mut work, 4, t, at)?
+        // Chromium takes a condition of an unknown kind as one that does not hold.
+        if u16_at(d, t, at)? != 1 { return false }
+        // It takes an axis that the font does not have as one in the middle.
+        let place = if u16_at(d, t, at + 2)? == 0 { weight.place.to_i64() } else { 0 }
+        if place < i16_at(d, t, at + 4)? || place > i16_at(d, t, at + 6)? { return false }
+    }
+    true
+}
+
+/// Where the lookups of feature `index` are listed at this weight. `swap` is from `swap_at`, and `usual`
+/// the place at all other weights.
+priv fn swapped(d: [u8], t: Table, swap: u64, index: u64, usual: u64, mut work: u64) -> u64 fails { Malformed } {
+    if swap == 0 { return usual }
+    let count = u16_at(d, t, swap + 4)?
+    spend(mut work, count, t, swap)?
+    for i in 0..count {
+        let at = swap + 6 + 6 * i
+        if u16_at(d, t, at)? == index { return part32_at(d, t, swap, at + 2)? }
+    }
+    usual
+}
+
+/// Checks all entries, because Chromium ignores the whole table if one is damaged.
+priv fn check_swaps(d: [u8], t: Table) fails { Malformed } {
+    let list = swap_list(d, t)?
+    if list == 0 { return }
+    if u32_at(d, t, list)? != 0x10000 { fail malformed(t, list, .BadValue) }
+    let work = LINE_WORK
+    for i in 0..u32_at(d, t, list + 4)? {
+        let at = list + 8 + 8 * i
+        spend(mut work, 4, t, at)?
+        let set = u32_at(d, t, at)?
+        if set != 0 {
+            for j in 0..u16_at(d, t, list + set)? {
+                spend(mut work, 1, t, list + set)?
+                need(t, part32_at(d, t, list + set, list + set + 2 + 4 * j)?, 8)?
+            }
+        }
+        let swap = u32_at(d, t, at + 4)?
+        if swap == 0 { continue }
+        if u16_at(d, t, list + swap)? != 1 { fail malformed(t, list + swap, .BadValue) }
+        for j in 0..u16_at(d, t, list + swap + 4)? {
+            spend(mut work, 2, t, list + swap)?
+            let feature = part32_at(d, t, list + swap, list + swap + 8 + 6 * j)?
+            need(t, feature + 4, 2 * u16_at(d, t, feature + 2)?)?
+        }
+    }
+}
+
+/// Reads a 32-bit offset from `base`. It must not be 0.
+priv fn part32_at(d: [u8], t: Table, base: u64, at: u64) -> u64 fails { Malformed } {
+    let offset = u32_at(d, t, at)?
+    if offset == 0 { fail malformed(t, at, .BadValue) }
+    base + offset
+}

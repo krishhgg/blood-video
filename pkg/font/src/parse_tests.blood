@@ -69,7 +69,7 @@ test "fonts that need more than this package names the feature" {
     assert verdict(b"OTTO\x00\x00\x00\x00") == "Feature.CffOutlines"
     assert verdict(b"ttcf\x00\x00\x00\x00") == "Feature.FontCollection"
     assert verdict(b"wOF2\x00\x00\x00\x00") == "Feature.CompressedFont"
-    assert verdict(sample_with("fvar", words([0]))) == "Feature.VariableFont"
+    assert verdict(sample_with("fvar", fvar(["opsz"]))) == "Feature.VariableFont"
     assert verdict(sample_with("COLR", words([0]))) == "Feature.ColorGlyphs"
     assert verdict(sample_with("bdat", words([0]))) == "Feature.BitmapGlyphs"
     assert verdict(sample_with("morx", words([0]))) == "Feature.AppleLayout"
@@ -213,7 +213,7 @@ test "Windows metrics count if the others are 0" {
     table[37] = 700
     table[38] = 250
     let f = parse(assemble(replace(replace(sample_parts(), "hhea", move hhea), "OS/2", words(table))))?
-    assert f.line_metrics(1000 * ONE)? == LineMetrics { ascent: 700 * ONE, descent: 250 * ONE, line_gap: 0 }
+    assert f.line_metrics(1000 * ONE, Weight.fixed())? == LineMetrics { ascent: 700 * ONE, descent: 250 * ONE, line_gap: 0 }
 }
 
 test "names can hold characters above U+FFFF" {
