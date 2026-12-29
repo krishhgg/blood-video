@@ -712,8 +712,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
-  // Last, so that no other line moves.
-  const script = Buffer.from(`${addKeyedPositions(code, map)}globalThis.__bloodVideoLines = ${JSON.stringify(table)};\n//# sourceMappingURL=bundle.js.map\n`);
+  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   return {

@@ -23,7 +23,7 @@ async function build(root: string, options: Partial<BundleOptions> = {}) {
   const script = Buffer.from(result.files["bundle.js"]).toString();
   const lines = script.split("\n");
   assert.deepEqual(lines.slice(-2), ["//# sourceMappingURL=bundle.js.map", ""]);
-  const [, json] = /^globalThis\.__bloodVideoLines = (.*);$/.exec(lines.at(-3) ?? "") ?? [];
+  const [, json] = /^Object\.defineProperty\(globalThis, "__bloodVideoLines", \{ value: (.*), configurable: true \}\);$/.exec(lines.at(-3) ?? "") ?? [];
   const table = JSON.parse(json ?? "null") as PackageLines[];
   let end = 0;
   for (const [first, last] of table) {
@@ -141,11 +141,13 @@ test("a source map in a file does not decide who the file belongs to", async (t)
 test("what is not sure counts as the project's", (t) => {
   const root = project(t, { "node_modules/a/package.json": '{ "name": "a" }', "node_modules/b/package.json": '{ "name": "b" }' });
   const sources = ["node_modules/a/1.js", "node_modules/a/2.js", "node_modules/b/1.js", "src/index.js", "blood-video:npm/react/index.js"];
-  // Each line has the sources of its positions. A step to the next source is "C", one back is "D", and "A" stays.
+  // Each line has the sources of its positions. A step to the next source is "C", one back is "D", three are "G" and "H", and "A" stays.
   const lines = (mappings: string, starts: number[] = []) => packageLines({ version: 3, sources, sourcesContent: [], names: [], mappings } as unknown as SourceMapPayload, starts, (path) => (path.startsWith("blood-video:") ? null : join(root, path)), join(root, "src/index.js"));
   assert.deepEqual(lines("AAAA;AAAA;ACAA;ACAA;ACAA;ACAA"), [[1, 3, "a"], [4, 4, "b"], [6, 6, null]]);
   // An empty line between two lines of one file is that file's. Between two files it is nobody's.
   assert.deepEqual(lines("AAAA;;AAAA;;ACAA"), [[1, 3, "a"], [5, 5, "a"]]);
+  // One file of a package, then the project, then the same file again.
+  assert.deepEqual(lines("AAAA;;AGAA;;AHAA"), [[1, 1, "a"], [5, 5, "a"]]);
   // A line with two owners.
   assert.deepEqual(lines("ACAA;AAAA,ACAA;AAAA;AAAA,ACAA"), [[1, 1, "a"], [3, 3, "b"]]);
   assert.deepEqual(lines(";;AAAA;;;ACAA", [0, 4]), [[1, 2, null], [3, 3, "a"], [5, 5, null], [6, 6, "a"]]);
@@ -200,4 +202,41 @@ test("a project that lies in node_modules is still the project", async (t) => {
 test("a file with a colon in its name keeps its name in positions", async (t) => {
   const { script } = await build(project(t, { "package.json": "{}", "a:b.jsx": 'const p = {};\nout.push(<b {...p} key="k" />);\n', "src/index.js": 'import "../a:b.jsx";\n' }));
   assert.match(script, /bloodVideoKeyedJsx\.positions = \[\["a:b\.jsx",2,10\]\];/);
+});
+
+test("the text of a file never changes, also if it speaks of source maps", async (t) => {
+  const tricky = `const text = "sourceMappingURL=";
+const comment = "//# sourceMappingURL=app.js.map";
+const template = \`a
+//# sourceMappingURL=\${text}.map
+/*# sourceMappingURL=b.map */\`;
+const expression = /[#@] sourceMappingURL=(\\S+)/.exec("//@ sourceMappingURL=c.map")[1];
+(globalThis.texts ??= []).push(text, comment, template, expression);
+`;
+  const values = ["sourceMappingURL=", "//# sourceMappingURL=app.js.map", "a\n//# sourceMappingURL=sourceMappingURL=.map\n/*# sourceMappingURL=b.map */", "c.map"];
+  const files = {
+    "package.json": "{}",
+    ...pkg("dep", { "index.js": `${tricky}export {};\n` }),
+    ...pkg("mapped", { "index.js": withMap(`${tricky}mark("mapped");\nexport {};\n`, "../dep/index.js") }),
+    // Nothing after the last comment, not even a line break.
+    ...pkg("block", { "index.js": withMap('mark("block"); export {};\n', "../dep/index.js").replace(/\/\/(#.*)\n$/, "/*$1 */") }),
+    "src/index.js": `import "dep"; import "mapped"; import "block";\nglobalThis.texts.push((<p>//# sourceMappingURL=x.map</p>).props.children); mark("project");\n`,
+  };
+  for (const extra of [{}, { "src/loose.cjs": tricky, "src/index.js": `${files["src/index.js"]}import "./loose.cjs";\n` }]) {
+    const { script } = await check(project(t, { ...files, ...extra }), { mapped: "mapped", block: "block", project: "project" });
+    const out = JSON.parse(await engines.V8("globalThis.mark = () => {};", script, "JSON.stringify(texts)")) as unknown[];
+    const loose = "src/loose.cjs" in extra ? values : [];
+    assert.deepEqual(out, [...values, ...values, ...loose, "//# sourceMappingURL=x.map"]);
+  }
+});
+
+test("the table can be deleted and is not in the way, and a frozen globalThis is an error", async (t) => {
+  const { script } = await build(project(t, { "package.json": "{}", "src/index.js": "out.push(1);\n" }));
+  for (const run of Object.values(engines)) {
+    assert.equal(await run("globalThis.out = [];", script, "[Array.isArray(__bloodVideoLines), Object.keys(globalThis).includes('__bloodVideoLines'), delete globalThis.__bloodVideoLines, typeof __bloodVideoLines].join()"), "true,false,true,undefined");
+  }
+  const { script: frozen } = await build(project(t, { "package.json": "{}", "src/index.js": "Object.preventExtensions(globalThis);\n" }));
+  await assert.rejects(engines.QuickJS("globalThis.out = [];", frozen, "typeof __bloodVideoLines"), /TypeError/);
+  const { script: getter } = await build(project(t, { "package.json": "{}", "src/index.js": 'Object.defineProperty(globalThis, "__bloodVideoLines", { get: () => 1 });\n' }));
+  for (const run of Object.values(engines)) await assert.rejects(run("globalThis.out = [];", getter, "1"), /TypeError|redefine|configurable/);
 });

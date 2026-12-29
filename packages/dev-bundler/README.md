@@ -35,10 +35,11 @@ The same project gives the same bytes in any folder. Files from this repository 
 
 ### Which package a line comes from
 
-The last statement of `bundle.js` is `globalThis.__bloodVideoLines = [[first, last, name], …]`. It says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
+The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
 
 - **A line that is not listed is the project's own.** So a gap can only be too strict. A few lines that esbuild adds around a file are not listed.
 - The name is `null` for our API, `react`, `react-reconciler` and `scheduler`, wherever they are installed, and for esbuild's helpers. They run functions of others.
+- For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
 
 ## Project root
@@ -98,6 +99,7 @@ The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed 
 - Elements that a dependency creates without JSX have no source position.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
+- If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
