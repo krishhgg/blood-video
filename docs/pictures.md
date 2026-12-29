@@ -70,7 +70,7 @@ Chromium is more tolerant and shows some more profiles unchanged. We refuse thos
 | Compact-ICC sRGB v2 nano, whose curve has 20 points: up to 0.69 steps off | Refused |
 | Elle Stone's sRGB with a power of 2.2, Adobe RGB, Display P3 | Refused |
 
-`Damaged` means that the file is cut off, has a wrong checksum in a part that the pixels need, has two palettes, or contradicts itself. A profile that cannot be unpacked, has no name or is shorter than it says is damaged too, and so is one in a JPEG whose parts are not all there exactly once. A profile that says it is shorter than it is does not count as damaged. Chromium reads it if it says at least 128 bytes, and else goes on without it. We show the picture if the profile is sRGB, with the same pixels, and refuse it otherwise. Browsers show some of these files, or a part of them. We do not.
+`Damaged` means that the file is cut off, has a wrong checksum in a part that the pixels need, has two palettes, or contradicts itself. A profile that cannot be unpacked, has no name or is shorter than it says is damaged too, and so is one in a JPEG whose parts are not all there exactly once. A profile that says it is shorter than it is does not count as damaged. Chromium either reads such a profile or goes on without it. We show the picture if the profile is sRGB, and refuse it otherwise. The pixels are right in both cases. Browsers show some of these files, or a part of them. We do not.
 
 ## Limits
 

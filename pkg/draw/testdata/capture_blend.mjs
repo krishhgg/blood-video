@@ -4,8 +4,11 @@
 //
 // Run it from the repository root after `npm --prefix tools/reference ci`. It writes three files.
 //
-// blend.tsv has two kinds of lines. "stack": a colour, its opacity and the backdrop, then what 1 to 25
-// layers of it give. "edge": the same for a box of 3 by 4 px that is moved to the right by a part of a
+// blend.tsv has five kinds of lines. "stack": a colour, its opacity and the backdrop, then what 1 to 25
+// layers of it give. "gradient" and "image": the same for a gradient between two equal colours and for a
+// picture of one colour, whose opacity is a whole number of 1/255. Chromium adds a pattern of 8 by 8 px to
+// gradients, so there it is the mean of the pattern, and the lowest and highest value in it. "opacity": white with an opacity from
+// 0 to 1 in steps of 0.01, and what it gives on black. "edge": the same for a box of 3 by 4 px that is moved to the right by a part of a
 // pixel, then that part, and the pixels at its left end, in its middle and at its right end.
 //
 // shapes.png has white shapes on black, one in each cell of 40 by 40 px. shapes.tsv lists them: the
@@ -27,7 +30,8 @@ const color = () => [below(256), below(256), below(256)];
 const browser = await chromium.launch({ headless: true, args: FLAGS });
 const draw = async (width, height, background, boxes) => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-  await page.setContent(`<body style="margin:0;background:${background}"><style>i{position:absolute;transform-origin:0 0}</style>${boxes.join("")}`);
+  await page.setContent(`<body style="margin:0;background:${background}"><style>i,img{position:absolute;transform-origin:0 0}</style>${boxes.join("")}`);
+  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
   const png = PNG.sync.read(await page.screenshot({ animations: "disabled" }));
   await page.close();
   return png;
@@ -53,6 +57,29 @@ edges.forEach(({ over, under, alpha, part }, i) => {
   const [x, y] = at(i);
   lines.push(["edge", over, alpha, under, part, [2, 3, 5].map((dx) => pixel(png, x + dx, y + 4)).join(" ")]);
 });
+const picture = (over, alpha) => {
+  const png = new PNG({ width: 1, height: 1 });
+  png.data.set([...over.split(",").map(Number), alpha]);
+  return `data:image/png;base64,${PNG.sync.write(png).toString("base64")}`;
+};
+for (const kind of ["gradient", "image"]) {
+  for (const alpha of [13, 26, 51, 128, 204]) {
+    const layer = (over, x, y) => {
+      if (kind === "image") return `<img src="${picture(over, alpha)}" style="left:${x}px;top:${y}px;width:8px;height:8px">`;
+      return box(x, y, 8, 8, `background:linear-gradient(rgba(${over},${alpha / 255}),rgba(${over},${alpha / 255}))`);
+    };
+    const boxes = pairs.flatMap(([over, under], y) => counts.flatMap((n) => [box(n * 8, y * 8, 8, 8, `background:rgb(${under})`), ...Array(n).fill(layer(over, n * 8, y * 8))]));
+    const png = await draw(240, 64, "#fff", boxes);
+    const pattern = (n, y) => [0, 1, 2].map((c) => {
+      const values = Array.from({ length: 64 }, (_, i) => png.data[((y * 8 + (i >> 3)) * 240 + n * 8 + (i & 7)) * 4 + c]);
+      return [values.reduce((a, b) => a + b) / 64, Math.min(...values), Math.max(...values)].join("/");
+    }).join(",");
+    pairs.forEach(([over, under], y) => lines.push([kind, over, alpha / 255, under, counts.map((n) => (kind === "image" ? pixel(png, n * 8 + 1, y * 8 + 1) : pattern(n, y))).join(" ")]));
+  }
+}
+const steps = Array.from({ length: 101 }, (_, i) => i);
+const white = await draw(101, 1, "#000", steps.map((i) => box(i, 0, 1, 1, `background:rgba(255,255,255,${i / 100})`)));
+steps.forEach((i) => lines.push(["opacity", "255,255,255", i / 100, "0,0,0", pixel(white, i, 0)]));
 writeFileSync(`${FOLDER}/blend.tsv`, lines.map((l) => `${l.join("\t")}\n`).join(""));
 
 const kinds = ["round", "turned", "turned round", "almost level"];

@@ -78,6 +78,8 @@ In `image-translucent.png` the upright image and the three scaled ones differ by
 
 The title card frames 31 to 148 also differ on arm64, because they show a rotated and scaled image. Frames 0 to 30, frame 149 and all observed values were identical. That render was made before the frames had grey text edges.
 
+The image and blend captures are from Linux x86-64, where two Intel and six AMD runners (Xeon 6975P-C, EPYC 7763, 9V74 and 9V45, with and without AVX-512, all with AVX2 and FMA) gave the same bytes; Linux arm64 gives other pixels for turned, skewed and translucent images.
+
 ### What the JSON holds
 
 All numbers are CSS pixels from the top left of `#root`. The browser reports layout in steps of 1/64 px.

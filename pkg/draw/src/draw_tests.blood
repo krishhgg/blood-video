@@ -221,17 +221,17 @@ priv fn mixed() -> bvideo.contract.DisplayList {
 
 test "every band height gives the same bytes" {
     let list = mixed()
-    let drawer = Drawer.new(0)
+    let drawer = Drawer.new(0, 0)
     let plan = prepare(mut drawer, list, 0)?
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
-    draw_band(plan, 200, 0, mut whole)
+    draw_band(plan, drawer.album, 200, 0, mut whole)
     for rows in [1u64, 7, 32, 149] {
         let bytes: Vec<u8> = []
         let top = 0u64
         while top < 150 {
             let count = std.num.min(rows, 150 - top)
             let band = Vec.filled<u8>(200 * count * 4, 99)
-            draw_band(plan, 200, top, mut band)
+            draw_band(plan, drawer.album, 200, top, mut band)
             bytes.push_bytes(band)
             top += count
         }
@@ -293,7 +293,6 @@ test "what cannot be drawn yet is reported" {
         for (command, feature) in [
             (bvideo.contract.Command.PushLayer { opacity: 1.0 }, "opacity layers"),
             (bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }, "box shadows"),
-            (bvideo.contract.Command.DrawImage { image: 0, from: nothing, to: nothing }, "images"),
         ] {
             assert problem(small(1, 1, [first.clone(), command.clone()])) == .Some(Error.Unsupported { feature: feature.clone(), command: 1 })
         }

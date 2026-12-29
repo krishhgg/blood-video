@@ -59,12 +59,33 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow. The Gaussian's standard deviation is half of `blur`. Nothing is drawn inside `shape` itself.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
-- **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB.
+- **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+
+## Scaling images
+
+Every backend scales images in this way. It is what Chromium does, as far as its output shows. All values are premultiplied bytes, and all four channels are treated alike.
+
+`f32(...)` means rounded to the nearest `f32`. Everything else is computed in `f64`, without fused operations. The product `a b c d e f` of all open transforms is `f64` too: `X = a x + c y + e` and `Y = b x + d y + f`.
+
+1. **The cut.** Round `from` outwards to whole pixels, and keep it inside the image. It begins at `left`, `top` and has the sides `w` and `h`. Nothing outside it is read, so a cropped image does not show its neighbours at the edge.
+2. **The transform from image pixels to the surface.** First that from `from` to `to`: `sx = f32(to.width / from.width)` and `tx = to.x - from.x * sx`, and the same for `sy` and `ty`. Then its product with the open transforms: `A = a sx`, `B = b sx`, `C = c sy`, `D = d sy`, `E = a tx + c ty + e`, `F = b tx + d ty + f`.
+3. **The size on the surface**, in whole pixels, also when the image is turned or skewed: `W = floor(w * sqrt(A² + B²) + 0.5)` and `H = floor(h * sqrt(C² + D²) + 0.5)`. If one of them is 0, nothing is drawn.
+4. **The level.** Take the largest whole number `L`, from 0, for which `ceil(w / 2^L) >= W` and `ceil(h / 2^L) >= H`. Do not go beyond the first `L` at which both sides are 1. At exactly 1/2 of an even side `L` is 1, and at 1/4 of a side that 4 divides it is 2.
+5. **The smaller copy**, if `L` is above 0. Its sides are `cw = ceil(w / 2^L)` and `ch = ceil(h / 2^L)`. Make it from the cut:
+   - Halve both sides `k` times, where `k` is the largest whole number with `w * h >= 4^k * cw * ch`. A side `n` becomes `floor(n / 2)`, but 1 stays 1. A new pixel `i` takes the old pixels `2i` and `2i + 1` with weights 1 and 1 if `n` is even, and `2i`, `2i + 1` and `2i + 2` with weights 1, 2 and 1 if `n` is odd. On a side of 1 it takes the only pixel. Multiply the weights of both directions, add everything up, divide by the sum of the weights once, and round down. Do this after each halving.
+   - If the size is then not yet that of the copy, stretch it once. The centre of new pixel `i` lies at `(i + 1/2) * old / new - 1/2`, counted in old pixels. Mix the four old pixels around it with exact weights in both directions, and round once to the nearest whole number, halves up. A place beyond the last pixel takes the last pixel.
+6. **The way back.** With `det = A D - B C`, let `p = f32(D / det)`, `q = f32(-B / det)`, `r = f32(-C / det)`, `s = f32(A / det)`, and then `u = f32(-(E p + F r))` and `v = f32(-(E q + F s))`. If `L` is above 0, move and scale this to the copy: with `kx = cw / w` and `ky = ch / h`, `p = f32(p kx)`, `r = f32(r kx)`, `u = f32((u - left) kx)`, `q = f32(q ky)`, `s = f32(s ky)`, `v = f32((v - top) ky)`.
+7. **The colour of the pixel** in column `X` and row `Y` of the surface. `(U, V)` is its place, where the centre of the first pixel of the image or of the copy is at 0. Keep `U` in `left..left + w - 1` and `V` in `top..top + h - 1`, or in `0..cw - 1` and `0..ch - 1` in a copy. The colour is a mix of the four pixels around.
+   - **Upright images** have `q = 0` and `r = 0`. Mirrored ones and those turned by 180 degrees count too. `X0` is the first column that the image covers in this row, without clips. `U = f32(f32(p (X0 + 1/2)) + u) + p (X - X0) - 1/2` and `V = f32(f32(s (Y + 1/2)) + v) - 1/2`. Round `U` and `V` down to 1/16, which gives the weights `m` and `n` in sixteenths. Add up the four pixels with weights `(16 - m)(16 - n)`, `m(16 - n)`, `(16 - m)n` and `mn`, divide by 256 and round down.
+   - **All others**, however small the turn: `U = p (X + 1/2) + r (Y + 1/2) + u - 1/2` and `V = q (X + 1/2) + s (Y + 1/2) + v - 1/2`. Mix with these exact weights, first across and then down, and round once to the nearest whole number, halves up.
+8. **The edges** of the image are those of a FillRect of `to`. A pixel with a coverage of 0 keeps its bytes.
+
+**The level jumps.** An image that shrinks slowly is suddenly read from a copy with half its size. One of 101 px does that when it gets below 51.5 px. Its fine detail changes in that frame. Browsers show the same jump, so we keep it.
 
 ## Not decided
 
-- The image scaling filter, and the pixel difference allowed between backends. The first two backends need to settle these.
+- The pixel difference allowed between backends. The first two backends need to settle this.
 - Variable font axes. The text work needs to add them before it uses a variable font.
 
 The golden file is `display.bin`, a title card that uses every command. Its hash is pinned in the tests.
