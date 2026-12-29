@@ -1,0 +1,47 @@
+/// What tags, attributes and inherited styles mean for one element.
+namespace bvideo.scene
+
+/// Diagnostics of one frame, each of them once.
+pub struct Findings { pub list: Vec<bvideo.contract.Diagnostic> }
+
+/// Most diagnostics that one frame reports. The first ones are enough to know that it cannot be drawn.
+pub const MAX_FINDINGS: u64 = 256
+/// Longest text of the project in a diagnostic, in bytes.
+priv const MAX_QUOTE: u64 = 200
+
+fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
+    if f.list.len() == MAX_FINDINGS { return }
+    let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
+    let new = bvideo.contract.Diagnostic {
+        code: code.clone(), severity: .Error, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
+    }
+    if !f.list.contains(new) { f.list.push(move new) }
+}
+
+/// Whether an attribute is one that this package follows, or cannot change the picture.
+priv fn is_known(tag: str, a: Named) -> bool {
+    match a.name {
+        "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
+        "src" => tag == "img",
+        "dir" => a.value == "ltr",
+        name => name.starts_with("data-") || name.starts_with("aria-"),
+    }
+}
+
+/// The style of an element, given the text style of its parent.
+priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
+    let start = Style { text: parent.clone() }
+    match n.text {
+        "div" => start.display = .Block,
+        "span" | "img" | "br" => {},
+        tag => found.error("BV3020", "<$tag>", "this element is not supported", n.source, "Use <div>, <span>, <img> or <br>, with styles."),
+    }
+    for a in n.attributes {
+        if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
+        if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
+    }
+    if !n.class.trim_view().is_empty() {
+        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so a class has no effect", n.source, "Write the styles in the style prop.")
+    }
+    read_style(n.style, move start, mut found, n.source)
+}

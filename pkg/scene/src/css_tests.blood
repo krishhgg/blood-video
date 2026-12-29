@@ -1,0 +1,283 @@
+namespace bvideo.scene
+
+/// The declarations of a `style` attribute.
+priv fn declarations(text: str) -> Vec<Named> {
+    let out: Vec<Named> = []
+    for part in text.split(";") {
+        let colon = part.find(":") ?? continue
+        out.push(Named { name: part[0..colon].trim(), value: part[colon + 1..].trim() })
+    }
+    out
+}
+
+/// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
+priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
+    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
+    read_style(style, Style { text: move parent }, mut found, .None)
+}
+
+priv fn styled(text: str) -> Style {
+    let found = Findings { list: [] }
+    style_in(declarations(text), mut found)
+}
+
+/// The code of each diagnostic for these declarations.
+priv fn refusals(text: str) -> Vec<str> {
+    let found = Findings { list: [] }
+    let _ = style_in(declarations(text), mut found)
+    [d.code.clone() for d in found.list]
+}
+
+test "values are read as Chromium reads them" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let missed: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/css.tsv")?.lines() {
+            let p = line.split("\t")
+            let taken = refusals("${p[0]}:${p[1]}").is_empty()
+            // Taking what a browser ignores would change the picture without a word.
+            if taken && p[2] == "0" { wrong.push(line.clone()) }
+            if !taken && p[2] == "1" { missed.push(line.clone()) }
+        }
+        assert wrong == []
+        // The only gaps, and each of them is reported.
+        let gaps = [0u64, 0, 0, 0]
+        for line in missed {
+            if line.contains("hsl") { gaps[0] += 1 }
+            if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
+            if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
+            // `inherit` and the other five words that stand for another value, in small and in capital letters.
+            if line.starts_with("font-family\t") { gaps[3] += 1 }
+        }
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
+        assert gaps == [40, 4, 1, 12]
+    }
+}
+
+priv fn color(r: u8, g: u8, b: u8) -> bvideo.contract.Color { bvideo.contract.Color.from_srgb8(r, g, b, 1.0) }
+priv fn px(x: f64) -> Size { .Set(.Px(x)) }
+
+test "a later declaration wins, and a shorthand resets every part" {
+    assert styled("margin: 1px 2px 3px 4px; margin-left: 9px").margin == Four { a: px(1.0), b: px(2.0), c: px(3.0), d: px(9.0) }
+    assert styled("margin-left: 9px; margin: 8px auto 0").margin == Four { a: px(8.0), b: .Auto, c: px(0.0), d: .Auto }
+    assert styled("padding: 8px 26px").padding == Four { a: .Px(8.0), b: .Px(26.0), c: .Px(8.0), d: .Px(26.0) }
+    assert styled("inset: 1px 2% auto").inset == Four { a: px(1.0), b: .Set(.Percent(2.0)), c: .Auto, d: .Set(.Percent(2.0)) }
+    let s = styled("background-image: linear-gradient(red, blue); background: red")
+    assert s.gradient.is_none() && s.background == color(255, 0, 0)
+    let s = styled("background-color: red; background: linear-gradient(red, blue)")
+    assert s.gradient.is_some() && s.background == CLEAR
+    assert styled("background: red; background: none").background == CLEAR
+    assert styled("gap: 1px 2px").row_gap == .Px(1.0) && styled("gap: 1px 2px").column_gap == .Px(2.0)
+    assert styled("gap: 3px").column_gap == .Px(3.0)
+}
+
+test "em and currentcolor use the font size and colour of the element" {
+    let s = styled("padding-left: 2em; box-shadow: 1em 0; letter-spacing: 0.5em; font-size: 150%; color: red")
+    assert s.text.size == 24.0
+    assert s.padding.d == .Px(48.0)
+    assert s.text.letter_spacing == 12.0
+    assert s.shadows[0].x == 24.0 && s.shadows[0].color == color(255, 0, 0)
+    assert styled("font-size: 2em; width: 1rem").width == px(16.0)
+    assert styled("font-size: 2em").text.size == 32.0
+    assert styled("font-size: 20000px").text.size == 10000.0
+    // The parent's colour is the current one for `color` itself.
+    assert styled("color: currentcolor").text.color == color(1, 2, 3)
+}
+
+test "a line height is a factor or a length" {
+    assert styled("line-height: 1.5").text.line_height == .Times(1.5)
+    assert styled("line-height: 44px").text.line_height == .Px(44.0)
+    assert styled("font-size: 20px; line-height: 150%").text.line_height == .Px(30.0)
+    assert styled("font-size: 20px; line-height: 2em").text.line_height == .Px(40.0)
+    assert styled("line-height: 0").text.line_height == .Times(0.0)
+    assert styled("line-height: 2; line-height: normal").text.line_height == .Normal
+}
+
+test "a border needs a style and has a whole width" {
+    assert styled("border: 5px").border == NO_BORDERS
+    assert styled("border: solid").border == Four.all(Border { width: 3, color: color(1, 2, 3) })
+    assert styled("border: solid red 2.9px").border == Four.all(Border { width: 2, color: color(255, 0, 0) })
+    assert styled("border: 0.2px solid").border.a.width == 1
+    assert styled("border: 0 solid").border == NO_BORDERS
+    assert styled("border: thin solid").border.a.width == 1 && styled("border: thick solid").border.a.width == 5
+    let s = styled("border-left: 14px solid red; border-style: solid none; border-top-width: 7px; border-color: red blue")
+    assert s.border == Four { a: Border { width: 7, color: color(255, 0, 0) }, b: NO_BORDER, c: Border { width: 3, color: color(255, 0, 0) }, d: NO_BORDER }
+    let s = styled("border: 2px solid red; border-right-color: lime; border-bottom-width: 9px; border-left-style: none")
+    assert s.border.b == Border { width: 2, color: color(0, 255, 0) }
+    assert s.border.c.width == 9 && s.border.d == NO_BORDER && s.border.a.width == 2
+}
+
+priv fn even(x: f64) -> Corner { Corner { x: .Px(x), y: .Px(x) } }
+
+test "corners have two radii" {
+    assert styled("border-radius: 1px 2px 3px").corners == Four { a: even(1.0), b: even(2.0), c: even(3.0), d: even(2.0) }
+    let s = styled("border-radius: 8px 4px / 3%; border-bottom-left-radius: 5px 6px; border-top-right-radius: 7px")
+    assert s.corners == Four {
+        a: Corner { x: .Px(8.0), y: .Percent(3.0) }
+        b: even(7.0)
+        c: Corner { x: .Px(8.0), y: .Percent(3.0) }
+        d: Corner { x: .Px(5.0), y: .Px(6.0) }
+    }
+}
+
+priv fn parts(text: str) -> (f64, f64, Size) {
+    let s = styled(text)
+    (s.grow, s.shrink, s.basis)
+}
+
+test "flex has its own defaults" {
+    assert parts("flex: 1") == (1.0, 1.0, .Set(.Percent(0.0)))
+    assert parts("flex: 2 0") == (2.0, 0.0, .Set(.Percent(0.0)))
+    assert parts("flex: 0 2 400px") == (0.0, 2.0, px(400.0))
+    assert parts("flex: 30px 3") == (3.0, 1.0, px(30.0))
+    assert parts("flex: auto") == (1.0, 1.0, .Auto)
+    assert parts("flex-grow: 4; flex: none") == (0.0, 0.0, .Auto)
+    assert parts("flex: 1 1 0; flex-basis: auto") == (1.0, 1.0, .Auto)
+    assert parts("") == (0.0, 1.0, .Auto)
+}
+
+priv fn gradient(arguments: str) -> Gradient {
+    styled("background-image: linear-gradient($arguments)").gradient ?? Gradient { towards: .Angle(-1.0), stops: [] }
+}
+
+priv fn line(text: str) -> Towards { gradient("$text, red, blue").towards }
+
+test "gradients keep their stops as written" {
+    assert line("90deg") == .Angle(90.0) && line("0.25turn") == .Angle(90.0) && line("100grad") == .Angle(90.0)
+    assert line("to left") == .Angle(270.0) && line("to top") == .Angle(0.0) && line("to right") == .Angle(90.0) && line("to bottom") == .Angle(180.0)
+    assert line("to top right") == .Corner { right: true, bottom: false }
+    assert line("to bottom left") == .Corner { right: false, bottom: true }
+    assert line("blue") == .Angle(180.0)
+    let stops = gradient("red, lime 10% 20%, blue 3px").stops
+    assert stops == [
+        GradientStop { color: color(255, 0, 0), at: .None },
+        GradientStop { color: color(0, 255, 0), at: .Some(.Percent(10.0)) },
+        GradientStop { color: color(0, 255, 0), at: .Some(.Percent(20.0)) },
+        GradientStop { color: color(0, 0, 255), at: .Some(.Px(3.0)) },
+    ]
+}
+
+priv fn origin(text: str) -> (Length, Length) {
+    let s = styled("transform-origin: $text")
+    (s.origin_x, s.origin_y)
+}
+
+test "shadows, transforms and origins" {
+    let s = styled("box-shadow: 1px 2px red, blue 0 -3px 4px 5px")
+    assert s.shadows == [
+        Shadow { x: 1.0, y: 2.0, blur: 0.0, spread: 0.0, color: color(255, 0, 0) },
+        Shadow { x: 0.0, y: -3.0, blur: 4.0, spread: 5.0, color: color(0, 0, 255) },
+    ]
+    let s = styled("transform: translate(1px) translateY(2%) scale(2) scaleX(50%) rotate(1turn) skewY(3deg) matrix(1, 2, 3, 4, 5, 6)")
+    assert s.transform == [
+        Transform.Translate { x: .Px(1.0), y: .Px(0.0) }, .Translate { x: .Px(0.0), y: .Percent(2.0) }, .Scale { x: 2.0, y: 2.0 },
+        .Scale { x: 0.5, y: 1.0 }, .Rotate(360.0), .Skew { x: 0.0, y: 3.0 },
+        .Matrix(bvideo.contract.Transform { a: 1.0, b: 2.0, c: 3.0, d: 4.0, e: 5.0, f: 6.0 }),
+    ]
+    assert styled("transform: scale(2); transform: none").transform == []
+    assert origin("top") == (HALF, .Percent(0.0))
+    assert origin("right") == (.Percent(100.0), HALF)
+    assert origin("bottom left") == (.Percent(0.0), .Percent(100.0))
+    assert origin("center right") == (.Percent(100.0), HALF)
+    assert origin("3px 4%") == (.Px(3.0), .Percent(4.0))
+    assert origin("3px") == (.Px(3.0), HALF)
+}
+
+test "families, weights and opacity" {
+    assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
+    assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
+    assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
+    assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
+    assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
+}
+
+test "what is not supported is reported" {
+    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
+    assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    // These are what every element has anyway. Custom properties do nothing without var().
+    assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
+    assert refusals("--a: 3px; width: var(--a)") == ["BV2002"]
+    let found = Findings { list: [] }
+    let _ = style_in(declarations("width: 3vw; width: 3vw"), mut found)
+    assert found.list.len() == 1
+    assert found.list[0].feature == "width: 3vw"
+    assert found.list[0].is_valid()
+}
+
+priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
+    let source = bvideo.contract.SourcePos { file: "a.tsx", line: 4, column: 5 }
+    Node { attributes: attributes.clone(), class: class.clone(), ..new_node(1, .Element, tag, .Some(source)) }
+}
+
+priv fn element_refusals(n: Node) -> Vec<str> {
+    let found = Findings { list: [] }
+    let _ = style_of(n, TextStyle {}, mut found)
+    [d.to_text().clone() for d in found.list]
+}
+
+priv fn named(name: str, value: str) -> Named { Named { name: name.clone(), value: value.clone() } }
+
+test "elements, attributes and classes" {
+    for tag in ["div", "span", "img", "br"] { assert element_refusals(element(tag, [], " ")) == [] }
+    assert element_refusals(element("video", [], ""))[0].starts_with("a.tsx:4:5: error[BV3020]: <video>: ")
+    assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": ")
+    let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
+    assert element_refusals(element("img", fine, "")) == []
+    for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("width", "3")] {
+        assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
+    }
+    let found = Findings { list: [] }
+    assert style_of(element("div", [], ""), TextStyle {}, mut found).display == .Block
+    let s = style_of(element("span", [named("lang", "ro")], ""), TextStyle { size: 5.0 }, mut found)
+    assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
+}
+
+test "diagnostics of a frame are limited" {
+    let found = Findings { list: [] }
+    for i in 0..1000 { found.error("BV2001", "a$i", "b", .None, "") }
+    assert found.list.len() == MAX_FINDINGS
+    let long = Findings { list: [] }
+    long.error("BV2001", std.text.repeat("é", 5000), "b", .None, "")
+    assert long.list[0].feature.len() < 210
+}
+
+test "any text is read or refused" (seed: u64) {
+    let state = seed * 7919 + 1
+    let pieces = [
+        "linear-gradient(", "rgb(", "hsl(", "translate(", "matrix(", "(", ")", ",", "/", "#", "%", "px", "em", "deg", "1e", "+", "-", ".", "..5", "1e999", "-1e-999", "9999999999",
+        "0", "1", "33.3", " ", "\t", "'", "\"", "\\", "é", "日", "--", "-", "red", "auto", "to", "left", "solid", "none", "!", "/*", "e5", "\u{0}",
+    ]
+    let names = [
+        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "flex", "margin",
+        "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
+    ]
+    let read = 0u64
+    for _ in 0..4000 {
+        let value = ""
+        for _ in 0..1 + next_random(mut state) % 5 { value.push(pieces[next_random(mut state) % pieces.len()]) }
+        let found = Findings { list: [] }
+        let s = style_in([Named { name: names[next_random(mut state) % names.len()].clone(), value }], mut found)
+        if found.list.is_empty() { read += 1 }
+        assert s.text.size.is_finite() && s.text.size >= 0.0 && s.opacity.is_finite()
+    }
+    assert read > 100
+}
+
+priv fn next_random(mut state: u64) -> u64 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    state
+}
+
+test "long values take time in proportion" {
+    let stops = "red"
+    for _ in 0..8000 { stops.push(",blue 1%") }
+    assert refusals("background-image: linear-gradient($stops)") == []
+    let found = Findings { list: [] }
+    let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32768) }], mut found)
+    assert found.list.is_empty()
+    let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32769) }], mut found)
+    assert found.list.len() == 1
+}
