@@ -1,6 +1,30 @@
 import type { SourcePosition } from "./problem.ts";
 
-// Keyed by the props object. React hands it unchanged to components and to the host, and a component never sees its position.
+// The position belongs to the props object. React hands it unchanged to components and to the host.
+//
+// It is in a private field, which can be added to any object by a constructor that returns that object. Nobody else can see it: not
+// Object.keys(), Reflect.ownKeys(), a spread or JSON. An entry in a WeakMap would take several times the memory.
+class Given {
+  constructor(object: object) {
+    return object;
+  }
+}
+class Positioned extends Given {
+  #position: SourcePosition;
+  constructor(props: object, position: SourcePosition) {
+    super(props);
+    this.#position = position;
+  }
+  static set(props: object, position: SourcePosition): void {
+    if (#position in props) props.#position = position;
+    else new Positioned(props, position);
+  }
+  static get(props: object): SourcePosition | null {
+    return #position in props ? props.#position : null;
+  }
+}
+const { isExtensible } = Object;
+/** For props that take no more fields. React freezes them in development. */
 const positions = new WeakMap<object, SourcePosition>();
 
 const isCount = (value: unknown) => Number.isInteger(value) && (value as number) > 0 && (value as number) < 4294967296;
@@ -8,7 +32,8 @@ const isCount = (value: unknown) => Number.isInteger(value) && (value as number)
 export function rememberSource(props: object, position: SourcePosition | null): void {
   // Anything the SceneOps contract would refuse is left out: a node may have no position.
   if (position === null || position.file === "" || /^\/|\\/.test(position.file) || !isCount(position.line) || !isCount(position.column)) return;
-  positions.set(props, shared(position));
+  if (isExtensible(props)) Positioned.set(props, shared(position));
+  else positions.set(props, shared(position));
 }
 
 /** A library may make up positions in every frame. After this many, new ones are no longer shared, which only costs memory. */
@@ -31,4 +56,4 @@ function shared(position: SourcePosition): SourcePosition {
   return position;
 }
 
-export const sourceOf = (props: object): SourcePosition | null => positions.get(props) ?? null;
+export const sourceOf = (props: object): SourcePosition | null => Positioned.get(props) ?? positions.get(props) ?? null;

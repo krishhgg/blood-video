@@ -29,6 +29,21 @@ test("a shared position cannot be changed", () => {
   assert.equal(placeOf("a.tsx", 5, 6).line, 5);
 });
 
+test("props that are frozen, given twice or already placed keep the last position", () => {
+  const frozen = Object.freeze({ a: 1 });
+  const props = { a: 1 };
+  for (const line of [1, 2]) {
+    for (const one of [frozen, props]) {
+      rememberSource(one, { file: "a.tsx", line, column: 1 });
+      assert.deepEqual(sourceOf(one), { file: "a.tsx", line, column: 1 });
+    }
+  }
+  Object.freeze(props);
+  assert.equal(sourceOf(props)!.line, 2);
+  rememberSource(props, { file: "a.tsx", line: 3, column: 1 });
+  assert.deepEqual([sourceOf({ ...props }), sourceOf(Object.create(props) as object), sourceOf({})], [null, null, null]);
+});
+
 const styled = (style: object) => contentOf("p", { style }, null);
 test("equal lists of style names are one object that cannot be changed", () => {
   const [one, two] = [styled({ marginTop: 1, color: "red" }), styled({ marginTop: 2, color: "blue" })];
@@ -118,6 +133,13 @@ test("a component that gets hold of what elements share cannot change it", async
       defineProperty: () => places.forEach((place) => Object.defineProperty(place, "line", { value: 99 })),
     };
     globalThis.said = {};
+    // Whatever a component can find out about its props, there is no position in them.
+    const Looks = (props) => {
+      const inside = {};
+      for (const name in props) inside[name] = "for";
+      said.props = [Object.keys(props), Reflect.ownKeys(props), Object.getOwnPropertySymbols(props), Object.keys(Object.getOwnPropertyDescriptors(props)), Object.keys(inside), Object.keys({ ...props }), Object.keys(JSON.parse(JSON.stringify(props))), Object.isFrozen(Object.freeze({ ...props }))];
+      return null;
+    };
     const Scene = () => {
       const f = useCurrentFrame();
       useEffect(() => {
@@ -125,7 +147,7 @@ test("a component that gets hold of what elements share cannot change it", async
         said.seen = lists.length > 0 && places.length > 0;
         for (const [name, run] of Object.entries(attempts)) try { run(); said[name] = "ignored"; } catch (error) { said[name] = error.name; }
       }, [f]);
-      return <><p style={{ marginTop: f, color: "red" }}>one</p><p style={{ marginTop: 2, color: "blue" }}>two</p>{f > 0 && <b style={{ marginTop: 3, color: "green" }}>new</b>}</>;
+      return <><Looks a="1" /><p style={{ marginTop: f, color: "red" }}>one</p><p style={{ marginTop: 2, color: "blue" }}>two</p>{f > 0 && <b style={{ marginTop: 3, color: "green" }}>new</b>}</>;
     };
     registerRoot(() => <Composition id="A" component={Scene} width={6} height={4} fps={30} durationInFrames={9} />);`;
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
@@ -151,8 +173,9 @@ test("a component that gets hold of what elements share cannot change it", async
     for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
       const [, after, , again] = await frames(realm, [0, 1, 0, 1]);
       assert.deepEqual([after, again], [alone, alone], engine);
-      const { seen, ...said } = JSON.parse(realm.run("JSON.stringify(said)")) as Record<string, unknown>;
+      const { seen, props, ...said } = JSON.parse(realm.run("JSON.stringify(said)")) as Record<string, unknown>;
       assert.equal(seen, true);
+      assert.deepEqual(props, [["a"], ["a"], [], ["a"], ["a"], ["a"], ["a"], true], engine);
       // Those that call a method always throw. A plain write throws in strict code only.
       for (const [name, outcome] of Object.entries(said)) assert.ok(outcome === "TypeError" || (/^(write|empty)/.test(name) && outcome === "ignored"), `${engine}: ${name} ${String(outcome)}`);
     }
