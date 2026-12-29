@@ -134,18 +134,18 @@ priv fn ends(w: Way) -> [f64; 2] {
 
 /// The whole pixels next to the two ends, the lower one first. Half way between two the last digit decides, so this
 /// adds with 32 bits in the order of Chromium: the offset to the move, then the side, and then the `half` pixels that
-/// the blur reaches beyond it. It counts from `start`, a whole pixel. Chromium counts from its tiles, and we count from 0.
-priv fn near(w: Way, half: i64, start: f64) -> [i64; 2] {
+/// the blur reaches beyond it. Chromium counts from its tiles, and we count from 0.
+priv fn near(w: Way, half: i64) -> [i64; 2] {
     let e = ends(w)
     // A huge move has no digits left for a part of a pixel.
     if w.shift.abs() >= FAR { return [to_whole((single(e[0]) + 0.5).floor()), to_whole((single(e[1]) + 0.5).floor())] }
     let short: fn(f64) -> f64 = { v => v.to_f32().to_f64() }
-    let moved = short(short(w.scale * w.offset) + short(w.shift - start))
+    let moved = short(short(w.scale * w.offset) + short(w.shift))
     let sides = if w.scale < 0.0 { [w.place + w.size, w.place] } else { [w.place, w.place + w.size] }
     let out: [i64; 2] = [0, 0]
     for (k, beyond) in [(0u64, -half.to_f64()), (1, half.to_f64())] {
         let end = short(short(short(w.scale * short(sides[k])) + moved) + beyond)
-        out[k] = to_whole((end - beyond + 0.5).floor() + start)
+        out[k] = to_whole((end - beyond + 0.5).floor())
     }
     out
 }
@@ -156,58 +156,94 @@ priv fn extents(r: bvideo.contract.Rect, offset: bvideo.contract.Point, half: i6
     let two = ways(r, offset, m)
     for i in 0..2u64 {
         let w = two[i]
-        let (e, whole) = (ends(w), near(w, half, 0.0))
-        let (from, to, a, b) = (whole[0], whole[1], single(e[0]), single(e[1]))
-        out[i] = Extent { from, to, inward: if from.to_f64() > a { 1i64 } else { 0 } + if to.to_f64() < b { 1i64 } else { 0 } }
+        let (e, whole) = (ends(w), near(w, half))
+        out[i] = inside_of(whole[0], whole[1], e)
     }
     out
 }
 
-/// Whether a shadow can be 1 px longer or shorter in Chromium. This is so if a side that can be seen lies almost
-/// exactly between two pixels, and one of these holds:
+/// Whether a shadow can look different in Chromium, because a side of it lies almost exactly between two pixels. Then
+/// Chromium may take the other pixel: it counts from its tiles, and rounds to 32 bits after each step of each transform.
+/// A `transform-origin` is a step of its own. A list has only the product of all these steps, so the order is not known here.
 ///
-/// - The sum from the start of Chromium's tile gives another pixel than the one that we draw.
-/// - `m` is made of several transforms. Chromium rounds their product to 32 bits at each step, and `m` does not say
-///   where. One transform has only `f32` numbers, and a product with such numbers has lost nothing. So any other `m`
-///   counts here, if the side is less than 1/1024 px from the middle.
-///
-/// The caller should warn. The fields are those of a BoxShadow, `m` is the product of all open transforms in `f64`, and
-/// the picture has `width` by `height` pixels. False if the list cannot be drawn, because drawing says so.
+/// It is true if with the side at the other pixel one of the pixels that can be seen would change by more than `VISIBLE` steps
+/// of 255. The caller should warn. The fields are those of a BoxShadow. `alpha` is that of its color, times the opacity of
+/// what it is in. `m` is the product of all open transforms in `f64`, and the picture has `width` by `height` pixels.
+/// False if the list cannot be drawn, because drawing says so.
 ///
 /// It does not look at shadows that are blurred in another way: those of round corners, those without a blur, and
-/// those too small for their blur. Turned ones have no sides between two pixels. It does not know what is drawn over a
+/// those that are too small for their blur whichever pixel it is. Turned ones have no sides between two pixels. It does not know what is drawn over a
 /// shadow, or which clips hide it.
-pub fn is_shadow_unsure(shape: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, m: [f64; 6], width: u32, height: u32) -> bool {
+pub fn is_shadow_unsure(shape: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, alpha: f32, m: [f64; 6], width: u32, height: u32) -> bool {
     let matrix = Matrix { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
     let .Ok(.Some(s)) = (try sketch(shape, offset, blur, spread, matrix, width, height)) else { return false }
-    let .Some(box) = s.box else { return false }
     let .Ok(still) = (try shape.outside(spread, bvideo.contract.Point { x: 0.0, y: 0.0 })) else { return false }
     let two = ways(still.rect, offset, matrix)
-    let half = (s.deviation * 6.0).ceil().to_i64() / 2
-    let reach = half + 1
-    let all = Region { left: box[0].from, top: box[1].from, right: box[0].to, bottom: box[1].to }.grown(reach)
-    let whole = m.all { v => v.to_f32().to_f64() == v }
+    let count = (s.deviation * 6.0).ceil().to_i64()
+    if !all_square(still) || !is_axial(matrix) || count == 0 { return false }
+    let box = extents(still.rect, offset, count / 2, matrix)
+    // The numbers of one transform are `f32`, and its product with others almost never is.
+    let steps = if (m.all { v => v.to_f32().to_f64() == v }) { 2.0f64 } else { 5.0 }
     // The shadow is cut away inside of its box, or of one that is 1 px smaller.
     let inner = ways(smaller(shape).rect, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)
     let (across, down) = (ends(inner[0]), ends(inner[1]))
-    let hidden: fn(Region, [f64; 2], [f64; 2]) -> bool = { r, across, down => r.left.to_f64() >= across[0] && r.right.to_f64() <= across[1] && r.top.to_f64() >= down[0] && r.bottom.to_f64() <= down[1] }
     for i in 0..2u64 {
-        let (drawn, exact): ([i64; 2], [f64; 2]) = ([box[i].from, box[i].to], ends(two[i]))
+        let exact = ends(two[i])
         for k in 0..2u64 {
+            let middle = exact[k].floor() + 0.5
+            if (exact[k] - middle).abs() > steps * step_at(std.f64.max(two[i].shift.abs(), exact[k].abs() + count.to_f64())) { continue }
+            let other = with_other_end(box[i], exact, k)
+            let (before, after) = (is_large(box[i], count), is_large(other, count))
+            if !is_large(box[1 - i], count) || !before && !after { continue }
+            // Then its blur is done in another way, which changes more.
+            if before != after { return true }
+            let (from, length) = if i == 0 { (s.seen.left, s.seen.width()) } else { (s.seen.top, s.seen.height()) }
+            let .Some((first, last)) = changed(side(s.deviation, box[i], from, length), side(s.deviation, other, from, length), alpha) else { continue }
             // The pixels that would be different.
-            let side = if i == 0 { Region { left: drawn[k] - reach, right: drawn[k] + reach, ..all } } else { Region { top: drawn[k] - reach, bottom: drawn[k] + reach, ..all } }
-            let seen = side.meet(Region { left: 0, top: 0, right: width.to_i64(), bottom: height.to_i64() })
-            if seen.is_empty() || all_square(shape) && hidden(seen, across, down) { continue }
-            let start = std.f64.max((drawn[k].to_f64() / TILE).floor() * TILE, 0.0)
-            if near(two[i], half, start)[k] != drawn[k] { return true }
-            if !whole && (exact[k] - exact[k].floor() - 0.5).abs() < 0.0009765625 { return true }
+            let part = if i == 0 { Region { left: from + first, right: from + last + 1, ..s.seen } } else { Region { top: from + first, bottom: from + last + 1, ..s.seen } }
+            let hidden = all_square(shape) && part.left.to_f64() >= across[0] && part.right.to_f64() <= across[1] && part.top.to_f64() >= down[0] && part.bottom.to_f64() <= down[1]
+            if !hidden { return true }
         }
     }
     false
 }
 
-/// Chromium's tiles have 256 px. Ties fit a start at multiples of 254 px better: 7 of 42,403 are wrong, and 126 with 256.
-priv const TILE: f64 = 254.0
+/// A difference in steps of 255 that a flat area may have.
+priv const VISIBLE: f64 = 2.0
+
+/// The distance between two numbers of 32 bits at `v`, but at least that from 512 on. Inside of transforms the numbers
+/// are often larger than where a shadow ends up. The wrong sides in shadow-sums.tsv are at most 0.9 of these from the middle for
+/// one transform, and 3.4 for three inside of each other.
+priv fn step_at(v: f64) -> f64 {
+    let (step, end) = (0.00006103515625f64, 1024.0f64)
+    while end <= v {
+        step *= 2.0
+        end *= 2.0
+    }
+    step
+}
+
+/// `e` with its end `k` at the other of the two pixels beside it. `exact` has the places of both ends.
+priv fn with_other_end(e: Extent, exact: [f64; 2], k: u64) -> Extent {
+    let low = to_whole(exact[k].floor())
+    let (from, to) = if k == 0 { (2 * low + 1 - e.from, e.to) } else { (e.from, 2 * low + 1 - e.to) }
+    inside_of(from, to, exact)
+}
+
+/// The columns or rows from one side to the other, whose exact places are `exact`.
+priv fn inside_of(from: i64, to: i64, exact: [f64; 2]) -> Extent {
+    Extent { from, to, inward: if from.to_f64() > single(exact[0]) { 1i64 } else { 0 } + if to.to_f64() < single(exact[1]) { 1i64 } else { 0 } }
+}
+
+/// The first and the last place where two rows of coverage differ by more than can be allowed, after `alpha`.
+priv fn changed(a: Vec<u8>, b: Vec<u8>, alpha: f32) -> Option<(i64, i64)> {
+    let out: Option<(i64, i64)> = .None
+    for i in 0..a.len() {
+        if (a[i].to_f64() - b[i].to_f64()).abs() * alpha.to_f64() <= VISIBLE { continue }
+        out = .Some(((out ?? (i.to_i64(), 0)).0, i.to_i64()))
+    }
+    out
+}
 
 /// Whether both ends of a blur fit between the sides. `count` is 6 deviations in whole pixels.
 priv fn is_large(e: Extent, count: i64) -> bool { count / 2 >= e.inward && e.to - e.from > count / 2 * 2 + 2 - e.inward * 2 }
