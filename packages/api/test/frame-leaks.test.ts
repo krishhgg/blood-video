@@ -301,8 +301,15 @@ const STAYS: [name: string, loading: string, change: string, refused: string | n
   ["FixedWhileLoading", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'process.env.K = "x"', null],
   ["MadeReadOnly", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'Object.defineProperty(process.env, "K", { value: "x", writable: false })', "Object.defineProperty() without configurable: true on process.env"],
 ];
-for (const [name, loading, change, refused] of STAYS) {
-  test(`what a frame does to process does not stay: ${name}`, async () => {
+/** pkg/js brings the first two. The others are here because a later host may. */
+const HOST = `
+  globalThis.process = { env: Object.freeze({ NODE_ENV: "production", GIVEN: "by the host" }), platform: "host" };
+  globalThis.console = { log() {} };
+  globalThis.FontFace = class { load() { return Promise.resolve(this); } };
+  Object.defineProperty(globalThis, "document", { get: () => ({ title: "of the host", fonts: new Set() }), configurable: true });
+  ""`;
+for (const [name, loading, change, refused] of STAYS) for (const [host, before] of [["a bare engine", '""'], ["an engine with a process", HOST]] as const) {
+  test(`what a frame does to process does not stay: ${name}, in ${host}`, async () => {
     const project = await scriptOf(`${FONT_PROJECT(`Changes: () => {
       const f = useCurrentFrame();
       const [text, set] = useState("");
@@ -311,10 +318,13 @@ for (const [name, loading, change, refused] of STAYS) {
     }`)}\nprocess.env.OLD = "old"; ${loading}`);
     const quickjs = await quickJsRealm();
     try {
-      for (const [engine, open] of [["V8", () => bareRealm()], ["QuickJS", () => quickjs]] as const) {
-        const alone = await viewer(await load(bareRealm(), project))("Changes", 1);
+      for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+        const fresh = bareRealm();
+        fresh.run(before);
+        realm.run(before);
+        const alone = await viewer(await load(fresh, project))("Changes", 1);
         assert.deepEqual(alone.diagnostics, []);
-        const show = viewer(await load(open(), project));
+        const show = viewer(await load(realm, project));
         for (const at of [0, 1, 0, 1]) {
           const seen = await show("Changes", at);
           assert.deepEqual((seen.diagnostics as Diagnostic[]).map(({ code, feature }) => [code, feature]), at === 0 && refused !== null ? [["BV3007", refused]] : [], `${engine}, frame ${at}`);
@@ -326,6 +336,34 @@ for (const [name, loading, change, refused] of STAYS) {
     }
   });
 }
+
+test("what the host brings is kept if it is a value, and replaced if a frame could change it", async () => {
+  const project = await scriptOf(FONT_PROJECT(`Looks: () => {
+    const f = useCurrentFrame();
+    const [text, set] = useState("");
+    useEffect(() => {
+      set([process.env.GIVEN, process.env.NODE_ENV, process.platform, process.env.NEW].join());
+      process.env.GIVEN = "changed"; process.env.NEW = f; process.platform = "changed";
+      if (f === 0) document.fonts.add(new FontFace("My Font", "url(/my.ttf)"));
+      if (f === 2) try { document.title; } catch {}
+    }, [f]);
+    return h("p", other, text);
+  }`));
+  const quickjs = await quickJsRealm();
+  try {
+    for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+      realm.run(HOST);
+      const show = viewer(await load(realm, project));
+      for (const at of [0, 1, 0, 2, 1]) {
+        const { tree, fonts, diagnostics } = await show("Looks", at);
+        assert.match(JSON.stringify(tree), /"by the host,production,host,"/, `${engine}, frame ${at}`);
+        assert.deepEqual([fonts, (diagnostics as Diagnostic[]).map(({ feature }) => feature)], [at === 0 ? ["/my.ttf"] : [], at === 2 ? ["document.title"] : []], `${engine}, frame ${at}`);
+      }
+    }
+  } finally {
+    quickjs.dispose();
+  }
+});
 
 test("the objects of the page cannot get another prototype or be frozen", async () => {
   for (const object of ["document", "document.fonts", "crypto", "Intl"]) {
@@ -362,6 +400,26 @@ test("a font that could not be read in one composition is an error in another on
       quickjs.dispose();
     }
   }
+});
+
+test("the message names the frame in which the font could not be read, not a later one that stopped before the answer", async () => {
+  const project = await scriptOf(`${FONT_PROJECT(`Ask: () => h(Loader, { load: () => face.load().catch(() => {}) }),
+    Stop: () => { useEffect(() => { document.fonts.add(face); throw new Error("stopped"); }, []); return null; },
+    Use: () => h("p", { style: { fontFamily: "Bad" } }, "text")`)}
+    const face = new FontFace("Bad", "url(/bad.ttf)");`);
+  const show = viewer(await load(bareRealm(), project));
+  await show("Ask", 3);
+  assert.match(JSON.stringify((await show("Stop", 2)).diagnostics), /stopped/);
+  assert.match(((await show("Use", 1)).diagnostics as Diagnostic[])[0]!.message, /could not be read in frame 3 of composition "Ask"/);
+});
+
+test("after a message that is too large to send, nothing is rendered any more", async () => {
+  const project = await scriptOf(FONT_PROJECT('Large: () => h("p", other, "x".repeat(useCurrentFrame() === 1 ? 64 * 1024 * 1024 : 1))'));
+  const host = await load(bareRealm(), project);
+  const show = (frame: number) => ask(host, { kind: "frame", composition: "Large", props: "{}", frame });
+  await show(0);
+  assert.match(JSON.stringify(await show(1)), /"BV9001"/);
+  for (const frame of [0, 1, 0]) await assert.rejects(show(frame), /A message was too large to send/);
 });
 
 test("after a change that cannot be undone, nothing is rendered any more", async () => {

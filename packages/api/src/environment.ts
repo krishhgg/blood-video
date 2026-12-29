@@ -418,15 +418,21 @@ export function afterHostJobs(run: () => void): void {
   hostTimer(run, 0);
 }
 
-/** Fills in what the engine does not have, and replaces the clocks. */
+/** The values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
+function ownProcess(): object {
+  const given = globals["process"] as { env?: object; versions?: { node?: string } } | undefined;
+  // Node itself, for example its test runner, goes on using this one, and it cannot be replaced for the project alone.
+  if (given?.versions?.node !== undefined) return given;
+  return untilFrameEnds("process", { ...given, env: untilFrameEnds("process.env", { ...given?.env }) });
+}
+
+/** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
+  // These only pass calls on, so the ones of the host will do.
   const missing: Record<string, unknown> = {
-    process: untilFrameEnds("process", { env: untilFrameEnds("process.env", {}) }),
     queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
     console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
-    FontFace,
-    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
   };
   for (const [name, value] of Object.entries(missing)) if (!(name in globals)) globals[name] = value;
 
@@ -438,8 +444,11 @@ export function installEnvironment(): void {
   Math.random = () => random("Math.random()");
   globals["Date"] = utcDates((feature) => clock(feature, 0));
   refuseLocales();
-  // Defined, because an engine may have them as getters.
+  // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
+    process: ownProcess(),
+    FontFace,
+    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     Intl: only("Intl", {}, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
