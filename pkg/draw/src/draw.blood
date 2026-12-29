@@ -47,6 +47,7 @@ pub const BAND: u64 = 32
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
     Glyphs { text: Text },
+    Ring { outer: Shape, inner: Shape, color: Rgba },
     PushClip { shape: Shape },
     PopClip,
 }
@@ -112,10 +113,12 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color) } })
             },
             .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color) } }),
+            .FillRing { outer: around, inner, color } => {
+                steps.push(Step.Ring { outer: outline(around, matrix, w, h), inner: outline(inner, matrix, w, h), color: rgba(color) })
+            },
             .FillLinearGradient { shape, start, end, stops } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix) })
             },
-            .FillRing { .. } => fail Error.Unsupported { feature: "rings", command: i },
             .PushLayer { .. } | .PopLayer => fail Error.Unsupported { feature: "opacity layers", command: i },
             .BoxShadow { .. } => fail Error.Unsupported { feature: "box shadows", command: i },
             .DrawImage { .. } => fail Error.Unsupported { feature: "images", command: i },
@@ -157,6 +160,7 @@ priv fn draw_band(plan: Plan, width: u64, top: u64, mut rows: [u8]) {
     let count = rows.len() / (width * 4)
     let cells = Vec.filled(width + 2, 0i64)
     let coverage = Vec.filled<u8>(width, 0)
+    let hole_coverage = Vec.filled<u8>(width, 0)
     let colors = Vec.filled<u8>(width * 4, 0)
     let clips: Vec<Mask> = []
     for step in plan.steps {
@@ -171,6 +175,23 @@ priv fn draw_band(plan: Plan, width: u64, top: u64, mut rows: [u8]) {
                 clips.push(move mask)
             },
             .PopClip => { clips.truncate(clips.len() - 1) },
+            .Ring { outer, inner, color } => {
+                for y in std.num.max(outer.top, top)..std.num.min(outer.bottom, top + count) {
+                    let i = y - top
+                    let around = cover(outer, y, mut cells, mut coverage)
+                    let hole = cover(inner, y, mut cells, mut hole_coverage)
+                    for x in std.num.max(hole.from, around.from)..std.num.min(hole.to, around.to) {
+                        coverage[x] = if coverage[x] > hole_coverage[x] { coverage[x] - hole_coverage[x] } else { 0 }
+                    }
+                    // Left and right of the hole. The pixels inside it stay as they are.
+                    let middle = std.num.clamp(hole.full_from, around.from, around.to)
+                    let after = std.num.clamp(hole.full_to, middle, around.to)
+                    for (from, to) in [(around.from, middle), (after, around.to)] {
+                        let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, i, width, mut coverage)
+                        blend_solid(mut rows, i * width * 4, color, coverage, span)
+                    }
+                }
+            },
             .Fill { shape, paint } => {
                 for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
                     let i = y - top

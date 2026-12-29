@@ -1,0 +1,78 @@
+namespace bvideo.draw
+
+/// The padding box of a border, with the radii that CSS gives it.
+priv fn inside_border(outer: bvideo.contract.RoundedRect, w: Vec<f32>) -> bvideo.contract.RoundedRect {
+    let (b, r) = (outer.rect, outer.radii)
+    let less: fn(bvideo.contract.Point, f32, f32) -> bvideo.contract.Point = { p, x, y => at(std.f32.max(p.x - x, 0.0), std.f32.max(p.y - y, 0.0)) }
+    bvideo.contract.RoundedRect.reduced(
+        box(b.x + w[3], b.y + w[0], b.width - w[1] - w[3], b.height - w[0] - w[2])
+        bvideo.contract.Radii { top_left: less(r.top_left, w[3], w[0]), top_right: less(r.top_right, w[1], w[0]), bottom_right: less(r.bottom_right, w[1], w[2]), bottom_left: less(r.bottom_left, w[3], w[2]) }
+    )
+}
+
+// testdata/capture_rings.mjs records the picture and the list of what is on it.
+test "rounded borders look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/rings.png")?, image.Caps.default())?
+        let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, want.w.to_f32(), want.h.to_f32()), 0x0b1f24)]
+        let cases = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/rings.tsv")?.lines() {
+            let field = line.split("\t")
+            let (b, w, r, alpha, m, back) = (floats(field[0]), floats(field[1]), floats(field[2])[0], floats(field[3])[0], floats(field[4]), floats(field[5])[0])
+            let outer = rounded(box(b[0], b[1], b[2], b[3]), r, r, r, r)
+            commands.push(turn(m[0].to_f64(), m[1].to_f64(), m[2].to_f64(), m[3].to_f64(), 0.0, 0.0, b[0].to_f64() + b[2].to_f64() / 2.0, b[1].to_f64() + b[3].to_f64() / 2.0))
+            // The rule for the background in docs/drawing.md.
+            let half = [if alpha == 1.0 { v / 2.0 } else { 0.0 } for v in w]
+            if back > 0.0 { commands.push(.FillRoundedRect { shape: inside_border(outer, half), color: hex(0xc0566a, back) }) }
+            commands.push(.FillRing { outer, inner: inside_border(outer, w), color: hex(0xf4ead8, alpha) })
+            commands.push(.PopTransform)
+            cases += 1
+        }
+        let frame = draw_once(bvideo.contract.DisplayList { width: want.w, height: want.h, resources: [], commands }, [])?
+        for i in 0..cases {
+            let part: [u64; 4] = [i % 8 * 128, i / 8 * 128, 128, 128]
+            let d = compare(crop(frame.bytes, want.w.to_u64(), part), crop(want.pixels, want.w.to_u64(), part), 128, 128)
+            assert d.ssim >= 0.995
+            assert d.flat == 0
+        }
+        assert cases == 58
+    }
+}
+
+/// One row of a white ring over black, by its red channel.
+priv fn row_of(outer: bvideo.contract.Rect, inner: bvideo.contract.Rect, alpha: f32, y: u64) -> Vec<u8> needs { std.tasks.Tasks } fails { Error } {
+    let f = draw_once(bvideo.contract.DisplayList { width: 6, height: 40, resources: [], commands: [
+        fill(box(0.0, 0.0, 6.0, 40.0), 0x000000),
+        .FillRing { outer: rounded(outer, 0.0, 0.0, 0.0, 0.0), inner: rounded(inner, 0.0, 0.0, 0.0, 0.0), color: hex(0xffffff, alpha) },
+    ] }, [])?
+    [f.bytes[(y * 6 + x) * 4] for x in 0..6u64]
+}
+
+test "a ring covers its outside less its inside" {
+    provide { std.tasks.PoolTasks } {
+        let outer = box(0.5, 1.0, 5.0, 38.0)
+        // Column 1 has 0.75 of the ring left. In the last one both edges lie in the same pixel.
+        let inner = box(1.75, 2.0, 3.5, 36.0)
+        for y in [2u64, 31, 32, 37] { assert row_of(outer, inner, 1.0, y)? == [128, 191, 0, 0, 0, 64] }
+        // Above and below the hole.
+        for y in [1u64, 38] { assert row_of(outer, inner, 1.0, y)? == [128, 255, 255, 255, 255, 128] }
+        assert row_of(outer, inner, 1.0, 0)? == [0, 0, 0, 0, 0, 0]
+        // Blended once.
+        assert row_of(outer, inner, 0.5, 20)? == [64, 96, 0, 0, 0, 32]
+        // Without a hole it is all of the outer shape, and with one of the same size nothing.
+        for empty in [box(2.0, 1.0, 0.0, 38.0), box(0.5, 20.0, 5.0, 0.0)] { assert row_of(outer, empty, 1.0, 20)? == [128, 255, 255, 255, 255, 128] }
+        assert row_of(outer, outer, 1.0, 20)? == [0, 0, 0, 0, 0, 0]
+    }
+}
+
+test "a ring is clipped" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(bvideo.contract.DisplayList { width: 6, height: 1, resources: [], commands: [
+            fill(box(0.0, 0.0, 6.0, 1.0), 0x000000),
+            .PushClip { shape: rounded(box(0.5, 0.0, 4.0, 1.0), 0.0, 0.0, 0.0, 0.0) },
+            .FillRing { outer: rounded(box(0.0, 0.0, 6.0, 1.0), 0.0, 0.0, 0.0, 0.0), inner: rounded(box(2.0, 0.0, 2.0, 1.0), 0.0, 0.0, 0.0, 0.0), color: hex(0xffffff, 1.0) },
+            .PopClip,
+        ] }, [])?
+        assert [f.bytes[x * 4] for x in 0..6u64] == [128, 255, 0, 0, 128, 0]
+    }
+}

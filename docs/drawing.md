@@ -14,7 +14,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once. The cache
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, transforms, clips and glyphs. Rings, opacity layers, shadows and images are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Solid fills, linear gradients, rounded rectangles, rings, transforms, clips and glyphs. Opacity layers, shadows and images are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -72,10 +72,18 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
 
+Rounded borders, 58 boxes in `testdata/rings.png`: SSIM is 0.995 or better for each box of 128 by 128 px, and flat areas are equal. The lowest are borders of 1 px, where single pixels differ by up to 100. Chromium draws a border whose sides have one width with other curves than a fill, and we do not copy that.
+
 For 46 single glyphs under 24 transforms, the sum of all differences is at most 1.2% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.7%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 
 ## For the code that writes display lists
 
-An opaque border on a rounded box is the outer shape in the border's colour, then the inner shape in the background's colour. Do not draw the background below the border too: Chromium leaves it out, and it would show as a fringe at the corners.
+A border on a rounded box is a `FillRing` between the border box and the padding box. Chromium does not paint the background out to the edge of an opaque one, because it would show as a fringe at the corners:
+
+- **Opaque border:** first the background, on the box made smaller by half of the border's width on each side, with radii smaller by the same amount. Then the ring.
+- **Translucent border:** first the background on the whole border box, then the ring.
+- **Square corners:** the background covers the whole border box, also under an opaque border.
+
+The first rule also holds for a translucent background and for sides of different widths. Measured on 26 boxes with a background: SSIM is 0.9975 or better below an opaque border and 0.996 or better below a translucent one. Ending the background at the inner edge of the border leaves a seam (down to 0.977), and drawing it out to the outer edge leaves a fringe (down to 0.994).

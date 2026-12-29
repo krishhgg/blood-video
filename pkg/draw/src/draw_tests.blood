@@ -291,7 +291,6 @@ test "what cannot be drawn yet is reported" {
         let shape = rounded(nothing, 0.0, 0.0, 0.0, 0.0)
         let first = fill(nothing, 0)
         for (command, feature) in [
-            (bvideo.contract.Command.FillRing { outer: shape, inner: shape, color: black }, "rings"),
             (bvideo.contract.Command.PushLayer { opacity: 1.0 }, "opacity layers"),
             (bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }, "box shadows"),
             (bvideo.contract.Command.DrawImage { image: 0, from: nothing, to: nothing }, "images"),
