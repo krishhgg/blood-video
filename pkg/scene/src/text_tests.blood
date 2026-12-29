@@ -68,11 +68,11 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
 }
 
 test "random texts are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 1) }
+    provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 0) }
 }
 
 test "texts for each rule are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (298, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (325, 0, 0) }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.

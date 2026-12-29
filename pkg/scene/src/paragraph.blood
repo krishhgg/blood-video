@@ -21,6 +21,9 @@ priv struct Look {
     source: Option<bvideo.contract.SourcePos>
     /// All of it, because the painter needs more than layout.
     style: Style
+    /// Chromium drops the effect of a space at the end of a line on the text right inside of such an
+    /// element, wherever the line starts.
+    is_decorated: bool
     /// Place in the list of faces.
     face: u64 = 0
     /// In 1/65536 px, as `font` has it, and so is the spacing.
@@ -68,6 +71,12 @@ priv struct Paragraph {
     box_source: Option<bvideo.contract.SourcePos> = .None
 }
 
+/// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
+/// background colour has to be visible, and an outline, for example, does not count.
+priv fn is_decorated(s: Style) -> bool {
+    (s.background.a * 255.0).round() > 0.0 || s.gradient.is_some() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
+}
+
 /// Whether the place of an absolute box depends on what is around it.
 priv fn stays_in_flow(s: Style) -> bool {
     (s.inset.a == .Auto && s.inset.c == .Auto) || (s.inset.b == .Auto && s.inset.d == .Auto)
@@ -82,7 +91,7 @@ priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut 
 /// Reads the inline elements and text nodes of the box at `at`.
 priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
     let p = Paragraph {}
-    p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone() })
+    p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone(), is_decorated: b.boxes[at].is_decorated })
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.found) { p = Paragraph {} }
@@ -130,7 +139,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
     let own = p.looks.len()
-    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone() })
+    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone(), is_decorated: is_decorated(s) })
     let (open, from) = (p.parts.len(), p.text.len())
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     if p.is_apart { p.is_split = true }

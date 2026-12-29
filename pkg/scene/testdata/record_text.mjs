@@ -36,8 +36,11 @@ function look(isBlock) {
   add(isBlock ? 1 : 0.3, "font-size", ["20px", "13.3px", "27px", "16px", "33.7px", "120%", "1.13em", "87.5%", "8.4px", "19.97px"]);
   add(0.2, "font-weight", ["700", "400"]);
   add(isBlock ? 0.6 : 0.2, "line-height", ["30px", "1.3", "normal", "20.5px", "0.9", "150%"]);
-  add(isBlock ? 0.15 : 0.1, "letter-spacing", ["1px", "-0.4px", "0.07em", "2.33px"]);
+  add(isBlock ? 0.15 : 0.1, "letter-spacing", ["1px", "-0.4px", "0.07em", "2.33px", "-0.02em", "-1px"]);
   add(0.05, "font-kerning", ["none", "normal"]);
+  add(0.15, "background-color", ["#eeeeee", "rgba(9, 9, 9, 0.5)", "transparent"]);
+  add(0.05, "background-image", ["linear-gradient(red, blue)"]);
+  add(0.1, "box-shadow", ["0 0 1px #000", "0 0 0 transparent"]);
   return out;
 }
 
@@ -61,6 +64,7 @@ function block(depth) {
   add(0.1, "white-space", ["nowrap"]);
   add(0.2, "padding", ["5px", "3.3px 12px"]);
   add(0.2, "margin", ["10px", "0 0 7px"]);
+  add(0.15, "border", ["1px solid red", "1px solid transparent", "0 solid red"]);
   if (some(0.2)) out.push("position: absolute", `left: ${pick(["20px", "400px"])}`, "top: 9px");
   if (depth < 2 && some(0.4)) {
     if (some(0.6)) {
@@ -82,10 +86,11 @@ if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "
 else for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
-const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
-await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
-await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 for (const html of layouts) {
+  // Chromium remembers how it set the first text in a font, so each layout gets a new page.
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+  await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   const [boxes, text] = await page.evaluate(async (html) => {
     document.body.innerHTML = html;
     await Promise.all([...document.images].map((i) => i.decode()));
@@ -114,6 +119,7 @@ for (const html of layouts) {
     }
     return [boxes.join(" "), nodes.join(" ")];
   }, html);
+  await page.close();
   console.log(`${html}\n${boxes}\n${text}`);
 }
 await browser.close();
