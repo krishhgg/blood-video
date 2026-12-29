@@ -1,4 +1,4 @@
-import { motion as older } from "framer-motion";
+import { AnimatePresence as OlderPresence, motion as older } from "framer-motion";
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, motion, motionValue, useAnimation } from "motion/react";
 import * as m from "motion/react-m";
 import { type CSSProperties, createElement, Fragment, type ReactNode, useEffect, useState } from "react";
@@ -58,6 +58,8 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "style in LazyMotion": (f) => <LazyMotion features={domAnimation}><m.p style={{ opacity: f / 30, x: f }} /></LazyMotion>,
   "initial alone": (f) => <motion.p initial={{ opacity: f / 30, x: f }} />,
   "whileHover and whileTap": (f) => <motion.p whileHover={{ opacity: 0.1 }} whileTap={{ scale: 2 }} style={{ opacity: f / 30, x: f }} />,
+  "exit without AnimatePresence": (f) => <motion.p exit={{ opacity: 0 }} style={{ opacity: f / 30, x: f }} />,
+  "exit beside AnimatePresence": (f) => <><AnimatePresence><i key="a" /></AnimatePresence><motion.p initial={false} animate="now" exit="hidden" variants={{ ...V, now: { opacity: f / 30, x: f } }} /></>,
   "a component that comes later": (f) => <><i />{f >= 15 && <motion.p style={{ opacity: f / 30, x: f }} />}</>,
   "late opacity": () => <Late show={(value) => <motion.p style={{ opacity: value / 4 }} />} />,
   "late, but shown only then": () => <Late show={(value) => value === 2 && <motion.p initial={false} animate={{ opacity: value / 4 }} />} />,
@@ -100,6 +102,10 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "first in AnimatePresence": () => <AnimatePresence initial={false}><motion.p key="a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} /></AnimatePresence>,
   whileInView: () => <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} />,
   exit: () => <AnimatePresence><motion.p key="a" exit={{ opacity: 0 }} /></AnimatePresence>,
+  "exit in framer-motion": () => <OlderPresence><older.p key="a" exit={{ opacity: 0 }} /></OlderPresence>,
+  "exit deep inside": () => <AnimatePresence><div key="a"><motion.div><motion.p exit={{ opacity: 0 }} /></motion.div></div></AnimatePresence>,
+  // In a browser, frame 20 may still show the first one. This frame alone has only the second, and nothing in it leaves.
+  "exit when the key changes": (f) => <AnimatePresence><motion.p key={f < 10 ? "a" : "b"} exit={{ opacity: 0 }} /></AnimatePresence>,
 
   // They keep the first value of the frame.
   "late animate": () => <Late show={(value) => <motion.p initial={false} animate={{ opacity: value / 4 }} />} />,

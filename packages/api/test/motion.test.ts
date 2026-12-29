@@ -58,7 +58,7 @@ test("the engine's Symbol.for looks as before, and the mark is known however its
 });
 
 test("values from the frame are right in every order of the frames, without a report", async () => {
-  for (const name of ["initial=false", "initial=false in framer-motion", "initial=false in createElement", "initial=false in motion.create", "initial=false and variants", "style", "style in LazyMotion", "initial alone", "whileHover and whileTap", "a component that comes later", "a child like its parent", "a child with initial=false", "a child without that variant", "a child with inherit=false", "a child with animate=false", "a child with a variant named like a method", "a component that draws nothing at first", "a component that draws only text at first"]) {
+  for (const name of ["initial=false", "initial=false in framer-motion", "initial=false in createElement", "initial=false in motion.create", "initial=false and variants", "style", "style in LazyMotion", "initial alone", "whileHover and whileTap", "exit without AnimatePresence", "exit beside AnimatePresence", "a component that comes later", "a child like its parent", "a child with initial=false", "a child without that variant", "a child with inherit=false", "a child with animate=false", "a child with a variant named like a method", "a component that draws nothing at first", "a component that draws only text at first"]) {
     for (const at of [15, 30, 3, 15, 16, 30]) {
       const { style, found } = await drawn(name, at);
       const isThere = !name.startsWith("a component that") || at >= 15;
@@ -68,7 +68,7 @@ test("values from the frame are right in every order of the frames, without a re
 });
 
 test("what moves by real time is an error at its place, however it is written", async () => {
-  const wrong = { animate: ["initial and animate", "in framer-motion", "in createElement", "in motion.create", "in LazyMotion", "in MotionConfig", "duration 0", "animate alone", "initial=true", "variants on a child", "controls", "controls with initial=false", "first in AnimatePresence"], whileInView: ["whileInView"], exit: ["exit"] };
+  const wrong = { animate: ["initial and animate", "in framer-motion", "in createElement", "in motion.create", "in LazyMotion", "in MotionConfig", "duration 0", "animate alone", "initial=true", "variants on a child", "controls", "controls with initial=false", "first in AnimatePresence"], whileInView: ["whileInView"], exit: ["exit", "exit in framer-motion", "exit deep inside", "exit when the key changes"] };
   for (const [prop, uses] of Object.entries(wrong)) {
     for (const name of uses) {
       for (const at of [0, 20]) {
