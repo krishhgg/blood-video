@@ -330,11 +330,16 @@ priv fn deep_page(open: str, levels: u64) -> str {
 
 test "the deepest tree fits on the stack of a thread" {
     provide { std.tasks.PoolTasks } {
-        // An absolute box after white space takes the most stack, with a group for each it is as much.
+        // An absolute box after white space or text takes the most stack.
         for style in ["position: absolute", "", "display: flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
-            for open in ["<div style=\"$style\">", " <div style=\"$style\">"] {
+            for before in ["", " ", "a"] {
+                // Text beside a block has a box of its own.
+                if before == "a" && !style.contains("absolute") { continue }
+                let open = "$before<div style=\"$style\">"
+                // The outermost elements are items of a column, and text beside them is an item of its own.
+                let boxes = if before == "a" { 258u64 } else { 257 }
                 // More than one, so that they run in threads of the pool and not only in this one.
-                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 256) }) { assert "$open: $found" == "$open: 257" }
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 256) }) { assert "$open: $found" == "$open: $boxes" }
                 for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 257) }) { assert found == "elements are nested more than 256 deep" }
             }
         }
