@@ -1,13 +1,15 @@
 // Runs the finished program on whole projects, as a user does.
 //
-//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode] [--reference FRAMES]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM --reference FRAMES [--worst FOLDER]
 //
 //  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
 //    and a fix. No file appears, and a video that had the name stays as it was.
 //  - The raw pixels of every frame of fixtures/first have the SHA-256 in its frames.sha256, with 1, 4 and
 //    8 workers. All platforms compare with this one file. --update writes it instead.
 //  - The title card stops with exactly the problems in its unsupported.json, or renders if that list is empty.
-//    --update writes the list. Then its frames are compared with the ones in the folder --reference.
+//    --update writes the list. With --reference this is the only part that runs, and the frames are compared
+//    with the ones in that folder. --worst keeps the worst frames that fail.
 //  - A video of the boxes, and one whose frames are not opaque, pass tools/check-video.
 //
 // Without Cisco's OpenH264 library there is no video on Linux. The script then says that this part did
@@ -23,9 +25,9 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const root = resolve(import.meta.dirname, "../..");
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false }, encode: { type: "boolean", default: false }, reference: { type: "string" } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false }, encode: { type: "boolean", default: false }, reference: { type: "string" }, worst: { type: "string" } } });
 if (positionals.length !== 1) {
-  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode] [--reference FRAMES]");
+  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode] [--reference FRAMES [--worst FOLDER]]");
   process.exit(1);
 }
 const program = resolve(positionals[0]);
@@ -147,7 +149,7 @@ async function titleCard() {
     return [];
   }
   // This one needs a package, so it is only loaded when it is used.
-  if (options.reference) return (await import("./compare-frames.mjs")).compareFrames(options.reference, pictures, JSON.parse(readFileSync(join(root, "fixtures/title-card/crops.json"), "utf8")));
+  if (options.reference) return (await import("./compare-frames.mjs")).compareFrames(options.reference, pictures, JSON.parse(readFileSync(join(root, "fixtures/title-card/crops.json"), "utf8")), options.worst);
   skipped("The comparison of the title card with its reference", "--reference was not given.");
   return [];
 }
@@ -175,7 +177,7 @@ async function hasNoEncoder() {
   return true;
 }
 
-try {
+async function everything() {
   const checkFrames = (workers) => part(`pixels of 90 frames with ${workers} ${workers === 1 ? "worker" : "workers"}`, () => frames(workers));
   if (options.update) await checkFrames(1); // It writes the list that the others compare with.
   // These do not depend on each other.
@@ -208,6 +210,11 @@ try {
       return checkVideo(pictures, video);
     });
   }
+}
+
+try {
+  if (options.reference) await part("title card", titleCard);
+  else await everything();
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

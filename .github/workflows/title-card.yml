@@ -1,0 +1,77 @@
+name: Title card
+
+# Compares our title card with the frames of the installed Remotion, on Linux x86-64 only. The frames of
+# other processors differ a little. A miss is published with its numbers. The limits do not move for it.
+on:
+  push:
+    branches: [main, int/render]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  BLOOD_VERSION: "0.0.23"
+
+jobs:
+  compare:
+    name: Title card against its reference (Linux x86-64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No npm cache here: it would store the packages of the installed Remotion.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix tools/reference ci
+
+      # The lock file pins Remotion, and environment.json names the browser that comes with it.
+      - name: Look for the reference frames in the cache
+        id: frames
+        uses: actions/cache/restore@v4
+        with:
+          path: out/title-card/frames
+          key: title-card-frames-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('fixtures/title-card/reference/linux-x64/SHA256SUMS', 'fixtures/title-card/reference/linux-x64/environment.json', 'fixtures/package-lock.json', 'fixtures/title-card/package.json', 'fixtures/title-card/src/**', 'fixtures/title-card/public/**', 'tools/reference/capture-remotion.mjs', 'tools/reference/lib/**') }}
+      - name: Make the reference frames
+        if: steps.frames.outputs.cache-hit != 'true'
+        run: |
+          npm --prefix fixtures ci
+          (cd tools/reference && npx playwright install-deps chromium)
+          node tools/reference/capture-remotion.mjs --part frames --out out/title-card
+      # Also after a cache hit. Nothing here updates the hashes.
+      - name: Check the reference frames against the hashes in Git
+        run: node tools/end-to-end/check-reference.mjs out/title-card/frames
+      - uses: actions/cache/save@v4
+        if: steps.frames.outputs.cache-hit != 'true'
+        with:
+          path: out/title-card/frames
+          key: ${{ steps.frames.outputs.cache-primary-key }}
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood-ci
+          key: blood-archive-${{ runner.os }}-${{ runner.arch }}-v${{ env.BLOOD_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood/v1/pkgs
+          key: blood-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.lock') }}
+      - name: Install Blood (SHA-256 verified)
+        run: bash scripts/install-blood-ci.sh
+      - run: blood pkg fetch
+      - run: npm ci --ignore-scripts
+      - name: Render the title card and compare it
+        run: |
+          blood build bvideo.render.main --release -o "$RUNNER_TEMP/blood-video"
+          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video" --reference out/title-card/frames --worst out/worst
+      # The few worst frames only: ours, the reference and the difference.
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && hashFiles('out/worst/**') != '' }}
+        with:
+          name: title-card-worst-frames
+          path: out/worst

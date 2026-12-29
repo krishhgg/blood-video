@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { encode } from "../reference/lib/compare.mjs";
-import { compareFrames, flatDifference, judge } from "./compare-frames.mjs";
+import { hashList } from "../reference/lib/files.mjs";
+import { compareFrames, differencesFrom, flatDifference, judge } from "./compare-frames.mjs";
 
 const SIZE = { width: 96, height: 64 };
 const picture = (colour) => {
@@ -52,6 +53,29 @@ test("folders are compared frame by frame, and none may be missing", async (t) =
   const crops = { ...BOXES, picture: { x: 0, y: 0, ...SIZE } };
   assert.deepEqual(await compareFrames(reference, ours, crops), ["there are 5 frames, not 6 from 000000.png on"]);
   writeFileSync(join(ours, "000005.png"), encode(card));
-  const problems = await compareFrames(reference, ours, crops);
+  const keep = join(folder, "worst");
+  const problems = await compareFrames(reference, ours, crops, keep);
   assert.ok(problems.length > 0 && problems.every((p) => p.startsWith("frame 3: ")), problems.join("\n"));
+  assert.deepEqual(readdirSync(keep).sort(), ["003-difference.png", "003-ours.png", "003-reference.png"]);
+
+  // Of many wrong frames only the four worst stay. Frame 3 is black, the others have a flat area that is off.
+  for (const i of [0, 1, 2, 4, 5]) writeFileSync(join(ours, `00000${i}.png`), encode(picture((x, y) => (inText(x, y) && x % 6 < 3 ? [240, 230, 210] : [20, 50, 63 + i]))));
+  rmSync(keep, { recursive: true });
+  await compareFrames(reference, ours, crops, keep);
+  assert.deepEqual([...new Set(readdirSync(keep).map((name) => name.slice(0, 3)))].sort(), ["002", "003", "004", "005"]);
+});
+
+test("reference frames must have the hashes in the list", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "reference-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  for (const name of ["a.png", "b.png"]) writeFileSync(join(folder, name), name);
+  const sums = `${"0".repeat(64)}  video.mp4\n${hashList(folder, ["a.png", "b.png"]).replaceAll("  ", "  frames/")}`;
+  assert.deepEqual(differencesFrom(sums, folder), { count: 2, problems: [] });
+  writeFileSync(join(folder, "a.png"), "other");
+  writeFileSync(join(folder, "c.png"), "c");
+  rmSync(join(folder, "b.png"));
+  assert.deepEqual(differencesFrom(sums, folder).problems, ["a.png has another hash", "b.png is missing", "c.png is not in the list"]);
+  rmSync(join(folder, "a.png"));
+  rmSync(join(folder, "c.png"));
+  assert.equal(differencesFrom(sums, folder).problems.length, 2);
 });
