@@ -1,0 +1,121 @@
+namespace bvideo.draw
+
+priv fn line_along(words: [str], width: f32, cap: bvideo.contract.Cap, join: bvideo.contract.Join) -> bvideo.contract.Command {
+    .StrokePath { path: segments_of(words), width, cap, join, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: hex(0x3b6ea5, 0.75) } }
+}
+
+test "lines along paths differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (totals, count, hash) = compare_recording("strokes")?
+        for (kind, cases, equal, pixels, largest) in [
+            ("curve", 86u64, 0u64, 9103u64, 98u32), ("fold", 12, 0, 1003, 255), ("cap", 54, 14, 2235, 55), ("join", 75, 9, 7366, 44)
+            ("transform", 14, 2, 1778, 98), ("cut", 21, 2, 1621, 77), ("color", 1, 0, 40, 5), ("group", 2, 0, 171, 3), ("reach", 18, 18, 0, 0), ("miss", 1, 0, 87, 98)
+        ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
+        assert count == 284
+        assert hash == "6708f8f80828e47b069ac5bdc8e837894b36591d68822f965078e2edb408e6d9"
+    }
+}
+
+/// Why a line with a width is refused under a transform.
+priv fn refused_line(width: f32, a: f32, b: f32, c: f32, d: f32) -> Option<Error> needs { std.tasks.Tasks } {
+    let m = transform(bvideo.contract.Transform { a, b, c, d, e: 0.0, f: 0.0 })
+    problem(small(20, 20, [m, line_along(["M2,2", "L15,12"], width, .Butt, .Miter), .PopTransform]))
+}
+
+test "a line of at most 1 px on the surface is refused" {
+    provide { std.tasks.PoolTasks } {
+        let thin: Option<Error> = .Some(Error.Unsupported { command: 1, why: "strokes of at most 1 px are not drawn yet" })
+        assert refused_line(1.0, 1.0, 0.0, 0.0, 1.0) == thin
+        assert refused_line(1.0000001, 1.0, 0.0, 0.0, 1.0) == .None
+        // An icon of 24 px at 16 px. In `f64` this would be a little more than 1.
+        assert refused_line(1.5, 0.6666667, 0.0, 0.0, 0.6666667) == thin
+        // The longer side and half of the other one count, for each axis of the path.
+        assert refused_line(1.3333334, 0.5, 0.5, 0.0, 0.5) == thin
+        assert refused_line(1.3333336, 0.5, 0.5, 0.0, 0.5) == .None
+        assert refused_line(1.3333336, 0.5, 0.0, 0.5, 0.5) == .None
+        assert refused_line(1.3333336, 0.5, 0.0, 0.0, 0.5) == thin
+        // Nothing is drawn under a transform that flattens, so nothing is wrong either.
+        assert refused_line(1.0, 1.0, 0.0, 0.0, 0.0) == .None
+    }
+}
+
+/// The outline of a line, or its error.
+priv fn outlined(words: [str], width: f64, used: u64) -> Vec<bvideo.contract.Segment> fails { Error } {
+    outline_of_stroke(segments_of(words), Stroke { width, cap: .Butt, join: .Miter, miter_limit: 4.0 }, IDENTITY, used, 5)?
+}
+
+test "the outline of a line counts while it is made" {
+    let words = ["M0,0", "C200,0,0,200,200,200"]
+    let count = outlined(words, 4.0, 0)?.len()
+    assert count > 8
+    assert outlined(words, 4.0, MAX_PIECES - count)?.len() == count
+    assert (try outlined(words, 4.0, MAX_PIECES - count + 1)).err() == .Some(Error.TooManyEdges { command: 5 })
+}
+
+test "a corner that hardly turns has no join" {
+    // It turns by 0.7 degrees, and the last one by 1.
+    let straight = outlined(["M8,30", "L32,30", "L56,30"], 10.0, 0)?.len()
+    assert outlined(["M8,30", "L32,30", "L56,30.3"], 10.0, 0)?.len() == straight
+    assert outlined(["M8,30", "L32,30", "L56,30.42"], 10.0, 0)?.len() > straight
+}
+
+test "a line whose outline reaches too far is refused" {
+    // The tip of the miter is 2.24 times half the width away from the corner. A bevel stays near.
+    let words = ["M1048000,0", "L1048500,250", "L1048000,500"]
+    let error: Option<Error> = .Some(Error.TooFar { command: 1 })
+    provide { std.tasks.PoolTasks } {
+        let still = transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        for (join, width, want) in [(bvideo.contract.Join.Miter, 60.0f32, Option<Error>.None), (.Miter, 80.0, error.clone()), (.Bevel, 80.0, .None)] {
+            assert problem(small(10, 10, [still.clone(), line_along(words, width, .Butt, join), .PopTransform])) == want
+        }
+        // The points of the path itself are looked at before the outline is made.
+    assert (try outlined(["M0,0", "C1e30,5,-1e30,9,3,3"], 5.0, MAX_PIECES)).err() == .Some(Error.TooFar { command: 5 })
+        assert problem(small(10, 10, [still.clone(), line_along(["M0,0", "C1e30,5,-1e30,9,3,3"], 5.0, .Butt, .Bevel), .PopTransform])) == error
+    }
+}
+
+test "a miter comes into the picture from a corner beside it" {
+    provide { std.tasks.PoolTasks } {
+        // The corner is at x = -20 and the tip at 7, for curves as for lines.
+        let cases = [["M-120,-17", "L-20,20", "L-120,57"], ["M-120,-17", "Q-70,1.5,-20,20", "Q-70,38.5,-120,57"]]
+        for words in cases {
+            let f = draw_once(small(40, 40, [line_along(words, 18.0, .Butt, .Miter)]), [])?
+            assert f.bytes[(20 * 40 + 2) * 4 + 3] > 180 && f.bytes[(20 * 40 + 12) * 4 + 3] == 0
+        }
+    }
+}
+
+test "wild lines neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let (r, drawn) = (std.rand.seeded(seed), 0u64)
+        for _ in 0..100 {
+            let next: fn(mut std.rand.Rng) -> bvideo.contract.Point = { r =>
+                // Often the same places, for corners that go back and curves that stand still.
+                if r.below(2) == 0 { at(r.below(4).to_f32() * 7.0, r.below(3).to_f32() * 7.0) } else { at(std.num.clamp(wild(mut r), -1e5, 1e5), std.num.clamp(wild(mut r), -1e5, 1e5)) }
+            }
+            let path: Vec<bvideo.contract.Segment> = [.Move { to: next(mut r) }]
+            for _ in 0..r.below(6) + 1 {
+                let (a, b, c) = (next(mut r), next(mut r), next(mut r))
+                path.push(match r.below(5) {
+                    0 => .Line { to: a },
+                    1 => .Quad { control: a, to: b },
+                    2 => .Conic { control: a, to: b, weight: 0.5 + r.below(500).to_f32() / 1001.0 },
+                    _ => .Cubic { first: a, second: b, to: c },
+                })
+            }
+            if r.below(2) == 0 { path.push(.Close) }
+            let command: bvideo.contract.Command = .StrokePath {
+                path, width: 1.1 + r.below(3000).to_f32() / 100.0, miter_limit: 1.0 + r.below(9).to_f32(), dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: hex(0x3b6ea5, 0.6) }
+                cap: [bvideo.contract.Cap.Butt, .Round, .Square][r.below(3)], join: [bvideo.contract.Join.Miter, .Round, .Bevel][r.below(3)]
+            }
+            match try draw_once(small(23, 17, [command]), []) {
+                .Ok(f) => {
+                    drawn += 1
+                    for i in 0..23 * 17u64 { assert f.bytes[i * 4] <= f.bytes[i * 4 + 3] && f.bytes[i * 4 + 3] <= 153 }
+                },
+                .Err(e) => assert e is .TooFar { .. },
+            }
+        }
+        assert drawn > 80
+    }
+}

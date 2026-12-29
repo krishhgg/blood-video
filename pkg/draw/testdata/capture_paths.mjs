@@ -1,13 +1,15 @@
-// Records how Chromium fills SVG paths.
+// Records how Chromium fills SVG paths and draws lines along them.
 //
 //   node pkg/draw/testdata/capture_paths.mjs
 //
 // Run it from the repository root after `npm --prefix tools/reference ci`. It writes paths.png with one case in
 // each cell of 64 by 64 px, and paths.tsv with a name and what is drawn, in the words of capture_clips.mjs. A path is
 // `path rule color`, and then its segments: M, L, Q, C and Z as in SVG, and W for a conic with its weight at the end.
+// strokes.png and strokes.tsv are the same for lines: `stroke color width cap join limit`, and then the segments.
 // All colours are grey, and the page is white.
 //
-// With MORE=n it writes n other random curves instead, and none of the cases by hand. SEED gives others again.
+// With MORE=n it writes n other random curves for each file instead, and none of the cases by hand. SEED gives others
+// again.
 //
 // The stored files are from Linux x86-64.
 import { writeFileSync } from "node:fs";
@@ -18,7 +20,7 @@ const require = createRequire(resolve(process.env.LAB ?? "tools/reference/packag
 const { chromium } = require("playwright");
 const { PNG } = require("pngjs");
 const FLAGS = ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"];
-const OUT = process.env.OUT ?? "pkg/draw/testdata/paths";
+const OUT = process.env.OUT ?? "pkg/draw/testdata";
 const [SIZE, COLUMNS] = [64, 20];
 
 let seed = Number(process.env.SEED ?? 2027);
@@ -43,7 +45,9 @@ const path = (d, rule = "nonzero", color = "0,0,0,1") => {
 const shapes = new Map();
 const svg = (text) => shapes.get(text).map(([k, ...v]) => (k === "A" ? `A${v[2]} ${v[2]} 0 ${v[4] - v[3] > 180 ? 1 : 0} 1 ${spot(v[0], v[1], v[2], v[4]).join(" ")}` : k + v.join(" "))).join("");
 
-const cases = [];
+const line = (d, width, { cap = "butt", join = "miter", limit = 4, color = "0,0,0,1" } = {}) => `stroke ${color} ${width} ${cap} ${join} ${limit} ${path(d).split(" ").slice(3).join(" ")}`;
+
+let cases = [];
 const add = (name, ...parts) => {
   const open = parts.reduce((n, part) => n + (part === "end" ? -1 : /^(clip|move|group)/.test(part) ? 1 : 0), 0);
   cases.push([name, [...parts, ...Array(open).fill("end")].join(";")]);
@@ -133,6 +137,60 @@ if (process.env.MORE) {
   for (const [name, by] of [["inside", -0.05], ["outside", 0.1]]) add(`reach, a corner in a stretched space, ${name}`, `move ${1 / K} 0 0 ${1 / K} 0 0`, half, `move 3 0 0 1 ${K} 0`, path(scaled(`M20 20L${(end + by - 1) / 3} 25L20 30Z`), "nonzero", "255,255,255,1"), "end", half, all);
 }
 
+const fills = cases;
+cases = [];
+const WIDTHS = [1.33, 2, 4, 8];
+const curve = (kind, v) => (kind === "quadratic" ? `M${v.slice(0, 2)}Q${v.slice(2, 6)}` : `M${v.slice(0, 2)}C${v.slice(2)}`);
+const arc = () => {
+  const r = random(4, 24), from = random(0, 360);
+  return [["M", ...spot(32, 32, r, from)], ["A", 32, 32, r, from, from + random(20, 340)]];
+};
+if (process.env.MORE) {
+  for (let i = 0; i < Number(process.env.MORE); i++) {
+    const kind = ["quadratic", "cubic", "arc"][i % 3];
+    add(`more ${kind}, ${i}`, line(kind === "arc" ? arc() : curve(kind, some(8, 8, 56)), WIDTHS[Math.floor(i / 3) % 4], { cap: ["butt", "round", "square"][Math.floor(i / 12) % 3] }));
+  }
+} else {
+  for (const kind of ["quadratic", "cubic", "arc"]) for (let i = 0; i < 20; i++) add(`curve, ${kind} ${i}`, line(kind === "arc" ? arc() : curve(kind, some(8, 8, 56)), WIDTHS[i % 4], { cap: ["butt", "round", "square"][i % 3] }));
+  for (const [name, d] of Object.entries({ "a tight bend": "M12 52Q32 -28 36 52", "a loop": "M12 52C72 4 -8 4 52 52", "a cusp": "M12 52C52 8 12 8 52 52", "an S": "M10 32C10 -8 54 72 54 32", "a control point on the start": "M10 40C10 40 30 0 54 40", "a control point on the end": "M10 40C30 0 54 40 54 40", "nearly straight": "M10 20Q32 32.1 54 44", "straight": "M10 20Q21 26 54 44" })) for (const w of [2, 9]) add(`curve, ${name}, ${w}`, line(d, w));
+  for (const r of [2, 5, 12, 20, 27]) for (const w of [1.5, 4]) add(`curve, circle of ${r}, ${w}`, line([["M", 32.3 + r, 31.7], ...[0, 90, 180, 270].map((a) => ["A", 32.3, 31.7, r, a, a + 90]), ["Z"]], w));
+  // A curve that goes back on its own line.
+  for (const cap of ["butt", "round"]) for (const d of ["M10 20Q74 20 20 20", "M10 20C80 20 0 20 40 20", "M10 20Q10 20 40 44", "M10 14Q74 46 20 19", "M12 52C52 8 12 8 52 52", "M8 40C70 20 -6 20 56 41"]) add(`fold, ${d}, ${cap}`, line(d, 6, { cap }));
+
+  for (const cap of ["butt", "round", "square"]) {
+    for (const w of [1.5, 3, 7]) for (const [name, d] of Object.entries({ "a slope": "M12.3 18.7L50.2 41.4", "a level line": "M12.3 20.4L50.2 20.4", "an upright line": "M20.4 12.3L20.4 50.2", "short": "M30 30L30.4 30.2" })) add(`cap, ${cap}, ${w}, ${name}`, line(d, w, { cap }));
+    for (const [name, d] of Object.entries({ "a move and a close": "M30.3 30.2Z", "a line to itself": "M30.3 30.2L30.3 30.2", "a curve to itself": "M30.3 30.2C30.3 30.2 30.3 30.2 30.3 30.2", "after a line": "M10 10L20 20M40.3 40.2Z", "on a line": "M10 20L55 42M31.3 30.2Z", "on a line the other way": "M55 42L10 20M31.3 30.2Z" })) add(`cap, dot, ${cap}, ${name}`, line(d, 9, { cap }));
+  }
+  for (const join of ["miter", "round", "bevel"]) {
+    for (const w of [2, 5, 11]) for (const [name, d] of Object.entries({ "wide": "M10 45L32 18L54 44", "sharp": "M14 52L32 13L37 52", "back": "M13 32.2L45 32.2L26 32.2", "square": "M14.2 50.3L14.2 16.4L50.6 16.4", "closed": "M14 50L31 13L52 46Z", "to a curve": "M12 40L32 40Q50 40 50 18", "to the other side": "M12 20L30 40L12 48L40 56" })) add(`join, ${join}, ${w}, ${name}`, line(d, w, { join }));
+  }
+  // Two sides at a right angle have a miter of 1.41421 times the width.
+  for (const limit of [1, 1.41, 1.42, 3, 10]) for (const [name, d] of Object.entries({ "square": "M14 50L14 16L50 16", "sharp": "M14 52L32 13L37 52" })) add(`join, limit ${limit}, ${name}`, line(d, 6, { limit }));
+  add("join, hardly a turn", line("M8 30L32 30L56 30.3", 10));
+  add("join, a box", line("M10.3 10.4L48.2 10.4L48.2 44.7L10.3 44.7Z", 3));
+
+  const wave = "M10 40C20 0 40 60 54 20L40 54";
+  for (const [name, m] of Object.entries({ "larger": "3 0 0 3 -60 -50", "smaller": "0.25 0 0 0.25 10 10", "stretched": "1.4 0 0 0.5 -10 10", "mirrored": "-1 0 0 1 64 0", "turned": "0.8 0.6 -0.6 0.8 22 -14", "skewed": "1 0.2 0.5 0.8 -18 0", "flat": "1 0 0 0 0 20" })) for (const join of ["miter", "round"]) add(`transform, ${name}, ${join}`, `move ${m}`, line(wave, 6, { join, cap: join === "round" ? "round" : "square" }));
+
+  for (let i = 0; i < 20; i++) add(`cut, ${i}`, ...(i < 10 ? [] : [`clip ${8 + Math.floor(random(0, 12))} ${8 + Math.floor(random(0, 12))} ${20 + Math.floor(random(0, 20))} ${20 + Math.floor(random(0, 20))} 0`]), line(curve(i % 2 ? "quadratic" : "cubic", some(8, -10, 74)), WIDTHS[i % 4], { cap: ["butt", "round", "square"][i % 3] }));
+  add("cut, far away", line("M-3000 10C-1000 90 1000 -90 3000 60", 12));
+
+  const grey = "90,90,90,0.55";
+  add("color, translucent and crossing itself", line("M10 50L50 10L50 50L10 10", 7, { color: grey }));
+  add("group, one line", "group 0.6", line("M10 50L50 10L50 50L10 10", 7, { color: grey }));
+  add("group, a line and a path", "group 0.6", path("M12 12L50 20L30 52Z", "nonzero", grey), line("M10 50L50 10L50 50", 7, { color: grey }));
+
+  // Where a line begins to count for the clip around it, 0.05 px inside and outside of that.
+  const K = 32, px = (...v) => v.map((n) => Math.round(n * K)).join(" ");
+  const half = `clip ${px(10, 10, 20.5, 40)} 0`, all = "fill -999 -999 9999 9999 0,0,0,1 0", end = 30.5;
+  const scaled = (d) => letters(d).map(([k, ...v]) => [k, ...v.map((n) => Math.round(n * K * 1000) / 1000)]);
+  const upright = (x) => scaled(`M${x} 20L${x} 30`), corner = (x) => scaled(`M55 20L${x} 25L55 30`), closed = (x) => scaled(`M55 20L${x} 25L55 30Z`), two = (x) => scaled(`M${x} 20L${x} 24L${x} 30`);
+  const forms = [["one line, miter", upright, 1, {}], ["one line, square", upright, Math.SQRT2, { cap: "square" }], ["one line, round", upright, 1, { cap: "round", join: "round" }], ["a corner, miter", corner, 4, {}], ["a corner, limit 2", corner, 2, { limit: 2 }], ["a corner, limit 1, square", corner, Math.SQRT2, { limit: 1, cap: "square" }], ["a corner, bevel", corner, 1, { join: "bevel" }], ["closed, bevel, square", closed, Math.SQRT2, { join: "bevel", cap: "square" }], ["two lines, miter", two, 4, {}]];
+  for (const [name, form, f, style] of forms) for (const by of [-0.05, 0.05]) add(`reach, ${name}, ${by < 0 ? "inside" : "outside"}`, `move ${1 / K} 0 0 ${1 / K} 0 0`, half, line(form(end + by + f * 1.5), 3 * K, { ...style, color: "255,255,255,1" }), half, all);
+  // Found with SEED=4002 MORE=400. It is the only one of 800 that we do not draw well enough.
+  add("miss, a sharp bend", line("M28.315 20.368C20.571 51.543 33.41 19.586 47.535 27.443", 1.33, { cap: "round" }));
+}
+
 const div = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
 const html = (drawing) => {
   const open = [];
@@ -142,6 +200,7 @@ const html = (drawing) => {
     switch (kind) {
       case "fill": return div(...v.slice(0, 4), `background:rgba(${v[4]})`, "</div>");
       case "path": return `<svg width="${SIZE}" height="${SIZE}"><path d="${svg(v.slice(2).join(" "))}" fill-rule="${v[0]}" style="fill:rgba(${v[1]})"/></svg>`;
+      case "stroke": return `<svg width="${SIZE}" height="${SIZE}"><path d="${svg(v.slice(5).join(" "))}" fill="none" stroke-width="${v[1]}" stroke-linecap="${v[2]}" stroke-linejoin="${v[3]}" stroke-miterlimit="${v[4]}" style="stroke:rgba(${v[0]})"/></svg>`;
       case "group": return div(0, 0, 0, 0, `opacity:${v[0]}`);
       case "move": return div(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
       // Inside, everything still counts from the corner of the page. So a clip is two boxes.
@@ -151,16 +210,19 @@ const html = (drawing) => {
   }).join("");
 };
 
-const sheet = new PNG({ width: SIZE * COLUMNS, height: SIZE * Math.ceil(cases.length / COLUMNS) });
 const browser = await chromium.launch({ headless: true, args: FLAGS });
-await Promise.all([0, 1, 2, 3].map(async (k) => {
-  const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
-  for (let i = k; i < cases.length; i += 4) {
-    await page.setContent(`<!doctype html><style>body{margin:0;background:#fff;overflow:hidden}div,svg{position:absolute}svg{left:0;top:0;overflow:visible}</style>${html(cases[i][1])}`);
-    PNG.bitblt(PNG.sync.read(await page.screenshot()), sheet, 0, 0, SIZE, SIZE, (i % COLUMNS) * SIZE, Math.floor(i / COLUMNS) * SIZE);
-  }
-}));
-writeFileSync(`${OUT}.png`, PNG.sync.write(sheet, { colorType: 0 }));
-writeFileSync(`${OUT}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));
-console.log(browser.version(), process.platform, process.arch, cases.length, "cases");
+for (const [file, list] of [["paths", fills], ["strokes", cases]]) {
+  const sheet = new PNG({ width: SIZE * COLUMNS, height: SIZE * Math.ceil(list.length / COLUMNS) });
+  await Promise.all([0, 1, 2, 3].map(async (k) => {
+    const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
+    for (let i = k; i < list.length; i += 4) {
+      await page.setContent(`<!doctype html><style>body{margin:0;background:#fff;overflow:hidden}div,svg{position:absolute}svg{left:0;top:0;overflow:visible}</style>${html(list[i][1])}`);
+      PNG.bitblt(PNG.sync.read(await page.screenshot()), sheet, 0, 0, SIZE, SIZE, (i % COLUMNS) * SIZE, Math.floor(i / COLUMNS) * SIZE);
+    }
+    await page.close();
+  }));
+  writeFileSync(`${OUT}/${file}.png`, PNG.sync.write(sheet, { colorType: 0 }));
+  writeFileSync(`${OUT}/${file}.tsv`, list.map((c) => `${c.join("\t")}\n`).join(""));
+  console.log(browser.version(), process.platform, process.arch, file, list.length, "cases");
+}
 await browser.close();

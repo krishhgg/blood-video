@@ -1,7 +1,7 @@
 namespace bvideo.draw
 
 // Paths may cross themselves and have holes, so a row can have any number of spans.
-// docs/drawing.md has the measurements that these rules come from.
+// docs/drawing.md has the captures that these rules were checked against.
 
 /// Farthest that a point of a path may be from the corner of the surface, in pixels, in x and in y.
 pub const MAX_REACH: f64 = 1048576.0
@@ -42,13 +42,8 @@ priv struct Tracer {
 
 /// The path on a surface of `width` by `height` pixels, with subpaths that are open closed. `room` is as for `outline`.
 priv fn trace_path(path: Vec<bvideo.contract.Segment>, rule: bvideo.contract.FillRule, m: Matrix, width: u32, height: u32, room: Area, mut all: Edges, command: u64) -> Filled fails { Error } {
-    for segment in path {
-        for p in points_of(segment) {
-            let q = place(m, p)
-            // NaN does not pass either.
-            if !(q.x.abs() <= MAX_REACH && q.y.abs() <= MAX_REACH) { fail Error.TooFar { command } }
-        }
-    }
+    if path.is_empty() { return finish(mut all, [], all.list.len(), width, rule) }
+    check_reach(path, m, command)?
     let from = all.list.len()
     let surface = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: width.to_f64(), y: height.to_f64() } }
     if small_box(path, m) is .Some(b) {
@@ -106,6 +101,17 @@ priv fn trace_path(path: Vec<bvideo.contract.Segment>, rule: bvideo.contract.Fil
     }
     t.close(start, at, mut all, command)?
     finish(mut all, move t.edges, from, width, rule)
+}
+
+/// Refuses a path with a point too far away.
+priv fn check_reach(path: Vec<bvideo.contract.Segment>, m: Matrix, command: u64) -> () fails { Error } {
+    for segment in path {
+        for p in points_of(segment) {
+            let q = place(m, p)
+            // NaN does not pass either.
+            if !(q.x.abs() <= MAX_REACH && q.y.abs() <= MAX_REACH) { fail Error.TooFar { command } }
+        }
+    }
 }
 
 priv fn rounded_to_f32(p: Spot) -> Spot { Spot { x: p.x.to_f32().to_f64(), y: p.y.to_f32().to_f64() } }
