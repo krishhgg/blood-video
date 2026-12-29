@@ -98,8 +98,9 @@ export async function compareFrames(reference, candidate, crops, keep) {
     console.log(`  ${measured.length} frames: lowest SSIM ${worst("ssim", Math.min).toFixed(5)}, lowest in text ${worst("text", Math.min).toFixed(5)}, largest difference in flat areas ${worst("flat", Math.max)}`);
   }
   if (keep) {
-    // The larger, the further beyond a line. Without numbers the size was wrong.
-    const badness = (r) => (r.ssim === undefined ? Infinity : Math.max((1 - r.ssim) / (1 - FRAME), (1 - r.text) / (1 - TEXT), r.flat / FLAT));
+    // The distance from each line, added up, so that frames with the same flat difference still have an order.
+    // Without numbers the size was wrong.
+    const badness = (r) => (r.ssim === undefined ? Infinity : (1 - r.ssim) / (1 - FRAME) + (1 - r.text) / (1 - TEXT) + r.flat / FLAT);
     const failed = results.map((r, i) => ({ ...r, i })).filter((r) => r.failures.length > 0);
     for (const { i, ssim } of failed.sort((a, b) => badness(b) - badness(a)).slice(0, KEPT)) {
       const [theirs, ours] = [join(reference, wanted[i]), join(candidate, found[i])];

@@ -62,7 +62,14 @@ test("folders are compared frame by frame, and none may be missing", async (t) =
   for (const i of [0, 1, 2, 4, 5]) writeFileSync(join(ours, `00000${i}.png`), encode(picture((x, y) => (inText(x, y) && x % 6 < 3 ? [240, 230, 210] : [20, 50, 63 + i]))));
   rmSync(keep, { recursive: true });
   await compareFrames(reference, ours, crops, keep);
-  assert.deepEqual([...new Set(readdirSync(keep).map((name) => name.slice(0, 3)))].sort(), ["002", "003", "004", "005"]);
+  const kept = () => [...new Set(readdirSync(keep).map((name) => name.slice(0, 3)))].sort();
+  assert.deepEqual(kept(), ["002", "003", "004", "005"]);
+
+  // With one flat difference for all, the frames without text are the worst.
+  for (const i of [0, 1, 2, 3, 4, 5]) writeFileSync(join(ours, `00000${i}.png`), encode(picture((x, y) => (i > 1 && inText(x, y) ? [20, 50, 160] : inText(x, y) && x % 6 < 3 ? [240, 230, 210] : [20, 50, 160]))));
+  rmSync(keep, { recursive: true });
+  await compareFrames(reference, ours, crops, keep);
+  assert.deepEqual(kept(), ["002", "003", "004", "005"]);
 });
 
 test("reference frames must have the hashes in the list", (t) => {
