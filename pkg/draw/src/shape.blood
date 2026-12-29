@@ -74,17 +74,18 @@ priv fn contains(a: Frame, b: Frame) -> bool {
     a.from.x < a.to.x && a.from.y < a.to.y && a.from.x <= b.from.x && a.from.y <= b.from.y && a.to.x.to_f32() >= b.to.x.to_f32() && a.to.y.to_f32() >= b.to.y.to_f32()
 }
 
-/// The outline of `r` on a surface of `width` by `height` pixels.
-priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape { trace(frame_of(r), m, width, height, true, .None) }
+/// The outline of `r` on a surface of `width` by `height` pixels. `room` is the box of whole pixels around the clips
+/// that are open. Chromium cuts a shape there before it makes straight pieces of its curves.
+priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32, room: Option<Area>) -> Shape { trace(frame_of(r), m, width, height, true, .None, room) }
 
 /// Both outlines of a ring. Chromium draws a border with sides of one width as a wide line, which has other curves
 /// than a fill. A corner may be square, or its radius is at least the width. With square
 /// corners and sides of several widths it fills an outline that has its corners on quarters of rows. A single side is a box.
-priv fn outlines_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> (Shape, Shape) {
+priv fn outlines_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32, room: Option<Area>) -> (Shape, Shape) {
     let scale = std.f64.max(std.f64.sqrt(m.a * m.a + m.b * m.b), std.f64.sqrt(m.c * m.c + m.d * m.d))
     let line: Option<f64> = if line_width(outer, inner) * scale > 1.0 + SAME { .Some(scale) } else { .None }
     let fine = !is_uneven(outer, inner)
-    (trace(frame_of(outer), m, width, height, fine, line), trace(frame_of(inner), m, width, height, fine, line))
+    (trace(frame_of(outer), m, width, height, fine, line, room), trace(frame_of(inner), m, width, height, fine, line, room))
 }
 
 /// Whether this ring has square corners and at least two sides, and not four of the same width. That the corners are on
@@ -118,21 +119,172 @@ priv fn line_width(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.Ro
 }
 
 
+/// Collects the corners of an outline on the surface, rounded as Chromium rounds them.
+priv struct Pen {
+    spots: Vec<Spot>
+    /// The box that lines and curves are cut at, if the shape is not all inside of it.
+    room: Option<Bounds>
+    /// Where the outline is, not rounded. Only kept with a `room`.
+    at: Option<Spot>
+    /// Where it started.
+    first: Option<Spot>
+    /// How far a curve can matter.
+    size: Bounds
+}
+
+/// A line from where the outline is.
+priv fn Pen.line(mut pen: Pen, to: Spot) {
+    let .Some(room) = pen.room else {
+        pen.spots.push(to_quarter(to))
+        return
+    }
+    if pen.at is .Some(from) { pen.cut_line(from, to, room) } else { pen.first = .Some(to) }
+    pen.at = .Some(to)
+}
+
+/// The part of a line in `room`. What is left or right of it goes along that side, because it still counts for the
+/// pixels between.
+priv fn Pen.cut_line(mut pen: Pen, a: Spot, b: Spot, room: Bounds) {
+    let (from, to) = (a, b)
+    let (high, low) = (std.f64.min(a.y, b.y), std.f64.max(a.y, b.y))
+    if low <= room.from.y || high >= room.to.y { return }
+    for y in [room.from.y, room.to.y] {
+        if high < y && low > y {
+            let p = Spot { x: a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y)), y }
+            // The end that is outside moves to the border.
+            if (y == room.from.y) == (a.y < b.y) { from = p } else { to = p }
+        }
+    }
+    let (p, q) = (from, to)
+    let cuts: Vec<Spot> = [p]
+    let sides = if p.x < q.x { [room.from.x, room.to.x] } else { [room.to.x, room.from.x] }
+    for x in sides {
+        if std.f64.min(p.x, q.x) < x && std.f64.max(p.x, q.x) > x { cuts.push(Spot { x, y: p.y + (q.y - p.y) * ((x - p.x) / (q.x - p.x)) }) }
+    }
+    cuts.push(q)
+    for c in cuts { pen.spots.push(to_quarter(into(c, room))) }
+}
+
+priv fn into(p: Spot, room: Bounds) -> Spot {
+    Spot { x: std.f64.min(std.f64.max(p.x, room.from.x), room.to.x), y: std.f64.min(std.f64.max(p.y, room.from.y), room.to.y) }
+}
+
+/// A quadratic curve from `a` to `b`.
+priv fn draw_curve(mut pen: Pen, a: Spot, c: Spot, b: Spot) {
+    let .Some(room) = pen.room else {
+        add_curve(mut pen.spots, a, c, b)
+        return
+    }
+    pen.line(a)
+    // Chromium cuts it where it turns up, down, left or right, and only then at the box. Each part has its own pieces.
+    let parts: Vec<(Spot, Spot, Spot)> = [(a, c, b)]
+    for upright in [true, false] {
+        let next: Vec<(Spot, Spot, Spot)> = []
+        for (p, q, r) in parts {
+            let (first, second) = if upright { (q.y - p.y, r.y - q.y) } else { (q.x - p.x, r.x - q.x) }
+            if first * second < 0.0 {
+                let ((p, near, turn), (_, far, r)) = halves((p, q, r), first / (first - second))
+                // Level or upright at the turn.
+                let (near, far) = if upright { (Spot { x: near.x, y: turn.y }, Spot { x: far.x, y: turn.y }) } else { (Spot { x: turn.x, y: near.y }, Spot { x: turn.x, y: far.y }) }
+                next.push((p, near, turn))
+                next.push((turn, far, r))
+            } else {
+                next.push((p, q, r))
+            }
+        }
+        parts = move next
+    }
+    for part in parts { pen.cut_curve(part, room) }
+    pen.at = .Some(b)
+}
+
+/// The part in `room` of a curve that turns nowhere.
+priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
+    let rest = curve
+    let (a, _, b) = curve
+    // From the start of the curve on, the borders in the order in which it meets them.
+    let places: Vec<(f64, bool, f64)> = []
+    for y in [room.from.y, room.to.y] {
+        if (a.y - y) * (b.y - y) < 0.0 { places.push((place_of(a.y, rest.1.y, b.y, y), true, y)) }
+    }
+    for x in [room.from.x, room.to.x] {
+        if (a.x - x) * (b.x - x) < 0.0 { places.push((place_of(a.x, rest.1.x, b.x, x), false, x)) }
+    }
+    // At most four.
+    for i in 1..std.num.max(1, places.len()) {
+        let k = i
+        while k > 0 && places[k].0 < places[k - 1].0 {
+            places.swap(k, k - 1)
+            k -= 1
+        }
+    }
+    let done = 0.0
+    for (t, upright, border) in places {
+        let (part, after) = halves(rest, std.f64.min(1.0, std.f64.max(0.0, (t - done) / (1.0 - done))))
+        let end = if upright { Spot { x: part.2.x, y: border } } else { Spot { x: border, y: part.2.y } }
+        pen.add_part((part.0, part.1, end), room)
+        rest = (end, after.1, after.2)
+        done = t
+    }
+    pen.add_part(rest, room)
+}
+
+/// A curve that is on one side of each border.
+priv fn Pen.add_part(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
+    let (a, c, b) = curve
+    let middle = between(between(a, c, 0.5), between(c, b, 0.5), 0.5)
+    if middle.y <= room.from.y || middle.y >= room.to.y { return }
+    if middle.x <= room.from.x || middle.x >= room.to.x {
+        pen.spots.push(to_quarter(into(a, room)))
+        pen.spots.push(to_quarter(into(b, room)))
+        return
+    }
+    add_pieces(mut pen.spots, into(a, room), into(c, room), into(b, room))
+}
+
+/// Both parts of a curve that is cut at `t`.
+priv fn halves(curve: (Spot, Spot, Spot), t: f64) -> ((Spot, Spot, Spot), (Spot, Spot, Spot)) {
+    let (a, c, b) = curve
+    let (near, far) = (between(a, c, t), between(c, b, t))
+    let middle = between(near, far, t)
+    ((a, near, middle), (middle, far, b))
+}
+
+/// Where a curve from `a` to `b` that turns nowhere is at `v`.
+priv fn place_of(a: f64, c: f64, b: f64, v: f64) -> f64 {
+    // k t t + 2 n t + d = 0, in the form that loses no digits. `n` has the sign of the way from `a` to `b`, and `d`
+    // the other one.
+    let (k, n, d) = (a - 2.0 * c + b, c - a, a - v)
+    let root = std.f64.sqrt(std.f64.max(0.0, n * n - k * d))
+    let q = if b < a { n - root } else { n + root }
+    if q == 0.0 { 0.0 } else { -d / q }
+}
+
+/// The box to cut a shape at, or `None` if all of it is inside. `corners` are those of the box around the shape.
+priv fn room_for(r: Frame, m: Matrix, room: Area) -> Option<Bounds> {
+    let b = moved(Bounds { from: r.from, to: r.to }, m)
+    let around = bounds_of_area(room)
+    if b.from.x >= around.from.x && b.from.y >= around.from.y && b.to.x <= around.to.x && b.to.y <= around.to.y { .None } else { .Some(around) }
+}
+
 /// Without `fine`, an upright box has its corners on quarters of rows, as all others have. For an edge of a wide
 /// line, `line` is the largest scale of `m`.
-priv fn trace(r: Frame, m: Matrix, width: u32, height: u32, fine: bool, line: Option<f64>) -> Shape {
+priv fn trace(r: Frame, m: Matrix, width: u32, height: u32, fine: bool, line: Option<f64>, room: Option<Area>) -> Shape {
     let (x0, y0, x1, y1) = (r.from.x, r.from.y, r.to.x, r.to.y)
     let c = r.radii
     // A box with upright sides keeps its place, to 1/256 px.
     let exact = fine && is_box(c) && is_axial(m)
-    let spots: Vec<Spot> = []
     let size = Spot { x: width.to_f64(), y: height.to_f64() }
+    let inside: Option<Bounds> = if room is .Some(around) && !exact { room_for(r, m, around) } else { .None }
+    let pen = Pen { spots: [], room: inside, at: .None, first: .None, size: inside ?? Bounds { from: Spot { x: 0.0, y: 0.0 }, to: size } }
     // Clockwise from the left end of the top left corner. A corner goes from one side to the next.
-    add_corner(mut spots, m, Spot { x: x0, y: y0 }, c.top_left, 1.0, 1.0, false, exact, line, size)
-    add_corner(mut spots, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact, line, size)
-    add_corner(mut spots, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact, line, size)
-    add_corner(mut spots, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact, line, size)
-    joined(move spots, size, false)
+    add_corner(mut pen, m, Spot { x: x0, y: y0 }, c.top_left, 1.0, 1.0, false, exact, line)
+    let start = pen.first
+    add_corner(mut pen, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact, line)
+    add_corner(mut pen, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact, line)
+    add_corner(mut pen, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact, line)
+    if inside is .Some(_) && start is .Some(p) { pen.line(p) }
+    joined(move pen.spots, size, false)
 }
 
 /// Whether upright sides stay upright or become level.
@@ -141,8 +293,8 @@ priv fn is_axial(m: Matrix) -> bool { (m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 
 /// The outline of a clip. One that is a box on the surface too is rounded in another way than a filled box:
 /// if all four sides are on whole pixels after rounding to 1/4 px, they stay there. Else only the heights are
 /// rounded to 1/4 px. `nested` says that `m` is the product of more than one transform.
-priv fn outline_of_clip(r: Frame, m: Matrix, nested: bool, width: u32, height: u32) -> Shape {
-    if !(is_axial(m) && is_box(r.radii)) { return trace(r, m, width, height, true, .None) }
+priv fn outline_of_clip(r: Frame, m: Matrix, nested: bool, width: u32, height: u32, room: Option<Area>) -> Shape {
+    if !(is_axial(m) && is_box(r.radii)) { return trace(r, m, width, height, true, .None, room) }
     let (p, q) = (place(m, r.from), place(m, r.to))
     let sides = [p.x, p.y, q.x, q.y]
     let at = sides_of_clip(sides, quarters_of_clip(sides, nested))
@@ -370,11 +522,11 @@ priv fn to_quarter(p: Spot) -> Spot { Spot { x: p.x, y: to_step(p.y, 4.0) } }
 priv fn to_256th(p: Spot) -> Spot { Spot { x: to_step(p.x, 256.0), y: to_step(p.y, 256.0) } }
 
 /// Adds the corner at `at`. `inward_x` and `inward_y` point from it into the rectangle. `flip` starts
-/// at the horizontal side instead of the vertical one. `size` is that of the surface.
-priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool, line: Option<f64>, size: Spot) {
+/// at the horizontal side instead of the vertical one.
+priv fn add_corner(mut pen: Pen, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool, line: Option<f64>) {
     if is_square(radius) {
         let p = place(m, at)
-        out.push(if exact { to_256th(p) } else { to_quarter(p) })
+        if exact { pen.spots.push(to_256th(p)) } else { pen.line(p) }
         return
     }
     let ex = inward_x * radius.x.to_f64()
@@ -387,7 +539,7 @@ priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contr
     let start = place(m, at)
     let corner = Matrix { a: m.a * ex, b: m.b * ex, c: m.c * ey, d: m.d * ey, e: start.x, f: start.y }
     if line is .Some(scale) {
-        add_line_arc(mut out, corner, 0.0, 1.0, flip, radius.x.to_f64() * scale, size)
+        add_line_arc(mut pen, corner, 0.0, 1.0, flip, radius.x.to_f64() * scale)
         return
     }
     let curves = 1u64
@@ -397,58 +549,58 @@ priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contr
         limit *= 4.0
     }
     let (side, top) = (Spot { x: 1.0, y: 0.0 }, Spot { x: 0.0, y: 1.0 })
-    if flip { add_arc(mut out, corner, top, side, curves, size) } else { add_arc(mut out, corner, side, top, curves, size) }
+    if flip { add_arc(mut pen, corner, top, side, curves) } else { add_arc(mut pen, corner, side, top, curves) }
 }
 
 /// Adds the arc from `u` to `v` of the unit circle as `curves` curves, a power of two. It halves the
 /// arc again and again, which needs square roots only.
-priv fn add_arc(mut out: Vec<Spot>, corner: Matrix, u: Spot, v: Spot, curves: u64, size: Spot) {
+priv fn add_arc(mut pen: Pen, corner: Matrix, u: Spot, v: Spot, curves: u64) {
     // The tangents at both ends of the arc meet at `c`, so the arc lies between the three points.
     let k = 1.0 + u.x * v.x + u.y * v.y
     let a = arc_spot(corner, u)
     let c = arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k })
     let b = arc_spot(corner, v)
-    if is_beyond(a, c, b, size) {
+    if is_beyond(a, c, b, pen.size) {
         // Only its ends matter, for the lines that go on from there. A huge corner costs no more than
         // the part of it that is on the surface.
-        out.push(to_quarter(a))
-        out.push(to_quarter(b))
+        pen.line(a)
+        pen.line(b)
         return
     }
     if curves == 1 {
-        add_curve(mut out, a, c, b)
+        draw_curve(mut pen, a, c, b)
         return
     }
     let x = u.x + v.x
     let y = u.y + v.y
     let length = std.f64.sqrt(x * x + y * y)
     let half = Spot { x: x / length, y: y / length }
-    add_arc(mut out, corner, u, half, curves / 2, size)
-    add_arc(mut out, corner, half, v, curves / 2, size)
+    add_arc(mut pen, corner, u, half, curves / 2)
+    add_arc(mut pen, corner, half, v, curves / 2)
 }
 
 /// Adds a part of a quarter circle with `radius` on the surface, as an edge of a wide line has it. The quarter is a
 /// conic, and `from` and `to` are places on it from 0 to 1. A curve that would leave the circle by about 1/4 px
 /// is cut in the middle, which is not the middle of its angle.
-priv fn add_line_arc(mut out: Vec<Spot>, corner: Matrix, from: f64, to: f64, flip: bool, radius: f64, size: Spot) {
+priv fn add_line_arc(mut pen: Pen, corner: Matrix, from: f64, to: f64, flip: bool, radius: f64) {
     let (p, q) = (on_quarter(from), on_quarter(to))
     let (u, v) = if flip { (Spot { x: p.y, y: p.x }, Spot { x: q.y, y: q.x }) } else { (p, q) }
     let k = 1.0 + u.x * v.x + u.y * v.y
     let a = arc_spot(corner, u)
     let c = arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k })
     let b = arc_spot(corner, v)
-    if is_beyond(a, c, b, size) {
-        out.push(to_quarter(a))
-        out.push(to_quarter(b))
+    if is_beyond(a, c, b, pen.size) {
+        pen.line(a)
+        pen.line(b)
         return
     }
     if is_one_curve(from, to, radius) {
-        add_curve(mut out, a, c, b)
+        draw_curve(mut pen, a, c, b)
         return
     }
     let middle = (from + to) / 2.0
-    add_line_arc(mut out, corner, from, middle, flip, radius, size)
-    add_line_arc(mut out, corner, middle, to, flip, radius, size)
+    add_line_arc(mut pen, corner, from, middle, flip, radius)
+    add_line_arc(mut pen, corner, middle, to, flip, radius)
 }
 
 /// Whether one curve is enough for this part of the quarter. `radius` is that on the surface.
@@ -473,11 +625,12 @@ priv fn on_quarter(t: f64) -> Spot {
     Spot { x: x / length, y: y / length }
 }
 
-/// Whether all three points are past the same border of the surface. Rounding moves a point by less
+/// Whether all three points are past the same border. Rounding moves a point by less
 /// than the pixel that is left here.
-priv fn is_beyond(a: Spot, b: Spot, c: Spot, size: Spot) -> bool {
-    (a.x < -1.0 && b.x < -1.0 && c.x < -1.0) || (a.y < -1.0 && b.y < -1.0 && c.y < -1.0) ||
-        (a.x > size.x + 1.0 && b.x > size.x + 1.0 && c.x > size.x + 1.0) || (a.y > size.y + 1.0 && b.y > size.y + 1.0 && c.y > size.y + 1.0)
+priv fn is_beyond(a: Spot, b: Spot, c: Spot, size: Bounds) -> bool {
+    let (from, to) = (size.from, size.to)
+    (a.x < from.x - 1.0 && b.x < from.x - 1.0 && c.x < from.x - 1.0) || (a.y < from.y - 1.0 && b.y < from.y - 1.0 && c.y < from.y - 1.0) ||
+        (a.x > to.x + 1.0 && b.x > to.x + 1.0 && c.x > to.x + 1.0) || (a.y > to.y + 1.0 && b.y > to.y + 1.0 && c.y > to.y + 1.0)
 }
 
 @inline
