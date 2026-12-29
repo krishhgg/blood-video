@@ -8,15 +8,19 @@ import { join } from "node:path";
 import { bundle } from "@remotion/bundler";
 import { ensureBrowser, openBrowser, renderFrames, selectComposition } from "@remotion/renderer";
 
+// Sets far from the start. The number is the first of their 60 frames.
+const FAR = ["far1000", "far10000", "far100000", "margin0", "margin1000", "margin100000"];
 const [set, output] = process.argv.slice(2);
-if (!["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady"].includes(set) || !output) throw new Error("Usage: node observe.mjs SET OUTPUT.json");
+const NEAR = ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady", "edges", "edges2"];
+if (![...NEAR, ...FAR].includes(set) || !output) throw new Error("Usage: node observe.mjs SET OUTPUT.json");
+const first = FAR.includes(set) ? Number(/\d+$/.exec(set)[0]) : 0;
 const here = import.meta.dirname;
 process.chdir(here); // The browser is kept in the node_modules of the current folder.
 await ensureBrowser({ logLevel: "error" });
 const serveUrl = await bundle({ entryPoint: join(here, "src/index.ts"), rootDir: here });
 const puppeteerInstance = await openBrowser("chrome", { logLevel: "error" });
 
-async function reports(id, inputProps) {
+async function reports(id, inputProps, range = {}) {
   const seen = new Set();
   const shared = { serveUrl, inputProps, puppeteerInstance, logLevel: "error" };
   const composition = await selectComposition({ ...shared, id });
@@ -24,6 +28,7 @@ async function reports(id, inputProps) {
     timeoutInMilliseconds: 15000,
     ...shared,
     composition,
+    ...range,
     outputDir: null,
     onFrameBuffer: () => {},
     onStart: () => {},
@@ -42,8 +47,8 @@ async function reports(id, inputProps) {
 try {
   const cases = (await reports("Values", { set })).sort((a, b) => a.index - b.index);
   if (cases.some((item, i) => item.index !== i)) throw new Error("A case is missing or was reported twice with different values");
-  const frames = (await reports("Trees", { set })).sort((a, b) => a.frame - b.frame);
-  if (frames.length !== 60 || frames.some((item, i) => item.frame !== i)) throw new Error(`Saw ${frames.length} reports for 60 frames`);
+  const frames = (await (FAR.includes(set) ? reports("Far", { set }, { frameRange: [first, first + 59] }) : reports("Trees", { set }))).sort((a, b) => a.frame - b.frame);
+  if (frames.length !== 60 || frames.some((item, i) => item.frame !== first + i)) throw new Error(`Saw ${frames.length} reports for 60 frames`);
   const record = {
     remotion: "4.0.550",
     command: `node observe.mjs ${set} OUTPUT.json`,
