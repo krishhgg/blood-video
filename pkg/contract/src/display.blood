@@ -84,6 +84,11 @@ pub enum Command {
     /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
     /// `outer`, and may be empty.
     FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
+    /// Fills a path. Open subpaths are closed for this. `smooth` is false for hard edges.
+    FillPath { path: Vec<Segment>, rule: FillRule, smooth: bool, paint: Paint },
+    /// Draws a line along a path. `width` is measured before the transforms. `dashes` are the lengths of a dash, a
+    /// gap, and so on, and the line begins `dash_offset` into them. Without dashes it is one line.
+    StrokePath { path: Vec<Segment>, width: f32, cap: Cap, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, smooth: bool, paint: Paint },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
@@ -201,6 +206,15 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !shape_is_valid(outer) || !shape_is_valid(inner) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if !is_inside(inner.rect, outer.rect) { fail invalid(at, "the inside of a ring reaches out of it") }
             check_color(color, at)?
+        },
+        .FillPath { path, paint, .. } => {
+            check_path(path, at)?
+            check_paint(paint, at)?
+        },
+        .StrokePath { path, width, join, miter_limit, dashes, dash_offset, paint, .. } => {
+            check_path(path, at)?
+            check_stroke(width, join, miter_limit, dashes, dash_offset, at)?
+            check_paint(paint, at)?
         },
         .DrawImage { image, from, to } => {
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
@@ -484,6 +498,26 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_shape(mut out, inner)?
             put_color(mut out, color)?
         },
+        .FillPath { path, rule, smooth, paint } => {
+            out.push_u16_le(37)
+            put_path(mut out, path)?
+            out.push_byte(rule_code(rule))
+            put_bool(mut out, smooth)
+            put_paint(mut out, paint)?
+        },
+        .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint } => {
+            out.push_u16_le(38)
+            put_path(mut out, path)?
+            put_f32(mut out, width)?
+            out.push_byte(cap_code(cap))
+            out.push_byte(join_code(join))
+            put_f32(mut out, miter_limit)?
+            put_count(mut out, dashes.len())?
+            for length in dashes { put_f32(mut out, length)? }
+            put_f32(mut out, dash_offset)?
+            put_bool(mut out, smooth)
+            put_paint(mut out, paint)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -559,6 +593,26 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let inner = get_shape(mut r)?
             let color = get_color(mut r)?
             Command.FillRing { outer, inner, color }
+        },
+        37 => {
+            let path = get_path(mut r)?
+            let rule = get_rule(mut r)?
+            let smooth = get_bool(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillPath { path, rule, smooth, paint }
+        },
+        38 => {
+            let path = get_path(mut r)?
+            let width = get_f32(mut r)?
+            let cap = get_cap(mut r)?
+            let join = get_join(mut r)?
+            let miter_limit = get_f32(mut r)?
+            let dashes: Vec<f32> = []
+            for _ in 0..get_count(mut r, 4)? { dashes.push(get_f32(mut r)?) }
+            let dash_offset = get_f32(mut r)?
+            let smooth = get_bool(mut r)?
+            let paint = get_paint(mut r)?
+            Command.StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint }
         },
         64 => {
             let image = get_u32(mut r)?
