@@ -54,6 +54,8 @@ typedef struct Host {
     char text[128]; /* an error that must not need memory */
     char *diagnostics; /* JSON from the last evaluate */
     size_t diagnostics_len;
+    char *details; /* JSON { fonts, stack } from the last evaluate */
+    size_t details_len;
     uint64_t max_stack;
     uint64_t stack_limit;
     uint64_t random_state;
@@ -171,6 +173,9 @@ static void clear_output(Host *h) {
     free(h->diagnostics);
     h->diagnostics = NULL;
     h->diagnostics_len = 0;
+    free(h->details);
+    h->details = NULL;
+    h->details_len = 0;
 }
 
 /* Fails with a text that stays valid. Needs no memory, so no error is lost for lack of it. */
@@ -1253,14 +1258,9 @@ static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
     return request;
 }
 
-/* JSON text of an array, in malloc memory. Consumes `value`. Fails with `otherwise` if it is not an
- * array or has no JSON. */
-static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
+/* JSON text in malloc memory. Consumes `value`. Fails with `otherwise` if it has no JSON. */
+static int32_t json_text(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
     JSContext *ctx = h->ctx;
-    if (!JS_IsArray(value)) {
-        JS_FreeValue(ctx, value);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
-    }
     JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
     JS_FreeValue(ctx, value);
     if (JS_IsUndefined(json)) {
@@ -1277,6 +1277,15 @@ static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **
     }
     JS_FreeCString(ctx, text);
     return *out ? BVJS_OK : BVJS_OUT_OF_MEMORY;
+}
+
+/* The same, but it must be an array. */
+static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
+    if (!JS_IsArray(value)) {
+        JS_FreeValue(h->ctx, value);
+        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
+    }
+    return json_text(h, value, otherwise, out, len);
 }
 
 static int32_t compositions(Host *h, const uint8_t *props, size_t props_len) {
@@ -1329,6 +1338,17 @@ static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t com
     return request;
 }
 
+/* { fonts, stack } of an evaluation. */
+static JSValue read_details(JSContext *ctx, JSValueConst result) {
+    JSValue details = JS_NewObject(ctx);
+    if (set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
+        set_property(ctx, details, "stack", JS_GetPropertyStr(ctx, result, "stack")) < 0) {
+        JS_FreeValue(ctx, details);
+        return JS_EXCEPTION;
+    }
+    return details;
+}
+
 /* `request` is consumed. */
 static int32_t evaluate(Host *h, JSValue request) {
     JSContext *ctx = h->ctx;
@@ -1339,34 +1359,47 @@ static int32_t evaluate(Host *h, JSValue request) {
     }
     if (!JS_IsObject(result)) {
         JS_FreeValue(ctx, result);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics }");
+        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics, fonts, stack }");
     }
     JSValue diagnostics = JS_GetPropertyStr(ctx, result, "diagnostics");
-    JSValue ops = JS_IsException(diagnostics) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
+    JSValue details = JS_IsException(diagnostics) ? JS_EXCEPTION : read_details(ctx, result);
+    JSValue ops = JS_IsException(details) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
     JS_FreeValue(ctx, result);
     if (JS_IsException(ops)) {
         JS_FreeValue(ctx, diagnostics);
+        JS_FreeValue(ctx, details);
         return finish(h, -1);
     }
     char *json = NULL;
+    char *details_json = NULL;
     size_t len = 0;
+    size_t details_len = 0;
     rc = array_json(h, diagnostics, "evaluate() must return diagnostics as an array that JSON can hold", &json, &len);
+    if (rc == BVJS_OK) {
+        rc = json_text(h, details, "evaluate() must return fonts and stack that JSON can hold", &details_json, &details_len);
+    } else {
+        JS_FreeValue(ctx, details);
+    }
     if (rc == BVJS_OK) {
         rc = settle_reading(h);
     }
     if (rc != BVJS_OK) {
         JS_FreeValue(ctx, ops);
         free(json);
+        free(details_json);
         return rc;
     }
     /* Last, because everything before could run code that changes the bytes. */
     rc = output_bytes(h, ops, "evaluate() must return ops as a Uint8Array");
     if (rc != BVJS_OK) {
         free(json);
+        free(details_json);
         return rc;
     }
     h->diagnostics = json;
     h->diagnostics_len = len;
+    h->details = details_json;
+    h->details_len = details_len;
     return BVJS_OK;
 }
 
@@ -1396,6 +1429,19 @@ uint64_t bvjs_diagnostics_read(uint64_t handle, uint8_t *out, size_t out_len) {
     size_t n = out_len < h->diagnostics_len ? out_len : h->diagnostics_len;
     if (n > 0) {
         memcpy(out, h->diagnostics, n);
+    }
+    return n;
+}
+
+uint64_t bvjs_details_len(uint64_t handle) {
+    return host_of(handle)->details_len;
+}
+
+uint64_t bvjs_details_read(uint64_t handle, uint8_t *out, size_t out_len) {
+    Host *h = host_of(handle);
+    size_t n = out_len < h->details_len ? out_len : h->details_len;
+    if (n > 0) {
+        memcpy(out, h->details, n);
     }
     return n;
 }

@@ -7,7 +7,7 @@ let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
 rt.load("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
-let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics
+let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
@@ -18,16 +18,18 @@ A bundled project connects once, while it loads:
 bloodVideo.connect({
   // The list that Runtime.compositions returns as JSON, or a promise of it
   compositions({ props }) {},
-  // { ops: Uint8Array, diagnostics: [] }, or a promise of it while still waiting
+  // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
   waitingFor() {},
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. `WeakRef` and `FinalizationRegistry` show when memory is freed, and that can depend on earlier frames. Nothing reports this, so do not let the output depend on them.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. `WeakRef` and `FinalizationRegistry` show when memory is freed, and that can depend on earlier frames. Nothing reports this, so do not let the output depend on them.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
+
+`fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. **Whoever draws a frame must load every one first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 
@@ -55,7 +57,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 | Functions in functions, `_=>_=>…` | 245 |
 | Empty templates in a row, <code>f\`\`\`\`\`\`…</code> | 263 |
 
-There may be worse code that we did not find. To run projects from strangers, choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
+There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
 The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
 
@@ -102,7 +104,7 @@ While a frame's promise is pending, the host runs promise jobs, then the next ti
 - Large BigInts: `(2n ** 1048500n).toString()` takes about 4 seconds.
 - The parser, also for `eval` and `new Function`. [Memory](#memory) says how long it can take.
 
-There may be others. **Whoever renders projects from strangers needs a time limit on the whole process, from outside.**
+There may be others. **[Projects from strangers](#projects-from-strangers) need a time limit on the whole process, from outside.**
 
 Timers that are left when a frame is done are dropped, so that they cannot change a later frame. `stats().left_timers()` says that it happened. Timers set while the bundle loads run before `load` returns, also in virtual time. Intervals that are left then are dropped in the same way.
 

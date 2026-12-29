@@ -8,12 +8,15 @@ const PROJECT: str = r#"
         waitingFor: () => [...pending],
         async evaluate({ composition, frame, props }) {
             if (frame === 7) { pending.add("font Inter"); await new Promise(() => {}); }
-            if (frame === 8) return { ops: [1], diagnostics: [] };
+            if (frame === 8) return { ops: [1], diagnostics: [], fonts: [], stack: null };
             if (frame === 9) return { ops: new Uint8Array(1) };
             if (frame === 10) throw new Error("no such composition " + composition);
             await new Promise((done) => setTimeout(done, 40));
             const diagnostics = props.blend ? [{ code: "BV2001", severity: "error" }] : [];
-            return { ops: new Uint8Array([composition.length, frame, props.size]), diagnostics };
+            const font = { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
+            if (frame === 11) return { ops: new Uint8Array(1), diagnostics: [], stack: null };
+            if (frame === 12) return { ops: new Uint8Array(1), diagnostics: [], fonts: [{ ...font, url: undefined }], stack: null };
+            return { ops: new Uint8Array([composition.length, frame, props.size]), diagnostics, fonts: props.blend ? [font] : [], stack: props.blend ? "Error: x" : null };
         },
     })"#
 
@@ -32,8 +35,11 @@ test "lists compositions and evaluates frames with props" {
         defer Runtime.close(move rt)
         assert rt.compositions("{}")? == r#"[{"id":"Title","width":1920,"height":1080,"fps":30,"durationInFrames":60}]"#
         assert rt.compositions(r#"{"width":720}"#)?.contains("\"width\":720")
-        assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)? == Evaluation { ops: [5u8, 3u8, 12u8].to_vec(), diagnostics: "[]" }
-        assert rt.evaluate("Title", r#"{"size":1,"blend":true}"#, 2, 66.0)?.diagnostics == r#"[{"code":"BV2001","severity":"error"}]"#
+        assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)? == Evaluation { ops: [5u8, 3u8, 12u8].to_vec(), diagnostics: "[]", fonts: Vec.new<FontRequest>(), stack: .None }
+        let blended = rt.evaluate("Title", r#"{"size":1,"blend":true}"#, 2, 66.0)?
+        assert blended.diagnostics == r#"[{"code":"BV2001","severity":"error"}]"#
+        assert blended.fonts == [FontRequest { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicode_range: "U+0-10FFFF" }]
+        assert blended.stack == .Some("Error: x")
     }
 }
 
@@ -44,6 +50,8 @@ test "a bad or endless evaluation says what is wrong" {
         assert stalled.contains("font Inter")
         assert evaluate_error(PROJECT, 8, "{}")?.contains("ops as a Uint8Array")
         assert evaluate_error(PROJECT, 9, "{}")?.contains("diagnostics as an array")
+        assert evaluate_error(PROJECT, 11, "{}")?.contains("fonts as a list")
+        assert evaluate_error(PROJECT, 12, "{}")?.contains("fonts as a list")
         assert evaluate_error(PROJECT, 10, "{}")?.contains("no such composition Title")
         assert evaluate_error(PROJECT, 1, "{not json")?.contains("SyntaxError")
     }
@@ -51,16 +59,17 @@ test "a bad or endless evaluation says what is wrong" {
 
 const READING: str = r#"
     const nothing = []; nothing.toJSON = () => undefined;
+    const rest = { fonts: [], stack: null };
     const reject = (text) => { Promise.reject(new Error(text)) };
     bloodVideo.connect({
         compositions: ({ props }) => props.nothing ? nothing : [{ toJSON() { reject("in list"); return {} } }],
         waitingFor: () => ["a" + "中".repeat(300)],
         evaluate({ frame }) {
             const ops = new Uint8Array([frame]);
-            if (frame === 0) return { ops, diagnostics: [{ toJSON() { reject("in toJSON"); return {} } }] };
-            if (frame === 1) return { get ops() { reject("in getter"); return ops }, diagnostics: [] };
-            if (frame === 2) return { ops, diagnostics: nothing };
-            if (frame === 3) return { ops, diagnostics: [{ toJSON() { setTimeout(() => { throw new Error("in timer") }, 0); return {} } }] };
+            if (frame === 0) return { ops, diagnostics: [{ toJSON() { reject("in toJSON"); return {} } }], ...rest };
+            if (frame === 1) return { get ops() { reject("in getter"); return ops }, diagnostics: [], ...rest };
+            if (frame === 2) return { ops, diagnostics: nothing, ...rest };
+            if (frame === 3) return { ops, diagnostics: [{ toJSON() { setTimeout(() => { throw new Error("in timer") }, 0); return {} } }], ...rest };
             return new Promise(() => {});
         },
     })"#
