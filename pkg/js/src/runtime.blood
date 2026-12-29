@@ -1,0 +1,103 @@
+/// One JavaScript runtime that turns frame numbers into bytes.
+namespace bvideo.js
+
+/// Everything that JavaScript could otherwise read from the machine is an input here, so two
+/// machines given the same bundle, config and frame produce the same bytes.
+@derive(Copy)
+pub struct Config {
+    /// Upper bound for the JavaScript stack. The thread's own stack can lower it.
+    pub max_stack_bytes: u64 = 1048576
+    /// 0 means no limit.
+    pub memory_limit_bytes: u64 = 0
+    /// Seeds `Math.random()`.
+    pub random_seed: u64 = 0
+    /// What `Date.now()` returns at time 0, in Unix milliseconds. The time zone is always UTC.
+    pub epoch_ms: f64 = 0.0
+}
+
+@derive(Eq, Show)
+pub enum Error {
+    /// `message` is the exception text followed by its stack, one call per line.
+    Exception { message: str }
+    OutOfMemory
+    BadBytecode { reason: str }
+    NoFrameHandler
+    BadFrameResult { reason: str }
+    Internal { code: i32 }
+}
+
+/// Owns one QuickJS-ng heap. Any thread may use it, one at a time. End it with [[Runtime.close]].
+pub linear struct Runtime {
+    priv host: u64
+}
+
+priv fn take_output(host: u64) -> Vec<u8> needs { Engine } {
+    let out = Vec.filled<u8>(Engine.output_len(host), 0)
+    let _ = Engine.output_read(host, mut out)
+    out
+}
+
+priv fn output_text(host: u64) -> str needs { Engine } {
+    try {
+        std.text.from_utf8(take_output(host))?
+    } catch {
+        std.Malformed { .. } => "<error text is not UTF-8>"
+    }
+}
+
+priv fn check(host: u64, code: i32) needs { Engine } fails { Error } {
+    match code {
+        OK => (),
+        OUT_OF_MEMORY => fail Error.OutOfMemory,
+        EXCEPTION => fail Error.Exception { message: output_text(host) },
+        BAD_BYTECODE => fail Error.BadBytecode { reason: output_text(host) },
+        NO_FRAME_HANDLER => fail Error.NoFrameHandler,
+        BAD_FRAME_RESULT => fail Error.BadFrameResult { reason: output_text(host) },
+        _ => fail Error.Internal { code },
+    }
+}
+
+pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+    let host = Engine.open(RawConfig {
+        max_stack_bytes: config.max_stack_bytes,
+        memory_limit_bytes: config.memory_limit_bytes,
+        random_seed: config.random_seed,
+        epoch_ms: config.epoch_ms,
+    })
+    if host == 0 { fail Error.OutOfMemory }
+    Runtime { host }
+}
+
+pub fn Runtime.close(move rt: Runtime) needs { Engine } {
+    let Runtime { host } = move rt
+    Engine.close(host)
+}
+
+/// Runs a bundle as a classic script. It must call `bloodVideo.onFrame(handler)`.
+/// `name` appears in stack traces.
+pub fn Runtime.load(mut rt: Runtime, name: str, source: str) needs { Engine } fails { Error } {
+    check(rt.host, Engine.load(rt.host, std.bytes.of_str(name), std.bytes.of_str(source)))?
+}
+
+/// Compiles a bundle without running it. Stack traces keep their line numbers.
+pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Vec<u8> needs { Engine } fails { Error } {
+    check(rt.host, Engine.compile(rt.host, std.bytes.of_str(name), std.bytes.of_str(source)))?
+    take_output(rt.host)
+}
+
+/// Runs a bundle from [[Runtime.compile]]. QuickJS trusts bytecode, so load only files you compiled.
+pub fn Runtime.load_bytecode(mut rt: Runtime, code: [u8]) needs { Engine } fails { Error } {
+    check(rt.host, Engine.load_bytecode(rt.host, code))?
+}
+
+/// Calls the bundle's handler with `(frame, time_ms)` and returns the bytes it produced.
+pub fn Runtime.render(mut rt: Runtime, frame: u32, time_ms: f64) -> Vec<u8> needs { Engine } fails { Error } {
+    check(rt.host, Engine.render(rt.host, frame, time_ms))?
+    take_output(rt.host)
+}
+
+pub fn Runtime.stats(rt: Runtime) -> Stats needs { Engine } {
+    let out = Stats {}
+    Engine.stats(rt.host, mut out)
+    out
+}
