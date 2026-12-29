@@ -3,7 +3,7 @@ namespace bvideo.scene
 /// The style of an element with this tag and `style`, in a parent with this text style.
 priv fn tag_style(tag: str, parent: TextStyle, own: str, mut found: Findings) -> Style {
     let n = Node { style: declarations(own), ..element(tag, [], "") }
-    style_of(n, parent, mut found)
+    style_of(n, Style { text: parent.clone() }, true, mut found)
 }
 
 /// The browser writes six digits.
@@ -87,20 +87,20 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         if !p[1].contains("color") { parent.color = BLACK }
         let above = Findings { list: [] }
         for step in path[0..path.len() - 1] {
-            parent = style_of(element(step, [], ""), parent, mut above).text
+            parent = style_of(element(step, [], ""), Style { text: parent.clone() }, true, mut above).text
         }
         // Everything in it counts from a size that is reported.
         if above.list.any({ f => f.code == "BV4004" }) { continue }
         let n = Node { style: declarations(own), ..element(tag, attributes, "") }
         let found = Findings { list: [] }
-        let s = style_of(n, parent, mut found)
+        let s = style_of(n, Style { text: parent.clone() }, true, mut found)
         let reports = [f.feature.clone() for f in found.list]
         if own_styles(n, false) is .None {
             if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
             continue
         }
         // What inline styles cannot say yet.
-        if own.contains("inherit") || own.starts_with("font:") {
+        if own.starts_with("font:") {
             if !found.list.any({ f => f.code.starts_with("BV200") }) { wrong.push(line.clone()) }
             continue
         }
@@ -162,11 +162,11 @@ test "a list needs `list-style: none`, and one in it needs it again" {
         let fonts = faces()?
         for (html, wanted) in [
             ("<ul style=\"list-style: none\"><li>a</li></ul>", ""), ("<ul><li>a</li><li>a</li></ul>", "BV5001"), ("<ul></ul>", ""), ("<li>a</li>", ""),
-            ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", "BV2002 BV5001"),
+            ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", ""),
             ("<ul><li style=\"display: block\">a</li><li style=\"display: flex\">a</li><li style=\"display: none\">a</li></ul>", ""), ("<ul><li style=\"list-style: none\">a</li></ul>", ""),
             ("<div style=\"display: list-item; list-style-type: disc\">a</div>", "BV5001"), ("<li style=\"list-style: none inside\">a</li>", ""), ("<li style=\"list-style: none none\">a</li>", ""), ("<li style=\"list-style: inside\">a</li>", "BV5001"),
             ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: none inside outside\">a</li>", "BV5001"), ("<li style=\"list-style: none url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV2002"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
-            ("<dl><dd>a</dd></dl>", ""),
+            ("<ul style=\"list-style: none\"><li style=\"list-style: revert\">a</li></ul>", ""), ("<ul style=\"list-style: revert\"><li>a</li></ul>", "BV5001"), ("<dl><dd>a</dd></dl>", ""),
         ] {
             let codes = [f.code.clone() for f in lay_out_page(fonts, "$box$html</div>", 640, 360)?.1.found.list]
             assert "$html: ${std.text.join(codes, " ")}" == "$html: $wanted"
@@ -205,6 +205,11 @@ test "links and the attributes of tags" {
     // It leads to the page itself.
     assert element_refusals(element("a", href(""), "")).len() == 2
     assert element_refusals(element("span", href("a"), "")).len() == 2
+    // `revert` gives the line back, and nothing else of the browser is in its way.
+    for (style, wanted) in [("text-decoration: none", 0u64), ("text-decoration-line: inherit", 0), ("text-decoration: revert", 1), ("text-decoration-line: revert", 1), ("text-decoration: none; margin: revert", 0)] {
+        assert element_refusals(Node { style: declarations(style), ..element("u", [], "") }).len() == wanted
+    }
+    assert element_refusals(Node { style: declarations("font-family: A; white-space: revert"), ..element("pre", [], "") }).len() == 1
     assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
 }
 
@@ -251,14 +256,15 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
     let (taken, gaps) = (0u64, 0u64)
     for line in std.sys.Fs.read_text("pkg/scene/testdata/list_styles.tsv")?.lines() {
         let p = line.split("\t")
-        if p[0] == "list-style-position" { continue }
+        // What the words for every property give is in `keywords.tsv`.
+        if p[0] == "list-style-position" || p[1] == "initial" || p[1] == "inherit" { continue }
         let found = Findings { list: [] }
         // What it had before is told apart from what the value gives.
         let s = tag_style("li", TextStyle { has_marker: false, has_marker_image: true }, "${p[0]}: ${p[1]}", mut found).text
         if !found.list.is_empty() {
             if p.len() > 2 { gaps += 1 }
             // Only these are left out, and all of them are reported.
-            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols(", "initial", "inherit"].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
+            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols("].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
             continue
         }
         taken += 1
@@ -267,7 +273,7 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
         if p.len() < 3 || s.has_marker != has_type || s.has_marker_image != has_image { wrong.push(line.clone()) }
     }
     assert wrong == []
-    assert (taken, gaps) == (201, 92)
+    assert (taken, gaps) == (201, 86)
 } }
 
 test "links are refused that Chromium paints as visited" { provide { std.sys.Host } {

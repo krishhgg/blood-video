@@ -1,0 +1,98 @@
+namespace bvideo.scene
+
+/// Equal but for numbers, which `getComputedStyle` cuts to six digits.
+priv fn are_near(a: str, b: str) -> bool {
+    let (x, y) = ([w.clone() for w in a.split(" ")], [w.clone() for w in b.split(" ")])
+    if x.len() != y.len() { return false }
+    for i in 0..x.len() {
+        if x[i] == y[i] { continue }
+        let (.Ok(m), .Ok(n)) = (try std.num.parse_f64(x[i]), try std.num.parse_f64(y[i])) else { return false }
+        if !near(m, n) { return false }
+    }
+    true
+}
+
+/// `getComputedStyle` gives `auto` as 0 where it makes no difference.
+priv fn least(size: Size) -> Size { if size == .Auto { ZERO_SIZE } else { size } }
+
+/// Everything about a style but the way in which it was written.
+priv fn seen(s: Style) -> str {
+    let line_height = match s.text.line_height {
+        .Normal => "normal",
+        .Times(n) => "${n * s.text.letter_size()}",
+        .Px(n) => "$n",
+    }
+    let text = TextStyle { has_size: false, families: [], line_height: .Normal, ..s.text.clone() }
+    "$line_height ${Style { text, sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
+}
+
+test "inherit, initial, unset and revert give what they give in Chromium" {
+    provide { std.sys.Host } {
+        let styles: Vec<str> = []
+        let refused: Vec<str> = []
+        let bad: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/keywords.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] == "style" {
+                styles.push(p[1].clone())
+                continue
+            }
+            let (outside, own) = (styles[std.num.parse_u64(p[1])?].clone(), styles[std.num.parse_u64(p[2])?].clone())
+            let found = Findings { list: [] }
+            let page = Style { text: TextStyle { families: ["Page"] } }
+            let parent = style_of(Node { style: declarations(outside), ..element("div", [], "") }, page, true, mut found)
+            assert found.list == []
+            let got = style_of(Node { style: declarations("$own; ${p[3]}"), ..element(p[0], [], "") }, parent, true, mut found)
+            if !found.list.is_empty() {
+                refused.push(line.clone())
+                continue
+            }
+            let wanted = style_of(Node { style: declarations("$own; ${p[4]}"), ..element(p[0], [], "") }, parent, true, mut found)
+            if !found.list.is_empty() { refused.push("$line ${found.list}") }
+            if !are_near(seen(got), seen(wanted)) { bad.push("$line\n${seen(got)}\n${seen(wanted)}") }
+        }
+        assert refused == []
+        assert bad == []
+    }
+}
+
+priv fn child_of(outside: str, own: str, mut found: Findings) -> Style { style_of(Node { style: declarations(own), ..element("span", [], "") }, styled(outside), true, mut found) }
+
+test "what is inherited keeps its meaning" {
+    let found = Findings { list: [] }
+    assert child_of("line-height: 2", "font-size: 50px; line-height: inherit", mut found).text.line_height == .Times(2.0)
+    assert child_of("line-height: 2em", "font-size: 50px; line-height: inherit", mut found).text.line_height == .Px(32.0)
+    assert child_of("font-family: A, B", "font-family: C; font-family: inherit", mut found).text.families == ["A", "B"]
+    assert child_of("font-family: A, B", "font-family: initial", mut found).text.families == []
+    assert child_of("font-size: 5px", "font-size: inherit", mut found).text.letter_size() == 5.0
+    assert child_of("font-size: 5px", "font-size: initial; width: 1em", mut found).width == px(16.0)
+    assert !child_of("font-size: 5px", "font-size: initial", mut found).text.has_size
+    assert found.list == []
+    // It may be `currentcolor`, which is the colour of the child then.
+    for name in ["background-color", "background", "box-shadow", "background-image", "border-color", "border"] {
+        let found = Findings { list: [] }
+        let _ = child_of("color: red; background-color: red; box-shadow: 1px 1px red; background-image: linear-gradient(red, blue); border: 1px solid red", "color: lime; $name: inherit", mut found)
+        assert found.list.len() == 1
+        let _ = child_of("color: red; background-color: red; box-shadow: 1px 1px red; background-image: linear-gradient(red, blue); border: 1px solid red", "$name: inherit", mut found)
+        assert found.list.len() == 1
+    }
+}
+
+test "words that stand alone or have no known answer are reported" {
+    assert refusals("width: revert-layer; width: revert-rule; margin: 1px inherit; margin: inherit 1px; colr: inherit; all: unset") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2001", "BV2001"]
+    // The page around the video may have any width. What it passes on to all text is known.
+    let found = Findings { list: [] }
+    let n = Node { style: declarations("width: inherit; color: inherit; height: initial; margin: unset; filter: inherit"), ..element("div", [], "") }
+    let _ = style_of(n, Style {}, false, mut found)
+    assert [d.feature.clone() for d in found.list] == ["width: inherit"]
+}
+
+test "loose text beside a block does not hide the parent" {
+    provide { std.sys.Host } {
+        let inner = "<div style=\"width: 200px; height: 90px\">a <span style=\"position: absolute; top: 0; left: 0; width: inherit; height: inherit\"></span><div></div></div>"
+        let (t, laid) = lay_out_page(faces()?, "<div style=\"font-family: 'Poppins'\">$inner</div>", 640, 360)?
+        assert codes_of(laid) == []
+        let boxes = boxes_of(t, laid)
+        assert boxes[1] == .Some((0, 0, 12800, 5760)) && boxes[2] == boxes[1]
+    }
+}

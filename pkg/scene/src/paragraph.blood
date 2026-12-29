@@ -131,7 +131,8 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         }
         return
     }
-    let s = style_of(n, p.looks[look].style.text, mut b.found)
+    let owner = b.boxes[at].owner
+    let s = if look == 0 { style_of(n, b.boxes[owner].style, b.boxes[at].place != ROOT, mut b.found) } else { style_of(n, p.looks[look].style, true, mut b.found) }
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
