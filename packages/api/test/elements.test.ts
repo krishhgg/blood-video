@@ -212,13 +212,18 @@ test("an unfinished frame names what it waits for", async () => {
 });
 
 test("a font is asked for by URL, and one that fails is an error in every frame that asks for it", async () => {
-  for (const at of [0, 1, 0]) assert.deepEqual(brief((await frame(host, "BrokenFont", at)).diagnostics), [["BV4002", "error", "font My Font"]]);
-  assert.deepEqual(brief((await frame(host, "Changing", 1)).diagnostics), []);
+  for (const at of [0, 1, 0]) assert.deepEqual((await frame(host, "GoodFont", at)).diagnostics, []);
+  // From here on, text that sets no font itself could have used the font of an earlier composition.
+  const earlier = ["BV4003", "error", "font My Font"];
+  for (const at of [0, 1, 0]) assert.deepEqual(brief((await frame(host, "BrokenFont", at)).diagnostics), [["BV4002", "error", "font My Font"], earlier]);
+  assert.deepEqual(brief((await frame(host, "Changing", 1)).diagnostics), [earlier, earlier]);
   fontUrls.length = 0;
   const good = await frame(host, "GoodFont", 0);
   assert.deepEqual(fontUrls, ["/public/good%20%281%29.ttf"]);
   assert.deepEqual(good.fonts.map(({ family, weight, url }) => [family, weight, url]), [["My Font", "700", fontUrls[0]]]);
-  assert.deepEqual(good.diagnostics, []);
+  // Only because of the broken one.
+  assert.deepEqual(brief(good.diagnostics), [earlier]);
+  assert.match(good.diagnostics[0]!.message, /could not be read in frame 0 of composition "BrokenFont"/);
 });
 
 test("a composition or a frame that does not exist", async () => {

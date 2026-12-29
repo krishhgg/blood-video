@@ -17,28 +17,69 @@ function keep(found: readonly Diagnostic[]): void {
 
 // ---- What a frame changes in the state that loading has left. It is undone before another frame can see it.
 
-let changes: (() => void)[] = [];
+const changes: (() => void)[] = [];
+let undoing = false;
 /** Records how to undo a change. While the project loads there is nothing to undo. */
 export function undoAfterFrame(undo: () => void): void {
+  if (undoing) refuse("browserGlobal", "a change while a frame is undone", "it would never be undone itself", "Remove the Proxy that makes it.");
   if (evaluating) changes.push(undo);
 }
 export const hasChanges = (): boolean => changes.length > 0;
 export function undoChanges(): void {
-  for (const undo of changes.reverse()) undo();
-  changes = [];
+  takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
+  undoing = true;
+  try {
+    // One that throws stays, so it throws again before each later frame.
+    for (; changes.length > 0; changes.pop()) changes.at(-1)!();
+  } finally {
+    undoing = false;
+  }
+  // Only a Proxy of the project can run code of the project here. It may have caught the error.
+  const [late] = takeNoted();
+  if (late) throw new Error(`Undoing what a frame did ran code of the project that is not allowed: ${late.feature}. Load the bundle again.`);
   askedNow.clear();
 }
 
-/** An object that a frame may write to, but only for itself. */
-function untilFrameEnds(target: object): object {
-  const keep = (name: string | symbol) => {
-    const before = Reflect.getOwnPropertyDescriptor(target, name);
-    undoAfterFrame(() => void (before ? Reflect.defineProperty(target, name, before) : Reflect.deleteProperty(target, name)));
-  };
-  return new Proxy(target, {
-    defineProperty: (_, name, property) => (keep(name), Reflect.defineProperty(target, name, property)), // Also for "=".
-    deleteProperty: (_, name) => (keep(name), Reflect.deleteProperty(target, name)),
+/** They all arrive here as the same request. */
+const FREEZING = "Object.freeze(), Object.seal() or Object.preventExtensions()";
+/** From an object, and from the protected one itself, to the protected one. */
+const protectedOnes = new WeakMap<object, object>();
+/** An object that a frame may write to, but only for itself. What could not be undone is refused. */
+export function untilFrameEnds(name: string, target: object): object {
+  const known = protectedOnes.get(target);
+  if (known) return known;
+  const refuseToStay = (what: string) => refuse("browserGlobal", `${what} on ${name}`, "a frame cannot make a change here that stays, because later frames would see it", "Do it at the top of a module, or keep the value in the component.");
+  const undoLater = (part: string | symbol, before: PropertyDescriptor | undefined) =>
+    undoAfterFrame(() => {
+      // Staying silent here would let later frames see the change.
+      if (!(before ? Reflect.defineProperty(target, part, before) : Reflect.deleteProperty(target, part))) throw new Error(`What a frame did to ${name}.${String(part)} cannot be undone. Load the bundle again.`);
+    });
+  const made = new Proxy(target, {
+    // Also called for "=".
+    defineProperty(_, part, property) {
+      const before = Reflect.getOwnPropertyDescriptor(target, part);
+      const isEnv = name === "process" && part === "env";
+      if (isEnv && "value" in property) refuseToReplace("process.env", before?.value, property.value);
+      // One that was fixed while the project loaded may still get another value, but not become read-only.
+      const canUndo = property.configurable ?? before?.configurable ?? false ? true : before?.configurable === false && property.writable !== false;
+      if (evaluating && !canUndo) refuseToStay("Object.defineProperty() without configurable: true");
+      undoLater(part, before);
+      return Reflect.defineProperty(target, part, isEnv && isObject(property.value) ? { ...property, value: untilFrameEnds("process.env", property.value) } : property);
+    },
+    deleteProperty(_, part) {
+      undoLater(part, Reflect.getOwnPropertyDescriptor(target, part));
+      return Reflect.deleteProperty(target, part);
+    },
+    setPrototypeOf: (_, prototype) => (evaluating ? refuseToStay("Object.setPrototypeOf()") : Reflect.setPrototypeOf(target, prototype)),
+    preventExtensions: () => (evaluating ? refuseToStay(FREEZING) : Reflect.preventExtensions(target)),
   });
+  protectedOnes.set(target, made).set(made, made);
+  return made;
+}
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+/** Many packages write process.env = process.env || {}, which changes nothing. */
+function refuseToReplace(name: string, now: unknown, next: unknown): void {
+  if (evaluating && next !== now) refuse("browserGlobal", `${name} =`, "a frame cannot put another object here", "Set single values, such as process.env.NAME, or do it at the top of a module.");
 }
 
 // ---- Timers. There is no real time: a timer fires when nothing else is left to do and the frame is still waiting.
@@ -225,7 +266,10 @@ const openJobs = new Set<FontJob>();
 interface FrameFont {
   font: FontRequest;
   added: boolean;
+  /** The first frame in which it was added, or the last one while it could not be read. If it was never added, the one that asked for it. */
   by: string;
+  /** The frame in which the file could not be read, unless it has been read since. */
+  failedIn: string | null;
 }
 const frameFonts = new Map<number, FrameFont>();
 /** In this frame, and whether they were also added. */
@@ -236,7 +280,9 @@ export const setCurrentFrame = (name: string): void => void (currentFrame = name
 function rememberFont(font: FontRequest, added: boolean): void {
   if (!evaluating) return;
   askedNow.set(font.id, added || (askedNow.get(font.id) ?? false));
-  if (!frameFonts.has(font.id) || (added && !frameFonts.get(font.id)!.added)) frameFonts.set(font.id, { font, added, by: currentFrame });
+  const known = frameFonts.get(font.id);
+  if (known === undefined) frameFonts.set(font.id, { font, added, by: currentFrame, failedIn: null });
+  else if (added && (!known.added || known.failedIn !== null)) Object.assign(known, { added, by: currentFrame });
 }
 /**
  * Fonts from earlier frames that this one, which is complete, does not have. There are two reasons, and they cannot be told apart here:
@@ -245,8 +291,8 @@ function rememberFont(font: FontRequest, added: boolean): void {
  */
 export function missingFonts(): FrameFont[] {
   const usable = new Set(addedFonts().map(({ id }) => id));
-  // This frame has shown that the project only asks for them.
-  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added) frameFonts.delete(id);
+  // This frame has shown that the project only asks for them. If the file could not be read, it has not shown anything.
+  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added && frameFonts.get(id)!.failedIn === null) frameFonts.delete(id);
   return [...frameFonts].filter(([id, { added }]) => !usable.has(id) && !askedNow.get(id) && (added || !askedNow.has(id))).map(([, found]) => found);
 }
 /** The same font has the same id each time, so a host can answer it again without reading the file again. */
@@ -322,7 +368,13 @@ class FontFace {
       const font = { family, url: this.#url, weight, style, stretch, unicodeRange };
       const request = { id: idOf(font), ...font };
       this.#request = request;
-      const job = { request, settle: this.#finish };
+      const finish = this.#finish;
+      const settle = (error: string | null) => {
+        const known = frameFonts.get(request.id);
+        if (known) known.failedIn = error === null ? null : currentFrame;
+        finish(error);
+      };
+      const job = { request, settle };
       openJobs.add(job);
       rememberFont(request, false);
       undoAfterFrame(() => {
@@ -375,6 +427,8 @@ function only(name: string, known: object, message: string, fix: string): object
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
+    setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
+    preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
@@ -386,17 +440,56 @@ export function afterHostJobs(run: () => void): void {
   hostTimer(run, 0);
 }
 
-/** Fills in what the engine does not have, and replaces the clocks. */
+/** Without objects and functions, because the host and all frames would share those. */
+const plainValues = (from: object | null | undefined): object => Object.fromEntries(Object.entries(from ?? {}).filter(([, value]) => Object(value) !== value));
+/** A copy, because the object of the project stays as it is. Only `env` differs. */
+function protectedProcess(value: unknown): unknown {
+  if (!isObject(value) || protectedOnes.get(value) === value) return value;
+  const parts: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(value);
+  const { env } = value as { env?: unknown };
+  if (isObject(env)) parts["env"] = { value: untilFrameEnds("process.env", env), writable: parts["env"]?.writable ?? true, enumerable: true, configurable: parts["env"]?.configurable ?? true };
+  const copy: object = Object.create(Object.getPrototypeOf(value) as object | null, parts);
+  return untilFrameEnds("process", Object.isExtensible(value) ? copy : Object.preventExtensions(copy));
+}
+/** The plain values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
+function installProcess(): void {
+  const given = globals["process"] as { env?: object | null; versions?: { node?: string } } | null | undefined;
+  // Node itself, for example its test runner, goes on using this one, and it cannot be replaced for the project alone.
+  if (given?.versions?.node !== undefined) return;
+  const { env, ...others } = given ?? {};
+  let current = protectedProcess({ ...plainValues(others), env: plainValues(env) });
+  Object.defineProperty(globals, "process", {
+    get: () => current,
+    set(value: unknown) {
+      refuseToReplace("process", current, value);
+      current = protectedProcess(value);
+    },
+    // So that nothing can get past set().
+    configurable: false,
+  });
+}
+
+const CONSOLE = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd", "clear", "dirxml"];
+/** The methods of the host, and ones that do nothing in place of those that it does not have. Logging never makes a frame fail. */
+function ownConsole(): object {
+  const given = (globals["console"] ?? {}) as Record<string, unknown>;
+  const methodOf = (name: string) => {
+    const method = given[name];
+    if (typeof method !== "function") return () => {};
+    return (...values: unknown[]): void => {
+      try {
+        method.apply(given, values);
+      } catch {} // Nothing in a picture depends on it.
+    };
+  };
+  return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
+}
+
+/** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
-  const missing: Record<string, unknown> = {
-    process: untilFrameEnds({ env: untilFrameEnds({}) }),
-    queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
-    console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
-    FontFace,
-    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
-  };
-  for (const [name, value] of Object.entries(missing)) if (!(name in globals)) globals[name] = value;
+  // It only passes the call on, so the one of the host will do.
+  globals["queueMicrotask"] ??= (run: () => void) => void Promise.resolve().then(run);
 
   if (typeof globals["setTimeout"] === "function") hostTimer = globals["setTimeout"] as typeof hostTimer;
   globals["setTimeout"] = planReactWork;
@@ -406,8 +499,12 @@ export function installEnvironment(): void {
   Math.random = () => random("Math.random()");
   globals["Date"] = utcDates((feature) => clock(feature, 0));
   refuseLocales();
-  // Defined, because an engine may have them as getters.
+  installProcess();
+  // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
+    console: ownConsole(),
+    FontFace,
+    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     Intl: only("Intl", {}, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
