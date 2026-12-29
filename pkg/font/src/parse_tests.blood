@@ -87,6 +87,8 @@ test "missing tables are named" {
 test "messages say what is unsupported and where" {
     let u = Unsupported { feature: .MissingGlyph, at: 3, codepoint: 0x20AC }
     assert u.message() == "unsupported: characters missing from the font at byte 3, U+20AC"
+    let nul = Unsupported { feature: .ControlCharacter, at: 3, codepoint: 0 }
+    assert nul.message() == "unsupported: control characters at byte 3, U+0000"
 }
 
 test "character maps can list glyphs one by one" {
@@ -201,4 +203,35 @@ test "parts can be attached by their points" {
     let o = f.outline(3)?
     assert o.points[4] == Point { x: 500 * UNIT, y: 700 * UNIT, on_curve: true }
     assert o.points[6] == Point { x: 900 * UNIT, y: 1400 * UNIT, on_curve: true }
+}
+
+test "Windows metrics count if the others are 0" {
+    let hhea = words([1, 0, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4])
+    let table = Vec.filled(48, 0i64)
+    table[37] = 700
+    table[38] = 250
+    let f = parse(assemble(replace(replace(sample_parts(), "hhea", move hhea), "OS/2", words(table))))?
+    assert f.line_metrics(1000 * ONE)? == LineMetrics { ascent: 700 * ONE, descent: 250 * ONE, line_gap: 0 }
+}
+
+test "names can hold characters above U+FFFF" {
+    let name = words([0, 1, 18, 3, 1, 0x409, 1, 6, 0, 0xD83D, 0xDE00, 'A'])
+    assert parse(sample_with("name", move name))?.family() == "😀A"
+}
+
+test "a part can lend its metrics to the whole glyph" {
+    // Glyph 1 starts at 100 but its side bearing says 90, so it moves 10 to the left.
+    for (flags, x) in [(0x000Bi64, 150i64), (0x020B, 140)] {
+        let whole = words([-1, 150, 50, 350, 400, flags, 1, 100, 50, 0x2000])
+        let parts = parts_with([box_glyph(), box_glyph(), curve_glyph(), move whole, words([])])
+        let f = parse(assemble(replace(parts, "hmtx", words([600, 100, 600, 90, 400, 0, 450, 150, 0]))))?
+        assert f.outline(3)?.points[0].x == x * UNIT
+    }
+}
+
+test "an em has at most 16384 units" {
+    for (units, expected) in [(16384i64, "ok 5"), (16385, "head Problem.BadValue")] {
+        let head = words([1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, units, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 700, 0, 8, 2, 1, 0])
+        assert verdict(sample_with("head", move head)) == expected
+    }
 }

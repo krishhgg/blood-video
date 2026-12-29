@@ -5,13 +5,13 @@ namespace font
 // Since any replacement stops the run, every rule can be tested against the original glyphs.
 
 /// Features browsers turn on for all horizontal text.
-priv const DEFAULT_SUBSTITUTIONS: [u32; 10] = [
-    0x63636D70, 0x6C6F636C, 0x726C6967, 0x63616C74, 0x636C6967, 0x6C696761, 0x72636C74, 0x72616E64, 0x6C747261, 0x6C74726D
+priv const DEFAULT_SUBSTITUTIONS: [u32; 11] = [
+    0x7276726E, 0x63636D70, 0x6C6F636C, 0x726C6967, 0x63616C74, 0x636C6967, 0x6C696761, 0x72636C74, 0x72616E64, 0x6C747261, 0x6C74726D
 ]
 
 priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
 
-/// First glyph a rule replaces, and the rule's feature.
+/// Place in the text of the first glyph a rule changes, and the rule's feature.
 @derive(Copy)
 priv struct Hit {
     glyph: u64
@@ -27,19 +27,37 @@ priv enum Outcome {
     Replaces
 }
 
-priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], all: [u64], mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Runs, mut starters: Starters, mut work: u64) -> Option<Hit> fails { Malformed } {
     for r in rules {
-        let l = read_lookup(d, t, r.lookup)?
-        let seen = seen_by(d, t, gdef, l.flags, all, mut work)?
-        let ids = [all[i] for i in seen]
+        let l = read_lookup(d, t, r.lookup, mut work)?
+        find_starters(mut starters, d, t, l, 7, 5, mut work)?
+        if starters.list.is_empty() { continue }
+        let found = if l.flags & 6 == 0 {
+            replaced(d, t, l, line, starters, mut work)?
+        } else {
+            replaced(d, t, l, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut work)?
+        }
+        if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
+    }
+    .None
+}
+
+/// The first place where the lookup replaces a glyph.
+priv fn replaced(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut work: u64) -> Option<u64> fails { Malformed } {
+    for (start, end) in line.spans {
+        let ids = line.ids.view_of()[start..end]
+        spend(mut work, 1 + ids.len(), t, l.at)?
         for i in 0..ids.len() {
-            for s in 0..l.count {
-                let sub = read_subtable(d, t, l, s, 7)?
+            let next = starters.heads[line.slots[start + i]]
+            while next != NONE {
+                let starter = starters.list[next.to_u64()]
+                next = starter.next
+                let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 7)?
                 spend(mut work, 4, t, sub.at)?
                 match try_rule(d, t, sub, ids, i, mut work)? {
                     .Differs => {},
                     .Keeps => break,
-                    .Replaces => { return .Some(Hit { glyph: seen[i], feature: r.feature }) },
+                    .Replaces => { return .Some(line.places[start + i]) },
                 }
             }
         }
@@ -74,7 +92,10 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work:
             }
             .Differs
         }
-        2 | 3 | 8 => .Replaces,
+        2 | 3 | 8 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            .Replaces
+        }
         _ => { fail malformed(t, at, .BadValue) }
     }
 }
