@@ -1,6 +1,6 @@
 // Runs a finished bundle in different JavaScript engines, all through the same few calls.
 import { join } from "node:path";
-import { createContext, runInContext, runInThisContext } from "node:vm";
+import { constants, createContext, runInContext, runInThisContext } from "node:vm";
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
 import { bundle } from "@blood-video/dev-bundler";
 import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickjs-emscripten-core";
@@ -27,7 +27,8 @@ export const nodeRealm = (): Realm => ({ run: (code) => String(runInThisContext(
 
 /** V8 with nothing but the language. */
 export function bareRealm(): Realm {
-  const context = createContext(Object.create(null));
+  // An ordinary global object. In Node 22.24.0, that of other contexts lets strict code delete a fixed property without an error.
+  const context = createContext(constants.DONT_CONTEXTIFY);
   // With a time limit, so that something endless is a failed test.
   return { run: (code) => String(runInContext(code, context, { timeout: 20_000 })), runJobs: nodeJobs };
 }

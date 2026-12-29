@@ -422,14 +422,15 @@ test("process can only be replaced by an assignment", async () => {
   const attempts = `[() => Object.defineProperty(globalThis, "process", { value: { env: { K: "x" } } }), () => Object.defineProperty(globalThis, "process", { get: () => 1 }), () => { "use strict"; delete globalThis.process; }].map((run) => { try { run(); return "silent"; } catch (error) { return error.name; } })`;
   const project = await scriptOf(`${FONT_PROJECT(`Looks: () => {
     const [text, set] = useState("");
-    useEffect(() => set([...first, ...${attempts}, process.env.K].join()), []);
+    useEffect(() => { set([...first, ...${attempts}, process === ours, process.env.K].join()); process.env.K = "written"; }, []);
     return h("p", other, text);
-  }`)}\nconst first = ${attempts};`);
+  }`)}\nconst ours = process;\nconst first = ${attempts};`);
   const quickjs = await quickJsRealm();
   try {
     for (const realm of [bareRealm(), quickjs]) {
       const show = viewer(await load(realm, project));
-      for (const at of [0, 1]) assert.ok(JSON.stringify((await show("Looks", at)).tree).includes(`"${Array(6).fill("TypeError").join()},"`));
+      // It is still the one that forgets what a frame writes.
+      for (const at of [0, 1, 0]) assert.ok(JSON.stringify((await show("Looks", at)).tree).includes(`"${Array(6).fill("TypeError").join()},true,"`));
     }
   } finally {
     quickjs.dispose();
