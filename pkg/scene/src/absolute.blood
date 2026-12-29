@@ -25,8 +25,8 @@ priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l
             },
             .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
         }
-        check_reach(boxes, child, x + l.placed[child].x, mut l)
-        check_reach(boxes, child, y + l.placed[child].y, mut l)
+        check_reach(boxes, child, x.abs() + l.placed[child].x.abs(), mut l)
+        check_reach(boxes, child, y.abs() + l.placed[child].y.abs(), mut l)
         finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
 }
@@ -100,6 +100,8 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
         // Browsers move such a box back in a way that depends on the parent too.
         l.found.error("BV5001", "align-self", "this absolute box is longer than the space between `top` and `bottom`", boxes[at].source, "Remove `align-self`, `top` or `bottom`.")
     }
+    check_reach(boxes, at, area.width + (left ?? 0).abs() + (right ?? 0).abs() + across + done.width + margin.left.abs() + margin.right.abs(), mut l)
+    check_reach(boxes, at, area.height + (top ?? 0).abs() + (bottom ?? 0).abs() + down + done.height + margin.top.abs() + margin.bottom.abs(), mut l)
     let new_x = solve(area.width, left, right, done.width, (margin.left, margin.right), (s.margin.d == .Auto, s.margin.b == .Auto), .None, true)
     let new_y = solve(area.height, top, bottom, done.height, (margin.top, margin.bottom), (s.margin.a == .Auto, s.margin.c == .Auto), s.align_self, false)
     l.placed[at].x = new_x.map({ move v => v + area.x - x }) ?? rest_x

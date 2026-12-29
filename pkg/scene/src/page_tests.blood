@@ -155,7 +155,7 @@ test "random flex boxes are as in Chromium" {
 }
 
 test "layouts with every other word are as in Chromium" {
-    provide { std.sys.Host } { assert compare("words.txt")? == (19, 9) }
+    provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {
@@ -171,14 +171,14 @@ priv fn repeated(text: str, times: u64) -> str {
 test "deep and wide trees are laid out or refused" {
     for style in ["", "display: flex", "display: flex; flex-direction: column", "display: flex; flex-wrap: wrap; height: 50%", "position: absolute", "padding: 9e6px; margin: -9e6px"] {
         let open = "<div style=\"$style\">"
+        let reaches_far = style.contains("9e6px")
         for (depth, limited) in [(100u64, false), (512, style.contains("flex"))] {
             let (boxes, codes) = page("${repeated(open, depth)}${repeated("</div>", depth)}", 1920, 1080)?
             assert boxes.len() == depth
-            assert codes == [] || (limited && codes == ["BV5002"])
+            assert codes == if reaches_far { ["BV5001"] } else { [] } || (limited && codes.contains("BV5002"))
         }
         let (boxes, codes) = page("$open${repeated("$open</div>", 5000)}</div>", 1920, 1080)?
-        // 5,000 boxes of 18 million pixels reach too far.
-        assert boxes.len() == 5001 && codes == if style.contains("9e6px") { ["BV5001"] } else { [] }
+        assert boxes.len() == 5001 && codes == if reaches_far { ["BV5001"] } else { [] }
     }
 }
 
@@ -221,6 +221,32 @@ test "boxes that reach further than Chromium can add up are refused" {
         ("", "height: 9000000px", 3, true), ("", "height: 9000000px", 4, false),
     ] {
         assert page("<div style=\"$own\">${repeated("<div style=\"$item\"></div>", count)}</div>", 640, 360)?.1 == if fits { [] } else { ["BV5001"] }
+    }
+    // Sums that only the way to the result passes through.
+    let row = "<div style=\"display: flex\">"
+    let column = "<div style=\"display: flex; flex-direction: column\">"
+    for html in [
+        // Sizes before they are shared out.
+        "$row${repeated("<div style=\"width: 9000000px\"></div>", 4)}</div>",
+        "$column${repeated("<div style=\"height: 9000000px; min-height: 0\"></div>", 4)}</div>",
+        "$row${repeated("<div style=\"margin: 0 -4500000px; flex-grow: 1\"></div>", 4)}</div>",
+        "$column${repeated("<div style=\"margin: -4500000px 0; flex-grow: 1\"></div>", 4)}</div>",
+        // Large margins that others take back.
+        "$row${repeated("<div style=\"width: 9000000px; flex-shrink: 0; margin-right: 9000000px\"></div>", 2)}${repeated("<div style=\"margin-left: -10000000px\"></div>", 2)}</div>",
+        "$column${repeated("<div style=\"height: 9000000px; flex-shrink: 0; margin-bottom: 9000000px\"></div>", 2)}${repeated("<div style=\"margin-top: -10000000px\"></div>", 2)}</div>",
+        "${repeated("<div style=\"height: 9000000px; margin-bottom: 9000000px\"></div>", 2)}${repeated("<div style=\"height: 1px; margin-top: -10000000px\"></div>", 2)}",
+        "<div style=\"display: flex; flex-wrap: wrap; width: 9px\">${repeated("<div style=\"width: 9px; height: 9000000px; margin-bottom: -9000000px\"></div>", 2)}</div>",
+        // One box alone.
+        "<div style=\"box-sizing: border-box; padding: 0 10000000px; border: 10000000px solid\"></div>",
+        "<div style=\"box-sizing: border-box; padding: 10000000px 0; border-style: solid; border-width: 10000000px 0\"></div>",
+        "<div style=\"position: absolute; left: 20000000px; right: -20000000px\"></div>",
+        "<div style=\"position: absolute; top: 20000000px; bottom: -20000000px\"></div>",
+        "<div style=\"position: absolute; left: -10000000px; right: -10000000px; margin: 0 -10000000px\"></div>",
+        "<div style=\"position: absolute; top: -10000000px; bottom: -10000000px; margin: -10000000px 0\"></div>",
+        "<div style=\"margin: 0 -9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"></div></div></div>",
+    ] {
+        let codes = page(html, 640, 360)?.1
+        if codes != ["BV5001"] { assert html == "BV5001 once" }
     }
     for side in ["left", "top"] {
         let far = "<div style=\"position: relative; $side: 9000000px\">"

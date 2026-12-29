@@ -46,7 +46,7 @@ const spread = ["flex-start", "flex-end", "center", "space-between", "space-arou
 const list = (value, most) => Array.from({ length: 1 + Math.floor(next() * most) }, value).join(" ");
 const em = () => pick(["0.5em", "2em", "-1em", "1rem", "3rem", "0"]);
 const emSize = () => pick(["0.5em", "2em", "1rem", "5rem", "0em"]);
-const line = () => pick(["thin", "medium", "thick", "0", "4px", "0.4em"]);
+const line = () => pick(["thin", "medium", "thick", "0", "4px", "0.4em", "0.3px"]);
 const lineStyle = () => pick(["solid", "solid", "none", "hidden"]);
 
 // Words that the lists in `style` leave out. They come last, so they also replace what is there.
@@ -57,12 +57,13 @@ function words(parentIsFlex, isFlex, isAbsolute) {
   add(isAbsolute ? 0.5 : parentIsFlex ? 0.3 : 0.05, "align-self", () => pick([...every, "auto"]));
   add(isFlex ? 0.3 : 0.1, "align-items", () => pick(every));
   add(isFlex ? 0.3 : 0.1, "justify-content", () => pick([...spread, "normal", "stretch"]));
-  add(isFlex ? 0.2 : 0.05, "align-content", () => pick(isFlex ? [...spread, "normal"] : ["normal"]));
-  add(isFlex ? 0.2 : 0.1, "gap", () => pick(["normal", "normal 7px", "1em", "0.5rem 3%"]));
+  add(isFlex ? 0.2 : 0.05, "align-content", () => pick(isFlex ? [...spread, "normal"] : ["normal", "stretch"]));
+  add(isFlex ? 0.2 : 0.1, "gap", () => pick(["normal", "normal 7px", "7px normal", "1em", "0.5rem 3%"]));
   add(isFlex ? 0.2 : 0.05, "row-gap", () => pick(["normal", "8px", "1em", "4%"]));
   add(isFlex ? 0.2 : 0.05, "column-gap", () => pick(["normal", "8px", "1em", "4%"]));
-  add(parentIsFlex ? 0.3 : 0.05, "flex", () => pick(["none", "auto", "1", "2 3", "1 1 40px", "0 0 30%", "50px", "3em 1", "0 1 auto", "0"]));
-  add(0.06, "font-size", () => pick(["20px", "0.5em", "150%", "2rem"]));
+  add(parentIsFlex ? 0.3 : 0.05, "flex", () => pick(["none", "auto", "1", "2 3", "1 1 40px", "0 0 30%", "50px", "3em 1", "0 1 auto", "0", "1 1 0", "40px 2 3", "0px", "0%"]));
+  if (parentIsFlex) add(0.1, "flex-basis", () => pick(["2em", "3rem", "0.5em"]));
+  add(0.06, "font-size", () => pick(["20px", "0.5em", "150%", "2rem", "0"]));
   if (parentIsFlex && isFlex && some(0.1)) out.push("flex-direction: column", "flex-wrap: wrap", `width: ${pick(["100px", "33.3px", "240px"])}`);
   add(0.08, "width", emSize);
   add(0.08, "height", emSize);
@@ -78,18 +79,21 @@ function words(parentIsFlex, isFlex, isAbsolute) {
     add(0.03, `border-${name}`, () => `${line()} ${lineStyle()} red`);
     add(0.02, `border-${name}-width`, line);
     add(0.02, `border-${name}-style`, lineStyle);
+    add(0.06, name, () => pick([inset(), em()]));
   }
   add(0.06, "inset", () => list(() => pick([inset(), em()]), 4));
   add(0.05, "border-width", () => list(line, 4));
   add(0.05, "border-style", () => list(lineStyle, 4));
-  add(0.05, "border", () => pick(["solid", "none", "red solid thin", "hidden 9px"]));
+  add(0.05, "border", () => pick(["solid", "none", "red solid thin", "hidden 9px", "6px", "red", "2em solid"]));
   add(0.08, "box-sizing", () => pick(["content-box", "border-box"]));
   add(0.05, "overflow", () => pick(["visible", "hidden"]));
-  add(0.05, "transform", () => pick(["none", "translate(0)"]));
+  add(0.05, "transform", () => pick(["none", "translate(0)", "scale(1)", "rotate(0deg)", "skewX(0)", "matrix(1, 0, 0, 1, 0, 0)"]));
   add(0.05, "z-index", () => pick(["auto", "0", "-1", "3"]));
   add(0.05, "opacity", () => pick(["0.5", "20%"]));
   add(0.05, "text-align", () => pick(["start", "end"]));
   if (!isAbsolute) add(0.06, "position", () => "static");
+  // After lengths in em, which it changes all the same.
+  add(0.06, "font-size", () => pick(["20px", "0.5em", "2rem", "0"]));
   return out;
 }
 

@@ -82,12 +82,19 @@ priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l:
     }
 
     if write {
-        check_reach(boxes, at, used, mut l)
+        let across = cross_gap * std.num.max(rows.len().to_i64() - 1, 0)
         for line in rows {
             let length = main_gap * (line.to - line.from - 1).to_i64()
-            for i in line.from..line.to { length += items[i].main_margin.0 + items[i].main + items[i].main_margin.1 }
+            let widest = line.cross
+            for i in line.from..line.to {
+                let item = items[i]
+                length += item.main_margin.0.abs() + std.num.max(item.base, item.main) + item.main_margin.1.abs()
+                widest = std.num.max(widest, item.cross_margin.0.abs() + item.cross + item.cross_margin.1.abs())
+            }
             check_reach(boxes, at, length, mut l)
+            across += widest
         }
+        check_reach(boxes, at, across, mut l)
     }
     for line in rows {
         place_along(mut items, line, s, main, main_gap)
