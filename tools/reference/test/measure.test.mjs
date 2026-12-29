@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashList, listFiles, save } from "../lib/files.mjs";
 import { tree, watchMemory } from "../lib/processes.mjs";
 import { choose, summarise } from "../lib/statistics.mjs";
 import { hashDifferences } from "../lib/verify.mjs";
+import { temporaryFolder } from "./folder.mjs";
 
 test("summarise gives the median, range and sample deviation", () => {
   assert.deepEqual(summarise([4, 1, 3, 2]), { runs: 4, median: 2.5, min: 1, max: 4, mean: 2.5, deviation: Math.sqrt(5 / 3) });
@@ -45,9 +44,9 @@ test("watchMemory counts memory held by a grandchild", async () => {
   }
 });
 
-test("hashDifferences ignores the environment and reports everything else", () => {
+test("hashDifferences ignores the environment and reports everything else", (t) => {
   const folder = (files) => {
-    const dir = mkdtempSync(join(tmpdir(), "hashes-"));
+    const dir = temporaryFolder(t);
     for (const [name, text] of Object.entries(files)) save(join(dir, name), text);
     save(join(dir, "SHA256SUMS"), hashList(dir, listFiles(dir)));
     return dir;
