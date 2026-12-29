@@ -1,4 +1,5 @@
 import { type ComponentType, createContext, createElement, type ReactNode, useContext, useMemo } from "react";
+import { setFrameTime } from "./environment.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { Clock, report, Video, type VideoConfig } from "./timeline.ts";
@@ -101,6 +102,7 @@ function Shown({ info, component, given }: { info: CompositionInfo; component: A
   const content = useMemo(() => (component === undefined ? null : createElement(component, video.props)), [component, video]);
   const problems = info.diagnostics.map((found, index) => report(found, `problem ${index}`));
   const works = !info.diagnostics.some(({ severity }) => severity === "error");
+  if (works) setFrameTime((frame * 1000) / info.fps);
   // The stage says which frame it shows, because React keeps the old one while a component is loading.
   return createElement(STAGE, { info, frame }, ...problems, works && createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: { at: frame, start: 0 } }, content)));
 }

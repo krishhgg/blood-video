@@ -14,6 +14,12 @@ export async function bundled(entry: string): Promise<string> {
   if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
   return new TextDecoder().decode(result.files["bundle.js"]);
 }
+/** As from a bundler that does not write down which lines belong to packages. */
+export function withoutPackageLines(script: string): string {
+  const without = script.replace(/^Object\.defineProperty\(globalThis, "__bloodVideoLines", .*$/m, "");
+  if (without === script) throw new Error("The bundler has not written the table of package lines");
+  return without;
+}
 export const fixture = (name: string) => join(import.meta.dirname, "../../../fixtures", name);
 
 interface Realm {

@@ -121,7 +121,12 @@ Anything else in this table's right column is reported when it is used. Other na
 
 The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
 
-- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors.
+- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors in the project's own code.
+- **An npm package gets an answer to them, and the render a warning (BV3008).** The time is that of the frame, counted from 1970-01-01, so `dayjs()` shows a date in 1970. Random numbers are the same in every frame. The next frame then starts from a fresh tree, which costs time; a project whose packages do not ask pays nothing.
+  - An animation library is right if the project sets its time, for example with a function such as `seek()`. **If it runs by itself, the picture is wrong**, and we cannot tell the two apart. Such a library may ask only once, so the warning stays for all later frames of the same runtime.
+  - For `motion`, `framer-motion` and `motion-dom` the clock stays an error. They move things by it on their own.
+  - Who asked is the code that made the call. `_.times(3, () => Math.random())` is a call of the project and an error. In `_.times(3, Math.random)` lodash makes the call, so that is a warning. In `useState(Math.random)` React makes it, but React does not count as a package, so that is an error.
+  - The bundler writes down which lines of the bundle belong to which package. Everything else counts as the project, also code from `eval()` and packages of a workspace. Without this list all of them are errors.
 - While the project loads they give the same values in every run, with a warning.
 - Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
 - A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
@@ -141,7 +146,7 @@ The same frame must look the same in every run and from every starting point. Re
 
 A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.
 
-**State that a component keeps from earlier frames is not detected.** The picture then depends on which frames were rendered before, and nothing reports it. Three examples:
+**State that a component keeps from earlier frames is not detected.** The picture then depends on which frames were rendered before, and nothing reports it. Four examples:
 
 ```tsx
 let count = 0;
@@ -153,6 +158,9 @@ const Counter = () => {
   useEffect(() => setSeen((n) => n + 1), [frame]);
   return <p>{seen}</p>;
 };
+
+const show = _.throttle((frame) => frame, 1000); // A package that keeps a time in a variable of a module.
+const Throttled = () => <p>{show(useCurrentFrame())}</p>;
 
 const First = () => {
   const frame = useCurrentFrame();

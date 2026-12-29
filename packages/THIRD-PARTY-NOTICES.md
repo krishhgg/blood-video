@@ -47,3 +47,7 @@ These npm packages build, check and test the TypeScript code. They are not part 
 | `csstype` | 3.2.4 | MIT | https://github.com/frenic/csstype |
 | `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, `@jitl/quickjs-ffi-types` | 0.32.0 | MIT | https://github.com/justjake/quickjs-emscripten |
 | `motion`, `framer-motion`, `motion-dom` and `motion-utils` | 15.0.3, `motion-utils` 15.0.0 | MIT | https://github.com/motiondivision/motion |
+| `lodash` | 4.18.1 | MIT | https://github.com/lodash/lodash |
+| `dayjs` | 1.11.23 | MIT | https://github.com/iamkun/dayjs |
+| `roughjs` | 4.6.6 | MIT | https://github.com/pshihn/rough |
+| `hachure-fill`, `path-data-parser`, `points-on-curve`, `points-on-path` | 0.5.2, 0.1.0, 0.2.0, 0.2.1 | MIT | https://github.com/pshihn |

@@ -5,3 +5,7 @@
 import "./host.ts"; // Takes what the host offers before anything else.
 import "./install.ts";
 import "./reconciler.ts";
+import { takePackageLines } from "./caller.ts";
+
+// Promise jobs run in order and only after the whole script. So this one finds the table, and comes before every job of the project.
+void Promise.resolve().then(takePackageLines);

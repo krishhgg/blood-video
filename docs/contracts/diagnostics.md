@@ -5,7 +5,7 @@ A diagnostic says what cannot be rendered as written, where it is and how to fix
 | Field | Meaning |
 |---|---|
 | `code` | `BV1000` to `BV9999` |
-| `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: the render goes on. The output is right, or it differs from the browser only as the message says. |
+| `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: rendering never stops. The picture is right, unless the row of the code below says "the picture may differ". Then the message says what to look at. |
 | `feature` | What the user wrote, such as `mix-blend-mode`. Not empty. |
 | `message` | What is wrong with it. Not empty. |
 | `source` | `file`, `line`, `column` as in [SceneOps](scene-ops.md), or none |
@@ -91,7 +91,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3005 | Event that never happens |
 | BV3006 | Use of a DOM element through a ref |
 | BV3007 | Part of the browser that does not exist |
-| BV3008 | Value that differs between runs, such as the time |
+| BV3008 | Value that differs between runs, such as the time or a random number. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
 | BV3010 | Composition missing or not valid |
 | BV3011 | Style value that is not valid CSS |
