@@ -1,28 +1,68 @@
 namespace bvideo
 
-/// Exact frame rate as a fraction, so 29.97 fps is 30000/1001 rather than a rounded float.
-@derive(Copy, Eq)
-pub struct FrameRate {
-    num: u64
-    den: u64
-}
-
-/// Number of audio samples that belong to the first `frames` video frames.
+/// Number of audio samples that belong to the first `frames` video frames, rounded down.
 ///
 /// Computed from frame zero each time, so rounding never accumulates between frames.
-pub fn samples_before(frames: u64, rate: FrameRate, sample_rate: u64) -> u64 {
-    frames * rate.den * sample_rate / rate.num
+/// Intermediate products are 128-bit, so this fails with `std.Overflow` only when the
+/// answer itself does not fit in `u64`. `std.DivByZero` cannot occur: a `Timebase` is never zero.
+pub fn samples_before(frames: u64, rate: timeline.Timebase, sample_rate: u64) -> u64 fails { std.DivByZero, std.Overflow } {
+    if sample_rate == 0 { return 0 }
+    let (seconds, rest) = std.u64.div_rem_wide(std.u64.mul_wide(frames, rate.den()), rate.num())?
+    let (partial, _) = std.u64.div_rem_wide(std.u64.mul_wide(rest, sample_rate), rate.num())?
+    std.u64.checked_add(std.u64.checked_mul(seconds, sample_rate)?, partial)?
 }
 
 test "29.97 fps audio does not drift over an hour" {
-    let ntsc = FrameRate { num: 30000, den: 1001 }
-    let hour = 107892u64
-    assert samples_before(hour, ntsc, 48000) == 172799827
-    assert samples_before(1, ntsc, 48000) == 1601
+    let ntsc = timeline.Timebase.NTSC_29_97
+    assert samples_before(107892, ntsc, 48000)? == 172799827
+    assert samples_before(1, ntsc, 48000)? == 1601
 }
 
 test "whole frame rates split samples evenly" {
-    let film = FrameRate { num: 30, den: 1 }
-    assert samples_before(1, film, 48000) == 1600
-    assert samples_before(30, film, 48000) == 48000
+    let film = timeline.Timebase.new(30, 1)?
+    assert samples_before(0, film, 48000)? == 0
+    assert samples_before(1, film, 48000)? == 1600
+    assert samples_before(30, film, 48000)? == 48000
+}
+
+test "matches direct division wherever that fits in 64 bits" {
+    for den in 1u64..40u64 {
+        for num in 1u64..70u64 {
+            let rate = timeline.Timebase.new(num, den)?
+            for frames in 0u64..50u64 {
+                assert samples_before(frames, rate, 44100)? == frames * den * 44100 / num
+            }
+        }
+    }
+}
+
+test "a large equivalent timebase gives the same answer" {
+    let scale = 1000000000000u64
+    let scaled = timeline.Timebase.new(30000 * scale, 1001 * scale)?
+    assert samples_before(107892, scaled, 48000)? == 172799827
+}
+
+test "large irreducible rates do not overflow on the way to a small answer" {
+    let max = std.u64.MAX
+    let rate = timeline.Timebase.new(max, max - 1)?
+    assert samples_before(48000, rate, 48000)? == 2303999999
+    assert samples_before(max, timeline.Timebase.new(max, 1)?, 48000)? == 48000
+}
+
+test "an answer beyond 64 bits is an error, not a crash" {
+    let one = timeline.Timebase.new(1, 1)?
+    let overflowed = try { samples_before(std.u64.MAX, one, 2)? == 0 } catch { std.Overflow => true, std.DivByZero => false }
+    assert overflowed
+    assert samples_before(std.u64.MAX, one, 1)? == std.u64.MAX
+
+    // One whole second fits exactly, and the half second after it does not.
+    let two = timeline.Timebase.new(2, 1)?
+    let added = try { samples_before(3, two, std.u64.MAX)? == 0 } catch { std.Overflow => true, std.DivByZero => false }
+    assert added
+    assert samples_before(2, two, std.u64.MAX)? == std.u64.MAX
+}
+
+test "a zero sample rate has no samples, however long the video" {
+    let slow = timeline.Timebase.new(1, 2)?
+    assert samples_before(std.u64.MAX, slow, 0)? == 0
 }

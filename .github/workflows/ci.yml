@@ -35,6 +35,8 @@ jobs:
       - run: clang --version
       - name: Install Blood (SHA-256 verified)
         run: bash scripts/install-blood-ci.sh
+      - name: Fetch packages pinned in package.lock
+        run: blood pkg fetch
       - run: blood check
       - run: blood lint
       - run: blood test

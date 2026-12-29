@@ -19,6 +19,7 @@ Check the licence before adding any dependency, font, image, video or sound. Rec
 ## Pull requests
 
 - Keep each one small enough to verify alone.
+- After cloning, run `blood pkg fetch` once to get the packages pinned in `package.lock`.
 - Run `blood check`, `blood lint` and `blood test`.
 - Say what you ran and what you saw. Report measurements with the machine, the number of runs and the spread, including results where we lose.
 - A feature is supported only when a test compares it with a reference. Otherwise the pre-render check must report it as unsupported.

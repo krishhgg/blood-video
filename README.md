@@ -20,6 +20,7 @@ React, a small embedded JavaScript engine and the platform's video encoders are 
 You need Blood 0.0.23 and Clang 16 or newer.
 
 ```sh
+blood pkg fetch
 blood check
 blood lint
 blood test
