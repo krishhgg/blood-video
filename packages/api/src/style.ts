@@ -16,7 +16,7 @@ export interface Content {
   /** False when no text has anything from useId() in it. */
   mayHaveId: boolean;
   /** What `style` was made from, if there is exactly one text for each key. It belongs to the newest Content of an element. */
-  written: { keys: string[]; values: unknown[] } | null;
+  written: { keys: readonly string[]; values: unknown[] } | null;
 }
 
 /** What React's useId() begins with, after a "_". */
@@ -71,6 +71,19 @@ function styleText(key: string, value: unknown, problems: Diagnostic[], source: 
   return text;
 }
 
+/** A project may make up new names in every frame. After this many lists, new ones are no longer shared, which only costs memory. */
+const MOST_LISTS = 1000;
+/** Most elements have one of a few lists of names, so equal lists are one object. It is frozen, because a change would reach all of them. */
+const lists = new Map<string, readonly string[]>();
+function sharedList(list: readonly string[]): readonly string[] {
+  const all = JSON.stringify(list);
+  const known = lists.get(all);
+  if (known !== undefined) return known;
+  Object.freeze(list);
+  if (lists.size < MOST_LISTS) lists.set(all, list);
+  return list;
+}
+
 function readStyle(style: unknown, content: Content, source: SourcePosition | null): void {
   if (style === null || style === undefined) return;
   if (typeof style !== "object") throw new TypeError(`The style prop needs an object, such as {marginRight: 5}, but got ${typeof style}.`);
@@ -99,8 +112,8 @@ function readStyle(style: unknown, content: Content, source: SourcePosition | nu
     written.values.push(value);
     if (hasId(text)) content.mayHaveId = true;
   }
-  content.style = { names, values };
-  if (oneEach) content.written = written;
+  content.style = { names: sharedList(names), values };
+  if (oneEach) content.written = { keys: sharedList(written.keys), values: written.values };
 }
 
 /**

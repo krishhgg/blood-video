@@ -483,7 +483,7 @@ test("code of the project that runs while a frame is undone cannot change anythi
     try {
       for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
         const host = await load(realm, project);
-        for (const frame of [0, 1, 0, 1]) await assert.rejects(ask(host, { kind: "frame", composition: "Writes", props: "{}", frame }), /a change while a frame is undone|Undoing what a frame did ran code of the project|Math\.random\(\): the value differs|Object\.freeze\(\).*on process: a frame cannot/, `${engine}: ${name}, frame ${frame}`);
+        for (const frame of [0, 1, 0, 1]) await assert.rejects(ask(host, { kind: "frame", composition: "Writes", props: "{}", frame }), /a change to process\.mine while a frame is undone|Undoing what a frame did ran code of the project|Math\.random\(\): the value differs|Object\.freeze\(\).*on process: a frame cannot/, `${engine}: ${name}, frame ${frame}`);
         assert.equal(realm.run('String(process.mine) + ("number" in globalThis) + Object.isFrozen(process)'), "undefinedfalsefalse", `${engine}: ${name}`);
       }
     } finally {

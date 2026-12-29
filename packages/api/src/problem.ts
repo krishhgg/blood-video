@@ -1,9 +1,9 @@
 // What cannot be rendered as written. The fields and the codes are described in docs/contracts/diagnostics.md.
 
 export interface SourcePosition {
-  file: string;
-  line: number;
-  column: number;
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
 }
 
 export interface Diagnostic {
