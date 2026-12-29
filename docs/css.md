@@ -109,9 +109,9 @@ These are refused with BV5001:
 | Refused | What to do |
 |---|---|
 | Images, blocks and flex boxes in a line of text | Put the text next to them into an element of its own, for example as flex items. |
-| Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
+| Margin, padding, border, or `position: relative`, on an inline element | Make it a flex item, or remove the style. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
-| An absolute box between a word and the space after it, if the line has no room for that space | Put the box before the word, or after the space. |
+| An absolute box between a word and the space after it, if the line has no room for that space. At the end of the text and before a `<br>` it is fine. | Put the box before the word, or after the space. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |

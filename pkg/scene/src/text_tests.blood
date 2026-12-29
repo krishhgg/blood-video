@@ -143,7 +143,7 @@ test "italic text and sizes in several files are as in Chromium" {
 }
 
 test "texts for each rule are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (354, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (369, 0, 0) }
 }
 
 test "lines fit a box to 1/64 px as in Chromium" {
@@ -202,7 +202,7 @@ test "the place of a character counts from the start of the text also if another
 }
 
 test "absolute boxes in text that wraps are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("inside.txt")? == (171, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("inside.txt")? == (196, 0, 0) }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
