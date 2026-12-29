@@ -47,6 +47,9 @@ typedef struct Host {
     int32_t next_timer_id;
 } Host;
 
+/* engine.c */
+void bv_protect_parser(JSContext *ctx);
+
 static Host *host_of(uint64_t handle) {
     return (Host *)(uintptr_t)handle;
 }
@@ -110,22 +113,12 @@ static void clear_output(Host *h) {
     h->output_len = 0;
 }
 
-static int32_t set_output(Host *h, int32_t code, const void *bytes, size_t len) {
-    clear_output(h);
-    if (len > 0) {
-        h->owned = malloc(len);
-        if (!h->owned) {
-            return BVJS_OUT_OF_MEMORY;
-        }
-        memcpy(h->owned, bytes, len);
-        h->view = h->owned;
-        h->output_len = len;
-    }
-    return code;
-}
-
+/* Fails with a text that is never freed. Needs no memory, so no error is lost for lack of it. */
 static int32_t set_error(Host *h, int32_t code, const char *text) {
-    return set_output(h, code, text, strlen(text));
+    clear_output(h);
+    h->view = (const uint8_t *)text;
+    h->output_len = strlen(text);
+    return code;
 }
 
 /* Writes "message\nstack" for the pending exception to the output. */
@@ -151,23 +144,19 @@ static int32_t take_exception(Host *h) {
             JS_FreeValue(ctx, JS_GetException(ctx));
         }
     }
+    static const char no_text[] = "exception value could not be converted to a string";
     int32_t code = BVJS_EXCEPTION;
-    if (!message) {
-        code = set_error(h, code, "exception value could not be converted to a string");
-    } else {
-        char *text = malloc(message_len + 1 + stack_len);
-        if (text) {
-            memcpy(text, message, message_len);
-            text[message_len] = '\n';
-            if (stack_len > 0) {
-                memcpy(text + message_len + 1, stack, stack_len);
-            }
-            code = set_output(h, code, text, stack_len > 0 ? message_len + 1 + stack_len : message_len);
-            free(text);
-        } else {
-            clear_output(h);
-            code = BVJS_OUT_OF_MEMORY;
+    set_error(h, code, no_text);
+    char *text = message ? malloc(message_len + 1 + stack_len) : NULL;
+    if (text) {
+        memcpy(text, message, message_len);
+        text[message_len] = '\n';
+        if (stack_len > 0) {
+            memcpy(text + message_len + 1, stack, stack_len);
         }
+        h->owned = (uint8_t *)text;
+        h->view = h->owned;
+        h->output_len = stack_len > 0 ? message_len + 1 + stack_len : message_len;
     }
     if (stack) {
         JS_FreeCString(ctx, stack);
@@ -213,12 +202,11 @@ static uint64_t stack_below_here(void) {
  * from this thread's real stack. Too deep recursion then throws RangeError. */
 static void enter(Host *h) {
     uint64_t room = stack_below_here();
-    uint64_t limit = room > STACK_RESERVE ? room - STACK_RESERVE : 0;
-    if (limit > h->max_stack) {
-        limit = h->max_stack;
-    }
-    if (limit < MIN_JS_STACK) {
-        limit = MIN_JS_STACK; /* QuickJS takes 0 as "no limit" */
+    /* On a very small stack, or if its size is not known, half is the best that can be done. */
+    uint64_t most = room >= MIN_JS_STACK + STACK_RESERVE ? room - STACK_RESERVE : room / 2;
+    uint64_t limit = h->max_stack > MIN_JS_STACK ? h->max_stack : MIN_JS_STACK;
+    if (limit > most) {
+        limit = most > 0 ? most : MIN_JS_STACK; /* QuickJS takes 0 as "no limit" */
     }
     h->stack_limit = limit;
     JS_UpdateStackTop(h->rt);
@@ -311,6 +299,15 @@ static JSValue js_clear_timer(JSContext *ctx, JSValueConst this_val, int argc, J
     return JS_UNDEFINED;
 }
 
+/* JS_SetPropertyStr would store a value that could not be made. Consumes `value`. */
+static int set_property(JSContext *ctx, JSValueConst object, const char *name, JSValue value) {
+    if (JS_IsException(object) || JS_IsException(value)) {
+        JS_FreeValue(ctx, value);
+        return -1;
+    }
+    return JS_SetPropertyStr(ctx, object, name, value) < 0 ? -1 : 0;
+}
+
 static int install_globals(Host *h) {
     JSContext *ctx = h->ctx;
     JSValue api = JS_NewObject(ctx);
@@ -319,15 +316,15 @@ static int install_globals(Host *h) {
     }
     JSValue global = JS_GetGlobalObject(ctx);
     int failed = 0;
-    failed |= JS_SetPropertyStr(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
-    failed |= JS_SetPropertyStr(ctx, global, "bloodVideo", api) < 0;
-    failed |= JS_SetPropertyStr(ctx, global, "setTimeout",
+    failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
+    failed |= set_property(ctx, global, "bloodVideo", api) < 0;
+    failed |= set_property(ctx, global, "setTimeout",
         JS_NewCFunctionMagic(ctx, js_set_timer, "setTimeout", 2, JS_CFUNC_generic_magic, 0)) < 0;
-    failed |= JS_SetPropertyStr(ctx, global, "setInterval",
+    failed |= set_property(ctx, global, "setInterval",
         JS_NewCFunctionMagic(ctx, js_set_timer, "setInterval", 2, JS_CFUNC_generic_magic, 1)) < 0;
-    failed |= JS_SetPropertyStr(ctx, global, "clearTimeout",
+    failed |= set_property(ctx, global, "clearTimeout",
         JS_NewCFunction(ctx, js_clear_timer, "clearTimeout", 1)) < 0;
-    failed |= JS_SetPropertyStr(ctx, global, "clearInterval",
+    failed |= set_property(ctx, global, "clearInterval",
         JS_NewCFunction(ctx, js_clear_timer, "clearInterval", 1)) < 0;
     JS_FreeValue(ctx, global);
     return failed ? -1 : 0;
@@ -431,6 +428,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     h->ctx = JS_NewContext(h->rt);
     if (h->ctx) {
         JS_SetContextOpaque(h->ctx, h);
+        bv_protect_parser(h->ctx);
     }
     if (!h->ctx || install_globals(h) != 0) {
         if (h->ctx) {

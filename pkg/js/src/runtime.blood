@@ -81,27 +81,43 @@ pub fn Runtime.close(move rt: Runtime) needs { Engine } {
     Engine.close(host)
 }
 
+/// A bundle that is already compiled, for [[Runtime.load]]. The engine trusts it completely: a
+/// forged one can take over the process. Its checksums catch damaged and outdated files, not
+/// tampering.
+pub struct Cache {
+    priv bytes: Vec<u8>
+}
+
+/// For saving a cache in a place that only you can write to.
+pub fn Cache.bytes(cache: Cache) -> Vec<u8> {
+    cache.bytes.clone()
+}
+
+/// Only for bytes from [[Cache.bytes]] that nobody else could change. If in doubt, load from source.
+pub fn Cache.from_trusted_bytes(move bytes: Vec<u8>) -> Cache {
+    Cache { bytes }
+}
+
 /// Runs a bundle as a classic script. It must call `bloodVideo.onFrame(handler)`.
 /// `name` appears in stack traces.
 ///
 /// `cache` comes from [[Runtime.compile]] for the same name and source, and makes loading faster.
-/// The engine trusts it completely, so pass only a cache that you made yourself.
-pub fn Runtime.load(mut rt: Runtime, name: str, source: str, cache: Option<view [u8]> = .None) needs { Engine } fails { Error } {
+pub fn Runtime.load(mut rt: Runtime, name: str, source: str, cache: Option<view Cache> = .None) needs { Engine } fails { Error } {
     let name_bytes = std.bytes.of_str(name)
     let code = match cache {
         .Some(given) => {
-            if given.is_empty() { fail Error.BadCache { reason: "empty" } }
-            Engine.load(rt.host, name_bytes, std.bytes.of_str(source), given)
+            if given.bytes.is_empty() { fail Error.BadCache { reason: "empty" } }
+            Engine.load(rt.host, name_bytes, std.bytes.of_str(source), given.bytes)
         },
         .None => Engine.load(rt.host, name_bytes, std.bytes.of_str(source), std.bytes.of_str("")),
     }
     check(rt.host, code)?
 }
 
-/// Compiles a bundle without running it. The result is the cache for [[Runtime.load]].
-pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Vec<u8> needs { Engine } fails { Error } {
+/// Compiles a bundle without running it.
+pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Cache needs { Engine } fails { Error } {
     check(rt.host, Engine.compile(rt.host, std.bytes.of_str(name), std.bytes.of_str(source)))?
-    take_output(rt.host)
+    Cache { bytes: take_output(rt.host) }
 }
 
 /// Calls the bundle's handler with `(frame, time_ms)` and returns the bytes it produced.
