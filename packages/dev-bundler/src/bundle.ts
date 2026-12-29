@@ -1,6 +1,7 @@
 // The phase 1 development bundler. esbuild does the parsing, linking and printing.
 // This file only decides where imports go and what is reported. A Blood bundler replaces it before release.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -36,7 +37,7 @@ export interface BundleInput {
   sizeInOutput: number;
 }
 
-export type BundleFile = "bundle.js" | "bundle.js.map" | "styles.css" | "assets.json";
+export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles.css" | "assets.json";
 
 interface Report {
   bundler: { name: "dev-bundler"; temporary: true; engine: string };
@@ -47,6 +48,8 @@ export type BundleResult =
   | (Report & {
       ok: true;
       files: Record<BundleFile, Uint8Array>;
+      /** Asset files to copy: path in the bundle folder to absolute path on this machine. */
+      copies: Map<string, string>;
       /** Every file esbuild read as code or styles, from esbuild's own list. */
       inputs: BundleInput[];
       assets: Asset[];
@@ -285,6 +288,27 @@ function installedReact(root: string): string | null {
   }
 }
 
+const listed = (path: string, contents: Uint8Array) => ({ path, bytes: contents.length, sha256: createHash("sha256").update(contents).digest("hex") });
+
+/** Named by content, so any file name works and equal files are stored once. */
+const copyPath = ({ path, sha256 }: Asset) => `assets/${sha256}${(/\.[a-z0-9]+$/i.exec(path)?.[0] ?? "").toLowerCase()}`;
+
+/** bundle.json, version 0: docs/contracts/bundle.md. The key order is part of the format. */
+function manifest(script: Uint8Array, map: Uint8Array, styles: Uint8Array, assets: readonly Asset[]): Uint8Array {
+  // Equal files with the same name share one URL.
+  const byUrl = new Map(assets.map((asset) => [asset.url, { url: asset.url, file: { path: copyPath(asset), bytes: asset.size, sha256: asset.sha256 } }]));
+  return Buffer.from(
+    JSON.stringify({
+      version: 0,
+      script: listed("bundle.js", script),
+      source_map: listed("bundle.js.map", map),
+      stylesheets: [listed("styles.css", styles)],
+      // URLs are ASCII, so this is also their byte order.
+      assets: [...byUrl.values()].sort((a, b) => byText(a.url, b.url)),
+    }),
+  );
+}
+
 const major = (version: string) => version.split(".")[0];
 
 export async function bundle(options: BundleOptions): Promise<BundleResult> {
@@ -407,18 +431,22 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const output = (extension: string) => built.outputFiles.find((file) => file.path.endsWith(extension))?.contents;
-  const script = output("bundle.js");
+  const code = output("bundle.js");
   const map = output("bundle.js.map");
-  if (!script || !map) throw new Error("esbuild returned no script or no source map.");
+  if (!code || !map) throw new Error("esbuild returned no script or no source map.");
+  const script = Buffer.concat([code, Buffer.from("//# sourceMappingURL=bundle.js.map\n")]);
+  const styles = output("bundle.css") ?? new Uint8Array();
   return {
     ...report(diagnostics),
     ok: true,
     files: {
-      "bundle.js": Buffer.concat([script, Buffer.from("//# sourceMappingURL=bundle.js.map\n")]),
+      "bundle.json": manifest(script, map, styles, assets),
+      "bundle.js": script,
       "bundle.js.map": map,
-      "styles.css": output("bundle.css") ?? new Uint8Array(),
+      "styles.css": styles,
       "assets.json": Buffer.from(`${JSON.stringify({ version: 0, assets }, null, 2)}\n`),
     },
+    copies: new Map(assets.map((asset) => [copyPath(asset), join(root, asset.path)])),
     inputs,
     assets,
     react,
@@ -426,6 +454,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 }
 
 export function writeBundle(result: Extract<BundleResult, { ok: true }>, folder: string): void {
-  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(folder, "assets"), { recursive: true });
+  // Shares the data instead of duplicating it where the file system can.
+  for (const [to, from] of result.copies) copyFileSync(from, join(folder, to), constants.COPYFILE_FICLONE);
   for (const [name, contents] of Object.entries(result.files)) writeFileSync(join(folder, name), contents);
 }

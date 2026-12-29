@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
@@ -177,7 +178,7 @@ test("two folders with the same project give identical bytes and leak no path", 
   }
   const first = succeeded(await run(installSample(join(temp, "one"))));
   const second = succeeded(await run(installSample(join(temp, "deeper/folder/two")), { apiPackage: elsewhere }));
-  for (const name of ["bundle.js", "bundle.js.map", "styles.css", "assets.json"] as const) {
+  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css", "assets.json"] as const) {
     assert.ok(Buffer.from(first.files[name]).equals(second.files[name]), `${name} differs`);
     for (const secret of [temp, tmpdir(), resolve(import.meta.dirname, "../../..")]) {
       assert.ok(!text(first.files[name]).includes(`${secret}/`), `${name} contains ${secret}`);
@@ -200,6 +201,46 @@ test("assets.json lists imported assets and every file in public/", async (t) =>
     { path: "public/unknown.xyz", url: "/public/unknown.xyz", origin: "public", size: 0, sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", mediaType: "application/octet-stream" },
     { path: "src/images/logo (1).svg", url: "/imported/2d747ae70dff78da/logo%20%281%29.svg", origin: "import", ...svg },
   ]);
+});
+
+test("bundle.json follows the contract and every listed file is in the folder", async (t) => {
+  const temp = tempFolder(t);
+  // Same name and content as an imported file, so both have one URL.
+  const root = installSample(join(temp, "project"), {
+    "src/copy/logo (1).svg": readFileSync(join(sample, "src/images/logo (1).svg"), "utf8"),
+    "src/Title.tsx": 'import logo from "./copy/logo (1).svg";\nexport const Title = (_: { text: string }) => <img src={logo} />;\n',
+    "public/odd:name\\.PNG": "odd",
+  });
+  const result = succeeded(await run(root));
+  const out = join(temp, "out");
+  writeBundle(result, out);
+  // The project is gone: the folder must be enough.
+  rmSync(root, { recursive: true });
+
+  interface Listed {
+    path: string;
+    bytes: number;
+    sha256: string;
+  }
+  const json = readFileSync(join(out, "bundle.json"), "utf8");
+  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: Listed[]; assets: { url: string; file: Listed }[] };
+  assert.equal(json, JSON.stringify(manifest), "one line, no space");
+  assert.deepEqual(Object.keys(manifest), ["version", "script", "source_map", "stylesheets", "assets"]);
+  assert.equal(manifest.version, 0);
+  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets, ...manifest.assets.map((asset) => asset.file)]) {
+    assert.deepEqual(Object.keys(file), ["path", "bytes", "sha256"]);
+    assert.doesNotMatch(file.path, /[:\\]|\.\.|^\//);
+    const contents = readFileSync(join(out, file.path));
+    assert.equal(contents.length, file.bytes);
+    assert.equal(createHash("sha256").update(contents).digest("hex"), file.sha256);
+  }
+  assert.deepEqual(manifest.assets.map((asset) => asset.url), [
+    "/imported/2d747ae70dff78da/logo%20%281%29.svg",
+    "/public/mark.svg",
+    "/public/nested/a%20b.txt",
+    "/public/odd%3Aname%5C.PNG",
+  ]);
+  assert.equal(manifest.assets[0]?.file.path, manifest.assets[1]?.file.path, "equal files are stored once");
 });
 
 test("styles.css keeps import order and points at bundled assets", async (t) => {

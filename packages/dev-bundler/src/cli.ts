@@ -7,7 +7,7 @@ const USAGE = `Usage: node packages/dev-bundler/src/cli.ts <entry> --out <folder
 
 Development bundler, made with esbuild. A Blood bundler replaces it before release.
 
-  --out <folder>       where to write bundle.js, bundle.js.map, styles.css and assets.json
+  --out <folder>       where to write the bundle
   --root <folder>      project root (default: the nearest folder above <entry> with a package.json)
   --tsconfig <file>    default: tsconfig.json in the project root
   --api <folder>       package that implements the writing API (default: packages/api)
@@ -58,7 +58,7 @@ if (args === "help") {
   if (result.ok) writeBundle(result, outFolder);
 
   if (json) {
-    const { files, diagnostics, ...rest } = result.ok ? result : { ...result, files: {} };
+    const { files, copies: _, diagnostics, ...rest } = result.ok ? result : { ...result, files: {}, copies: null };
     console.log(JSON.stringify({ ...rest, files: Object.keys(files), diagnostics: { version: 0, diagnostics } }));
   } else {
     for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic));

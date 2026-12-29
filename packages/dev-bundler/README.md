@@ -14,10 +14,12 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 
 | File | Contents |
 | --- | --- |
+| `bundle.json` | List of the files, as in the [Bundle contract](../../docs/contracts/bundle.md) |
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
-| `assets.json` | Every imported asset and every file in `public/` |
+| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
+| `assets.json` | The same assets with their path in the project and their media type, which `bundle.json` does not have |
 
 The project root is the nearest folder above the entry file that has a `package.json`. The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
@@ -39,11 +41,11 @@ The project root is the nearest folder above the entry file that has a `package.
 }
 ```
 
-- `path` is relative to the project root. The files are not copied, so a renderer needs the project folder too.
+- `path` is relative to the project root. `bundle.json` says where the copy is.
 - `url` is what running code sees. Look it up as an exact string.
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
-- Assets are sorted by `path`.
+- Assets are sorted by `path`. Equal files with the same name share one URL, and `bundle.json` lists that URL once.
 
 ## What the writing API must provide
 
@@ -106,6 +108,7 @@ The code is compiled for ES2023 and React runs in production mode.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
+- Bundling into a folder that already holds a bundle leaves its old files in `assets/`. `bundle.json` lists the current ones.
 
 ## Tests
 
