@@ -39,6 +39,19 @@ test "colours share masks where they look the same" {
     assert c.mask(0, f, 2, 20 * ONE, 0, 0, Tone.of(0, 0, 0))?.coverage != light
     assert c.len() == 2
     // Above 256 px the colour does not matter.
-    for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 1, 0, 0, Tone.of(v, v, v))? }
+    for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 3, 0, 0, Tone.of(v, v, v))? }
     assert c.len() == 3
+}
+
+priv fn turned(size: f64, degrees: f64) -> Turn {
+    let (s, c) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
+    Turn { a: px(c * size), b: px(s * size), c: px(-s * size), d: px(c * size) }
+}
+
+test "an em of 256 px is small at every angle, and a longer one is not" {
+    for i in 0..3600 {
+        let degrees = i.to_f64() / 10.0
+        assert turned(256.0, degrees).is_small()
+        assert !turned(256.001, degrees).is_small()
+    }
 }

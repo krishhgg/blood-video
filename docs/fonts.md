@@ -26,11 +26,14 @@ let tone = font.Tone.from_premultiplied(1.0, 1.0, 1.0, 1.0)   // text colour as 
 
 for g in run.glyphs {
     // `left` and `baseline` are where the run starts on the canvas, in 1/65536 px.
-    let x = left + g.x
-    if size <= font.MAX_MASK_SIZE { x = (x + font.ONE / 8) >> 14 << 14 }   // to a quarter pixel
-    let y = (baseline + g.y + font.ONE / 2) >> 16                          // to a whole pixel
-    let mask = cache.mask(0, f, g.id, size, x & (font.ONE - 1), 0, tone)?  // 0 is this font's number
-    // Its first pixel is at column (x >> 16) + mask.left and row y + mask.top. Then follow
+    let (x, y) = (left + g.x, baseline + g.y)
+    if font.Turn.upright(size).is_small() {
+        x = (x + font.ONE / 8) >> 14 << 14    // to a quarter pixel
+        y = (y + font.ONE / 2) >> 16 << 16    // to a whole pixel
+    }
+    // The first 0 is this font's number.
+    let mask = cache.mask(0, f, g.id, size, x & (font.ONE - 1), y & (font.ONE - 1), tone)?
+    // Its first pixel is at column (x >> 16) + mask.left and row (y >> 16) + mask.top. Then follow
     // mask.width by mask.height bytes of coverage, row by row.
 }
 ```
@@ -142,7 +145,7 @@ The two steps were worked out from Chromium's output for shapes that are not let
 Every backend must do the same, on the CPU, and only upload the masks:
 
 1. **Size:** font size times the scale of all transforms. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
-2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Do not round larger text. Pass the parts inside the pixel as `dx` and `dy`.
+2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Do not round larger text. Chromium itself switches at a few angles when one em is exactly 256 px, because of its own rounding errors. Here 256 px is always small. Pass the parts inside the pixel as `dx` and `dy`.
 3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
 4. **Mask:** `MaskCache.mask_turned(font, f, glyph, turn, dx, dy, tone)`, or `mask` with a size for upright text. The key is font, glyph, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
 5. **Blend:** the colour with the mask as plain coverage, on sRGB values. Add no gamma or contrast.

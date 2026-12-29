@@ -50,9 +50,10 @@ pub fn Font.mask(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -
     draw(f, glyph, size, dx, dy, tone, Look {})?
 }
 
-/// The size of text on the screen, and how it is turned, skewed, mirrored or stretched. One em along the text goes `a` pixels to the right
-/// and `b` down, and one em down from the baseline goes `c` to the right and `d` down. All are in
-/// 1/65536 px. 
+/// The size of text on the screen, and how it is turned, skewed, mirrored or stretched.
+///
+/// One em along the text goes `a` to the right and `b` down. One em down from the baseline goes `c`
+/// to the right and `d` down. All are in 1/65536 px.
 @derive(Copy, Eq, Hash, Show)
 pub struct Turn { pub a: i64, pub b: i64, pub c: i64, pub d: i64 }
 
@@ -62,11 +63,14 @@ pub fn Turn.upright(size: i64) -> Turn { Turn { a: size, b: 0, c: 0, d: size } }
 /// Whether one em is at most 256 px long in both directions. Chromium changes contrast, and moves
 /// glyphs to fractions of a pixel that repeat, only up to there.
 pub fn Turn.is_small(t: Turn) -> bool {
+    // The four numbers are rounded, so a turned em of 256 px can come out a little longer. Without the
+    // allowance slowly turning text of that size would switch from frame to frame.
+    let longest = MAX_MASK_SIZE + 2
     for v in [t.a, t.b, t.c, t.d] {
         // Also keeps the squares inside 64 bits.
-        if v < -MAX_MASK_SIZE || v > MAX_MASK_SIZE { return false }
+        if v < -longest || v > longest { return false }
     }
-    let most = MAX_MASK_SIZE * MAX_MASK_SIZE
+    let most = longest * longest
     t.a * t.a + t.b * t.b <= most && t.c * t.c + t.d * t.d <= most
 }
 
