@@ -1,20 +1,23 @@
-// Folder and Still: what they report, and what stays the same from frame to frame. Their timing is compared
+// Folder, Still and Freeze: what they report, and what stays the same from frame to frame. Their timing is compared
 // with recorded pages in timing.test.ts.
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createElement as h } from "react";
+import { type ComponentType, createElement as h, type ReactNode } from "react";
 import type { Diagnostic } from "../src/problem.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
-const { Composition, Folder, registerRoot, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
+const { Composition, Folder, Freeze, registerRoot, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
 
 const at = (type: unknown, props: object, line: number) => jsxDEV(type as never, props, undefined, false, { fileName: "src/Root.tsx", lineNumber: line, columnNumber: 5 });
 
+const cases: Record<string, { show: ComponentType; text?: string; error?: RegExp; expected?: [code: string, feature: string, line: number][] }> = {
+  FreezeNoFrame: { show: () => h(Freeze, { children: "x" } as never), error: /<Freeze> needs a finite number as its "frame", but got undefined/ },
+};
 
 const Config = () => JSON.stringify([useCurrentFrame(), useVideoConfig()]);
 
@@ -23,7 +26,7 @@ const video = { ...size, fps: 30, durationInFrames: 12 };
 let folder = "Inner-1";
 registerRoot(() => [
   h(Folder, { key: "outer", name: "Outer" }, h(Folder, { name: folder }, h(Still, { id: "Still", component: Config, ...size, defaultProps: { a: 1 } }), at(Still, { id: "Odd", component: Config, ...size, fps: 25, durationInFrames: 50, lazyComponent: () => {} }, 9))),
-  h(Composition, { key: "Config", id: "Config", component: Config, ...video }),
+  ...Object.entries({ ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])), Config }).map(([id, component]): ReactNode => h(Composition, { key: id, id, component, ...video })),
 ]);
 
 const host = { engine, runJobs };
@@ -35,6 +38,18 @@ async function show(composition: string, frame = 0) {
   return { diagnostics: result.diagnostics, text: result.status === "frame" ? textOf(replayer.apply(result.bytes).tree()) : null };
 }
 
+for (const [id, { text = "", error, expected = [] }] of Object.entries(cases)) {
+  test(id, async () => {
+    const seen = await show(id);
+    if (error) {
+      assert.equal(seen.text, null);
+      assert.equal(seen.diagnostics[0]!.code, "BV3001");
+      return assert.match(seen.diagnostics[0]!.message, error);
+    }
+    assert.equal(seen.text, text);
+    assert.deepEqual(brief(seen.diagnostics), expected);
+  });
+}
 
 test("a still is a composition of one frame at 1 fps, and a folder changes nothing", async () => {
   const result = await ask(host, { kind: "list" });

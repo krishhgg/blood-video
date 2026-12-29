@@ -8,6 +8,8 @@ export { AbsoluteFill, Audio, Img, Sequence } from "./components.ts";
 export type { AbsoluteFillProps, ImgProps, SequenceProps } from "./components.ts";
 export { Composition, Folder, registerRoot, Still } from "./composition.ts";
 export type { CompositionProps } from "./composition.ts";
+export { Freeze } from "./scenes.ts";
+export type { FreezeProps } from "./scenes.ts";
 export { cancelRender, continueRender, delayRender } from "./delay.ts";
 export { Easing } from "./easing.ts";
 export type { EasingFunction } from "./easing.ts";

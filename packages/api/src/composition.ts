@@ -112,7 +112,7 @@ function Shown({ info, component, given }: { info: CompositionInfo; component: A
   const works = !info.diagnostics.some(({ severity }) => severity === "error");
   if (works) setFrameTime((frame * 1000) / info.fps);
   // The stage says which frame it shows, because React keeps the old one while a component is loading.
-  return createElement(STAGE, { info, frame }, ...problems, works && createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: { at: frame, start: 0 } }, content)));
+  return createElement(STAGE, { info, frame }, ...problems, works && createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: { at: frame, start: 0, own: 0, last: info.durationInFrames - 1 } }, content)));
 }
 
 /** Docs, folder: it only sorts the list in the Studio. */

@@ -23,7 +23,21 @@ export interface VideoConfig {
  * The frame being shown is `at - start`. Learned from the held-out set: a nested Sequence adds up the starts first and subtracts once,
  * which gives other last digits than subtracting one after the other when a `from` is a fraction.
  */
-export const Clock = createContext<{ at: number; start: number } | null>(null);
+export interface Time {
+  at: number;
+  start: number;
+  /** The part of `start` that comes from the nearest Sequence alone. */
+  own: number;
+  /** The last frame of the composition. */
+  last: number;
+}
+export const Clock = createContext<Time | null>(null);
+/**
+ * Learned from the confirm sets, and for <Freeze> from the mixed set: time stands still at a frame that counts from the parent of the
+ * nearest Sequence, and not from the composition. Recorded, freeze: it is never before 0 or after the last frame of the composition.
+ */
+export const frozenAt = ({ own, last }: Pick<Time, "own" | "last">, frame: number): Time => ({ at: Math.min(Math.max(own + frame, 0), last), start: own, own, last });
+
 export const Video = createContext<VideoConfig | null>(null);
 
 /** The frame of the nearest Sequence, counted from its start. */
@@ -105,17 +119,16 @@ export function Timed({ timing, width, height, children }: { timing: TimingProps
   const duration = timing.durationInFrames ?? Infinity;
   const outer = useContext(Clock);
   const parent = useVideoConfig();
-  const { at, start } = outer!; // useVideoConfig() has already refused a place outside a composition.
+  const { at, start, last } = outer!; // useVideoConfig() has already refused a place outside a composition.
+  // Recorded, first in the confirm sets: a begin or end counts as being on a frame when only rounding keeps it off. Fractions such as
+  // 9.41 + 13.72 need this. Recorded, margin sets: up to and including 4 * Number.EPSILON of the largest number involved.
+  const rounding = 4 * Number.EPSILON * Math.max(1, Math.abs(at), Math.abs(start), Math.abs(from), duration === Infinity ? 0 : duration);
   const durationInFrames = Number.isFinite(duration) ? duration : parent.durationInFrames;
   const video = useMemo(() => ({ ...parent, durationInFrames, width: width ?? parent.width, height: height ?? parent.height }), [parent, durationInFrames, width, height]);
   const inner = useMemo(() => {
     const own = from - trimBefore;
-    // Learned from the confirm sets: a frozen Sequence stands still at a frame of its parent, and never at one before the parent's first.
-    return freeze == null ? { at, start: start + own } : { at: Math.max(own + freeze, 0), start: own };
-  }, [at, start, from, trimBefore, freeze]);
-  // Recorded, first in the confirm sets: a begin or end counts as being on a frame when only rounding keeps it off. Fractions such as
-  // 9.41 + 13.72 need this. Recorded, margin sets: up to and including 4 * Number.EPSILON of the largest number involved.
-  const rounding = 4 * Number.EPSILON * Math.max(1, Math.abs(at), Math.abs(start), Math.abs(from), duration === Infinity ? 0 : duration);
+    return freeze == null ? { at, start: start + own, own, last } : frozenAt({ own, last }, freeze);
+  }, [at, start, last, from, trimBefore, freeze]);
   if (hidden || at - (start + from) < -rounding || at - (start + (from + duration)) >= -rounding) return null;
   return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, children));
 }
