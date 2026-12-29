@@ -253,6 +253,7 @@ test "boxes that reach further than Chromium can add up are refused" {
     for side in ["left", "top"] {
         let far = "<div style=\"position: relative; $side: 9000000px\">"
         assert page("${repeated(far, 3)}${repeated("</div>", 3)}", 640, 360)?.1 == []
+        assert page("${repeated(far, 4)}${repeated("</div>", 4)}", 640, 360)?.1 == ["BV5001"]
         assert page("${repeated(far, 5)}${repeated("</div>", 5)}", 640, 360)?.1 == ["BV5001"]
     }
 }
