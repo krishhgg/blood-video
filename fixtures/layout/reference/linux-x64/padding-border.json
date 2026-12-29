@@ -1,0 +1,55 @@
+{
+  "name": "padding-border",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 272, "height": 112 },
+      "padding": [10, 20, 30, 40],
+      "border": [6, 6, 6, 6]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 46, "y": 16, "width": 200, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 128, "width": 540, "height": 64 },
+      "padding": [12, 12, 12, 12],
+      "border": [0, 0, 0, 14]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 26, "y": 140, "width": 502, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 208, "width": 330, "height": 38 },
+      "padding": [0, 0, 0, 0],
+      "border": [3, 9, 15, 21]
+    }
+  ]
+}

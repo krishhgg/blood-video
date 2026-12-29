@@ -85,3 +85,10 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 - `react` and `react-dom` 19.3.1, MIT.
 - `@types/react` 19.3.4, MIT.
 - `typescript` 5.9.3, Apache-2.0.
+
+## Reference tools
+
+`tools/reference/` installs these from npm. They are not copied into this repository and are not part of the renderer.
+
+- `playwright` 1.66.1, Apache-2.0. It downloads Chrome Headless Shell 161.0.8219.4, which draws the pictures in `fixtures/layout/reference/`.
+- `pngjs` 7.0.0, MIT.
