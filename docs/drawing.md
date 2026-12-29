@@ -76,13 +76,13 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | gradients | 0.99734 | 0 | 2 |
 | transforms | 0.99998 | 0 | 12 |
 | transform-nested | 0.99984 | 0 | 43 |
-| transform-text | 0.99975 | 0 | 63 |
-| text-colours | 0.99937 | 0 | 61 |
+| transform-text | 0.99994 | 0 | 61 |
+| text-colours | 0.99987 | 0 | 55 |
 | image-fixed | 0.99995 | 0 | 40 |
 | image-scaled | 0.99996 | 0 | 27 |
 | image-translucent | 0.99999 | 0 | 9 |
 
-Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
+Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9998 (turned by 6 degrees), 0.9997 (scaled by 2) and 0.9999 (moved by 0.4 px). The ten colours of `text-colours` have 0.9996 to 0.9997.
 
 Rounded borders, 58 boxes in `testdata/rings.png`: SSIM is 0.995 or better for each box of 128 by 128 px, and flat areas are equal. The lowest are borders of 1 px, where single pixels differ by up to 100. Chromium draws a border whose sides have one width with other curves than a fill, and we do not copy that.
 
@@ -92,7 +92,7 @@ The picture is from x86-64. On arm64 Chrome draws one box differently: the last 
 
 Chromium on Linux arm64 does not draw images as on x86-64. In the first 60 cells, 11 differ: turned and skewed images by up to 21 steps, and a translucent one by 1. In a stack of 25 translucent images it is up to 9 steps. We draw what x86-64 shows, with the same bytes on every machine.
 
-For 46 single glyphs under 24 transforms, the sum of all differences is at most 1.2% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.7%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
+For 46 single glyphs under 24 transforms, the sum of all differences is at most 0.9% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.3%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 

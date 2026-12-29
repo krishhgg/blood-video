@@ -69,7 +69,7 @@ test "real letters with overlaps match Chromium" {
                 let m = f.mask(f.glyph_id(c)?, size * ONE, 0, 0, Tone { curve: 0 })?
                 let s = close_to(m, d, Shown { at, size: 64, left: 6, base: 48 })
                 // The pass lines are 0.95 and 5%.
-                assert s.ssim > 0.99 && s.ink > 0.975 && s.ink < 1.025
+                assert s.ssim > 0.995 && s.ink > 0.985 && s.ink < 1.015
                 at += 64 * 64
             }
         }

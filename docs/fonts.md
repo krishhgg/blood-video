@@ -108,7 +108,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 `rounding.blood`, before filling, at every size:
 
 1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
-2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The ends of the pieces are rounded the same way, and an inner end at the same height as the one before is left out.
+2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The inner ends of the pieces are rounded from the upper end of the part down: how far a point lies below that end is rounded to 1/4 px and added to the rounded height of the end. A point never comes to lie below the lower end, and one at the same height as the point above it is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px.
 
 ### Step 2: contrast
@@ -128,7 +128,7 @@ Chromium does the same, whether the font sets the overlap flags of the glyf tabl
 
 - 180 shapes of overlapping boxes, 60 of them composite glyphs: no pixel differs by more than 2 of 255.
 - 180 random shapes with slanted edges: the mean difference per edge pixel is 2.1 to 2.7, against 2.1 for triangles without overlaps. 10 of about 5,100 edge pixels differ by more than 64, and the most by 103. They are where contours of opposite directions meet, or where one contour crosses itself. Our values there are the exact area. Chromium gives more in some and less in others.
-- 17 letters of Gentium Plus at 16 and 48 px: SSIM of at least 0.992, ink within 2.2%.
+- 17 letters of Gentium Plus at 16 and 48 px: SSIM of at least 0.997, ink within 1.2%.
 
 Poppins and PT Serif do not set the flags. In each of the four files one glyph changes through this rule.
 
@@ -138,18 +138,29 @@ The two steps were worked out from Chromium's output for shapes that are not let
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
-- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 5.7 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were made after the rules were fixed. So curves are the part that is still approximate.
+- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 2.5 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were not used to find the rules.
 
 The limits for curves come from 600 random curves that bend by about 3.75, 15 or 60 px, and were then checked with 800 others. A curve tells which number of pieces Chromium used if one choice is clearly closer than the other:
 
 | Curves for the check | Tell | Wrong with 4, 16, 64, 256 px | Wrong with 3.75, 15, 60, 240 px | Wrong with 3.75, 15.75, 63.75, 255.75 px |
 | --- | --- | --- | --- | --- |
-| Around 4 px | 126 | 39 | 4 | **4** |
-| Around 16 px | 130 | 7 | 34 | **6** |
-| Around 64 px | 144 | 7 | 38 | **5** |
-| Around 256 px | 136 | 1 | 34 | **1** |
+| Around 4 px | 156 | 47 | 0 | **0** |
+| Around 16 px | 156 | 8 | 28 | **0** |
+| Around 64 px | 163 | 2 | 37 | **0** |
+| Around 256 px | 167 | 0 | 39 | **0** |
 
-None of the curves around 256 px in this table lies between 255.75 and 256 px. So 60 more were drawn, with bends of 255.3 to 256.3 px. 39 of them tell, and the number changes between 255.73 and 255.75 px, with one curve that does not follow. Larger bends were not measured. Why a few curves do not follow the rule is not known. `curve_tests.blood` checks 111 more curves around the first three limits, which `testdata/curves_font.py` builds and `testdata/capture_curves.mjs` records on Linux x86-64.
+None of the curves around 256 px in this table lies between 255.75 and 256 px. So 60 more were drawn, with bends of 255.3 to 256.3 px. 39 of them tell, and the number changes between 255.73 and 255.75 px, with one curve that does not follow. That was measured while inner points were still rounded by themselves, and not again since. Larger bends were not measured.
+
+How inner points are rounded was checked with curves that were not used to find the rule, recorded on Linux x86-64. Each number is the sum of all differences:
+
+| Curves | Each point by itself | From where the curve starts | **From its upper end** |
+| --- | --- | --- | --- |
+| 400 at 64 and 37 px, and 100 small ones under 7 transforms | 425,994 | 512,290 | **255,549** |
+| 400 bars with a very flat curve, in 4 setups | 169,894 | not measured | **70,730** |
+
+The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. What Chromium does with a point that comes to lie below the lower end is not certain. To leave it out instead of moving it up gives the same pixels in all captures.
+
+`curve_tests.blood` checks 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 
 ### What a renderer does
 
@@ -177,30 +188,15 @@ Linux x86-64. 7,880 drawings for each colour pair: about 100 characters in Poppi
 
 | Text on background | Exact | Rounding only | Contrast only | Both |
 | --- | --- | --- | --- | --- |
-| #000000 on #ffffff | 12, 265 | 1, 18 | 13, 168 | **1, 5** |
-| #ffffff on #000000 | 23, 2,158 | 1, 2,331 | 16, 138 | **1, 0** |
-| #f4ead8 on #0b1f24 | 22, 2,005 | 1, 2,118 | 16, 156 | **1, 3** |
-| #a9c5c4 on #0b1f24 | 17, 757 | 1, 494 | 16, 175 | **1, 3** |
-| #d5dfdb on #0b1f24 | 17, 805 | 1, 544 | 16, 169 | **1, 3** |
-| #8fb0b0 on #0b1f24 | 17, 390 | 1, 125 | 16, 185 | **1, 5** |
-| #0b1f24 on #e8a35c | 13, 208 | 1, 3 | 13, 155 | **1, 5** |
+| #000000 on #ffffff | 12, 265 | 1, 1 | 13, 168 | **1, 0** |
+| #ffffff on #000000 | 23, 2,158 | 1, 2,339 | 16, 138 | **1, 0** |
+| #f4ead8 on #0b1f24 | 22, 2,005 | 1, 2,147 | 16, 156 | **1, 0** |
+| #a9c5c4 on #0b1f24 | 17, 757 | 1, 453 | 16, 175 | **1, 0** |
+| #d5dfdb on #0b1f24 | 17, 805 | 1, 509 | 16, 169 | **1, 0** |
+| #8fb0b0 on #0b1f24 | 17, 390 | 1, 79 | 16, 185 | **1, 0** |
+| #0b1f24 on #e8a35c | 13, 208 | 1, 1 | 13, 155 | **1, 0** |
 
-Every miss that is left with both steps. The worst ink is 6.5% off, and was 28.9% off without the steps.
-
-| Glyph | Offset | Colours and result |
-| --- | --- | --- |
-| PT Serif Regular 12 px em dash | 1/4 | All seven pairs, SSIM 0.942, 0.915, 0.915, 0.929, 0.929, 0.942, 0.942 in the order above |
-| PT Serif Regular 12 px full stop | 0 | #f4ead8 +5.1%, #a9c5c4 +5.9%, #d5dfdb +5.3%, #8fb0b0 +5.8% |
-| PT Serif Regular 12 px full stop | 1/4 | #000000 +5.5%, #f4ead8 +5.1%, #a9c5c4 +6.5%, #d5dfdb +5.7%, #8fb0b0 +5.6% |
-| PT Serif Regular 12 px full stop | 1/2 | #000000 +5.7%, #f4ead8 +5.5%, #a9c5c4 +6.1%, #d5dfdb +5.9%, #8fb0b0 +6.4%, #0b1f24 +5.1% |
-| PT Serif Regular 12 px full stop | 3/4 | #8fb0b0 +5.6% |
-| PT Serif Bold 16 px full stop | 3/4 | #8fb0b0 +5.2% |
-| Poppins Regular 12 px full stop | 0 | #000000 -5.6%, #0b1f24 -6.0% |
-| Poppins Regular 12 px full stop | 1/4 | #000000 -5.0%, #0b1f24 -5.7% |
-| Poppins Regular 12 px full stop | 1/2 | #000000 -5.3%, #0b1f24 -5.8% |
-| Poppins Regular 12 px full stop | 3/4 | #0b1f24 -5.5% |
-
-The full stops are about 2 px wide, so small errors in their curves count for much. The em dash is a rectangle, and why it differs at this one offset is not known.
+One glyph still misses with both steps: the em dash of PT Serif Regular at 12 px and an offset of 1/4 px. Its SSIM is 0.942, 0.915, 0.915, 0.929, 0.929, 0.942 and 0.942 in the order above. It is a rectangle, and why it differs at this one offset is not known. The worst ink of all glyphs is 4.1% off, and was 28.9% off without the steps.
 
 A further 720 drawings each in black and white, of 12 characters at 255, 256, 257, 300 and 400 px, have no miss with or without the steps. The mean SSIM is 0.998 with them and 0.996 without.
 
@@ -211,13 +207,13 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 | About 1,662 glyphs | Exact | Rounding only | Contrast only | Both |
 | --- | --- | --- | --- | --- |
 | SSIM misses | 0 | 0 | 0 | **0** |
-| Lowest SSIM | 0.952 | 0.962 | 0.953 | **0.962** |
-| Ink misses | 77 | 57 | 1 | **0** |
-| Worst ink | 9.2% | 8.2% | 5.0% | **4.6%** |
+| Lowest SSIM | 0.952 | 0.991 | 0.953 | **0.994** |
+| Ink misses | 77 | 63 | 1 | **0** |
+| Worst ink | 9.2% | 8.7% | 5.0% | **3.1%** |
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 628, 317 and 31 times. The 31 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 585, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`.
 
 ## Speed and memory
 

@@ -91,7 +91,7 @@ test "rounding brings shapes closer to Chromium" {
         // Where the pictures start, how wide they are, and the misfit without and with rounding.
         let sets: [(u32, u64, u64, i64, f64, f64); 3] = [
             (0xE200, 120, at, 16, 7.0, 2.1),
-            (0xE278, 120, at + 120 * 256, 16, 10.9, 5.7),
+            (0xE278, 120, at + 120 * 256, 16, 10.9, 2.6),
             (0xE400, 54, at + 240 * 256, 40, 3.8, 0.22),
         ]
         for (first, count, start, width, without, with) in sets {

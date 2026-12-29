@@ -23,25 +23,47 @@ test "the number of pieces doubles a quarter of a pixel below each power of four
     assert pieces_for(0) == 2
 }
 
-test "curves near the limits look as in Chromium" {
+/// The heights of the inner points in quarters of a pixel, for a level curve given in 1/64 px.
+priv fn inner_heights(a: i64, c: i64, b: i64) -> Vec<i64> {
+    let out: Vec<Spot> = []
+    let grid = ONE / 64
+    // Bends by 4 px to the side, so it has 4 pieces.
+    pieces(mut out, Spot { x: 0, y: a * grid }, Spot { x: 0, y: c * grid }, Spot { x: 4 * ONE, y: b * grid })
+    [out[i].y / (ONE / 4) for i in 0..out.len() - 1]
+}
+
+test "inner points are rounded from the upper end, in both directions" {
+    // Points at 8, 30, 52, 74 and 96. The upper end moves to 16, which is 1 quarter. The inner points
+    // lie 22, 44 and 66 below it, which rounds to 1, 3 and 4 quarters. By itself, 52 would become 3.
+    assert inner_heights(8, 52, 96) == [2, 4, 5]
+    assert inner_heights(96, 52, 8) == [5, 4, 2]
+    // The last inner point is 8 below the upper end and would come to 2 quarters. The lower end is at 1.
+    assert inner_heights(8, 8, 23) == []
+    assert inner_heights(23, 8, 8) == []
+}
+
+test "curves become the pieces that Chromium draws" {
     provide { std.sys.Host } {
         let d = testdata("curves.bin")?
         let f = parse(testdata("curves.ttf")?)?
         let at = 0u64
-        let glyph = 0xE000u32
-        // Curves around 3.75, 15.75 and 63.75 px and one of 63.84 px, and the sum of all differences.
-        // Limits of 4, 16 and 64 px give 6035, 17334, 15986 and 2320. Limits of 3.75, 15 and 60 px give
-        // 3519, 18683, 16778 and 715.
-        let sets: [(u64, i64); 4] = [(60, 3519), (40, 14908), (10, 15986), (1, 715)]
-        for (count, most) in sets {
+        let upright = Turn.upright(64 * ONE)
+        let turned = Turn { a: 64 * ONE * 4 / 5, b: 64 * ONE * 3 / 5, c: -64 * ONE * 3 / 5, d: 64 * ONE * 4 / 5 }
+        // The first glyph, how many, how they are turned, and the sum of all differences. First curves
+        // around the limits of 3.75, 15.75 and 63.75 px and one of 63.84 px, then curves of any bend,
+        // bars with a flat curve, and the curves of any bend again.
+        let sets: [(u32, u32, Turn, i64); 7] = [
+            (0, 60, upright, 2378), (60, 40, upright, 10169), (100, 10, upright, 12105), (110, 1, upright, 715),
+            (111, 40, upright, 13559), (151, 100, upright, 1080), (111, 40, turned, 26950),
+        ]
+        for (first, count, turn, most) in sets {
             let off = 0i64
-            for _ in 0..count {
+            for glyph in first..first + count {
                 let box = [u32_le(d, at + k * 4).to_i32().to_i64() for k in 0u64..4]
                 let (left, top, width, height) = (box[0], box[1], box[2], box[3])
                 let shown = d[at + 16..at + 16 + (width * height).to_u64()]
                 at += 16 + shown.len()
-                let m = f.mask(f.glyph_id(glyph)?, 64 * ONE, 0, 0, Tone { curve: 0 })?
-                glyph += 1
+                let m = f.mask_turned(f.glyph_id(0xE000 + glyph)?, turn, 0, 0, Tone { curve: 0 })?
                 let (w, h) = (m.width.to_i64(), m.height.to_i64())
                 for y in std.num.min(top, m.top)..std.num.max(top + height, m.top + h) {
                     for x in std.num.min(left, m.left)..std.num.max(left + width, m.left + w) {
