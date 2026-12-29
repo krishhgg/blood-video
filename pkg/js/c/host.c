@@ -65,7 +65,6 @@ typedef struct Host {
     int timers_in_a_row; /* run since virtual time last moved */
     int64_t next_timer_id;
     Rejection *rejections; /* rejected promises nobody handles yet, oldest first */
-    bool lost_rejection;   /* no memory to keep one */
     double wait_limit_ms;
     double run_limit_ms;
     int64_t run_deadline_ns; /* 0 = none */
@@ -91,6 +90,13 @@ static Host *host_of(uint64_t handle) {
 
 BvLimits *bv_limits(JSContext *ctx) {
     return &((Host *)JS_GetContextOpaque(ctx))->limits;
+}
+
+void bv_note_out_of_memory(JSRuntime *rt) {
+    Host *h = JS_GetRuntimeOpaque(rt);
+    if (h) { /* not while the runtime is made */
+        h->limits.ran_out = true;
+    }
 }
 
 /* ---- deterministic inputs ---- */
@@ -757,8 +763,7 @@ static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reas
     }
     Rejection *r = js_malloc(ctx, sizeof *r);
     if (!r) {
-        JS_FreeValue(ctx, JS_GetException(ctx));
-        h->lost_rejection = true;
+        JS_FreeValue(ctx, JS_GetException(ctx)); /* limits.ran_out fails the call */
     } else {
         r->next = NULL;
         r->promise = JS_DupValue(ctx, promise);
@@ -772,9 +777,6 @@ static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reas
 /* Reports the pending exception if `rc` is negative, else anything that went wrong without one. */
 static int32_t finish(Host *h, int rc) {
     JSContext *ctx = h->ctx;
-    if (h->limits.passed) {
-        rc = -1; /* without memory for the error itself, JavaScript can catch what is thrown instead */
-    }
     if (rc >= 0 && h->ran_too_long) {
         JS_ThrowInternalError(ctx, "interrupted");
         rc = -1;
@@ -783,7 +785,7 @@ static int32_t finish(Host *h, int rc) {
         JS_Throw(ctx, JS_DupValue(ctx, h->rejections->reason));
         rc = -1;
     }
-    if (rc >= 0 && h->lost_rejection) {
+    if (rc >= 0 && h->limits.ran_out) { /* QuickJS-ng ignored it, or JavaScript caught what came of it */
         JS_ThrowOutOfMemory(ctx);
         rc = -1;
     }
@@ -798,6 +800,7 @@ static int32_t finish(Host *h, int rc) {
 static int32_t begin_call(Host *h) {
     enter(h);
     clear_output(h);
+    h->limits.ran_out = false;
     return h->failed || h->limits.passed ? set_error(h, BVJS_FAILED, "an earlier call failed") : BVJS_OK;
 }
 
@@ -873,6 +876,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         free(h);
         return 0;
     }
+    JS_SetRuntimeOpaque(h->rt, h);
     enter(h);
     if (config->memory_limit_bytes > 0) {
         JS_SetMemoryLimit(h->rt, (size_t)config->memory_limit_bytes);
@@ -1105,11 +1109,11 @@ static int32_t wait_for(Host *h, JSValueConst promise) {
     while (rc >= 0 && JS_PromiseState(h->ctx, promise) == JS_PROMISE_PENDING) {
         /* An unhandled rejection explains a wait that can never end. */
         if (!h->timers) {
-            return h->rejections || h->lost_rejection ? finish(h, 0)
+            return h->rejections || h->limits.ran_out ? finish(h, 0)
                                                       : set_waiting_error(h, BVJS_STALLED, "no timer or promise job is left");
         }
         if (h->timers->due_ms > h->wait_limit_ms) {
-            return h->rejections || h->lost_rejection ? finish(h, 0)
+            return h->rejections || h->limits.ran_out ? finish(h, 0)
                                                       : set_waiting_error(h, BVJS_WAIT_LIMIT, "the wait limit passed");
         }
         rc = run_first_timer(h);

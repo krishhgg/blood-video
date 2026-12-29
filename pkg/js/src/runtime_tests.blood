@@ -202,6 +202,19 @@ test "code that takes more than the memory limit ends the runtime" {
             assert try { let _ = rt.compile("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
             assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
         }
+        // The same in a frame.
+        let drawing = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move drawing)
+        let frames = "bloodVideo.onFrame((frame) => { if (frame === 1) try { eval('() => {' + 'f``;'.repeat(20000) + '}') } catch {} return new Uint8Array([frame]) })"
+        assert outcome(mut drawing, frames)? == "ok"
+        assert drawing.render(0, 0.0)? == [0u8]
+        assert try { let _ = drawing.render(1, 0.0)?; false } catch { Error.OutOfMemory => true, e => fail e }
+        assert try { let _ = drawing.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        // compile() runs nothing, but the runtime is over its limit all the same.
+        let compiling = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move compiling)
+        assert try { let _ = compiling.compile("a.js", "f``;".repeat(20000))?; false } catch { Error.OutOfMemory => true, e => fail e }
+        assert outcome(mut compiling, "1")? == "Failed"
         // Memory that only the parser needs does not count. This takes it about 3 MiB.
         let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
         defer Runtime.close(move rt)
@@ -237,6 +250,11 @@ test "code over the size limit is refused before it is parsed" {
         // The project may catch it, and the runtime stays usable.
         assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
         assert outcome(mut rt, "try { new Function(')'.repeat(101)) } catch {}")? == "ok"
+        // A cache does not get around it.
+        let maker = Runtime.open(Config {})?
+        defer Runtime.close(move maker)
+        let cache = maker.compile("test.js", over)?
+        assert try { rt.load("test.js", over, .Some(cache))?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
         for (code, start) in [
             ("eval(')'.repeat(101))", "RangeError: ${reason}"),
             ("(0, eval)(')'.repeat(101))", "RangeError: ${reason}"),

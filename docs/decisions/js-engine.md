@@ -206,10 +206,12 @@ QuickJS turns numbers into text and back with its own code, except that `JSON.pa
 
 `blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with every allocation failing in turn, and again with a little more memory each time. A call may then fail, but a call that says OK must return the right bytes. It checks compiling in the same way, from the moment the parser is done, and with a memory limit that grows by 16 bytes. CI runs it and `blood test --ubsan` on Linux.
 
-These checks and a review found three faults:
+These checks and a review found five faults:
 
 - **The parser of QuickJS-ng does not check every allocation.** After a failed one it can read past the end of a buffer. We made single allocations fail to see this. About 3,600 loads with real memory limits never showed it. The memory limit is now off while the parser runs, except for regular expressions, and counts again right after. A limit on the size of the source bounds what the parser can take. [The README](../../pkg/js/README.md#memory) has the numbers. If the system itself has no memory left while a source is parsed, the process can still crash.
 - **QuickJS-ng can return bytecode that lacks names** when memory runs out while it writes the bytecode. It leaves an error behind but does not report it. The host now looks for that error, so this never becomes a cache.
+- **QuickJS-ng drops a promise job** when memory runs out while it queues one, and does not say so. A frame then looked complete with parts missing. `engine.c` now notes every failed allocation in QuickJS-ng, and the host fails the call. This also covers other places that ignore one.
+- **`new Array` and `map` could crash** when the system refuses memory for making a block smaller. A memory limit never refuses that. `engine.c` now keeps the old block, which is large enough.
 - **On a thread with a stack of 256 KiB or less, endless recursion crashed** instead of throwing. The JavaScript limit now always stays below the stack that is really left. The check covers threads from 192 KiB up and a call with 48 KiB left. Threads other than the first have 512 KiB on macOS.
 
 ### Compared with V8
