@@ -78,7 +78,16 @@ const flags = (...f) => join(A.subarray(0, 14), f, A.subarray(18));
 change('a flag repeated to the last point', 1, flags(9, 3));
 change('a flag repeated past the last point', 1, flags(9, 4));
 change('a flag repeated 0 times', 1, flags(9, 0, 1, 1, 1));
-change('flag bit 6', 1, flags(0x41, 1, 1, 1));
+change('flag bit 6 in the first flag', 1, flags(0x41, 1, 1, 1));
+change('flag bit 6 in the first flag, repeated for all points', 1, flags(0x49, 3));
+change('flag bit 6 in the first flag, repeated once', 1, flags(0x49, 1, 1, 1));
+for (const i of [1, 2, 3]) change(`flag bit 6 in flag ${i + 1}`, 1, flags(...[1, 1, 1, 1].with(i, 0x41)));
+change('flag bit 6 in the first two flags', 1, flags(0x41, 0x41, 1, 1));
+change('flag bit 6 in a flag after a repeated one', 1, flags(9, 1, 0x41, 1));
+change('flag bit 6 in a later flag that is repeated', 1, flags(1, 0x49, 2));
+const second = (...f) => join(words(2, 100, 0, 500, 700, 1, 3, 0), f, A.subarray(18));
+change('flag bit 6 in the first flag of two contours', 1, second(0x41, 1, 1, 1));
+change('flag bit 6 at the start of the second contour', 1, second(1, 1, 0x41, 1));
 change('flag bit 7', 1, flags(1, 0x81, 1, 1));
 // All points at (0, 0), so that flags alone make up the outline.
 const points = (n) => {
@@ -87,6 +96,14 @@ const points = (n) => {
 };
 change('65,535 points', 1, points(65535));
 change('65,536 points', 1, points(65536));
+for (const n of [65535, 65536]) add(`${n} points in a font without composites`, ...layOut([healthy[0], points(n), healthy[2], healthy[4], []]));
+// Steps of one byte, then a mix with two bytes and none: x takes 1, 1, 2 and 0 bytes, and y 2, 0, 1 and 1.
+const short = join(A.subarray(0, 14), [0x37, 0x37, 0x37, 0x37], [100, 50, 50, 50], [10, 50, 50, 50]);
+const mixed = join(A.subarray(0, 14), [0x13, 0x33, 0x25, 0x35], [100, 50], words(80), words(10), [50, 60]);
+for (const [name, glyph] of [['short', short], ['mixed', mixed]]) {
+  change(`${name} steps`, 1, glyph);
+  for (const n of [1, 2, 3, 4, 6, 8]) change(`${name} steps, cut by ${n}`, 1, glyph.subarray(0, glyph.length - n));
+}
 
 change('a part that is not in the font', 3, join(partHead, part(3, 5)));
 change('a part that is empty', 3, join(partHead, part(3, 4)));

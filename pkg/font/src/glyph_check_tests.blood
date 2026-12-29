@@ -26,25 +26,25 @@ test "damaged outlines are refused as in Chromium" {
             let glyf: Vec<u8> = []
             for i in 0..p[4].len() / 2 { glyf.push(std.num.parse_u64_radix(p[4][2 * i..2 * i + 2], 16)?.to_u8()) }
             let data = with_outlines(count, std.num.parse_u64(p[2])?, offsets, move glyf)
-            let result = try {
-                let f = parse(move data)?
-                // What loads must also be readable, or go over the limits for drawing.
+            let loaded: Option<Font> = try { Option.Some(parse(move data)?) } catch {
+                Malformed { .. } => .None,
+                _ => ?,
+            }
+            let result = if loaded.is_some() { "loads" } else { "refused" }
+            assert "${p[0]}, ${p[2]}: $result" == "${p[0]}, ${p[2]}: ${p[5]}"
+            // What loads must also be readable, or go over the limits for drawing.
+            if loaded is .Some(f) {
                 for g in 0..count {
-                    try { f.outline(g.to_u32())?.points.len() } catch {
-                        Malformed { problem: .TooComplex, .. } => { over += 1; 0 },
+                    over += try { f.outline(g.to_u32())?.points.len(); 0u64 } catch {
+                        Malformed { problem: .TooComplex, .. } => 1,
                         _ => ?,
                     }
                 }
-                "loads"
-            } catch {
-                Malformed { .. } => "refused",
-                Unsupported { .. } => "unsupported",
             }
-            assert "${p[0]}, ${p[2]}: $result" == "${p[0]}, ${p[2]}: ${p[5]}"
             seen += 1
             if result == "refused" { refused += 1 }
         }
-        assert seen == 253 && refused == 170
+        assert seen == 300 && refused == 205
         // Glyphs nested more than 8 deep: 2 times 1 and 2 times 92. With more than 512 parts, counting
         // themselves: 2, and 8 of the 16 levels of an empty glyph.
         assert over == 196
