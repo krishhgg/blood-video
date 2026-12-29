@@ -13,47 +13,50 @@ export const reactDomFile = (implementation: string) => `export { ${PROVIDED.joi
 
 /**
  * Whether the file uses react-dom as a whole, as in `const { createPortal } = ReactDOM` or `export *`. Then esbuild cannot
- * tell the names. This bundles the file alone, with one more export in react-dom that nobody asks for by name. So it is in
- * the output only if the file needs everything. The answer is the position of the import, or null. `code` is the file's readable() text.
+ * tell the names. This bundles the file alone, and gives each import a react-dom of its own, with one more export that
+ * nobody asks for by name. So it is in the output only if that import needs everything. The answer is the position of the
+ * first one, or null. `code` is the file's readable() text.
  */
 export async function wholeImport(file: string, code: string): Promise<{ line: number; column: number } | null> {
+  // esbuild writes each import in one way, at the start of a line. Only names in braces can take several lines, and they
+  // never ask for everything.
+  const plain = await transform(code, { loader: loaderOf(file), sourcemap: "external", tsconfigRaw: ANY_DECORATORS, logLevel: "silent" });
+  // The names must differ. If two `export *` give the same one, or the file has it itself, it is no export at all.
+  let mark = "bloodVideoEverything";
+  while (plain.code.includes(mark)) mark += "_";
+  const places = new Map<string, number>();
+  const marked = plain.code.replace(/^((?:im|ex)port .*from )"react-dom"/gm, (_, start: string, offset: number) => {
+    const name = `${mark}${places.size}`;
+    places.set(name, offset + start.length);
+    return `${start}"${name}"`;
+  });
   const alone: Plugin = {
     name: "react-dom-alone",
     setup({ onResolve, onLoad }) {
       onResolve({ filter: /.*/ }, ({ path, namespace }) => {
         // Without side effects, and named below, so that a file with `exports` in it does not get an empty shell of it.
-        if (namespace === REACT_DOM) return { path: "mark", namespace: REACT_DOM, sideEffects: false };
-        return path === REACT_DOM ? { path: "names", namespace: REACT_DOM } : { path, external: true };
+        if (namespace === REACT_DOM) return { path, namespace: "mark", sideEffects: false };
+        return places.has(path) ? { path, namespace: REACT_DOM } : { path, external: true };
       });
+      onLoad({ filter: /.*/, namespace: "mark" }, ({ path }) => ({ contents: `export const ${path} = 1;` }));
       onLoad({ filter: /.*/, namespace: REACT_DOM }, ({ path }) => ({
-        contents: path === "mark" ? "export const bloodVideoEverything = 1;" : `export const ${PROVIDED.map((name) => `${name} = 1`).join(", ")};\nexport { bloodVideoEverything } from "mark";`,
+        contents: `export const ${PROVIDED.map((name) => `${name} = 1`).join(", ")};\nexport { ${path} } from "${path}";`,
       }));
     },
   };
   const { metafile } = await build({
-    stdin: { contents: code, sourcefile: file, loader: loaderOf(file) },
+    stdin: { contents: marked },
     bundle: true,
     write: false,
     metafile: true,
-    format: "esm",
-    jsx: "preserve",
     define: { "process.env.NODE_ENV": '"production"' },
-    tsconfigRaw: ANY_DECORATORS,
     logLevel: "silent",
     plugins: [alone],
   });
-  if (!Object.values(metafile.outputs).some(({ inputs }) => (inputs[`${REACT_DOM}:mark`]?.bytesInOutput ?? 0) > 0)) return null;
-  return whereWhole(file, code);
-}
-
-/** The place of the `export *`, or else of the first import of an object. esbuild prints each on a line of its own, in one way of writing. */
-async function whereWhole(file: string, code: string): Promise<{ line: number; column: number }> {
-  const output = await transform(code, { loader: loaderOf(file), jsx: "preserve", sourcemap: "external", tsconfigRaw: ANY_DECORATORS, logLevel: "silent" });
-  const lines = output.code.split("\n");
-  const from = `from "${REACT_DOM}";`;
-  const line = [/^export \*/, /^import .*\* as /].map((start) => lines.findIndex((text) => start.test(text) && text.endsWith(from))).find((index) => index !== -1);
-  const start = { line: 1, column: 1 };
-  if (line === undefined) return start;
-  const entry = new SourceMap(JSON.parse(output.map) as SourceMapPayload).findEntry(line, (lines[line]?.length ?? 0) - from.length + "from ".length);
-  return "originalLine" in entry ? { line: entry.originalLine + 1, column: entry.originalColumn + 1 } : start;
+  const whole = [...places].find(([name]) => Object.values(metafile.outputs).some(({ inputs }) => (inputs[`mark:${name}`]?.bytesInOutput ?? 0) > 0));
+  if (whole === undefined) return null;
+  const before = plain.code.slice(0, whole[1]).split("\n");
+  const entry = new SourceMap(JSON.parse(plain.map) as SourceMapPayload).findEntry(before.length - 1, before.at(-1)?.length ?? 0);
+  if (!("originalLine" in entry)) throw new Error(`${file}: an import of react-dom has no position`);
+  return { line: entry.originalLine + 1, column: entry.originalColumn + 1 };
 }
