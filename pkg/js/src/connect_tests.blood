@@ -168,6 +168,59 @@ test "results have the text of JSON.stringify" {
     }
 }
 
+/// Every value with a toJSON of some kind, or that could get one from a prototype.
+const WITH_TO_JSON: str = r#"
+    const calls = [];
+    class Keyed { constructor() { this.a = 1 } toJSON(key) { calls.push(typeof key, this instanceof Keyed); return "class " + key } }
+    class Child extends Keyed {} class List extends Array { toJSON(key) { return ["list " + key, this.length] } }
+    class Plain { constructor() { this.a = [1] } get hidden() { return 1 } }
+    const own = () => ({ toJSON(key) { return "own " + key } });
+    const giving = (value) => ({ toJSON: () => value });
+    // Not by assignment, which a setter on a prototype would get.
+    const put = (object, toJSON) => Object.defineProperty(object, "toJSON", { value: toJSON, enumerable: true });
+    const values = () => [own(), new Keyed(), new Child(), List.of(1, 2), new Plain(), new Date(5), new Date(NaN), { props: own(), 7: own(), "": own(), 'a"中': own(), toJSON: 1 },
+        [own(), [own(), { deep: own() }]], giving([own(), { x: own(), y: [1, [2]] }]), giving(giving(own())), { in: giving(new Keyed()), again: giving({ z: new Child() }) },
+        giving(undefined), { gone: giving(undefined), kept: 1, also: giving(() => 1) }, [giving(undefined), giving(Symbol("s"))], giving(null), giving(new Number(3)), giving(new String("s")),
+        put(() => 1, (key) => "function " + key), put([1, 2], function (key) { return this.length + key }), put([1, [2]], 1),
+        new Boolean(false), put(new Number(4), (key) => key), Object.assign(new Number(5), { valueOf: () => 6 }), Object.assign(new String("t"), { toString: () => "u" }),
+        new Proxy(own(), {}), Object.create(own()), Object.create(null, { n: { value: own(), enumerable: true } }), JSON.rawJSON("1.50"),
+        Object.create({ get toJSON() { calls.push("got"); return (key) => "getter " + key } }), new Map([[1, 2]]), new Uint8Array(2), new Error("e"), /x/g];"#
+
+test "a toJSON gets its key and gives the text of JSON.stringify, also with one on the prototypes" {
+    provide { Engine } {
+        let cases = [
+            ("", ""),
+            ("more = () => [new Proxy([own(), 1], {}), new Proxy({ a: own() }, {})]", ""),
+            ("BigInt.prototype.toJSON = (key) => 'big ' + key; more = () => [1n, { big: Object(1n), list: [1n] }]", ""),
+            ("", "Array.prototype.toJSON = () => []"),
+            ("", "Object.prototype.toJSON = (key) => 'gone ' + key"),
+            ("", "Object.defineProperty(Object.prototype, 'toJSON', { get() { calls.push('spoiled') } })"),
+            ("", "Object.setPrototypeOf(Array.prototype, { toJSON: () => 'gone' })"),
+        ]
+        for (before, after) in cases {
+            let source = r#"
+                let more = () => []; BEFORE;
+                const all = () => [...values(), ...more()];
+                const seen = () => calls.splice(0).join();
+                const expected = JSON.stringify(all()) + seen();
+                AFTER;
+                const results = [() => [all(), null], () => [[], seen()], () => [[], expected]];
+                bloodVideo.connect({
+                    compositions: all, waitingFor: () => [],
+                    evaluate({ frame }) { const [diagnostics, stack] = results[frame](); return { ops: new Uint8Array(1), diagnostics, fonts: [], stack } },
+                })"#
+            let rt = open_with("$WITH_TO_JSON${source.replace("BEFORE", before).replace("AFTER", after)}")?
+            defer Runtime.close(move rt)
+            let found = rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics
+            let calls = rt.evaluate("Title", "{}", 1, 0.0)?.stack ?? ""
+            assert found.contains("[\"own 0\",\"class 1\",\"class 2\",[\"list 3\",2]")
+            let expected = rt.evaluate("Title", "{}", 2, 0.0)?.stack ?? ""
+            assert "$found$calls" == expected
+            assert rt.compositions("{}")? == found
+        }
+    }
+}
+
 test "a result that holds itself is an error" {
     provide { Engine } {
         for made in ["const a = []; a.push(a)", "const o = {}; o.o = o; const a = [o]"] {

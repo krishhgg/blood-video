@@ -131,6 +131,7 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame(async (f) => { const all = await Array.fromAsync([f]); for (const [n] of Iterator.zip([[1]])) all.push(n); for (const { a } of Iterator.zipKeyed({ a: [2] })) all.push(a); return new Uint8Array(all) })",
     "bloodVideo.onFrame((f) => { const o = {}; const much = 'x'.repeat(400000); for (let i = 0; i < 40; i++) o['k' + i] = i; return new Uint8Array([Object.keys(o).length, much.length]) })",
     "class A { x = 1 } bloodVideo.onFrame((f) => { const p = { f }; const twins = [{ a: 1 }, { a: 1 }]; Object.setPrototypeOf(twins[0], p); class B extends A {} return new Uint8Array([twins[0].f, new B().x]) })",
+    "class K { toJSON(key) { return [key, new String('s'), Object(true)] } } bloodVideo.connect({ compositions: () => [new K(), { k: new K() }, new Date(0), new Proxy([1], {})], evaluate: ({ frame }) => ({ ops: new Uint8Array([frame]), diagnostics: [{ list: [new K()], big: frame ? Object(1n) : 0 }], fonts: [], stack: null }), waitingFor: () => [] })",
     "bloodVideo.connect({ compositions: () => [{ id: 'a', list: [1, undefined, [], {}], none: undefined, date: new Date(0) }], evaluate: ({ frame }) => { Array.prototype.toJSON = () => []; return { ops: new Uint8Array([frame]), diagnostics: [{ code: 'x'.repeat(300), at: null }], fonts: [], stack: null } }, waitingFor: () => [] })",
     "syntax error",
     "",

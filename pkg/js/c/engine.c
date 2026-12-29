@@ -502,3 +502,52 @@ uint64_t bv_text_not_held(JSRuntime *rt) {
     }
     return bytes;
 }
+
+/* ---- JSON ---- */
+
+JSValue bv_to_json(JSContext *ctx, JSValueConst value) {
+    const JSObject *object = JS_VALUE_GET_OBJ(JS_IsObject(value) ? value : ctx->class_proto[JS_CLASS_BIG_INT]);
+    /* A Proxy decides by itself. */
+    while (object && object->class_id != JS_CLASS_PROXY) {
+        if (object == JS_VALUE_GET_OBJ(ctx->class_proto[JS_CLASS_ARRAY]) ||
+            object == JS_VALUE_GET_OBJ(ctx->class_proto[JS_CLASS_OBJECT])) {
+            return JS_UNDEFINED;
+        }
+        JSProperty *property;
+        if (find_own_property(&property, (JSObject *)object, JS_ATOM_toJSON)) {
+            break;
+        }
+        object = object->shape->proto;
+    }
+    JSValue function = object ? JS_GetProperty(ctx, value, JS_ATOM_toJSON) : JS_UNDEFINED;
+    if (JS_IsException(function) || JS_IsFunction(ctx, function)) {
+        return function;
+    }
+    JS_FreeValue(ctx, function);
+    return JS_UNDEFINED;
+}
+
+JSValue bv_unboxed(JSContext *ctx, JSValue value) {
+    switch (JS_GetClassID(value)) {
+    case JS_CLASS_STRING:
+        return JS_ToStringFree(ctx, value);
+    case JS_CLASS_NUMBER:
+        return JS_ToNumberFree(ctx, value);
+    case JS_CLASS_BOOLEAN:
+    case JS_CLASS_BIG_INT: {
+        JSValue inside = js_dup(JS_VALUE_GET_OBJ(value)->u.object_data);
+        JS_FreeValue(ctx, value);
+        return inside;
+    }
+    default:
+        return value;
+    }
+}
+
+int bv_is_array(JSContext *ctx, JSValueConst value) {
+    return js_is_array(ctx, value);
+}
+
+bool bv_is_raw_json(JSValueConst value) {
+    return JS_GetClassID(value) == JS_CLASS_RAWJSON;
+}
