@@ -118,7 +118,7 @@ A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeRepo
 | `readback_bytes` | Pixel bytes copied from GPU surfaces to CPU memory. It is 0 when a GPU frame stays on the GPU. |
 | `uploaded_bytes` | Pixel bytes written from CPU frames into the encoder's own surfaces or buffers. It is 0 when every frame is a GPU frame. |
 
-Both count the bytes of the visible pixels at the place they are written to, without row padding, once for each copy. A conversion on the CPU that writes into such a buffer counts too. Copies hidden inside a system codec are not counted.
+Both count the bytes of the visible pixels at the place they are written to, without row padding, once for each copy. A conversion on the CPU that writes into such a buffer counts too. Copies hidden inside a codec library are not counted.
 
 ### Shared rules
 

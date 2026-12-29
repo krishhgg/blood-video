@@ -12,15 +12,17 @@ Package {
             "dispatch_semaphore_create", "dispatch_semaphore_signal", "dispatch_semaphore_wait",
             "dispatch_time", "free", "memcpy", "objc_autoreleasePoolPop",
             "objc_autoreleasePoolPush", "objc_release", "objc_retain", "os_unfair_lock_lock",
-            "os_unfair_lock_unlock", "usleep",
+            "os_unfair_lock_unlock",
             // Objective-C selectors.
             "UTF8String", "commandBuffer", "commit", "computeCommandEncoder",
-            "dispatchThreads:threadsPerThreadgroup:", "endEncoding", "localizedDescription",
+            "device", "dispatchThreads:threadsPerThreadgroup:", "encodeSignalEvent:value:",
+            "encodeWaitForEvent:value:", "endEncoding", "localizedDescription",
             "newCommandQueue", "newComputePipelineStateWithFunction:error:", "newFunctionWithName:",
-            "newLibraryWithSource:options:error:", "newTextureWithDescriptor:iosurface:plane:",
+            "newLibraryWithSource:options:error:", "newSharedEvent", "newTextureWithDescriptor:iosurface:plane:",
             "setBytes:length:atIndex:", "setComputePipelineState:", "setTexture:atIndex:",
-            "setUsage:", "status",
+            "setSignaledValue:", "setUsage:", "status",
             "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "waitUntilCompleted",
+            "waitUntilSignaledValue:timeoutMS:",
         ]
         macos: Link { frameworks: ["CoreFoundation", "Foundation", "CoreMedia", "CoreVideo", "IOSurface", "Metal", "VideoToolbox"] }
     }

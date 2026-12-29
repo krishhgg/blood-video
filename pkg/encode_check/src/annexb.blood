@@ -46,6 +46,11 @@ pub fn sets(config: [u8]) -> Vec<Vec<u8>> fails { BadLength } {
 test "parameter sets come back out of a decoder configuration" {
     let config: Vec<u8> = [1, 100, 0, 40, 255, 225, 0, 2, 0x67, 100, 1, 0, 1, 0x68, 0xFD]
     assert sets(config)? == [[0x67, 100], [0x68]]
+    // An SPS, then a PPS, of length zero.
+    let empty: Vec<Vec<u8>> = [[1, 100, 0, 40, 255, 225, 0, 0, 1, 0, 1, 0x68], [1, 100, 0, 40, 255, 225, 0, 1, 0x67, 1, 0, 0]]
+    for bad in empty {
+        assert (try { let _ = sets(bad)?; false } catch { BadLength { .. } => true })
+    }
     for length in [0u64, 7, 9, 12, 13] {
         let refused = try { let _ = sets(config.view_of()[0..length])?; false } catch { BadLength { .. } => true }
         assert refused

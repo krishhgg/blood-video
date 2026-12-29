@@ -14,8 +14,7 @@ namespace bvideo.encode_mac
 @repr(transparent)
 pub struct Ref { priv raw: u64 }
 
-/// The address, for a surface handle of the contract.
-pub fn Ref.address(r: Ref) -> u64 { r.raw }
+/// The object behind a surface handle of the contract.
 pub fn Ref.at(address: u64) -> Ref { Ref { raw: address } }
 
 /// `CMTime`: `value / timescale` seconds.
@@ -72,7 +71,6 @@ pub extern service System {
     fn lock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_lock"
     fn unlock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_unlock"
     fn nanoseconds(clock: u32) -> u64 = "clock_gettime_nsec_np"
-    fn pause(microseconds: u32) -> i32 = "usleep"
 }
 
 pub extern service Metal {
@@ -95,6 +93,10 @@ pub extern service Metal {
     @objc("setTexture:atIndex:") fn set_texture(encoder: Ref, texture: Ref, index: u64)
     @objc("dispatchThreads:threadsPerThreadgroup:") fn dispatch(encoder: Ref, move grid: GpuSize, move group: GpuSize)
     @objc("endEncoding") fn end_encoding(encoder: Ref)
+    @objc("device") fn device(commands: Ref) -> Ref
+    @objc("newSharedEvent") fn new_event(device: Ref) -> Option<Ref>
+    @objc("encodeSignalEvent:value:") fn signal(commands: Ref, event: Ref, value: u64)
+    @objc("waitUntilSignaledValue:timeoutMS:") fn wait_for(event: Ref, value: u64, timeout_ms: u64) -> u8
     @objc("commit") fn commit(commands: Ref)
     @objc("waitUntilCompleted") fn wait(commands: Ref)
     @objc("status") fn status(commands: Ref) -> u64

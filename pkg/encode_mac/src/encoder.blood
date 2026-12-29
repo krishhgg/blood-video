@@ -25,16 +25,18 @@ pub struct Config {
 
 pub const NO_GPU: str = "this machine has no Metal device"
 /// Virtual machines often have no hardware encoder.
-pub const NO_ENCODER: str = "this machine has no hardware H.264 encoder"
+priv const NO_ENCODER: str = "this machine has no hardware H.264 encoder"
 
 priv const MIN_REORDER_SURFACES: u64 = 4
 /// Frames to move decode times back by with `reorder`. The Apple M5 encoder needs 2. Its stream
 /// allows for 4 reference frames, so 4 leaves room for other models. `decode_time` fails if one
 /// needs more.
 priv const REORDER_SHIFT: u64 = 4
-/// Frames that `pts` may be ahead of the moved `dts` with `reorder`. The Apple M5 encoder reaches 7.
+/// `open` refuses settings with which `pts` could get too far ahead of the moved `dts`. With pictures
+/// of one length the Apple M5 encoder reaches 7 frames. Uneven ones can get further, so
+/// `take_output` checks every packet too.
 priv const MAX_LEAD: u64 = 8
-/// How long the encoder may take over one picture before we call it stuck.
+/// How long the encoder or the GPU may take over one picture before we call it stuck.
 priv const STALL_MS: u64 = 5000
 priv const BGRA: i32 = 1111970369
 priv const NV12: i32 = 875704438
@@ -98,7 +100,7 @@ priv fn unsupported(why: str) -> bvideo.contract.MediaError { .Unsupported { why
 priv fn failed(why: str) -> bvideo.contract.MediaError { .Failed { why: why.clone() } }
 
 /// The value behind an address constant of a framework.
-pub fn constant(p: std.ffi.Ptr<Ref>) -> Ref needs { std.Unsafe } { p.read() }
+priv fn constant(p: std.ffi.Ptr<Ref>) -> Ref needs { std.Unsafe } { p.read() }
 
 pub fn check(step: str, status: i32) fails { bvideo.contract.MediaError } {
     if status != 0 { fail failed("$step: status $status") }
@@ -143,12 +145,7 @@ priv fn surface_pool(mut owned: Vec<Ref>, width: u32, height: u32, format: i32) 
     keep(mut owned, pool, "surface pool")?
 }
 
-/// A pool of BGRA surfaces like the ones `acquire` hands out, for drawing without an encoder.
-pub fn bgra_pool(mut owned: Vec<Ref>, width: u32, height: u32) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
-    surface_pool(mut owned, width, height, BGRA)?
-}
-
-pub fn new_surface(pool: Ref) -> Ref needs { CoreVideo } fails { bvideo.contract.MediaError } {
+priv fn new_surface(pool: Ref) -> Ref needs { CoreVideo } fails { bvideo.contract.MediaError } {
     let buffer: Option<Ref> = .None
     check("surface", CoreVideo.new_buffer(.None, pool, .None, mut buffer))?
     some(buffer, "surface")?
@@ -188,9 +185,18 @@ pub fn texture(device: Ref, buffer: Ref, format: u64, plane: u64, width: u64, he
     some(Metal.new_texture(device, d, surface, plane), "texture")?
 }
 
-/// Start recorded GPU work and wait until it is done.
-pub fn run_gpu(commands: Ref) needs { Metal } fails { bvideo.contract.MediaError } {
+/// Start recorded GPU work and wait until it is done. Fails if that takes longer than 5 seconds.
+pub fn run_gpu(commands: Ref) needs { Foundation, Metal } fails { bvideo.contract.MediaError } { run_gpu_within(commands, STALL_MS)? }
+
+priv fn run_gpu_within(commands: Ref, limit_ms: u64) needs { Foundation, Metal } fails { bvideo.contract.MediaError } {
+    // Metal can wait with a limit for an event, but not for a command buffer.
+    let event = some(Metal.new_event(Metal.device(commands)), "GPU event")?
+    defer Foundation.release(event)
+    Metal.signal(commands, event, 1)
     Metal.commit(commands)
+    // Work that failed may never signal, but then its status is 4 or more.
+    if Metal.wait_for(event, 1, limit_ms) == 0 && Metal.status(commands) < 4 { fail failed("the GPU did not finish in ${limit_ms} ms") }
+    // The GPU is done. This only waits until Metal has recorded the status.
     Metal.wait(commands)
     if Metal.status(commands) != 4 { fail failed("GPU work failed") }
 }
@@ -252,7 +258,7 @@ priv fn open_session(mut owned: Vec<Ref>, config: Config, kind: Kind, context: s
 }
 
 /// Open the GPU and a hardware H.264 High profile encoder. Never falls back to software.
-/// Fails with `Unsupported` and `NO_GPU` or `NO_ENCODER` if the machine lacks one.
+/// Fails with `Unsupported` if the machine lacks one.
 pub fn Encoder.open(config: Config) -> Encoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } { open_with(config, .Hardware)? }
 
 priv fn check_config(c: Config) fails { bvideo.contract.MediaError } {
@@ -302,7 +308,7 @@ priv fn open_with(config: Config, kind: Kind) -> Encoder needs { Apple, std.Unsa
 /// overflow.
 @target(os: "macos")
 @c_fn("bvideo_encode_mac_output")
-pub fn output_callback(context: Option<std.ffi.Ptr<u8>>, _tag: Option<std.ffi.Ptr<u8>>, status: i32, _flags: u32, sample: Option<Ref>) {
+priv fn output_callback(context: Option<std.ffi.Ptr<u8>>, _tag: Option<std.ffi.Ptr<u8>>, status: i32, _flags: u32, sample: Option<Ref>) {
     provide { System, Foundation, std.Unsafe } {
         let .Some(raw) = context else { return }
         let c = std.ffi.MutPtr.from_raw<u64>(raw.raw())
@@ -446,7 +452,7 @@ priv fn upload(mut e: Encoder, frame: bvideo.contract.CpuFrame) -> Ref needs { A
     errdefer Foundation.release(out)
     check("lock surface", CoreVideo.lock(out, 0))?
     defer { let _ = CoreVideo.unlock(out, 0) }
-    // Rows of source plane `i` go to plane `to` of the surface.
+    // Plane, bytes in a row, and rows. I420 chroma is interleaved below.
     let copy_rows: Vec<(u64, u64, u64)> = [(0u64, if planar { width } else { width * 4 }, height)]
     if frame.picture.format is .Nv12 { copy_rows.push((1, width, height / 2)) }
     for (i, row, rows) in copy_rows {
@@ -542,8 +548,8 @@ pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) needs 
 /// Encode the next picture. GPU work on a surface must be complete. Finished packets go to `out`.
 ///
 /// With CPU frames, this waits while the encoder holds `surfaces` pictures, until its next packet. It
-/// fails after `STALL_MS`, 5 seconds, without one. With surfaces, `acquire` does that waiting. Both
-/// also wait for the GPU to convert the picture to NV12, which has no time limit.
+/// fails after 5 seconds without one. With surfaces, `acquire` does that waiting. A surface or an RGB
+/// frame also waits for the GPU to convert it to NV12, and fails if that takes 5 seconds.
 pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     if frame is .Gpu { frame: g } {
         e.rules.take_back(g)?
@@ -561,6 +567,7 @@ pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, du
 }
 
 priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    frame.check()?
     let picture = match frame { .Gpu { frame: g } => g.picture, .Cpu { frame: c } => c.picture }
     if picture.width != e.config.width || picture.height != e.config.height { fail invalid("the frame has another size than the video") }
     // A surface cannot be the wrong kind here: with `cpu_frames`, `acquire` hands none out.
@@ -632,8 +639,8 @@ priv fn track_of(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.Me
     }
 }
 
-/// Stop the encoder and release everything, also after an error. Surfaces still with the renderer
-/// stay valid until it releases them itself.
+/// Stop the encoder and release everything, also after an error. First `release` every surface that
+/// you still hold: afterwards nothing can, and its memory leaks.
 pub fn Encoder.close(move e: Encoder) needs { Apple, std.Unsafe } {
     let Encoder { owned, session, context, received, .. } = e
     let pool = Foundation.pool_push()

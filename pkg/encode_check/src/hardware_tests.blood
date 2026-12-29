@@ -14,9 +14,12 @@ test "the GPU draws the reference exactly, and black where nothing is drawn" {
             e => fail e
         }
         defer painter.close()
-        let owned: Vec<bvideo.encode_mac.Ref> = []
-        defer bvideo.encode_mac.release_all(owned)
-        let pool = bvideo.encode_mac.bgra_pool(mut owned, 1920, 1080)?
+        // The encoder's own surfaces, as in real use.
+        let encoder = bvideo.encode_mac.Encoder.open(bvideo.encode_mac.Config { width: 1920, height: 1080, timescale: 30, frame_duration: 1, bit_rate: 20000000 }) catch {
+            bvideo.contract.MediaError.Unsupported { why } => { std.test.skip("SKIPPED: $why"); return }
+            e => fail e
+        }
+        defer encoder.close()
         let small = Vec.filled<u8>(1920 * 1080 * 4, 0)
         for i in 0u64..1920u64 * 1080u64 {
             let (x, y) = (i % 1920, i / 1920)
@@ -26,8 +29,8 @@ test "the GPU draws the reference exactly, and black where nothing is drawn" {
         let cases: Vec<(Vec<scene.Quad>, Vec<u8>)> = [(scene.quads(.Hd, n), scene.reference(.Hd, n)) for n in [0u64, 71, 149]]
         cases.push(([scene.Quad { x: 200, y: 100, w: 50, h: 40, kind: scene.FLAT, c0: 0x112233, c1: 0 }], move small))
         for (quads, want) in cases {
-            let surface = bvideo.encode_mac.new_surface(pool)?
-            defer bvideo.encode_mac.Foundation.release(surface)
+            let .Surface { frame } = encoder.acquire(0)? else { assert false; return }
+            let surface = bvideo.encode_mac.Ref.at(frame.handle)
             painter.paint(surface, quads)?
             let got = Vec.filled<u8>(1920 * 1080 * 4, 0)
             bvideo.encode_mac.check("lock", bvideo.encode_mac.CoreVideo.lock(surface, 1))?
@@ -36,6 +39,7 @@ test "the GPU draws the reference exactly, and black where nothing is drawn" {
                 let _ = Memory.copy_out(mut got.items.slice_mut(y * 7680, (y + 1) * 7680), row, std.ffi.CSize.from_u64(7680))
             }
             let _ = bvideo.encode_mac.CoreVideo.unlock(surface, 1)
+            encoder.release(frame)?
             assert got.view_of().eq(want)
         }
     }
