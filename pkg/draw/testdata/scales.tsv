@@ -1,0 +1,284 @@
+pure, one box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;end;end
+not pure, one box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;end;end
+round clip, pure, one box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;end;end
+pure, two boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+not pure, two boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+round clip, pure, two boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+pure, a clear one of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+not pure, a clear one of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+round clip, pure, a clear one of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+pure, one faint box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+not pure, one faint box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+round clip, pure, one faint box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+pure, an image	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;image 4 4 48 36 alpha;end;end;end
+not pure, an image	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;image 4 4 48 36 alpha;end;end;end
+round clip, pure, an image	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;image 4 4 48 36 alpha;end;end;end
+pure, an image at its size	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;image 6 6 37 24 alpha;end;end;end
+not pure, an image at its size	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;image 6 6 37 24 alpha;end;end;end
+round clip, pure, an image at its size	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;image 6 6 37 24 alpha;end;end;end
+pure, an image on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+not pure, an image on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+round clip, pure, an image on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+pure, a gradient on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;run 0 0 56 44 250,240,60,1 47,111,122,0.5;end;end;end
+not pure, a gradient on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;run 0 0 56 44 250,240,60,1 47,111,122,0.5;end;end;end
+round clip, pure, a gradient on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;run 0 0 56 44 250,240,60,1 47,111,122,0.5;end;end;end
+pure, a ring on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;ring 8 7 34 26 24,40,46,1 0 4;end;end;end
+not pure, a ring on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;ring 8 7 34 26 24,40,46,1 0 4;end;end;end
+round clip, pure, a ring on a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;ring 8 7 34 26 24,40,46,1 0 4;end;end;end
+pure, a shadow and its box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;shadow 14 12 20 16 0,0,0,0.6 0 0 2 6 0 250,240,60,1;end;end;end
+not pure, a shadow and its box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;shadow 14 12 20 16 0,0,0,0.6 0 0 2 6 0 250,240,60,1;end;end;end
+round clip, pure, a shadow and its box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;shadow 14 12 20 16 0,0,0,0.6 0 0 2 6 0 250,240,60,1;end;end;end
+pure, a group of one	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;end;end;end
+not pure, a group of one	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;end;end;end
+round clip, pure, a group of one	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;end;end;end
+pure, a group of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+not pure, a group of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+round clip, pure, a group of two	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+pure, round boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 4 4 48 36 200,40,90,1 9;fill 8 8 40 28 47,111,122,1 9;end;end;end
+not pure, round boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 4 4 48 36 200,40,90,1 9;fill 8 8 40 28 47,111,122,1 9;end;end;end
+round clip, pure, round boxes	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill 4 4 48 36 200,40,90,1 9;fill 8 8 40 28 47,111,122,1 9;end;end;end
+pure, boxes that end inside	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+not pure, boxes that end inside	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+round clip, pure, boxes that end inside	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 6;move 1.25 0 0 1.25 -5 -4 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+scale 1.25	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale 0.8	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale 1.2 at 0	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.2 0 0 1.2 0 0 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale x only	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1 -5 0 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale mirrored	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move -1 0 0 1 50 0 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale upside down	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0 -1 0 40 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale with an origin	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 20,16;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale half a turn as a mirror	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move -1 0 0 -1 50 40 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+scale to 1	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0 1 3 2 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, same matrix	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, a move	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0 1 3 2;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, mirror with a move	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move -1 0 0 1 50 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, a turn	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 0.96 0.28 -0.28 0.96 4 -6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, a quarter	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 0 1 -1 0 50 -6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+other, a skew	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0.2 1 -4 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+place, whole clip	clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end
+place, whole clip, an image at its size	clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;image 6 6 37 24 alpha;end;end
+place, no clip	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end
+place, no clip, a group of two	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+place, clip in the scale	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4 pure;clip 10 9 30 22 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+place, clip around and in the scale	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 12 10 20 15 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+place, two clips around	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0 1 0.3 0.2;clip 10 9 29 21 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+place, a clip further out	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;clip 0 0 50 40 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+place, a move between	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+place, a move inside	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+place, a move inside around the second	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;move 1 0 0 1 2 1;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+place, a turn around	move 0.96 0.28 -0.28 0.96 6 -5;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+nested, scale in scale	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale in scale around the second	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale, clip, scale	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 12 10 20 15 0;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+nested, scales that cancel	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;move 0.8 0 0 0.8 0 0 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale in a group	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;group 0.6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale in a group around the clip	move 1 0 0 1 0.4 0.7;group 0.6;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale and a box in a group	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, scale alone in a group	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;group 0.6;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;end;end;end
+nested, scale in a group of 1	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;group 1;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+nested, group of 0	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;group 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+siblings, two pure ones	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+siblings, a pure one and another	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+siblings, another and a pure one	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+siblings, a box and a pure one	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;fill -20 -20 100 90 200,40,90,1 0;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+siblings, a pure one and a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill 14 -20 70 90 47,111,122,1 0;end;end
+order, pure, a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 20 18 2 2 11,31,36,1 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 20 18 2 2 11,31,36,1 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, pure, a clear box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 20 18 2 2 0,0,0,0 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a clear box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 20 18 2 2 0,0,0,0 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, pure, a box beside it	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;fill 0 0 4 4 11,31,36,1 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a box beside it	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;fill 0 0 4 4 11,31,36,1 0;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, pure, a clip	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 20 18 4 4 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a clip	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;clip 20 18 4 4 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, pure, a clip beside it	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 0 0 4 4 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a clip beside it	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;clip 0 0 4 4 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, pure, a clip and a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 10 9 30 22 0;fill 20 18 2 2 11,31,36,1 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, not pure, a clip and a box	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4;clip 10 9 30 22 0;fill 20 18 2 2 11,31,36,1 0;end;end;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end
+order, a clip in the scale	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end;end
+order, two clips in the scale	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4 pure;clip 10 9 30 22 0;clip 10 9 30 22 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end;end
+order, two clips in the scale in a clip	move 1 0 0 1 0.4 0.7;clip 10 9 30 22 0;move 1.25 0 0 1.25 -5 -4 pure;clip 11 10 20 14 0;clip 11 10 20 14 0;fill -20 -20 100 90 255,255,255,1 0;end;end;end;end;end
+by chance 0	move 1 0 0 1 0.25 0.5;clip 6 10 24 16 0;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;fill 11 11 24 18 47,111,122,0.45 0;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 1	move 1 0 0 1 0.8125 0.1875;move 1.25 0 0 1.25 -5 -4;fill 9 12 24 18 200,40,90,0.7 0;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;group 0.6;move 1.25 0 0 1.25 -5 -4 pure;move 0.8 0 0 0.8 4 3 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 2	move 1 0 0 1 0.4 0.7;clip 11 7 30 20 0;fill 7 7 24 18 200,40,90,0.7 0;fill 13 9 24 18 47,111,122,0.45 0;fill 9 10 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end
+by chance 3	move 1 0 0 1 0.8125 0.1875;fill 11 5 24 18 200,40,90,0.7 0;move 1 0 0 1 2 1;clip 12 10 27 24 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 4	move 1 0 0 1 0.25 0.5;group 0.6;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;end;clip 8 11 24 22 0;group 0.6;clip 10 8 29 17 0;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 5	move 1 0 0 1 0.4 0.7;clip 6 10 32 18 0;fill 9 10 24 18 47,111,122,0.45 0;clip 8 5 25 24 0;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;fill 8 5 24 18 47,111,122,1 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+by chance 6	move 1 0 0 1 0.8125 0.1875;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;fill 8 10 24 18 47,111,122,0.45 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 7	move 1 0 0 1 0.4 0.7;clip 9 12 24 18 0;group 0.6;fill 13 12 24 18 47,111,122,1 0;clip 11 6 25 16 0;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+by chance 8	move 1 0 0 1 0.25 0.5;clip 10 6 24 19 0;fill 7 8 24 18 200,40,90,1 0;fill 10 10 24 18 200,40,90,0.7 0;clip 6 10 28 18 0;move 1 0 0 1 2 1;clip 8 7 28 18 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 9	move 1 0 0 1 0.25 0.5;fill 12 9 24 18 47,111,122,1 0;clip 13 5 31 21 0;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;fill 9 5 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+by chance 10	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;clip 11 9 24 23 0;clip 13 8 28 25 0;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 11	move 1 0 0 1 0.4 0.7;fill 9 5 24 18 47,111,122,1 0;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end
+by chance 12	move 1 0 0 1 0.25 0.5;group 0.6;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 9 12 26 16 0;group 0.6;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end;end
+by chance 13	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;move 0.8 0 0 0.8 4 3 pure;clip 8 11 33 22 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 14	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;clip 11 10 33 23 0;fill -20 -20 100 90 200,40,90,1 0;end;group 0.6;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 15	move 1 0 0 1 0.25 0.5;fill 12 8 24 18 47,111,122,0.45 0;group 0.6;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end
+by chance 16	move 1 0 0 1 0.8125 0.1875;fill 12 6 24 18 47,111,122,1 0;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;fill 8 7 24 18 200,40,90,1 0;fill 6 12 24 18 200,40,90,0.7 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+by chance 17	move 1 0 0 1 0.4 0.7;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;fill 8 9 24 18 47,111,122,0.45 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 18	move 1 0 0 1 0.8125 0.1875;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;move 0.8 0 0 0.8 4 3 pure;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 19	move 1 0 0 1 0.25 0.5;fill 6 11 24 18 47,111,122,1 0;clip 6 6 31 18 0;clip 11 7 30 25 0;fill 7 9 24 18 200,40,90,0.7 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+by chance 20	move 1 0 0 1 0.8125 0.1875;clip 8 10 33 18 0;move 0.8 0 0 0.8 4 3 pure;fill 8 8 24 18 200,40,90,1 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+by chance 21	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4 pure;fill 6 8 24 18 47,111,122,0.45 0;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end;end
+by chance 22	move 1 0 0 1 0.4 0.7;clip 11 8 31 19 0;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 10 12 24 18 200,40,90,0.7 0;clip 9 12 27 23 0;clip 8 10 29 20 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+by chance 23	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;clip 7 9 28 19 0;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 11 11 24 18 200,40,90,0.7 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 24	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4;fill 13 7 24 18 47,111,122,1 0;clip 10 6 30 25 0;clip 7 5 28 20 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 25	move 1 0 0 1 0.4 0.7;fill 6 6 24 18 47,111,122,0.45 0;move 0.8 0 0 0.8 4 3 pure;group 0.6;fill 11 7 24 18 200,40,90,1 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 26	move 1 0 0 1 0.8125 0.1875;move 1.25 0 0 1.25 -5 -4;fill 13 12 24 18 200,40,90,0.7 0;clip 9 8 33 22 0;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end;end
+by chance 27	move 1 0 0 1 0.4 0.7;group 0.6;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4;fill 12 7 24 18 47,111,122,0.45 0;clip 10 10 29 25 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+by chance 28	move 1 0 0 1 0.8125 0.1875;group 0.6;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 6 6 24 18 47,111,122,1 0;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end
+by chance 29	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 7 10 28 16 0;clip 10 6 32 21 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 30	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end;end
+by chance 31	move 1 0 0 1 0.4 0.7;fill 10 7 24 18 200,40,90,0.7 0;fill 11 8 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end
+by chance 32	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;move 1 0 0 1 2 1;group 0.6;clip 9 7 28 22 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;fill 7 5 24 18 47,111,122,1 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end;end
+by chance 33	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;fill 9 5 24 18 47,111,122,1 0;clip 11 9 29 22 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 34	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;move 1 0 0 1 2 1;fill 13 12 24 18 200,40,90,1 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 35	move 1 0 0 1 0.25 0.5;move 0.8 0 0 0.8 4 3 pure;clip 11 12 31 22 0;move 0.8 0 0 0.8 4 3 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 36	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;move 1 0 0 1 2 1;group 0.6;clip 13 10 29 16 0;move 1 0 0 1 2 1;fill 7 12 24 18 47,111,122,0.45 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end;end
+by chance 37	move 1 0 0 1 0.25 0.5;fill 13 8 24 18 47,111,122,0.45 0;fill 6 10 24 18 47,111,122,0.45 0;clip 13 5 30 17 0;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end
+by chance 38	move 1 0 0 1 0.8125 0.1875;move 1.25 0 0 1.25 -5 -4 pure;clip 8 9 29 16 0;group 0.6;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;end;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end;end
+by chance 39	move 1 0 0 1 0.4 0.7;move 0.8 0 0 0.8 4 3 pure;fill 8 5 24 18 200,40,90,1 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+by chance 40	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;clip 6 7 31 24 0;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;clip 8 10 31 23 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end;end
+by chance 41	move 1 0 0 1 0.25 0.5;clip 8 12 28 21 0;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 12 10 24 18 200,40,90,1 0;fill 11 7 24 18 47,111,122,1 0;clip 9 6 30 22 0;clip 7 7 25 16 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 42	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4;clip 10 9 26 18 0;clip 6 9 24 23 0;clip 10 5 33 19 0;clip 8 10 29 20 0;fill -20 -20 100 90 200,40,90,1 0;end;clip 7 12 32 17 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end;end
+by chance 43	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 9 10 25 23 0;clip 8 7 24 25 0;clip 10 9 29 17 0;clip 13 11 24 22 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end
+by chance 44	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;fill 10 9 24 18 47,111,122,0.45 0;fill 7 8 24 18 200,40,90,1 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end
+by chance 45	move 1 0 0 1 0.4 0.7;fill 6 5 24 18 47,111,122,1 0;move 1 0 0 1 2 1;move 0.8 0 0 0.8 4 3 pure;fill 12 7 24 18 47,111,122,0.45 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+by chance 46	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4 pure;group 0.6;clip 6 9 29 24 0;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 13 11 24 18 200,40,90,0.7 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+by chance 47	move 1 0 0 1 0.25 0.5;clip 11 12 33 25 0;clip 12 5 30 17 0;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill 11 9 24 18 47,111,122,1 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 48	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4;fill 6 8 24 18 200,40,90,0.7 0;clip 12 9 30 22 0;clip 9 7 26 21 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 49	move 1 0 0 1 0.8125 0.1875;group 0.6;clip 11 5 33 16 0;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 50	move 1 0 0 1 0.25 0.5;clip 7 12 29 24 0;clip 12 6 32 23 0;clip 13 5 28 17 0;group 0.6;clip 13 5 32 22 0;fill 14 -20 70 90 250,240,60,0.45 0;end;group 0.6;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end;end
+by chance 51	move 1 0 0 1 0.4 0.7;clip 13 7 26 17 0;clip 8 7 31 19 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 52	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;clip 8 9 26 17 0;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 10 10 24 18 200,40,90,1 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 53	move 1 0 0 1 0.8125 0.1875;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill 11 5 24 18 200,40,90,0.7 0;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end
+by chance 54	move 1 0 0 1 0.8125 0.1875;fill 10 6 24 18 200,40,90,1 0;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 55	move 1 0 0 1 0.4 0.7;fill 8 6 24 18 200,40,90,0.7 0;clip 10 6 27 24 0;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 56	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;clip 6 5 29 19 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 57	move 1 0 0 1 0.8125 0.1875;clip 12 12 26 25 0;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end
+by chance 58	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end
+by chance 59	move 1 0 0 1 0.8125 0.1875;fill 10 6 24 18 200,40,90,0.7 0;fill 9 9 24 18 47,111,122,0.45 0;move 0.8 0 0 0.8 4 3 pure;group 0.6;move 1.25 0 0 1.25 -5 -4;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 60	move 1 0 0 1 0.4 0.7;group 0.6;fill 12 11 24 18 47,111,122,0.45 0;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;move 1.25 0 0 1.25 -5 -4;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+by chance 61	move 1 0 0 1 0.4 0.7;fill 13 11 24 18 200,40,90,1 0;move 1 0 0 1 2 1;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4;fill 12 7 24 18 47,111,122,1 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+by chance 62	move 1 0 0 1 0.25 0.5;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;move 1.25 0 0 1.25 -5 -4;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+by chance 63	move 1 0 0 1 0.4 0.7;move 0.8 0 0 0.8 4 3 pure;clip 11 10 28 21 0;fill 11 11 24 18 47,111,122,0.45 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 64	move 1 0 0 1 0.8125 0.1875;fill 10 5 24 18 47,111,122,0.45 0;clip 7 9 26 16 0;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;group 0.6;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end
+by chance 65	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 7 6 26 18 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end
+by chance 66	move 1 0 0 1 0.25 0.5;group 0.6;fill 8 12 24 18 47,111,122,0.45 0;fill 13 9 24 18 47,111,122,0.45 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+by chance 67	move 1 0 0 1 0.8125 0.1875;fill 6 9 24 18 47,111,122,1 0;clip 13 11 33 22 0;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+by chance 68	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;group 0.6;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+by chance 69	move 1 0 0 1 0.4 0.7;fill 13 7 24 18 47,111,122,1 0;clip 6 10 24 20 0;move 0.8 0 0 0.8 4 3 pure;fill 13 10 24 18 47,111,122,1 0;move 0.8 0 0 0.8 4 3 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 70	move 1 0 0 1 0.25 0.5;move 0.8 0 0 0.8 4 3 pure;move 1 0 0 1 2 1;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 9 10 24 18 47,111,122,0.45 0;fill 10 6 24 18 47,111,122,0.45 0;move 1.25 0 0 1.25 -5 -4;move 0.8 0 0 0.8 4 3 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+by chance 71	move 1 0 0 1 0.25 0.5;fill 10 12 24 18 47,111,122,1 0;move 1 0 0 1 2 1;group 0.6;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end
+by chance 72	move 1 0 0 1 0.4 0.7;move 0.8 0 0 0.8 4 3 pure;clip 7 9 27 16 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 73	move 1 0 0 1 0.4 0.7;clip 11 8 32 23 0;clip 8 10 24 21 0;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;fill 9 9 24 18 47,111,122,0.45 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end;end
+by chance 74	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;move 0.8 0 0 0.8 4 3 pure;fill 11 12 24 18 200,40,90,1 0;clip 6 6 32 18 0;fill -20 -20 100 90 200,40,90,1 0;end;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 75	move 1 0 0 1 0.8125 0.1875;fill 6 6 24 18 47,111,122,1 0;group 0.6;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 9 12 32 23 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 76	move 1 0 0 1 0.4 0.7;clip 8 7 25 25 0;move 0.8 0 0 0.8 4 3 pure;fill 12 9 24 18 200,40,90,0.7 0;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4;fill 13 5 24 18 200,40,90,0.7 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end
+by chance 77	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;clip 10 12 27 16 0;fill -20 -20 100 90 200,40,90,1 0;end;clip 10 11 28 25 0;move 1 0 0 1 2 1;fill 8 12 24 18 47,111,122,1 0;move 1 0 0 1 2 1;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 78	move 1 0 0 1 0.4 0.7;group 0.6;move 0.8 0 0 0.8 4 3 pure;fill 9 7 24 18 200,40,90,1 0;clip 6 10 25 20 0;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end;end;end
+by chance 79	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;move 1.25 0 0 1.25 -5 -4 pure;clip 8 5 27 16 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end
+by chance 80	move 1 0 0 1 0.4 0.7;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill 12 6 24 18 47,111,122,0.45 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;end;fill 6 11 24 18 200,40,90,1 0;move 0.8 0 0 0.8 4 3 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end
+by chance 81	move 1 0 0 1 0.25 0.5;group 0.6;fill 12 10 24 18 47,111,122,1 0;move 0.8 0 0 0.8 4 3 pure;group 0.6;clip 10 12 28 21 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 82	move 1 0 0 1 0.8125 0.1875;fill 7 11 24 18 200,40,90,0.7 0;clip 9 8 33 16 0;clip 8 11 29 23 0;clip 6 7 31 16 0;clip 8 11 24 16 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end;end;end
+by chance 83	move 1 0 0 1 0.25 0.5;clip 7 9 26 17 0;clip 10 9 25 20 0;group 0.6;move 1.25 0 0 1.25 -5 -4;fill 14 -20 70 90 250,240,60,0.45 0;end;fill 10 7 24 18 200,40,90,1 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 84	move 1 0 0 1 0.8125 0.1875;fill 12 6 24 18 47,111,122,0.45 0;clip 12 12 28 22 0;clip 6 10 29 18 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 85	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;clip 10 12 26 19 0;group 0.6;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;clip 10 7 26 17 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end;end
+by chance 86	move 1 0 0 1 0.25 0.5;clip 13 10 31 22 0;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4;group 0.6;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end
+by chance 87	move 1 0 0 1 0.4 0.7;clip 12 6 24 18 0;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;clip 8 12 26 19 0;fill 14 -20 70 90 250,240,60,0.45 0;end;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 88	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;move 0.8 0 0 0.8 4 3 pure;move 0.8 0 0 0.8 4 3 pure;fill 11 9 24 18 47,111,122,1 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 89	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;clip 10 8 33 25 0;fill 11 9 24 18 200,40,90,0.7 0;clip 12 7 32 25 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 90	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 9 12 29 22 0;fill 12 5 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4;fill -20 -20 100 90 200,40,90,1 0;end;move 1 0 0 1 2 1;clip 11 11 33 16 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end
+by chance 91	move 1 0 0 1 0.8125 0.1875;clip 6 11 28 24 0;clip 11 8 33 20 0;fill 13 7 24 18 200,40,90,1 0;fill 7 7 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end
+by chance 92	move 1 0 0 1 0.8125 0.1875;move 0.8 0 0 0.8 4 3 pure;fill 11 9 24 18 47,111,122,1 0;group 0.6;group 0.6;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 11 10 24 22 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end;end;end;end
+by chance 93	move 1 0 0 1 0.8125 0.1875;move 1 0 0 1 2 1;clip 7 7 25 24 0;move 1 0 0 1 2 1;fill 6 11 24 18 200,40,90,1 0;fill -20 -20 100 90 200,40,90,1 0;image 4 4 48 36 alpha;end;end;end;end
+by chance 94	move 1 0 0 1 0.8125 0.1875;clip 11 7 24 24 0;move 0.8 0 0 0.8 4 3 pure;clip 12 6 28 21 0;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end
+by chance 95	move 1 0 0 1 0.4 0.7;group 0.6;fill 10 8 24 18 47,111,122,1 0;fill 6 8 24 18 200,40,90,1 0;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end
+by chance 96	move 1 0 0 1 0.25 0.5;move 1.25 0 0 1.25 -5 -4 pure;fill 14 -20 70 90 250,240,60,0.45 0;end;move 0.8 0 0 0.8 4 3 pure;fill -20 -20 100 90 200,40,90,1 0;end;fill 8 5 24 18 47,111,122,0.45 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end
+by chance 97	move 1 0 0 1 0.4 0.7;move 1 0 0 1 2 1;clip 11 6 31 17 0;fill 10 12 24 18 47,111,122,1 0;clip 6 8 31 16 0;clip 8 5 30 24 0;group 0.6;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end;end
+by chance 98	move 1 0 0 1 0.8125 0.1875;fill 9 8 24 18 47,111,122,1 0;move 1.25 0 0 1.25 -5 -4 pure;move 1.25 0 0 1.25 -5 -4 pure;move 1 0 0 1 2 1;clip 12 12 26 21 0;move 1.25 0 0 1.25 -5 -4 pure;fill 12 11 20 14 200,40,90,1 0;fill 15 13 20 14 47,111,122,1 0;end;end;end;end;end;end
+by chance 99	move 1 0 0 1 0.25 0.5;move 1 0 0 1 2 1;fill -20 -20 100 90 200,40,90,1 0;end;clip 11 8 24 16 0;fill 14 -20 70 90 250,240,60,0.45 0;end;clip 11 8 32 20 0;fill -20 -20 100 90 200,40,90,0.7 0;fill 14 -20 70 90 250,240,60,0.45 0;end;end
+stretched, 1 by 0.5, pure	move 1 0 0 0.5 0 11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.5, pure, between pixels	move 1 0 0 1 0.4 0.7;move 1 0 0 0.5 0 11 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 1 by 0.5, not pure	move 1 0 0 0.5 0 11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.5, not pure, in a group	group 0.6;move 1 0 0 0.5 0 11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by 0.5, pure, with a wide box	move 1 0 0 0.5 0 11 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.5, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 1 0 0 0.5 0 11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by 0.5, pure, turned inside	move 1 0 0 0.5 0 11 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by 0.35, pure	move 1 0 0 0.35 0 14.3 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.35, pure, between pixels	move 1 0 0 1 0.4 0.7;move 1 0 0 0.35 0 14.3 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 1 by 0.35, not pure	move 1 0 0 0.35 0 14.3;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.35, not pure, in a group	group 0.6;move 1 0 0 0.35 0 14.3;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by 0.35, pure, with a wide box	move 1 0 0 0.35 0 14.3 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by 0.35, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 1 0 0 0.35 0 14.3 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by 0.35, pure, turned inside	move 1 0 0 0.35 0 14.3 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.5, pure	move 2 0 0 0.5 -28 11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.5, pure, between pixels	move 1 0 0 1 0.4 0.7;move 2 0 0 0.5 -28 11 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 2 by 0.5, not pure	move 2 0 0 0.5 -28 11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.5, not pure, in a group	group 0.6;move 2 0 0 0.5 -28 11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.5, pure, with a wide box	move 2 0 0 0.5 -28 11 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.5, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 2 0 0 0.5 -28 11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.5, pure, turned inside	move 2 0 0 0.5 -28 11 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.3, pure	move 2 0 0 0.3 -28 15.4 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.3, pure, between pixels	move 1 0 0 1 0.4 0.7;move 2 0 0 0.3 -28 15.4 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 2 by 0.3, not pure	move 2 0 0 0.3 -28 15.4;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.3, not pure, in a group	group 0.6;move 2 0 0 0.3 -28 15.4;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.3, pure, with a wide box	move 2 0 0 0.3 -28 15.4 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 2 by 0.3, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 2 0 0 0.3 -28 15.4 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 2 by 0.3, pure, turned inside	move 2 0 0 0.3 -28 15.4 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1.6 by 0.4, pure	move 1.6 0 0 0.4 -16.8 13.2 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1.6 by 0.4, pure, between pixels	move 1 0 0 1 0.4 0.7;move 1.6 0 0 0.4 -16.8 13.2 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 1.6 by 0.4, not pure	move 1.6 0 0 0.4 -16.8 13.2;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1.6 by 0.4, not pure, in a group	group 0.6;move 1.6 0 0 0.4 -16.8 13.2;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1.6 by 0.4, pure, with a wide box	move 1.6 0 0 0.4 -16.8 13.2 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1.6 by 0.4, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 1.6 0 0 0.4 -16.8 13.2 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1.6 by 0.4, pure, turned inside	move 1.6 0 0 0.4 -16.8 13.2 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.25 by 1, pure	move 0.25 0 0 1 21 0 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.25 by 1, pure, between pixels	move 1 0 0 1 0.4 0.7;move 0.25 0 0 1 21 0 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 0.25 by 1, not pure	move 0.25 0 0 1 21 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.25 by 1, not pure, in a group	group 0.6;move 0.25 0 0 1 21 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.25 by 1, pure, with a wide box	move 0.25 0 0 1 21 0 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.25 by 1, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 0.25 0 0 1 21 0 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.25 by 1, pure, turned inside	move 0.25 0 0 1 21 0 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.4 by 1.5, pure	move 0.4 0 0 1.5 16.8 -11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.4 by 1.5, pure, between pixels	move 1 0 0 1 0.4 0.7;move 0.4 0 0 1.5 16.8 -11 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 0.4 by 1.5, not pure	move 0.4 0 0 1.5 16.8 -11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.4 by 1.5, not pure, in a group	group 0.6;move 0.4 0 0 1.5 16.8 -11;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.4 by 1.5, pure, with a wide box	move 0.4 0 0 1.5 16.8 -11 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.4 by 1.5, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 0.4 0 0 1.5 16.8 -11 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.4 by 1.5, pure, turned inside	move 0.4 0 0 1.5 16.8 -11 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.7 by 0.7, pure	move 0.7 0 0 0.7 8.4 6.6 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.7 by 0.7, pure, between pixels	move 1 0 0 1 0.4 0.7;move 0.7 0 0 0.7 8.4 6.6 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 0.7 by 0.7, not pure	move 0.7 0 0 0.7 8.4 6.6;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.7 by 0.7, not pure, in a group	group 0.6;move 0.7 0 0 0.7 8.4 6.6;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.7 by 0.7, pure, with a wide box	move 0.7 0 0 0.7 8.4 6.6 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 0.7 by 0.7, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 0.7 0 0 0.7 8.4 6.6 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 0.7 by 0.7, pure, turned inside	move 0.7 0 0 0.7 8.4 6.6 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by -0.3, pure	move 1 0 0 -0.3 0 28.6 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by -0.3, pure, between pixels	move 1 0 0 1 0.4 0.7;move 1 0 0 -0.3 0 28.6 28,22;shadow 23 14 10 16 230,240,250,1 0 1 2 9 1 250,240,60,1;end;end
+stretched, 1 by -0.3, not pure	move 1 0 0 -0.3 0 28.6;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by -0.3, not pure, in a group	group 0.6;move 1 0 0 -0.3 0 28.6;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by -0.3, pure, with a wide box	move 1 0 0 -0.3 0 28.6 28,22;fill 2 20 52 2 47,111,122,1 0;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end
+stretched, 1 by -0.3, pure in a pure one	move 0.9 0 0 0.9 3 2 pure;move 1 0 0 -0.3 0 28.6 28,22;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+stretched, 1 by -0.3, pure, turned inside	move 1 0 0 -0.3 0 28.6 28,22;move 0.96 0.28 -0.28 0.96 7.28 -6.96;shadow 23 14 10 16 230,240,250,1 0 0 0 8 0 250,240,60,1;end;end
+inside, a group, no clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end
+inside, a group in a second scale, no clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+inside, an image at its size, no clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;image 6 6 37 24 alpha;end;end
+inside, an image at its size in a group, no clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;group 0.6;image 6 6 37 24 alpha;end;end;end
+inside, a group, a whole clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+inside, a group in a second scale, a whole clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+inside, an image at its size, a whole clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 0;image 6 6 37 24 alpha;end;end;end
+inside, an image at its size in a group, a whole clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 0;group 0.6;image 6 6 37 24 alpha;end;end;end;end
+inside, a group, a clip between pixels	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 9 9 30 21 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+inside, a group in a second scale, a clip between pixels	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 9 9 30 21 0;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+inside, an image at its size, a clip between pixels	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 9 9 30 21 0;image 6 6 37 24 alpha;end;end;end
+inside, an image at its size in a group, a clip between pixels	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 9 9 30 21 0;group 0.6;image 6 6 37 24 alpha;end;end;end;end
+inside, a group, a round clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 6;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end
+inside, a group in a second scale, a round clip	move 1.25 0 0 1.25 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 6;group 0.6;fill -20 -20 100 90 200,40,90,1 0;fill 14 -20 70 90 47,111,122,1 0;end;end;end;end
+inside, an image at its size, a round clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 6;image 6 6 37 24 alpha;end;end;end
+inside, an image at its size in a group, a round clip	move 1.25 0 0 1.25 0 0 pure;move 0.8 0 0 0.8 0 0 pure;fill 4 4 48 36 200,40,90,0.7 0;clip 8 8 32 20 6;group 0.6;image 6 6 37 24 alpha;end;end;end;end
+alone, a gradient, scaled	move 0.5 0 0 0.5 20 10 pure;run 4 4 48 36 250,240,60,1 47,111,122,1;end
+alone, a gradient, scaled, in a group	group 0.6;move 0.5 0 0 0.5 20 10 pure;run 4 4 48 36 250,240,60,1 47,111,122,1;end;end
+alone, a gradient, mirrored	move -1 0 0 1 56 0 pure;run 4 4 48 36 250,240,60,1 47,111,122,1;end
+alone, a gradient, mirrored, in a group	group 0.6;move -1 0 0 1 56 0 pure;run 4 4 48 36 250,240,60,1 47,111,122,1;end;end
+alone, a gradient, scaled by a plain matrix	move 0.5 0 0 0.5 20 10;run 4 4 48 36 250,240,60,1 47,111,122,1;end
+alone, a gradient, scaled by a plain matrix, in a group	group 0.6;move 0.5 0 0 0.5 20 10;run 4 4 48 36 250,240,60,1 47,111,122,1;end;end

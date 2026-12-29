@@ -27,7 +27,9 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             open.push(.PopLayer)
         },
         "move" => {
-            add(mut s, .PushTransform { matrix: bvideo.contract.Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] } })
+            let matrix = bvideo.contract.Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] }
+            // A seventh word says that the element only scales, and that the move comes from its place.
+            add(mut s, if word.len() == 8 { .PushTransform { matrix, pure_scale: only_scales(matrix) } } else { transform(matrix) })
             open.push(.PopTransform)
         },
         "clip" => {
@@ -158,6 +160,12 @@ test "layers inside each other have one limit, in bytes" {
         let hidden = stacked(36, 3840)
         for i in [0u64, 73] { hidden.commands[i] = .PushLayer { opacity: 0.0 } }
         assert problem(hidden) == .None
+        // An element that is only scaled needs a layer too, if more than one thing in it can be seen.
+        let scaled = stacked(34, 4096)
+        for c in mut scaled.commands {
+            if c is .PushLayer { .. } { c = scale_by(1.5) } else if c is .PopLayer { c = .PopTransform }
+        }
+        assert problem(scaled) == .Some(Error.TooManyLayers { command: 0 })
     }
 }
 

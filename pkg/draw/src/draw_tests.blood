@@ -105,14 +105,14 @@ test "the inner transform comes first, and a pop brings back the outer one" {
         let right = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 1.0, f: 0.0 }
         let unit = box(0.0, 0.0, 1.0, 1.0)
         let f = draw_once(small(6, 3, [
-            .PushTransform { matrix: double }, .PushTransform { matrix: right }, fill(unit, WHITE), .PopTransform, .PopTransform,
+            transform(double), transform(right), fill(unit, WHITE), .PopTransform, .PopTransform,
             fill(box(5.0, 2.0, 1.0, 1.0), WHITE),
         ]), [])?
         assert alphas(f, 0) == [0, 0, 255, 255, 0, 0]
         assert alphas(f, 2) == [0, 0, 0, 0, 0, 255]
         // All six numbers count: this maps (x, y) to (2y + 1, x).
         let turned = bvideo.contract.Transform { a: 0.0, b: 1.0, c: 2.0, d: 0.0, e: 1.0, f: 0.0 }
-        let g = draw_once(small(6, 3, [.PushTransform { matrix: turned }, fill(box(1.0, 0.0, 1.0, 2.0), WHITE), .PopTransform]), [])?
+        let g = draw_once(small(6, 3, [transform(turned), fill(box(1.0, 0.0, 1.0, 2.0), WHITE), .PopTransform]), [])?
         assert alphas(g, 0) == [0, 0, 0, 0, 0, 0]
         assert alphas(g, 1) == [0, 255, 255, 255, 255, 0]
     }
@@ -122,7 +122,7 @@ test "a transform that flattens everything draws nothing" {
     provide { std.tasks.PoolTasks } {
         let flat = bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 1.0, f: 0.0 }
         let f = draw_once(small(3, 2, [
-            .PushTransform { matrix: flat },
+            transform(flat),
             fill(box(0.0, 0.0, 2.0, 2.0), WHITE),
             .FillLinearGradient { shape: rounded(box(0.0, 0.0, 2.0, 2.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(2.0, 0.0), stops: [stop(0.0, WHITE, 1.0), stop(1.0, 0, 1.0)] },
             .PopTransform,
@@ -147,7 +147,7 @@ test "clips cut what is drawn, also inside each other, and end at their pop" {
         assert h.bytes == Vec.filled<u8>(24, 0)
         // A clip uses the transform that is current at its push.
         let shift = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 3.0, f: 0.0 }
-        let k = draw_once(small(6, 1, [.PushTransform { matrix: shift }, clip(0.0, 1.0), fill(box(-3.0, 0.0, 6.0, 1.0), WHITE), .PopClip, .PopTransform]), [])?
+        let k = draw_once(small(6, 1, [transform(shift), clip(0.0, 1.0), fill(box(-3.0, 0.0, 6.0, 1.0), WHITE), .PopClip, .PopTransform]), [])?
         assert alphas(k, 0) == [0, 0, 0, 255, 0, 0]
     }
 }
@@ -195,7 +195,7 @@ test "a gradient follows the transform" {
     provide { std.tasks.PoolTasks } {
         let quarter_turn = bvideo.contract.Transform { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 1.0, f: 0.0 }
         let list = small(1, 8, [
-            .PushTransform { matrix: quarter_turn },
+            transform(quarter_turn),
             .FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(8.0, 0.0), stops: [stop(0.0, 0, 1.0), stop(1.0, 0x800000, 1.0)] },
             .PopTransform,
         ])
@@ -209,7 +209,7 @@ test "a gradient follows the transform" {
 priv fn mixed() -> bvideo.contract.DisplayList {
     small(200, 150, [
         .FillLinearGradient { shape: rounded(box(0.0, 0.0, 200.0, 150.0), 0.0, 0.0, 0.0, 0.0), start: at(10.0, 0.0), end: at(170.0, 150.0), stops: [stop(0.0, 0x17414a, 1.0), stop(0.48, 0x102d35, 1.0), stop(1.0, 0xe8a35c, 1.0)] },
-        .PushTransform { matrix: bvideo.contract.Transform { a: 0.9781476, b: 0.20791169, c: -0.20791169, d: 0.9781476, e: 20.0, f: -7.0 } },
+        transform(bvideo.contract.Transform { a: 0.9781476, b: 0.20791169, c: -0.20791169, d: 0.9781476, e: 20.0, f: -7.0 }),
         .PushClip { shape: rounded(box(20.0, 20.0, 130.0, 90.0), 30.0, 12.5, 0.0, 45.0) },
         fill(box(0.0, 0.0, 200.0, 70.0), 0xc0566a),
         .PushClip { shape: rounded(box(40.5, 30.25, 60.0, 60.0), 30.0, 30.0, 30.0, 30.0) },
@@ -271,7 +271,7 @@ test "wild shapes and transforms neither crash nor leave a colour stronger than 
             let stops: Vec<bvideo.contract.Stop> = []
             for i in 0..4u64 { stops.push(stop(i.to_f32() / 3.0, r.below(16777216).to_u32(), r.below(1001).to_f32() / 1000.0)) }
             let f = draw_once(small(23, 17, [
-                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
                 .PushClip { shape: rounded(box(wild(mut r), wild(mut r), 9.0, wild(mut r).abs()), 2.0, 0.0, 3.0, 1.0) },
                 .FillLinearGradient { shape, start: at(wild(mut r), wild(mut r)), end: at(wild(mut r), 0.0), stops: stops.clone() },
                 .PopClip,
@@ -296,12 +296,12 @@ test "sizes and transforms that are too large are refused" {
         assert problem(small(0, 1, [])) == .Some(Error.Size { width: 0, height: 1 })
         assert problem(small(1, 32769, [])) == .Some(Error.Size { width: 1, height: 32769 })
         let grow = bvideo.contract.Transform { a: 10000000.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
-        assert problem(small(1, 1, [.PushTransform { matrix: grow }, .PopTransform])) == .None
-        assert problem(small(1, 1, [.PushTransform { matrix: grow }, .PushTransform { matrix: grow }, .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 1 })
+        assert problem(small(1, 1, [transform(grow), .PopTransform])) == .None
+        assert problem(small(1, 1, [transform(grow), transform(grow), .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 1 })
     }
 }
 
-priv fn push(matrix: bvideo.contract.Transform) -> bvideo.contract.Command { bvideo.contract.Command.PushTransform { matrix } }
+priv fn push(matrix: bvideo.contract.Transform) -> bvideo.contract.Command { transform(matrix) }
 
 test "a transform that flattens draws nothing, although rounding would give the shape an area" {
     provide { std.tasks.PoolTasks } {
@@ -323,7 +323,7 @@ test "a transform that flattens draws nothing, although rounding would give the 
             assert draw_once(small(300, 300, shapes), [])?.bytes == Vec.filled<u8>(360000, 0)
             // A flat clip hides everything.
             let clipped = before.clone()
-            let inside: Vec<bvideo.contract.Command> = [.PushClip { shape }, .PopClip, .PushClip { shape }, .PushTransform { matrix: none }, fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE), .PopTransform, .PopClip]
+            let inside: Vec<bvideo.contract.Command> = [.PushClip { shape }, .PopClip, .PushClip { shape }, transform(none), fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE), .PopTransform, .PopClip]
             clipped.append_move(move inside)
             clipped.append_cloned(after)
             assert draw_once(small(300, 300, clipped), [])?.bytes == Vec.filled<u8>(360000, 0)
@@ -348,7 +348,7 @@ priv fn large_corners() -> bvideo.contract.DisplayList {
         for (x, y) in [(1.0f32, 1.0f32), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
             // The point of the arc at 45 degrees is on the surface.
             let near = place.to_f32() * 5.0 + 10.0
-            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: x * 0.96, b: x * 0.28, c: y * -0.28, d: y * 0.96, e: near, f: 85.0 } })
+            commands.push(transform(bvideo.contract.Transform { a: x * 0.96, b: x * 0.28, c: y * -0.28, d: y * 0.96, e: near, f: 85.0 }))
             let (rx, ry) = (radius * wide, radius)
             let corner = at(rx, ry)
             let shape = bvideo.contract.RoundedRect { rect: box(-0.292893218813 * rx, -0.292893218813 * ry, rx * 2.0, ry * 2.0), radii: bvideo.contract.Radii { top_left: corner, top_right: corner, bottom_right: corner, bottom_left: corner } }
@@ -415,7 +415,7 @@ test "a gradient too steep for its numbers has its last colour" {
         // 1e-45 long, seen through a transform that makes it 1e-83 px.
         let commands: Vec<bvideo.contract.Command> = []
         let tiny = bvideo.contract.Transform { a: 1.0e-38, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
-        for _ in 0..5 { commands.push(.PushTransform { matrix: tiny }) }
+        for _ in 0..5 { commands.push(transform(tiny)) }
         commands.push(.FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(1.0e-45, 0.0), stops: [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)] })
         for _ in 0..5 { commands.push(.PopTransform) }
         assert draw_once(small(8, 1, commands), [])?.bytes == Vec.filled<u8>(32, 0)

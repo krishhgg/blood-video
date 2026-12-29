@@ -14,7 +14,7 @@ test "boxes, corners, and turned and sheared boxes cover each row as in Chromium
             let rows = floats(field[3])
             let shape = bvideo.contract.RoundedRect.reduced(box(b[0], b[1], b[2], b[3]), bvideo.contract.Radii { top_left: at(r[0], r[4]), top_right: at(r[1], r[5]), bottom_right: at(r[2], r[6]), bottom_left: at(r[3], r[7]) })
             let frame = draw_once(bvideo.contract.DisplayList { width: 256, height: 256, resources: [], commands: [
-                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
                 fill_rounded(shape, 0x000000),
                 .PopTransform,
             ] }, [])?
