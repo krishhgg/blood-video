@@ -1,5 +1,6 @@
 // React's props to CSS text and HTML attributes. The rules are React's own, and test/content.test.ts compares them with react-dom.
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
+import { listKey } from "./text.ts";
 
 /** Names and their values, side by side. They never change once they are in a Content. */
 export interface Texts {
@@ -76,7 +77,7 @@ const MOST_LISTS = 1000;
 /** Most elements have one of a few lists of names, so equal lists are one object. It is frozen, because a change would reach all of them. */
 const lists = new Map<string, readonly string[]>();
 function sharedList(list: readonly string[]): readonly string[] {
-  const all = JSON.stringify(list);
+  const all = listKey(list);
   const known = lists.get(all);
   if (known !== undefined) return known;
   Object.freeze(list);

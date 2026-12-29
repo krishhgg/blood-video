@@ -1,6 +1,7 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { utcDates } from "./dates.ts";
-import { type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
+import { listKey } from "./text.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -11,8 +12,9 @@ let loadProblems: Diagnostic[] = [];
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
 /** Each problem once, however often it happened. */
 function keep(found: readonly Diagnostic[]): void {
-  const known = new Set(loadProblems.map((one) => JSON.stringify(one)));
-  loadProblems = [...loadProblems, ...found.filter((one) => known.size < known.add(JSON.stringify(one)).size)];
+  const all = [...loadProblems];
+  for (const one of found) addNew(all, one);
+  loadProblems = all;
 }
 
 // ---- What a frame changes in the state that loading has left. It is undone before another frame can see it.
@@ -297,8 +299,8 @@ export function missingFonts(): FrameFont[] {
 }
 /** The same font has the same id each time, so a host can answer it again without reading the file again. */
 const ids = new Map<string, number>();
-function idOf(font: Omit<FontRequest, "id">): number {
-  const key = JSON.stringify(Object.values(font));
+function idOf({ family, url, weight, style, stretch, unicodeRange }: Omit<FontRequest, "id">): number {
+  const key = listKey([family, url, weight, style, stretch, unicodeRange]);
   if (!ids.has(key)) ids.set(key, ids.size + 1);
   return ids.get(key)!;
 }

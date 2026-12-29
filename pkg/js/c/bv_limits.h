@@ -50,4 +50,13 @@ void bv_number_functions(JSValueConst code, const BvLoadedTexts *texts);
 /* What JS_ComputeMemoryUsage takes for source text in functions that have none of their own. */
 uint64_t bv_text_not_held(JSRuntime *rt);
 
+/* engine.c. Steps of JSON.stringify, for host.c. */
+/* The toJSON of an object or a BigInt, or undefined. One that comes from Array.prototype or Object.prototype does not count. */
+JSValue bv_to_json(JSContext *ctx, JSValueConst value);
+/* Consumes `value`. Gives what is in an object made by Number, String, Boolean or Object(1n), and everything else as it is. */
+JSValue bv_unboxed(JSContext *ctx, JSValue value);
+/* Also true for a Proxy of an array. -1 with an exception. */
+int bv_is_array(JSContext *ctx, JSValueConst value);
+bool bv_is_raw_json(JSValueConst value);
+
 #endif

@@ -93,6 +93,31 @@ test("a message above the limit does not copy the buffer for each operation", ()
   } finally {
     globalThis.Uint8Array = Plain;
   }
-  assert.ok(sizes.length <= 1, `${sizes.length} copies`);
+  assert.equal(sizes.length, 0, `${sizes.length} copies`);
   assert.equal(w.finish(), null);
+});
+
+test("a message may have every byte that the contract allows, and its buffer is never larger", () => {
+  const Plain = globalThis.Uint8Array;
+  const limit = 64 * 1024 * 1024;
+  let largest = 0;
+  globalThis.Uint8Array = class extends Plain {
+    constructor(size: number) {
+      super(size);
+      largest = Math.max(largest, size);
+    }
+  } as typeof Plain;
+  try {
+    // 20 bytes of header, 10 for each text and 4 for the empty audio list. The last text is one of three-byte characters.
+    const first = "x".repeat(limit - 3 * 2 ** 20 - 44);
+    for (const [last, fits] of [["中".repeat(2 ** 20), true], ["中".repeat(2 ** 20 - 1) + "abc", true], ["中".repeat(2 ** 20) + "a", false]] as const) {
+      const w = new ScriptWriter(0);
+      w.createText(1, first);
+      w.createText(2, last);
+      assert.equal(w.finish()?.length, fits ? limit : undefined);
+    }
+  } finally {
+    globalThis.Uint8Array = Plain;
+  }
+  assert.equal(largest, limit);
 });

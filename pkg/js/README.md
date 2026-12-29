@@ -27,7 +27,7 @@ bloodVideo.connect({
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. A `toJSON` counts as in `JSON.stringify`, but not if it comes from `Array.prototype` or `Object.prototype`, so a project cannot remove reports or fonts with it. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
@@ -64,7 +64,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 ## Memory
 
-`memory_limit_bytes` covers what the engine holds while JavaScript runs. It does not cover the parser, because QuickJS-ng's parser can read past a buffer after a failed allocation. The parser also works for `eval` and `new Function`. So three rules limit it:
+`memory_limit_bytes` covers what the engine holds while JavaScript runs. The JSON of a result counts too. It does not cover the parser. The parser also works for `eval` and `new Function`. So three rules limit it:
 
 - **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB. Our largest bundle, with React and not minified, has 0.6 MB.
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
