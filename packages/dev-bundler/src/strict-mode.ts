@@ -33,7 +33,8 @@ export const FRAME = {
 /** Whether esbuild reads the file as one that starts with "use strict". The file must be free of errors. */
 async function saysStrict(path: string, code: string): Promise<boolean> {
   if (!code.includes("use strict")) return false;
-  const loader: Loader = /\.[cm]?ts$/.test(path) ? "ts" : path.endsWith(".tsx") ? "tsx" : "jsx";
+  // As in the build, only .js files may have JSX beside .jsx and .tsx.
+  const loader: Loader = /\.[cm]?ts$/.test(path) ? "ts" : path.endsWith(".tsx") ? "tsx" : /\.[cm]js$/.test(path) ? "js" : "jsx";
   // Only strict code may not have this statement.
   return transform(`${code}\n;with ({}) {}`, { loader, logLevel: "silent", tsconfigRaw: {} }).then(() => false, () => true);
 }
@@ -52,6 +53,8 @@ export class Sides {
   readonly #loose: ReadonlySet<string>;
   readonly #nameOf: (namespace: string, path: string) => string;
   readonly #placeOf: (input: string) => Place;
+  /** The text of every file that is made up here. It must not be in the source map. */
+  readonly made = new Set<string>();
 
   constructor(inputs: Inputs, loose: ReadonlySet<string>, nameOf: (namespace: string, path: string) => string, placeOf: (input: string) => Place) {
     this.#inputs = inputs;
@@ -67,7 +70,7 @@ export class Sides {
 
   /** The start of the loose bundle. It runs nothing. */
   looseEntry(): string {
-    return [...this.#loose].map((input) => `${MODES}.loose[${quote(input)}] = () => require(${quote(`${NAMESPACE}:${input}`)});\n`).join("");
+    return this.#make([...this.#loose].map((input) => `${MODES}.loose[${quote(input)}] = () => require(${quote(`${NAMESPACE}:${input}`)});\n`).join(""));
   }
 
   /** For the bundle of the loose files. It cannot have a stand-in for the files in `refused`. */
@@ -85,13 +88,13 @@ export class Sides {
           // The name ends in .cjs because esbuild reads .mjs as an ES module.
           return { path: `${found.path}.cjs`, namespace: NAMESPACE, pluginData: found.path };
         });
-        build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ pluginData }) => ({ contents: standIn("strict", pluginData as string), loader: "js" }));
+        build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ pluginData }) => ({ contents: this.#make(standIn("strict", pluginData as string)), loader: "js" }));
         // esbuild itself finds the files for a pattern, such as require(`./${name}.js`).
         build.onLoad({ filter: /.*/ }, ({ path, namespace }) => {
           const input = this.#nameOf(namespace, path);
           const detail = refused.get(input);
           if (detail !== undefined) return { errors: [{ text: detail.message, detail }] };
-          return this.#isStrict(input) ? { contents: standIn("strict", input), loader: "js" } : undefined;
+          return this.#isStrict(input) ? { contents: this.#make(standIn("strict", input)), loader: "js" } : undefined;
         });
       },
     };
@@ -126,10 +129,15 @@ export class Sides {
             const load = `() => require(${quote(`${NAMESPACE}:${wanted.push(one) - 1}`)});\n`;
             return this.#loose.has(one.import.path) ? load : `${MODES}.strict[${quote(one.import.path)}] = ${load}`;
           });
-          return { contents: lines.join("") + standIn("loose", input), loader: "js", resolveDir: this.#placeOf(input).folder };
+          return { contents: this.#make(lines.join("") + standIn("loose", input)), loader: "js", resolveDir: this.#placeOf(input).folder };
         });
       },
     };
+  }
+
+  #make(text: string): string {
+    this.made.add(text);
+    return text;
   }
 
   #isStrict(input: string): boolean {

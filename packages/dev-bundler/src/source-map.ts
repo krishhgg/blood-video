@@ -4,8 +4,12 @@ import type { SourceMapPayload } from "node:module";
 export interface Part {
   script: string;
   map: SourceMapPayload;
-  /** Whether this part has the real text of a source. Code from any other source gets no position. */
-  has: (source: string) => boolean;
+}
+
+/** The path of a source, or null if it is not a file. esbuild writes the path of a file as in a URL, but not the other names. */
+export function sourcePath(source: string): string | null {
+  if (source.startsWith("dataurl:")) return null;
+  return source.startsWith("blood-video:") ? source : decodeURIComponent(source);
 }
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -22,17 +26,21 @@ function encode(number: number): string {
 
 const [COMMA, SEMICOLON] = [44, 59];
 
-/** The map of all scripts, one after the other. Each script must end with a line break. */
-export function joinMaps(parts: readonly Part[]): SourceMapPayload {
+/**
+ * The map of all scripts, one after the other. Each script must end with a line break.
+ * Code from a source with one of the texts in `without` gets no position.
+ */
+export function joinMaps(parts: readonly Part[], without: ReadonlySet<string>): SourceMapPayload {
   const [sources, sourcesContent]: [string[], string[]] = [[], []];
   const names: string[] = [];
   let mappings = "";
   // Source, line, column and name are each the difference from the last one in the whole map. The column in the script starts again in each line.
   let [lastSource, lastLine, lastColumn, lastName] = [0, 0, 0, 0];
-  for (const { script, map, has } of parts) {
+  for (const { script, map } of parts) {
     const sourceIndex = map.sources.map((source, index) => {
-      if (source === null || !has(source)) return -1;
-      sourcesContent.push(map.sourcesContent[index] ?? "");
+      const content = map.sourcesContent[index] ?? "";
+      if (source === null || without.has(content)) return -1;
+      sourcesContent.push(content);
       return sources.push(source) - 1;
     });
     const firstName = names.length;

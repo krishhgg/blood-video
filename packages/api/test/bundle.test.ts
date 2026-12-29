@@ -224,7 +224,6 @@ test("an import that we do not have is named, not undefined", async (t) => {
   for (const [index, name] of names.entries()) assert.match(found[index]![2]!, new RegExp(`\\b${name}\\b`));
 });
 
-// Last, because the bundle replaces the clock of this process.
 test("a CommonJS project with JSX renders, and a package may have JSX too", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -253,6 +252,7 @@ registerRoot(() => <Composition id="Common" component={Video} width={6} height={
   }
 });
 
+// Last, because the bundle replaces the clock of this process.
 test("Node and a context without Node's globals send the same bytes", async () => {
   assert.deepEqual(await messages(await load(nodeRealm(), titleCard), all), inOrder);
 });

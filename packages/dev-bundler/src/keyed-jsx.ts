@@ -2,8 +2,9 @@
 // and it leaves out the position. The source map still has it. esbuild marks
 // each of these calls as pure and maps it to the "<" of its element.
 import { SourceMap, type SourceMapPayload } from "node:module";
+import { sourcePath } from "./source-map.ts";
 
-const PLACEHOLDER = '"blood-video:positions"';
+const PLACEHOLDER = 'bloodVideoKeyedJsx.positions = "blood-video:positions";';
 
 /** A variable around the whole bundle. The name is long so that nothing else has it. */
 export const KEYED_JSX_NAME = "bloodVideoKeyedJsx";
@@ -16,7 +17,7 @@ bloodVideoKeyedJsx = function (index, type, { key, ...props }, ...children) {
   for (const name in type?.defaultProps) if (props[name] === undefined) props[name] = type.defaultProps[name];
   return jsxDEV(type, props, key, children.length > 1, { fileName, lineNumber, columnNumber });
 };
-bloodVideoKeyedJsx.positions = ${PLACEHOLDER};
+${PLACEHOLDER}
 `;
 
 /** Sends those calls through our JSX runtime. Each replacement has the length of the original, so the map stays right. */
@@ -32,9 +33,9 @@ export function addKeyedPositions(script: string, mapText: string): string {
       const { originalSource, originalLine, originalColumn } = entry;
       // A call that the user marked as pure maps to its own name.
       if (sources.get(originalSource)?.[originalLine]?.[originalColumn] !== "<") return call;
-      positions.push([originalSource, originalLine + 1, originalColumn + 1]);
+      positions.push([sourcePath(originalSource) ?? originalSource, originalLine + 1, originalColumn + 1]);
       return `bloodVideoKeyedJsx(${positions.length - 1}, `.padEnd(call.length);
     }),
   );
-  return lines.join("\n").replace(PLACEHOLDER, () => JSON.stringify(positions));
+  return lines.join("\n").replace(PLACEHOLDER, () => `bloodVideoKeyedJsx.positions = ${JSON.stringify(positions)};`);
 }

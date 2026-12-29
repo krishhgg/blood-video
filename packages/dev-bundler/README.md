@@ -89,7 +89,7 @@ The bundler reports BV1001 to BV1020, and BV9003 for a fault of its own, listed 
 - Sass and Less are not supported.
 - A CommonJS file in loose mode cannot load an `.mjs` file, or a file of a package with `"type": "module"`, through a computed path such as `require("./parts/" + name)`. That is BV1009. Other files work.
 - Two `import()` calls of the same ES module in a loose file give two objects with the same contents.
-- A file that starts with `("use strict")` or `"use\x20strict"` is strict here. In the language neither is a directive.
+- A file that starts with `("use strict")`, or with the directive written with an escape such as `"use\x20strict"`, `"use\u0020strict"` or a line continuation, is strict here. In the language none of these is the directive.
 - A `data:` module is always strict.
 - If the tsconfig is strict, an octal number such as `010` in a CommonJS file of the project is accepted.
 - The npm package is not recognised behind a `compilerOptions.paths` alias that leads through a link in a `node_modules` folder which is not in or above the root or the importing file's folder, such as `src/sub/node_modules/remotion -> ../../../vendor/rem`. esbuild only reports the real path of the file, `vendor/rem/index.js`.

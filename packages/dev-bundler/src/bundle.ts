@@ -14,7 +14,7 @@ import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { realPath } from "./real-path.ts";
-import { joinMaps } from "./source-map.ts";
+import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
 
 export type { Asset } from "./assets.ts";
@@ -445,10 +445,7 @@ async function bundleApart({ root, own }: Context, first: Built, loose: Readonly
     if (unknown.length > 0) return [fault(`the builds have different files: ${unknown.join(", ")}`)];
     if (!before.styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
     const [looseSide, strictSide] = parts;
-    const map = joinMaps([
-      { script: looseSide.script, map: JSON.parse(looseSide.map) as SourceMapPayload, has: (source) => loose.has(source) },
-      { script: strictSide.script, map: JSON.parse(strictSide.map) as SourceMapPayload, has: (source) => !loose.has(source) },
-    ]);
+    const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
     return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles: before.styles, sizes };
   } catch (error) {
@@ -461,7 +458,8 @@ const fault = (message: string) => problem("bundlerFault", "development bundler"
 /** The place in the project for a line and a column of the script, both from 0. */
 function sourceAt(map: string, line: number, column: number): SourcePosition | null {
   const entry = new SourceMap(JSON.parse(map) as SourceMapPayload).findEntry(line, column);
-  return "originalSource" in entry ? { file: entry.originalSource, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : null;
+  const file = "originalSource" in entry ? sourcePath(entry.originalSource) : null;
+  return "originalSource" in entry && file !== null ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : null;
 }
 
 /** esbuild accepts some code that no engine does, and code in a file that the tsconfig makes strict may not be valid there. */

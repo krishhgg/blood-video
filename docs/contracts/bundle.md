@@ -20,7 +20,7 @@ The bundler writes a folder. Everything after it reads that folder and nothing e
 The file follows [the JSON rules](README.md#rules-for-json), so a bundle has exactly one `bundle.json`. It is shown here with line breaks.
 
 - **script** is one UTF-8 script with no `import` or `export`. It holds the project, React and our writing API.
-- **source_map** is a version 3 source map for the script. Its source paths are relative to the project root and use `/`. Diagnostics use it to name the user's file and line.
+- **source_map** is a version 3 source map for the script. Its source paths are relative to the project root and use `/`. Some characters in them, such as `é`, `#` and `%`, are percent-encoded, as in a URL. Diagnostics use it to name the user's file and line.
 - **stylesheets** are in cascade order.
 - **assets** holds every image, font, video and sound. `url` is the exact string the script uses, such as an image's `src` or an audio record's `asset`. Assets are sorted by the UTF-8 bytes of `url`, and each URL appears once. Two URLs may share a file.
 - **path** is relative to the folder that holds `bundle.json` and uses `/`. It cannot contain `..`, `.`, empty parts, `:`, `\` or control characters (U+0000 to U+001F and U+007F to U+009F).

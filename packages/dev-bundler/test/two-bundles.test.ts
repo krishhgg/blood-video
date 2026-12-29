@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import * as esbuild from "esbuild";
 import { type BundleResult, bundle } from "../src/bundle.ts";
-import { joinMaps } from "../src/source-map.ts";
+import { joinMaps, sourcePath } from "../src/source-map.ts";
 import { Sides } from "../src/strict-mode.ts";
 import { engines, project } from "./run-bundle.ts";
 
@@ -276,6 +276,61 @@ test("the joined source map is right in every kind of file and at the border", a
   }
 });
 
+test("any file name keeps its positions on both sides of the border", async (t) => {
+  // The last one is what esbuild writes into the map for the first one.
+  const names = ["café.js", "scene#1.js", "100%.js", "日本語.js", "a b.js", "caf%C3%A9.js"];
+  const code = (name: string) => `// ${name}\nexports.make = (p) => <b {...p} key="k" />;\nexports.fail = () => {\n  throw new Error("x");\n};\n`;
+  const files: Files = { "package.json": "{}", ...pkg("loose", {}) };
+  const paths: string[] = [];
+  for (const name of names) {
+    files[`src/${name}`] = code(name).replaceAll("exports.", "export const ");
+    files[`node_modules/loose/${name}`] = code(name);
+    paths.push(`src/${name}`, `node_modules/loose/${name}`);
+  }
+  const imports = paths.map((path, index) => `import * as m${index} from ${JSON.stringify(path.startsWith("src/") ? path.replace("src/", "./") : `../${path}`)};\n`);
+  files["src/index.js"] = `import { registerRoot } from "remotion";\n${imports.join("")}const all = [${paths.map((_, index) => `m${index}`).join(", ")}];\nout.push(...all.map(({ fail }) => { try { fail(); } catch (error) { return error.stack; } }));\nregisterRoot(() => all.map(({ make }) => make({ id: "p" })));\n`;
+  const result = succeeded(await build(project(t, files)));
+  const [script, mapText] = [text(result.files["bundle.js"]), text(result.files["bundle.js.map"])];
+  assert.match(script, /\bbloodVideoModes\b/);
+  const map = new SourceMap(JSON.parse(mapText) as SourceMapPayload);
+
+  const stacks = JSON.parse(await engines.V8(BEFORE, script, "JSON.stringify(out)")) as string[];
+  const thrown = stacks.map((stack) => {
+    const [, line, column] = /bundle\.js:(\d+):(\d+)/.exec(stack) ?? [];
+    const { originalSource, originalLine, originalColumn } = map.findEntry(Number(line) - 1, Number(column) - 1) as SourceMapping;
+    return [sourcePath(originalSource), originalLine + 1, originalColumn + 1];
+  });
+  assert.deepEqual(thrown, paths.map((path) => [path, 4, 9]));
+
+  const { sources, sourcesContent } = map.payload;
+  const contents = new Map(sources.map((source, index) => [sourcePath(source ?? ""), sourcesContent[index]]));
+  for (const path of [...paths, "src/index.js"]) assert.equal(contents.get(path), files[path], path);
+
+  for (const [name, run] of Object.entries(engines)) {
+    const drawn = JSON.parse(await run(BEFORE, script, "JSON.stringify(renderFrame(0))")) as { source: unknown }[];
+    assert.deepEqual(drawn.map(({ source }) => source), paths.map((fileName) => ({ fileName, lineNumber: 2, columnNumber: fileName.startsWith("src/") ? 28 : 23 })), name);
+  }
+
+  // esbuild does not look into regular expressions, so the bundler finds this error in the script.
+  for (const name of names) {
+    for (const [path, broken] of [[`src/${name}`, "export {};\nout.f = /(/;\n"], [`node_modules/loose/${name}`, "exports.a = 1;\nout.f = /(/;\n"]] as const) {
+      const refused = await build(project(t, { ...files, [path]: broken, "src/index.js": `import ${JSON.stringify(path.startsWith("src/") ? path.replace("src/", "./") : `../${path}`)};\nimport "loose/a b.js";\n` }));
+      assert.deepEqual(refused.diagnostics.map(({ code, source }) => ({ code, ...source })), [{ code: "BV1017", file: path, line: 2, column: 9 }]);
+    }
+  }
+  const inUrl = await build(project(t, { "package.json": "{}", "src/index.js": 'import "data:text/javascript,out.f = /(/";\n' }));
+  assert.deepEqual(inUrl.diagnostics.map(({ code, source }) => [code, source]), [["BV1017", null]]);
+});
+
+test("a file may contain the text that the bundler replaces", async (t) => {
+  const root = project(t, {
+    "package.json": "{}",
+    "src/index.js": 'const { registerRoot } = require("remotion");\nconst p = {};\nout.push("blood-video:positions");\nregisterRoot(() => <b {...p} key="k" />);\n',
+  });
+  const script = text(succeeded(await build(root)).files["bundle.js"]);
+  assert.equal(await engines.V8(BEFORE, script, "JSON.stringify([out, renderFrame(0)[0].source.lineNumber])"), '[["blood-video:positions"],4]');
+});
+
 test("joined maps give what each map gives alone", async () => {
   const code = (seed: number) => Array.from({ length: 40 }, (_, index) => `${"  ".repeat((seed * index) % 5)}call${index % 7}({ a${index}: ${index} }, function name${seed}() { return ${"x".repeat((index * seed) % 60) || 1}; });${index % 9 === 0 ? "\n" : ""}`).join("\n");
   const parts = await Promise.all(
@@ -283,18 +338,18 @@ test("joined maps give what each map gives alone", async () => {
       const options = { stdin: { contents: code(seed), sourcefile: `${seed}.js` }, outfile: "out.js", write: false, sourcemap: "external", minifyIdentifiers: seed === 2, format: "iife" } as const;
       const { outputFiles } = await esbuild.build(options);
       const [map, script] = outputFiles.map(({ text }) => text) as [string, string];
-      return { script, map: JSON.parse(map) as SourceMapPayload, has: (source: string) => source !== "3.js" };
+      return { script, map: JSON.parse(map) as SourceMapPayload, isKept: seed !== 3 };
     }),
   );
-  const joined = new SourceMap(joinMaps(parts));
+  const joined = new SourceMap(joinMaps(parts, new Set([code(3)])));
   assert.deepEqual(joined.payload.sources, ["1.js", "2.js"]);
   let start = 0;
-  for (const { script, map, has } of parts) {
+  for (const { script, map, isKept } of parts) {
     const alone = new SourceMap(map);
     for (const [line, text] of script.split("\n").slice(0, -1).entries()) {
       for (let column = 0; column <= text.length; column++) {
         const [a, b] = [alone.findEntry(line, column) as SourceMapping, joined.findEntry(start + line, column) as SourceMapping];
-        if ("originalSource" in a && a.generatedLine === line && has(a.originalSource)) assert.deepEqual({ ...b, generatedLine: b.generatedLine - start }, { ...a });
+        if ("originalSource" in a && a.generatedLine === line && isKept) assert.deepEqual({ ...b, generatedLine: b.generatedLine - start }, { ...a });
         else assert.ok(!("originalSource" in b) || b.generatedLine < start + line);
       }
     }
