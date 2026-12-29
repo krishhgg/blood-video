@@ -119,18 +119,20 @@ A background is left out if something opaque in the box covers it: an image, a c
 
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
-**Known miss.** Near half a pixel, single lines are still 1 px off for a frame. We took 45,090 places of a line in zooms from 1 to 1.1 over 90 frames, and compared the 216 that come within 0.0001 px of a half with captures, which are the same on Linux arm64 and x86-64. By our formulas 43 of them are on the wrong side. 6 are left once `pkg/draw` rounds the scaled baseline to 32 bits too. One of the 6: a line 349 px below the top of its element, which starts at 37 px and is scaled by 1.1 around 14 px. Part of the rest comes from the tiles in which the browser draws, which do not belong to the page.
+**Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
 Clips, corners and scales still differ from Chromium in single pixels at edges. Each number is the largest that we saw, of 255, on Linux arm64:
 
 | Known difference | How far off |
 |---|---|
 | **A scaled element that `overflow: hidden` cuts at an edge between two pixels.** Chromium cuts all layers of the element at once, and we cut each one. It shows in a line of one pixel, where a background lies under a border or something else. The drawing can do it, but the painter does not tell it yet which elements are only scaled: it always sends `pure_scale: false`. An element that is only moved is right, and so is a cut on a whole pixel. | 62 |
-| Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 54 |
-| Round borders of 1 px | 49 |
+| Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 51 |
+| A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
+| Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
-| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale | 55 |
-| A blurred shadow on whole pixels, stretched by up to 4 to 1. A browser ends it with a hard edge. Above 4 to 1 there is a warning, see below. | 14 |
+| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 44 |
+| A blurred shadow on whole pixels, stretched by up to 4 to 1. A browser ends it with a hard edge. Above 4 to 1 there is a warning, see below. | 15 |
+| A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
 
 What is laid out but cannot be painted exactly is refused with BV5010:
 
@@ -149,7 +151,7 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
-| A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 192 shadows with a stretch from 4.2 to 50 to 1, single pixels were up to 48 of 255 off, on Linux arm64. A browser sometimes ends such a shadow with a hard edge. |
+| A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with a stretch from 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. A browser sometimes ends such a shadow with a hard edge. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
