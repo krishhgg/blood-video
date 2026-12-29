@@ -9,14 +9,18 @@
 | CPU readbacks | 0 | 0 |
 | Lowest SSIM at 1080p: Y, Cb, Cr | 0.9983, 0.9922, 0.9917 | 0.9979, **0.9859, 0.9861** |
 | Lowest SSIM at 2160p: Y, Cb, Cr | 0.9992, 0.9951, 0.9954 | 0.9989, 0.9923, 0.9924 |
-| Lowest single 8x8 window at 1080p: Y, Cb, Cr | 0.873, 0.881, 0.755 | 0.865, **0.248, 0.229** |
-| Lowest single 8x8 window at 2160p: Y, Cb, Cr | 0.684, 0.834, 0.838 | 0.696, **0.248, 0.228** |
 | Largest error in a flat patch | 0 codes | 1 code |
 | Encoder shares our surface pool | yes | no |
 
-The pass line is 0.99 for the mean of every frame, so BGRA misses it at 1080p. The pixel check also refuses any window below 0.5, a limit we chose after seeing these numbers, and BGRA fails that at both sizes. NV12 also costs little, and leaves the colour maths in our hands.
+**Why NV12:**
 
-**BGRA hides a conversion.** The list of input formats the encoder reports (`VideoEncoderPixelBufferAttributes`) has no BGRA, and `PixelBufferPoolIsShared` is false on that route. VideoToolbox must therefore convert each frame into a surface of its own. Neither left nor centre chroma in our reference matches its result to 0.99, so its chroma filter is not ours. Flat areas, where no filter matters, also differ by one code, so its matrix or rounding differs too.
+- We choose the chroma filter, the matrix and the rounding, and the surface we make is what the encoder reads. With BGRA, Apple chooses them, does not document them, and may change them.
+- It passes the 0.99 line at both sizes. BGRA misses it at 1080p.
+- It costs 0.21 ms of GPU time per frame at 1080p and 0.81 ms at 2160p, and does not slow the encoder.
+
+BGRA is not a damaged picture. Its scores are lower because it is compared with our filter and Apple uses another one, and at 2160p it passes. NV12 does not win on energy or memory either: in the tables below, both are about equal or slightly better for BGRA. A frame is smaller as NV12 (3.1 MB against 8.3 MB), but we draw in BGRA first, so we hold both.
+
+**BGRA hides a conversion.** The list of input formats the encoder reports (`VideoEncoderPixelBufferAttributes`) has no BGRA, and `PixelBufferPoolIsShared` is false on that route. VideoToolbox must therefore convert each frame into a surface of its own. Its chroma filter is not ours. The edges of a flat patch show a sharp step across and a soft one down, which fits weights of 1, 1 across and 1, 3, 3, 1 down. Ours are 1, 2, 1 across and 1, 1 down. Flat areas, where no filter matters, also differ by one code, so its matrix or rounding differs too.
 
 **What we could not see:** which hardware does that conversion, and how long it takes. It takes no pixel locks in our process, and the encoder's helper process used under 0.1 s of CPU time for 150 frames at 2160p on every route, so a CPU conversion is unlikely. It did not slow the encoder either. We read that time every 0.1 s while `./encode_mac encode ROUTE 2160 150 60 out.h264` ran, and took the last value of the process that the run had started:
 
