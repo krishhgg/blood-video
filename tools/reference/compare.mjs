@@ -6,6 +6,7 @@
 //   --boxes FILE                  the same from JSON: { "name": { "x": 0, "y": 0, "width": 0, "height": 0 } }
 //   --min-ssim N                  fail when the whole-frame SSIM is lower
 //   --min-box-ssim N              fail when the SSIM of a box is lower (default: --min-ssim)
+//   --min-worst-window N          fail when any single SSIM window scores lower, in the frame or a box
 //   --max-difference N            fail when any channel of any pixel differs by more, 0 to 255
 //   --diff PATH                   write a diff PNG, or a folder of them for folders
 //   --json FILE                   write every number
@@ -18,13 +19,6 @@ import { parseArgs } from "node:util";
 import { compare, decode, diffImage, encode } from "./lib/compare.mjs";
 import { save } from "./lib/files.mjs";
 
-function number(text, name, max) {
-  if (text === undefined) return undefined;
-  const value = Number(text);
-  if (text.trim() === "" || !(value >= 0 && value <= max)) throw new Error(`${name} must be from 0 to ${max}, got "${text}"`);
-  return value;
-}
-
 function main() {
   const { values: args, positionals } = parseArgs({
     allowPositionals: true,
@@ -33,6 +27,7 @@ function main() {
       boxes: { type: "string" },
       "min-ssim": { type: "string" },
       "min-box-ssim": { type: "string" },
+      "min-worst-window": { type: "string" },
       "max-difference": { type: "string" },
       diff: { type: "string" },
       json: { type: "string" },
@@ -46,14 +41,15 @@ function main() {
     const match = text.match(/^([^=]+)=(\d+),(\d+),(\d+),(\d+)$/);
     if (!match) throw new Error(`Bad --box "${text}"`);
     const [x, y, width, height] = match.slice(2).map(Number);
+    if (Object.hasOwn(boxes, match[1])) throw new Error(`There are two boxes named "${match[1]}"`);
     boxes[match[1]] = { x, y, width, height };
   }
-  const limits = {
-    ssim: number(args["min-ssim"], "--min-ssim", 1),
-    boxSsim: number(args["min-box-ssim"], "--min-box-ssim", 1),
-    maxDifference: number(args["max-difference"], "--max-difference", 255),
-  };
-  if (limits.boxSsim !== undefined && Object.keys(boxes).length === 0) throw new Error("--min-box-ssim needs a box");
+  // compare() checks the values. An empty text would become 0, so it is turned into NaN here.
+  const flags = { ssim: "min-ssim", boxSsim: "min-box-ssim", worstWindow: "min-worst-window", maxDifference: "max-difference" };
+  const limits = {};
+  for (const [name, flag] of Object.entries(flags)) {
+    if (args[flag] !== undefined) limits[name] = args[flag].trim() === "" ? Number.NaN : Number(args[flag]);
+  }
 
   const folders = [reference, candidate].map((path) => statSync(path).isDirectory());
   if (folders[0] !== folders[1]) throw new Error("Compare two files or two folders");
@@ -85,9 +81,12 @@ function main() {
     for (const failure of failures) console.log(`  FAIL ${name}: ${failure}`);
   }
   const failed = results.filter((r) => r.pass === false).length;
-  const verdict = failed > 0 ? "failed" : results.every((r) => r.pass) ? "passed" : "not judged";
+  const passed = results.filter((r) => r.pass === true).length;
+  const unjudged = results.length - failed - passed;
+  const verdict = failed > 0 ? "failed" : unjudged === 0 ? "passed" : "not judged";
   if (args.json) save(args.json, { verdict, limits, boxes, results });
-  console.log(verdict === "not judged" ? "NOT JUDGED: give at least one limit" : `${verdict.toUpperCase()}: ${results.length - failed} of ${results.length} pictures passed`);
+  console.log(`${verdict.toUpperCase()}: ${passed} passed, ${failed} failed, ${unjudged} not judged`);
+  if (unjudged > 0) console.log("Give at least one limit to judge a picture");
   return { passed: 0, failed: 1, "not judged": 3 }[verdict];
 }
 

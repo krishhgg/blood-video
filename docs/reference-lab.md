@@ -82,7 +82,7 @@ No flag sets text contrast or gamma, so the browser's defaults apply. The captur
 
 ```sh
 node tools/reference/compare.mjs REFERENCE CANDIDATE \
-  --box title=130,250,920,280 --min-ssim 0.99 --max-difference 40 --diff out/diff.png --json out/result.json
+  --box title=130,250,920,280 --min-ssim 0.99 --min-worst-window 0.9 --max-difference 40 --diff out/diff.png --json out/result.json
 ```
 
 `REFERENCE` and `CANDIDATE` are two PNG files, or two folders of frames with the same names. The limits above only show the syntax. They are not our pass line.
@@ -90,6 +90,8 @@ node tools/reference/compare.mjs REFERENCE CANDIDATE \
 - SSIM uses an 11x11 Gaussian window, sigma 1.5, on each channel. The result is the lowest channel. `worst window` is the lowest single window.
 - The largest channel difference and the share of changed pixels cover the whole picture, including the 5 px edge where SSIM is weakest.
 - **Give a box for every piece of text.** In the tests, an empty page with the right background colour scores above 0.9 on the whole frame and below 0.3 in the text box.
+- **Or limit the worst window** with `--min-worst-window`. In review, a page with one word missing scored 0.994 on the whole frame and 0.004 in its worst window.
+- A misspelled, empty or out-of-range limit is an error, in the command and in `compare()` in `lib/compare.mjs`.
 - A missing or extra frame, another size, or a flat candidate always fails.
 - Exit codes: 0 passed, 1 failed, 2 could not compare, 3 no limit given.
 

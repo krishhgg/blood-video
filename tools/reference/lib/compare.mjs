@@ -114,11 +114,31 @@ export function compareBox(reference, candidate, box) {
   };
 }
 
+// Highest allowed value of each limit. The lowest is 0.
+const LIMITS = { ssim: 1, boxSsim: 1, worstWindow: 1, maxDifference: 255 };
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// A limit that we do not understand must stop the comparison. Skipping it would pass a wrong picture.
+function checkOptions(options) {
+  for (const key of Object.keys(options)) if (key !== "boxes" && key !== "limits") throw new Error(`Unknown option "${key}"`);
+  const { boxes = {}, limits = {} } = options;
+  if (!isObject(boxes)) throw new Error("Boxes must be an object of named boxes");
+  if (!isObject(limits)) throw new Error("Limits must be an object");
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Object.hasOwn(LIMITS, name)) throw new Error(`Unknown limit "${name}". The limits are ${Object.keys(LIMITS).join(", ")}`);
+    if (!Number.isFinite(value) || value < 0 || value > LIMITS[name]) throw new Error(`Limit ${name} must be a number from 0 to ${LIMITS[name]}, got ${value}`);
+  }
+  if ("boxSsim" in limits && Object.keys(boxes).length === 0) throw new Error("Limit boxSsim needs at least one box");
+  return { boxes, limits };
+}
+
 /**
  * Compares two decoded pictures, as a whole and in named boxes.
- * limits: { ssim, boxSsim, maxDifference }. Each limit is optional, but without any there is no verdict.
+ * limits: { ssim, boxSsim, worstWindow, maxDifference }. Leave out the ones you do not want. boxSsim
+ * replaces ssim for boxes. The other limits hold for the frame and every box. Without any limit, pass is null.
  */
-export function compare(reference, candidate, { boxes = {}, limits = {} } = {}) {
+export function compare(reference, candidate, options = {}) {
+  const { boxes, limits } = checkOptions(options);
   if (reference.width !== candidate.width || reference.height !== candidate.height) {
     const failure = `size is ${candidate.width}x${candidate.height}, expected ${reference.width}x${reference.height}`;
     return { pass: false, failures: [failure], frame: null, boxes: {} };
@@ -130,13 +150,16 @@ export function compare(reference, candidate, { boxes = {}, limits = {} } = {}) 
   const judge = (name, result, minimum) => {
     if (result.candidateBlank) failures.push(`${name}: candidate is one flat colour and the reference is not`);
     if (minimum !== undefined && !(result.ssim >= minimum)) failures.push(`${name}: SSIM ${result.ssim.toFixed(6)} is below ${minimum}`);
+    if (limits.worstWindow !== undefined && !(result.worstWindow >= limits.worstWindow)) {
+      failures.push(`${name}: worst window ${result.worstWindow.toFixed(6)} is below ${limits.worstWindow}`);
+    }
     if (limits.maxDifference !== undefined && !(result.maxDifference <= limits.maxDifference)) {
       failures.push(`${name}: channel difference ${result.maxDifference} is above ${limits.maxDifference}`);
     }
   };
   judge("frame", frame, limits.ssim);
   for (const [name, result] of Object.entries(boxResults)) judge(name, result, limits.boxSsim ?? limits.ssim);
-  const judged = Object.values(limits).some((limit) => limit !== undefined);
+  const judged = Object.keys(limits).length > 0;
   return { pass: failures.length > 0 ? false : judged ? true : null, failures, frame, boxes: boxResults };
 }
 

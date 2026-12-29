@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { compare, decode, diffImage, encode } from "../lib/compare.mjs";
 import { save } from "../lib/files.mjs";
+import { temporaryFolder } from "./folder.mjs";
 
 const W = 320;
 const H = 180;
@@ -107,8 +107,8 @@ test("the diff image marks changed pixels only, and even a change of one level",
   }
 });
 
-test("command line: exit codes, frame folders, JSON and diff files", () => {
-  const dir = mkdtempSync(join(tmpdir(), "compare-"));
+test("command line: exit codes, frame folders, JSON and diff files", (t) => {
+  const dir = temporaryFolder(t);
   const put = (path, picture) => save(join(dir, path), encode(picture));
   for (const f of ["1.png", "2.png"]) for (const side of ["ref", "same", "short", "bad", "extra"]) put(`${side}/${f}`, reference);
   put("bad/2.png", paint((x, y) => page(x - 1, y)));
@@ -130,4 +130,98 @@ test("command line: exit codes, frame folders, JSON and diff files", () => {
   assert.equal(run("ref", "nowhere", ...box)[0], 2);
   assert.equal(run("ref", "same", "--min-ssim", "98")[0], 2);
   assert.equal(run("ref/1.png", "same/1.png", "--max-difference", "0")[0], 0);
+
+  // Boxes from a file are used, and bad ones are refused.
+  const boxesFile = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value));
+  boxesFile("boxes.json", { text });
+  boxesFile("array.json", [text]);
+  boxesFile("null.json", null);
+  const fromFile = run("ref", "bad", "--boxes", "boxes.json", "--min-box-ssim", "0.98");
+  assert.equal(fromFile[0], 1);
+  assert.match(fromFile[1], /FAIL 2.png: text: SSIM/);
+  for (const file of ["array.json", "null.json"]) {
+    assert.deepEqual(run("ref", "same", "--boxes", file, "--min-ssim", "0.98"), [2, "Boxes must be an object of named boxes\n"]);
+  }
+  const twice = /two boxes named "text"/;
+  assert.match(run("ref", "same", ...box, "--box", "text=0,0,20,20")[1], twice);
+  assert.match(run("ref", "same", "--boxes", "boxes.json", ...box)[1], twice);
+
+  // Limits reach the library, which refuses bad ones.
+  assert.equal(run("ref", "bad", "--min-worst-window", "0.5")[0], 1);
+  assert.equal(run("ref", "same", "--min-worst-window", "1")[0], 0);
+  assert.match(run("ref", "same", "--min-box-ssim", "0.9")[1], /needs at least one box/);
+  for (const bad of ["NaN", "", " ", "Infinity", "1.1", "abc"]) {
+    for (const flag of ["--min-ssim", "--min-worst-window"]) assert.equal(run("ref", "same", flag, bad)[0], 2, `${flag} "${bad}"`);
+  }
+  assert.equal(run("ref", "same", "--max-difference", "256")[0], 2);
+  assert.equal(run("ref", "same", "--min-ssin", "0.9")[0], 2);
+
+  // A picture that nothing judged is not counted as passed.
+  put("part/1.png", paint((x, y) => page(x - 1, y)));
+  const part = run("ref", "part");
+  assert.equal(part[0], 1);
+  assert.match(part[1], /FAILED: 0 passed, 1 failed, 1 not judged/);
+});
+
+const seeThrough = (inside, alpha) => {
+  const picture = paint(page);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) picture.data[(y * W + x) * 4 + 3] = alpha;
+  return picture;
+};
+
+test("alpha alone counts in SSIM, in the largest difference and in the diff picture", () => {
+  const { frame } = compare(reference, seeThrough(() => true, 0));
+  assert.ok(frame.ssim < 0.01, `${frame.ssim}`);
+  assert.equal(frame.maxDifference, 255);
+  assert.equal(frame.changedShare, 1);
+
+  const hole = (x, y) => x >= 200 && x < 220 && y >= 100 && y < 120;
+  const { data } = diffImage(reference, seeThrough(hole, 128));
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const at = (y * W + x) * 4;
+      assert.equal(data[at] - data[at + 1] > 50, hole(x, y), `${x},${y}`);
+    }
+  }
+});
+
+test("the worst window catches a small loss that the whole frame hides", () => {
+  // One 14 px piece of the text is gone.
+  const missing = paint((x, y) => (x >= 40 && x < 54 ? [246, 241, 231] : page(x, y)));
+  const { frame } = compare(reference, missing);
+  assert.ok(frame.ssim > 0.98, `${frame.ssim}`);
+  assert.ok(frame.worstWindow < 0.1, `${frame.worstWindow}`);
+  assert.equal(compare(reference, missing, { limits: { ssim: 0.98 } }).pass, true);
+  const strictWindow = compare(reference, missing, { limits: { ssim: 0.98, worstWindow: 0.9 } });
+  assert.equal(strictWindow.pass, false);
+  assert.match(strictWindow.failures[0], /^frame: worst window/);
+  // It holds inside boxes too.
+  assert.match(compare(reference, missing, { boxes: { text }, limits: { worstWindow: 0.9 } }).failures[1], /^text: worst window/);
+  assert.equal(compare(reference, reference, { boxes: { text }, limits: { worstWindow: 1 } }).pass, true);
+});
+
+test("boxes use the frame limit when they have none of their own", () => {
+  const missing = paint((x, y) => (x >= 40 && x < 54 ? [246, 241, 231] : page(x, y)));
+  const judge = (limits) => compare(reference, missing, { boxes: { text }, limits });
+  assert.match(judge({ ssim: 0.98 }).failures.join(), /^text: SSIM .* is below 0.98$/);
+  assert.equal(judge({ ssim: 0.98, boxSsim: 0 }).pass, true);
+});
+
+test("a limit that is misspelled, not a number or out of range is an error, never a pass", () => {
+  const shifted = paint((x, y) => page(x - 1, y));
+  const run = (options) => () => compare(reference, shifted, options);
+  for (const name of ["minSsim", "maxDiff", "SSIM", "toString"]) assert.throws(run({ limits: { [name]: 0.99 } }), /Unknown limit/, name);
+  for (const name of ["ssim", "boxSsim", "worstWindow", "maxDifference"]) {
+    for (const value of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY, -0.001, 255.001, "0.9", true, [0.9]]) {
+      assert.throws(run({ boxes: { text }, limits: { [name]: value } }), /must be a number from 0/, `${name}: ${value}`);
+    }
+  }
+  for (const name of ["ssim", "boxSsim", "worstWindow"]) assert.throws(run({ boxes: { text }, limits: { [name]: 1.001 } }), /from 0 to 1,/);
+  assert.throws(run({ limits: { boxSsim: 0.99 } }), /needs at least one box/);
+  assert.throws(run({ limits: null }), /Limits must be an object/);
+  assert.throws(run({ limits: [0.99] }), /Limits must be an object/);
+  assert.throws(run({ boxes: [text], limits: { ssim: 0.9 } }), /Boxes must be an object/);
+  assert.throws(run({ limit: { ssim: 0.99 } }), /Unknown option "limit"/);
+  // The check comes first, so a wrong size does not hide it.
+  assert.throws(() => compare(reference, paint(page, W, H - 1), { limits: { minSsim: 0.99 } }), /Unknown limit/);
 });
