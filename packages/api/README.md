@@ -153,11 +153,21 @@ The same composition and props stay mounted from frame to frame, in any order. O
 
 | | Title card, 150 frames | 500 moving elements, 300 frames |
 | --- | --- | --- |
-| First frame, median | 1.6 ms | 11.4 ms |
-| Later frames, median | 0.22 ms | 4.2 ms |
-| Later frames, 95th percentile | 0.42 ms | 5.1 ms |
-| Later frames, slowest | 6.0 ms | 9.1 ms |
+| First frame, median | 1.5 ms | 10.4 ms |
+| Later frames, median | 0.15 ms | 3.0 ms |
+| Later frames, 95th percentile | 0.25 ms | 3.7 ms |
+| Later frames, slowest | 1.2 ms | 27 ms |
 | First message | 1,781 bytes | 187,071 bytes |
 | Later messages, median and largest | 260 and 1,770 bytes | 85,986 and 86,627 bytes |
 
 This is JavaScript time only, with fonts answered at once. It says nothing about other engines or about drawing.
+
+V8 hides costs that a plain interpreter has. `node packages/api/test/measure-quickjs.ts` measures 100 frames of the same two projects in the WebAssembly build of QuickJS, in order and shuffled, and prints a hash of all messages. A change that is only meant to save time must keep the hashes. On the same computer:
+
+| | Title card | 500 moving elements |
+| --- | --- | --- |
+| First frame | 5.6 ms | 66 ms |
+| Later frames in order, median and 95th percentile | 1.3 and 1.6 ms | 36 and 38 ms |
+| Later frames shuffled, median and 95th percentile | 1.4 and 2.6 ms | 35 and 37 ms |
+
+About 11 ms of each frame with 500 elements go into writing the bytes of its message.

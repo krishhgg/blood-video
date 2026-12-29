@@ -88,7 +88,23 @@ const Loading = () => {
   return h(Fragment, null, f >= 5 && h(Waiting), h(Suspense, { fallback: "wait" }, h("p", { style: { color: "red" } }, "beside ", f), f % 8 > 3 && h(Loaded)));
 };
 
-const scenes: Record<string, ComponentType> = { StyleOrder, Children, Reused, Attributes, Ids, Moving, Loading };
+// One child that is text, no child, and other children, in every sequence.
+const OnlyText = () => {
+  const f = useCurrentFrame();
+  const kinds = [`${f}`, "", null, f, h("b", null, "bold"), ["a", h("i", { key: "i" }, f)], ["x"], "same"];
+  return h("div", null, h("p", null, kinds[f % 8]), h("p", null, kinds[(f * 5 + 1) % 8]), h("p", null, kinds[Math.floor(f / 3)]));
+};
+
+// The project changes one style object and passes it again.
+const reused: Record<string, unknown> = {};
+const ChangedObject = () => {
+  const f = useCurrentFrame();
+  reused["left"] = f;
+  reused["top"] = f % 2;
+  return h("div", null, h("p", { style: reused }), h("p", { style: reused, title: "b" }));
+};
+
+const scenes: Record<string, ComponentType> = { StyleOrder, Children, Reused, Attributes, Ids, Moving, Loading, OnlyText, ChangedObject };
 registerRoot(() => h(Fragment, null, Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 100, height: 50, fps: 30, durationInFrames: 24 }))));
 
 type Trees = Map<number, ReplayedNode[]>;
@@ -149,4 +165,11 @@ test("a waiting frame says what it waits for", async () => {
   assert.equal(result.status, "frame");
   if (result.status === "frame") last!.apply(result.bytes);
   assert.match(JSON.stringify(last!.tree()), /loaded.*lazy/);
+});
+
+test("empty text makes no node, new or after other text", async () => {
+  for (const order of [[1], [0, 1], [4, 1]]) {
+    const [box] = (await trees("OnlyText", order, starts++)).get(1)!;
+    assert.deepEqual(box!.children![0]!.children, [], `after ${order.join()}`);
+  }
 });

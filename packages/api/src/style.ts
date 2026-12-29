@@ -1,14 +1,31 @@
 // React's props to CSS text and HTML attributes. The rules are React's own, and test/content.test.ts compares them with react-dom.
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 
+/** Names and their values, side by side. They never change once they are in a Content. */
+export interface Texts {
+  readonly names: readonly string[];
+  readonly values: readonly string[];
+}
 /** Everything SceneOps says about one element, apart from its children. */
 export interface Content {
   className: string;
   /** In the order of the style object. */
-  style: Map<string, string>;
-  attributes: Map<string, string>;
+  style: Texts;
+  attributes: ReadonlyMap<string, string>;
   problems: Diagnostic[];
+  /** False when no text has anything from useId() in it. */
+  mayHaveId: boolean;
+  /** What `style` was made from, if there is exactly one text for each key. It belongs to the newest Content of an element. */
+  written: { keys: string[]; values: unknown[] } | null;
 }
+
+/** What React's useId() begins with, after a "_". */
+export const ID_PREFIX = "bv-";
+const ID_START = `_${ID_PREFIX}`;
+export const hasId = (text: string): boolean => text.includes(ID_START);
+
+const NO_TEXTS: Texts = { names: [], values: [] };
+const NO_ATTRIBUTES: ReadonlyMap<string, string> = new Map();
 
 const words = (text: string) => new Set(text.split(/\s+/));
 
@@ -21,42 +38,106 @@ const UNITLESS = words(`animation-iteration-count aspect-ratio border-image-outs
   -webkit-flex-positive -webkit-line-clamp -moz-animation-iteration-count -moz-box-flex -moz-box-flex-group -moz-line-clamp -ms-animation-iteration-count
   -ms-flex -ms-zoom -ms-flex-positive`);
 
-const cssNames = new Map<string, string>([["cssFloat", "float"]]);
-function cssName(name: string): string {
-  let known = cssNames.get(name);
+interface CssName {
+  name: string;
+  /** What follows a number other than 0. */
+  unit: "" | "px";
+}
+const cssNames = new Map<string, CssName>();
+function cssName(key: string): CssName {
+  let known = cssNames.get(key);
   if (known === undefined) {
-    known = name.startsWith("--") ? name : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^ms-/, "-ms-");
-    cssNames.set(name, known);
+    const name = key === "cssFloat" ? "float" : key.startsWith("--") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^ms-/, "-ms-");
+    known = { name, unit: UNITLESS.has(name) || name.startsWith("--") ? "" : "px" };
+    cssNames.set(key, known);
   }
   return known;
+}
+
+/** The CSS text for one value, or null if it is left out. */
+function styleText(key: string, value: unknown, problems: Diagnostic[], source: SourcePosition | null): string | null {
+  if (value === null || value === undefined || typeof value === "boolean" || value === "" || key === "") return null;
+  if (typeof value === "number") {
+    if (Number.isFinite(value)) return value === 0 ? "0" : value + cssName(key).unit;
+    problems.push(problem("styleValue", `${key}: ${value}`, "this is not a number that CSS can use", "Check the calculation that gives this value.", source));
+    return null;
+  }
+  const text = String(value).trim();
+  if (text === "") return null;
+  if (text.includes("!") && /!\s*important$/i.test(text)) {
+    problems.push(problem("styleValue", `${key}: ${text}`, "browsers ignore a style prop with !important, so it is left out", "Remove !important.", source, "warning"));
+    return null;
+  }
+  return text;
 }
 
 function readStyle(style: unknown, content: Content, source: SourcePosition | null): void {
   if (style === null || style === undefined) return;
   if (typeof style !== "object") throw new TypeError(`The style prop needs an object, such as {marginRight: 5}, but got ${typeof style}.`);
+  const names: string[] = [];
+  const values: string[] = [];
+  const written = { keys: [] as string[], values: [] as unknown[] };
+  let oneEach = true;
   for (const key in style) {
     const value = (style as Record<string, unknown>)[key];
-    if (value === null || value === undefined || typeof value === "boolean" || value === "" || key === "") continue;
-    const name = cssName(key);
-    let text: string;
-    if (typeof value === "number") {
-      if (!Number.isFinite(value)) {
-        content.problems.push(problem("styleValue", `${key}: ${value}`, "this is not a number that CSS can use", "Check the calculation that gives this value.", source));
-        continue;
-      }
-      text = value === 0 || UNITLESS.has(name) || name.startsWith("--") ? `${value}` : `${value}px`;
-    } else {
-      text = String(value).trim();
-      if (text === "") continue;
-      if (/!\s*important$/i.test(text)) {
-        content.problems.push(problem("styleValue", `${key}: ${text}`, "browsers ignore a style prop with !important, so it is left out", "Remove !important.", source, "warning"));
-        continue;
+    const text = styleText(key, value, content.problems, source);
+    if (text === null) {
+      oneEach = false;
+      continue;
+    }
+    const { name } = cssName(key);
+    // Two spellings of one name: the later one counts, in its own place.
+    const at = names.indexOf(name);
+    if (at !== -1) {
+      names.splice(at, 1);
+      values.splice(at, 1);
+      oneEach = false;
+    }
+    names.push(name);
+    values.push(text);
+    written.keys.push(key);
+    written.values.push(value);
+    if (hasId(text)) content.mayHaveId = true;
+  }
+  content.style = { names, values };
+  if (oneEach) content.written = written;
+}
+
+/**
+ * Most elements get the same keys in every frame, and most of the values are the same too. Only what differs is converted.
+ * The values are compared, not the style objects, because a project may change an object and pass it again.
+ * Returns false if the style has to be read from the start.
+ */
+function readStyleAgain(style: unknown, content: Content, last: Content): boolean {
+  const { written } = last;
+  if (written === null || typeof style !== "object" || style === null) return false;
+  last.written = null; // It is about to change, so it no longer belongs to `last`.
+  const { keys, values: before } = written;
+  let changed: string[] | null = null;
+  let mayHaveId = last.mayHaveId;
+  let at = 0;
+  for (const key in style) {
+    if (key !== keys[at]) return false;
+    const value = (style as Record<string, unknown>)[key];
+    // An object may give another text each time, so it is only asked once, by readStyle().
+    if (typeof value !== "string" && typeof value !== "number") return false;
+    if (value !== before[at]) {
+      const text = styleText(key, value, [], null);
+      if (text === null) return false;
+      before[at] = value;
+      if (text !== last.style.values[at]) {
+        changed ??= last.style.values.slice();
+        changed[at] = text;
+        mayHaveId ||= hasId(text);
       }
     }
-    // Two spellings of one name: the later one counts, in its own place.
-    content.style.delete(name);
-    content.style.set(name, text);
+    at++;
   }
+  if (at !== keys.length) return false;
+  content.style = changed === null ? last.style : { names: last.style.names, values: changed };
+  content.mayHaveId = mayHaveId;
+  content.written = written;
+  return true;
 }
 
 // Attributes whose name differs from the prop. SVG names with a hyphen are written in camel case in JSX.
@@ -97,16 +178,33 @@ function attributeText(name: string, value: unknown): string | null {
   return String(value);
 }
 
-export function contentOf(tag: string, props: Record<string, unknown>, source: SourcePosition | null): Content {
-  const content: Content = { className: "", style: new Map(), attributes: new Map(), problems: [] };
+type Kind = "none" | "event" | "eventThatNeverFires" | "badName" | "attribute";
+const kinds = new Map<string, Kind>();
+function kindOf(prop: string): Kind {
+  let kind = kinds.get(prop);
+  if (kind === undefined) {
+    if (NOT_ATTRIBUTES.has(prop)) kind = "none";
+    else if (/^on[A-Z]/.test(prop)) kind = NEVER_FIRES.test(prop) ? "eventThatNeverFires" : "event";
+    else kind = /^[A-Za-z_:][\w:.\-\u00B7-\uFFFD]*$/.test(prop) ? "attribute" : "badName";
+    kinds.set(prop, kind);
+  }
+  return kind;
+}
+
+/** `last` is what the same element had before, if anything. It only saves work: the result is the same without it. */
+export function contentOf(tag: string, props: Record<string, unknown>, source: SourcePosition | null, last: Content | null = null): Content {
+  const content: Content = { className: "", style: NO_TEXTS, attributes: NO_ATTRIBUTES, problems: [], mayHaveId: false, written: null };
   const className = props["className"] ?? props["class"];
   if (className !== null && className !== undefined && !["boolean", "function", "symbol"].includes(typeof className)) content.className = String(className);
-  readStyle(props["style"], content, source);
+  if (last === null || !readStyleAgain(props["style"], content, last)) readStyle(props["style"], content, source);
+  if (content.className !== "" && hasId(content.className)) content.mayHaveId = true;
+  let attributes: Map<string, string> | null = null;
   for (const name in props) {
-    if (NOT_ATTRIBUTES.has(name)) continue;
+    const kind = kindOf(name);
+    if (kind === "none" || kind === "eventThatNeverFires") continue;
     const value = props[name];
-    if (/^on[A-Z]/.test(name)) {
-      if (typeof value === "function" && !NEVER_FIRES.test(name)) {
+    if (kind === "event") {
+      if (typeof value === "function") {
         content.problems.push(problem("eventHandler", name, "this event does not happen in Blood Video, so the function never runs", "Remove it. Use delayRender() to wait for something.", source));
       }
       continue;
@@ -114,14 +212,28 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     // defaultValue and defaultChecked only count without value and checked.
     if ((name === "defaultValue" && props["value"] != null) || (name === "defaultChecked" && props["checked"] != null)) continue;
     const text = attributeText(name === "defaultChecked" ? "checked" : name, value);
-    if (text === null) continue;
+    if (text === null || kind === "badName") continue;
     // React leaves these out, because an empty URL would load the page itself.
     if (text === "" && (name === "src" || (name === "href" && tag !== "a"))) continue;
-    if (!/^[A-Za-z_:][\w:.\-\u00B7-\uFFFD]*$/.test(name)) continue;
-    content.attributes.set(RENAMED.get(name) ?? name, text);
+    attributes ??= new Map();
+    attributes.set(RENAMED.get(name) ?? name, text);
+    if (hasId(text)) content.mayHaveId = true;
   }
+  if (attributes !== null) content.attributes = attributes;
   if (props["dangerouslySetInnerHTML"] != null) {
     content.problems.push(problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
   }
   return content;
+}
+
+/** The same content, but not displayed. */
+export function hiddenContent(content: Content): Content {
+  const names = [...content.style.names];
+  const values = [...content.style.values];
+  const at = names.indexOf("display");
+  if (at === -1) {
+    names.push("display");
+    values.push("none");
+  } else values[at] = "none";
+  return { ...content, style: { names, values }, written: null };
 }

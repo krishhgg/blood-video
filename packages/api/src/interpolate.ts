@@ -32,13 +32,22 @@ function refuseOtherOutputs(outputRange: readonly unknown[], options: object) {
   }
 }
 
+/** The usual case, checked in one pass and without new objects, because projects call interpolate() many times in every frame. */
+function isUsual(inputRange: readonly number[], outputRange: readonly unknown[], options: InterpolateOptions): boolean {
+  const count = inputRange.length;
+  if (count < 1 || count !== outputRange.length || "outputType" in options || options.output !== undefined || options.posterize !== undefined || (options.easing !== undefined && typeof options.easing !== "function")) return false;
+  for (let i = 0; i < count; i++) if (!Number.isFinite(inputRange[i]) || !Number.isFinite(outputRange[i]) || (i > 0 && inputRange[i]! <= inputRange[i - 1]!)) return false;
+  const { extrapolateLeft: left, extrapolateRight: right } = options;
+  return (left === undefined || left === "clamp" || left === "extend") && (right === undefined || right === "clamp" || right === "extend");
+}
+
 const signedSquare = (value: number) => value * Math.abs(value);
 const signedRoot = (area: number) => (area < 0 ? -Math.sqrt(-area) : Math.sqrt(area));
 
-export function interpolate(input: number, inputRange: readonly number[], outputRange: readonly number[], options: InterpolateOptions = {}): number {
-  const { easing, extrapolateLeft = "extend", extrapolateRight = "extend", output = "linear", posterize } = options;
-  if (typeof input !== "number") throw new TypeError(`interpolate() needs a number as its input, but got ${String(input)}`);
+/** Throws what is wrong, if anything is. */
+function checkAll(inputRange: readonly number[], outputRange: readonly number[], options: InterpolateOptions) {
   refuseOtherOutputs(outputRange, options);
+  const { easing, extrapolateLeft = "extend", extrapolateRight = "extend", output = "linear", posterize } = options;
   const count = inputRange.length;
   if (count !== outputRange.length) throw new Error(`inputRange (${count}) and outputRange (${outputRange.length}) must have the same length`);
   if (count < 1) throw new Error("inputRange must have at least 1 element");
@@ -53,6 +62,13 @@ export function interpolate(input: number, inputRange: readonly number[], output
   // Recorded, development: anything else is an error.
   if (easing !== undefined && typeof easing !== "function" && !(Array.isArray(easing) && easing.every((one) => typeof one === "function"))) throw new TypeError("easing must be a function, or an array with a function for each segment");
   if (typeof easing === "object" && easing.length !== count - 1) throw new Error(`easing has ${easing.length} functions, but the ranges have ${count - 1} segments`);
+}
+
+export function interpolate(input: number, inputRange: readonly number[], outputRange: readonly number[], options: InterpolateOptions = {}): number {
+  const { easing, extrapolateLeft = "extend", extrapolateRight = "extend", output = "linear", posterize } = options;
+  if (typeof input !== "number") throw new TypeError(`interpolate() needs a number as its input, but got ${String(input)}`);
+  const count = inputRange.length;
+  if (!isUsual(inputRange, outputRange, options)) checkAll(inputRange, outputRange, options);
 
   if (count === 1) return outputRange[0]!;
   let x = posterize === undefined ? input : Math.floor(input / posterize) * posterize;
