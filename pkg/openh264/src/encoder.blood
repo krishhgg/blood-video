@@ -1,0 +1,495 @@
+/// H.264 from CPU frames, with Cisco's library. The functions follow `docs/contracts/media.md`.
+namespace bvideo.openh264
+
+/// An address in the library's memory. Copying it does not copy what is there.
+@derive(Copy)
+@repr(transparent)
+priv struct Address { priv raw: u64 }
+
+priv extern service System {
+    fn open_library(path: std.ffi.CStr, flags: i32) -> Option<Address> = "dlopen"
+    fn find_symbol(library: Address, name: std.ffi.CStr) -> Option<Address> = "dlsym"
+    fn last_error() -> Option<std.ffi.CStr> = "dlerror"
+    fn copy_out(@ptr mut to: [u8], from: Address, count: std.ffi.CSize) -> Address = "memcpy"
+    fn close_library(library: Address) -> i32 = "dlclose"
+    fn memory_file(name: std.ffi.CStr, flags: u32) -> i32 fails { std.os.Errno } = "memfd_create"
+    fn write(file: i32, bytes: [u8]) -> i64 fails { std.os.Errno } = "write"
+    fn control(file: i32, command: i32, ...value: i32) -> i32 fails { std.os.Errno } = "fcntl"
+    fn close(file: i32) -> i32 = "close"
+    fn find_byte(@ptr within: [u8], byte: i32, count: std.ffi.CSize) -> Option<Address> = "memchr"
+}
+
+/// Functions of the library, called by their address `f`. The structs are passed as bytes, with the
+/// field positions below. C and C++ use the same table of functions for an encoder object.
+priv extern service Codec {
+    @indirect fn version(f: u64, @ptr mut out: [u8])
+    @indirect fn create(f: u64, @ptr mut out: [u8]) -> i32
+    @indirect fn destroy(f: u64, encoder: Address)
+    @indirect fn initialize(f: u64, encoder: Address, @ptr settings: [u8]) -> i32
+    @indirect fn defaults(f: u64, encoder: Address, @ptr mut settings: [u8]) -> i32
+    @indirect fn uninitialize(f: u64, encoder: Address) -> i32
+    @indirect fn encode(f: u64, encoder: Address, @ptr picture: [u8], @ptr mut result: [u8]) -> i32
+    @indirect fn set_option(f: u64, encoder: Address, option: i32, @ptr value: [u8]) -> i32
+}
+
+/// The services that an encoder needs.
+pub bundle Native = { System, Codec }
+
+// Positions of functions in the encoder's table, from `ISVCEncoderVtbl` in codec_api.h.
+priv const F_INITIALIZE: u64 = 1
+priv const F_DEFAULTS: u64 = 2
+priv const F_UNINITIALIZE: u64 = 3
+priv const F_ENCODE: u64 = 4
+priv const F_SET_OPTION: u64 = 7
+priv const F_COUNT: u64 = 9
+
+// Sizes and field positions of the structs in codec_app_def.h, on 64-bit Linux.
+priv const SETTINGS_SIZE: u64 = 924
+priv const S_USAGE: u64 = 0
+priv const S_WIDTH: u64 = 4
+priv const S_HEIGHT: u64 = 8
+priv const S_RATE_CONTROL: u64 = 16
+priv const S_FRAME_RATE: u64 = 20
+priv const S_LAYER: u64 = 32
+priv const S_KEY_INTERVAL: u64 = 836
+priv const S_ID_STRATEGY: u64 = 844
+priv const S_CABAC: u64 = 856
+priv const S_FRAME_SKIP: u64 = 860
+priv const S_THREADS: u64 = 892
+priv const S_LOAD_BALANCING: u64 = 894
+priv const S_ADAPTIVE_QP: u64 = 910
+priv const S_SCENE_CHANGE: u64 = 912
+// Within the settings of the one layer.
+priv const L_WIDTH: u64 = 0
+priv const L_HEIGHT: u64 = 4
+priv const L_FRAME_RATE: u64 = 8
+priv const L_PROFILE: u64 = 20
+priv const L_QP: u64 = 28
+priv const L_SLICE_MODE: u64 = 32
+priv const L_SLICE_COUNT: u64 = 36
+priv const L_COLOR: u64 = 184
+
+priv const RESULT_SIZE: u64 = 7192
+priv const R_LAYER_COUNT: u64 = 0
+priv const R_LAYERS: u64 = 8
+/// Room for layers in the struct, and the header's limit for the units of one layer.
+priv const MAX_LAYERS: u64 = 128
+priv const MAX_UNITS: u64 = 128
+priv const R_FRAME_TYPE: u64 = 7176
+priv const RESULT_LAYER_SIZE: u64 = 56
+priv const RL_UNIT_COUNT: u64 = 16
+priv const RL_UNIT_SIZES: u64 = 24
+priv const RL_BYTES: u64 = 32
+
+priv const PICTURE_SIZE: u64 = 80
+priv const P_FORMAT: u64 = 0
+priv const P_STRIDES: u64 = 4
+priv const P_PLANES: u64 = 24
+priv const P_WIDTH: u64 = 56
+priv const P_HEIGHT: u64 = 60
+priv const P_TIME_MS: u64 = 64
+
+priv const OPTION_TRACE_LEVEL: i32 = 25
+priv const FORMAT_I420: u32 = 23
+priv const PROFILE_HIGH: u32 = 100
+priv const FRAME_IDR: u32 = 1
+
+/// Blocks of 16 by 16 pixels in the largest picture of H.264 level 5.2.
+priv const MAX_BLOCKS: u32 = 36864
+
+@derive(Copy)
+pub struct Config {
+    pub width: u32
+    pub height: u32
+    pub rate: timeline.Timebase
+    /// How much detail to drop, from 0 (none that shows, and large files) to 51. It is the H.264
+    /// quantiser and stays the same for every picture.
+    pub qp: u32 = 20
+    /// A key picture at least every so many pictures. Seeking lands on key pictures.
+    pub key_interval: u32 = 60
+    /// Slices in a picture, each made by its own thread. The bytes of the video depend on this
+    /// number, so it is never taken from the machine.
+    pub slices: u32 = 4
+}
+
+/// The parameter sets, which go to the track and not into packets. Empty until the first packet.
+priv struct Sets { priv sps: Vec<u8>, priv pps: Vec<u8> }
+
+/// Needs `defer e.close()` right after `open`.
+pub linear struct Encoder {
+    priv config: Config
+    priv timescale: u32
+    priv name: str
+    priv code: Address
+    priv destroy: Address
+    priv table: Vec<Address>
+    priv handle: Address
+    priv rules: bvideo.contract.FrameRules
+    /// RGB frames are converted into this buffer, and the library reads them there.
+    priv converted: Vec<u8>
+    priv uploaded: u64
+    priv sets: Sets
+    priv frames: u64
+    priv packets: u64
+}
+
+pub fn Encoder.open(library: Library, config: Config) -> Encoder needs { Native } fails { bvideo.contract.Diagnostic } {
+    let Config { width, height, rate, qp, key_interval, slices } = config
+    if width < 16 || height < 16 || width % 2 != 0 || height % 2 != 0 || width > 3840 || height > 3840 || blocks(width) * blocks(height) > MAX_BLOCKS {
+        fail settings("OpenH264 cannot encode ${width}x$height", "Use an even width and height from 16 to 3840, and no more pixels than 3840x2448.")
+    }
+    if qp > 51 || key_interval == 0 || slices == 0 || slices > 16 || slices > blocks(height) || rate.num() > bvideo.contract.MAX_INT || rate.den() > bvideo.contract.MAX_INT {
+        fail settings("the encoder settings are out of range", "Use a qp up to 51, a key interval above 0, and up to 16 slices that are at least 16 rows high.")
+    }
+
+    let code = load(library)?
+    errdefer { let _ = System.close_library(code) }
+    let version = Vec.filled<u8>(16, 0)
+    Codec.version(symbol(code, c"WelsGetCodecVersionEx")?.raw, mut version)
+    let found = "${u32_at(version, 0)}.${u32_at(version, 4)}.${u32_at(version, 8)}"
+    // The positions of all fields below are those of this version.
+    if found != VERSION { fail broken("it says that it is version $found, not $VERSION") }
+
+    let destroy = symbol(code, c"WelsDestroySVCEncoder")?
+    let made = Vec.filled<u8>(8, 0)
+    let status = Codec.create(symbol(code, c"WelsCreateSVCEncoder")?.raw, mut made)
+    if status != 0 { fail refused("create an encoder", status) }
+    let .Some(handle) = address_at(made, 0) else { fail broken("it created no encoder") }
+    errdefer Codec.destroy(destroy.raw, handle)
+    // The object starts with the address of its table of functions.
+    let .Some(table_at) = address_at(read(handle, 8), 0) else { fail broken("its encoder has no functions") }
+    let entries = read(table_at, F_COUNT * 8)
+    for i in [F_INITIALIZE, F_DEFAULTS, F_UNINITIALIZE, F_ENCODE, F_SET_OPTION] {
+        if address_at(entries, i * 8) is .None { fail broken("function $i of its encoder is missing") }
+    }
+    let table = [Address { raw: u64_at(entries, i * 8) } for i in 0..F_COUNT]
+
+    // The library writes its warnings to stderr unless it is told not to. We report what matters.
+    let _ = Codec.set_option(table[F_SET_OPTION].raw, handle, OPTION_TRACE_LEVEL, [0, 0, 0, 0])
+    let s = Vec.filled<u8>(SETTINGS_SIZE, 0)
+    status = Codec.defaults(table[F_DEFAULTS].raw, handle, mut s)
+    if status != 0 { fail refused("give its default settings", status) }
+    fill_settings(mut s, config)
+    status = Codec.initialize(table[F_INITIALIZE].raw, handle, s)
+    if status != 0 { fail refused("accept the settings", status) }
+
+    Encoder {
+        config, timescale: rate.num().to_u32(), name: "OpenH264 $found", code, destroy, table, handle, rules: bvideo.contract.FrameRules.new(),
+        converted: [], uploaded: 0, sets: Sets { sps: [], pps: [] }, frames: 0, packets: 0,
+    }
+}
+
+pub fn Encoder.close(move e: Encoder) needs { Native } {
+    let Encoder { code, destroy, table, handle, .. } = move e
+    let _ = Codec.uninitialize(table[F_UNINITIALIZE].raw, handle)
+    Codec.destroy(destroy.raw, handle)
+    let _ = System.close_library(code)
+}
+
+pub fn Encoder.acquire(mut _e: Encoder, _timeout_ms: u32) -> bvideo.contract.Target { bvideo.contract.Target.CpuBuffer }
+
+/// This encoder hands out no surfaces, so there is none to give back.
+pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) -> () fails { bvideo.contract.MediaError } { e.rules.take_back(surface)? }
+
+/// Takes opaque RGBA or BGRA, or I420. One packet comes out for each picture, at once.
+pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) -> () needs { Native } fails { bvideo.contract.MediaError } {
+    let cpu: bvideo.contract.CpuFrame = match frame {
+        .Cpu { frame: planes } => planes,
+        .Gpu { .. } => fail invalid("this encoder takes CPU frames only"),
+    }
+    if cpu.picture.width != e.config.width || cpu.picture.height != e.config.height { fail invalid("the picture does not have the size that the encoder was opened with") }
+    if cpu.picture.format is .Nv12 { fail unsupported("this encoder does not take NV12") }
+    if cpu.picture.alpha is .Premultiplied { fail unsupported("H.264 has no alpha, so the picture must be opaque") }
+    e.rules.push(frame, pts, duration)?
+    let packet = if cpu.picture.format is .I420 {
+        e.run(cpu.bytes, cpu.planes, pts, duration)?
+    } else {
+        let made = bvideo.yuv.to_i420(cpu, std.mem.take(mut e.converted))?
+        e.uploaded += made.bytes.len()
+        let packet = e.run(made.bytes, made.planes, pts, duration)?
+        // The next picture uses this memory again.
+        e.converted = made.bytes
+        packet
+    }
+    e.rules.packet(packet)?
+    e.packets += 1
+    out.push(move packet)
+}
+
+/// Nothing is held back, so this appends no packets.
+pub fn Encoder.finish(mut e: Encoder, mut _out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport fails { bvideo.contract.MediaError } {
+    e.rules.finish()?
+    bvideo.contract.EncodeReport { encoder: e.name.clone(), hardware: false, frames: e.frames, packets: e.packets, readback_bytes: 0, uploaded_bytes: e.uploaded }
+}
+
+pub fn Encoder.track(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
+    if e.packets == 0 { fail invalid("the encoder has made no packet yet") }
+    let config = configuration(e.sets)
+    bvideo.contract.Track { timescale: e.timescale, format: .H264 { width: e.config.width, height: e.config.height, color: .Bt709Limited, config } }
+}
+
+/// Encodes an I420 picture. The library reads it where it is, and keeps no address after the call.
+priv fn Encoder.run(mut e: Encoder, bytes: [u8], planes: Vec<bvideo.contract.Plane>, pts: i64, duration: u64) -> bvideo.contract.Packet needs { Native } fails { bvideo.contract.MediaError } {
+    let width = e.config.width
+    let height = e.config.height
+    let start = address_of(bytes)?
+    let p = Vec.filled<u8>(PICTURE_SIZE, 0)
+    p.put_u32_le(P_FORMAT, FORMAT_I420)
+    p.put_u32_le(P_WIDTH, width)
+    p.put_u32_le(P_HEIGHT, height)
+    for i in 0u64..3u64 {
+        p.put_u32_le(P_STRIDES + i * 4, planes[i].stride.to_u32())
+        p.put_u64_le(P_PLANES + i * 8, start.raw + planes[i].offset)
+    }
+    // Milliseconds since the start. With a fixed quantiser the library only needs them to increase.
+    p.put_u64_le(P_TIME_MS, e.frames * 1000 * e.config.rate.den() / e.config.rate.num())
+    let r = Vec.filled<u8>(RESULT_SIZE, 0)
+    e.frames += 1
+    let status = Codec.encode(e.table[F_ENCODE].raw, e.handle, p, mut r)
+    if status != 0 { fail failed("the encoder failed with status $status") }
+
+    let layers = u32_at(r, R_LAYER_COUNT).to_u64()
+    if layers > MAX_LAYERS { fail failed("the encoder gave $layers layers for a picture") }
+    // No picture needs more bytes than this. A wrong length could make us read past the library's memory.
+    let room = blocks(width).to_u64() * blocks(height).to_u64() * 768 + 65536
+    let data: Vec<u8> = []
+    for layer in 0..layers {
+        let at = R_LAYERS + layer * RESULT_LAYER_SIZE
+        let count = u32_at(r, at + RL_UNIT_COUNT).to_u64()
+        if count == 0 { continue }
+        if count > MAX_UNITS { fail failed("the encoder gave $count NAL units in a layer") }
+        let .Some(sizes_at) = address_at(r, at + RL_UNIT_SIZES) else { fail failed("the encoder gave no sizes for its NAL units") }
+        let .Some(from) = address_at(r, at + RL_BYTES) else { fail failed("the encoder gave no address for its NAL units") }
+        let sizes = read(sizes_at, count * 4)
+        for i in 0..count {
+            let length = u32_at(sizes, i * 4).to_u64()
+            if length > room { fail failed("the encoder gave more bytes than a picture can have") }
+            room -= length
+            e.sets.take(read(from, length), mut data)?
+            from = Address { raw: from.raw + length }
+        }
+    }
+    e.sets.check(data)?
+    bvideo.contract.Packet { pts, dts: pts, duration, key: u32_at(r, R_FRAME_TYPE) == FRAME_IDR, data }
+}
+
+/// Where a buffer is in memory. `memchr` returns the place of the byte that it finds, and this looks
+/// for the first byte in the first place. The caller must keep the buffer while C uses the address.
+priv fn address_of(bytes: [u8]) -> Address needs { System } fails { bvideo.contract.MediaError } {
+    let .Some(at) = System.find_byte(bytes, bytes[0].to_i32(), std.ffi.CSize.from_u64(1)) else { fail failed("a picture has no address") }
+    at
+}
+
+/// Adds one NAL unit, which has a start code, to the packet, or keeps it if it is a parameter set.
+priv fn Sets.take(mut s: Sets, unit: [u8], mut data: Vec<u8>) -> () fails { bvideo.contract.MediaError } {
+    let start: u64 = if unit.starts_with([0u8, 0, 1]) { 3 } else if unit.starts_with([0u8, 0, 0, 1]) { 4 } else { unit.len() }
+    if unit.len() <= start { fail failed("the encoder gave a damaged NAL unit") }
+    let body = unit[start..]
+    let kind = body[0] & 31
+    if kind == 7 {
+        keep_set(mut s.sps, body)?
+    } else if kind == 8 {
+        keep_set(mut s.pps, body)?
+    } else {
+        data.push_u32_be(body.len().to_u32())
+        data.push_bytes(body)
+    }
+}
+
+/// The file has room for one configuration, so a set may repeat and not change.
+priv fn keep_set(mut known: Vec<u8>, set: [u8]) -> () fails { bvideo.contract.MediaError } {
+    if known.is_empty() { known.push_bytes(set) }
+    if !known.view_of().eq(set) { fail failed("the encoder changed its configuration during the video") }
+}
+
+/// Checks what the library gave for one picture.
+priv fn Sets.check(s: Sets, data: Vec<u8>) -> () fails { bvideo.contract.MediaError } {
+    if data.is_empty() { fail failed("the encoder gave no data for a picture") }
+    if s.sps.len() < 4 || s.pps.is_empty() { fail failed("the encoder gave no configuration") }
+}
+
+/// An AVCDecoderConfigurationRecord, from ISO/IEC 14496-15.
+priv fn configuration(sets: Sets) -> Vec<u8> {
+    let Sets { sps, pps } = sets
+    // Version 1, then profile, compatibility and level from the SPS, then 4-byte lengths and one SPS.
+    let c: Vec<u8> = [1, sps[1], sps[2], sps[3], 255, 225]
+    c.push_u16_be(sps.len().to_u16())
+    c.push_bytes(sps)
+    c.push(1)
+    c.push_u16_be(pps.len().to_u16())
+    c.push_bytes(pps)
+    // High profile adds: 4:2:0, 8 bits for luma and for chroma, and no SPS extensions.
+    if sps[1] == PROFILE_HIGH.to_u8() { c.push_bytes([253u8, 248, 248, 0]) }
+    c
+}
+
+priv fn fill_settings(mut s: Vec<u8>, config: Config) {
+    let rate = (config.rate.num().to_f64() / config.rate.den().to_f64()).to_f32().to_bits()
+    // Usage 0: camera video. The header also has kinds that need not be real time, but the library
+    // refuses them.
+    s.put_u32_le(S_USAGE, 0)
+    s.put_u32_le(S_WIDTH, config.width)
+    s.put_u32_le(S_HEIGHT, config.height)
+    // Rate control -1 is off: every picture gets the quantiser below.
+    s.put_u32_le(S_RATE_CONTROL, std.u32.MAX)
+    s.put_u32_le(S_FRAME_RATE, rate)
+    s.put_u32_le(S_KEY_INTERVAL, config.key_interval)
+    // The same parameter sets all the way, because the file holds them once.
+    s.put_u32_le(S_ID_STRATEGY, 0)
+    s.put_u32_le(S_CABAC, 1)
+    s[S_FRAME_SKIP] = 0
+    s.put_u16_le(S_THREADS, config.slices.to_u16())
+    // Moving work between threads would make the output depend on timing.
+    s[S_LOAD_BALANCING] = 0
+    s[S_ADAPTIVE_QP] = 0
+    s[S_SCENE_CHANGE] = 0
+    s.put_u32_le(S_LAYER + L_WIDTH, config.width)
+    s.put_u32_le(S_LAYER + L_HEIGHT, config.height)
+    s.put_u32_le(S_LAYER + L_FRAME_RATE, rate)
+    s.put_u32_le(S_LAYER + L_PROFILE, PROFILE_HIGH)
+    s.put_u32_le(S_LAYER + L_QP, config.qp)
+    // Mode 1: a fixed number of slices.
+    s.put_u32_le(S_LAYER + L_SLICE_MODE, if config.slices > 1 { 1 } else { 0 })
+    s.put_u32_le(S_LAYER + L_SLICE_COUNT, config.slices)
+    // Colour tags present, format not given, limited range, then BT.709 three times.
+    let color: [u8; 7] = [1, 5, 0, 1, 1, 1, 1]
+    for i in 0..color.len() { s[S_LAYER + L_COLOR + i] = color[i] }
+}
+
+/// Loads exactly the checked bytes. The caller closes the library.
+priv fn load(library: Library) -> Address needs { Native } fails { bvideo.contract.Diagnostic } {
+    let file = sealed_file(library.bytes)?
+    defer { let _ = System.close(file) }
+    provide { std.mem.Arena } {
+        let path = std.ffi.CStr.from_str("/proc/self/fd/$file") catch { _ => fail cannot_load("its path contains a zero byte") }
+        // Flag 2: resolve every symbol now, so that a missing one is an error here.
+        let .Some(code) = System.open_library(path, 2) else { fail cannot_load(load_error()) }
+        code
+    }
+}
+
+/// A file with these bytes that exists only in memory and that nobody can change, not even we.
+priv fn sealed_file(bytes: std.bytes.Bytes) -> i32 needs { Native } fails { bvideo.contract.Diagnostic } {
+    // Flags 1 and 2: programs that we start do not get the file, and it can be sealed.
+    let file = System.memory_file(c"openh264", 3) catch { std.os.Errno { code } => fail no_memory_file("made", code) }
+    errdefer { let _ = System.close(file) }
+    let done: u64 = 0
+    while done < bytes.len() {
+        let count = System.write(file, bytes.view_of()[done..]) catch { std.os.Errno { code } => fail no_memory_file("written", code) }
+        if count <= 0 { fail no_memory_file("written", 0) }
+        done += count.to_u64()
+    }
+    // Command 1033 adds seals. 15: no writing, growing, shrinking, or change of the seals.
+    let _ = System.control(file, 1033, 15) catch { std.os.Errno { code } => fail no_memory_file("sealed", code) }
+    file
+}
+
+priv fn no_memory_file(what: str, code: i32) -> bvideo.contract.Diagnostic {
+    report("BV6004", "the OpenH264 library cannot be loaded, because a file in memory cannot be $what: ${std.sys.io_of(code, "").kind.message()}", "Free some memory. Linux 3.17 or newer is needed.")
+}
+
+priv fn symbol(code: Address, name: std.ffi.CStr) -> Address needs { Native } fails { bvideo.contract.Diagnostic } {
+    let .Some(found) = System.find_symbol(code, name) else { fail cannot_load(load_error()) }
+    found
+}
+
+priv fn load_error() -> str needs { Native } {
+    let .Some(text) = System.last_error() else { return "no reason given" }
+    text.to_str() ?? "no readable reason given"
+}
+
+/// Copies bytes out of the library's memory.
+priv fn read(from: Address, count: u64) -> Vec<u8> needs { Native } {
+    let out = Vec.filled<u8>(count, 0)
+    if count > 0 { let _ = System.copy_out(mut out, from, std.ffi.CSize.from_u64(count)) }
+    out
+}
+
+/// Blocks of 16 pixels that cover this many.
+priv fn blocks(side: u32) -> u32 { (side + 15) / 16 }
+
+priv fn u32_at(b: [u8], at: u64) -> u32 { b[at].to_u32() | b[at + 1].to_u32() << 8 | b[at + 2].to_u32() << 16 | b[at + 3].to_u32() << 24 }
+
+priv fn u64_at(b: [u8], at: u64) -> u64 { u32_at(b, at).to_u64() | u32_at(b, at + 4).to_u64() << 32 }
+
+/// An address in the library's answer. Null gives nothing.
+priv fn address_at(b: [u8], at: u64) -> Option<Address> {
+    let raw = u64_at(b, at)
+    if raw == 0 { .None } else { .Some(Address { raw }) }
+}
+
+priv fn invalid(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
+
+priv fn unsupported(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Unsupported { why: why.clone() } }
+
+priv fn failed(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Failed { why: why.clone() } }
+
+priv fn settings(message: str, fix: str) -> bvideo.contract.Diagnostic { report("BV6008", message, fix) }
+
+priv fn refused(what: str, status: i32) -> bvideo.contract.Diagnostic {
+    report("BV6008", "the OpenH264 library did not $what (status $status)", "Try a smaller picture or other encoder settings.")
+}
+
+priv fn broken(why: str) -> bvideo.contract.Diagnostic {
+    report("BV6004", "the OpenH264 library does not work as expected: $why", "Run `blood-video openh264 install` to replace it.")
+}
+
+priv fn cannot_load(why: str) -> bvideo.contract.Diagnostic {
+    report("BV6004", "this system cannot load the OpenH264 library: $why", "Install the C++ runtime (libstdc++), or use a Linux system with glibc.")
+}
+
+priv fn why(e: bvideo.contract.MediaError) -> str {
+    match e { .Failed { why } => why.clone(), .Invalid { why } => "invalid: $why", .Unsupported { why } => "unsupported: $why" }
+}
+
+priv fn take_error(mut s: Sets, unit: [u8], mut data: Vec<u8>) -> str {
+    try { s.take(unit, mut data)?; "" } catch { e => why(e) }
+}
+
+priv fn check_error(s: Sets, data: Vec<u8>) -> str {
+    try { s.check(data)?; "" } catch { e => why(e) }
+}
+
+test "units from the library are sorted and checked" {
+    let s = Sets { sps: [], pps: [] }
+    let data: Vec<u8> = []
+    assert take_error(mut s, [0, 0, 0, 1, 0x65, 1, 2], mut data) == ""
+    assert check_error(s, data) == "the encoder gave no configuration"
+    assert take_error(mut s, [0, 0, 0, 1, 0x67, 100, 0, 40], mut data) == ""
+    assert check_error(s, data) == "the encoder gave no configuration"
+    assert take_error(mut s, [0, 0, 1, 0x68, 9], mut data) == ""
+    assert check_error(s, data) == ""
+    // The short start code works too, and a repeated set adds nothing.
+    assert take_error(mut s, [0, 0, 1, 0x41, 3], mut data) == ""
+    assert take_error(mut s, [0, 0, 0, 1, 0x68, 9], mut data) == ""
+    assert data == [0, 0, 0, 3, 0x65, 1, 2, 0, 0, 0, 2, 0x41, 3]
+    assert configuration(s) == [1, 100, 0, 40, 255, 225, 0, 4, 0x67, 100, 0, 40, 1, 0, 2, 0x68, 9, 253, 248, 248, 0]
+
+    let changed = "the encoder changed its configuration during the video"
+    assert take_error(mut s, [0, 0, 0, 1, 0x68, 8], mut data) == changed
+    assert take_error(mut s, [0, 0, 0, 1, 0x67, 100, 0, 41], mut data) == changed
+    let damaged = "the encoder gave a damaged NAL unit"
+    let empty: Vec<u8> = []
+    for unit in [empty.clone(), [0u8, 0, 0, 1], [0u8, 0, 0, 2, 0x65], [0u8, 0, 1], [9u8, 9, 9, 1, 0x65], [0u8, 0, 9, 1, 0x65], [0u8, 9, 0, 1, 0x65], [9u8, 0, 0, 1, 0x65]] { assert take_error(mut s, unit, mut data) == damaged }
+    assert check_error(s, empty) == "the encoder gave no data for a picture"
+}
+
+test "each slice gets a thread, whatever the machine has" {
+    let s = Vec.filled<u8>(SETTINGS_SIZE, 0)
+    fill_settings(mut s, Config { width: 64, height: 48, rate: timeline.Timebase.NTSC_29_97, slices: 3 })
+    assert u32_at(s, S_THREADS) & 0xffff == 3
+}
+
+test "the settings make a steady High stream that is tagged BT.709" {
+    // Every byte starts as 9, so a setting that is not written shows.
+    let s = Vec.filled<u8>(SETTINGS_SIZE, 9)
+    fill_settings(mut s, Config { width: 64, height: 48, rate: timeline.Timebase.NTSC_29_97, qp: 21, key_interval: 7, slices: 3 })
+    for (at, value) in [
+        (S_USAGE, 0u32), (S_WIDTH, 64), (S_HEIGHT, 48), (S_RATE_CONTROL, 0xffffffff), (S_KEY_INTERVAL, 7), (S_ID_STRATEGY, 0), (S_CABAC, 1),
+        (S_LAYER + L_WIDTH, 64), (S_LAYER + L_HEIGHT, 48), (S_LAYER + L_PROFILE, 100), (S_LAYER + L_QP, 21), (S_LAYER + L_SLICE_MODE, 1), (S_LAYER + L_SLICE_COUNT, 3),
+    ] { assert u32_at(s, at) == value }
+    // 30000/1001 as a 32-bit float.
+    assert u32_at(s, S_FRAME_RATE) == 0x41efc29f && u32_at(s, S_LAYER + L_FRAME_RATE) == 0x41efc29f
+    for at in [S_FRAME_SKIP, S_LOAD_BALANCING, S_ADAPTIVE_QP, S_SCENE_CHANGE] { assert s[at] == 0 }
+    assert s.view_of()[S_LAYER + L_COLOR..S_LAYER + L_COLOR + 7].eq([1u8, 5, 0, 1, 1, 1, 1])
+}

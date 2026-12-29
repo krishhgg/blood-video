@@ -1,0 +1,80 @@
+/// AAC packets from a file with ADTS headers, from ISO/IEC 14496-3, table 1.A.5.
+namespace bvideo.encode_frames
+
+priv const RATES: Vec<u32> = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+priv const SAMPLES: u64 = 1024
+
+@derive(Show)
+priv struct Sound { track: bvideo.contract.Track, packets: Vec<bvideo.contract.Packet> }
+
+/// `priming` samples come before time zero, so a player skips them.
+priv fn read_adts(data: [u8], priming: u32) -> Sound fails { BadInput } {
+    let packets: Vec<bvideo.contract.Packet> = []
+    let track: Option<bvideo.contract.Track> = .None
+    let at: u64 = 0
+    while at < data.len() {
+        let left = data.len() - at
+        if left < 7 || data[at] != 0xff || data[at + 1] & 0xf6 != 0xf0 { fail damaged() }
+        // Bit 0 says that no checksum follows the header.
+        let header: u64 = if data[at + 1] & 1 == 1 { 7 } else { 9 }
+        let size = (data[at + 3] & 3).to_u64() << 11 | data[at + 4].to_u64() << 3 | data[at + 5].to_u64() >> 5
+        let kind = (data[at + 2] >> 6) + 1
+        let rate = data[at + 2] >> 2 & 15
+        let channels = (data[at + 2] & 1) << 2 | data[at + 3] >> 6
+        if size <= header || size > left || rate.to_u64() >= RATES.len() { fail damaged() }
+        if data[at + 6] & 3 != 0 || channels == 0 || channels == 7 { fail BadInput { why: "this kind of AAC file is not supported" } }
+        let hertz = RATES[rate.to_u64()]
+        let found = bvideo.contract.Track {
+            timescale: hertz,
+            format: .Aac { sample_rate: hertz, channels: channels.to_u16(), config: [kind << 3 | rate >> 1, (rate & 1) << 7 | channels << 3] },
+        }
+        if track is .Some(known) {
+            if known != found { fail BadInput { why: "the AAC file changes its format" } }
+        } else {
+            track = .Some(found)
+        }
+        let pts = (packets.len() * SAMPLES).to_i64() - priming.to_i64()
+        packets.push(bvideo.contract.Packet { pts, dts: pts, duration: SAMPLES, key: true, data: data[at + header..at + size].to_vec() })
+        at += size
+    }
+    let .Some(track) = track else { fail BadInput { why: "the AAC file is empty" } }
+    Sound { track, packets }
+}
+
+priv fn damaged() -> BadInput { BadInput { why: "the sound is not an AAC file with ADTS headers, or it is damaged" } }
+
+priv fn why(data: Vec<u8>) -> str { try { let _ = read_adts(data, 0)?; "" } catch { BadInput { why } => why } }
+
+/// Two packets of AAC-LC, 48 kHz, stereo. The second has a checksum.
+priv fn sample() -> Vec<u8> { [0xff, 0xf1, 0x4c, 0x80, 0x01, 0x3f, 0xfc, 21, 22, 0xff, 0xf0, 0x4c, 0x80, 0x01, 0x5f, 0xfc, 9, 9, 31] }
+
+test "ADTS packets lose their headers and keep their times" {
+    let Sound { track, packets } = read_adts(sample(), 1024)?
+    assert track == bvideo.contract.Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [0x11, 0x90] } }
+    assert packets == [
+        bvideo.contract.Packet { pts: -1024, dts: -1024, duration: 1024, key: true, data: [21, 22] },
+        bvideo.contract.Packet { pts: 0, dts: 0, duration: 1024, key: true, data: [31] },
+    ]
+}
+
+test "damaged or strange ADTS files are refused, never a crash" {
+    let damaged = "the sound is not an AAC file with ADTS headers, or it is damaged"
+    assert why([]) == "the AAC file is empty"
+    for end in 1u64..19u64 { assert why(sample().view_of()[0..end].to_vec()) == if end == 9 { "" } else { damaged } }
+    let changed: Vec<(u64, u8, str)> = [
+        (0, 0xfe, damaged.clone()),
+        (1, 0xf3, damaged.clone()),
+        // A rate that does not exist, and a packet that is only a header.
+        (2, 0x74, damaged.clone()),
+        (5, 0x00, damaged.clone()),
+        // No channel layout, more than one frame in a packet, and a second packet with another rate.
+        (3, 0x00, "this kind of AAC file is not supported"),
+        (6, 0xfd, "this kind of AAC file is not supported"),
+        (11, 0x50, "the AAC file changes its format"),
+    ]
+    for (at, value, want) in changed {
+        let data = sample()
+        data[at] = value
+        assert why(data) == want
+    }
+}

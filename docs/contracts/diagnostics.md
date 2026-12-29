@@ -108,5 +108,13 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |
 | BV9002 | Scene message does not fit the element tree |
+| BV6001 | H.264 needs the OpenH264 library, which is not installed |
+| BV6002 | The OpenH264 library is turned off |
+| BV6003 | The OpenH264 file is damaged or not the pinned version |
+| BV6004 | The system cannot load the OpenH264 library, or the library does not work as expected |
+| BV6005 | No H.264 encoder for this kind of computer |
+| BV6006 | Cannot use the folder or file of the OpenH264 library |
+| BV6007 | The OpenH264 download failed or was not the pinned file |
+| BV6008 | The H.264 encoder does not take this picture size or setting |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

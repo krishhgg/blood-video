@@ -1,0 +1,14 @@
+Package {
+    name: "bvideo.encode_frames"
+    entry: "bvideo.encode_frames.main"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.file", caps: [.Fs] }
+        Dep { name: "bvideo.mp4" }
+        Dep { name: "bvideo.openh264", caps: [.Env, .Fs, .Process, .Stdio], allow_ffi: true }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+    // The program loads the encoder library, so its `main` has to allow it.
+    ffi: Ffi {}
+}
