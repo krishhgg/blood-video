@@ -329,13 +329,26 @@ priv fn set_part(mut side: Side, new: Side, part: u64) {
     }
 }
 
+/// Words that no font can have as its name without quotes: they stand for a value from elsewhere.
+priv const NOT_A_FAMILY: [str; 7] = ["default", "inherit", "initial", "unset", "revert", "revert-layer", "revert-rule"]
+/// Kinds of fonts. As the first word they are the whole name.
+priv const FONT_KINDS: [str; 8] = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "math", "-webkit-body"]
+
+priv fn holds(words: [str], wanted: str) -> bool {
+    for word in words {
+        if word == wanted { return true }
+    }
+    false
+}
+
 priv fn read_families(mut v: Values) -> Vec<str> fails { BadValue } {
     let out: Vec<str> = []
     while true {
         match v.next()? {
             .Text(name) => out.push(name.clone()),
-            .Word { source, .. } => {
+            .Word { name: first, source } => {
                 let name = source.clone()
+                if (if at_value(v) { holds(FONT_KINDS, first) } else { holds(NOT_A_FAMILY, first) }) { fail BadValue {} }
                 while at_value(v) {
                     let .Word { source: more, .. } = v.next()? else { fail BadValue {} }
                     name.push(" ")

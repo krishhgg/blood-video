@@ -45,7 +45,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
-| `font-family` | list of names |
+| `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%` |
 | `font-weight` | `normal`, `bold`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |

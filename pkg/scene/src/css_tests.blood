@@ -41,14 +41,16 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0]
+        let gaps = [0u64, 0, 0, 0]
         for line in missed {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
+            // `inherit` and the other five words that stand for another value, in small and in capital letters.
+            if line.starts_with("font-family\t") { gaps[3] += 1 }
         }
-        assert gaps[0] + gaps[1] + gaps[2] == missed.len()
-        assert gaps == [40, 4, 1]
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
+        assert gaps == [40, 4, 1, 12]
     }
 }
 
@@ -183,6 +185,7 @@ test "shadows, transforms and origins" {
 
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
+    assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
     assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
     assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
