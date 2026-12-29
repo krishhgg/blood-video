@@ -1,12 +1,13 @@
 namespace font
 
-// The sample font has 1000 units per em. At 1000 px a unit is a pixel.
-priv const EM: i64 = 65536000
+// The sample font has 1000 units per em. At 250 px every width is exact, and a unit is 1/4 px.
+priv const EM: i64 = 250 * ONE
+priv const FONT_UNIT: i64 = ONE / 4
 
 priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
     try {
         let r = parse(data.clone())?.shape(text, EM, options)?
-        "${r.width / ONE}"
+        "${r.width / FONT_UNIT}"
     } catch {
         Malformed { table, problem, .. } => "$table $problem",
         Unsupported { feature, at, tag, .. } => "$feature $at $tag",
@@ -18,16 +19,16 @@ priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
 test "glyphs follow each other by their advances" {
     let r = parse(sample())?.shape("A B", EM, ShapeOptions {})?
     assert r.glyphs.len() == 3
-    assert r.glyphs[0] == Glyph { id: 1, at: 0, x: 0, y: 0, advance: 600 * ONE }
-    assert r.glyphs[1] == Glyph { id: 4, at: 1, x: 600 * ONE, y: 0, advance: 450 * ONE }
-    assert r.glyphs[2] == Glyph { id: 2, at: 2, x: 1050 * ONE, y: 0, advance: 400 * ONE }
-    assert r.width == 1450 * ONE
+    assert r.glyphs[0] == Glyph { id: 1, at: 0, x: 0, y: 0, advance: 600 * FONT_UNIT }
+    assert r.glyphs[1] == Glyph { id: 4, at: 1, x: 600 * FONT_UNIT, y: 0, advance: 450 * FONT_UNIT }
+    assert r.glyphs[2] == Glyph { id: 2, at: 2, x: 1050 * FONT_UNIT, y: 0, advance: 400 * FONT_UNIT }
+    assert r.width == 1450 * FONT_UNIT
 }
 
 test "advances keep fractions of a pixel" {
     let r = parse(sample())?.shape("A", px(13.3), ShapeOptions {})?
-    // 0.6 * 13.3 px
-    assert r.width == px(7.98)
+    // 600 units. The glyph is drawn at 851/64 px, where a unit is 55771/64 of 1/65536 px, rounded.
+    assert r.width == 522853
 }
 
 test "pairs are kerned by list, by class and by the old table" {
