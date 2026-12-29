@@ -5,7 +5,7 @@ Runs a JavaScript bundle and turns frame numbers into bytes. It embeds [QuickJS-
 ```blood
 let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
-rt.load("bundle.js", source)?
+rt.load_source("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
 let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
