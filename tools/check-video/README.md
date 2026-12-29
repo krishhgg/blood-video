@@ -36,6 +36,22 @@ Exit codes: 0 passed, 1 failed, 2 could not compare.
 - The frames must be opaque.
 - It took 16 s for 90 pictures of 1920x1080 on a busy Linux arm64 machine.
 
+## Not used: the brightness of windows
+
+A small object that is missing changes the mean brightness of the 8x8 windows where it was. We measured the largest difference per picture, in steps of video range, on every fifth picture of videos made by libx264. There is no line for it yet, and the script does not look at it. The numbers become useful when Apple's encoder and OpenH264 are measured.
+
+| Video | Largest difference of a window |
+|---|---|
+| title card, right, 20 Mbit/s | 0.49 to 0.53 |
+| boxes, right, 20 Mbit/s | 0.48 to 0.49 |
+| title card, right, CRF 18 | up to 4.88 |
+| boxes, right, CRF 18 | up to 4.98 |
+| title card, right, CRF 23 | up to 6.26 |
+| boxes, right, CRF 23 | up to 3.46 |
+| title card moved by 0.5 px, 20 Mbit/s | 0.74 to 11.04 |
+
+An object that differs from its background by 8 steps and is missing gives at least 4.15 if it is 8 px wide, 7.67 for 16 px and 7.74 for 32 px. This is calculated for one place in the 20 Mbit/s video, not measured in a video without the object. With few bits, a right video can therefore differ more than a missing object of 8 px.
+
 ## Tests
 
 `node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. Slow fades without loss must pass, although their pictures hardly differ.
