@@ -390,6 +390,7 @@ test("files outside the project root are errors", async (t) => {
   const shared = { "shared/a.ts": 'import b from "./b";\nexport default b;\n', "shared/b.ts": 'export default "b";\n', "shared/a.png": "x" };
   const cases: [name: string, files: (temp: string) => Files, links: [at: string, to: string][], expected: ReturnType<typeof place>][] = [
     ["relative path", () => title("../../shared/a"), [], inTitle],
+    ["path to a folder called remotion that is not installed", () => ({ ...title("../../shared/a"), "shared/package.json": '{"name":"remotion"}' }), [], inTitle],
     ["absolute path", (temp) => title(`${temp}/shared/a`), [], inTitle],
     ["asset", () => title("../../shared/a.png"), [], inTitle],
     ["file next to an installed package", () => ({ ...title("../../node_modules/loose.js"), "node_modules/loose.js": "export default 1;" }), [], inTitle],
