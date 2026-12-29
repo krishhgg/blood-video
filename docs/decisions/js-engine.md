@@ -1,6 +1,6 @@
 # JavaScript engine: QuickJS-ng 0.19.0
 
-**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame. [With React and our writing API](#with-react-and-the-writing-api), the same number of elements misses two of the lines.
+**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame. [With React and our writing API](#with-react-and-the-writing-api), the same number of elements misses one of the lines.
 
 | Pass line | Limit | Measured | |
 | --- | ---: | ---: | --- |
@@ -72,7 +72,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
 | Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
-| Memory of the process, 8 runtimes | 50 MB | 61.5 MB: **miss** | 28 to 39 MB: pass |
+| Memory of the process, 8 runtimes | 50 MB | 49.6 MB: pass, with little room, [and only in this case](#memory-with-the-writing-api) | 22.0 MB: pass |
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
@@ -110,7 +110,9 @@ At least 8 processors were free before each run, except before the last two (4.8
 
 It changes `child.type`, which projects compare, and it hides components that are not pure. A project can use `memo` itself where it helps. We decide at the end of phase 1, when we know the share of JavaScript in the time of a whole render.
 
-**Where the memory goes**, for each runtime in the scene where all 500 move:
+### Memory with the writing API
+
+**Where the memory goes**, for each runtime in the scene where all 500 move, before the steps below:
 
 | Part | MB |
 | --- | ---: |
@@ -124,7 +126,37 @@ It changes `child.type`, which projects compare, and it hides components that ar
 | Gaps, stack, buffers and what parsing left behind | 1.7 |
 | **Added to the process by each runtime** | **7.4** |
 
-The parts count each block of memory for the function that asked for it. Loading from a cache instead of the source saves about 1 MB for each runtime. The process then peaks at 54.9 MB. That is the next step to try, after the native writer. The limit stays at 50 MB.
+The parts count each block of memory for the function that asked for it.
+
+**What brings it down.** The peak of the whole process with 8 runtimes, 500 moving elements and the writing API at commit 21167a6e, in MB. The test program is in C. Each step includes the ones above it. The table shows the median of 4 to 6 runs, which differ by up to 1 MB:
+
+| Step | Peak |
+| --- | ---: |
+| Every runtime loads the source | 62 |
+| One runtime compiles, and all load its cache | 56 |
+| The memory of the parser goes back to the system | 53.3 |
+| The native writer gives its bytes away instead of copying them | 52.6 |
+| `fn.toString()` works with a cache: one copy of the source for the process | 53.1 |
+| The writing API keeps equal source positions and lists of style names once | 49.3 |
+
+The same with `bench project-split`, which is written in Blood, and the writing API of today. Median of 12 runs, with the lowest and highest in brackets, in MB:
+
+| | 500 elements, all moving | Title card |
+| --- | ---: | ---: |
+| Native writer only | 62.7 (62.6 to 62.7) | 50.0 (49.9 to 50.0) |
+| With the steps in the writing API only | 59.0 (59.0 to 59.0) | 49.9 (49.9 to 49.9) |
+| With the steps in the host only | 53.2 (53.1 to 53.2) | 22.0 (21.9 to 22.0) |
+| **With both** | **49.5 (49.4 to 49.5)** | **22.0 (22.0 to 22.0)** |
+
+**It takes both to stay under 50 MB, and only 0.5 MB is left.** So the pass holds only for this case:
+
+- Linux on arm64 with glibc. We have not measured macOS.
+- 500 elements and 8 runtimes.
+- The renderer compiles the bundle once and gives every runtime the cache. `bench project-split` does that. If every runtime loads the source, the limit is missed.
+
+About 15 of the 16 processors were busy during these runs. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
+
+What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
 **V8 with the same bundle**, one isolate, in Node 22.24.0, 300 frames with loading:
 

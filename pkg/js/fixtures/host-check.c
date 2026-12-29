@@ -6,6 +6,7 @@
  * fail, but if it returns BVJS_OK its output must be the same as in the first run. Compiling is
  * checked in the same way, with every allocation after parsing and with every 16 bytes of memory. */
 #include <limits.h>
+#include <malloc.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -49,6 +50,8 @@ static int32_t load(uint64_t host, const char *source, const uint8_t *cache, siz
 static long allocations;
 static long fail_at; /* 0 = never */
 static bool fail_after; /* also every later one */
+static bool fail_smaller; /* every realloc that makes a block smaller */
+static long smaller_failed;
 static long compile_allocations; /* since the parser was done */
 static long fail_when_writing; /* what fail_at becomes when the parser is done, 0 = nothing */
 
@@ -71,6 +74,10 @@ void *__wrap_calloc(size_t count, size_t size) {
 }
 
 void *__wrap_realloc(void *old, size_t size) {
+    if (fail_smaller && old && size > 0 && size < malloc_usable_size(old)) {
+        smaller_failed++;
+        return NULL;
+    }
     return fails() ? NULL : __real_realloc(old, size);
 }
 
@@ -119,9 +126,11 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame((f) => { queueMicrotask(() => { throw 'job' }); return new Uint8Array(1) })",
     "bloodVideo.onFrame(async (f) => { const seen = []; const slow = async (n) => { for (let i = 0; i < n; i++) await null; seen.push(n); return n }; const all = await Promise.all([3, 1, 2].map(slow)); const raced = await Promise.race([slow(2), slow(1)]); for await (const n of (async function* () { yield 7; yield 8 })()) seen.push(n); return new Uint8Array([...all, raced, ...seen]) })",
     "bloodVideo.onFrame((f) => { const w = new bloodVideo.SceneWriter(f); const at = { file: 'a/\\u4e2d.tsx', line: 1, column: 2 }; w.create(1, 'div', at); w.createText(2, 'half \\ud83d pair'); w.insert(2, 1, 0); w.setSource(1, null); w.setStyle(1, 'left', `${f}px`); w.setAttribute(1, 'alt', ''); w.setText(2, 'x'.repeat(9000)); w.removeStyle(1, 'left'); w.removeAttribute(1, 'alt'); w.setClass(1, 'c'); w.remove(2); return w.finish() })",
+    "bloodVideo.onFrame((f) => { const w = new bloodVideo.SceneWriter(f); w.createText(1, 'x'.repeat(5000)); let ops; try { ops = w.finish() } catch { try { w.remove(1) } catch { return new Uint8Array(1) } } return ops })",
     "const unused = new bloodVideo.SceneWriter(0); bloodVideo.onFrame((f) => { const lost = new bloodVideo.SceneWriter(f); lost.o = lost; lost.createText(1, 'never finished'); const w = new bloodVideo.SceneWriter(f); for (const bad of [() => w.insert(1, 1, 0), () => w.setSource(1, { file: '/a' }), () => w.setSource(1, { file: 'a', line: 1, get column() { throw 1 } }), () => w.setStyle(1, 'a', 5)]) try { bad() } catch {} return w.finish() })",
     "syntax error",
     "",
+    "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
 };
 #define BUNDLE_COUNT (sizeof BUNDLES / sizeof BUNDLES[0])
 static const char PROPS[] = "{\"title\": \"T \xe4\xb8\xad\"}";
@@ -465,6 +474,25 @@ static void refuses_limits_out_of_range(void) {
 }
 
 /* With an argument, only that bundle: check-memory.sh runs them side by side. */
+/* The old block is still there and large enough, so nothing may fail or change. */
+static void blocks_that_stay_large_do_no_harm(void) {
+    static const char source[] =
+        "bloodVideo.onFrame((f) => { const w = new bloodVideo.SceneWriter(f); w.createText(1, 'x'.repeat(5000));"
+        " return new Uint8Array(w.finish().buffer.transfer(100)) })";
+    Run full;
+    Run run;
+    CHECK(run_bundle(source, 0, 0, &full));
+    CHECK(full.count == 3 && full.calls[2].rc == BVJS_OK && full.calls[2].len == 100);
+    fail_smaller = true;
+    CHECK(run_bundle(source, 0, 0, &run));
+    fail_smaller = false;
+    CHECK(smaller_failed >= 4); /* finish() and transfer() in two frames */
+    CHECK(run.count == full.count && run.calls[2].rc == BVJS_OK);
+    compare("smaller blocks", 0, 0, &full, &run);
+    free_run(&full);
+    free_run(&run);
+}
+
 int main(int argc, char **argv) {
     if (argc > 1) {
         size_t bundle = (size_t)atoi(argv[1]);
@@ -481,6 +509,7 @@ int main(int argc, char **argv) {
     refuses_limits_out_of_range();
     small_stacks_do_not_overflow();
     check_opening();
+    blocks_that_stay_large_do_no_harm();
     printf("host: %d failures\n", failures);
     return failures != 0;
 }

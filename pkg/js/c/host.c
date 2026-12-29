@@ -6,6 +6,9 @@
 /* The clocks must round alike on every platform. See engine.c. */
 #pragma STDC FP_CONTRACT OFF
 
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <math.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -74,6 +77,7 @@ typedef struct Host {
     int64_t run_deadline_ns; /* 0 = none */
     bool ran_too_long;
     bool timers_spin;
+    bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
     uint64_t seed;
     uint64_t random_before; /* Math.random() state when this turn started */
@@ -843,6 +847,75 @@ static int32_t end_turn(Host *h, int32_t rc) {
     return rc;
 }
 
+/* The empty string may come as a null pointer, which memcpy does not accept. */
+static void copy_bytes(void *to, const uint8_t *from, size_t len) {
+    if (len > 0) {
+        memcpy(to, from, len);
+    }
+}
+
+/* ---- function texts ---- */
+
+/* One block for each bundle that runtimes of this process have loaded from a cache: this, the
+ * functions, then the source. */
+typedef struct BvTexts {
+    struct BvTexts *next;
+    size_t users;
+    size_t source_len;
+    size_t count;
+    BvFunctionText functions[];
+} BvTexts;
+
+static pthread_mutex_t texts_lock = PTHREAD_MUTEX_INITIALIZER;
+static BvTexts *all_texts;
+
+static char *source_of(BvTexts *texts) {
+    return (char *)(texts->functions + texts->count);
+}
+
+/* `functions` may be unaligned. NULL if there is no memory. */
+static BvTexts *share_texts(const uint8_t *functions, size_t count, const uint8_t *source, size_t source_len) {
+    size_t table = count * sizeof(BvFunctionText);
+    pthread_mutex_lock(&texts_lock);
+    BvTexts *texts = all_texts;
+    while (texts && !(texts->count == count && texts->source_len == source_len &&
+                      memcmp(texts->functions, functions, table) == 0 &&
+                      (source_len == 0 || memcmp(source_of(texts), source, source_len) == 0))) {
+        texts = texts->next;
+    }
+    if (!texts && (texts = malloc(sizeof *texts + table + source_len))) {
+        *texts = (BvTexts){.next = all_texts, .source_len = source_len, .count = count};
+        memcpy(texts->functions, functions, table);
+        copy_bytes(source_of(texts), source, source_len);
+        all_texts = texts;
+    }
+    if (texts) {
+        texts->users++;
+    }
+    pthread_mutex_unlock(&texts_lock);
+    return texts;
+}
+
+static void drop_texts(BvTexts *texts) {
+    pthread_mutex_lock(&texts_lock);
+    if (--texts->users == 0) {
+        BvTexts **at = &all_texts;
+        while (*at != texts) {
+            at = &(*at)->next;
+        }
+        *at = texts->next;
+        free(texts);
+    }
+    pthread_mutex_unlock(&texts_lock);
+}
+
+static void drop_newest_texts(Host *h) {
+    BvLoadedTexts *loaded = h->limits.texts;
+    h->limits.texts = loaded->next;
+    drop_texts(loaded->shared);
+    free(loaded);
+}
+
 /* ---- lifetime ---- */
 
 int32_t bvjs_config_problem(const BvjsConfig *config) {
@@ -923,18 +996,20 @@ void bvjs_close(uint64_t handle) {
     JS_FreeValue(h->ctx, h->project);
     JS_FreeContext(h->ctx);
     JS_FreeRuntime(h->rt);
+    while (h->limits.texts) {
+        drop_newest_texts(h);
+    }
+#if defined(__GLIBC__)
+    if (h->compiled) {
+        /* The parser needs several times the size of the source, and glibc would keep it for this thread. */
+        malloc_trim(0);
+    }
+#endif
     free(h->log);
     free(h);
 }
 
 /* ---- loading ---- */
-
-/* The empty string may come as a null pointer, which memcpy does not accept. */
-static void copy_bytes(void *to, const uint8_t *from, size_t len) {
-    if (len > 0) {
-        memcpy(to, from, len);
-    }
-}
 
 /* Also with a cache, so that a bundle does not depend on having one. */
 static int32_t refuse_source(Host *h, size_t len) {
@@ -959,10 +1034,12 @@ static JSValue eval_source(Host *h, const uint8_t *name, size_t name_len,
     return result;
 }
 
-/* A cache is QuickJS bytecode behind this header: 8 bytes that identify the build,
- * then the hash of the name and source it was made from, the length of the code and
- * its hash. QuickJS trusts bytecode completely. The hashes catch stale and damaged
- * files, not tampering, so only load your own. */
+/* ---- cache ---- */
+
+/* A cache has this header: 8 bytes that identify the build and this format, then the hash of the name
+ * and source it was made from, the length of the rest and its hash. The rest is the number of functions
+ * as u64, a BvFunctionText for each, and QuickJS bytecode. QuickJS trusts bytecode completely. The
+ * hashes catch stale and damaged files, not tampering, so only load your own. */
 #define CACHE_HEADER 32
 #define FNV_START UINT64_C(0xcbf29ce484222325)
 
@@ -979,33 +1056,66 @@ static void put_u64(uint8_t *p, uint64_t v) {
     }
 }
 
+static uint64_t get_u64(const uint8_t *p) {
+    uint64_t v = 0;
+    for (int i = 0; i < 8; i++) {
+        v |= (uint64_t)p[i] << (8 * i);
+    }
+    return v;
+}
+
 static void cache_header(uint8_t out[CACHE_HEADER], const uint8_t *name, size_t name_len,
-                         const uint8_t *source, size_t source_len, const uint8_t *code, size_t len) {
-    const uint8_t id[8] = {'B', 'V', 'J', 'S', QJS_VERSION_MAJOR, QJS_VERSION_MINOR,
+                         const uint8_t *source, size_t source_len, const uint8_t *rest, size_t len) {
+    const uint8_t id[8] = {'B', 'V', 'J', '2', QJS_VERSION_MAJOR, QJS_VERSION_MINOR,
                            QJS_VERSION_PATCH, sizeof(void *)};
     uint8_t name_end[8];
     put_u64(name_end, name_len);
     memcpy(out, id, sizeof id);
     put_u64(out + 8, fnv1a64(fnv1a64(fnv1a64(FNV_START, name_end, 8), name, name_len), source, source_len));
     put_u64(out + 16, len);
-    put_u64(out + 24, fnv1a64(FNV_START, code, len));
+    put_u64(out + 24, fnv1a64(FNV_START, rest, len));
 }
 
 /* Why the cache cannot be used, or NULL. */
 static const char *cache_problem(const uint8_t *cache, size_t cache_len, const uint8_t *name, size_t name_len,
                                  const uint8_t *source, size_t source_len) {
     uint8_t expected[CACHE_HEADER];
-    if (cache_len <= CACHE_HEADER) {
+    if (cache_len <= CACHE_HEADER + 8) {
         return "too short to be a cache";
     }
     cache_header(expected, name, name_len, source, source_len, cache + CACHE_HEADER, cache_len - CACHE_HEADER);
     if (memcmp(expected, cache, 8) != 0) {
-        return "not compiled by this QuickJS-ng version";
+        return "not compiled by this version";
     }
     if (memcmp(expected + 8, cache + 8, 8) != 0) {
         return "compiled from another name or source";
     }
     return memcmp(expected, cache, CACHE_HEADER) != 0 ? "length or checksum does not match" : NULL;
+}
+
+/* Reads the code of a cache that has no problem, and numbers its functions. */
+static JSValue read_cache(Host *h, const uint8_t *source, size_t source_len, const uint8_t *cache, size_t cache_len) {
+    JSContext *ctx = h->ctx;
+    size_t count = (size_t)get_u64(cache + CACHE_HEADER);
+    const uint8_t *functions = cache + CACHE_HEADER + 8;
+    const uint8_t *code = functions + count * sizeof(BvFunctionText);
+    BvLoadedTexts *loaded = malloc(sizeof *loaded);
+    BvTexts *shared = loaded ? share_texts(functions, count, source, source_len) : NULL;
+    if (!shared) {
+        free(loaded);
+        return JS_ThrowOutOfMemory(ctx);
+    }
+    const BvLoadedTexts *before = h->limits.texts;
+    *loaded = (BvLoadedTexts){
+        .next = h->limits.texts, .shared = shared, .source = source_of(shared), .functions = shared->functions,
+        .count = (uint32_t)count, .first = before ? before->first + before->count : 1, /* 0 is "no text" */
+    };
+    h->limits.texts = loaded;
+    JSValue result = JS_ReadObject(ctx, code, (size_t)(cache + cache_len - code), JS_READ_OBJ_BYTECODE);
+    if (!JS_IsException(result)) {
+        bv_number_functions(result, loaded);
+    }
+    return result;
 }
 
 int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const uint8_t *source, size_t source_len,
@@ -1028,7 +1138,7 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     }
     begin_turn(h, LOAD_TURN, 0);
     if (cache_len > 0) {
-        result = JS_ReadObject(ctx, cache + CACHE_HEADER, cache_len - CACHE_HEADER, JS_READ_OBJ_BYTECODE);
+        result = read_cache(h, source, source_len, cache, cache_len);
         if (!JS_IsException(result)) {
             result = JS_EvalFunction(ctx, result);
         }
@@ -1038,6 +1148,36 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     bool failed = JS_IsException(result);
     JS_FreeValue(ctx, result);
     return end_turn(h, finish(h, failed ? -1 : run_load_timers(h)));
+}
+
+/* Header, functions and code, in h->owned. */
+static int32_t write_cache(Host *h, JSValueConst compiled, const uint8_t *name, size_t name_len, const uint8_t *source,
+                           size_t source_len, const uint8_t *code, size_t code_len) {
+    size_t count = bv_count_functions(compiled);
+    size_t table = count * sizeof(BvFunctionText);
+    size_t len = CACHE_HEADER + 8 + table + code_len;
+    uint8_t *cache = malloc(len);
+    BvFunctionText *functions = malloc(table);
+    int32_t rc = BVJS_OK;
+    if (!cache || !functions) {
+        rc = BVJS_OUT_OF_MEMORY;
+    } else if (!bv_find_function_texts(compiled, (const char *)source, source_len, functions)) {
+        rc = BVJS_TEXT_NOT_FOUND;
+    }
+    if (rc == BVJS_OK) {
+        uint8_t *rest = cache + CACHE_HEADER;
+        put_u64(rest, count);
+        memcpy(rest + 8, functions, table);
+        memcpy(rest + 8 + table, code, code_len);
+        cache_header(cache, name, name_len, source, source_len, rest, len - CACHE_HEADER);
+        h->owned = cache;
+        h->view = cache;
+        h->output_len = len;
+    } else {
+        free(cache);
+    }
+    free(functions);
+    return rc;
 }
 
 int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
@@ -1051,30 +1191,24 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
     if (source_len > h->limits.source) {
         return refuse_source(h, source_len);
     }
+    h->compiled = true;
     JSValue compiled = eval_source(h, name, name_len, source, source_len, JS_EVAL_FLAG_COMPILE_ONLY);
     if (JS_IsException(compiled)) {
         return take_exception(h);
     }
-    size_t len = 0;
-    uint8_t *code = JS_WriteObject(ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
-    JS_FreeValue(ctx, compiled);
+    size_t code_len = 0;
+    uint8_t *code = JS_WriteObject(ctx, &code_len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
     /* JS_WriteObject also returns code that lacks what it had no memory for. */
     if (!code || JS_HasException(ctx) || h->limits.ran_out) {
+        JS_FreeValue(ctx, compiled);
         js_free(ctx, code);
         if (!JS_HasException(ctx)) {
             JS_ThrowOutOfMemory(ctx);
         }
         return take_exception(h);
     }
-    rc = BVJS_OUT_OF_MEMORY;
-    h->owned = malloc(CACHE_HEADER + len);
-    if (h->owned) {
-        cache_header(h->owned, name, name_len, source, source_len, code, len);
-        memcpy(h->owned + CACHE_HEADER, code, len);
-        h->view = h->owned;
-        h->output_len = CACHE_HEADER + len;
-        rc = BVJS_OK;
-    }
+    rc = write_cache(h, compiled, name, name_len, source, source_len, code, code_len);
+    JS_FreeValue(ctx, compiled);
     js_free(ctx, code);
     return rc;
 }
@@ -1498,7 +1632,7 @@ void bvjs_stats(uint64_t handle, BvjsStats *out) {
     Host *h = host_of(handle);
     JSMemoryUsage usage;
     JS_ComputeMemoryUsage(h->rt, &usage);
-    out->heap_used_bytes = (uint64_t)usage.memory_used_size;
+    out->heap_used_bytes = (uint64_t)usage.memory_used_size - bv_text_not_held(h->rt);
     out->heap_allocated_bytes = (uint64_t)usage.malloc_size;
     out->object_count = (uint64_t)usage.obj_count;
     out->stack_limit_bytes = h->stack_limit;

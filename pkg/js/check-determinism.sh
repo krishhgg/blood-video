@@ -15,7 +15,7 @@ exact='sqrt fabs floor ceil trunc round lrint'
 # scalbn is not here. F.10.3.13 leaves results that underflow open, and macOS rounds some of them twice.
 exact+=' fmod modf frexp'
 memory='malloc calloc realloc free malloc_usable_size malloc_size
-    memcpy memmove memset memcmp memchr bcmp bzero strlen strcmp strchr strrchr strstr
+    malloc_trim memcpy memmove memset memcmp memchr bcmp bzero strlen strcmp strchr strrchr strstr
     __memcpy_chk __memmove_chk __memset_chk memset_pattern16'
 # Debug dumps and error messages. Numbers in JavaScript strings come from QuickJS's own dtoa.c.
 text='printf fprintf vfprintf snprintf vsnprintf puts putc fputc putchar fwrite stdout stderr __stdoutp __stderrp

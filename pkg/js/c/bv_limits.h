@@ -7,9 +7,26 @@
 
 #include "../vendor/quickjs-ng/quickjs.h"
 
+/* Where the text of a function is in the source of its bundle. */
+typedef struct BvFunctionText {
+    uint32_t start;
+    uint32_t len; /* 0 = it has none */
+} BvFunctionText;
+
+/* The texts for one cache that a runtime has loaded. The block is shared by all runtimes of the process. */
+typedef struct BvLoadedTexts {
+    struct BvLoadedTexts *next;
+    struct BvTexts *shared;
+    const char *source;
+    const BvFunctionText *functions;
+    uint32_t count;
+    uint32_t first; /* number of its first function in this runtime */
+} BvLoadedTexts;
+
 typedef struct BvLimits {
     size_t memory; /* 0 = none */
     size_t source;
+    BvLoadedTexts *texts; /* newest first */
     bool passed; /* code took more than `memory`. The runtime must not be used again. */
     bool ran_out; /* an allocation failed since the call began */
 } BvLimits;
@@ -21,5 +38,16 @@ void bv_note_out_of_memory(JSRuntime *rt);
 
 /* engine.c. Applies the limits to everything that is parsed, also by eval() and new Function(). */
 void bv_protect_parser(JSContext *ctx);
+
+/* engine.c. As js_realloc_rt, but it notes a failure, and making a block smaller never fails. */
+void *bv_resize(JSRuntime *rt, void *memory, size_t size);
+
+/* engine.c. A cache has no source text, so these keep it for fn.toString(). Functions are numbered as they are nested. */
+uint32_t bv_count_functions(JSValueConst code);
+/* Fills `out`, which has room for all. False if a text is not in the source. */
+bool bv_find_function_texts(JSValueConst code, const char *source, size_t source_len, BvFunctionText *out);
+void bv_number_functions(JSValueConst code, const BvLoadedTexts *texts);
+/* What JS_ComputeMemoryUsage takes for source text in functions that have none of their own. */
+uint64_t bv_text_not_held(JSRuntime *rt);
 
 #endif

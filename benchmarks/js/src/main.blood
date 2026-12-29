@@ -8,6 +8,12 @@ priv fn compile(input: str, output: str) needs { bvideo.js.Engine, std.sys.Fs } 
     std.sys.Fs.write(output, rt.compile(input, std.sys.Fs.read_text(input)?)?.bytes())?
 }
 
+priv fn compile_once(name: str, source: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.compile(name, source)?
+}
+
 /// Writes the bytes of frames `0..count`, one after another.
 priv fn dump_frames(script: str, count: u64, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
@@ -38,7 +44,9 @@ pub fn main() -> u8 {
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else if args.len() == 5 && (args[0] == "project-split" || args[0] == "project-jump") {
                 let source = std.sys.Fs.read_text(args[1])?
-                let bundle = Bundle { name: args[1], source, cache: .None, composition: .Some(args[2]) }
+                // As a renderer would: compile once in this process, then every runtime loads the result.
+                let cache = compile_once(args[1], source)?
+                let bundle = Bundle { name: args[1], source, cache: .Some(cache), composition: .Some(args[2]) }
                 let length = std.num.parse_u64(args[3])?
                 let count = std.num.parse_u64(args[4])?
                 let report = if args[0] == "project-split" { run_split(bundle, count, length, length) } else { run_jumps(bundle, count, length) }

@@ -1,5 +1,6 @@
 /* bloodVideo.SceneWriter: writes SceneOps, version 0, as docs/contracts/scene-ops.md defines it.
  * It has no field for a float, so no NaN can reach the bytes. */
+#include "bv_limits.h"
 #include "scene_writer.h"
 
 #include <stdbool.h>
@@ -296,6 +297,31 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
     return result;
 }
 
+static void *resize_bytes(JSRuntime *rt, void *opaque, void *bytes, size_t size) {
+    (void)opaque;
+    return bv_resize(rt, bytes, size); /* 0 frees them */
+}
+
+/* A Uint8Array that takes over the block, made as small as the message. A copy would need both at once. */
+static JSValue give_bytes(JSContext *ctx, Writer *w) {
+    uint8_t *exact = js_realloc(ctx, w->bytes, w->len);
+    if (!exact) {
+        return JS_EXCEPTION;
+    }
+    w->bytes = exact;
+    w->cap = w->len;
+    JSValue buffer = JS_NewArrayBuffer(ctx, exact, w->len, 0, resize_bytes, NULL, false);
+    if (JS_IsException(buffer)) {
+        return buffer;
+    }
+    w->bytes = NULL;
+    w->cap = 0;
+    w->finished = true;
+    JSValue array = JS_NewTypedArray(ctx, 1, &buffer, JS_TYPED_ARRAY_UINT8);
+    JS_FreeValue(ctx, buffer);
+    return array;
+}
+
 static JSValue js_finish(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)argc;
     (void)argv;
@@ -305,13 +331,13 @@ static JSValue js_finish(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     }
     JSValue result = JS_NULL;
     if (!w->too_large) {
-        if (!grow(ctx, w, AUDIO_LIST)) {
-            return JS_EXCEPTION;
+        result = JS_EXCEPTION;
+        if (grow(ctx, w, AUDIO_LIST)) {
+            add_u32(w, 0);
+            put_u32(w->bytes + 8, (uint32_t)w->len);
+            put_u32(w->bytes + 16, w->ops);
+            result = give_bytes(ctx, w);
         }
-        add_u32(w, 0);
-        put_u32(w->bytes + 8, (uint32_t)w->len);
-        put_u32(w->bytes + 16, w->ops);
-        result = JS_NewUint8ArrayCopy(ctx, w->bytes, w->len);
     }
     w->finished = true;
     js_free(ctx, w->bytes);
