@@ -226,7 +226,28 @@ The miss is in the turned images, of which 13 of 84 are within 2 steps. 620 of 6
 
 Chromium on Linux arm64 does not draw images as on x86-64. In the first 60 cells, 11 differ: turned and skewed images by up to 21 steps, and a translucent one by 1. In a stack of 25 translucent images it is up to 9 steps. We draw what x86-64 shows, with the same bytes on every machine.
 
-For 46 single glyphs under 24 transforms, the sum of all differences is at most 0.9% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.3%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
+For 46 single glyphs under 24 transforms, the sum of all differences is at most 0.9% of the glyph's ink. It was up to 2.3% before the size and the matrix were rounded as in [step 1](fonts.md#step-1-rounding-the-outline). With that rule the sum of all 46 went from 25,940 to 14,734, and the pixels that are off by more than 10 steps from 426 to 103. Seven glyphs got a little worse:
+
+| Glyph | Sum before | Sum now |
+| --- | --- | --- |
+| R under `matrix(1, 0.00048, 0, 1)`, at two places | 144 and 149 | 240 and 246 |
+| R under `matrix(1, 0, 0.3, 1)`, at two places | 441 and 408 | 475 and 441 |
+| Hyphen turned by 6 degrees | 26 | 32 |
+| Hyphen stretched to twice its width | 16 | 29 |
+| Hyphen under `matrix(1, 0, 0.3, 1)` | 19 | 26 |
+
+- **The bowl of the R** is an open point. A few pixels on its curve are off by up to 32 steps in the mirrored R, before and now, and by up to 43 in the skewed one. A slope of 0.00048 rounds to 0, so that R is now drawn upright and has the same error. Before, the slope hid it. The cause is in the rule for curves, and upright text has it too.
+- **Curves in a zoom** can be further off in single places than before that rule, because the wrong size used to hide the same fault of the curves. In a test film with five lines of text that grow over 90 frames, the straight edges that were wrong in 65 frames are gone, and the pixels that are off by more than 2 steps went from 298,010 to 188,700. But 263 of its 8,280 letters have a place that got worse and is now off by more than 20 steps. These films were compared on Linux arm64:
+
+  | Film | Places that got worse, now above 20 steps | Worst place, before and now |
+  | --- | --- | --- |
+  | Five growing lines, 90 frames | 286 | 3 and 114, on the round top of a "0" |
+  | Turned text, 6 frames | 37 | 1 and 52, under the foot of an "m" |
+  | Cards, 90 frames | 8 | 0 and 49 |
+  | Growing title, 6 frames | 7 | 1 and 45 |
+  | Growing font sizes, 90 frames | 1 | 2 and 33 |
+  | List with springs, 6 frames | 1 | 0 and 22 |
+- **The hyphens** differ by at most 7 steps in any pixel.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 
