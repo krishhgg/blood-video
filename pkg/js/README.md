@@ -29,6 +29,8 @@ bloodVideo.connect({
 
 `ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
+**With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
+
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 
 **A failed frame gives an `ops` too.** From the writing API this is a message of 24 bytes with the frame number, no operations and no audio. By the contract it is right: `ops` is always one whole SceneOps message, and this one changes nothing. So the tree is still the one of the last good message, and the next message builds on it. It is not the tree of the failed frame. **If `diagnostics` has an error, do not draw the frame.** A host that calls the API's `start()` and `poll()` itself gets no message for a failed frame, and must keep its tree. That leads to the same tree. An empty `ops` of 0 bytes is not a SceneOps message.

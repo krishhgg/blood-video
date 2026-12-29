@@ -8,11 +8,22 @@ import { Replayer } from "./engine-host.ts";
 
 const timers: (() => void)[] = [];
 let project!: Project;
+/** How often the API made a writer of the host. */
+let made = 0;
 Object.assign(globalThis, {
   setTimeout: (run: () => void) => timers.push(run),
-  bloodVideo: { connect: (given: Project) => void (project = given) },
+  bloodVideo: {
+    connect: (given: Project) => void (project = given),
+    SceneWriter: function (frame: number) {
+      made++;
+      return new ScriptWriter(frame);
+    },
+  },
 });
 await import("../src/setup.ts");
+/** What a module of the project sees, also one that runs before "remotion". */
+const reachable = "bloodVideo" in globalThis;
+const { ScriptWriter } = await import("../src/wire.ts");
 const { createElement: h, useEffect, useState } = await import("react");
 const { AbsoluteFill, Audio, Composition, continueRender, delayRender, registerRoot, useCurrentFrame } = await import("../src/index.ts");
 
@@ -55,6 +66,12 @@ setInterval(() => loaded.push("tick"), 20_000);
 // Later than the script itself, as a project may do it.
 setTimeout(() => registerRoot(() => Object.entries({ Font, Broken, Audio, Forgets, Busy }).map(([id, component]) => h(Composition, { key: id, id, component, ...size }))), 5);
 
+test("a project cannot reach what the host offers", () => {
+  assert.equal(reachable, false);
+  assert.equal("bloodVideo" in globalThis, false);
+  assert.ok(project, "it is connected all the same");
+});
+
 test("lists and evaluates through bloodVideo.connect()", async () => {
   assert.deepEqual((await settle(project.compositions({ props: {} }))).map(({ id }) => id), ["Font", "Broken", "Audio", "Forgets", "Busy"]);
   assert.deepEqual(loaded, ["second", "tick"]);
@@ -65,6 +82,7 @@ test("lists and evaluates through bloodVideo.connect()", async () => {
   };
   const first = await evaluate("Font", 3);
   assert.deepEqual([first.tree[0]!.children, first.codes, first.fonts, replayer.frame], [[{ text: "3" }], ["BV3014"], ["/public/a.ttf"], 3]);
+  assert.ok(made > 0, "the writer of the host wrote it");
   const broken = await evaluate("Broken", 2);
   assert.deepEqual([broken.tree, broken.codes, replayer.ops], [first.tree, ["BV3014", "BV3001"], []]);
   assert.match(broken.stack!, /Error: no/);

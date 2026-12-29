@@ -1,10 +1,11 @@
 // Writes SceneOps, version 0: docs/contracts/scene-ops.md. A plain engine has no TextEncoder, so UTF-8 is written here.
+import { NativeWriter } from "./host.ts";
 import type { SourcePosition } from "./problem.ts";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ITEMS = 1_048_576;
 
-class ScriptWriter {
+export class ScriptWriter {
   #bytes = new Uint8Array(4096);
   #at = 20;
   #ops = 0;
@@ -138,6 +139,5 @@ class ScriptWriter {
   }
 }
 
-/** A host may bring its own writer, which is faster in an interpreter. pkg/js does. It must write the same bytes. */
 export type SceneWriter = ScriptWriter;
-export const SceneWriter = (globalThis as { bloodVideo?: { SceneWriter?: typeof ScriptWriter } }).bloodVideo?.SceneWriter ?? ScriptWriter;
+export const SceneWriter: typeof ScriptWriter = NativeWriter ?? ScriptWriter;

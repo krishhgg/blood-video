@@ -1,0 +1,15 @@
+// What a host such as pkg/js offers in its global bloodVideo. It is taken before any module of the project runs, and then the
+// global goes away. Otherwise a project could connect something else or change the writer, and frames would change without a word.
+import type { ScriptWriter } from "./wire.ts";
+
+interface Offered {
+  connect?: (project: object) => void;
+  SceneWriter?: typeof ScriptWriter;
+}
+const globals = globalThis as { bloodVideo?: Offered };
+const offered = globals.bloodVideo;
+/** Null for a host that uses the global that index.ts sets. */
+export const connect = typeof offered?.connect === "function" ? offered.connect.bind(offered) : null;
+/** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
+export const NativeWriter = offered?.SceneWriter;
+delete globals.bloodVideo;

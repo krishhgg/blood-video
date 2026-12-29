@@ -72,17 +72,3 @@ test("a source position that the contract forbids is left out", () => {
   assert.deepEqual(props("src/A.tsx"), { file: "src/A.tsx", line: 1, column: 1 });
   for (const wrong of [props("/src/A.tsx"), props("src\\A.tsx"), props(""), props("a", 0), props("a", 4294967296)]) assert.equal(wrong, null);
 });
-
-test("the writer of the host is used if there is one", async () => {
-  const load = async (name: string) => ((await import(`../src/wire.ts?${name}`)) as { SceneWriter: unknown }).SceneWriter;
-  const globals = globalThis as { bloodVideo?: object };
-  class Native {}
-  try {
-    globals.bloodVideo = { SceneWriter: Native };
-    assert.equal(await load("native"), Native);
-    globals.bloodVideo = { connect() {} };
-    assert.equal(typeof ((await load("without")) as typeof SceneWriter).prototype.finish, "function");
-  } finally {
-    delete globals.bloodVideo;
-  }
-});
