@@ -249,7 +249,7 @@ Share of the 60,000 results that differ from Node 22's V8, and the largest diffe
 
 ## Random numbers and dates
 
-`Math.random()` is seeded, and `Date` and `performance` follow the frame's time in UTC. Nothing reads the machine's clock, time zone or entropy.
+`Math.random()` is seeded, and `Date` and `performance` follow the frame's time in UTC. Nothing reads the machine's clock, time zone or entropy. [The package page](../../pkg/js/README.md) has the rules.
 
 ## Reused code
 

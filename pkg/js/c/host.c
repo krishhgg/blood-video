@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "../vendor/quickjs-ng/quickjs.h"
 #include "bv_limits.h"
@@ -19,10 +20,12 @@
 /* Stack kept free below the JS limit for the C frames that run when it is hit. */
 #define STACK_RESERVE (128u * 1024u)
 #define MIN_JS_STACK (64u * 1024u)
+/* Timers that may wait at once, and that may run in a row while virtual time stands still. */
+#define MAX_TIMERS 10000
 
 typedef struct Timer {
     struct Timer *next;
-    int32_t id;
+    int64_t id;
     double due_ms;
     double repeat_ms; /* < 0 = once */
     JSValue callback;
@@ -30,26 +33,57 @@ typedef struct Timer {
     JSValue argv[];
 } Timer;
 
+typedef struct Rejection {
+    struct Rejection *next;
+    JSValue promise;
+    JSValue reason;
+} Rejection;
+
+/* A turn is one load, frame or list of compositions. Nothing that the host keeps
+ * passes from one turn to the next, so a turn cannot depend on earlier ones. */
 typedef struct Host {
     JSRuntime *rt;
     JSContext *ctx;
     JSValue on_frame;
+    JSValue project; /* the object given to bloodVideo.connect */
     JSValue frame_result; /* keeps `view` alive until the next call */
     const uint8_t *view;
     uint8_t *owned;
     size_t output_len;
     BvLimits limits;
     char text[128]; /* an error that must not need memory */
+    char *diagnostics; /* JSON from the last evaluate */
+    size_t diagnostics_len;
     uint64_t max_stack;
     uint64_t stack_limit;
     uint64_t random_state;
     double epoch_ms;
-    double frame_ms;       /* time the caller gave for this frame */
-    double elapsed_ms;     /* virtual time, only moves forward; timers use it */
-    double frame_start_ms; /* elapsed_ms when this frame started */
-    Timer *timers;         /* ordered by due_ms, then by creation */
-    int32_t next_timer_id;
+    double frame_ms;   /* time the caller gave for this turn */
+    double elapsed_ms; /* virtual time since the turn started; timers use it */
+    Timer *timers;     /* ordered by due_ms, then by creation */
+    int timer_count;
+    int timers_in_a_row; /* run since virtual time last moved */
+    int64_t next_timer_id;
+    Rejection *rejections; /* rejected promises nobody handles yet, oldest first */
+    bool lost_rejection;   /* no memory to keep one */
+    double wait_limit_ms;
+    double run_limit_ms;
+    int64_t run_deadline_ns; /* 0 = none */
+    bool ran_too_long;
+    bool timers_spin;
+    bool failed; /* a turn failed, so the project's state is unknown */
+    uint64_t seed;
+    uint64_t random_before; /* Math.random() state when this turn started */
+    uint64_t used_inputs;
+    uint8_t *log;
+    size_t log_len;
+    size_t log_cap;
+    bool log_full;
 } Host;
+
+/* engine.c */
+void bv_set_random_state(JSContext *ctx, uint64_t state);
+uint64_t bv_random_state(const JSContext *ctx);
 
 static Host *host_of(uint64_t handle) {
     return (Host *)(uintptr_t)handle;
@@ -61,20 +95,31 @@ BvLimits *bv_limits(JSContext *ctx) {
 
 /* ---- deterministic inputs ---- */
 
+static uint64_t splitmix64(uint64_t *state) {
+    uint64_t z = (*state += UINT64_C(0x9e3779b97f4a7c15));
+    z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)) * UINT64_C(0x94d049bb133111eb);
+    return z ^ (z >> 31);
+}
+
 static int seeded_bytes(void *opaque, uint8_t *buf, size_t len) {
     Host *h = opaque;
     for (size_t i = 0; i < len; i++) {
-        /* splitmix64 */
-        uint64_t z = (h->random_state += UINT64_C(0x9e3779b97f4a7c15));
-        z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
-        z = (z ^ (z >> 27)) * UINT64_C(0x94d049bb133111eb);
-        buf[i] = (uint8_t)((z ^ (z >> 31)) >> 56);
+        buf[i] = (uint8_t)(splitmix64(&h->random_state) >> 56);
     }
     return 0;
 }
 
+/* Restarts Math.random() from the seed and `stream` alone. */
+static void restart_random(Host *h, uint64_t stream) {
+    uint64_t state = h->seed;
+    state = splitmix64(&state) + stream;
+    bv_set_random_state(h->ctx, splitmix64(&state));
+    h->random_before = bv_random_state(h->ctx);
+}
+
 static double now_ms(const Host *h) {
-    return h->frame_ms + (h->elapsed_ms - h->frame_start_ms);
+    return h->frame_ms + h->elapsed_ms;
 }
 
 /* Whole and part milliseconds apart: together they need more digits than a double has. */
@@ -85,6 +130,7 @@ static int64_t to_ns(double ms) {
 
 static int64_t epoch_clock(void *opaque) {
     Host *h = opaque;
+    h->used_inputs |= BVJS_USED_DATE;
     return to_ns(h->epoch_ms) + to_ns(now_ms(h));
 }
 
@@ -116,6 +162,9 @@ static void clear_output(Host *h) {
     h->owned = NULL;
     h->view = NULL;
     h->output_len = 0;
+    free(h->diagnostics);
+    h->diagnostics = NULL;
+    h->diagnostics_len = 0;
 }
 
 /* Fails with a text that stays valid. Needs no memory, so no error is lost for lack of it. */
@@ -128,6 +177,16 @@ static int32_t set_error(Host *h, int32_t code, const char *text) {
 
 static int32_t passed_limit(Host *h) {
     return set_error(h, BVJS_OUT_OF_MEMORY, "the code of the bundle takes more memory than memory_limit_bytes");
+}
+
+/* JavaScript strings can hold half of a surrogate pair, which QuickJS writes as three
+ * bytes that are not UTF-8. Puts U+FFFD there, which has three bytes too. */
+static void make_utf8(uint8_t *text, size_t len) {
+    for (size_t i = 0; i + 2 < len; i++) {
+        if (text[i] == 0xed && text[i + 1] >= 0xa0) {
+            memcpy(text + i, "\xef\xbf\xbd", 3);
+        }
+    }
 }
 
 /* Writes "message\nstack" for the pending exception to the output. */
@@ -158,7 +217,7 @@ static int32_t take_exception(Host *h) {
         }
     }
     static const char no_text[] = "exception value could not be converted to a string";
-    int32_t code = BVJS_EXCEPTION;
+    int32_t code = h->ran_too_long ? BVJS_RUN_LIMIT : h->timers_spin ? BVJS_WAIT_LIMIT : BVJS_EXCEPTION;
     set_error(h, code, no_text);
     char *text = message ? malloc(message_len + 1 + stack_len) : NULL;
     if (text) {
@@ -170,6 +229,7 @@ static int32_t take_exception(Host *h) {
         h->owned = (uint8_t *)text;
         h->view = h->owned;
         h->output_len = stack_len > 0 ? message_len + 1 + stack_len : message_len;
+        make_utf8(h->owned, h->output_len);
     }
     if (stack) {
         JS_FreeCString(ctx, stack);
@@ -180,6 +240,25 @@ static int32_t take_exception(Host *h) {
     JS_FreeValue(ctx, stack_value);
     JS_FreeValue(ctx, exc);
     return code;
+}
+
+/* ---- limits ---- */
+
+static int64_t real_ns(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+/* QuickJS calls this regularly while it runs JavaScript. */
+static int on_interrupt(JSContext *ctx, void *opaque) {
+    (void)ctx;
+    Host *h = opaque;
+    if (h->run_deadline_ns != 0 && real_ns() > h->run_deadline_ns) {
+        h->ran_too_long = true;
+        return 1;
+    }
+    return 0;
 }
 
 /* ---- thread stack ---- */
@@ -222,6 +301,8 @@ static void enter(Host *h) {
         limit = most > 0 ? most : MIN_JS_STACK; /* QuickJS takes 0 as "no limit" */
     }
     h->stack_limit = limit;
+    h->ran_too_long = false;
+    h->run_deadline_ns = h->run_limit_ms > 0 ? real_ns() + (int64_t)(h->run_limit_ms * 1e6) : 0;
     JS_UpdateStackTop(h->rt);
     JS_SetMaxStackSize(h->rt, (size_t)limit);
 }
@@ -240,12 +321,34 @@ static JSValue js_on_frame(JSContext *ctx, JSValueConst this_val, int argc, JSVa
     return JS_UNDEFINED;
 }
 
+/* bloodVideo.connect({ compositions, evaluate, waitingFor }) */
+static JSValue js_connect(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    static const char *const names[] = {"compositions", "evaluate", "waitingFor"};
+    Host *h = JS_GetContextOpaque(ctx);
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        JSValue method = JS_IsObject(argv[0]) ? JS_GetPropertyStr(ctx, argv[0], names[i]) : JS_UNDEFINED;
+        if (JS_IsException(method)) {
+            return method;
+        }
+        bool ok = JS_IsFunction(ctx, method);
+        JS_FreeValue(ctx, method);
+        if (!ok) {
+            return JS_ThrowTypeError(ctx, "bloodVideo.connect needs an object with a %s function", names[i]);
+        }
+    }
+    JS_FreeValue(ctx, h->project);
+    h->project = JS_DupValue(ctx, argv[0]);
+    return JS_UNDEFINED;
+}
+
 static void free_timer(JSContext *ctx, Timer *t) {
     JS_FreeValue(ctx, t->callback);
     for (int i = 0; i < t->argc; i++) {
         JS_FreeValue(ctx, t->argv[i]);
     }
-    free(t);
+    js_free(ctx, t);
 }
 
 static void insert_timer(Host *h, Timer *t) {
@@ -255,6 +358,15 @@ static void insert_timer(Host *h, Timer *t) {
     }
     t->next = *at;
     *at = t;
+    h->timer_count++;
+}
+
+/* Takes the timer that `at` points to out of the queue. */
+static Timer *take_timer(Host *h, Timer **at) {
+    Timer *t = *at;
+    *at = t->next;
+    h->timer_count--;
+    return t;
 }
 
 /* setTimeout (magic 0) and setInterval (magic 1). Time is virtual: nothing here waits. */
@@ -274,10 +386,13 @@ static JSValue js_set_timer(JSContext *ctx, JSValueConst this_val, int argc, JSV
     if (repeats && delay < 1) {
         delay = 1; /* a zero interval would keep virtual time from advancing */
     }
+    if (h->timer_count >= MAX_TIMERS) {
+        return JS_ThrowRangeError(ctx, "more than %d timers are waiting", MAX_TIMERS);
+    }
     int extra = argc > 2 ? argc - 2 : 0;
-    Timer *t = malloc(sizeof *t + (size_t)extra * sizeof t->argv[0]);
+    Timer *t = js_malloc(ctx, sizeof *t + (size_t)extra * sizeof t->argv[0]);
     if (!t) {
-        return JS_ThrowOutOfMemory(ctx);
+        return JS_EXCEPTION;
     }
     t->id = ++h->next_timer_id;
     t->due_ms = h->elapsed_ms + delay;
@@ -288,29 +403,180 @@ static JSValue js_set_timer(JSContext *ctx, JSValueConst this_val, int argc, JSV
         t->argv[i] = JS_DupValue(ctx, argv[2 + i]);
     }
     insert_timer(h, t);
-    return JS_NewInt32(ctx, t->id);
+    return JS_NewInt64(ctx, t->id);
 }
 
 static JSValue js_clear_timer(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     Host *h = JS_GetContextOpaque(ctx);
-    int32_t id = 0;
+    double id = 0;
     if (argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0])) {
         return JS_UNDEFINED;
     }
-    if (JS_ToInt32(ctx, &id, argv[0]) < 0) {
+    if (JS_ToFloat64(ctx, &id, argv[0]) < 0) {
         return JS_EXCEPTION;
     }
     for (Timer **at = &h->timers; *at; at = &(*at)->next) {
-        if ((*at)->id == id) {
-            Timer *t = *at;
-            *at = t->next;
-            free_timer(ctx, t);
+        if ((double)(*at)->id == id) {
+            free_timer(ctx, take_timer(h, at));
             break;
         }
     }
     return JS_UNDEFINED;
 }
+
+/* ---- console ---- */
+
+#define MAX_LOG (1u << 20)
+
+/* Returns -1 if there is no memory. The log itself never grows past MAX_LOG and is not
+ * part of the runtime's memory limit. */
+static int push_log(Host *h, uint8_t level, const char *text, size_t len) {
+    if (len > MAX_LOG || h->log_len + len + 5 > MAX_LOG) {
+        static const char dropped[] = "console output passed 1 MiB; the rest is dropped";
+        h->log_full = true;
+        level = 2;
+        text = dropped;
+        len = sizeof dropped - 1;
+    }
+    size_t need = h->log_len + 5 + len;
+    if (need > h->log_cap) {
+        size_t cap = need * 2;
+        uint8_t *bigger = realloc(h->log, cap);
+        if (!bigger) {
+            return -1;
+        }
+        h->log = bigger;
+        h->log_cap = cap;
+    }
+    uint8_t *p = h->log + h->log_len;
+    p[0] = level;
+    for (int i = 0; i < 4; i++) {
+        p[1 + i] = (uint8_t)(len >> (8 * i));
+    }
+    if (len > 0) {
+        memcpy(p + 5, text, len);
+        make_utf8(p + 5, len);
+    }
+    h->log_len = need;
+    return 0;
+}
+
+/* Frees both values. */
+static JSValue join_lines(JSContext *ctx, JSValue head, JSValue tail) {
+    JSValue out = JS_EXCEPTION;
+    const char *a = JS_ToCString(ctx, head);
+    const char *b = a ? JS_ToCString(ctx, tail) : NULL;
+    if (b) {
+        size_t a_len = strlen(a);
+        size_t b_len = strlen(b);
+        char *text = js_malloc(ctx, a_len + 1 + b_len);
+        if (text) {
+            memcpy(text, a, a_len);
+            text[a_len] = '\n';
+            memcpy(text + a_len + 1, b, b_len);
+            out = JS_NewStringLen(ctx, text, a_len + 1 + b_len);
+            js_free(ctx, text);
+        }
+        JS_FreeCString(ctx, b);
+    }
+    if (a) {
+        JS_FreeCString(ctx, a);
+    }
+    JS_FreeValue(ctx, head);
+    JS_FreeValue(ctx, tail);
+    return out;
+}
+
+static bool is_type_error(JSContext *ctx, JSValueConst value) {
+    JSValue name = JS_IsError(value) ? JS_GetPropertyStr(ctx, value, "name") : JS_UNDEFINED;
+    const char *text = JS_IsString(name) ? JS_ToCString(ctx, name) : NULL;
+    bool same = text && strcmp(text, "TypeError") == 0;
+    if (text) {
+        JS_FreeCString(ctx, text);
+    }
+    JS_FreeValue(ctx, name);
+    if (JS_HasException(ctx)) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    }
+    return same;
+}
+
+/* Text of one console argument: errors with their stack, plain objects as JSON. */
+static JSValue console_text(JSContext *ctx, JSValueConst value) {
+    if (JS_IsError(value)) {
+        JSValue stack = JS_GetPropertyStr(ctx, value, "stack");
+        if (JS_IsException(stack)) {
+            return stack;
+        }
+        JSValue head = JS_ToString(ctx, value);
+        if (JS_IsString(stack) && JS_IsString(head)) {
+            return join_lines(ctx, head, stack);
+        }
+        JS_FreeValue(ctx, stack);
+        return head;
+    }
+    if (JS_IsObject(value) && !JS_IsFunction(ctx, value)) {
+        JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
+        if (JS_IsString(json)) {
+            return json;
+        }
+        if (JS_IsException(json)) {
+            /* A cycle or a BigInt is a TypeError: fall back to String(value). Anything else, such as
+             * the end of the run limit or of the memory, must reach the caller. */
+            JSValue error = JS_GetException(ctx);
+            if (!is_type_error(ctx, error)) {
+                return JS_Throw(ctx, error);
+            }
+            JS_FreeValue(ctx, error);
+        }
+        JS_FreeValue(ctx, json);
+    }
+    if (JS_IsSymbol(value)) {
+        return JS_NewString(ctx, "[symbol]");
+    }
+    return JS_ToString(ctx, value);
+}
+
+static JSValue js_console(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int level) {
+    (void)this_val;
+    Host *h = JS_GetContextOpaque(ctx);
+    char *line = NULL;
+    size_t line_len = 0;
+    for (int i = 0; i < argc && !h->log_full; i++) {
+        JSValue value = console_text(ctx, argv[i]);
+        size_t len = 0;
+        const char *text = JS_IsException(value) ? NULL : JS_ToCStringLen(ctx, &len, value);
+        JS_FreeValue(ctx, value);
+        if (!text) {
+            js_free(ctx, line);
+            return JS_EXCEPTION;
+        }
+        if (len > MAX_LOG || line_len + len + 1 > MAX_LOG) {
+            JS_FreeCString(ctx, text);
+            line_len = MAX_LOG + 1; /* push_log says that it is dropped */
+            break;
+        }
+        char *longer = js_realloc(ctx, line, line_len + len + 1);
+        if (!longer) {
+            JS_FreeCString(ctx, text);
+            js_free(ctx, line);
+            return JS_EXCEPTION;
+        }
+        line = longer;
+        if (i > 0) {
+            line[line_len++] = ' ';
+        }
+        memcpy(line + line_len, text, len);
+        line_len += len;
+        JS_FreeCString(ctx, text);
+    }
+    int rc = h->log_full ? 0 : push_log(h, (uint8_t)level, line, line_len);
+    js_free(ctx, line);
+    return rc < 0 ? JS_ThrowOutOfMemory(ctx) : JS_UNDEFINED;
+}
+
+/* ---- globals ---- */
 
 /* JS_SetPropertyStr would store a value that could not be made. Consumes `value`. */
 static int set_property(JSContext *ctx, JSValueConst object, const char *name, JSValue value) {
@@ -319,6 +585,37 @@ static int set_property(JSContext *ctx, JSValueConst object, const char *name, J
         return -1;
     }
     return JS_SetPropertyStr(ctx, object, name, value) < 0 ? -1 : 0;
+}
+
+static int install_console(JSContext *ctx, JSValueConst global) {
+    static const struct { const char *name; int level; } methods[] = {
+        {"debug", 0}, {"log", 0}, {"info", 0}, {"warn", 1}, {"error", 2},
+    };
+    JSValue console = JS_NewObject(ctx);
+    for (size_t i = 0; i < sizeof methods / sizeof methods[0]; i++) {
+        JSValue fn = JS_NewCFunctionMagic(ctx, js_console, methods[i].name, 0, JS_CFUNC_generic_magic, methods[i].level);
+        if (set_property(ctx, console, methods[i].name, fn) < 0) {
+            JS_FreeValue(ctx, console);
+            return -1;
+        }
+    }
+    return set_property(ctx, global, "console", console);
+}
+
+/* Many packages read process.env.NODE_ENV while they load. */
+static int install_process(JSContext *ctx, JSValueConst global) {
+    JSValue process = JS_NewObject(ctx);
+    JSValue env = JS_NewObject(ctx);
+    if (set_property(ctx, env, "NODE_ENV", JS_NewString(ctx, "production")) < 0) {
+        JS_FreeValue(ctx, env);
+        JS_FreeValue(ctx, process);
+        return -1;
+    }
+    if (set_property(ctx, process, "env", env) < 0) {
+        JS_FreeValue(ctx, process);
+        return -1;
+    }
+    return set_property(ctx, global, "process", process);
 }
 
 static int install_globals(Host *h) {
@@ -330,6 +627,7 @@ static int install_globals(Host *h) {
     JSValue global = JS_GetGlobalObject(ctx);
     int failed = 0;
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
+    failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
     failed |= set_property(ctx, global, "setTimeout",
         JS_NewCFunctionMagic(ctx, js_set_timer, "setTimeout", 2, JS_CFUNC_generic_magic, 0)) < 0;
@@ -339,6 +637,8 @@ static int install_globals(Host *h) {
         JS_NewCFunction(ctx, js_clear_timer, "clearTimeout", 1)) < 0;
     failed |= set_property(ctx, global, "clearInterval",
         JS_NewCFunction(ctx, js_clear_timer, "clearInterval", 1)) < 0;
+    failed |= install_console(ctx, global) < 0;
+    failed |= install_process(ctx, global) < 0;
     JS_FreeValue(ctx, global);
     return failed ? -1 : 0;
 }
@@ -349,25 +649,35 @@ static int install_globals(Host *h) {
 static int run_jobs(Host *h) {
     JSContext *ctx;
     int rc;
-    while ((rc = JS_ExecutePendingJob(h->rt, &ctx)) > 0) {
+    for (unsigned n = 1; (rc = JS_ExecutePendingJob(h->rt, &ctx)) > 0; n++) {
+        /* Short jobs that queue each other may never reach QuickJS's own check. */
+        if (n % 1024 == 0 && on_interrupt(h->ctx, h)) {
+            JS_ThrowInternalError(h->ctx, "interrupted");
+            return -1;
+        }
     }
     return rc;
 }
 
-/* Runs the first timer. Virtual time jumps to its due time. */
+/* Runs the first timer and the promise jobs it leaves. Virtual time jumps to its due time. */
 static int run_first_timer(Host *h) {
     JSContext *ctx = h->ctx;
-    Timer *t = h->timers;
-    h->timers = t->next;
+    Timer *t = take_timer(h, &h->timers);
     if (t->due_ms > h->elapsed_ms) {
         h->elapsed_ms = t->due_ms;
+        h->timers_in_a_row = 0;
+    }
+    if (++h->timers_in_a_row > MAX_TIMERS) {
+        free_timer(ctx, t);
+        h->timers_spin = true;
+        JS_ThrowInternalError(ctx, "%d timers ran in a row without any time passing", MAX_TIMERS);
+        return -1;
     }
     if (t->repeat_ms >= 0) {
         /* Put it back first, so that the callback can clear it. */
-        Timer *again = malloc(sizeof *again + (size_t)t->argc * sizeof t->argv[0]);
+        Timer *again = js_malloc(ctx, sizeof *again + (size_t)t->argc * sizeof t->argv[0]);
         if (!again) {
             free_timer(ctx, t);
-            JS_ThrowOutOfMemory(ctx);
             return -1;
         }
         *again = *t;
@@ -384,26 +694,149 @@ static int run_first_timer(Host *h) {
         return -1;
     }
     JS_FreeValue(ctx, result);
-    return 0;
+    return run_jobs(h);
 }
 
 /* Runs promise jobs and every timer that is due without moving time. */
 static int run_due_work(Host *h) {
-    if (run_jobs(h) < 0) {
-        return -1;
+    int rc = run_jobs(h);
+    while (rc >= 0 && h->timers && h->timers->due_ms <= h->elapsed_ms) {
+        rc = run_first_timer(h);
     }
-    while (h->timers && h->timers->due_ms <= h->elapsed_ms) {
-        if (run_first_timer(h) < 0 || run_jobs(h) < 0) {
-            return -1;
+    return rc;
+}
+
+static bool one_shot_waits(const Host *h) {
+    const Timer *t = h->timers;
+    while (t && t->repeat_ms >= 0) {
+        t = t->next;
+    }
+    return t != NULL;
+}
+
+/* A frame cannot wait for timers from the load, because then the first frame would differ from the
+ * others. So they run now, in virtual time, up to the wait limit. Intervals alone would never end. */
+static int run_load_timers(Host *h) {
+    int rc = run_due_work(h);
+    while (rc >= 0 && one_shot_waits(h) && h->timers->due_ms <= h->wait_limit_ms) {
+        rc = run_first_timer(h);
+    }
+    return rc;
+}
+
+/* ---- unhandled rejections ---- */
+
+static void free_rejection(JSContext *ctx, Rejection *r) {
+    JS_FreeValue(ctx, r->promise);
+    JS_FreeValue(ctx, r->reason);
+    js_free(ctx, r);
+}
+
+static void forget_rejections(Host *h) {
+    while (h->rejections) {
+        Rejection *r = h->rejections;
+        h->rejections = r->next;
+        free_rejection(h->ctx, r);
+    }
+}
+
+/* QuickJS calls this when a promise is rejected without a handler, and again if one is added later. */
+static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reason, bool is_handled, void *opaque) {
+    Host *h = opaque;
+    Rejection **at = &h->rejections;
+    while (*at && !(is_handled && JS_IsStrictEqual(ctx, (*at)->promise, promise))) {
+        at = &(*at)->next;
+    }
+    if (is_handled) {
+        if (*at) {
+            Rejection *r = *at;
+            *at = r->next;
+            free_rejection(ctx, r);
         }
+        return;
     }
-    return 0;
+    Rejection *r = js_malloc(ctx, sizeof *r);
+    if (!r) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        h->lost_rejection = true;
+    } else {
+        r->next = NULL;
+        r->promise = JS_DupValue(ctx, promise);
+        r->reason = JS_DupValue(ctx, reason);
+        *at = r;
+    }
+}
+
+/* ---- turns ---- */
+
+/* Reports the pending exception if `rc` is negative, else anything that went wrong without one. */
+static int32_t finish(Host *h, int rc) {
+    JSContext *ctx = h->ctx;
+    if (h->limits.passed) {
+        rc = -1; /* without memory for the error itself, JavaScript can catch what is thrown instead */
+    }
+    if (rc >= 0 && h->ran_too_long) {
+        JS_ThrowInternalError(ctx, "interrupted");
+        rc = -1;
+    }
+    if (rc >= 0 && h->rejections) {
+        JS_Throw(ctx, JS_DupValue(ctx, h->rejections->reason));
+        rc = -1;
+    }
+    if (rc >= 0 && h->lost_rejection) {
+        JS_ThrowOutOfMemory(ctx);
+        rc = -1;
+    }
+    return rc < 0 ? take_exception(h) : BVJS_OK;
+}
+
+#define LOAD_TURN 0
+#define FRAME_TURN(frame) ((uint64_t)(frame) + 1)
+#define COMPOSITIONS_TURN ((UINT64_C(1) << 32) + 1)
+
+/* Prepares the host for a call and clears the last output. If an earlier turn failed, refuses the call. */
+static int32_t begin_call(Host *h) {
+    enter(h);
+    clear_output(h);
+    return h->failed || h->limits.passed ? set_error(h, BVJS_FAILED, "an earlier call failed") : BVJS_OK;
+}
+
+/* Time, Math.random() and timer numbers depend on nothing but the turn. The numbers of two turns
+ * differ, so clearing an old timer late cannot hit a new one. */
+static void begin_turn(Host *h, uint64_t turn, double time_ms) {
+    h->frame_ms = time_ms;
+    h->elapsed_ms = 0;
+    h->timers_in_a_row = 0;
+    h->next_timer_id = (int64_t)(turn << 20);
+    restart_random(h, turn);
+}
+
+/* Drops what the turn left behind. Returns `rc`. */
+static int32_t end_turn(Host *h, int32_t rc) {
+    if (bv_random_state(h->ctx) != h->random_before) {
+        h->used_inputs |= BVJS_USED_RANDOM;
+    }
+    if (h->timers && rc == BVJS_OK) {
+        h->used_inputs |= BVJS_LEFT_TIMERS;
+    }
+    while (h->timers) {
+        free_timer(h->ctx, take_timer(h, &h->timers));
+    }
+    forget_rejections(h);
+    h->failed = rc != BVJS_OK;
+    return rc;
 }
 
 /* ---- lifetime ---- */
 
 int32_t bvjs_config_problem(const BvjsConfig *config) {
-    return within(config->epoch_ms, -BVJS_MAX_EPOCH_MS, BVJS_MAX_EPOCH_MS) ? 0 : BVJS_BAD_EPOCH;
+    if (!within(config->epoch_ms, -BVJS_MAX_EPOCH_MS, BVJS_MAX_EPOCH_MS)) {
+        return BVJS_BAD_EPOCH;
+    }
+    if (!within(config->wait_limit_ms, 0, BVJS_MAX_TIME_MS)) {
+        return BVJS_BAD_WAIT_LIMIT;
+    }
+    return within(config->run_limit_ms, 0, BVJS_MAX_TIME_MS) ? 0 : BVJS_BAD_RUN_LIMIT;
 }
 
 uint64_t bvjs_open(const BvjsConfig *config) {
@@ -415,9 +848,13 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         return 0;
     }
     h->on_frame = JS_UNDEFINED;
+    h->project = JS_UNDEFINED;
     h->frame_result = JS_UNDEFINED;
     h->max_stack = config->max_stack_bytes;
     h->random_state = config->random_seed;
+    h->seed = config->random_seed;
+    h->wait_limit_ms = config->wait_limit_ms;
+    h->run_limit_ms = config->run_limit_ms;
     h->epoch_ms = config->epoch_ms;
     h->limits.memory = (size_t)config->memory_limit_bytes;
     h->limits.source = (size_t)(config->max_source_bytes > 0 ? config->max_source_bytes : BVJS_MAX_SOURCE);
@@ -453,6 +890,10 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         free(h);
         return 0;
     }
+    JS_SetInterruptHandler(h->rt, on_interrupt, h);
+    JS_SetHostPromiseRejectionTracker(h->rt, on_rejection, h);
+    begin_turn(h, LOAD_TURN, 0);
+    h->used_inputs = 0;
     return (uint64_t)(uintptr_t)h;
 }
 
@@ -460,14 +901,11 @@ void bvjs_close(uint64_t handle) {
     Host *h = host_of(handle);
     enter(h);
     clear_output(h);
-    while (h->timers) {
-        Timer *t = h->timers;
-        h->timers = t->next;
-        free_timer(h->ctx, t);
-    }
     JS_FreeValue(h->ctx, h->on_frame);
+    JS_FreeValue(h->ctx, h->project);
     JS_FreeContext(h->ctx);
     JS_FreeRuntime(h->rt);
+    free(h->log);
     free(h);
 }
 
@@ -556,10 +994,9 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
                   const uint8_t *cache, size_t cache_len) {
     Host *h = host_of(handle);
     JSContext *ctx = h->ctx;
-    enter(h);
-    clear_output(h);
-    if (h->limits.passed) {
-        return passed_limit(h);
+    int32_t rc = begin_call(h);
+    if (rc != BVJS_OK) {
+        return rc;
     }
     if (source_len > h->limits.source) {
         return refuse_source(h, source_len);
@@ -570,6 +1007,9 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
         if (problem) {
             return set_error(h, BVJS_BAD_CACHE, problem);
         }
+    }
+    begin_turn(h, LOAD_TURN, 0);
+    if (cache_len > 0) {
         result = JS_ReadObject(ctx, cache + CACHE_HEADER, cache_len - CACHE_HEADER, JS_READ_OBJ_BYTECODE);
         if (!JS_IsException(result)) {
             result = JS_EvalFunction(ctx, result);
@@ -577,24 +1017,18 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     } else {
         result = eval_source(h, name, name_len, source, source_len, 0);
     }
-    if (JS_IsException(result)) {
-        return take_exception(h);
-    }
+    bool failed = JS_IsException(result);
     JS_FreeValue(ctx, result);
-    if (run_due_work(h) < 0) {
-        return take_exception(h);
-    }
-    return h->limits.passed ? passed_limit(h) : BVJS_OK;
+    return end_turn(h, finish(h, failed ? -1 : run_load_timers(h)));
 }
 
 int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
                      const uint8_t *source, size_t source_len) {
     Host *h = host_of(handle);
     JSContext *ctx = h->ctx;
-    enter(h);
-    clear_output(h);
-    if (h->limits.passed) {
-        return passed_limit(h);
+    int32_t rc = begin_call(h);
+    if (rc != BVJS_OK) {
+        return rc;
     }
     if (source_len > h->limits.source) {
         return refuse_source(h, source_len);
@@ -611,7 +1045,7 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
         js_free(ctx, code);
         return take_exception(h);
     }
-    int32_t rc = BVJS_OUT_OF_MEMORY;
+    rc = BVJS_OUT_OF_MEMORY;
     h->owned = malloc(CACHE_HEADER + len);
     if (h->owned) {
         cache_header(h->owned, name, name_len, source, source_len, code, len);
@@ -626,54 +1060,340 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
 
 /* ---- frames ---- */
 
-int32_t bvjs_render(uint64_t handle, uint32_t frame, double time_ms) {
-    Host *h = host_of(handle);
-    JSContext *ctx = h->ctx;
-    enter(h);
-    clear_output(h);
-    if (h->limits.passed) {
-        return passed_limit(h);
-    }
-    if (!good_time(time_ms)) {
-        return set_error(h, BVJS_BAD_INPUT, "the frame's time is not a number of ms within 1e11");
-    }
-    if (JS_IsUndefined(h->on_frame)) {
-        return set_error(h, BVJS_NO_FRAME_HANDLER, "the bundle never called bloodVideo.onFrame");
-    }
-    h->frame_ms = time_ms;
-    h->frame_start_ms = h->elapsed_ms;
+#define MAX_LABELS 800
 
+/* Fails with `reason` and, for a connected bundle, the labels it says it waits for. */
+static int32_t set_waiting_error(Host *h, int32_t code, const char *reason) {
+    JSContext *ctx = h->ctx;
+    char *text = NULL;
+    if (!JS_IsUndefined(h->project)) {
+        JSAtom name = JS_NewAtom(ctx, "waitingFor");
+        JSValue labels = name == JS_ATOM_NULL ? JS_EXCEPTION : JS_Invoke(ctx, h->project, name, 0, NULL);
+        JS_FreeAtom(ctx, name);
+        JSValue json = JS_IsException(labels) ? JS_EXCEPTION : JS_JSONStringify(ctx, labels, JS_UNDEFINED, JS_UNDEFINED);
+        JS_FreeValue(ctx, labels);
+        size_t len = 0;
+        const char *list = JS_IsString(json) ? JS_ToCStringLen(ctx, &len, json) : NULL;
+        if (list) {
+            size_t shown = len;
+            if (len > MAX_LABELS) {
+                shown = MAX_LABELS;
+                while (((uint8_t)list[shown] & 0xc0) == 0x80) {
+                    shown--; /* do not cut a character in two */
+                }
+            }
+            size_t size = strlen(reason) + shown + 32;
+            text = malloc(size);
+            if (text) {
+                snprintf(text, size, "%s; waiting for %.*s%s", reason, (int)shown, list, shown < len ? "..." : "");
+            }
+            JS_FreeCString(ctx, list);
+        } else {
+            JS_FreeValue(ctx, JS_GetException(ctx)); /* the wait is the error worth reporting */
+        }
+        JS_FreeValue(ctx, json);
+    }
+    set_error(h, code, text ? text : reason);
+    h->owned = (uint8_t *)text;
+    return code;
+}
+
+/* Runs jobs and timers until `promise` settles. Nothing sleeps: waiting for a
+ * timer moves virtual time to it. */
+static int32_t wait_for(Host *h, JSValueConst promise) {
+    int rc = run_jobs(h);
+    while (rc >= 0 && JS_PromiseState(h->ctx, promise) == JS_PROMISE_PENDING) {
+        /* An unhandled rejection explains a wait that can never end. */
+        if (!h->timers) {
+            return h->rejections || h->lost_rejection ? finish(h, 0)
+                                                      : set_waiting_error(h, BVJS_STALLED, "no timer or promise job is left");
+        }
+        if (h->timers->due_ms > h->wait_limit_ms) {
+            return h->rejections || h->lost_rejection ? finish(h, 0)
+                                                      : set_waiting_error(h, BVJS_WAIT_LIMIT, "the wait limit passed");
+        }
+        rc = run_first_timer(h);
+    }
+    return rc < 0 ? finish(h, -1) : BVJS_OK;
+}
+
+/* Waits if `*result` is a promise, then runs what is due. Consumes the value and,
+ * on BVJS_OK, replaces it with the settled one. */
+static int32_t settle(Host *h, JSValue *result) {
+    JSContext *ctx = h->ctx;
+    if (JS_IsException(*result)) {
+        return finish(h, -1);
+    }
+    if (JS_IsPromise(*result)) {
+        JSValue promise = *result;
+        int32_t rc = wait_for(h, promise);
+        if (rc != BVJS_OK) {
+            JS_FreeValue(ctx, promise);
+            return rc;
+        }
+        *result = JS_PromiseResult(ctx, promise);
+        bool rejected = JS_PromiseState(ctx, promise) == JS_PROMISE_REJECTED;
+        JS_FreeValue(ctx, promise);
+        if (rejected) {
+            JS_Throw(ctx, *result);
+            return finish(h, -1);
+        }
+    }
+    if (run_due_work(h) < 0) {
+        JS_FreeValue(ctx, *result);
+        return finish(h, -1);
+    }
+    return BVJS_OK;
+}
+
+/* The end of a turn that has read its result. Reading may have run getters or toJSON, so work can
+ * be due again. */
+static int32_t settle_reading(Host *h) {
+    return finish(h, run_due_work(h));
+}
+
+/* Makes a Uint8Array the output. Consumes `bytes`. */
+static int32_t output_bytes(Host *h, JSValue bytes, const char *otherwise) {
+    JSContext *ctx = h->ctx;
+    if (JS_GetTypedArrayType(bytes) != JS_TYPED_ARRAY_UINT8) {
+        JS_FreeValue(ctx, bytes);
+        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
+    }
+    size_t len = 0;
+    const uint8_t *view = JS_GetUint8Array(ctx, &len, bytes);
+    if (!view && JS_HasException(ctx)) {
+        JS_FreeValue(ctx, bytes);
+        return take_exception(h);
+    }
+    h->frame_result = bytes;
+    h->view = view;
+    h->output_len = len;
+    return BVJS_OK;
+}
+
+static int32_t render(Host *h, uint32_t frame, double time_ms) {
+    JSContext *ctx = h->ctx;
     JSValue args[2] = {JS_NewUint32(ctx, frame), JS_NewFloat64(ctx, time_ms)};
     /* The handler may call onFrame again, which would free the running function. */
     JSValue handler = JS_DupValue(ctx, h->on_frame);
     JSValue result = JS_Call(ctx, handler, JS_UNDEFINED, 2, args);
     JS_FreeValue(ctx, handler);
-    if (JS_IsException(result)) {
-        return take_exception(h);
+    int32_t rc = settle(h, &result);
+    if (rc != BVJS_OK) {
+        return rc;
     }
-    if (JS_GetTypedArrayType(result) != JS_TYPED_ARRAY_UINT8) {
+    rc = finish(h, 0);
+    if (rc != BVJS_OK) {
         JS_FreeValue(ctx, result);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, "the frame handler must return a Uint8Array");
+        return rc;
     }
-    if (run_due_work(h) < 0) {
-        JS_FreeValue(ctx, result);
-        return take_exception(h);
+    return output_bytes(h, result, "the frame handler must return a Uint8Array or a promise of one");
+}
+
+static int32_t check_time(Host *h, double time_ms) {
+    return good_time(time_ms) ? BVJS_OK
+                              : set_error(h, BVJS_BAD_INPUT, "the frame's time is not a number of ms within 1e11");
+}
+
+int32_t bvjs_render(uint64_t handle, uint32_t frame, double time_ms) {
+    Host *h = host_of(handle);
+    int32_t rc = begin_call(h);
+    if (rc == BVJS_OK) {
+        rc = check_time(h, time_ms);
     }
-    /* Without memory for the error itself, JavaScript can catch what is thrown instead. */
-    if (h->limits.passed) {
-        JS_FreeValue(ctx, result);
-        return passed_limit(h);
+    if (rc != BVJS_OK) {
+        return rc;
     }
+    if (JS_IsUndefined(h->on_frame)) {
+        return set_error(h, BVJS_NO_FRAME_HANDLER, "the bundle never called bloodVideo.onFrame");
+    }
+    begin_turn(h, FRAME_TURN(frame), time_ms);
+    return end_turn(h, render(h, frame, time_ms));
+}
+
+/* ---- connected projects ---- */
+
+/* Calls a method of the connected object with one argument, which it consumes. The bundle may connect
+ * another object meanwhile. */
+static JSValue call_project(Host *h, const char *method, JSValue argument) {
+    JSContext *ctx = h->ctx;
+    if (JS_IsException(argument)) {
+        return argument;
+    }
+    JSValue project = JS_DupValue(ctx, h->project);
+    JSAtom name = JS_NewAtom(ctx, method);
+    JSValue result = name == JS_ATOM_NULL ? JS_EXCEPTION : JS_Invoke(ctx, project, name, 1, &argument);
+    JS_FreeAtom(ctx, name);
+    JS_FreeValue(ctx, project);
+    JS_FreeValue(ctx, argument);
+    return result;
+}
+
+/* { props }, from JSON text. */
+static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
+    JSContext *ctx = h->ctx;
+    /* JS_ParseJSON needs a NUL after the text. */
+    char *text = js_malloc(ctx, props_len + 1);
+    if (!text) {
+        return JS_EXCEPTION;
+    }
+    copy_bytes(text, props, props_len);
+    text[props_len] = '\0';
+    JSValue parsed = JS_ParseJSON(ctx, text, props_len, "<props>");
+    js_free(ctx, text);
+    JSValue request = JS_IsException(parsed) ? JS_EXCEPTION : JS_NewObject(ctx);
+    if (set_property(ctx, request, "props", parsed) < 0) {
+        JS_FreeValue(ctx, request);
+        return JS_EXCEPTION;
+    }
+    return request;
+}
+
+/* JSON text of an array, in malloc memory. Consumes `value`. Fails with `otherwise` if it is not an
+ * array or has no JSON. */
+static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
+    JSContext *ctx = h->ctx;
+    if (!JS_IsArray(value)) {
+        JS_FreeValue(ctx, value);
+        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
+    }
+    JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
+    JS_FreeValue(ctx, value);
+    if (JS_IsUndefined(json)) {
+        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise); /* its toJSON returned nothing */
+    }
+    const char *text = JS_IsException(json) ? NULL : JS_ToCStringLen(ctx, len, json);
+    JS_FreeValue(ctx, json);
+    if (!text) {
+        return finish(h, -1);
+    }
+    *out = malloc(*len + 1);
+    if (*out) {
+        memcpy(*out, text, *len + 1);
+    }
+    JS_FreeCString(ctx, text);
+    return *out ? BVJS_OK : BVJS_OUT_OF_MEMORY;
+}
+
+static int32_t compositions(Host *h, const uint8_t *props, size_t props_len) {
+    JSValue result = call_project(h, "compositions", new_request(h, props, props_len));
+    int32_t rc = settle(h, &result);
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    char *text = NULL;
     size_t len = 0;
-    const uint8_t *bytes = JS_GetUint8Array(ctx, &len, result);
-    if (!bytes && JS_HasException(ctx)) {
-        JS_FreeValue(ctx, result);
-        return take_exception(h);
+    rc = array_json(h, result, "compositions() must return an array that JSON can hold", &text, &len);
+    if (rc == BVJS_OK) {
+        rc = settle_reading(h);
     }
-    h->frame_result = result;
-    h->view = bytes;
+    if (rc != BVJS_OK) {
+        free(text);
+        return rc;
+    }
+    h->owned = (uint8_t *)text;
+    h->view = h->owned;
     h->output_len = len;
     return BVJS_OK;
+}
+
+int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_len) {
+    Host *h = host_of(handle);
+    int32_t rc = begin_call(h);
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    if (JS_IsUndefined(h->project)) {
+        return set_error(h, BVJS_NOT_CONNECTED, "the bundle never called bloodVideo.connect");
+    }
+    begin_turn(h, COMPOSITIONS_TURN, 0);
+    return end_turn(h, compositions(h, props, props_len));
+}
+
+/* { composition, frame, props } */
+static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t composition_len,
+                                 const uint8_t *props, size_t props_len, uint32_t frame) {
+    JSContext *ctx = h->ctx;
+    JSValue request = new_request(h, props, props_len);
+    if (!JS_IsException(request) &&
+        (set_property(ctx, request, "frame", JS_NewUint32(ctx, frame)) < 0 ||
+         set_property(ctx, request, "composition",
+                      JS_NewStringLen(ctx, composition_len > 0 ? (const char *)composition : "", composition_len)) < 0)) {
+        JS_FreeValue(ctx, request);
+        return JS_EXCEPTION;
+    }
+    return request;
+}
+
+/* `request` is consumed. */
+static int32_t evaluate(Host *h, JSValue request) {
+    JSContext *ctx = h->ctx;
+    JSValue result = call_project(h, "evaluate", request);
+    int32_t rc = settle(h, &result);
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    if (!JS_IsObject(result)) {
+        JS_FreeValue(ctx, result);
+        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics }");
+    }
+    JSValue diagnostics = JS_GetPropertyStr(ctx, result, "diagnostics");
+    JSValue ops = JS_IsException(diagnostics) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
+    JS_FreeValue(ctx, result);
+    if (JS_IsException(ops)) {
+        JS_FreeValue(ctx, diagnostics);
+        return finish(h, -1);
+    }
+    char *json = NULL;
+    size_t len = 0;
+    rc = array_json(h, diagnostics, "evaluate() must return diagnostics as an array that JSON can hold", &json, &len);
+    if (rc == BVJS_OK) {
+        rc = settle_reading(h);
+    }
+    if (rc != BVJS_OK) {
+        JS_FreeValue(ctx, ops);
+        free(json);
+        return rc;
+    }
+    /* Last, because everything before could run code that changes the bytes. */
+    rc = output_bytes(h, ops, "evaluate() must return ops as a Uint8Array");
+    if (rc != BVJS_OK) {
+        free(json);
+        return rc;
+    }
+    h->diagnostics = json;
+    h->diagnostics_len = len;
+    return BVJS_OK;
+}
+
+int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
+                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
+    Host *h = host_of(handle);
+    int32_t rc = begin_call(h);
+    if (rc == BVJS_OK) {
+        rc = check_time(h, time_ms);
+    }
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    if (JS_IsUndefined(h->project)) {
+        return set_error(h, BVJS_NOT_CONNECTED, "the bundle never called bloodVideo.connect");
+    }
+    begin_turn(h, FRAME_TURN(frame), time_ms);
+    return end_turn(h, evaluate(h, new_frame_request(h, composition, composition_len, props, props_len, frame)));
+}
+
+uint64_t bvjs_diagnostics_len(uint64_t handle) {
+    return host_of(handle)->diagnostics_len;
+}
+
+uint64_t bvjs_diagnostics_read(uint64_t handle, uint8_t *out, size_t out_len) {
+    Host *h = host_of(handle);
+    size_t n = out_len < h->diagnostics_len ? out_len : h->diagnostics_len;
+    if (n > 0) {
+        memcpy(out, h->diagnostics, n);
+    }
+    return n;
 }
 
 uint64_t bvjs_output_len(uint64_t handle) {
@@ -689,6 +1409,25 @@ uint64_t bvjs_output_read(uint64_t handle, uint8_t *out, size_t out_len) {
     return n;
 }
 
+uint64_t bvjs_log_len(uint64_t handle) {
+    return host_of(handle)->log_len;
+}
+
+uint64_t bvjs_log_read(uint64_t handle, uint8_t *out, size_t out_len) {
+    Host *h = host_of(handle);
+    size_t n = out_len < h->log_len ? out_len : h->log_len;
+    if (n > 0) {
+        memcpy(out, h->log, n);
+    }
+    return n;
+}
+
+void bvjs_log_clear(uint64_t handle) {
+    Host *h = host_of(handle);
+    h->log_len = 0;
+    h->log_full = false;
+}
+
 void bvjs_stats(uint64_t handle, BvjsStats *out) {
     Host *h = host_of(handle);
     JSMemoryUsage usage;
@@ -697,4 +1436,5 @@ void bvjs_stats(uint64_t handle, BvjsStats *out) {
     out->heap_allocated_bytes = (uint64_t)usage.malloc_size;
     out->object_count = (uint64_t)usage.obj_count;
     out->stack_limit_bytes = h->stack_limit;
+    out->used_inputs = h->used_inputs;
 }

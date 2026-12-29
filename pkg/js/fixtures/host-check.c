@@ -27,7 +27,8 @@ static int failures;
     } while (0)
 
 static BvjsConfig defaults(void) {
-    return (BvjsConfig){.max_stack_bytes = 1 << 20, .random_seed = 7, .epoch_ms = 1767225600000.0};
+    return (BvjsConfig){.max_stack_bytes = 1 << 20, .random_seed = 7, .epoch_ms = 1767225600000.0,
+                        .wait_limit_ms = 1000, .run_limit_ms = 60000};
 }
 
 static const uint8_t *bytes(const char *text) {
@@ -80,19 +81,33 @@ uint8_t *__wrap_JS_WriteObject(JSContext *ctx, size_t *len, JSValueConst value, 
 
 /* ---- bundles ---- */
 
+/* QuickJS-ng leaves out an error's own stack text if there is no memory for it, so no bundle that
+ * goes on after an error prints one. */
 static const char *const BUNDLES[] = {
     "bloodVideo.onFrame((f) => { setTimeout(() => {}, 0, [f], 'argument'); Promise.resolve().then(() => {}); return new Uint8Array([f]) })",
+    "bloodVideo.onFrame(async (f) => { await new Promise((r) => setTimeout(r, 20, 'x')); const i = setInterval((a) => { if (++n === 3) clearInterval(i) }, 5, 1); let n = 0; await new Promise((r) => setTimeout(r, 40)); return new Uint8Array([f, n]) })",
+    "bloodVideo.onFrame((f) => { console.log('a', { f, list: [1, 2] }, Object.assign(new Error('b'), { stack: 'its stack' })); console.warn('wide \\u4e2d', Symbol('s')); const o = {}; o.o = o; console.error(o); return new Uint8Array(1) })",
     "bloodVideo.onFrame(() => { throw new Error('wide \\u4e2d text') })",
     "bloodVideo.onFrame(() => { setTimeout(() => { throw 'timer' }, 0); setTimeout(() => {}, 5); return new Uint8Array(1) })",
+    "bloodVideo.onFrame(() => { Promise.reject(new Error('nobody looks')); return new Uint8Array(1) })",
+    "bloodVideo.onFrame(async () => { await new Promise(() => {}) })",
+    "bloodVideo.onFrame(async () => { await new Promise((r) => setTimeout(r, 5000)) })",
     "bloodVideo.onFrame(() => [1])",
     "bloodVideo.onFrame(() => { const e = new Error('no stack'); Object.defineProperty(e, 'stack', { get() { throw 1 } }); throw e })",
     "bloodVideo.onFrame(() => { throw { toString() { throw 1 } } })",
     "bloodVideo.onFrame((f) => { bloodVideo.onFrame(() => new Uint8Array(2)); return new Uint8Array(1) })",
     "const words = /\\p{L}+|[^\\p{Lu}]/iu; class Shape { #side = 5; get area() { return this.#side ** 2 } static { this.many = `a${1}b` } } bloodVideo.onFrame((frame) => { const [first, ...rest] = [frame, 2.5, 10n, 'wide \u4e2d']; return new Uint8Array([first, new Shape().area, words.test(rest[2])]) })",
+    "setTimeout(() => { bloodVideo.onFrame(() => new Uint8Array([ready])) }, 100); setInterval(() => {}, 10); let ready = 7",
+    "bloodVideo.connect({ compositions: async ({ props }) => [{ id: 'a', title: props.title }], evaluate: ({ composition, frame, props }) => ({ ops: new Uint8Array([frame, composition.length]), diagnostics: [{ message: props.title + ' \\u4e2d' }] }), waitingFor: () => [] })",
+    "bloodVideo.connect({ compositions: () => [{ toJSON() { Promise.reject('late'); return 1 } }], evaluate: () => ({ get ops() { setTimeout(() => { throw 'late' }, 0); return new Uint8Array(1) }, diagnostics: [] }), waitingFor: () => [] })",
+    "bloodVideo.connect({ compositions: () => { const a = []; a.toJSON = () => undefined; return a }, evaluate: async () => { await new Promise(() => {}) }, waitingFor: () => ['\\u4e2d'.repeat(400)] })",
+    "bloodVideo.connect({ compositions: () => { throw 1 }, evaluate: () => 1, waitingFor: () => [] })",
+    "bloodVideo.connect({ compositions: () => ['x'.repeat(30000)], evaluate: () => ({ ops: new Uint8Array(30000), diagnostics: ['y'.repeat(30000)] }), waitingFor: () => [] })",
     "syntax error",
     "",
 };
 #define BUNDLE_COUNT (sizeof BUNDLES / sizeof BUNDLES[0])
+static const char PROPS[] = "{\"title\": \"T \xe4\xb8\xad\"}";
 
 /* ---- what a run gave ---- */
 
@@ -101,7 +116,7 @@ static const char *const BUNDLES[] = {
 typedef struct Call {
     int32_t rc;
     size_t len;
-    uint8_t *bytes; /* output */
+    uint8_t *bytes; /* output, diagnostics and console */
 } Call;
 
 typedef struct Run {
@@ -111,16 +126,25 @@ typedef struct Run {
     long allocations; /* after parsing, or to open the runtime */
 } Run;
 
+static bool ran_the_bundle(int32_t rc) {
+    return rc != BVJS_BAD_INPUT && rc != BVJS_BAD_CACHE && rc != BVJS_NO_FRAME_HANDLER && rc != BVJS_NOT_CONNECTED;
+}
+
 /* Buffers have their exact size, so that the address sanitizer sees a read past the end. */
 static void record(Run *run, uint64_t host, int32_t rc) {
     long pause = fail_at;
     fail_at = 0;
     long before = allocations;
     size_t output = bvjs_output_len(host);
+    size_t diagnostics = bvjs_diagnostics_len(host);
+    size_t log = bvjs_log_len(host);
     Call *call = &run->calls[run->count++];
-    *call = (Call){.rc = rc, .len = output};
+    *call = (Call){.rc = rc, .len = output + diagnostics + log};
     call->bytes = malloc(call->len ? call->len : 1);
     CHECK(bvjs_output_read(host, call->bytes, output) == output);
+    CHECK(bvjs_diagnostics_read(host, call->bytes + output, diagnostics) == diagnostics);
+    CHECK(bvjs_log_read(host, call->bytes + output + diagnostics, log) == log);
+    bvjs_log_clear(host);
     allocations = before;
     fail_at = pause;
 }
@@ -163,13 +187,29 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     int32_t rc = load(host, source, cache, cache_len);
     free(cache);
     record(run, host, rc);
-    for (uint32_t frame = 0; frame < 3 && rc == BVJS_OK; frame++) {
+    const uint8_t *props = bytes(PROPS);
+    size_t props_len = sizeof PROPS - 1;
+    for (uint32_t frame = 0; frame < 2 && rc == BVJS_OK; frame++) {
         rc = bvjs_render(host, frame, frame * 1000.0 / 30.0);
         record(run, host, rc);
+    }
+    if (rc == BVJS_NO_FRAME_HANDLER) {
+        rc = bvjs_compositions(host, props, props_len);
+        record(run, host, rc);
+        /* Its own runtime would have to be opened to look at evaluate() after a failure. */
+        if (rc == BVJS_OK) {
+            rc = bvjs_evaluate(host, bytes("name"), 4, props, props_len, 3, 100);
+            record(run, host, rc);
+        }
     }
     fail_at = 0;
     if (!failing_open) {
         run->allocations = allocations;
+    }
+    if (rc != BVJS_OK && ran_the_bundle(rc)) {
+        CHECK(bvjs_render(host, 0, 0) == BVJS_FAILED);
+        CHECK(bvjs_compositions(host, props, props_len) == BVJS_FAILED);
+        CHECK(load(host, "", NULL, 0) == BVJS_FAILED);
     }
     BvjsStats stats;
     bvjs_stats(host, &stats);
@@ -184,7 +224,7 @@ static void compare(const char *what, size_t bundle, uint64_t amount, const Run 
     for (int i = 0; i < run->count && i < full->count; i++) {
         const Call *a = &full->calls[i];
         const Call *b = &run->calls[i];
-        if (b->rc == BVJS_OUT_OF_MEMORY || b->rc == BVJS_EXCEPTION) {
+        if (b->rc != BVJS_OK && ran_the_bundle(b->rc)) {
             return;
         }
         if (a->rc != b->rc || a->len != b->len || memcmp(a->bytes, b->bytes, a->len) != 0) {
@@ -380,6 +420,20 @@ static void refuses_times_out_of_range(void) {
     }
 }
 
+static void refuses_limits_out_of_range(void) {
+    const double limits[] = {NAN, INFINITY, 1e20, -1};
+    for (size_t i = 0; i < sizeof limits / sizeof limits[0]; i++) {
+        BvjsConfig config = defaults();
+        config.wait_limit_ms = limits[i];
+        CHECK(bvjs_config_problem(&config) == BVJS_BAD_WAIT_LIMIT);
+        CHECK(bvjs_open(&config) == 0);
+        config = defaults();
+        config.run_limit_ms = limits[i];
+        CHECK(bvjs_config_problem(&config) == BVJS_BAD_RUN_LIMIT);
+        CHECK(bvjs_open(&config) == 0);
+    }
+}
+
 /* With an argument, only that bundle: check-memory.sh runs them side by side. */
 int main(int argc, char **argv) {
     if (argc > 1) {
@@ -394,6 +448,7 @@ int main(int argc, char **argv) {
     }
     empty_strings_may_be_null();
     refuses_times_out_of_range();
+    refuses_limits_out_of_range();
     small_stacks_do_not_overflow();
     printf("host: %d failures\n", failures);
     return failures != 0;
