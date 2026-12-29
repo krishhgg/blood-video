@@ -57,8 +57,10 @@ priv fn assemble(parts: Vec<Part>) -> Vec<u8> {
     std.bytes.Bytes.into_vec(move head)
 }
 
-priv fn sample_parts() -> Vec<Part> {
-    let glyphs = [box_glyph(), box_glyph(), curve_glyph(), scaled_glyph(), words([])]
+priv fn sample_parts() -> Vec<Part> { parts_with([box_glyph(), box_glyph(), curve_glyph(), scaled_glyph(), words([])]) }
+
+/// The sample font with its five glyphs replaced.
+priv fn parts_with(glyphs: Vec<Vec<u8>>) -> Vec<Part> {
     let loca = std.bytes.Bytes.new()
     let glyf = std.bytes.Bytes.new()
     loca.push_u32_be(0)
@@ -84,10 +86,17 @@ priv fn sample_parts() -> Vec<Part> {
 priv fn sample() -> Vec<u8> { assemble(sample_parts()) }
 
 /// The sample font with one table added, or replaced if it is already there.
-priv fn sample_with(tag: str, move body: Vec<u8>) -> Vec<u8> {
-    let parts = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != tag]
-    parts.push(Part { tag: tag.clone(), body: move body })
-    assemble(parts)
+priv fn sample_with(tag: str, move body: Vec<u8>) -> Vec<u8> { assemble(replace(sample_parts(), tag, move body)) }
+
+priv fn replace(parts: Vec<Part>, tag: str, move body: Vec<u8>) -> Vec<Part> {
+    let out = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in parts if p.tag != tag]
+    out.push(Part { tag: tag.clone(), body: move body })
+    out
+}
+
+/// The sample font with glyph 3 replaced.
+priv fn sample_with_glyph(move glyph: Vec<u8>) -> Vec<u8> {
+    assemble(parts_with([box_glyph(), box_glyph(), curve_glyph(), move glyph, words([])]))
 }
 
 priv fn sample_without(tag: str) -> Vec<u8> {

@@ -3,7 +3,7 @@ namespace font
 /// One table's place in the file. Every read below is checked against `len`, so a wrong offset in
 /// the font becomes a `Malformed` failure and never touches bytes outside its table.
 @derive(Copy)
-pub struct Table {
+priv struct Table {
     priv tag: u32
     priv at: u64
     priv len: u64
@@ -48,18 +48,13 @@ priv fn u32_at(d: [u8], t: Table, at: u64) -> u64 fails { Malformed } {
     (u16_at(d, t, at)? << 16) | u16_at(d, t, at + 2)?
 }
 
-/// Work left for one request. A hostile font can point many rules at the same bytes, so its size
+/// Work left for one request, counted in reads of a few bytes. A hostile font can point many rules at the same bytes, so its size
 /// alone does not bound the time spent reading it.
 priv fn spend(mut work: u64, n: u64, t: Table, at: u64) fails { Malformed } {
     if n > work {
         fail malformed(t, at, .TooComplex)
     }
     work -= n
-}
-
-/// `a * b / c` rounded to nearest, halves up. `c` must be positive.
-priv fn mul_div(a: i64, b: i64, c: i64) -> i64 {
-    floor_div(a * b + c / 2, c)
 }
 
 priv fn floor_div(a: i64, b: i64) -> i64 {

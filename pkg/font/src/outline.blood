@@ -177,10 +177,11 @@ priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64
         if offsets {
             dx = argument(d, t, args_at, words)? * UNIT
             dy = argument(d, t, args_at + step, words)? * UNIT
-            // Offsets are scaled with the part only when the font says so.
+            // Offsets are scaled with the part only when the font says so. x is stretched by the
+            // factors that make up x', which are a and c, and y by b and e.
             if flags & 0x1800 == 0x800 {
-                dx = floor_div(dx * length(a, b) + 8192, 16384)
-                dy = floor_div(dy * length(c, e) + 8192, 16384)
+                dx = floor_div(dx * length(a, c) + 8192, 16384)
+                dy = floor_div(dy * length(b, e) + 8192, 16384)
             }
         } else {
             // The arguments name a point already placed and a point of this part to put on it.

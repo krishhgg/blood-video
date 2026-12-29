@@ -8,6 +8,7 @@
 let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
 let id = f.glyph_id('A')?      // 0 if the font has no such character
 let shape = f.outline(id)?     // quadratic contours, in 1/1024 font unit, y up
+let em = f.units_per_em()      // font units in one em
 ```
 
 `font.parse` takes over the bytes. Everything that can fail returns one of two failures:
@@ -26,4 +27,4 @@ CFF outlines, variable fonts, font collections, WOFF and WOFF2 files, colour and
 
 ## Untrusted files
 
-Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, so a small file cannot ask for unbounded work or memory.
+Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.

@@ -6,7 +6,7 @@ priv fn read_all(move data: Vec<u8>) -> u64 {
         let f = parse(move data)?
         let seen = f.family().len()
         for g in 0..std.num.min(f.glyph_count(), 8) {
-            seen += (try f.outline(g.to_u32())).ok().map({ move o => o.points.len() }).unwrap_or(0)
+            seen += (try f.outline(g)).ok().map({ move o => o.points.len() }).unwrap_or(0)
         }
         for c in 0..0x80 { seen += (f.glyph_id(c.to_u32()) ?? 0).to_u64() }
         seen
