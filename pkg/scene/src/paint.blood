@@ -22,7 +22,7 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, found, .. } = move p
@@ -46,6 +46,7 @@ priv struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
     found: Findings
@@ -398,7 +399,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let has_background = s.background.a > 0.0 && !p.is_covered(images, at)
     if !p.is_decoration_seen(at, has_background) { return }
     let shape = p.shape(at)
-    if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) {
+    if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, where a browser can end a blurred shadow with a hard edge", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
     }
     // The first shadow is on top.
@@ -437,7 +438,7 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     let b = s.border
     let has_border = b != NO_BORDERS
     // It ends at an opaque border. Under another one its colours would start again.
-    if !has_solid_border(s) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
+    if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
     let (x, y, w, h) = p.edges(at)
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
@@ -471,10 +472,10 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
         color = .Some(side.color)
     }
     let .Some(color) = color else { return }
+    if sides.all({ side => side.width == 0 || side.color.a == 0.0 }) { return }
     if !same {
-        let is_solid = b.a.color.a == 1.0 && b.b.color.a == 1.0 && b.c.color.a == 1.0 && b.d.color.a == 1.0
-        if !is_solid || p.sites[at].is_turned || shape.radii != SQUARE_RADII {
-            p.refuse(at, "border", "a border whose sides have different colours is not supported on this element", "Use one colour. Sides with different colours need opaque colours, square corners, and no transform but a translation.")
+        if !has_solid_border(p.boxes[at].style) || p.sites[at].is_turned || shape.radii != SQUARE_RADII {
+            if p.is_box_on_page(at) { p.refuse(at, "border", "a border whose sides have different colours is not supported on this element", "Use one colour. Sides with different colours need opaque colours, square corners, and no transform but a translation.") }
             return
         }
         p.sides(at)
@@ -484,13 +485,13 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
     if shape.radii != SQUARE_RADII {
         let fits = bvideo.contract.RoundedRect.has_ring(shape, widths[0], widths[1], widths[2], widths[3]) catch { bvideo.contract.BadBorder { .. } => false }
         if !fits || b.a.width != b.b.width || b.a.width != b.c.width || b.a.width != b.d.width {
-            p.refuse(at, "border-radius", "round corners on a border like this one are not supported", "Give all sides of the border the same width, and use a radius that fits into the box.")
+            if p.is_box_on_page(at) { p.refuse(at, "border-radius", "round corners on a border like this one are not supported", "Give all sides of the border the same width, and use a radius that fits into the box.") }
             return
         }
     }
     // If all is cut at the edge of the box, the border reaches over that edge.
     let outer = if is_cut { bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: shape.rect.x - 1.0, y: shape.rect.y - 1.0, width: shape.rect.width + 2.0, height: shape.rect.height + 2.0 }, radii: SQUARE_RADII } } else { shape }
-    if color.a > 0.0 { p.commands.push(.FillRing { outer, inner: p.inside(at), color }) }
+    p.commands.push(.FillRing { outer, inner: p.inside(at), color })
 }
 
 /// A border whose sides have different colours. They meet on the diagonal of each corner.
@@ -603,7 +604,7 @@ fn Painter.is_cut_thin(p: Painter, at: u64) -> bool {
 fn Painter.cut_shape(mut p: Painter, at: u64) -> bvideo.contract.RoundedRect {
     let shape = p.inside(at)
     if p.boxes[at].style.border == NO_BORDERS || !p.is_cut_thin(at) { return shape }
-    if p.shape(at).radii != SQUARE_RADII { p.refuse(at, "overflow", "a box with a border and round corners is thinner than half a pixel inside", "Round its size to whole pixels.") }
+    if p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "overflow", "a box with a border and round corners is thinner than half a pixel inside", "Round its size to whole pixels.") }
     let (x, y, w, h) = p.padding_box(at)
     bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII }
 }
@@ -616,11 +617,35 @@ fn Painter.is_seen(mut p: Painter, at: u64, area: Extent) -> bool {
     if area != EVERYWHERE { p.check_reach(at, place) }
     let a = both(place, p.cut().area)
     let least = std.f64.min(a.right - a.left, a.bottom - a.top)
-    if p.cut().is_thin && p.sites[at].is_turned && least.abs() <= 0.0001 {
+    if p.cut().is_thin && p.sites[at].is_turned && least.abs() <= 0.0001 && p.is_on_page(area) {
         // The rounding of 32-bit numbers in Chromium decides.
         p.refuse(at, "overflow", "this box ends exactly at the edge of a scaled box that cuts it off and is thinner than half a pixel", "Round the size of the box that cuts it off to whole pixels.")
     }
     least > 0.000001
+}
+
+/// Whether a part of an area can be in the picture. An error about something that nobody can see would stop
+/// a render for nothing. This looks one pixel further, before the transform and after it, so that no
+/// rounding matters.
+fn Painter.is_on_page(p: Painter, area: Extent) -> bool {
+    let o = outward(area)
+    let a = both(mapped(p.map(), Extent { left: o.left - 1.0, top: o.top - 1.0, right: o.right + 1.0, bottom: o.bottom + 1.0 }), Extent { left: p.page.left - 1.0, top: p.page.top - 1.0, right: p.page.right + 1.0, bottom: p.page.bottom + 1.0 })
+    a.left < a.right && a.top < a.bottom
+}
+
+fn Painter.is_box_on_page(p: Painter, at: u64) -> bool { p.is_on_page(p.raw(at, Edges {}, Edges {})) }
+
+/// A box together with its shadows.
+fn Painter.reach(p: Painter, at: u64) -> Extent { with_shadows(p.raw(at, Edges {}, Edges {}), p.boxes[at].style.shadows) }
+
+priv fn with_shadows(raw: Extent, shadows: Vec<Shadow>) -> Extent {
+    let all = raw
+    for c in shadows {
+        // The blur ends after three standard deviations.
+        let reach = c.spread + 1.5 * c.blur
+        all = Extent { left: std.f64.min(all.left, raw.left + c.x - reach), top: std.f64.min(all.top, raw.top + c.y - reach), right: std.f64.max(all.right, raw.right + c.x + reach), bottom: std.f64.max(all.bottom, raw.bottom + c.y + reach) }
+    }
+    all
 }
 
 /// Whether the shadow, background and border of a box are drawn. Every pixel counts that they touch. If all of
@@ -644,14 +669,7 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
         }
         if !p.is_seen(at, fill) { return false }
     }
-    let raw = p.raw(at, Edges {}, Edges {})
-    let all = raw
-    for c in s.shadows {
-        // The blur ends after three standard deviations.
-        let reach = c.spread + 1.5 * c.blur
-        all = Extent { left: std.f64.min(all.left, raw.left + c.x - reach), top: std.f64.min(all.top, raw.top + c.y - reach), right: std.f64.max(all.right, raw.right + c.x + reach), bottom: std.f64.max(all.bottom, raw.bottom + c.y + reach) }
-    }
-    p.is_seen(at, outward(all))
+    p.is_seen(at, outward(p.reach(at)))
 }
 
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
@@ -695,24 +713,24 @@ priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: b
 /// The lines of a box. In each line, an inline element paints its background and then what is in it.
 fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     let items = p.items(at)
-    if items.is_empty() { return }
+    if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
     // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
     let clips = p.sites[at].clips.clone()
     if p.boxes[at].style.clips { clips.push(at) }
     p.clip_to(clips, at)
+    if !p.is_seen(at, EVERYWHERE) { return }
+    p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
         if !item.is_text {
             let fragment = p.lines[at].fragments[item.i]
             let (left, top) = (snap(x + fragment.x), snap(y + fragment.y))
             let (w, h) = (extent(x + fragment.x, fragment.width), extent(y + fragment.y, fragment.height))
-            let raw = Extent { left: (x + fragment.x).to_f64() / 64.0, top: (y + fragment.y).to_f64() / 64.0, right: (x + fragment.x + fragment.width).to_f64() / 64.0, bottom: (y + fragment.y + fragment.height).to_f64() / 64.0 }
+            let raw = p.place_of(at, fragment)
             if !p.is_seen(at, outward(raw)) || !p.is_seen(at, Extent { left: left.to_f64(), top: top.to_f64(), right: (left + w).to_f64(), bottom: (top + h).to_f64() }) { continue }
             p.fill(left.to_f64(), top.to_f64(), w.to_f64(), h.to_f64(), item.color)
             continue
         }
-        // Its letters can reach out of the line, so only the clips count.
-        if !p.is_seen(at, EVERYWHERE) { continue }
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
@@ -722,8 +740,51 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     }
 }
 
+/// Where a part of an inline element is, before any rounding.
+fn Painter.place_of(p: Painter, at: u64, part: Fragment) -> Extent {
+    let (x, y) = (p.sites[at].x + part.x, p.sites[at].y + part.y)
+    Extent { left: x.to_f64() / 64.0, top: y.to_f64() / 64.0, right: (x + part.width).to_f64() / 64.0, bottom: (y + part.height).to_f64() / 64.0 }
+}
+
+/// Reports what inline elements have that is not supported, if it can be seen.
+fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
+    let parts = p.boxes[at].paragraph.parts.clone()
+    for part in 0..parts.len() {
+        let .Open { look, .. } = parts[part] else { continue }
+        let s = p.boxes[at].paragraph.looks[look].style.clone()
+        let source = p.boxes[at].paragraph.looks[look].source.clone()
+        // Text and backgrounds from here to the end of the element.
+        let end = part + 1
+        let depth = 1u64
+        while end < parts.len() && depth > 0 {
+            if parts[end] is .Open { .. } { depth += 1 }
+            if parts[end] is .Close { .. } { depth -= 1 }
+            end += 1
+        }
+        let is_there = false
+        for item in items {
+            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
+        }
+        if s.opacity < 1.0 && is_there { p.found.error("BV5010", "opacity", "it is not supported on an inline element", source, "Make the element a flex item, or put the opacity on the element around the text.") }
+        if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
+        for i in 0..p.lines[at].fragments.len() {
+            let fragment = p.lines[at].fragments[i]
+            if fragment.look != look { continue }
+            let place = p.place_of(at, fragment)
+            let has_size = fragment.width > 0 && fragment.height > 0
+            if has_size && p.is_on_page(place) {
+                if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
+                if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
+            }
+            // A shadow of nothing is nothing, unless it is larger.
+            let shadows = [c for c in s.shadows if c.color.a > 0.0 && (has_size || c.spread > 0.0)]
+            if !shadows.is_empty() && p.is_on_page(with_shadows(place, shadows)) { p.found.error("BV5010", "box-shadow", "it is not supported on an inline element", source, "Make the element a flex item.") }
+        }
+    }
+}
+
 /// What can be seen in the lines of a box, in the order in which it is painted.
-fn Painter.items(mut p: Painter, at: u64) -> Vec<LineItem> {
+fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
     let out: Vec<LineItem> = []
     let parts = p.boxes[at].paragraph.parts.clone()
     for part in 0..parts.len() {
@@ -738,13 +799,7 @@ fn Painter.items(mut p: Painter, at: u64) -> Vec<LineItem> {
             .Open { look, .. } => {
                 let k = p.boxes[at].paragraph.looks[look]
                 let s = k.style
-                let source = k.source.clone()
-                if s.opacity < 1.0 { p.found.error("BV5010", "opacity", "it is not supported on an inline element", source, "Make the element a flex item, or put the opacity on the element around the text.") }
-                if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
-                if !s.shadows.is_empty() { p.found.error("BV5010", "box-shadow", "it is not supported on an inline element", source, "Make the element a flex item.") }
-                if s.layer.is_some() { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
                 if s.background.a == 0.0 { continue }
-                if s.corners != SQUARE { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
                 for i in 0..p.lines[at].fragments.len() {
                     let fragment = p.lines[at].fragments[i]
                     if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }

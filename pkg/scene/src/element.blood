@@ -15,6 +15,11 @@ fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source
 fn Findings.warning(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Warning, code, feature, message, source, fix) }
 
 priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
+    let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
+    let new = bvideo.contract.Diagnostic {
+        code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
+    }
+    if f.list.contains(new) { return }
     if f.list.len() == MAX_FINDINGS {
         // An error stops the rendering, so it takes the place of a warning.
         let .Some(at) = f.list.find_index { d => d.severity == .Warning } else { return }
@@ -23,11 +28,7 @@ priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: 
         for i in at..last { f.list[i] = f.list[i + 1].clone() }
         f.list.truncate(last)
     }
-    let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
-    let new = bvideo.contract.Diagnostic {
-        code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
-    }
-    if !f.list.contains(new) { f.list.push(move new) }
+    f.list.push(move new)
 }
 
 /// Whether an attribute is one that this package follows, or cannot change the picture.

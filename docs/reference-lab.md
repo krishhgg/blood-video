@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 61 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 62 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -76,6 +76,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Edges between a box and its shadow
 
 `shadow-edges.html` has 50 boxes with a shadow, half of them with a blur: at whole pixels, moved by parts of a pixel, scaled and turned. Their backgrounds are opaque, translucent, almost opaque (an alpha of 0.998), clear and a gradient. Under an opaque colour the browser lets the shadow go on for 1 px. Without that, pixels at the edge are up to 147 of 255 off, but a comparison of whole pages does not notice. So a pixel may be 2 of 255 off, and 10 in the row of turned boxes.
+
+### Shadows that are stretched
+
+`stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. On whole pixels the browser ends such a shadow with a hard edge, and we do not. In the upper half this is up to 14 of 255, at exactly 4 to 1, and 29 in the lower one. The round corners in the upper half are up to 27 off.
 
 ### Text in a box that hides its overflow
 

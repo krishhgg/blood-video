@@ -1,13 +1,15 @@
 namespace bvideo.scene
 
 /// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
-priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+/// `warnings` is how many warnings there have to be.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: u64) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
     let Painted { list, found } = paint(move laid, images, faces, width, height)
-    if !found.list.is_empty() { return .Err(found.list[0].feature.clone()) }
+    for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
+    if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
     for (path, bytes) in files {
         if path.ends_with(".png") {
@@ -163,7 +165,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
-        match draw_page(fonts, images, files, html, page.width, page.height)? {
+        // The boxes in its lower half are stretched by more than 4 to 1. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { 1 } else { 0 })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -176,6 +179,10 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // Its last row, from 280 px down, has turned boxes.
                 let turned = 280 * page.width.to_u64() * 4
                 if name == "shadow-edges" && (different(pixels[0..turned], wanted[0..turned], 2) > 0 || different(pixels[turned..pixels.len()], wanted[turned..wanted.len()], 10) > 0) { wrong.push("$name: the edge between a box and its shadow is wrong\n") }
+                // Both halves have shadows that a browser ends with a hard edge, and we do not. In the upper
+                // one it is weaker, and the round corners are off by more.
+                let lower = 180 * page.width.to_u64() * 4
+                if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 28) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 30) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
                 // Edges of letters and round corners are up to 51 off, and text that is not cut off by far more.
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
                 // Not right yet: Chromium cuts a scaled box as a whole, and we cut each of its layers. Once the
@@ -357,6 +364,108 @@ test "a shadow knows whether its box is filled with an opaque colour" {
         for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .BoxShadow { opaque_box, .. } { found.push(opaque_box) } }
         assert "$style: $found" == "$style: [$wanted, $wanted]"
     }
+}
+
+test "what nobody can see is not reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "position: absolute; width: 90px; height: 60px"
+        let uneven = "border: 4px solid #000; border-top-width: 9px; border-radius: 8px"
+        let shadow = "box-shadow: 0 0 9px #000; background-color: #fff"
+        let thin = "position: absolute; left: 0.625px; top: 0; width: 0.375px; height: 60px; overflow: hidden"
+        for (html, wanted) in [
+            ("<div style=\"$box; $uneven; left: -105px\"></div>", ""), ("<div style=\"$box; $uneven; left: -60px\"></div>", "border-radius")
+            ("<div style=\"$box; $uneven; left: 645px\"></div>", ""), ("<div style=\"$box; $uneven; top: 365px\"></div>", ""), ("<div style=\"$box; $uneven; top: 350px\"></div>", "border-radius")
+            ("<div style=\"$box; $uneven; transform: translate(-500px)\"></div>", ""), ("<div style=\"$box; $uneven; left: -300px; transform: translate(500px)\"></div>", "border-radius")
+            ("<div style=\"$box; border: 4px solid #000; border-top-color: rgba(255, 0, 0, 0.5); left: 800px\"></div>", "")
+            ("<div style=\"$box; border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff); left: 800px\"></div>", "")
+            // Its shadow still reaches into the picture.
+            ("<div style=\"$box; $shadow; transform: scaleX(0.1); left: -51px\"></div>", "box-shadow"), ("<div style=\"$box; $shadow; transform: scaleX(0.1); left: -90px\"></div>", "")
+            // Clear borders.
+            ("<div style=\"$box; $uneven; border-color: transparent\"></div>", ""), ("<div style=\"$box; $uneven; border-color: transparent; border-top-color: rgba(9, 0, 0, 0)\"></div>", "")
+            // What becomes the byte 255 is opaque, and a side without a width has no colour.
+            ("<div style=\"$box; border: 4px solid #000; border-top-color: rgba(255, 0, 0, 0.999)\"></div>", ""), ("<div style=\"$box; border: 4px solid #000; border-top-color: rgba(255, 0, 0, 0.99)\"></div>", "border")
+            ("<div style=\"$box; border: 4px solid #000; border-top-color: #f00; border-left: 0px solid transparent\"></div>", "")
+            // Nothing is left under a scale of 0.
+            ("<div style=\"$thin\"><div style=\"$box; left: 0; top: 0; background-color: #000; transform: scale(0)\"></div></div>", "")
+            ("<div style=\"$thin\"><div style=\"$box; left: 0; top: 0; background-color: #000; transform: scale(0, 1)\"></div></div>", "")
+        ] { assert "$html: ${std.text.join([r.replace("BV5010 ", "").replace("BV5013 ", "") for r in painted_reports(fonts, "<div style=\"width: 640px; height: 360px\">$html</div>")?], " ")}" == "$html: $wanted" }
+        for (style, feature) in [("opacity: 0.5; background-color: #fff", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
+            for (around, inner, is_there) in [
+                ("", "", false), ("width: 0px; overflow: hidden", "b", false), ("opacity: 0", "b", false), ("", "b", true), ("", "<span>b</span>", true), ("width: 9px; overflow: hidden", "b", true)
+            ] {
+                let found = painted_reports(fonts, "<div style=\"font-family: 'Poppins'; $around\">a<span style=\"$style\">$inner</span>c</div>")?
+                assert "$around $style $inner: ${std.text.join(found, " ")}" == "$around $style $inner: ${if is_there { "BV5010 $feature" } else { "" }}"
+            }
+        }
+        // A shadow with a spread shows around nothing, and a clear one never.
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: 0 0 0 4px #000\"></span></div>")? == ["BV5010 box-shadow"]
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: 0 0 0 4px transparent\">b</span></div>")? == []
+    }
+}
+
+test "a background under an opaque round border ends in its middle" {
+    for (style, inset) in [
+        ("border: 6px solid #000; border-radius: 12px", 3.0f32), ("border: 6px solid rgba(0, 0, 0, 0.999); border-radius: 12px", 3.0)
+        ("border: 6px solid rgba(0, 0, 0, 0.5); border-radius: 12px", 0.0), ("border: 6px solid #000", 0.0), ("border-radius: 12px", 0.0)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"width: 90px; height: 60px; background-color: #fff; $style\"></div>"))?
+        let found: Vec<bvideo.contract.Rect> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+            if command is .FillRect { rect, .. } { found.push(rect) }
+            if command is .FillRoundedRect { shape, .. } { found.push(shape.rect) }
+        }
+        assert found.len() == 1 && found[0].x == inset && found[0].y == inset
+    }
+}
+
+test "a gradient stop is never before an earlier one" {
+    let color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+    for (places, wanted) in [
+        ([Option<Length>.Some(.Percent(60.0)), .Some(.Percent(20.0)), .Some(.Percent(80.0))], [0.6f32, 0.6, 0.8]), ([.Some(.Percent(60.0)), .None, .Some(.Percent(20.0))], [0.6f32, 0.6, 0.6])
+        ([.Some(.Px(150.0)), .Some(.Px(50.0)), .None], [0.75f32, 0.75, 1.0]), ([.None, .None, .None], [0.0f32, 0.5, 1.0])
+    ] {
+        assert [s.offset for s in stops_of([GradientStop { at, color } for at in places], 200.0)] == wanted.to_vec()
+    }
+}
+
+test "the place after a transform is computed with 32 bits" {
+    // 51.5 - 1.1 * 51.5 is -5.15, and -5.1500001 with one rounding at the end.
+    for (transform, wanted) in [("scale(1.1)", -5.150001525878906f32), ("scale(1.3)", -15.449996948242188), ("scale(1.5)", -25.75)] {
+        let m = painted_matrix(transform)?
+        assert m is .Some(matrix) && matrix.e == wanted
+    }
+}
+
+/// Where the text of a page starts, from its top.
+priv fn baselines(faces: Vec<Face>, style: str) -> Vec<f32> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"font-family: 'Poppins'; $style\"><div style=\"padding-top: 0.4px; font-size: 21.7px; line-height: 1.37\">x</div></div>"))?
+    let out: Vec<f32> = []
+    for command in paint(lay_out(t, [], faces, 640, 360), [], faces, 640, 360).list.commands { if command is .DrawGlyphs { glyphs, .. } { out.push(glyphs[0].y) } }
+    out
+}
+
+test "a baseline is on a whole pixel before a transform" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for style in ["", "transform: scale(1.7)", "transform: translate(0.3px, 0.3px)", "transform: rotate(9deg)"] {
+            let found = baselines(fonts, style)?
+            assert found.len() == 1 && found[0] > 0.0 && found[0] == found[0].floor()
+        }
+    }
+}
+
+test "a full list keeps its first warnings, and an error that comes again takes no place" {
+    let found = Findings { list: [] }
+    for i in 0..MAX_FINDINGS - 1 { found.warning("BV5013", "warning $i", "m", .None, "") }
+    found.error("BV5010", "error", "m", .None, "")
+    let before = found.list.clone()
+    assert before.len() == MAX_FINDINGS
+    found.error("BV5010", "error", "m", .None, "")
+    found.warning("BV5013", "one more", "m", .None, "")
+    assert found.list == before
 }
 
 test "a warning does not take the place of an error" {
