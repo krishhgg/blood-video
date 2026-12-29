@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 48 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 62 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -51,9 +51,47 @@ node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layou
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
+### Painting order
+
+`order-layers.html`, `order-flex.html`, `order-clips.html` and `order-opacity.html` have boxes that lie on top of each other, so that a wrong order shows as a wrong colour. They cover `z-index`, flex items, absolute boxes in boxes with `overflow: hidden`, and boxes with a transform or an opacity, which hold their own layers together.
+
+`fractions.html` has boxes and text that start between two pixels. The browser moves the edges of boxes to whole pixels, and treats a box that is only moved differently from one that is scaled or turned.
+
 ### Translucent images
 
 `image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, three times on top of itself, and shrunk to 0.7 and 0.3 of its size on coloured boxes. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+
+### Thin boxes and their shadows
+
+`thin-boxes.html` has backgrounds, gradients, borders and shadows on boxes from 0.05 to 0.7 px, at four places between two pixels, upright and lying. Below that are shadows of boxes without a size, and several shadows of one box in different colours. Our picture must have the same bytes, because SSIM does not notice a missing line of one pixel.
+
+### Thin boxes that hide their overflow
+
+`thin-clips.html` has 544 boxes from 0.1 to 0.45 px with `overflow: hidden`, at eight places between two pixels, upright and lying. In them are fills, gradients, borders, shadows, images, text and inline backgrounds, also with round corners, in a second clip, moved, scaled and translucent. The last row has boxes that end exactly at a clip between two pixels. A pixel may be 20 of 255 off, because the corners of round clips are up to 18 off.
+
+### Edges of backgrounds
+
+`decorations.html` has 18 kinds of boxes, one in each row: colours, gradients, borders and images in all mixes. Each is there with square and with round corners, with a clear shadow, moved by parts of a pixel, scaled and translucent. In the half with square corners a pixel may be 6 of 255 off. `covered.html` has 32 boxes with something in them that hides the background or does not, in 18 kinds. A pixel may be 4 of 255 off, and 40 in the column with round corners inside, because of their edge under a scale.
+
+### Edges between a box and its shadow
+
+`shadow-edges.html` has 50 boxes with a shadow, half of them with a blur: at whole pixels, moved by parts of a pixel, scaled and turned. Their backgrounds are opaque, translucent, almost opaque (an alpha of 0.998), clear and a gradient. Under an opaque colour the browser lets the shadow go on for 1 px. Without that, pixels at the edge are up to 147 of 255 off, but a comparison of whole pages does not notice. So a pixel may be 2 of 255 off, and 10 in the row of turned boxes.
+
+### Shadows that are stretched
+
+`stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. On whole pixels the browser ends such a shadow with a hard edge, and we do not. In the upper half this is up to 14 of 255, at exactly 4 to 1, and 29 in the lower one. The round corners in the upper half are up to 27 off.
+
+### Text in a box that hides its overflow
+
+`own-clips.html` has 13 boxes with `overflow: hidden` that hold text themselves, without an element around it: with coloured parts, borders, shadows and round corners, turned, scaled, translucent, between two pixels, and with a block or an absolute box next to the text. Below are three images with `overflow: hidden`. A pixel may be 60 of 255 off, because of the edges of letters. Text that is not cut off differs by far more.
+
+### Scaled boxes that are cut off
+
+`scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. Scaled boxes at a cut between two pixels are not right yet, see [css.md](css.md#painting). So the test holds the largest difference, 62 of 255, and fails when it gets larger or smaller.
+
+### Images in groups with an opacity
+
+`image-opacity.html` has six images that are alone in such a group: moved by a fraction of a pixel, scaled, turned, with a size that is not a whole number, cropped, and under a round clip. In two more groups the image is next to a second drawing.
 
 ### Backgrounds under images
 
@@ -63,7 +101,7 @@ The browser does not paint a background that an opaque image covers completely. 
 
 **Linux x64 is the reference.** `--against` needs every byte to match, so on arm64 it reports the pictures below.
 
-All 48 pages were captured on Linux arm64:
+The 48 pages that were there first were captured on Linux arm64:
 
 - **Layout JSON must match exactly on Linux x64 and arm64.** All 48 JSON files did.
 - 45 of the 48 pictures were identical. Three differed:

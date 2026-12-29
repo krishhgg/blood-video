@@ -37,6 +37,9 @@ priv struct LayoutBox {
     is_decorated: bool = false
     /// Its width is surely the same in every pass of a browser. See `mark_widths`.
     knows_width: bool = false
+    /// The inline elements with an opacity that this box is in, up to the page. They are not painted as groups,
+    /// so the painter has to report them.
+    faded_by: Vec<Option<bvideo.contract.SourcePos>> = []
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content
@@ -135,7 +138,7 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
     let style = Style { text: b.boxes[at].style.text.clone(), display: .Block }
     let isolated = b.boxes[at].content == .Flex
     b.boxes[at].children.push(b.boxes.len())
-    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, was_inline: false, is_decorated: b.boxes[at].is_decorated, source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, was_inline: false, is_decorated: b.boxes[at].is_decorated, faded_by: b.boxes[at].faded_by.clone(), source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
     paragraph(t, images, faces, b.boxes.len() - 1, mut b)
 }
 
@@ -151,7 +154,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     if content is .Image { .. } { return }
     fill(t, images, faces, at, mut b)
 }

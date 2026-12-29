@@ -1,0 +1,37 @@
+/// Sine and cosine of CSS angles.
+namespace bvideo.scene
+
+/// (sine, cosine) of an angle in degrees. Whole turns and quarters are taken off first, without any
+/// rounding, so that quarter turns are exact and large angles as good as small ones.
+///
+/// `std.f64.sin_cos` computes with `+ - * /` only, not with the mathematics library of the system. A
+/// test pins its bits, and CI runs it on every platform.
+priv fn sin_cos(degrees: f64) -> (f64, f64) {
+    let turn = degrees % 360.0
+    let quarter = (turn / 90.0).round()
+    let rest = turn - 90.0 * quarter
+    let (s, c) = std.f64.sin_cos(rest * 3.141592653589793 / 180.0)
+    // Half a quarter has two sides of the same length, which the rounding above would lose.
+    let (s, c) = if rest.abs() == 45.0 { (if rest < 0.0 { -c } else { c }, c) } else { (s, c) }
+    match (quarter.to_i64() + 4) % 4 { 0 => (s, c), 1 => (c, -s), 2 => (-s, -c), _ => (-c, s) }
+}
+
+test "sine and cosine" {
+    for (degrees, s, c) in [(0.0f64, 0.0f64, 1.0f64), (90.0, 1.0, 0.0), (180.0, 0.0, -1.0), (270.0, -1.0, 0.0), (-90.0, -1.0, 0.0), (-180.0, 0.0, -1.0), (630.0, -1.0, 0.0)] { assert sin_cos(degrees) == (s, c) }
+    for (degrees, s, c) in [(45.0f64, 1.0f64, 1.0f64), (135.0, 1.0, -1.0), (225.0, -1.0, -1.0), (-45.0, -1.0, 1.0)] {
+        let root = (0.5f64).sqrt()
+        assert sin_cos(degrees) == (s * root, c * root)
+    }
+    // Large angles are those that are left after whole turns.
+    assert sin_cos(360000000030.0) == sin_cos(30.0) && sin_cos(-360000000330.0) == sin_cos(30.0)
+    let hash = std.bytes.Bytes.new()
+    for i in 0..1441u64 {
+        let degrees = i.to_f64() * 0.73 - 500.0
+        let (s, c) = sin_cos(degrees)
+        let (t, d) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
+        assert (s - t).abs() < 0.000000000000003 && (c - d).abs() < 0.000000000000003
+        hash.push_u64_le(s.to_bits())
+        hash.push_u64_le(c.to_bits())
+    }
+    assert std.enc.hex_str(std.crypto.sha256(hash)) == "7c3c2566c08b02931f5b9c1c57c639b581defb205623bb9b086e4759d2b4cf06"
+}

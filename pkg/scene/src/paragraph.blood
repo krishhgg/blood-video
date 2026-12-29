@@ -126,7 +126,15 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         p.is_apart = !p.text.is_empty()
         if look > 0 { p.is_split = true }
         p.box_source = n.source.clone()
+        // What is around the box here is not a box, so it counts for as long as this one is added.
+        let outside = b.boxes[at].faded_by.clone()
+        let around = look
+        while around > 0 {
+            if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
+            around = p.looks[around].parent
+        }
         add(t, images, faces, at, place, move s, mut b)
+        b.boxes[at].faded_by = outside
         return
     }
     if n.text == "br" {
