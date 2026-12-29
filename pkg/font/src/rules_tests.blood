@@ -108,11 +108,11 @@ test "a pair rule can move and place both glyphs" {
     // Glyph 1 before glyph 1: the first advances 40 less, the second 25 more and starts no new pair.
     let both = sample_with("GPOS", rule("kern", 2, 0, words([1, 12, 4, 4, 1, 18, 1, 1, 1, 1, 1, -40, 25])))
     let run = parse(move both)?.shape("AAAA", EM, ShapeOptions {})?
-    assert [g.advance / ONE for g in run.glyphs] == [560, 625, 560, 625]
+    assert [g.advance / FONT_UNIT for g in run.glyphs] == [560, 625, 560, 625]
     // The first is drawn 11 to the right and 22 up.
     let placed = sample_with("GPOS", rule("kern", 2, 0, words([1, 12, 7, 0, 1, 18, 1, 1, 1, 1, 2, 11, 22, -40])))
     let g = parse(move placed)?.shape("AB", EM, ShapeOptions {})?.glyphs[0]
-    assert g.x == 11 * ONE && g.y == -22 * ONE && g.advance == 560 * ONE
+    assert g.x == 11 * FONT_UNIT && g.y == -22 * FONT_UNIT && g.advance == 560 * FONT_UNIT
 }
 
 test "lookups pass over the kinds of glyph they ignore" {

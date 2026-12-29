@@ -1,14 +1,14 @@
 # Fonts
 
-`pkg/font` reads TrueType fonts in pure Blood. It uses integer arithmetic only, so the same input gives the same result on every CPU.
+`pkg/font` reads TrueType fonts in pure Blood. It uses integer arithmetic, and for font sizes and widths above 256 px a few IEEE operations that no CPU may round in its own way. So the same input gives the same result on every CPU.
 
 ## Use
 
-Layout needs three calls:
+Layout needs four calls:
 
 ```blood
 let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
-let size = font.px(48.0)
+let size = font.page_size(48.0)         // from `font-size`, cut as in Chromium
 
 let line = f.line_metrics(size)?       // ascent, descent, line_gap; line.normal_height() is their sum
 let lang = font.Language.of("en")      // from the nearest `lang` attribute
@@ -21,28 +21,29 @@ let run = f.shape("Hello", size, font.ShapeOptions { language: .Some(lang) })?
 Drawing needs a tone, the position on the pixel grid and the cache:
 
 ```blood
+let drawn = font.drawn_size(size)                             // without a transform
 let cache = font.MaskCache.new(16_000_000)                    // limit in bytes, one cache for all fonts
 let tone = font.Tone.from_premultiplied(1.0, 1.0, 1.0, 1.0)   // text colour as in the display list
 
 for g in run.glyphs {
     // `left` and `baseline` are where the run starts on the canvas, in 1/65536 px.
     let (x, y) = (left + g.x, baseline + g.y)
-    if font.Turn.upright(size).is_small() {
+    if font.Turn.upright(drawn).is_small() {
         x = (x + font.ONE / 8) >> 14 << 14    // to a quarter pixel
         y = (y + font.ONE / 2) >> 16 << 16    // to a whole pixel
     }
     // The first 0 is this font's number.
-    let mask = cache.mask(0, f, g.id, size, x & (font.ONE - 1), y & (font.ONE - 1), tone)?
+    let mask = cache.mask(0, f, g.id, drawn, x & (font.ONE - 1), y & (font.ONE - 1), tone)?
     // Its first pixel is at column (x >> 16) + mask.left and row (y >> 16) + mask.top. Then follow
     // mask.width by mask.height bytes of coverage, row by row.
 }
 ```
 
-`size` is the size after all transforms. "What a renderer does" below gives the rules. `f.mask(glyph, size, dx, dy, tone)` draws the same without a cache, and `font.Tone.of(r, g, b)` takes sRGB bytes.
+`drawn` is the size after all transforms: scale `drawn_size` by them. "What a renderer does" below gives the rules. `f.mask(glyph, size, dx, dy, tone)` draws the same without a cache, and `font.Tone.of(r, g, b)` takes sRGB bytes.
 
 For other uses, `f.glyph_id('A')?` gives a glyph id, or 0 if the font has no such character. `f.outline(id)?` gives quadratic contours in 1/1024 font unit, y up, and `f.units_per_em()` the font units in one em.
 
-Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px` convert from and to `f64`.
+Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px` convert from and to `f64`. For a `font-size`, use `font.page_size`.
 
 `font.parse` takes over the bytes. Everything that can fail returns one of these failures:
 
@@ -93,7 +94,8 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 - Ascent, descent and line gap come from hhea, or from the typographic values in OS/2 if the font sets that flag. Each is scaled and then rounded to a whole pixel. `line-height: normal` is their sum.
 - Half of the line gap goes above the text, rounded down.
 - Advances are not rounded. The width of an element is, up to 1/64 px.
-- Page text uses a slightly lower size if `font-size` is not a whole number: 13.3px is set at 13.297px, a multiple of 1/64. Canvas text uses the exact size.
+- Text has a slightly lower size if `font-size` is not a whole number, in a page and on a canvas. Chromium cuts it to two decimals, in 32 bits, so that 8.4px gives 8.39px (`page_size`). Below 256 px it draws the glyphs at that size cut to a multiple of 1/64 px: 13.3px at 13.297px. `drawn_size` gives that size.
+- `shape` gives glyphs these exact widths, as recorded in `testdata/widths.tsv`. Kerning uses `page_size`. For the glyphs, Chromium first rounds the size of a font unit at the drawn size to 1/4194304 px, and then the width of the glyph to 1/65536 px. Above 256 px it takes the width at 64 px, enlarges it in 32 bits, and cuts it to 1/65536 px.
 - A closing bracket has the script of its opening bracket, which matters for fonts with rules for each script. Chromium remembers the last 32 open brackets, and so does `shape`.
 - Kerning applies across spaces in page text. Canvas `measureText` leaves it out in PT Serif.
 - A `letter-spacing` other than 0 turns off liga, clig and calt, in GSUB and in GPOS. So does `font-variant-ligatures: none`. Pass `ligatures: false` for both.
@@ -166,7 +168,7 @@ The first row holds curves that turn and curves that do not, upright, turned, mi
 
 Every backend must do the same, on the CPU, and only upload the masks:
 
-1. **Size:** font size times the scale of all transforms. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
+1. **Size:** font size times the scale of all transforms. For the text of a page, the font size is its `drawn_size`. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
 2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Text that turns slowly past that slope can jump by up to half a pixel if its origin lies between two pixels. Chromium does the same. Do not round larger text. Chromium itself switches at a few angles when one em is exactly 256 px, because of its own rounding errors. Here 256 px is always small. Pass the parts inside the pixel as `dx` and `dy`.
 3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
 4. **Mask:** `MaskCache.mask_turned(font, f, glyph, turn, dx, dy, tone)`, or `mask` with a size for upright text. The key is font, glyph, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
@@ -217,7 +219,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 585, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 585, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`. Widths are also checked against 504 lines from `testdata/capture_widths.mjs`, with sizes from 7.5 to 640.1 px and up to 506 characters. All are equal to 1/64 px, and the script gives the same bytes on Linux x86-64 and arm64.
 
 ## Speed and memory
 

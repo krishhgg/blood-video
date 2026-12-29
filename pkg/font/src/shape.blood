@@ -43,7 +43,8 @@ priv const MAX_SHIFT: i64 = 1073741824
 /// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
 priv const MAX_WIDTH: i64 = 72057594037927936
 
-/// Places one line of text, left to right.
+/// Places one line of text, left to right, with the widths that it has in Chromium. `size` is the
+/// `page_size` of the font size, and the glyphs are drawn at its `drawn_size`.
 ///
 /// Fails with `Unsupported` if a browser would use other glyphs or rules than the ones applied
 /// here, so the result is never a silent approximation. The caller splits text into lines and
@@ -82,12 +83,38 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         for v in [s.x, s.y, s.advance] {
             if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
         }
-        let advance = scale(f, advance_units(f, c.glyph)?, size) + scale(f, s.advance, size)
+        let units = advance_units(f, c.glyph)?
+        let advance = advance_of(f, units, drawn_size(size))
+        // Text that is too small to draw has no width, not even a negative one.
+        if drawn_size(size) > 0 { advance += scale(f, s.advance, size) }
         glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + scale(f, s.x, size), y: -scale(f, s.y, size), advance })
         pen += advance
         if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
     Run { glyphs, width: pen }
+}
+
+/// A CSS `font-size` in pixels as Chromium uses it: cut to two decimals, in 32 bits, so that 8.4 gives
+/// 8.39. Recorded in `testdata/widths.tsv`. A negative size stays negative.
+pub fn page_size(v: f64) -> i64 {
+    if v < 0.0 { px(v) } else { px(((v.to_f32() * 100.0).trunc() / 100.0).to_f64()) }
+}
+
+/// The size that Chromium draws text at, from its `page_size` and before any transform. Below 256 px it
+/// is cut to 1/64 px. Recorded in `testdata/widths.tsv`.
+pub fn drawn_size(size: i64) -> i64 {
+    if size > 0 && size < 256 * ONE { size - size % (ONE / 64) } else { size }
+}
+
+/// How wide a glyph is without kerning. Chromium rounds the size of a font unit first. Above 256 px it
+/// enlarges the glyph of 64 px, in 32 bits, and cuts the result. Recorded in `testdata/widths.tsv`.
+priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
+    if size > 256 * ONE {
+        let width = to_px(advance_of(f, units, 64 * ONE)).to_f32() * (to_px(size).to_f32() / 64.0)
+        return (width.to_f64() * 65536.0).to_i64()
+    }
+    // With 16 units per em and `MAX_SIZE`, this comes close to the largest i64.
+    mul_div(units, mul_div(size, 64, f.units), 64)
 }
 
 @derive(Copy)
