@@ -546,13 +546,13 @@ test "a shadow with a side at a limit is right, or there is a warning" {
             }
         }
         for (kind, cells, right, warned, found) in [
-            ("whole", 183u64, 146u64, 94u64, 37u64),
-            ("half", 182, 147, 119, 35),
-            ("nested", 171, 138, 98, 33),
-            ("exact", 187, 187, 0, 0),
-            ("count", 192, 192, 0, 0),
-            ("round", 181, 146, 64, 34),
-            ("chance", 184, 184, 1, 0),
+            ("whole", 183u64, 146u64, 98u64, 37u64),
+            ("half", 182, 147, 122, 35),
+            ("nested", 171, 138, 100, 33),
+            ("exact", 187, 187, 2, 0),
+            ("count", 192, 192, 9, 0),
+            ("round", 181, 146, 67, 34),
+            ("chance", 184, 184, 3, 0),
             ("round chance", 182, 179, 0, 0),
             ("sharp", 74, 62, 57, 12),
         ] {
@@ -575,8 +575,35 @@ test "how much a shadow with a side on a whole pixel can change" {
     // Without a scale all sums are exact, on whole pixels and between two.
     assert steps(box(0.0, 0.0, 18.0, 14.0), at(1.0, 2.0), 3.0, 2.0, [1.0, 0.0, 0.0, 1.0, 525.0, 251.0]) == 0
     assert steps(box(0.0, 0.0, 100.0, 100.0), at(1.0, 2.0), 20.0, 2.0, [0.5, 0.0, 0.0, 0.5, 325.0, 151.0]) == 0
+    // Less than 2 px wide or high, with a blur. The first is just not.
+    assert steps(box(0.0, 0.0, 2.0, 30.0), at(0.0, 0.0), 4.0, 0.0, [1.0, 0.0, 0.0, 1.0, 20.0, 20.0]) == 0
+    for (w, h) in [(1.875f32, 30.0f32), (30.0, 1.875)] { assert steps(box(0.0, 0.0, w, h), at(0.0, 0.0), 4.0, 0.0, [1.0, 0.0, 0.0, 1.0, 20.0, 20.0]) == 15 }
     // A weaker color changes less.
     assert unsure_shadow_steps(rounded(box(0.0, 0.0, 19.0, 14.0), 0.0, 0.0, 0.0, 0.0), at(1.0, 4.0), 1.0, 0.0, 0.5, true, [small, 0.0, 0.0, small, 335.55, 313.4], 640, 360) == 80
+}
+
+test "a round shape on the limit between two ways to blur counts with both" {
+    // 110.000002 px wide, so it may count as 110 or 111 px. It needs its radii, the reach of the blur twice, and 2 px.
+    let (scale, reach) = (1.100000023841858f64, reach_of(4.0))
+    let m = Matrix { a: scale, b: 0.0, c: 0.0, d: scale, e: 0.0, f: 0.0 }
+    let limits = 0u64
+    for left in 20..45i64 {
+        for right in [left, left + 1] {
+            let p: fn(i64) -> bvideo.contract.Point = { r => bvideo.contract.Point { x: ((r.to_f64() - 0.5) / 1.1).to_f32(), y: 1.0 } }
+            let shape = bvideo.contract.RoundedRect { rect: box(0.0, 0.0, 100.0, 200.0), radii: bvideo.contract.Radii { top_left: p(left), bottom_left: p(left), top_right: p(right), bottom_right: p(right) } }
+            let is_limit = left + right + reach * 2 + 2 == 111
+            if is_limit { limits += 1 }
+            assert round_methods(shape, m, ways(shape.rect, at(0.0, 0.0), m), 4.0, 2.0).len() == (if is_limit { 2 } else { 1 })
+        }
+    }
+    assert limits == 1
+}
+
+test "a side of the cut on a tie counts with the stronger pixel beside it" {
+    // From 5.5 to 14.49999976, for a shadow that begins at 5 and is strong only in its second column.
+    let w = ways(box(0.0, 0.0, 10.0, 10.0), at(0.0, 0.0), Matrix { a: 0.8999999761581421, b: 0.0, c: 0.0, d: 1.0, e: 5.5, f: 0.0 })[0]
+    let ours = [Shade { value: if i == 1 { 200 } else { 0 }, is_middle: false } for i in 0..12u64]
+    assert change_at_the_cut(w, false, ours, 5, 2.0) == 200.0
 }
 
 test "a deviation next to a whole number of sixths does not make the blur wider" {

@@ -11,13 +11,12 @@ priv const CLIPS_MISSED: [(str, u64, u32); 6] = [
 ]
 
 /// The same for the cases with a pure scale, without those in a round clip. docs/drawing.md has the reasons.
-priv const SCALES_MISSED: [(str, u64, u32); 18] = [
+priv const SCALES_MISSED: [(str, u64, u32); 17] = [
     ("pure, a gradient on a box", 513, 2)
     ("not pure, a gradient on a box", 561, 2)
     ("pure, a ring on a box", 50, 1)
     ("not pure, a ring on a box", 29, 1)
-    ("pure, a shadow and its box", 2, 1)
-    ("not pure, a shadow and its box", 5, 1)
+    ("not pure, a shadow and its box", 1, 1)
     ("other, a turn", 17, 3)
     ("other, a skew", 24, 5)
     ("place, a turn around", 97, 7)
@@ -101,12 +100,12 @@ test "elements that are only scaled have the bytes of Chromium" {
             all.push_bytes(bytes)
             cases += 1
         }
-        assert cases == 284 && equal == 201 && missed == SCALES_MISSED.len()
-        assert round == [18, 1108, 22]
-        // 38 of the 54 differ. Two pixels of them by 2 steps, all others by 1.
-        assert stretched == [54, 989, 2]
+        assert cases == 284 && equal == 219 && missed == SCALES_MISSED.len()
+        assert round == [18, 1106, 22]
+        // 21 of the 54 differ.
+        assert stretched == [54, 325, 1]
         assert turned == [9, 573, 50]
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "4786f4e2a3da51c4724f1f09f0f9e4ae15f49964d25dde92f2b941aeecf5e5e1"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "b29da67374ece775a6877ee8e1b646eff7f76b7e8ec248652db6d9c147f7231f"
     }
 }
 

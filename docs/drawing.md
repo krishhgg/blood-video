@@ -101,14 +101,14 @@ What counts as a drawing or a group inside:
 
 [The contract](contracts/display-list.md#pure-scales) says when a transform is a pure scale, and that Chromium then puts the whole element together before the clips around it count. `capture_scales.mjs` records 284 drawings on Linux x86-64: pure scales and other transforms with the same matrix, in square and round clips, inside each other and in groups. 100 of them are random, and 63 have a shadow, most of them under a scale that stretches. No case has a text.
 
-201 of them have the bytes of Chromium in every pixel. The other 83:
+219 of them have the bytes of Chromium in every pixel. The other 65:
 
 - 18 have a round clip, and differ along its corners by up to 22 steps.
 - 3 have a turn or a skew, and differ at its edges by up to 7 steps.
 - 8 have a gradient, and differ by up to 2 steps because of the dither. 6 of them are one gradient alone, scaled and mirrored, with 1 step.
-- 4 have a ring or a shadow, and differ by 1 step in at most 50 pixels. Two of these are not pure.
+- 3 have a ring or a shadow, and differ by 1 step in at most 50 pixels. Two of these are not pure.
 - 3 are random. Two have a scaled image in a clip, and differ by 5 and 11 steps in 20 and 43 pixels, see "Places in images cut by a clip" below. The third has four clips inside each other and no pure scale, and differs by 4 steps in 1 pixel, for a reason that we do not know.
-- 38 have a shadow under a scale, and differ by 1 step in at most 70 pixels, and by 2 in two pixels of one case.
+- 21 have a shadow under a scale, and differ by 1 step in at most 48 pixels.
 - 9 have such a shadow of a turned box, and differ along its edges. In eight it is by up to 7 steps, and by 50 for a box that is only 2.5 px wide.
 
 **In a page that is running, Chromium can show something else.** It does not always decide again whether an element is only scaled. If a script changes only `transform`, from `scale(1)` to `scale(1.2)`, the element stays without a group. From `scale(0)` up to 0.95 it keeps the group, loses it at `scale(1)`, and does not get it back at 0.9. If `left`, `opacity` or the children change in the same step, it decides again, but not for a new background colour alone. So its picture depends on the frames before. Our frames must not, so we always draw what a page shows that is loaded at that frame. The difference only matters where a clip ends inside of a pixel, and there it was up to 62 steps of 255. Expect it in comparisons with frames that were recorded in a running page.
@@ -168,23 +168,23 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
   - If a side of a blurred shadow with square corners is on a whole pixel, it is open whether it counts as moved into the shape. With a small blur the shadow then looks different, by up to 159 steps in our cells.
   - The box is cut out of its shadow in whole pixels, which jumps half way between two. If it has round corners it is cut on quarters of a row.
 
-  [The contract](contracts/display-list.md#shadows) has the sums. Chromium adds from its tiles, and we add from the top or the left of the picture, because our frames must not depend on tiles. `unsure_shadow_steps` in `pkg/draw` tells when a side is that close: less than 2 steps of an `f32` for one transform and 5 for a product of several, with the steps of numbers of its size, which are 1/16384 px up to 1,024 px. Then it calculates every shadow that is possible with the sides at either place, and returns the largest change of a pixel that can be seen, in steps of 255. The caller should warn from 3 on. So a large blur or a weak color gives no warning: with a blur of 80 px a pixel changes by 4 steps in full black, and by 2 at an alpha of 0.5. If all sums fit into an `f32` without rounding, no order of them matters, and the number is 0.
+  [The contract](contracts/display-list.md#shadows) has the sums. Chromium adds from its tiles, and we add from the top or the left of the picture, because our frames must not depend on tiles. `unsure_shadow_steps` in `pkg/draw` tells when a side is that close: less than 2 steps of an `f32` for one transform and 5 for a product of several, with the steps of numbers of its size, which are 1/16384 px up to 1,024 px. Then it calculates every shadow that is possible with the sides at either place, and returns the largest change of a pixel that can be seen, in steps of 255. In two of 6,144 recorded cells it was larger than that number, both under a blur of less than 2/3 px: 255 instead of 248 and 252. The caller should warn from 3 on. So a large blur or a weak color gives no warning: with a blur of 80 px a pixel changes by 4 steps in full black, and by 2 at an alpha of 0.5. If all sums fit into an `f32` without rounding, no order of them matters, and the number is 0, except for a blurred shadow that is less than 2 px wide or high, see below.
 
   `capture_shadow_sides.mjs` records 1,536 small black shadows on Linux x86-64, most of them with sides at such places. "Wrong" is a difference of more than 2 steps, without the pixels next to round corners:
 
   | | Cells | Right | Wrong, warned | Wrong, silent | Right, warned |
   |---|---|---|---|---|---|
-  | On a whole pixel | 183 | 146 | 37 | **0** | 57 |
-  | Half way between two | 182 | 147 | 35 | **0** | 84 |
-  | Two transforms | 171 | 138 | 33 | **0** | 65 |
-  | Numbers without rounding | 187 | 187 | 0 | **0** | 0 |
-  | `6 σ` is a whole number | 192 | 192 | 0 | **0** | 0 |
-  | Round corners, on a whole pixel | 181 | 146 | 34 | **1** | 30 |
-  | By chance | 184 | 184 | 0 | **0** | 1 |
+  | On a whole pixel | 183 | 146 | 37 | **0** | 61 |
+  | Half way between two | 182 | 147 | 35 | **0** | 87 |
+  | Two transforms | 171 | 138 | 33 | **0** | 67 |
+  | Numbers without rounding | 187 | 187 | 0 | **0** | 2 |
+  | `6 σ` is a whole number | 192 | 192 | 0 | **0** | 9 |
+  | Round corners, on a whole pixel | 181 | 146 | 34 | **1** | 33 |
+  | By chance | 184 | 184 | 0 | **0** | 3 |
   | By chance, round corners | 182 | 179 | 0 | **3** | 0 |
   | A blur of less than 2/3 px | 74 | 62 | 12 | **0** | 45 |
 
-  The four silent ones differ by at most 8 steps, all in a row that the round edge of the opaque box itself covers partly. That is a difference of the box and not of its shadow. In three more sets with other random numbers, 4,414 blurred cells, 11 with square corners were silent and wrong by 3 to 15 steps, nearly all of them less than 2 px wide or high, and 8 with round ones by at most 7.
+  The four silent ones differ by at most 8 steps, all in a row that the round edge of the opaque box itself covers partly. That is a difference of the box and not of its shadow. In three more sets with other random numbers, 4,414 blurred cells, 8 with round corners were silent and wrong, by at most 7 steps, and 4 with square ones, by 3 to 5 steps next to a corner or in a last column. Another 7 were less than 2 px wide or high and wrong by 3 to 15 steps, for a reason that we do not know. So the function gives at least 15 for each such shadow in full black.
 
   **Not solved: a blur of less than 2/3 px on the surface.** Then the shadow is not blurred, and Chromium sometimes leaves out its last row, if that is covered only partly. We do not know when, so `unsure_shadow_steps` always warns about such a row. Of 268 cells in the four sets 54 are wrong, by up to 255 steps, all with a warning, and most of the others have one too.
 

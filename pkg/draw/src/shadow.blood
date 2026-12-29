@@ -172,7 +172,8 @@ priv fn extents(r: bvideo.contract.Rect, offset: bvideo.contract.Point, half: i6
 ///   corners they go outwards, and then this happens next to a whole pixel.
 /// - Next to a whole pixel, a shadow with square corners may be blurred in another way.
 /// - The box, or one that is 1 px smaller, is cut out of the shadow in whole pixels, if its corners are square.
-/// A last row that is covered partly, under a blur of less than 2/3 px on the surface, always counts too.
+/// A last row that is covered partly, under a blur of less than 2/3 px on the surface, always counts too. A blurred shadow
+/// with square corners that is less than 2 px wide or high gives at least 15 in full black.
 ///
 /// Chromium counts from its tiles, and rounds to 32 bits after each step of each transform. A `transform-origin` is a step of
 /// its own. A list has only the product of all these steps, so the order is not known here. This compares what we draw
@@ -240,6 +241,8 @@ pub fn unsure_shadow_steps(shape: bvideo.contract.RoundedRect, offset: bvideo.co
         let part = if opaque_box { smaller(shape).rect } else { shape.rect }
         most = std.f64.max(most, change_at_a_round_cut(ways(part, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)[1], opaque_box, ours[1], start[1], steps))
     }
+    // One that is less than 2 px wide or high can be off for a reason that we do not know.
+    if !is_round && s.deviation * 3.0 >= 1.0 && std.f64.min(two[0].size * two[0].scale.abs(), two[1].size * two[1].scale.abs()) < 2.0 { most = std.f64.max(most, NARROW) }
     (std.f64.min(most, 255.0) * alpha.to_f64()).ceil().to_u32()
 }
 
@@ -270,6 +273,9 @@ priv fn round_methods(s: bvideo.contract.RoundedRect, m: Matrix, two: [Way; 2], 
     let ours: Method = if has_room(wide.radii, width, height, reach) { .Outwards } else { .Soft }
     if has_room(wide.radii, width - off, height - off, reach) == has_room(wide.radii, width + off, height + off, reach) { [ours] } else { [ours, if ours == .Soft { .Outwards } else { .Soft }] }
 }
+
+/// The largest difference of a narrow blurred shadow in 6,144 recorded cells. docs/drawing.md, "Shadows between two pixels".
+priv const NARROW: f64 = 15.0
 
 /// Half of what sides are rounded to before they are compared with whole pixels.
 priv const HALF_STEP: f64 = 0.0001220703125
