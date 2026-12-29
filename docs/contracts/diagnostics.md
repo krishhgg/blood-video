@@ -81,6 +81,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root |
 | BV2001 | CSS property not supported |
+| BV2002 | CSS value not supported |
+| BV2003 | Class on an element, while style sheets are not applied |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |
@@ -95,6 +97,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
 | BV3014 | Timer still running when the frame was complete |
+| BV3020 | Element not supported |
+| BV3021 | Attribute not supported |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
