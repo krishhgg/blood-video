@@ -90,6 +90,11 @@ test("everything else of react-dom is an error, also in a dependency", async (t)
     ['import * as A from "react-dom"; A.flushSync(() => 1);\nimport * as B from "react-dom"; out.push(B);', "react-dom", "2:20"],
     ['import * as A from "react-dom"; A.flushSync(() => 1);\nout.push(`\nimport * as B from "react-dom";\n`);\nimport * as C from "react-dom"; out.push(C);', "react-dom", "5:20"],
     ['import * as A from "react-dom"; out.push(A);\nexport * from "react-dom";', "react-dom", "1:20"],
+    // Two "export *" of one name give no name at all, and a file can have any name itself.
+    ['export * from "react-dom";\nexport * from "react-dom";', "react-dom", "1:15"],
+    ['export * from "react-dom";\nexport * from "react-dom";\nexport * from "react-dom";', "react-dom", "1:15"],
+    ['export const bloodVideoEverything = 2, bloodVideoEverything0 = 3;\nexport * from "react-dom";', "react-dom", "2:15"],
+    ['import {\n  flushSync,\n  unstable_batchedUpdates,\n} from "react-dom"; flushSync(unstable_batchedUpdates);\n/*! c */ import * as B from "react-dom"; out.push(B);', "react-dom", "5:29"],
     ['export * as ReactDOM from "react-dom";', "react-dom", "1:27"],
     ['import * as ReactDOM from "react-dom";\nexports.a = ReactDOM;', "react-dom", "1:27"],
     ['\uFEFFimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "1:27"],
@@ -114,6 +119,15 @@ test("the error for the whole object names the file that uses it so, although ot
     "src/names.js": 'export { flushSync as f } from "react-dom";\n',
   });
   assert.deepEqual(found, ["error BV1006 react-dom src/object.tsx:2:27"]);
+});
+
+test("an own file with a name like react-dom is no react-dom", async (t) => {
+  const files = {
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "react-dom:0": ["./src/own.js"], "bloodVideoEverything0": ["./src/own.js"] } } }',
+    "src/own.js": "export const a = 1;\n",
+    "src/index.js": 'import { flushSync } from "react-dom"; import * as own from "react-dom:0"; import * as other from "bloodVideoEverything0"; out.push(flushSync(() => Object.keys(own)), Object.keys(other));\n',
+  };
+  assert.deepEqual(await outOf(t, files), [["a"], ["a"]]);
 });
 
 test("a file between cannot hide a name of react-dom", async (t) => {
