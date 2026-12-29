@@ -231,6 +231,37 @@ test "equal glyphs of a picture share their coverage" {
     }
 }
 
+/// The letter I in these greys, one beside the other.
+priv fn greys(size: f64, values: [u32]) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    for i in 0..values.len() { write(mut s, .PoppinsBold, size, hex(values[i] * 0x010101, 1.0), (i * 100).to_f64(), 300.0, "I")? }
+    s
+}
+
+test "a huge letter in many colours shares its coverage, and a small one does not" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Contrast depends on the colour up to 256 px.
+        for (size, same) in [(256.0f64, false), (257.0, true)] {
+            let one = ink_of(greys(size, [0])?, MAX_INK_BYTES)?
+            let all = ink_of(greys(size, [0, 80, 160, 255])?, MAX_INK_BYTES)?
+            assert one > 4000 && (all == one) == same
+            // The same pixels as with one letter in each picture.
+            let both = greys(size, [0, 220])?
+            let together = both.drawer.draw(both.list, [])?.bytes
+            let single = greys(size, [220])?
+            let alone = single.drawer.draw(single.list, [])?.bytes
+            let dark = greys(size, [0])?
+            let left = dark.drawer.draw(dark.list, [])?.bytes
+            let stride = both.list.width.to_u64() * 4
+            for y in 0..both.list.height.to_u64() {
+                let row = y * stride
+                assert together[row..row + 400] == left[row..row + 400]
+                assert together[row + 400..row + 800] == alone[row..row + 400]
+            }
+        }
+    }
+}
+
 test "glyphs that share coverage are drawn like single ones" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         // Two parts of one letter, cut off at different borders, and the whole letter twice.

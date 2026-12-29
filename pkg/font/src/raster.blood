@@ -74,6 +74,10 @@ pub fn Turn.is_small(t: Turn) -> bool {
     t.a * t.a + t.b * t.b <= most && t.c * t.c + t.d * t.d <= most
 }
 
+/// `tone`, or always the same one for text that is not small, where the colour does not matter. For the
+/// keys of masks that are kept.
+pub fn Turn.shared_tone(t: Turn, tone: Tone) -> Tone { if t.is_small() { tone } else { Tone { curve: 0 } } }
+
 /// The same as `mask` for turned, skewed, mirrored or stretched text.
 pub fn Font.mask_turned(f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone) -> Mask fails { Malformed, OutOfRange } {
     draw_turned(f, glyph, turn, dx, dy, tone, Look {})?

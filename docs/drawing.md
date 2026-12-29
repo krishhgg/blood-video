@@ -35,25 +35,25 @@ Tests pin the SHA-256 of three pictures, and CI runs them on Linux x86-64, Linux
 
 ## Drawing like Chromium
 
-Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its output. No renderer's code was read. The captures ran on Linux arm64. The outlines, the turned glyphs and all rounded borders but one are the same on Linux x86-64, the reference for this project. `pkg/draw/testdata/capture_outlines.mjs` records 48 boxes, and `outline_tests.blood` compares the covered width of every row.
+Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its output. No renderer's code was read. The captures ran on Linux arm64. The 48 boxes, the turned glyphs and all rounded borders but one are the same on Linux x86-64, the reference for this project. `pkg/draw/testdata/capture_outlines.mjs` records 48 boxes and 80 sheared corners, and `outline_tests.blood` compares the covered width of every row.
 
 - **Coverage** is the area of the outline in each pixel, in 1/256 and rounded down. A whole pixel is 255.
 - **Upright boxes** without round corners have their corners rounded to 1/256 px, halves up.
 - **Every other outline** has the height of its points rounded to 1/4 px, halves up. A rounded box that is moved by 0.4 px therefore moves by 0.5 px vertically.
 - **One colour** is blended with whole numbers. Alpha becomes a byte `A`, and each channel the byte `S = round(c * A / 255)`, where `c` is the CSS colour. With the coverage `k`, the source is `S * (k + 1) >> 8` and `A * (k + 1) >> 8`. What is there counts `there * (256 - alpha) >> 8`. This rounds down, and the loss adds up in a stack of layers. The rule was found by trying formulas against captures, not from source.
 - **Gradients** are blended to the nearest step.
-- **A round corner** becomes quadratic curves: one up to a radius of 4.12 px, and twice as many each time the radius is four times larger. An ellipse counts as a circle whose radius is the root mean square of its two radii.
+- **A round corner** becomes quadratic curves: one up to a radius of 4.12 px, and twice as many each time the radius is four times larger. An ellipse counts as a circle whose radius is the root mean square of its two radii. Under a transform the length of the sum of its two half axes counts, seen from the corner. A shear can make them almost cancel out, and then a long, flat corner is only one curve. Chromium does the same: `outlines.tsv` has 80 sheared corners, and this rule fits them better than five others that we tried.
 - **A curve** becomes 2 straight pieces if it bends less than 3.75 px, and twice as many each time the bend is four times larger. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first.
 - **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
 
 `capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.8 to 3.8 if they are round.
 
-The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
+The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. Over the 80 sheared corners it is 0.043 px. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
 
 ### Known differences
 
 - **Dither.** Chromium adds a pattern of 1 step of 255 to gradients. We do not, so gradients differ by up to 2 steps.
-- **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. This depends on the browser's tiles and not on the page, so we do not copy it.
+- **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. This depends on the browser's tiles and not on the page, so we do not copy it.
 - **Curves of small corners.** Single pixels at round corners differ by up to 85 steps of 255. Most of their straight pieces are the same, but Chromium ends some of them in another place.
 - **More curves for radii of 66 to 110 px.** The captures do not show clearly where Chromium changes from 4 to 8 curves. The two choices differ by less than 0.05 px in the mean row.
 

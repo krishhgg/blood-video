@@ -49,6 +49,7 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
     // Along the baseline a quarter of a pixel, and across it a whole one if the baseline is level or
     // upright on the screen.
     let small = turn.is_small()
+    let shared = turn.shared_tone(tone)
     let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
     let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
     for g in glyphs {
@@ -71,7 +72,7 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
         let to_y = std.num.min(top + mask.height.to_i64(), height.to_i64())
         if from_x >= to_x || from_y >= to_y { continue }
         let (across, down) = ((to_x - from_x).to_u64(), (to_y - from_y).to_u64())
-        let from = ink.keep(InkKey { font: number, glyph: g.id, turn, dx, dy, tone, left: (from_x - left).to_u64(), top: (from_y - top).to_u64(), width: across, height: down }, mask)?
+        let from = ink.keep(InkKey { font: number, glyph: g.id, turn, dx, dy, tone: shared, left: (from_x - left).to_u64(), top: (from_y - top).to_u64(), width: across, height: down }, mask)?
         out.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: across, height: down, from })
     }
     out
