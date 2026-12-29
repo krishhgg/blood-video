@@ -8,8 +8,9 @@
 # within 7%. The last one bends by 63.8 to 63.95, which tells a limit of 63.75 from one of 64. How far a curve from a over c to b bends is |a - 2c + b|, the longer of x and y plus half
 # of the shorter.
 #
-# Then 40 random curves of any bend, of which every second one turns up or down. Last 100 bars of 3 px
-# with a very flat curve as upper or lower edge, so that few heights lie between its ends.
+# Then 40 random curves of any bend, of which every second one turns up or down. Then 100 bars of 3 px
+# with a very flat curve as upper or lower edge, so that few heights lie between its ends. The last two
+# are bars with an inner point that jumps from above to below the rounded lower end of its curve.
 import math
 import random
 
@@ -66,6 +67,10 @@ def bar(turns, above):
 
 curves += [free(i % 2 == 1) for i in range(40)]
 curves += [bar(i % 2 == 1, i % 4 < 2) for i in range(100)]
+curves += [
+    ((0, 248), (0, 153), (896, 153), (896, 64), (0, 64)),
+    ((0, 121), (299, 123), (1485, 216), (1485, 64), (0, 64)),
+]
 for i, (a, c, b, *rest) in enumerate(curves):
     pen = TTGlyphPen(None)
     pen.moveTo(a)

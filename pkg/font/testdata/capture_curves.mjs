@@ -13,7 +13,7 @@ const require = createRequire(process.cwd() + '/');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
 
-const COUNT = 251;
+const COUNT = 253;
 const CELL = 200;
 // The glyph, the origin in its picture and the transform.
 const jobs = Array.from({ length: COUNT }, (_, i) => [i, 8, 192, 'none']);
