@@ -106,11 +106,11 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame((f) => { bloodVideo.onFrame(() => new Uint8Array(2)); return new Uint8Array(1) })",
     "const words = /\\p{L}+|[^\\p{Lu}]/iu; class Shape { #side = 5; get area() { return this.#side ** 2 } static { this.many = `a${1}b` } } bloodVideo.onFrame((frame) => { const [first, ...rest] = [frame, 2.5, 10n, 'wide \u4e2d']; return new Uint8Array([first, new Shape().area, words.test(rest[2])]) })",
     "setTimeout(() => { bloodVideo.onFrame(() => new Uint8Array([ready])) }, 100); setInterval(() => {}, 10); let ready = 7",
-    "bloodVideo.connect({ compositions: async ({ props }) => [{ id: 'a', title: props.title }], evaluate: ({ composition, frame, props }) => ({ ops: new Uint8Array([frame, composition.length]), diagnostics: [{ message: props.title + ' \\u4e2d' }] }), waitingFor: () => [] })",
+    "bloodVideo.connect({ compositions: async ({ props }) => [{ id: 'a', title: props.title }], evaluate: ({ composition, frame, props }) => ({ ops: new Uint8Array([frame, composition.length]), diagnostics: [{ message: props.title + ' \\u4e2d' }], fonts: [{ family: 'F' }], stack: 'at \\u4e2d' }), waitingFor: () => [] })",
     "bloodVideo.connect({ compositions: () => [{ toJSON() { Promise.reject('late'); return 1 } }], evaluate: () => ({ get ops() { setTimeout(() => { throw 'late' }, 0); return new Uint8Array(1) }, diagnostics: [] }), waitingFor: () => [] })",
     "bloodVideo.connect({ compositions: () => { const a = []; a.toJSON = () => undefined; return a }, evaluate: async () => { await new Promise(() => {}) }, waitingFor: () => ['\\u4e2d'.repeat(400)] })",
     "bloodVideo.connect({ compositions: () => { throw 1 }, evaluate: () => 1, waitingFor: () => [] })",
-    "bloodVideo.connect({ compositions: () => ['x'.repeat(30000)], evaluate: () => ({ ops: new Uint8Array(30000), diagnostics: ['y'.repeat(30000)] }), waitingFor: () => [] })",
+    "bloodVideo.connect({ compositions: () => ['x'.repeat(30000)], evaluate: () => ({ ops: new Uint8Array(30000), diagnostics: ['y'.repeat(30000)], fonts: ['z'.repeat(30000)], stack: null }), waitingFor: () => [] })",
     "const project = { compositions: () => [], evaluate: () => new Promise(() => {}), waitingFor: () => [] }; bloodVideo.connect(project); delete project.waitingFor",
     "bloodVideo.onFrame((f) => { const out = new Uint8Array(3); const p = Promise.resolve(); p.then(() => { out[0] = 1 }); p.then(() => { out[1] = 2 }).then(() => { out[2] = 3 }); queueMicrotask(() => { out[f]++ }); try { null.x } catch {} return out })",
     "bloodVideo.onFrame(async (f) => { const out = new Uint8Array(2); let go; new Promise((r) => { go = r }).then(() => { out[0] = 1 }); setTimeout(() => { go(); try { null.x } catch {} }, 5); await new Promise((r) => setTimeout(r, 9)); return out })",
@@ -131,7 +131,7 @@ static const char PROPS[] = "{\"title\": \"T \xe4\xb8\xad\"}";
 typedef struct Call {
     int32_t rc;
     size_t len;
-    uint8_t *bytes; /* output, diagnostics and console */
+    uint8_t *bytes; /* output, diagnostics, details and console */
 } Call;
 
 typedef struct Run {
@@ -152,13 +152,15 @@ static void record(Run *run, uint64_t host, int32_t rc) {
     long before = allocations;
     size_t output = bvjs_output_len(host);
     size_t diagnostics = bvjs_diagnostics_len(host);
+    size_t details = bvjs_details_len(host);
     size_t log = bvjs_log_len(host);
     Call *call = &run->calls[run->count++];
-    *call = (Call){.rc = rc, .len = output + diagnostics + log};
+    *call = (Call){.rc = rc, .len = output + diagnostics + details + log};
     call->bytes = malloc(call->len ? call->len : 1);
     CHECK(bvjs_output_read(host, call->bytes, output) == output);
     CHECK(bvjs_diagnostics_read(host, call->bytes + output, diagnostics) == diagnostics);
-    CHECK(bvjs_log_read(host, call->bytes + output + diagnostics, log) == log);
+    CHECK(bvjs_details_read(host, call->bytes + output + diagnostics, details) == details);
+    CHECK(bvjs_log_read(host, call->bytes + output + diagnostics + details, log) == log);
     bvjs_log_clear(host);
     allocations = before;
     fail_at = pause;
