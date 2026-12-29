@@ -135,11 +135,23 @@ Remotion sets `--video-threads` anew for each launch, and the value can change b
 
 ### Observed values
 
-`fixtures/title-card/reference/linux-x64/values/` has one file each for `Easing`, `interpolate`, `spring` (with `measureSpring`) and `Sequence`. A case has the call, its options, the inputs and the outputs at full precision. JSON has no `NaN`, infinities or negative zero, so these are strings. A call that threw has `{ "error": message }`.
+`fixtures/title-card/reference/linux-x64/values/` has `page.json` and one file each for `Easing`, `interpolate`, `spring` (with `measureSpring`) and `Sequence`. In those four, a case has the call, its options, the inputs and the outputs at full precision. JSON has no `NaN`, infinities or negative zero, so these are strings. A call that threw has `{ "error": message }`.
 
 In `sequence.json` each case has 60 entries, one per composition frame. `null` means that the child was not mounted.
 
-The values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+`page.json` shows how the page of a render differs from an empty HTML page in the same browser. For 16 kinds of elements it compares all 480 computed properties and lists those that differ:
+
+- `box-sizing` is `border-box` for every element. In an empty page only `button` and `table` have that. So a box with `width: 200px`, a padding and a border is 200 px wide, and not wider.
+- The language of the page is `en`.
+- The body has no margin. An HTML page has 8 px.
+
+Nothing else differs, apart from sizes that follow from `box-sizing`. Our layout needs the same defaults. To record it again:
+
+```sh
+node tools/reference/verify-remotion.mjs --part values --out out/remotion --against fixtures/title-card/reference/linux-x64
+```
+
+The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
 
 ## Baseline
 
