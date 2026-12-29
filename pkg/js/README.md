@@ -145,6 +145,8 @@ ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `proces
 
 It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
 
+**A known fault in QuickJS-ng 0.19.0:** on a `Proxy`, which `process.env` is in the writing API, `Object.defineProperty(process.env, "K", { value: "k", writable: true })` stops with `TypeError: proxy: inconsistent defineProperty`. Write `process.env.K = "k"` or add `configurable: true` instead.
+
 ## Cache
 
 ```blood
