@@ -1,0 +1,580 @@
+/// Reads inline declarations into a `Style`. docs/css.md lists what is supported.
+namespace bvideo.scene
+
+/// Longest distance that is read, in pixels.
+priv const MAX_LENGTH: f64 = 10_000_000.0
+/// The font size of the page, which `rem` counts from.
+priv const ROOT_SIZE: f64 = 16.0
+/// Chromium goes no larger.
+priv const MAX_FONT_SIZE: f64 = 10_000.0
+
+@derive(Copy)
+priv struct UnknownProperty {}
+
+/// What is known about one side of a border until all declarations are read.
+@derive(Copy)
+priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
+
+/// A style while its declarations are applied, one after the other.
+priv struct Cascade { style: Style, sides: Four<Side> }
+
+/// Properties that do nothing with this value, because it is what every element has anyway.
+priv const WITHOUT_EFFECT: [(str, str); 26] = [
+    ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
+    ("font-style", "normal"), ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
+    ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
+    ("scale", "none"), ("text-decoration", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
+]
+
+/// The style of an element from its declarations. `start` is what it has without any. Reports
+/// each declaration that a browser might apply and this package does not.
+priv fn read_style(declarations: Vec<Named>, move start: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
+    let c = Cascade { style: move start, sides: Four.all(Side { solid: false, width: 3.0, color: .None }) }
+    // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
+    for first in [true, false] {
+        for d in declarations {
+            if (d.name == "font-size" || d.name == "color") != first { continue }
+            // Nothing reads custom properties, because `var()` is refused.
+            if d.name.starts_with("--") { continue }
+            try {
+                let v = Values.read(d.value)?
+                c.declare(d.name, mut v)?
+                v.finish()?
+            } catch {
+                BadValue { .. } => found.error("BV2002", "${d.name}: ${d.value}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for ${d.name}."),
+                UnknownProperty { .. } => found.error("BV2001", d.name, "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+            }
+        }
+    }
+    let Cascade { style, sides } = move c
+    let color = style.text.color
+    style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
+    style
+}
+
+/// Widths go down to whole pixels, but not to none.
+priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
+    if !side.solid || side.width == 0.0 { return NO_BORDER }
+    Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current }
+}
+
+fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
+    let em = c.style.text.size
+    let current = c.style.text.color
+    match name {
+        "color" => c.style.text.color = read_color(mut v, current)?,
+        "font-size" => c.style.text.size = match read_length(mut v, em)? {
+            .Px(size) if size >= 0.0 => std.f64.min(size, MAX_FONT_SIZE),
+            .Percent(p) if p >= 0.0 => std.f64.min(em * p / 100.0, MAX_FONT_SIZE),
+            _ => fail BadValue {},
+        },
+        "font-family" => c.style.text.families = read_families(mut v)?,
+        "font-weight" => c.style.text.weight = read_weight(mut v)?,
+        "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", true), ("normal", true), ("none", false)])?,
+        "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
+        "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
+        "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
+        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+
+        "display" => c.style.display = pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])?,
+        "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
+        "z-index" => c.style.layer = read_layer(mut v)?,
+        "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
+        "width" => c.style.width = read_size(mut v, em, "auto")?,
+        "height" => c.style.height = read_size(mut v, em, "auto")?,
+        "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
+        "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
+        "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
+        "max-height" => c.style.max_height = read_size(mut v, em, "none")?,
+
+        "margin" => c.style.margin = read_sides(mut v, { mut v => read_offset(mut v, em)? })?,
+        "margin-top" => c.style.margin.a = read_offset(mut v, em)?,
+        "margin-right" => c.style.margin.b = read_offset(mut v, em)?,
+        "margin-bottom" => c.style.margin.c = read_offset(mut v, em)?,
+        "margin-left" => c.style.margin.d = read_offset(mut v, em)?,
+        "padding" => c.style.padding = read_sides(mut v, { mut v => read_extent(mut v, em)? })?,
+        "padding-top" => c.style.padding.a = read_extent(mut v, em)?,
+        "padding-right" => c.style.padding.b = read_extent(mut v, em)?,
+        "padding-bottom" => c.style.padding.c = read_extent(mut v, em)?,
+        "padding-left" => c.style.padding.d = read_extent(mut v, em)?,
+        "inset" => c.style.inset = read_sides(mut v, { mut v => read_offset(mut v, em)? })?,
+        "top" => c.style.inset.a = read_offset(mut v, em)?,
+        "right" => c.style.inset.b = read_offset(mut v, em)?,
+        "bottom" => c.style.inset.c = read_offset(mut v, em)?,
+        "left" => c.style.inset.d = read_offset(mut v, em)?,
+
+        "border" => c.sides = Four.all(read_side(mut v, em, current)?),
+        "border-top" => c.sides.a = read_side(mut v, em, current)?,
+        "border-right" => c.sides.b = read_side(mut v, em, current)?,
+        "border-bottom" => c.sides.c = read_side(mut v, em, current)?,
+        "border-left" => c.sides.d = read_side(mut v, em, current)?,
+        "border-radius" => c.style.corners = read_corners(mut v, em)?,
+        "border-top-left-radius" => c.style.corners.a = read_corner(mut v, em)?,
+        "border-top-right-radius" => c.style.corners.b = read_corner(mut v, em)?,
+        "border-bottom-right-radius" => c.style.corners.c = read_corner(mut v, em)?,
+        "border-bottom-left-radius" => c.style.corners.d = read_corner(mut v, em)?,
+
+        "flex-direction" => c.style.direction = read_direction(mut v)?,
+        "flex-wrap" => c.style.wrap = read_wrap(mut v)?,
+        "flex-grow" => c.style.grow = read_factor(mut v)?,
+        "flex-shrink" => c.style.shrink = read_factor(mut v)?,
+        "flex-basis" => c.style.basis = read_size(mut v, em, "auto")?,
+        "flex" => read_flex(mut v, em, mut c.style)?,
+        "gap" => {
+            c.style.row_gap = read_gap(mut v, em)?
+            c.style.column_gap = if v.is_empty() { c.style.row_gap } else { read_gap(mut v, em)? }
+        },
+        "row-gap" => c.style.row_gap = read_gap(mut v, em)?,
+        "column-gap" => c.style.column_gap = read_gap(mut v, em)?,
+        "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
+        "align-content" => c.style.align_content = read_spread(mut v, .Stretch)?,
+        "align-items" => c.style.align_items = read_align(mut v)?,
+        "align-self" => c.style.align_self = if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) },
+
+        "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
+            .Number { value: n, .. } => n,
+            .Percent(p) => p / 100.0,
+            _ => fail BadValue {},
+        }, 0.0, 1.0),
+        "background-color" => c.style.background = read_color(mut v, current)?,
+        "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
+        "background" => {
+            let picture = if v.is_empty() { false } else { v.tokens[v.at] == .Open("linear-gradient") }
+            c.style.gradient = if picture { .Some(read_gradient(mut v, em, current)?) } else { .None }
+            c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
+        },
+        "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
+        "transform" => c.style.transform = read_transforms(mut v, em)?,
+        "transform-origin" => {
+            let (x, y) = read_origin(mut v, em)?
+            c.style.origin_x = x
+            c.style.origin_y = y
+        },
+        _ => {
+            if border_part(name) is .Some((side, part)) { return read_border_part(mut v, em, current, side, part, mut c.sides)? }
+            for (known, value) in WITHOUT_EFFECT {
+                if name == known {
+                    if !v.take_word(value) { fail UnknownProperty {} }
+                    return
+                }
+            }
+            fail UnknownProperty {}
+        },
+    }
+}
+
+/// The value that belongs to the next word.
+priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
+    for (word, value) in choices {
+        if v.take_word(word) { return value }
+    }
+    fail BadValue {}
+}
+
+priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
+    let px = match v.next()? {
+        .Percent(p) => return Length.Percent(p),
+        .Number { value: n, .. } if n == 0.0 => 0.0,
+        .Dimension { number, unit } => match unit {
+            "px" => number,
+            "em" => number * em,
+            "rem" => number * ROOT_SIZE,
+            _ => fail BadValue {},
+        },
+        _ => fail BadValue {},
+    }
+    if px > MAX_LENGTH || px < -MAX_LENGTH { fail BadValue {} }
+    Length.Px(px)
+}
+
+/// A length that cannot be a percentage.
+priv fn read_px(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    match read_length(mut v, em)? {
+        .Px(px) => px,
+        .Percent(_) => fail BadValue {},
+    }
+}
+
+/// A length that cannot be negative, such as a padding.
+priv fn read_extent(mut v: Values, em: f64) -> Length fails { BadValue } {
+    let length = read_length(mut v, em)?
+    let n = match length { .Px(px) => px, .Percent(p) => p }
+    if n < 0.0 { fail BadValue {} }
+    length
+}
+
+priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.take_word("normal") { ZERO } else { read_extent(mut v, em)? }
+}
+
+/// `none` is the word for no size, `auto` or `none`.
+priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
+    if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
+}
+
+/// A margin or an inset. These can be negative.
+priv fn read_offset(mut v: Values, em: f64) -> Size fails { BadValue } {
+    if v.take_word("auto") { .Auto } else { .Set(read_length(mut v, em)?) }
+}
+
+/// One to four values, for top, right, bottom and left.
+priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) -> Four<T> fails E {
+    let a = read(mut v)?
+    let b = if at_value(v) { read(mut v)? } else { a }
+    let c = if at_value(v) { read(mut v)? } else { a }
+    let d = if at_value(v) { read(mut v)? } else { b }
+    Four { a, b, c, d }
+}
+
+priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
+
+priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
+    let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?
+    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_extent(mut v, em)? })? } else { x }
+    Four { a: Corner { x: x.a, y: y.a }, b: Corner { x: x.b, y: y.b }, c: Corner { x: x.c, y: y.c }, d: Corner { x: x.d, y: y.d } }
+}
+
+priv fn read_corner(mut v: Values, em: f64) -> Corner fails { BadValue } {
+    let x = read_extent(mut v, em)?
+    Corner { x, y: if v.is_empty() { x } else { read_extent(mut v, em)? } }
+}
+
+/// The width, style and colour of one side, in any order. The style has to be there to have a line.
+priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Side fails { BadValue } {
+    let side = Side { solid: false, width: 3.0, color: .None }
+    let seen = [false, false, false]
+    while true {
+        let part = part_at(v)?
+        if seen[part] { fail BadValue {} }
+        seen[part] = true
+        match part {
+            0 => side.width = read_line_width(mut v, em)?,
+            1 => side.solid = read_line_style(mut v)?,
+            _ => side.color = .Some(read_color(mut v, current)?),
+        }
+        if v.is_empty() { return side }
+    }
+    side
+}
+
+/// What the next token of a border is: 0 for the width, 1 for the style, 2 for the colour.
+priv fn part_at(v: Values) -> u64 fails { BadValue } {
+    if v.is_empty() { fail BadValue {} }
+    match v.tokens[v.at] {
+        .Number { .. } | .Dimension { .. } => 0,
+        .Word { name, .. } => match name {
+            "thin" | "medium" | "thick" => 0,
+            "none" | "hidden" | "solid" => 1,
+            _ => 2,
+        },
+        _ => 2,
+    }
+}
+
+priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    if v.take_word("thin") { return 1.0 }
+    if v.take_word("medium") { return 3.0 }
+    if v.take_word("thick") { return 5.0 }
+    let width = read_px(mut v, em)?
+    if width < 0.0 { fail BadValue {} }
+    width
+}
+
+priv fn read_line_style(mut v: Values) -> bool fails { BadValue } { pick(mut v, [("solid", true), ("none", false), ("hidden", false)])? }
+
+/// The side, or 4 for all of them, and the part that a name such as `border-top-width` sets.
+priv fn border_part(name: str) -> Option<(u64, u64)> {
+    let sides = ["border-top-", "border-right-", "border-bottom-", "border-left-", "border-"]
+    let parts = ["width", "style", "color"]
+    for side in 0..5u64 {
+        for part in 0..3u64 {
+            if name.len() == sides[side].len() + parts[part].len() && name.starts_with(sides[side]) && name.ends_with(parts[part]) {
+                return .Some((side, part))
+            }
+        }
+    }
+    .None
+}
+
+priv fn read_border_part(mut v: Values, em: f64, current: bvideo.contract.Color, side: u64, part: u64, mut sides: Four<Side>) -> () fails { BadValue } {
+    let new = if side == 4 {
+        read_sides(mut v, { mut v => read_part(mut v, em, current, part)? })?
+    } else {
+        Four.all(read_part(mut v, em, current, part)?)
+    }
+    if side == 0 || side == 4 { set_part(mut sides.a, new.a, part) }
+    if side == 1 || side == 4 { set_part(mut sides.b, new.b, part) }
+    if side == 2 || side == 4 { set_part(mut sides.c, new.c, part) }
+    if side == 3 || side == 4 { set_part(mut sides.d, new.d, part) }
+}
+
+/// A side of which only this part counts.
+priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: u64) -> Side fails { BadValue } {
+    let side = Side { solid: false, width: 0.0, color: .None }
+    match part {
+        0 => side.width = read_line_width(mut v, em)?,
+        1 => side.solid = read_line_style(mut v)?,
+        _ => side.color = .Some(read_color(mut v, current)?),
+    }
+    side
+}
+
+priv fn set_part(mut side: Side, new: Side, part: u64) {
+    match part {
+        0 => side.width = new.width,
+        1 => side.solid = new.solid,
+        _ => side.color = new.color,
+    }
+}
+
+priv fn read_families(mut v: Values) -> Vec<str> fails { BadValue } {
+    let out: Vec<str> = []
+    while true {
+        match v.next()? {
+            .Text(name) => out.push(name.clone()),
+            .Word { source, .. } => {
+                let name = source.clone()
+                while at_value(v) {
+                    let .Word { source: more, .. } = v.next()? else { fail BadValue {} }
+                    name.push(" ")
+                    name.push(more)
+                }
+                out.push(move name)
+            },
+            _ => fail BadValue {},
+        }
+        if v.is_empty() { return out }
+        v.expect(.Comma)?
+    }
+    out
+}
+
+priv fn read_weight(mut v: Values) -> u32 fails { BadValue } {
+    if v.take_word("normal") { return 400 }
+    if v.take_word("bold") { return 700 }
+    let .Number { value: n, .. } = v.next()? else { fail BadValue {} }
+    if n < 1.0 || n > 1000.0 || n.floor() != n { fail BadValue {} }
+    n.to_u32()
+}
+
+priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue } {
+    if v.take_word("normal") { return .Normal }
+    if !v.is_empty() && v.tokens[v.at] is .Number { value: n, .. } {
+        if n < 0.0 { fail BadValue {} }
+        let times = n
+        v.at += 1
+        return .Times(times)
+    }
+    match read_extent(mut v, em)? {
+        .Px(px) => .Px(px),
+        .Percent(p) => .Px(em * p / 100.0),
+    }
+}
+
+priv fn read_layer(mut v: Values) -> Option<i64> fails { BadValue } {
+    if v.take_word("auto") { return .None }
+    let .Number { value: n, whole: true } = v.next()? else { fail BadValue {} }
+    .Some(std.f64.clamp(n, -2147483648.0, 2147483647.0).to_i64())
+}
+
+priv fn read_direction(mut v: Values) -> Direction fails { BadValue } {
+    pick(mut v, [
+        ("row", Direction {}), ("row-reverse", Direction { reverse: true }),
+        ("column", Direction { column: true }), ("column-reverse", Direction { column: true, reverse: true }),
+    ])?
+}
+
+priv fn read_wrap(mut v: Values) -> Wrap fails { BadValue } { pick(mut v, [("nowrap", Wrap.NoWrap), ("wrap", .Wrap), ("wrap-reverse", .Reverse)])? }
+
+priv fn read_factor(mut v: Values) -> f64 fails { BadValue } {
+    match v.next()? {
+        .Number { value: n, .. } if n >= 0.0 => n,
+        _ => fail BadValue {},
+    }
+}
+
+/// One or two factors and a basis. The basis may come first. What is left out is not the initial
+/// value: `flex: 1` is `1 1 0%`.
+priv fn read_flex(mut v: Values, em: f64, mut s: Style) -> () fails { BadValue } {
+    if v.take_word("none") {
+        s.grow = 0.0
+        s.shrink = 0.0
+        s.basis = .Auto
+        return
+    }
+    let grow = 1.0f64
+    let shrink = 1.0f64
+    let basis = Size.Set(.Percent(0.0))
+    let has_factors = false
+    let has_basis = false
+    while !v.is_empty() {
+        if !has_factors && v.tokens[v.at] is .Number { .. } {
+            grow = read_factor(mut v)?
+            if !v.is_empty() && v.tokens[v.at] is .Number { .. } { shrink = read_factor(mut v)? }
+            has_factors = true
+        } else if !has_basis {
+            basis = read_size(mut v, em, "auto")?
+            has_basis = true
+        } else {
+            fail BadValue {}
+        }
+    }
+    if !has_factors && !has_basis { fail BadValue {} }
+    s.grow = grow
+    s.shrink = shrink
+    s.basis = basis
+}
+
+priv fn read_spread(mut v: Values, normal: Spread) -> Spread fails { BadValue } {
+    pick(mut v, [
+        ("normal", normal), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("stretch", normal),
+        ("space-between", .Between), ("space-around", .Around), ("space-evenly", .Evenly),
+    ])?
+}
+
+priv fn read_align(mut v: Values) -> Align fails { BadValue } {
+    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("baseline", .Baseline)])?
+}
+
+priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
+    match v.next()? {
+        .Dimension { number, unit } => degrees(number, unit)?,
+        .Number { value: n, .. } if n == 0.0 => 0.0,
+        _ => fail BadValue {},
+    }
+}
+
+priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) -> Gradient fails { BadValue } {
+    v.expect(.Open("linear-gradient"))?
+    let towards = Towards.Angle(180.0)
+    if v.take_word("to") {
+        let x: Option<bool> = .None
+        let y: Option<bool> = .None
+        while !v.take(.Comma) {
+            if x.is_none() && v.take_word("left") { x = .Some(false) }
+            else if x.is_none() && v.take_word("right") { x = .Some(true) }
+            else if y.is_none() && v.take_word("top") { y = .Some(false) }
+            else if y.is_none() && v.take_word("bottom") { y = .Some(true) }
+            else { fail BadValue {} }
+        }
+        towards = match (x, y) {
+            (.Some(right), .Some(bottom)) => .Corner { right, bottom },
+            (.Some(right), .None) => .Angle(if right { 90.0 } else { 270.0 }),
+            (.None, .Some(bottom)) => .Angle(if bottom { 180.0 } else { 0.0 }),
+            (.None, .None) => fail BadValue {},
+        }
+    } else if !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Number { .. } {
+        towards = .Angle(read_angle(mut v)?)
+        v.expect(.Comma)?
+    }
+    let stops: Vec<GradientStop> = []
+    while true {
+        let color = read_color(mut v, current)?
+        // A colour with two places is two stops.
+        let places = 0u64
+        while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
+            stops.push(GradientStop { color, at: .Some(read_length(mut v, em)?) })
+            places += 1
+        }
+        if places == 0 { stops.push(GradientStop { color, at: .None }) }
+        if v.take(.Close) { break }
+        v.expect(.Comma)?
+    }
+    Gradient { towards, stops }
+}
+
+priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> Vec<Shadow> fails { BadValue } {
+    let out: Vec<Shadow> = []
+    if v.take_word("none") { return out }
+    while true {
+        let color: Option<bvideo.contract.Color> = .None
+        if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
+        let x = read_px(mut v, em)?
+        let y = read_px(mut v, em)?
+        let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
+        if blur < 0.0 { fail BadValue {} }
+        let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
+        if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
+        out.push(Shadow { x, y, blur, spread, color: color ?? current })
+        if v.is_empty() { return out }
+        v.expect(.Comma)?
+    }
+    out
+}
+
+priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadValue } {
+    let out: Vec<Transform> = []
+    if v.take_word("none") { return out }
+    while out.is_empty() || !v.is_empty() {
+        let .Open(name) = v.next()? else { fail BadValue {} }
+        out.push(match name {
+            "translate" => {
+                let x = read_length(mut v, em)?
+                Transform.Translate { x, y: if v.take(.Comma) { read_length(mut v, em)? } else { ZERO } }
+            },
+            "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
+            "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
+            "scale" => {
+                let x = read_scale(mut v)?
+                Transform.Scale { x, y: if v.take(.Comma) { read_scale(mut v)? } else { x } }
+            },
+            "scalex" => .Scale { x: read_scale(mut v)?, y: 1.0 },
+            "scaley" => .Scale { x: 1.0, y: read_scale(mut v)? },
+            "rotate" | "rotatez" => .Rotate(read_angle(mut v)?),
+            "skew" => {
+                let x = read_angle(mut v)?
+                Transform.Skew { x, y: if v.take(.Comma) { read_angle(mut v)? } else { 0.0 } }
+            },
+            "skewx" => .Skew { x: read_angle(mut v)?, y: 0.0 },
+            "skewy" => .Skew { x: 0.0, y: read_angle(mut v)? },
+            "matrix" => .Matrix(read_matrix(mut v)?),
+            _ => fail BadValue {},
+        })
+        v.expect(.Close)?
+    }
+    out
+}
+
+priv fn read_scale(mut v: Values) -> f64 fails { BadValue } {
+    match v.next()? {
+        .Number { value: n, .. } => n,
+        .Percent(p) => p / 100.0,
+        _ => fail BadValue {},
+    }
+}
+
+priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue } {
+    let n: Vec<f32> = []
+    for i in 0..6 {
+        if i > 0 { v.expect(.Comma)? }
+        let .Number { value: x, .. } = v.next()? else { fail BadValue {} }
+        n.push(x.to_f32())
+    }
+    bvideo.contract.Transform { a: n[0], b: n[1], c: n[2], d: n[3], e: n[4], f: n[5] }
+}
+
+/// One or two values. Two words may come in either order.
+priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue } {
+    let first = read_place(mut v, em)?
+    if v.is_empty() { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
+    let second = read_place(mut v, em)?
+    let swapped = first.1 == .Vertical || second.1 == .Horizontal
+    if swapped && (first.1 == .Horizontal || second.1 == .Vertical) { fail BadValue {} }
+    // A length can only be on its own side.
+    if swapped && (first.1 == .Length || second.1 == .Length) { fail BadValue {} }
+    if swapped { (second.0, first.0) } else { (first.0, second.0) }
+}
+
+@derive(Copy, Eq)
+priv enum Axis { Horizontal, Vertical, Center, Length }
+
+priv fn read_place(mut v: Values, em: f64) -> (Length, Axis) fails { BadValue } {
+    if v.take_word("left") { return (.Percent(0.0), .Horizontal) }
+    if v.take_word("right") { return (.Percent(100.0), .Horizontal) }
+    if v.take_word("top") { return (.Percent(0.0), .Vertical) }
+    if v.take_word("bottom") { return (.Percent(100.0), .Vertical) }
+    if v.take_word("center") { return (HALF, .Center) }
+    (read_length(mut v, em)?, .Length)
+}
