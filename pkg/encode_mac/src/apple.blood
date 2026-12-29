@@ -1,0 +1,194 @@
+/// The parts of Apple's public C and Objective-C interfaces that this package calls.
+///
+/// Everything is declared here in Blood; the package has no C or Objective-C source. Blood's
+/// own `objc` package is not used: as a downloaded dependency it fails a plain `blood check`
+/// in 0.0.23, because helpers we do not call read raw memory.
+///
+/// These services are not marked `@target(os: "macos")`: Blood 0.0.23 then refuses to build for
+/// other systems, even when every call sits behind a check of `std.os.target_os()`.
+namespace bvideo.encode_mac
+
+/// A Core Foundation or Objective-C pointer. It is never null. Copying it does not retain it.
+@derive(Copy)
+@repr(transparent)
+priv struct Ref { priv raw: u64 }
+
+/// `CMTime`: `value / timescale` seconds.
+@derive(Copy)
+@repr(C)
+priv struct MediaTime {
+    priv value: i64
+    priv timescale: i32
+    priv flags: u32
+    priv epoch: i64
+}
+
+@derive(Copy)
+@repr(C)
+priv struct GpuSize {
+    priv width: u64
+    priv height: u64
+    priv depth: u64
+}
+
+priv extern service Foundation {
+    fn pool_push() -> u64 = "objc_autoreleasePoolPush"
+    fn pool_pop(token: u64) = "objc_autoreleasePoolPop"
+    fn retain(o: Ref) -> Ref = "objc_retain"
+    fn release(o: Ref) = "objc_release"
+    @objc("localizedDescription") fn description(error: Ref) -> Ref
+    @objc("UTF8String") fn utf8(s: Ref) -> std.ffi.CStr
+
+    fn string(alloc: Option<Ref>, text: std.ffi.CStr, encoding: u32) -> Option<Ref> = "CFStringCreateWithCString"
+    fn number(alloc: Option<Ref>, kind: i64, @ptr value: [i32]) -> Option<Ref> = "CFNumberCreate"
+    fn dictionary(alloc: Option<Ref>, capacity: i64, keys: std.ffi.Ptr<u8>, values: std.ffi.Ptr<u8>) -> Option<Ref> = "CFDictionaryCreateMutable"
+    fn dictionary_set(d: Ref, key: Ref, value: Ref) = "CFDictionarySetValue"
+    fn cf_description(o: Ref) -> Option<Ref> = "CFCopyDescription"
+    fn array_at(a: Ref, i: i64) -> Ref = "CFArrayGetValueAtIndex"
+    fn dictionary_get(d: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
+
+    @c_symbol("kCFTypeDictionaryKeyCallBacks") fn dictionary_keys() -> std.ffi.Ptr<u8>
+    @c_symbol("kCFTypeDictionaryValueCallBacks") fn dictionary_values() -> std.ffi.Ptr<u8>
+    @c_symbol("kCFBooleanTrue") fn cf_true() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCFBooleanFalse") fn cf_false() -> std.ffi.Ptr<Ref>
+}
+
+priv extern service System {
+    fn allocate(count: std.ffi.CSize, size: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "calloc"
+    fn copy_out(@ptr mut to: [u8], from: std.ffi.MutPtr<u8>, count: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "memcpy"
+    fn copy_in(to: std.ffi.MutPtr<u8>, @ptr from: [u8], count: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "memcpy"
+    fn free(p: std.ffi.MutPtr<u8>) = "free"
+    fn semaphore(value: i64) -> Option<Ref> = "dispatch_semaphore_create"
+    fn semaphore_signal(s: Ref) -> i64 = "dispatch_semaphore_signal"
+    fn semaphore_wait(s: Ref, deadline: u64) -> i64 = "dispatch_semaphore_wait"
+    fn deadline(base: u64, nanoseconds: i64) -> u64 = "dispatch_time"
+    fn lock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_lock"
+    fn unlock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_unlock"
+    fn nanoseconds(clock: u32) -> u64 = "clock_gettime_nsec_np"
+    fn pause(microseconds: u32) -> i32 = "usleep"
+    fn process_id() -> i32 = "getpid"
+    fn process_usage(pid: i32, flavor: i32, @ptr mut out: [u64]) -> i32 = "proc_pid_rusage"
+}
+
+priv extern service Metal {
+    fn default_device() -> Option<Ref> = "MTLCreateSystemDefaultDevice"
+    @objc("newCommandQueue") fn new_queue(device: Ref) -> Option<Ref>
+    @objc("newLibraryWithSource:options:error:") fn new_library(device: Ref, source: Ref, options: Option<Ref>, mut error: Option<Ref>) -> Option<Ref>
+    @objc("newFunctionWithName:") fn new_function(library: Ref, name: Ref) -> Option<Ref>
+
+    @objc_class("MTLRenderPipelineDescriptor") fn pipeline_descriptor_class() -> Ref
+    @objc("new") fn new_object(class: Ref) -> Ref
+    @objc("setVertexFunction:") fn set_vertex(d: Ref, f: Ref)
+    @objc("setFragmentFunction:") fn set_fragment(d: Ref, f: Ref)
+    @objc("colorAttachments") fn attachments(d: Ref) -> Ref
+    @objc("objectAtIndexedSubscript:") fn attachment(list: Ref, i: u64) -> Ref
+    @objc("setPixelFormat:") fn set_pixel_format(attachment: Ref, format: u64)
+    @objc("newRenderPipelineStateWithDescriptor:error:") fn new_render_pipeline(device: Ref, d: Ref, mut error: Option<Ref>) -> Option<Ref>
+    @objc("newComputePipelineStateWithFunction:error:") fn new_compute_pipeline(device: Ref, f: Ref, mut error: Option<Ref>) -> Option<Ref>
+
+    @objc_class("MTLTextureDescriptor") fn texture_descriptor_class() -> Ref
+    @objc("texture2DDescriptorWithPixelFormat:width:height:mipmapped:") fn texture_descriptor(class: Ref, format: u64, width: u64, height: u64, mipmapped: u8) -> Ref
+    @objc("setUsage:") fn set_usage(d: Ref, usage: u64)
+    @objc("newTextureWithDescriptor:iosurface:plane:") fn new_texture(device: Ref, d: Ref, surface: Ref, plane: u64) -> Option<Ref>
+
+    @objc("commandBuffer") fn command_buffer(queue: Ref) -> Option<Ref>
+    @objc_class("MTLRenderPassDescriptor") fn render_pass_class() -> Ref
+    @objc("renderPassDescriptor") fn render_pass(class: Ref) -> Ref
+    @objc("setTexture:") fn set_target(attachment: Ref, texture: Ref)
+    @objc("setLoadAction:") fn set_load(attachment: Ref, action: u64)
+    @objc("setStoreAction:") fn set_store(attachment: Ref, action: u64)
+    @objc("renderCommandEncoderWithDescriptor:") fn render_encoder(commands: Ref, pass: Ref) -> Option<Ref>
+    @objc("setRenderPipelineState:") fn set_render_pipeline(encoder: Ref, pipeline: Ref)
+    @objc("setVertexBytes:length:atIndex:") fn set_vertex_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
+    @objc("setFragmentBytes:length:atIndex:") fn set_fragment_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
+    @objc("drawPrimitives:vertexStart:vertexCount:instanceCount:") fn draw(encoder: Ref, primitive: u64, start: u64, vertices: u64, instances: u64)
+    @objc("computeCommandEncoder") fn compute_encoder(commands: Ref) -> Option<Ref>
+    @objc("setComputePipelineState:") fn set_compute_pipeline(encoder: Ref, pipeline: Ref)
+    @objc("setTexture:atIndex:") fn set_texture(encoder: Ref, texture: Ref, index: u64)
+    @objc("dispatchThreads:threadsPerThreadgroup:") fn dispatch(encoder: Ref, move grid: GpuSize, move group: GpuSize)
+    @objc("endEncoding") fn end_encoding(encoder: Ref)
+    @objc("commit") fn commit(commands: Ref)
+    @objc("waitUntilCompleted") fn wait(commands: Ref)
+    @objc("status") fn status(commands: Ref) -> u64
+    @objc("GPUStartTime") fn gpu_start(commands: Ref) -> f64
+    @objc("GPUEndTime") fn gpu_end(commands: Ref) -> f64
+}
+
+priv extern service CoreVideo {
+    fn new_pool(alloc: Option<Ref>, pool_attributes: Option<Ref>, buffer_attributes: Ref, mut out: Option<Ref>) -> i32 = "CVPixelBufferPoolCreate"
+    fn new_buffer(alloc: Option<Ref>, pool: Ref, limits: Ref, mut out: Option<Ref>) -> i32 = "CVPixelBufferPoolCreatePixelBufferWithAuxAttributes"
+    fn surface(buffer: Ref) -> Option<Ref> = "CVPixelBufferGetIOSurface"
+    fn lock(buffer: Ref, flags: u64) -> i32 = "CVPixelBufferLockBaseAddress"
+    fn unlock(buffer: Ref, flags: u64) -> i32 = "CVPixelBufferUnlockBaseAddress"
+    fn base(buffer: Ref) -> std.ffi.MutPtr<u8> = "CVPixelBufferGetBaseAddress"
+    fn stride(buffer: Ref) -> std.ffi.CSize = "CVPixelBufferGetBytesPerRow"
+    fn plane_base(buffer: Ref, plane: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "CVPixelBufferGetBaseAddressOfPlane"
+    fn plane_stride(buffer: Ref, plane: std.ffi.CSize) -> std.ffi.CSize = "CVPixelBufferGetBytesPerRowOfPlane"
+    fn attach(buffer: Ref, key: Ref, value: Ref, mode: u32) = "CVBufferSetAttachment"
+
+    @c_symbol("kCVPixelBufferPixelFormatTypeKey") fn format_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVPixelBufferWidthKey") fn width_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVPixelBufferHeightKey") fn height_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVPixelBufferIOSurfacePropertiesKey") fn surface_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVPixelBufferMetalCompatibilityKey") fn metal_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVPixelBufferPoolAllocationThresholdKey") fn threshold_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferColorPrimariesKey") fn primaries_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferColorPrimaries_ITU_R_709_2") fn primaries_709() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferTransferFunctionKey") fn transfer_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferTransferFunction_ITU_R_709_2") fn transfer_709() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferYCbCrMatrixKey") fn matrix_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferYCbCrMatrix_ITU_R_709_2") fn matrix_709() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferChromaLocationTopFieldKey") fn chroma_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kCVImageBufferChromaLocation_Left") fn chroma_left() -> std.ffi.Ptr<Ref>
+}
+
+/// The callback takes a context, the frame's tag, a status, flags and the finished sample.
+priv extern service Video {
+    fn create(
+        alloc: Option<Ref>, width: i32, height: i32, codec: u32, specification: Ref, source_attributes: Ref,
+        data_alloc: Option<Ref>, callback: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, i32, u32, Option<Ref>) -> ()>, context: std.ffi.MutPtr<u8>, mut out: Option<Ref>,
+    ) -> i32 = "VTCompressionSessionCreate"
+    @c_symbol("bvideo_encode_mac_output") fn callback() -> std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, i32, u32, Option<Ref>) -> ()>
+    fn set(session: Ref, key: Ref, value: Ref) -> i32 = "VTSessionSetProperty"
+    fn get(session: Ref, key: Ref, alloc: Option<Ref>, mut out: Option<Ref>) -> i32 = "VTSessionCopyProperty"
+    fn prepare(session: Ref) -> i32 = "VTCompressionSessionPrepareToEncodeFrames"
+    fn encode(
+        session: Ref, buffer: Ref, move time: MediaTime, move duration: MediaTime,
+        properties: Option<Ref>, tag: std.ffi.Ptr<u8>, flags: Option<std.ffi.Ptr<u32>>,
+    ) -> i32 = "VTCompressionSessionEncodeFrame"
+    fn complete(session: Ref, move until: MediaTime) -> i32 = "VTCompressionSessionCompleteFrames"
+    fn invalidate(session: Ref) = "VTCompressionSessionInvalidate"
+
+    fn presentation(sample: Ref) -> MediaTime = "CMSampleBufferGetPresentationTimeStamp"
+    fn decode(sample: Ref) -> MediaTime = "CMSampleBufferGetDecodeTimeStamp"
+    fn duration(sample: Ref) -> MediaTime = "CMSampleBufferGetDuration"
+    fn data(sample: Ref) -> Option<Ref> = "CMSampleBufferGetDataBuffer"
+    fn format(sample: Ref) -> Option<Ref> = "CMSampleBufferGetFormatDescription"
+    fn attachments(sample: Ref, create: u8) -> Option<Ref> = "CMSampleBufferGetSampleAttachmentsArray"
+    fn data_length(block: Ref) -> std.ffi.CSize = "CMBlockBufferGetDataLength"
+    fn copy_data(block: Ref, offset: std.ffi.CSize, length: std.ffi.CSize, @ptr mut out: [u8]) -> i32 = "CMBlockBufferCopyDataBytes"
+    fn parameter_set(
+        format: Ref, index: std.ffi.CSize, mut bytes: std.ffi.Ptr<u8>, mut size: std.ffi.CSize,
+        mut count: std.ffi.CSize, mut length_size: i32,
+    ) -> i32 = "CMVideoFormatDescriptionGetH264ParameterSetAtIndex"
+
+    @c_symbol("kCMSampleAttachmentKey_NotSync") fn not_sync() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder") fn require_hardware() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder") fn using_hardware() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_ProfileLevel") fn profile_key() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTProfileLevel_H264_High_AutoLevel") fn profile_high() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_RealTime") fn real_time() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_AllowFrameReordering") fn reordering() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_AverageBitRate") fn bit_rate() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_ExpectedFrameRate") fn frame_rate() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_MaxKeyFrameInterval") fn key_interval() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_ColorPrimaries") fn primaries() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_TransferFunction") fn transfer() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_YCbCrMatrix") fn matrix() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_PixelBufferPoolIsShared") fn pool_shared() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_VideoEncoderPixelBufferAttributes") fn encoder_attributes() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTCompressionPropertyKey_EncoderID") fn encoder_id() -> std.ffi.Ptr<Ref>
+}
+
+/// Every Apple service this package needs, for `needs` rows and `provide`.
+pub bundle Apple = { Foundation, System, Metal, CoreVideo, Video }

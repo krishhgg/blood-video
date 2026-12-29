@@ -1,0 +1,81 @@
+namespace bvideo.encode_mac
+
+/// The scene and the colour conversion, in Metal Shading Language.
+///
+/// `scene_fragment` repeats the integer rules of `scene.shade`. `to_nv12` is BT.709 in video
+/// range with left-sited chroma, in fixed point with 20 fraction bits.
+priv const SHADERS: str = r#"
+#include <metal_stdlib>
+using namespace metal;
+
+struct Quad { int x, y, w, h, kind, c0, c1, p0, p1, p2, p3, pad; };
+struct Varying { float4 position [[position]]; uint quad [[flat]]; };
+
+vertex Varying scene_vertex(uint corner [[vertex_id]], uint quad [[instance_id]],
+                            constant Quad *quads [[buffer(0)]], constant Quad *frame [[buffer(1)]]) {
+    Quad q = quads[quad];
+    float2 at = float2(q.x + (corner & 1 ? q.w : 0), q.y + (corner & 2 ? q.h : 0));
+    float2 size = float2(frame->w, frame->h);
+    return { float4(at.x / size.x * 2 - 1, 1 - at.y / size.y * 2, 0, 1), quad };
+}
+
+static int channel(int c, int shift) { return (c >> shift) & 255; }
+static int mix_channel(Quad q, int shift, int at, int last) {
+    int a = channel(q.c0, shift);
+    return a + (channel(q.c1, shift) - a) * at / last;
+}
+
+fragment float4 scene_fragment(Varying in [[stage_in]], constant Quad *quads [[buffer(0)]]) {
+    Quad q = quads[in.quad];
+    int dx = int(in.position.x) - q.x, dy = int(in.position.y) - q.y;
+    int3 rgb = int3(channel(q.c0, 16), channel(q.c0, 8), channel(q.c0, 0));
+    switch (q.kind) {
+    case 1:
+        rgb = int3(mix_channel(q, 16, dx, q.w - 1), mix_channel(q, 8, dx, q.w - 1), mix_channel(q, 0, dx, q.w - 1));
+        break;
+    case 2:
+        rgb = int3(mix_channel(q, 16, dx, q.w - 1), mix_channel(q, 8, dy, q.h - 1), channel(q.c0, 0));
+        break;
+    case 3: {
+        int u = 2 * dx - (q.w - 1), v = 2 * dy - (q.h - 1);
+        if (u * u + v * v > q.w * q.w) discard_fragment();
+        break;
+    }
+    case 4:
+        if (((dx + q.p1) / q.p0 + (dy + q.p2) / q.p0) & 1)
+            rgb = int3(channel(q.c1, 16), channel(q.c1, 8), channel(q.c1, 0));
+        break;
+    case 5: {
+        int u = dx - q.w / 2, v = dy - q.h / 2;
+        if (abs(u * q.p0 + v * q.p1) > q.p2 * 1024 || abs(v * q.p0 - u * q.p1) > q.p3 * 1024) discard_fragment();
+        break;
+    }
+    }
+    return float4(float3(rgb) / 255.0, 1);
+}
+
+static int3 load(texture2d<float, access::read> source, int x, int y) {
+    return int3(round(source.read(uint2(max(x, 0), y)).rgb * 255.0));
+}
+
+kernel void to_nv12(texture2d<float, access::read> source [[texture(0)]],
+                    texture2d<float, access::write> luma [[texture(1)]],
+                    texture2d<float, access::write> chroma [[texture(2)]],
+                    uint2 at [[thread_position_in_grid]]) {
+    const int one = 1 << 20;
+    int3 sum = 0;
+    for (int row = 0; row < 2; row++) {
+        int y = int(at.y) * 2 + row, x = int(at.x) * 2;
+        int3 before = load(source, x - 1, y), here = load(source, x, y), after = load(source, x + 1, y);
+        sum += before + 2 * here + after;
+        int2 codes = (int2(
+            here.r * 191455 + here.g * 644067 + here.b * 65019,
+            after.r * 191455 + after.g * 644067 + after.b * 65019) + 16 * one + one / 2) >> 20;
+        luma.write(float4(codes.x / 255.0), uint2(x, y));
+        luma.write(float4(codes.y / 255.0), uint2(x + 1, y));
+    }
+    int cb = (sum.b * 57569 - sum.r * 13192 - sum.g * 44377 + 128 * one + one / 2) >> 20;
+    int cr = (sum.r * 57569 - sum.g * 52290 - sum.b * 5279 + 128 * one + one / 2) >> 20;
+    chroma.write(float4(cb / 255.0, cr / 255.0, 0, 1), at);
+}
+"#
