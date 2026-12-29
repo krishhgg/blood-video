@@ -9,10 +9,12 @@
 #include <math.h>
 #include <pthread.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../vendor/quickjs-ng/quickjs.h"
+#include "bv_limits.h"
 
 /* Stack kept free below the JS limit for the C frames that run when it is hit. */
 #define STACK_RESERVE (128u * 1024u)
@@ -36,6 +38,8 @@ typedef struct Host {
     const uint8_t *view;
     uint8_t *owned;
     size_t output_len;
+    BvLimits limits;
+    char text[128]; /* an error that must not need memory */
     uint64_t max_stack;
     uint64_t stack_limit;
     uint64_t random_state;
@@ -47,11 +51,12 @@ typedef struct Host {
     int32_t next_timer_id;
 } Host;
 
-/* engine.c */
-void bv_protect_parser(JSContext *ctx);
-
 static Host *host_of(uint64_t handle) {
     return (Host *)(uintptr_t)handle;
+}
+
+BvLimits *bv_limits(JSContext *ctx) {
+    return &((Host *)JS_GetContextOpaque(ctx))->limits;
 }
 
 /* ---- deterministic inputs ---- */
@@ -113,7 +118,7 @@ static void clear_output(Host *h) {
     h->output_len = 0;
 }
 
-/* Fails with a text that is never freed. Needs no memory, so no error is lost for lack of it. */
+/* Fails with a text that stays valid. Needs no memory, so no error is lost for lack of it. */
 static int32_t set_error(Host *h, int32_t code, const char *text) {
     clear_output(h);
     h->view = (const uint8_t *)text;
@@ -121,9 +126,17 @@ static int32_t set_error(Host *h, int32_t code, const char *text) {
     return code;
 }
 
+static int32_t passed_limit(Host *h) {
+    return set_error(h, BVJS_OUT_OF_MEMORY, "the code of the bundle takes more memory than memory_limit_bytes");
+}
+
 /* Writes "message\nstack" for the pending exception to the output. */
 static int32_t take_exception(Host *h) {
     JSContext *ctx = h->ctx;
+    if (h->limits.passed) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return passed_limit(h);
+    }
     JSValue exc = JS_GetException(ctx);
     JSValue stack_value = JS_UNDEFINED;
     const char *stack = NULL;
@@ -406,6 +419,8 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     h->max_stack = config->max_stack_bytes;
     h->random_state = config->random_seed;
     h->epoch_ms = config->epoch_ms;
+    h->limits.memory = (size_t)config->memory_limit_bytes;
+    h->limits.source = (size_t)(config->max_source_bytes > 0 ? config->max_source_bytes : BVJS_MAX_SOURCE);
 
     JSRuntimeOptions options = {
         .version = JS_RUNTIME_OPTIONS_VERSION,
@@ -463,6 +478,12 @@ static void copy_bytes(void *to, const uint8_t *from, size_t len) {
     if (len > 0) {
         memcpy(to, from, len);
     }
+}
+
+/* Also with a cache, so that a bundle does not depend on having one. */
+static int32_t refuse_source(Host *h, size_t len) {
+    snprintf(h->text, sizeof h->text, BV_SOURCE_TOO_LARGE, len, h->limits.source);
+    return set_error(h, BVJS_BAD_INPUT, h->text);
 }
 
 static JSValue eval_source(Host *h, const uint8_t *name, size_t name_len,
@@ -537,6 +558,12 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     JSContext *ctx = h->ctx;
     enter(h);
     clear_output(h);
+    if (h->limits.passed) {
+        return passed_limit(h);
+    }
+    if (source_len > h->limits.source) {
+        return refuse_source(h, source_len);
+    }
     JSValue result;
     if (cache_len > 0) {
         const char *problem = cache_problem(cache, cache_len, name, name_len, source, source_len);
@@ -554,7 +581,10 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
         return take_exception(h);
     }
     JS_FreeValue(ctx, result);
-    return run_due_work(h) < 0 ? take_exception(h) : BVJS_OK;
+    if (run_due_work(h) < 0) {
+        return take_exception(h);
+    }
+    return h->limits.passed ? passed_limit(h) : BVJS_OK;
 }
 
 int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
@@ -563,6 +593,12 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
     JSContext *ctx = h->ctx;
     enter(h);
     clear_output(h);
+    if (h->limits.passed) {
+        return passed_limit(h);
+    }
+    if (source_len > h->limits.source) {
+        return refuse_source(h, source_len);
+    }
     JSValue compiled = eval_source(h, name, name_len, source, source_len, JS_EVAL_FLAG_COMPILE_ONLY);
     if (JS_IsException(compiled)) {
         return take_exception(h);
@@ -570,7 +606,9 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
     size_t len = 0;
     uint8_t *code = JS_WriteObject(ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
     JS_FreeValue(ctx, compiled);
-    if (!code) {
+    /* JS_WriteObject also returns code that lacks what it had no memory for. */
+    if (!code || JS_HasException(ctx)) {
+        js_free(ctx, code);
         return take_exception(h);
     }
     int32_t rc = BVJS_OUT_OF_MEMORY;
@@ -593,6 +631,9 @@ int32_t bvjs_render(uint64_t handle, uint32_t frame, double time_ms) {
     JSContext *ctx = h->ctx;
     enter(h);
     clear_output(h);
+    if (h->limits.passed) {
+        return passed_limit(h);
+    }
     if (!good_time(time_ms)) {
         return set_error(h, BVJS_BAD_INPUT, "the frame's time is not a number of ms within 1e11");
     }
@@ -617,6 +658,11 @@ int32_t bvjs_render(uint64_t handle, uint32_t frame, double time_ms) {
     if (run_due_work(h) < 0) {
         JS_FreeValue(ctx, result);
         return take_exception(h);
+    }
+    /* Without memory for the error itself, JavaScript can catch what is thrown instead. */
+    if (h->limits.passed) {
+        JS_FreeValue(ctx, result);
+        return passed_limit(h);
     }
     size_t len = 0;
     const uint8_t *bytes = JS_GetUint8Array(ctx, &len, result);
