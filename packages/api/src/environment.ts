@@ -244,9 +244,10 @@ const openJobs = new Set<FontJob>();
 interface FrameFont {
   font: FontRequest;
   added: boolean;
+  /** The first frame in which it was added, or the last one while it could not be read. If it was never added, the one that asked for it. */
   by: string;
-  /** The file could not be read, in the frame `by`. */
-  failed: boolean;
+  /** The frame in which the file could not be read, unless it has been read since. */
+  failedIn: string | null;
 }
 const frameFonts = new Map<number, FrameFont>();
 /** In this frame, and whether they were also added. */
@@ -258,8 +259,8 @@ function rememberFont(font: FontRequest, added: boolean): void {
   if (!evaluating) return;
   askedNow.set(font.id, added || (askedNow.get(font.id) ?? false));
   const known = frameFonts.get(font.id);
-  if (known === undefined) frameFonts.set(font.id, { font, added, by: currentFrame, failed: false });
-  else if (added && !known.added) Object.assign(known, { added, by: known.failed ? known.by : currentFrame });
+  if (known === undefined) frameFonts.set(font.id, { font, added, by: currentFrame, failedIn: null });
+  else if (added && (!known.added || known.failedIn !== null)) Object.assign(known, { added, by: currentFrame });
 }
 /**
  * Fonts from earlier frames that this one, which is complete, does not have. There are two reasons, and they cannot be told apart here:
@@ -269,7 +270,7 @@ function rememberFont(font: FontRequest, added: boolean): void {
 export function missingFonts(): FrameFont[] {
   const usable = new Set(addedFonts().map(({ id }) => id));
   // This frame has shown that the project only asks for them. If the file could not be read, it has not shown anything.
-  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added && !frameFonts.get(id)!.failed) frameFonts.delete(id);
+  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added && frameFonts.get(id)!.failedIn === null) frameFonts.delete(id);
   return [...frameFonts].filter(([id, { added }]) => !usable.has(id) && !askedNow.get(id) && (added || !askedNow.has(id))).map(([, found]) => found);
 }
 /** The same font has the same id each time, so a host can answer it again without reading the file again. */
@@ -348,8 +349,7 @@ class FontFace {
       const finish = this.#finish;
       const settle = (error: string | null) => {
         const known = frameFonts.get(request.id);
-        if (known && error !== null) Object.assign(known, { failed: true, by: currentFrame });
-        else if (known?.failed) Object.assign(known, { failed: false, by: currentFrame });
+        if (known) known.failedIn = error === null ? null : currentFrame;
         finish(error);
       };
       const job = { request, settle };
@@ -419,22 +419,28 @@ export function afterHostJobs(run: () => void): void {
 }
 
 /** Without objects and functions, because the host and all frames would share those. */
-const plainValues = (from: object = {}): object => Object.fromEntries(Object.entries(from).filter(([, value]) => Object(value) !== value));
+const plainValues = (from: object | null | undefined): object => Object.fromEntries(Object.entries(from ?? {}).filter(([, value]) => Object(value) !== value));
 /** The plain values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
 function ownProcess(): object {
-  const given = globals["process"] as { env?: object; versions?: { node?: string } } | undefined;
+  const given = globals["process"] as { env?: object | null; versions?: { node?: string } } | null | undefined;
   // Node itself, for example its test runner, goes on using this one, and it cannot be replaced for the project alone.
   if (given?.versions?.node !== undefined) return given;
-  return untilFrameEnds("process", { ...plainValues(given), env: untilFrameEnds("process.env", plainValues(given?.env)) });
+  const { env, ...others } = given ?? {};
+  return untilFrameEnds("process", { ...plainValues(others), env: untilFrameEnds("process.env", plainValues(env)) });
 }
 
-const CONSOLE = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd"];
-/** The methods of the host, and ones that do nothing in place of those that it does not have. */
+const CONSOLE = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd", "clear", "dirxml"];
+/** The methods of the host, and ones that do nothing in place of those that it does not have. Logging never makes a frame fail. */
 function ownConsole(): object {
   const given = (globals["console"] ?? {}) as Record<string, unknown>;
   const methodOf = (name: string) => {
     const method = given[name];
-    return typeof method === "function" ? (...values: unknown[]): void => void method.apply(given, values) : () => {};
+    if (typeof method !== "function") return () => {};
+    return (...values: unknown[]): void => {
+      try {
+        method.apply(given, values);
+      } catch {} // Nothing in a picture depends on it.
+    };
   };
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }

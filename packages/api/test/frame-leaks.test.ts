@@ -364,8 +364,23 @@ test("what the host brings is kept if it is a value, and replaced if a frame cou
   }
 });
 
+test("a host may have a process or an env that is null, and a getter for env is read once", async () => {
+  const project = await scriptOf(FONT_PROJECT('Env: () => h("p", other, JSON.stringify([process.env, process.platform ?? null]))'));
+  for (const [host, expected] of [
+    ["null", '[{},null]'],
+    ['{ env: null, platform: "host" }', '[{},"host"]'],
+    ['{ platform: "host", get env() { globalThis.reads = (globalThis.reads ?? 0) + 1; return { READ: String(reads) }; } }', '[{"READ":"1"},"host"]'],
+  ]) {
+    const realm = bareRealm();
+    realm.run(`globalThis.process = ${host}; ""`);
+    const { tree, diagnostics } = await viewer(await load(realm, project))("Env", 0);
+    assert.deepEqual([diagnostics, (tree as { children: { text: string }[] }[])[0]!.children[0]!.text], [[], expected], host);
+    if (host!.includes("get env")) assert.equal(realm.run("reads"), "1");
+  }
+});
+
 test("console has the usual methods, and those of the host go on working", async () => {
-  const names = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd"];
+  const names = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd", "clear", "dirxml"];
   const project = await scriptOf(FONT_PROJECT(`Says: () => {
     const f = useCurrentFrame();
     return h("p", other, "returned: " + ${JSON.stringify(names)}.map((name) => typeof console[name]("a", f)).join());
@@ -374,7 +389,7 @@ test("console has the usual methods, and those of the host go on working", async
   try {
     for (const [engine, open] of [["V8", () => bareRealm()], ["QuickJS", () => quickjs]] as const) {
       // Without a console, and with one whose methods need their object, are not its own, and return something.
-      for (const [has, before] of [["", "delete globalThis.console"], ["log,time", "globalThis.said = []; globalThis.console = new (class { #to = said; log(...values) { this.#to.push(values.join()); return 1; } time() { return 2; } })()"]] as const) {
+      for (const [has, before] of [["", "delete globalThis.console"], ["log,time,dir", "globalThis.said = []; globalThis.console = new (class { #to = said; log(...values) { this.#to.push(values.join()); return 1; } time() { return 2; } dir() { throw new Error('full'); } })()"]] as const) {
         const realm = open();
         realm.run(`${before}; ""`);
         const { tree, diagnostics } = await viewer(await load(realm, project))("Says", 3);
@@ -442,6 +457,21 @@ test("a font that fails in one frame and loads in a later one is only missing af
     expected.forEach((text, i) => assert.match(after[i]!, text));
     assert.doesNotMatch(after.join(), /could not be read|Check that the file/, scene);
   }
+});
+
+test("a font that one composition added is not reported as added in another one that only loaded it", async () => {
+  const project = await scriptOf(FONT_PROJECT(`
+    A: () => { useEffect(() => { document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")); }, []); return null; },
+    B: () => { useEffect(() => { new FontFace("Bad", "url(/bad.ttf)").load().catch(() => {}); }, []); return null; },
+    Use: () => h("p", { style: { fontFamily: "Bad" } }, "text")`));
+  let answer: string | null = "no such file";
+  const show = viewer(await load(bareRealm(), project), () => answer);
+  await show("A", 1);
+  answer = null;
+  await show("B", 2);
+  const after = (await show("Use", 0)).diagnostics as Diagnostic[];
+  assert.deepEqual(after.map(({ code }) => code), ["BV4003"]);
+  assert.match(after[0]!.message, /a component added this font in frame 1 of composition "A" but not in this frame/);
 });
 
 test("the message names the frame in which the font could not be read, not a later one that stopped before the answer", async () => {

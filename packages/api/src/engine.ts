@@ -209,10 +209,10 @@ function poll(): Result {
   }
   finished = true;
   const fontsToUse = addedFonts();
-  for (const { font, added, by, failed } of missingFonts()) {
+  for (const { font, added, by, failedIn } of missingFonts()) {
     if (!couldUse(stage, [font.family])) continue;
-    const what = failed ? `this font could not be read in ${by}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
-    diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failed ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
+    const what = failedIn !== null ? `this font could not be read in ${failedIn}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
+    diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failedIn !== null ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
   diagnostics.push(...dropTimers());
   leaveIfChanged(mounted.mount);
