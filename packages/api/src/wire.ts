@@ -73,8 +73,11 @@ export class ScriptWriter {
   }
 
   #room(count: number) {
-    if (this.#at + count <= this.#bytes.length) return;
-    const larger = new Uint8Array(Math.max(Math.min(this.#bytes.length * 2, MAX_BYTES), this.#at + count));
+    const needed = this.#at + count;
+    if (needed <= this.#bytes.length) return;
+    const twice = this.#bytes.length * 2;
+    // Above the limit it must keep doubling. Otherwise every operation would copy the whole buffer until finish() refuses.
+    const larger = new Uint8Array(Math.max(needed > MAX_BYTES ? twice : Math.min(twice, MAX_BYTES), needed));
     larger.set(this.#bytes);
     this.#bytes = larger;
   }
