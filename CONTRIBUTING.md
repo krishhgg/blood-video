@@ -15,7 +15,7 @@ If you have read the relevant source, say so and leave that part to someone else
 
 ## Reused code and media
 
-Check the licence before adding any dependency, font, image, video or sound. Record the source, version and licence in `THIRD-PARTY-NOTICES.md` in the same pull request.
+Check the licence before adding any dependency, font, image, video or sound. Record the source, version and licence in the `THIRD-PARTY-NOTICES.md` next to the code, in the same pull request. `scripts/notices.test.ts` fails if a package brings in foreign parts that no notice names.
 
 ## Pull requests
 
