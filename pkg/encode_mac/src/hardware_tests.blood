@@ -133,7 +133,7 @@ test "fractional frame rates keep exact times" {
 @target(os: "macos")
 test "with B-frames packets come in decode order and none is lost" {
     provide { Apple, std.Unsafe } {
-        let .Some(e) = encode_scene(Config { reorder: true, ..full_hd(.Nv12) }, 24)? else { return }
+        let .Some(e) = encode_scene(Config { reorder: true, pending: MIN_REORDER_PENDING, ..full_hd(.Nv12) }, 24)? else { return }
         assert e.packets.len() == 24
         let seen = Vec.filled<bool>(24, false)
         let out_of_order = false
@@ -164,15 +164,35 @@ test "a sink can be closed with frames still in flight" {
 }
 
 @target(os: "macos")
-test "sizes the encoder cannot take are refused" {
+test "settings the encoder cannot take are refused" {
     provide { Apple, std.Unsafe } {
-        for (width, height) in [(1919u64, 1080u64), (1920, 0)] {
+        let good = full_hd(.Nv12)
+        for bad in [
+            Config { width: 1919, ..good },
+            Config { height: 0, ..good },
+            Config { pending: 0, ..good },
+            Config { reorder: true, pending: MIN_REORDER_PENDING - 1, ..good },
+        ] {
             let refused = try {
-                let sink = Sink.open(Config { width, height, ..full_hd(.Nv12) })?
+                let sink = Sink.open(bad)?
                 Sink.close(move sink)
                 false
             } catch { Error.BadConfig => true, e => fail e }
             assert refused
         }
+    }
+}
+
+@target(os: "macos")
+test "a frame without quads is refused" {
+    provide { Apple, std.Unsafe } {
+        let sink = open_with(full_hd(.Nv12), false) catch {
+            Error.NoGpu => { std.test.skip(NO_GPU); return }
+            e => fail e
+        }
+        defer Sink.close(move sink)
+        let packets: Vec<Packet> = []
+        let refused = try { Sink.render(mut sink, [], mut packets)?; false } catch { Error.NoQuads => true, e => fail e }
+        assert refused
     }
 }

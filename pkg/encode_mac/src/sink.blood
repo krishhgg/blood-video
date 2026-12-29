@@ -22,7 +22,7 @@ pub struct Config {
     pub bit_rate: i32
     /// Let the encoder use B-frames. Packets then arrive in decode order.
     pub reorder: bool = false
-    /// The most frames given to the encoder and not yet returned.
+    /// The most frames given to the encoder and not yet returned. At least 4 with `reorder`.
     pub pending: u64 = 6
 }
 
@@ -31,8 +31,11 @@ pub enum Error {
     NoGpu
     /// This machine cannot open a hardware H.264 encoder. Virtual machines often cannot.
     NoHardwareEncoder { status: i32 }
-    /// Width and height must be even and not zero. The rate and `pending` must be above zero.
+    /// Width and height must be even and not zero. The rate and `pending` must be above zero, and
+    /// `pending` must be at least 4 with `reorder`.
     BadConfig
+    /// The first quad sets the frame size, so there must be one.
+    NoQuads
     TooManyQuads { count: u64 }
     Shader { message: str }
     Gpu { step: str }
@@ -98,6 +101,10 @@ priv struct Flight {
 
 /// Metal's limit for data passed without a buffer object.
 priv const MAX_QUAD_BYTES: u64 = 4096
+/// With B-frames the encoder keeps frames until a later one arrives. The Apple M5 encoder stalls
+/// with 3 pending frames and runs with 4. It refuses `MaxFrameDelayCount`, so we cannot set a
+/// limit. An encoder that keeps more still ends in `Error.Stalled`, not in a hang.
+priv const MIN_REORDER_PENDING: u64 = 4
 /// GPU frames allowed ahead of the one being handed to the encoder.
 priv const GPU_AHEAD: u64 = 3
 priv const MACOS: u8 = 1
@@ -284,6 +291,7 @@ pub fn Sink.open(config: Config) -> Sink needs { Apple, std.Unsafe } fails { Err
 priv fn open_with(config: Config, encoder: bool) -> Sink needs { Apple, std.Unsafe } fails { Error } {
     if config.width == 0 || config.height == 0 || config.width % 2 != 0 || config.height % 2 != 0 { fail Error.BadConfig }
     if config.rate_num <= 0 || config.rate_den <= 0 || config.pending == 0 { fail Error.BadConfig }
+    if config.reorder && config.pending < MIN_REORDER_PENDING { fail Error.BadConfig }
     let pool = Foundation.pool_push()
     defer Foundation.pool_pop(pool)
     let owned: Vec<Ref> = []
@@ -549,6 +557,7 @@ pub fn Sink.render(mut s: Sink, quads: [scene.Quad], mut out: Vec<Packet>) needs
     let pool = Foundation.pool_push()
     defer Foundation.pool_pop(pool)
     while take_output(mut s, false, mut out)? {}
+    if quads.is_empty() { fail Error.NoQuads }
     if quads.len() * std.mem.size_of<scene.Quad>() > MAX_QUAD_BYTES { fail Error.TooManyQuads { count: quads.len() } }
     if s.flights.len() >= GPU_AHEAD { retire(mut s, mut out)? }
     let frame = s.timings.len()
