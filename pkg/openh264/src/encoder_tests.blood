@@ -1,0 +1,168 @@
+/// These tests use the real library. They run when BLOOD_VIDEO_TEST_OPENH264 names a folder with it,
+/// and say that they were skipped otherwise. CI downloads it in a step of its own.
+namespace bvideo.openh264
+
+priv fn test_library() -> Option<Library> needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { bvideo.contract.Diagnostic } {
+    let folder = std.sys.Env.var("BLOOD_VIDEO_TEST_OPENH264") ?? ""
+    if folder.is_empty() {
+        std.sys.Stdio.eprintln("skipped: BLOOD_VIDEO_TEST_OPENH264 is not set")
+        return .None
+    }
+    .Some(find(folder)?)
+}
+
+priv fn small() -> Config { Config { width: 64, height: 48, rate: timeline.Timebase.NTSC_29_97, slices: 2, key_interval: 5 } }
+
+/// A flat picture whose colour depends on `i`.
+priv fn flat(i: u64) -> bvideo.contract.Frame {
+    let bytes: Vec<u8> = []
+    for _ in 0u64..64u64 * 48u64 { bytes.push_bytes([(i * 20).to_u8(), 90, 200, 255]) }
+    .Cpu { frame: bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width: 64, height: 48 },
+        planes: [bvideo.contract.Plane { offset: 0, stride: 256 }],
+        bytes,
+    } }
+}
+
+priv fn encode_all(library: Library, config: Config, frames: Vec<bvideo.contract.Frame>) -> (Vec<bvideo.contract.Packet>, bvideo.contract.Track, bvideo.contract.EncodeReport) needs { Native } fails { bvideo.contract.Diagnostic, bvideo.contract.MediaError } {
+    let e = Encoder.open(library, config)?
+    defer e.close()
+    let out: Vec<bvideo.contract.Packet> = []
+    for i in 0..frames.len() { e.encode(frames[i], i.to_i64() * 1001, 1001, mut out)? }
+    let report = e.finish(mut out)?
+    (out, e.track()?, report)
+}
+
+@target(os: "linux")
+test "one packet comes out for each picture, with regular key pictures" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        if test_library()? is .Some(library) {
+            let (packets, track, report) = encode_all(library, small(), [flat(i) for i in 0u64..12u64])?
+            assert report == bvideo.contract.EncodeReport { encoder: "OpenH264 2.7.0", hardware: false, frames: 12, packets: 12, readback_bytes: 0, uploaded_bytes: 12 * 64 * 48 * 3 / 2 }
+            assert [p.pts for p in packets] == [i * 1001 for i in 0i64..12i64]
+            assert [p.key for p in packets] == [i % 5 == 0 for i in 0u64..12u64]
+            for p in packets {
+                assert p.dts == p.pts && p.duration == 1001
+                // Units fill the packet. None is a parameter set, and a key picture has only IDR slices.
+                let at: u64 = 0
+                while at < p.data.len() {
+                    let size = p.data[at].to_u64() << 24 | p.data[at + 1].to_u64() << 16 | p.data[at + 2].to_u64() << 8 | p.data[at + 3].to_u64()
+                    let kind = p.data[at + 4] & 31
+                    assert kind != 7 && kind != 8 && (kind == 5) == p.key
+                    at += 4 + size
+                }
+                assert at == p.data.len()
+            }
+            track.check()?
+            assert track.timescale == 30000
+            let .H264 { width, height, config, .. } = track.format else { fail std.NotFound {} }
+            assert width == 64 && height == 48
+            // High profile, 4-byte lengths, one SPS that repeats the first three values, and the end that High needs.
+            assert config[0] == 1 && config[1] == 100 && config[4] == 255 && config[5] == 225
+            assert config[8] == 0x67 && config.view_of()[9..12].eq(config.view_of()[1..4])
+            assert config.view_of()[config.len() - 4..].eq([253u8, 248, 248, 0])
+        }
+    } }
+}
+
+@target(os: "linux")
+test "the same pictures give the same bytes, in RGBA, BGRA and I420" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        if test_library()? is .Some(library) {
+            let frames = [flat(i) for i in 0u64..8u64]
+            let (first, _, _) = encode_all(library, small(), frames)?
+            let (again, _, _) = encode_all(library, small(), frames)?
+            let planar: Vec<bvideo.contract.Frame> = []
+            let swapped: Vec<bvideo.contract.Frame> = []
+            for f in frames {
+                let .Cpu { frame } = f else { fail std.NotFound {} }
+                let made = bvideo.yuv.to_i420(frame, [])?
+                // The same planes in another order, with room between the rows.
+                let bytes = Vec.filled<u8>(100 * 24 * 2 + 100 * 48, 99)
+                let planes: Vec<bvideo.contract.Plane> = [bvideo.contract.Plane { offset: 4800, stride: 100 }, bvideo.contract.Plane { offset: 0, stride: 100 }, bvideo.contract.Plane { offset: 50, stride: 100 }]
+                for (i, w, h) in [(0u64, 64u64, 48u64), (1, 32, 24), (2, 32, 24)] {
+                    for y in 0..h { for x in 0..w { bytes[planes[i].offset + y * 100 + x] = made.bytes[made.planes[i].offset + y * w + x] } }
+                }
+                planar.push(.Cpu { frame: bvideo.contract.CpuFrame { picture: made.picture, planes, bytes } })
+                let other = frame.bytes.clone()
+                for at in 0..other.len() / 4 {
+                    other[at * 4] = frame.bytes[at * 4 + 2]
+                    other[at * 4 + 2] = frame.bytes[at * 4]
+                }
+                swapped.push(.Cpu { frame: bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { format: .Bgra8, ..frame.picture }, planes: frame.planes.clone(), bytes: other } })
+            }
+            assert again == first
+            let (from_planes, _, report) = encode_all(library, small(), planar)?
+            // The library reads I420 frames where they are.
+            assert from_planes == first && report.uploaded_bytes == 0
+            assert encode_all(library, small(), swapped)?.0 == first
+        }
+    } }
+}
+
+@target(os: "linux")
+test "a frame that breaks a rule is refused" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        if test_library()? is .Some(library) {
+            let e = Encoder.open(library, small())?
+            defer e.close()
+            let out: Vec<bvideo.contract.Packet> = []
+            assert (try e.track()).is_err()
+            assert e.acquire(0) == .CpuBuffer
+            let good = flat(1)
+            let .Cpu { frame } = good else { fail std.NotFound {} }
+            let gpu = bvideo.contract.GpuFrame { handle: 1, picture: frame.picture }
+            assert (try e.release(gpu)).is_err()
+            let nv12 = bvideo.contract.Picture { format: .Nv12, color: .Bt709Limited, ..frame.picture }
+            let wrong: Vec<(bvideo.contract.Frame, str)> = [
+                (.Gpu { frame: gpu }, "this encoder takes CPU frames only"),
+                (.Cpu { frame: bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { width: 32, ..frame.picture }, ..frame.clone() } }, "the picture does not have the size that the encoder was opened with"),
+                (.Cpu { frame: bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { height: 32, ..frame.picture }, ..frame.clone() } }, "the picture does not have the size that the encoder was opened with"),
+                (.Cpu { frame: bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { alpha: .Premultiplied, ..frame.picture }, ..frame.clone() } }, "H.264 has no alpha, so the picture must be opaque"),
+                (.Cpu { frame: bvideo.contract.CpuFrame { picture: nv12, ..frame.clone() } }, "this encoder does not take NV12"),
+                (.Cpu { frame: bvideo.contract.CpuFrame { bytes: [0], ..frame.clone() } }, "plane ends outside the buffer"),
+            ]
+            for (bad_frame, reason) in wrong {
+                let text = try { e.encode(bad_frame, 0, 1001, mut out)?; "" } catch { bvideo.contract.MediaError.Invalid { why } | bvideo.contract.MediaError.Unsupported { why } | bvideo.contract.MediaError.Failed { why } => why }
+                assert text == reason
+            }
+            e.encode(good, 0, 1001, mut out)?
+            assert (try e.encode(good, 0, 1001, mut out)).is_err()
+            assert out.len() == 1 && e.finish(mut out)?.frames == 1
+        }
+    } }
+}
+
+@target(os: "linux")
+test "settings that the library cannot use are refused with a diagnostic" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        if test_library()? is .Some(library) {
+            let most = Config { width: 3840, height: 2160, ..small() }
+            for (config, good) in [
+                (small(), true), (most, true),
+                (Config { width: 2160, height: 3840, ..small() }, true),
+                (Config { width: 16, height: 16, slices: 1, ..small() }, true),
+                (Config { width: 14, ..small() }, false), (Config { height: 14, slices: 1, ..small() }, false),
+                (Config { width: 65, ..small() }, false), (Config { height: 49, ..small() }, false),
+                (Config { width: 3842, ..small() }, false), (Config { height: 3842, ..small() }, false), (Config { height: 2448, ..most }, true), (Config { height: 2450, ..most }, false),
+                (Config { qp: 51, ..small() }, true), (Config { qp: 52, ..small() }, false), (Config { key_interval: 0, ..small() }, false),
+                (Config { slices: 3, ..small() }, true), (Config { slices: 4, ..small() }, false), (Config { slices: 0, ..small() }, false),
+                (Config { slices: 17, ..most }, false), (Config { rate: timeline.Timebase.new(2147483648, 1)?, ..small() }, false),
+                (Config { rate: timeline.Timebase.new(1, 2147483648)?, ..small() }, false),
+            ] {
+                let code = try { Encoder.open(library, config)?.close(); "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
+                assert code == (if good { "" } else { "BV6008" })
+            }
+        }
+    } }
+}
+
+@target(os: "linux")
+test "a file that is no library is a diagnostic, not a crash" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        for path in ["/dev/null", "/none/lib.so", "/proc/self/exe"] {
+            let code = try { Encoder.open(Library { path: path.clone() }, small())?.close(); "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
+            assert code == "BV6004"
+        }
+    } }
+}

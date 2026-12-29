@@ -1,0 +1,122 @@
+namespace bvideo.openh264
+
+/// Makes the in-memory system look like Linux on this processor number.
+priv fn pretend(machine: u8) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/proc/self")?
+    let head = Vec.filled<u8>(64, 0)
+    head[18] = machine
+    std.sys.Fs.write("/proc/self/exe", head)?
+    std.sys.Fs.make_dir_all("/data")?
+}
+
+priv fn find_code() -> str needs { std.sys.Fs } { try { let _ = find("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code } }
+
+@target(os: "linux")
+test "each processor has its own file, and others have none" {
+    for (machine, name) in [(183u8, "libopenh264-2.7.0-linux-arm64.8.so"), (62, "libopenh264-2.7.0-linux64.8.so"), (243, "")] {
+        provide { std.sys.MemFs } {
+            pretend(machine)?
+            let found = try { Pin.here()?.name } catch { bvideo.contract.Diagnostic { code, .. } => { assert code == "BV6005"; "" } }
+            assert found == name
+        }
+    }
+}
+
+@target(os: "linux")
+test "a library is missing, off, wrong or ready, and each has its own answer" {
+    provide { std.sys.MemFs } {
+        pretend(183)?
+        assert find_code() == "BV6001"
+        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1, 2, 3])?
+        assert find_code() == "BV6003"
+        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [])?
+        assert find_code() == "BV6003"
+        // Larger than any real one.
+        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", Vec.filled<u8>(16777217, 0))?
+        assert find_code() == "BV6003"
+        turn("/data", false)?
+        assert find_code() == "BV6002" && state("/data", linux_arm64())? == .Off
+        // Off twice is still off, and on twice still on.
+        turn("/data", false)?
+        assert find_code() == "BV6002"
+        turn("/data", true)?
+        turn("/data", true)?
+        assert find_code() == "BV6003"
+        remove("/data")?
+        remove("/data")?
+        assert find_code() == "BV6001"
+    }
+}
+
+@target(os: "linux")
+test "the switch works before anything is installed" {
+    provide { std.sys.MemFs } {
+        pretend(62)?
+        turn("/data/not/there/yet", false)?
+        assert state("/data/not/there/yet", linux_x64())? == .Off
+    }
+}
+
+test "a download gets its place only if its bytes are right" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/data")?
+        let pin = Pin { name: "lib.so", sha256: sha256_hex("right"), packed_sha256: "" }
+        turn("/data", false)?
+        std.sys.Fs.write("/data/new", std.bytes.of_str("wrong"))?
+        let refused = try { place("/data", pin, "/data/new")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
+        assert refused == "BV6007" && !std.sys.Fs.exists("/data/lib.so")? && state("/data", pin)? == .Off
+        std.sys.Fs.write("/data/new", std.bytes.of_str("right"))?
+        place("/data", pin, "/data/new")?
+        assert std.sys.Fs.read_text("/data/lib.so")? == "right" && state("/data", pin)? == .Ready
+    }
+}
+
+test "the checksum is SHA-256" {
+    // The example in FIPS 180-2.
+    assert sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+
+test "the terms are complete and are in the notices file" {
+    assert NOTICE.contains(PROVIDED_BY)
+    assert NOTICE.contains("FOR THE PERSONAL USE OF A CONSUMER OR OTHER USES IN WHICH IT DOES NOT RECEIVE REMUNERATION")
+    assert NOTICE.contains("4.  Any third-party software that makes use of the Cisco-provided binary must reproduce all of the above text")
+    provide { std.sys.Host } { assert std.sys.Fs.read_text("THIRD-PARTY-NOTICES.md")?.contains(NOTICE) }
+}
+
+test "every diagnostic of this package is valid" {
+    for d in [no_encoder(), disk(std.sys.io(.Denied, "/data")), wrong_download(), settings("a", "b"), refused("a", 1), cannot_load("a")] { assert d.is_valid() && !d.fix.is_empty() }
+}
+
+/// Runs a command as a user would, with a system that has no `curl` and may start nothing.
+priv fn run_command(args: Vec<str>, answer: str) -> (u8, str) {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+        pretend(183) ?? ()
+        std.sys.Env.TestControl.set("BLOOD_VIDEO_DATA", "/data")
+        std.sys.Stdio.CaptureControl.feed_text(answer)
+        let status = try { command(args)? } catch { bvideo.contract.Diagnostic { .. } => 100, std.sys.IoError { .. } => 101 }
+        (status, std.sys.Stdio.CaptureControl.stdout_text() ?? "")
+    }
+}
+
+@target(os: "linux")
+test "nothing is downloaded without a clear yes" {
+    for answer in ["", "\n", "no\n", "y\n", "YES\n", "yes please\n"] {
+        let (status, text) = run_command(["install"], answer)
+        // The question comes after the whole of Cisco's terms.
+        assert status == 1 && text.contains(NOTICE) && text.contains("Nothing was downloaded.")
+    }
+    // With a yes it goes on to the download, which cannot start here.
+    let (agreed, _) = run_command(["install"], "yes\n")
+    let (accepted, text) = run_command(["install", "--accept"], "")
+    assert agreed == 100 && accepted == 100 && text.contains(NOTICE)
+}
+
+@target(os: "linux")
+test "the switch and the status show who provides the library" {
+    for (name, answer) in [("status", "not installed"), ("disable", "turned off"), ("enable", "turned on")] {
+        let (status, text) = run_command([name.clone()], "")
+        assert status == 0 && text.starts_with(PROVIDED_BY) && text.contains(answer)
+    }
+    let none: Vec<str> = []
+    assert run_command(none, "").0 == 2 && run_command(["instal"], "").0 == 2 && run_command(["status", "--accept"], "").0 == 2
+}

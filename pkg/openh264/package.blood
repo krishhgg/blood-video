@@ -1,0 +1,15 @@
+Package {
+    name: "bvideo.openh264"
+    entry: "bvideo.openh264.main"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.yuv" }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: [.Env, .Fs, .Process, .Stdio]
+    ffi: Ffi {
+        // "@indirect" calls the functions that `dlsym` finds in the library.
+        symbols: ["dlerror", "dlopen", "dlsym", "memchr", "memcpy", "@indirect"]
+        linux: Link { libs: ["dl"] }
+    }
+}

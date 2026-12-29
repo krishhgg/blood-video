@@ -1,0 +1,118 @@
+/// Finds and checks Cisco's OpenH264 library. `docs/openh264.md` has the rules for users.
+namespace bvideo.openh264
+
+/// The one version that this package accepts.
+pub const VERSION: str = "2.7.0"
+
+/// A file that Cisco publishes for one kind of computer.
+pub struct Pin {
+    pub name: str
+    /// SHA-256 of the library. Cisco publishes the same value beside the download.
+    pub sha256: str
+    /// SHA-256 of the compressed download.
+    pub packed_sha256: str
+}
+
+priv fn linux_arm64() -> Pin {
+    Pin {
+        name: "libopenh264-2.7.0-linux-arm64.8.so",
+        sha256: "9ac664b0154fd0868491c2a904397b8a05779874c0603b8b1f16ad15de1ffd82",
+        packed_sha256: "74c7a1d02003d80daf2b4bc7bbb02f73e5548debd4c158b495e1f83d80ebd136",
+    }
+}
+
+priv fn linux_x64() -> Pin {
+    Pin {
+        name: "libopenh264-2.7.0-linux64.8.so",
+        sha256: "1522f873a482923c5ec018a4415e1866898197528828c50f90fd300c94620df3",
+        packed_sha256: "44ad0dd2c5af2bac84d26f89f2eb4e268708b8739323d15d33837f7221ce4980",
+    }
+}
+
+/// Larger than any of Cisco's files. A larger file is certainly not one of them.
+priv const MAX_BYTES: u64 = 16777216
+
+/// A library file whose bytes are the pinned ones.
+pub struct Library { priv path: str }
+
+@derive(Copy, Eq, Show)
+pub enum State { Missing, Off, Ready }
+
+/// The file for this computer.
+pub fn Pin.here() -> Pin needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    if std.os.target() is .Linux {
+        // An ELF program says in bytes 18 and 19 which processor it is for.
+        let fd = std.sys.Fs.open("/proc/self/exe", .Read) catch { _ => fail no_encoder() }
+        defer std.sys.Fs.close_quiet(move fd)
+        let head = std.sys.Fs.read_exact_at(fd, 0, 20) catch { _ => fail no_encoder() }
+        if head[18] == 183 && head[19] == 0 { return linux_arm64() }
+        if head[18] == 62 && head[19] == 0 { return linux_x64() }
+    }
+    fail no_encoder()
+}
+
+/// Where the library belongs in Blood Video's data folder.
+pub fn library_path(folder: str, pin: Pin) -> str { std.path.join(folder, pin.name) }
+
+/// The file whose presence turns the library off.
+priv fn switch_path(folder: str) -> str { std.path.join(folder, "openh264-off") }
+
+pub fn state(folder: str, pin: Pin) -> State needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    if exists(switch_path(folder))? { return State.Off }
+    if exists(library_path(folder, pin))? { State.Ready } else { State.Missing }
+}
+
+/// Turns the use of the library on or off. This neither downloads nor removes it.
+pub fn turn(folder: str, on: bool) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let path = switch_path(folder)
+    if on {
+        if exists(path)? { std.sys.Fs.remove(path) catch { e => fail disk(e) } }
+    } else {
+        std.sys.Fs.make_dir_all(folder) catch { e => fail disk(e) }
+        std.sys.Fs.write(path, []) catch { e => fail disk(e) }
+    }
+}
+
+/// The checked library, or a diagnostic that says what to do.
+pub fn find(folder: str) -> Library needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let pin = Pin.here()?
+    match state(folder, pin)? {
+        .Off => fail report("BV6002", "the OpenH264 library is turned off", "Run `openh264 enable`, or choose an output without H.264."),
+        .Missing => fail report("BV6001", "this needs Cisco's OpenH264 library, which is not installed", "Run `openh264 install`. It shows Cisco's terms and asks before it downloads anything."),
+        .Ready => {},
+    }
+    let path = library_path(folder, pin)
+    if checksum(path)? != pin.sha256 { fail report("BV6003", "the library file $path is damaged or is not Cisco's version $VERSION", "Run `openh264 install` to replace it.") }
+    Library { path }
+}
+
+/// SHA-256 as lowercase hex. A file that is too large has none.
+priv fn checksum(path: str) -> str needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let bytes = std.sys.Fs.read_regular_bounded(path, MAX_BYTES) catch {
+        std.sys.IoError { kind: .Invalid, .. } => return "",
+        e => fail disk(e),
+    }
+    sha256_hex(bytes)
+}
+
+priv fn sha256_hex(data: [u8]) -> str {
+    let hash = std.crypto.Sha256.new()
+    hash.update(data)
+    let out = std.bytes.Bytes.new()
+    for b in hash.finish() { out.push_hex(b.to_u64(), 2, .Lower) }
+    out.into_str_lossy()
+}
+
+priv fn exists(path: str) -> bool needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } { std.sys.Fs.exists(path) catch { e => fail disk(e) } }
+
+priv fn no_encoder() -> bvideo.contract.Diagnostic {
+    report("BV6005", "there is no H.264 encoder for this kind of computer yet", "Use Linux on x86-64 or arm64, or choose an output without H.264.")
+}
+
+priv fn disk(e: std.sys.IoError) -> bvideo.contract.Diagnostic {
+    report("BV6006", "cannot use ${e.path}: ${e.kind.message()}", "Check that the folder exists and that you may write to it.")
+}
+
+priv fn report(code: str, message: str, fix: str) -> bvideo.contract.Diagnostic {
+    bvideo.contract.Diagnostic { code: code.clone(), severity: .Error, feature: "H.264", message: message.clone(), source: .None, fix: fix.clone() }
+}

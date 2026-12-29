@@ -1,0 +1,51 @@
+namespace bvideo.openh264
+
+/// Downloads the library from Cisco into `folder`, checks it and turns it on. Call this only after
+/// the user has seen `NOTICE` and agreed. It uses the system's `curl` and `bzip2`.
+pub fn install(folder: str) -> () needs { std.sys.Fs, std.sys.Process } fails { bvideo.contract.Diagnostic } {
+    let pin = Pin.here()?
+    std.sys.Fs.make_dir_all(folder) catch { e => fail disk(e) }
+    let (process, number) = std.sys.Fs.temp_seed(folder)
+    let unpacked = std.path.join(folder, "download-$process-$number")
+    let packed = "$unpacked.bz2"
+    defer remove_quiet(packed)
+    defer remove_quiet(unpacked)
+
+    let curl = std.sys.command("curl")
+    for a in ["--proto", "=https", "--fail", "--silent", "--show-error", "--max-time", "300", "--max-filesize", "$MAX_BYTES", "--output", packed.clone(), download_url(pin)] { std.sys.arg(mut curl, a) }
+    run(curl)?
+    if checksum(packed)? != pin.packed_sha256 { fail wrong_download() }
+    let bzip2 = std.sys.command("bzip2")
+    for a in ["--decompress", "--keep", packed.clone()] { std.sys.arg(mut bzip2, a) }
+    run(bzip2)?
+    place(folder, pin, unpacked)?
+}
+
+pub fn download_url(pin: Pin) -> str { "https://ciscobinary.openh264.org/${pin.name}.bz2" }
+
+/// Gives a downloaded file its place if it is the pinned one, and turns the library on.
+priv fn place(folder: str, pin: Pin, from_path: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    if checksum(from_path)? != pin.sha256 { fail wrong_download() }
+    std.sys.Fs.rename(from_path, library_path(folder, pin)) catch { e => fail disk(e) }
+    turn(folder, true)?
+}
+
+/// Deletes the library. The switch stays as it is.
+pub fn remove(folder: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let path = library_path(folder, Pin.here()?)
+    if exists(path)? { std.sys.Fs.remove(path) catch { e => fail disk(e) } }
+}
+
+priv fn run(command: std.sys.Command) -> () needs { std.sys.Process } fails { bvideo.contract.Diagnostic } {
+    let program = command.program.clone()
+    let out = std.sys.Process.run_status(command) catch { e => fail report("BV6007", "the download needs the program `$program`: ${e.kind.message()}", "Install `$program` and try again.") }
+    if !(out.status is .Code { code: 0 }) {
+        fail report("BV6007", "`$program` failed: ${out.stderr.trim()}", "Check the network connection and try again.")
+    }
+}
+
+priv fn wrong_download() -> bvideo.contract.Diagnostic {
+    report("BV6007", "the downloaded file is not the one that Cisco published for version $VERSION, so it was deleted", "Try again. If it happens again, the network may be changing downloads.")
+}
+
+priv fn remove_quiet(path: str) needs { std.sys.Fs } { std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => return } }
