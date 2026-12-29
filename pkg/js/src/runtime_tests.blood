@@ -310,6 +310,26 @@ test "code over the size limit is refused before it is parsed" {
     }
 }
 
+test "the copy of the source that runtimes share is under the size limit" {
+    provide { Engine } {
+        let fits = "bloodVideo.onFrame(function f() { return new Uint8Array([String(f).length]) })"
+        let over = "$fits "
+        let limit = fits.len()
+        let large = Runtime.open(Config {})?
+        defer Runtime.close(move large)
+        let (fits_cache, over_cache) = (large.compile("a.js", fits)?, large.compile("a.js", over)?)
+        // Now the process has a copy of both. A runtime with a smaller limit gets only the one that fits.
+        large.load("a.js", over, .Some(over_cache))?
+        large.load("a.js", fits, .Some(fits_cache))?
+        let small = Runtime.open(Config { max_source_bytes: limit })?
+        defer Runtime.close(move small)
+        let reason = "the source has ${limit + 1} bytes, more than the limit of $limit (max_source_bytes)"
+        assert try { small.load("a.js", over, .Some(over_cache))?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        small.load("a.js", fits, .Some(fits_cache))?
+        assert small.render(0, 0.0)? == large.render(0, 0.0)?
+    }
+}
+
 test "due timers and promise jobs run after a frame without waiting" {
     provide { Engine } {
         let rt = open_with(r#"
