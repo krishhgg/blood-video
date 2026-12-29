@@ -1,0 +1,130 @@
+{
+  "remotion": "4.0.550",
+  "note": "Computed styles of new, empty elements in the page of a render, compared with an empty HTML page in the same browser. Only what differs is listed. Custom properties are left out.",
+  "page": { "mode": "CSS1Compat", "lang": "en", "bodyMargin": "0px" },
+  "box": { "box": "position: absolute; width: 200px; height: 100px; padding: 20px; border: 5px solid;", "width": 200, "height": 100 },
+  "elements": [
+    {
+      "element": "div",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "span",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "p",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "h1",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "h2",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "ul",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" },
+        "inline-size": { "empty": "360px", "render": "400px" },
+        "width": { "empty": "360px", "render": "400px" }
+      }
+    },
+    {
+      "element": "ol",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" },
+        "inline-size": { "empty": "360px", "render": "400px" },
+        "width": { "empty": "360px", "render": "400px" }
+      }
+    },
+    {
+      "element": "li",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "a",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "img",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "svg",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "button",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" }
+      }
+    },
+    {
+      "element": "table",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" }
+      }
+    },
+    {
+      "element": "pre",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    },
+    {
+      "element": "strong",
+      "compared": 480,
+      "different": {
+        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
+        "box-sizing": { "empty": "content-box", "render": "border-box" }
+      }
+    }
+  ]
+}

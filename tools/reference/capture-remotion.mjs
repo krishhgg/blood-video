@@ -5,7 +5,7 @@
 // Writes, for the parts asked for (default: all):
 //   frames/frame-000.png ...  the title card as lossless PNG
 //   video.mp4                 the title card with the default H.264 settings
-//   values/*.json             interpolate, spring, Easing and Sequence timing
+//   values/*.json             interpolate, spring, Easing, Sequence timing and the page's own styles
 //   environment.json          versions, browser flags and commands
 //   SHA256SUMS                a hash for every file above
 import { execFileSync } from "node:child_process";
@@ -118,6 +118,19 @@ try {
         source,
         frames: frames.map(({ observed: { [id]: o } }) => o && [o.frame, o.durationInFrames]),
       })),
+    });
+
+    const page = await observe("PageDefaults");
+    const elements = page.filter((p) => p.element);
+    const { page: settings } = page.find((p) => p.page) ?? {};
+    const box = page.find((p) => p.box);
+    if (elements.length !== 15 || !settings || !box) throw new Error(`The page reported ${page.length} records`);
+    save(join(out, "values", "page.json"), {
+      remotion: lab.versions.remotion,
+      note: "Computed styles of new, empty elements in the page of a render, compared with an empty HTML page in the same browser. Only what differs is listed. Custom properties are left out.",
+      page: settings,
+      box,
+      elements,
     });
   }
 } finally {
