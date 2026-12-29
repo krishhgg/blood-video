@@ -253,6 +253,20 @@ Share of the 60,000 results that differ from Node 22's V8, and the largest diffe
 
 `Math.random()` is seeded, and `Date` and `performance` follow the frame's time in UTC. Nothing reads the machine's clock, time zone or entropy. [The package page](../../pkg/js/README.md) has the rules.
 
+## Security
+
+The engine is not a security border. It suits a user's own projects. A project from a stranger needs its own process, with no access to files, network or secrets that it must not see, and with limits on time and memory from outside. [The README](../../pkg/js/README.md#projects-from-strangers) lists the open reports, and says which of them we checked.
+
+This does not favour another engine: V8 would need the same separate process.
+
+**No patches of our own for now.** The vendored files stay as released.
+
+**Next version to look at:** the first release after 0.19.0 that contains [#2007](https://github.com/quickjs-ng/quickjs/pull/2007), which was still open on 29 December 2026. Before an update:
+
+1. Run `pkg/js/check-memory.sh`. It makes every allocation after parsing fail in turn, so it is the test that counts most. If #2007 is in, extend it to the parser. If that passes, the memory limit can stay on while the parser runs.
+2. Run `check-determinism.sh` and the bit tests, on Linux and macOS.
+3. Check which reports in #1902 and #1917 the release fixes.
+
 ## Reused code
 
 QuickJS-ng and FDLIBM are vendored from their own releases. [Blood React](https://github.com/krishhgg/blood-react) (MIT, commit `73666e3`) already embeds QuickJS-ng 0.19.0. We checked our copy against its copy and learned from its design, but did not copy its host: that one serves a user interface, with its own thread, measuring and input.
