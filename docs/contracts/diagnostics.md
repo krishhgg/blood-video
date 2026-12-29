@@ -107,7 +107,6 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |
-| BV9002 | Scene message does not fit the element tree |
 | BV6001 | H.264 needs the OpenH264 library, which is not installed |
 | BV6002 | The OpenH264 library is turned off |
 | BV6003 | The OpenH264 file is damaged or not the pinned version |

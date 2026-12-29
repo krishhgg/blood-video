@@ -14,6 +14,7 @@
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -108,7 +109,7 @@ function compareHashes(file) {
   const [found, wanted] = [file, HASHES].map((path) => readFileSync(path, "utf8").trim().split("\n"));
   if (found.length !== wanted.length) return [`there are ${found.length} frames, not ${wanted.length}`];
   const different = found.flatMap((line, i) => (line === wanted[i] ? [] : [line.split(" ")[0]]));
-  return different.length > 0 ? [`${different.length} of ${wanted.length} frames have other pixels: ${different.slice(0, 10).join(", ")}${different.length > 10 ? ", ..." : ""}`] : [];
+  return different.length > 0 ? [`the list of ${file.split("-").at(-1)} has the SHA-256 ${createHash("sha256").update(readFileSync(file)).digest("hex")}`, `${different.length} of ${wanted.length} frames have other pixels: ${different.slice(0, 10).join(", ")}${different.length > 10 ? ", ..." : ""}`] : [];
 }
 
 async function frames(workers) {
