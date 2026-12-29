@@ -4,7 +4,7 @@ test "the tree after a frame does not depend on the frames rendered before it" {
     provide { std.sys.Host, bvideo.js.Engine } {
         let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
         defer bvideo.js.Runtime.close(move rt)
-        rt.load("order-check.js", std.sys.Fs.read_text("benchmarks/js/bundles/order-check.js")?)?
+        rt.load_source("order-check.js", std.sys.Fs.read_text("benchmarks/js/bundles/order-check.js")?)?
         assert rt.render(0, 0.0)? == [1u8]
     }
 }
@@ -12,7 +12,7 @@ test "the tree after a frame does not depend on the frames rendered before it" {
 test "a project with a composition is measured, and a diagnostic stops the run" {
     provide { std.sys.Host, std.tasks.PoolTasks, bvideo.js.Engine } {
         let source = "bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ composition, frame }) { const w = new bloodVideo.SceneWriter(frame); w.create(1, composition, null); w.insert(1, 0, 0); return { ops: w.finish(), diagnostics: frame === 3 ? [{ code: \"BV1\" }] : [], fonts: [], stack: null } } })"
-        let bundle = Bundle { name: "project.js", source, cache: .None, composition: .Some("div") }
+        let bundle = Bundle { script: .Source { name: "project.js", text: source }, composition: .Some("div") }
         let good = run_split(bundle, 2, 3, 3)
         let frames = 0u64
         for lane in good.lanes {

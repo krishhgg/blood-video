@@ -42,7 +42,7 @@ What V8 would cost, measured in Node:
 - **Start-up:** about 40 ms per runtime before the first frame, against 2 ms.
 - **Same bits everywhere:** V8's math differs from itself between x86-64 and arm64 (see below). We would have to replace it.
 
-**Room for it in the host:** `Runtime.load` takes the source and an optional cache, `Runtime.compile` makes the cache, and frames come back as bytes. Nothing outside `pkg/js` sees a QuickJS type. V8 needs the source as well as its cache, so it fits behind the same calls.
+**Room for it in the host:** `Runtime.compile` makes a cache, `Runtime.load` runs it, and frames come back as bytes. Nothing outside `pkg/js` sees a QuickJS type. V8 needs the source as well as its compiled code, and a cache has both, so it fits behind the same calls.
 
 ### Measured cost by length and size
 
@@ -156,7 +156,9 @@ The same with `bench project-split`, which is written in Blood, and the writing 
 - 500 elements and 8 runtimes.
 - The renderer compiles the bundle once and gives every runtime the cache. `bench project-split` does that. If every runtime loads the source, the limit is missed.
 
-About 15 of the 16 processors were busy during these runs. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
+Since then, the process also has the source and the compiled code only once. A cache is one block that all runtimes read, and the renderer does not keep the source next to it. With 500 elements and 8 runtimes, that took the peak from 49.7 to 49.1 MB (10 runs each, taking turns, on a busy machine).
+
+About 15 of the 16 processors were busy during the runs in the tables. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
 
 **What belongs to React:** its records of the elements take 1.7 MB in each runtime, so about 14 MB of the 47.7 MB with 8 runtimes. We cannot make this part smaller without a change in React or in the engine. For comparison, our API takes 1.0 MB in each runtime after a frame, and the elements and styles of the project 0.6 MB.
 
@@ -181,7 +183,8 @@ V8 stays out for now. The rule above decides it at the end of phase 1, when we c
 - QuickJS-ng runs in Blood on Blood's thread pool. V8 runs in Node, one worker thread per runtime. Both copy each frame's bytes out.
 - Every engine produced the same number of operations for every configuration. The trees are not identical: QuickJS-ng and V8 differ in 130 of the 150 frames, by the last digit of numbers that come from `Math.sin`. QuickJS-ng gives the same bytes with 1, 4 and 8 runtimes.
 - V8's times leave out the start of Node itself, about 29 ms. They start when the first worker starts, and QuickJS-ng's when the first thread starts. Only "process start to exit" and the table by length and size include it.
-- "Code cache" is V8's saved compiled code. "Bytecode" is QuickJS's. Loading it now also checks that it belongs to the source, which adds about 0.2 ms.
+- "Code cache" is V8's saved compiled code. "Bytecode" is QuickJS's.
+- For the tables, the bytecode was made by an earlier process and read from a file. A cache can no longer be saved, so the benchmark now compiles in the process that it measures. That adds the compiling to its peak memory and to "process start to exit".
 
 [The benchmark's README](../../benchmarks/js/README.md) has the commands.
 

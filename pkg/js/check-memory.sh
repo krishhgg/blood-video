@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs fixtures/host-check.c under the address, leak and undefined behaviour sanitizers. For Linux: Apple's Clang has
-# no leak sanitizer. Needs Clang's runtime libraries.
+# Runs fixtures/host-check.c under the address, leak and undefined behaviour sanitizers, and fixtures/cache-check.c under
+# these and the thread sanitizer. For Linux: Apple's Clang has no leak sanitizer. Needs Clang's runtime libraries.
 set -euo pipefail
 cd "$(dirname "$0")"
 export CC=${BLOOD_CC:-clang}
@@ -11,7 +11,10 @@ flags="$(sed -n '/c_flags: \[/,/\]/p' package.blood | grep -o '"[^"]*"' | tr -d 
 export out flags sanitize
 compile() { "$CC" $flags -c -o "$out/${1//\//_}.o" "$1"; }
 export -f compile
-sed -n '/c_sources: \[/,/\]/p' package.blood | grep -o '"[^"]*"' | tr -d '"' | xargs -n1 -P4 bash -c 'compile "$0"'
+compile_all() {
+    sed -n '/c_sources: \[/,/\]/p' package.blood | grep -o '"[^"]*"' | tr -d '"' | xargs -n1 -P4 bash -c 'compile "$0"'
+}
+compile_all
 export ASAN_OPTIONS=detect_leaks=1
 
 # First prove that this setup finds a leak at all.
@@ -24,5 +27,24 @@ fi
 "$CC" $sanitize -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=JS_WriteObject -o "$out/host-check" fixtures/host-check.c "$out"/*.o \
     -lm -pthread
 "$out/host-check"
+"$CC" $sanitize -o "$out/cache-check" fixtures/cache-check.c "$out"/*.o -lm -pthread
+"$out/cache-check"
 bundles=$(sed -n '/BUNDLES\[\] = {/,/^};/p' fixtures/host-check.c | grep -c '^    "')
 seq 0 $((bundles - 1)) | xargs -n1 -P4 "$out/host-check"
+
+# Again, now for threads that use the same memory without a lock. First prove that this is found at all.
+flags="${flags/"$sanitize"/-fsanitize=thread -g}"
+cat >"$out/race.c" <<'C'
+#include <pthread.h>
+int n;
+void *add(void *p) { n++; return p; }
+int main(void) { pthread_t t; pthread_create(&t, 0, add, 0); n++; pthread_join(t, 0); return 0; }
+C
+"$CC" -fsanitize=thread -g -o "$out/race" "$out/race.c" -pthread
+if "$out/race" 2>"$out/race.txt" || ! grep -q "data race" "$out/race.txt"; then
+    echo "the thread sanitizer does not work here" >&2
+    exit 1
+fi
+compile_all # over the objects from before
+"$CC" -fsanitize=thread -g -o "$out/cache-check" fixtures/cache-check.c "$out"/*.o -lm -pthread
+"$out/cache-check"

@@ -41,8 +41,12 @@ static const uint8_t *bytes(const char *text) {
     return (const uint8_t *)text;
 }
 
-static int32_t load(uint64_t host, const char *source, const uint8_t *cache, size_t cache_len) {
-    return bvjs_load(host, bytes("t.js"), 4, bytes(source), strlen(source), cache, cache_len);
+static int32_t load(uint64_t host, const char *source) {
+    return bvjs_load_source(host, bytes("t.js"), 4, bytes(source), strlen(source));
+}
+
+static int32_t compile_source(uint64_t host, const char *source, uint64_t *cache) {
+    return bvjs_compile(host, bytes("t.js"), 4, bytes(source), strlen(source), cache);
 }
 
 /* ---- allocations that fail ---- */
@@ -198,21 +202,17 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     if (host == 0) {
         return false;
     }
-    uint8_t *cache = NULL;
-    size_t cache_len = 0;
-    if (bvjs_compile(host, bytes("t.js"), 4, bytes(source), strlen(source)) == BVJS_OK) {
-        cache_len = bvjs_output_len(host);
-        cache = __real_malloc(cache_len);
-        bvjs_output_read(host, cache, cache_len);
-    }
+    uint64_t cache;
+    int32_t compiled = compile_source(host, source, &cache);
+    CHECK((compiled == BVJS_OK) == (cache != 0));
     /* The parser cannot stand a failed allocation, see engine.c, so fail them from here on. Without
      * a cache the bundle has a syntax error or no memory. */
     allocations = 0;
     if (cache) {
         fail_at = failing;
     }
-    int32_t rc = load(host, source, cache, cache_len);
-    free(cache);
+    int32_t rc = cache ? bvjs_load(host, cache) : load(host, source);
+    bvjs_cache_close(cache); /* The runtime goes on without it. */
     record(run, host, rc);
     const uint8_t *props = bytes(PROPS);
     size_t props_len = sizeof PROPS - 1;
@@ -234,7 +234,7 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     if (rc != BVJS_OK && ran_the_bundle(rc)) {
         CHECK(bvjs_render(host, 0, 0) == BVJS_FAILED);
         CHECK(bvjs_compositions(host, props, props_len) == BVJS_FAILED);
-        CHECK(load(host, "", NULL, 0) == BVJS_FAILED);
+        CHECK(load(host, "") == BVJS_FAILED);
     }
     BvjsStats stats;
     bvjs_stats(host, &stats);
@@ -313,7 +313,7 @@ static void check_bundle(size_t i) {
     free_run(&full);
 }
 
-/* The result of bvjs_compile, which the caller frees. */
+/* The content of a cache, which the caller frees. */
 static Call compile(const char *source, uint64_t memory_limit, long failing) {
     BvjsConfig config = defaults();
     config.memory_limit_bytes = memory_limit;
@@ -321,16 +321,19 @@ static Call compile(const char *source, uint64_t memory_limit, long failing) {
     Call call = {.rc = BVJS_OUT_OF_MEMORY};
     if (host != 0) {
         fail_when_writing = failing;
-        call.rc = bvjs_compile(host, bytes("t.js"), 4, bytes(source), strlen(source));
+        uint64_t cache;
+        call.rc = compile_source(host, source, &cache);
         compile_allocations = allocations;
         fail_when_writing = 0;
         fail_at = 0;
-        call.len = bvjs_output_len(host);
+        CHECK((call.rc == BVJS_OK) == (cache != 0));
+        call.len = bvjs_cache_read(cache, NULL, 0);
         call.bytes = __real_malloc(call.len ? call.len : 1);
-        bvjs_output_read(host, call.bytes, call.len);
+        CHECK(bvjs_cache_read(cache, call.bytes, call.len) == call.len);
+        bvjs_cache_close(cache);
         if (failing > 0) {
             /* Nothing ran, so the runtime is still good. */
-            CHECK(load(host, "bloodVideo.onFrame(() => new Uint8Array(1))", NULL, 0) == BVJS_OK);
+            CHECK(load(host, "bloodVideo.onFrame(() => new Uint8Array(1))") == BVJS_OK);
             CHECK(bvjs_render(host, 0, 0) == BVJS_OK);
         }
         bvjs_close(host);
@@ -390,7 +393,7 @@ static void *recurse(void *config) {
         "bloodVideo.onFrame(() => new Uint8Array(1))";
     uint64_t host = bvjs_open(config);
     CHECK(host != 0);
-    int32_t rc = load(host, source, NULL, 0);
+    int32_t rc = load(host, source);
     if (rc != BVJS_OK) {
         uint8_t text[512];
         fwrite(text, 1, bvjs_output_read(host, text, sizeof text), stderr);
@@ -405,7 +408,7 @@ static void *recurse_near_the_end(void *host) {
     static const char source[] = "function down() { down() } down()";
     volatile char used[208 << 10];
     used[0] = 1;
-    CHECK(load(*(uint64_t *)host, source, NULL, 0) == BVJS_EXCEPTION);
+    CHECK(load(*(uint64_t *)host, source) == BVJS_EXCEPTION);
     CHECK(used[0] == 1);
     return NULL;
 }
@@ -438,8 +441,11 @@ static void small_stacks_do_not_overflow(void) {
 static void empty_strings_may_be_null(void) {
     BvjsConfig config = defaults();
     uint64_t host = bvjs_open(&config);
-    CHECK(bvjs_load(host, NULL, 0, NULL, 0, NULL, 0) == BVJS_OK);
-    CHECK(bvjs_compile(host, NULL, 0, NULL, 0) == BVJS_OK);
+    uint64_t cache;
+    CHECK(bvjs_load_source(host, NULL, 0, NULL, 0) == BVJS_OK);
+    CHECK(bvjs_compile(host, NULL, 0, NULL, 0, &cache) == BVJS_OK);
+    CHECK(bvjs_load(host, cache) == BVJS_OK);
+    bvjs_cache_close(cache);
     bvjs_close(host);
 }
 
@@ -457,7 +463,7 @@ static void refuses_times_out_of_range(void) {
         config.epoch_ms = edges[i];
         uint64_t host = bvjs_open(&config);
         CHECK(host != 0);
-        CHECK(load(host, "bloodVideo.onFrame(() => { Date.now(); return new Uint8Array(1) })", NULL, 0) == BVJS_OK);
+        CHECK(load(host, "bloodVideo.onFrame(() => { Date.now(); return new Uint8Array(1) })") == BVJS_OK);
         CHECK(bvjs_render(host, 0, BVJS_MAX_TIME_MS) == BVJS_OK);
         CHECK(bvjs_render(host, 0, -BVJS_MAX_TIME_MS) == BVJS_OK);
         CHECK(bvjs_render(host, 0, NAN) == BVJS_BAD_INPUT);
@@ -504,10 +510,11 @@ static void collects_again(void) {
     BvjsConfig config = defaults();
     uint64_t host = bvjs_open(&config);
     fail_when_writing = 1;
-    CHECK(bvjs_compile(host, bytes("t.js"), 4, bytes("1"), 1) != BVJS_OK);
+    uint64_t cache;
+    CHECK(compile_source(host, "1", &cache) != BVJS_OK);
     fail_when_writing = 0;
     fail_at = 0;
-    CHECK(load(host, "bloodVideo.onFrame(() => { for (let i = 0; i < 30000; i++) { const a = {}; a.a = a } return new Uint8Array(1) })", NULL, 0) == BVJS_OK);
+    CHECK(load(host, "bloodVideo.onFrame(() => { for (let i = 0; i < 30000; i++) { const a = {}; a.a = a } return new Uint8Array(1) })") == BVJS_OK);
     CHECK(bvjs_render(host, 0, 0) == BVJS_OK);
     BvjsStats stats;
     bvjs_stats(host, &stats);

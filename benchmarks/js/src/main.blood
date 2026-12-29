@@ -1,12 +1,6 @@
 namespace bvideo.bench.js
 
-const USAGE: str = "usage: bench compile BUNDLE.js CACHE | bench split BUNDLE.js RUNTIMES [CACHE] [FRAMES] | bench jump BUNDLE.js COUNT [CACHE] | bench project-split BUNDLE.js COMPOSITION LENGTH RUNTIMES | bench project-jump BUNDLE.js COMPOSITION LENGTH COUNT | bench frames SCRIPT.js COUNT OUT"
-
-priv fn compile(input: str, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
-    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
-    defer bvideo.js.Runtime.close(move rt)
-    std.sys.Fs.write(output, rt.compile(input, std.sys.Fs.read_text(input)?)?.bytes())?
-}
+const USAGE: str = "usage: bench split BUNDLE.js RUNTIMES [compiled|source] [FRAMES] | bench jump BUNDLE.js COUNT [compiled|source] | bench project-split BUNDLE.js COMPOSITION LENGTH RUNTIMES | bench project-jump BUNDLE.js COMPOSITION LENGTH COUNT | bench frames SCRIPT.js COUNT OUT"
 
 priv fn compile_once(name: str, source: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
@@ -14,11 +8,15 @@ priv fn compile_once(name: str, source: str) -> bvideo.js.Cache needs { bvideo.j
     rt.compile(name, source)?
 }
 
+priv fn run(split: bool, bundle: Bundle, count: u64, total: u64, length: u64) -> Report needs { bvideo.js.Engine, std.tasks.Tasks } {
+    if split { run_split(bundle, count, total, length) } else { run_jumps(bundle, count, length) }
+}
+
 /// Writes the bytes of frames `0..count`, one after another.
 priv fn dump_frames(script: str, count: u64, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
     defer bvideo.js.Runtime.close(move rt)
-    rt.load(script, std.sys.Fs.read_text(script)?)?
+    rt.load_source(script, std.sys.Fs.read_text(script)?)?
     let all = std.bytes.Bytes.new()
     for frame in 0..count {
         all.push_bytes(rt.render(frame.to_u32(), 0.0)?)
@@ -30,26 +28,29 @@ pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, bvideo.js.Engine } {
         let args = std.os.args()
         try {
-            if args.len() == 3 && args[0] == "compile" {
-                compile(args[1], args[2])?
-            } else if args.len() == 4 && args[0] == "frames" {
+            if args.len() == 4 && args[0] == "frames" {
                 dump_frames(args[1], std.num.parse_u64(args[2])?, args[3])?
-            } else if args.len() >= 3 && args.len() <= 5 && (args[0] == "split" || args[0] == "jump") {
+            } else if args.len() >= 3 && args.len() <= 5 && (args[0] == "split" || args[0] == "jump") && (args.len() == 3 || args[3] == "compiled" || args[3] == "source") {
                 let source = std.sys.Fs.read_text(args[1])?
-                let cache = bvideo.js.Cache.from_trusted_bytes(if args.len() >= 4 { std.sys.Fs.read(args[3])? } else { Vec.new<u8>() })
-                let bundle = Bundle { name: args[1], source, cache: if args.len() >= 4 { .Some(cache) } else { .None } }
                 let count = std.num.parse_u64(args[2])?
                 let total = if args.len() == 5 { std.num.parse_u64(args[4])? } else { 150 }
-                let report = if args[0] == "split" { run_split(bundle, count, total, FRAMES) } else { run_jumps(bundle, count, FRAMES) }
+                let report = if args.len() >= 4 && args[3] == "compiled" {
+                    let cache = compile_once(args[1], source)?
+                    defer bvideo.js.Cache.close(move cache)
+                    run(args[0] == "split", Bundle { script: .Compiled { cache } }, count, total, FRAMES)
+                } else {
+                    run(args[0] == "split", Bundle { script: .Source { name: args[1], text: source } }, count, total, FRAMES)
+                }
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else if args.len() == 5 && (args[0] == "project-split" || args[0] == "project-jump") {
                 let source = std.sys.Fs.read_text(args[1])?
                 // As a renderer would: compile once in this process, then every runtime loads the result.
                 let cache = compile_once(args[1], source)?
-                let bundle = Bundle { name: args[1], source, cache: .Some(cache), composition: .Some(args[2]) }
+                defer bvideo.js.Cache.close(move cache)
+                let bundle = Bundle { script: .Compiled { cache }, composition: .Some(args[2]) }
                 let length = std.num.parse_u64(args[3])?
                 let count = std.num.parse_u64(args[4])?
-                let report = if args[0] == "project-split" { run_split(bundle, count, length, length) } else { run_jumps(bundle, count, length) }
+                let report = run(args[0] == "project-split", bundle, count, length, length)
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else {
                 std.sys.Stdio.eprintln(USAGE)
