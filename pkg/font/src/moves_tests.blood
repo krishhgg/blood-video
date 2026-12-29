@@ -185,7 +185,7 @@ test "an HVAR table without room for its header counts as missing" {
 }
 
 test "widths that follow from the outlines are paid for" {
-    // 8 for each part, 1 for each point and 4 for each set.
+    // 8 for each part, 1 for each point, once more for each part that it is in, and 4 for each set.
     let spent = [0u64, 0, 0]
     // Glyph 1 without sets of moves, with 4,000, and glyph 3, which has a part.
     let fonts = [sample_with_moves([], [], 0), sample_with_moves(b"\x01\x00\x04", b"\x40\x00\x00\x80", 4000)]
@@ -195,5 +195,40 @@ test "widths that follow from the outlines are paid for" {
         let _ = units_at(f, if i == 2 { 3 } else { 1 }, f.weight_at(100, 1, 1000)?, mut work)?
         spent[i] = LINE_WORK - work
     }
-    assert "${[n for n in spent]}" == "[12, 16013, 20]"
+    assert "${[n for n in spent]}" == "[12, 16013, 24]"
+}
+
+/// A font with an axis whose "A" is a glyph of many points inside of eight parts, each of which turns it.
+priv fn deep_font(points: u64) -> Vec<u8> {
+    let glyf = std.bytes.Bytes.new()
+    let offsets: Vec<u64> = [0, 0]
+    for i in 1i64..9 {
+        glyf.push_bytes(words([-1, 0, 0, 0, 0, 0x82, i + 1, 0, 16000, 300, -300, 16000]))
+        offsets.push(glyf.len())
+    }
+    // All points are the same one. Two bytes stand for 256 of them.
+    glyf.push_bytes(words([1, 0, 0, 0, 0, points.to_i64() - 1, 0]))
+    for _ in 0..points / 256 { glyf.push_bytes(b"\x39\xFF") }
+    if points % 256 > 0 { glyf.push_bytes([0x39u8, (points % 256 - 1).to_u8()]) }
+    if glyf.len() % 2 > 0 { glyf.push_byte(0) }
+    offsets.push(glyf.len())
+    assemble(replace(outline_parts(10, 2, offsets, std.bytes.Bytes.into_vec(move glyf)), "fvar", fvar(["wght"])))
+}
+
+test "points inside of many parts are paid for at each level" {
+    // The first one has too few points to reach the limit if each counts only once.
+    for (points, length) in [(2900u64, 5000u64), (60000, 30)] {
+        let data = deep_font(points)
+        assert data.len() < 1200
+        let f = read_font(move data)?
+        let bold = f.weight_at(900, 1, 1000)?
+        assert f.outline_at(1, bold)?.points.len() == points
+        let results = [try { f.shape("A".repeat(length), EM, ShapeOptions { weight })?; "fits" } catch {
+            Malformed { table, problem, .. } => "$table $problem",
+            Unsupported { feature, .. } => "$feature",
+            OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
+        } for weight in [f.weight_at(400, 1, 1000)?, bold]]
+        // At the font's own weight the widths are in a table.
+        assert results == ["fits", "glyf Problem.TooComplex"]
+    }
 }

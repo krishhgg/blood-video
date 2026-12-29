@@ -10,8 +10,9 @@ priv struct Move {
     y: i64
 }
 
-/// Points moved by all sets of one request together. A set can move 65,535 points with 1 KB, so its size
-/// alone does not bound the time. The heaviest glyph of 32 real fonts needs 872.
+/// Points moved by all sets and all levels of parts of one request together. A set can move 65,535 points
+/// with 1 KB, so its size alone does not bound the time. The heaviest glyph of 785 real fonts needs
+/// 33,520.
 priv const MAX_MOVES: u64 = 4194304
 priv const GVAR: u32 = 0x67766172
 

@@ -163,7 +163,7 @@ A damaged `gvar` does not stop Chromium from loading a font, unless the table is
 
 One case is known to differ. In a font without `HVAR`, a set of moves with its peak at the font's own weight changes the widths in Chromium even at that weight. `font` does not look at `gvar` there.
 
-On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. The heaviest glyph of 32 real fonts moves 872, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
+On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. A point in a composite glyph counts once more for each level that it is in. The heaviest glyph of 785 real fonts needs 33,520, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
 
 ## How Chromium lays out a line
 

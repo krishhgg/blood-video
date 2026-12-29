@@ -47,6 +47,7 @@ pub fn Font.outline_at(f: Font, glyph: u32, weight: Weight) -> Outline fails { M
 @derive(Copy)
 priv struct Left {
     parts: u64
+    /// Moves of points, by `gvar` and by the parts that they are in.
     moves: u64
 }
 
@@ -195,6 +196,8 @@ priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64,
 
         let first = out.points.len()
         let part_frame = add_glyph(f, child, weight, depth + 1, mut left, mut out)?
+        // Each level goes over the points of its parts again.
+        spend(mut left.moves, out.points.len() - first, t, 0)?
         if flags & 0x200 != 0 { frame = part_frame }
         if a != 16384 || b != 0 || c != 0 || e != 16384 {
             for i in first..out.points.len() {
