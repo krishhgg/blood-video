@@ -11,7 +11,8 @@ priv struct Streams {
     instructions: std.bytes.Reader
 }
 
-/// Undoes the transformation of glyf and makes loca. Points are packed in the shortest way, so a font
+/// Undoes the transformation of glyf and makes loca. As in Chromium, bytes that are left over in a part
+/// or after the last one do not matter. Points are packed in the shortest way, so a font
 /// whose short loca was large enough before still fits.
 priv fn unpack_glyf(data: [u8]) -> Outlines fails { Error } {
     let r = std.bytes.Reader.new(data)
@@ -46,9 +47,11 @@ priv fn unpack_glyf(data: [u8]) -> Outlines fails { Error } {
 
     let out = std.bytes.Bytes.new()
     let loca = std.bytes.Bytes.new()
+    let lefts: Vec<u16> = Vec.with_capacity(glyphs)
     let scratch = Scratch { flags: [], xs: std.bytes.Bytes.new(), ys: std.bytes.Bytes.new() }
     for glyph in 0..glyphs {
-        push_offset(mut loca, out.len(), long)?
+        let start = out.len()
+        push_offset(mut loca, start, long)?
         let boxed = bit(boxes, glyph)
         let contours = u16_of(mut s.contours)?
         if contours == 0 {
@@ -61,12 +64,14 @@ priv fn unpack_glyf(data: [u8]) -> Outlines fails { Error } {
         } else {
             fail damaged("the number of contours")
         }
+        // xMin comes after the number of contours (OpenType, "glyf").
+        lefts.push(if out.len() > start { u16_of(mut std.bytes.Reader.new(out.view_range(start + 2, start + 4)))?.to_u16() } else { 0 })
         // Offsets must be even (OpenType, "Recommendations", loca).
         if out.len() % 2 != 0 { out.push_byte(0) }
         if out.len() > MAX_BYTES { fail Error.TooLarge }
     }
     push_offset(mut loca, out.len(), long)?
-    Outlines { glyphs, long, glyf: out.into_vec(), loca: loca.into_vec() }
+    Outlines { glyphs, long, glyf: out.into_vec(), loca: loca.into_vec(), lefts }
 }
 
 priv fn next_part(data: [u8], mut at: u64, mut sizes: std.bytes.Reader) -> [u8] fails { Error } {
@@ -121,9 +126,10 @@ priv fn add_simple(mut s: Streams, contours: u64, boxed: bool, overlap: bool, mu
     out.push_u64_be(0) // The bounding box, below.
     let points = 0u64
     for _ in 0..contours {
-        points += short_number(mut s.points)?
-        // The number of a contour's last point has 16 bits.
-        if points == 0 || points > 65536 { fail damaged("the number of points") }
+        let own = short_number(mut s.points)?
+        points += own
+        // A contour ends at a point of its own, and that point's number has 16 bits.
+        if own == 0 || points > 65536 { fail damaged("the number of points") }
         out.push_u16_be((points - 1).to_u16())
     }
 

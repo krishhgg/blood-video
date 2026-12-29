@@ -64,6 +64,10 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - A damaged file gives `Error.Damaged` with the reason, and a font collection `Error.Unsupported`. An unpacked font can have at most 64 MiB, else `Error.TooLarge`.
 - A font from a WOFF 1.0 file is the original byte for byte, if that was well formed. One from a WOFF2 file is not: the points in `glyf` can be packed in other ways, glyphs begin at even offsets, and the checksums follow from that. The tables stay in the order of the WOFF2 file.
 - Metadata and private data are skipped.
+- Chromium decides which damaged files count. It reads some that break the W3C documents, for example with other bytes than zeros as padding, or with bytes left over in a transformed table. It refuses some that the documents allow, such as a WOFF2 file whose total size in the header is less than the file. We tried 253 changed files in Chromium 161 and give the same answer, except:
+  - Bytes after the Brotli stream of a WOFF2 file are refused, because the Brotli package cannot tell where a stream ends. Chromium ignores them.
+  - A table that is there twice is refused. Chromium accepts it in WOFF 1.0 files and leaves out part of the font.
+  - What an untransformed table says is not checked here. That is up to `font.parse`.
 
 ## Supported
 

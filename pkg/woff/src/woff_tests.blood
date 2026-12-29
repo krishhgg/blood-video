@@ -113,24 +113,24 @@ priv struct Piece { flags: u64, tag: str = "", original: u64, body: Vec<u8> }
 
 priv fn piece(flags: u64, move body: Vec<u8>) -> Piece { Piece { flags, original: body.len(), body } }
 
-// Where the tables are in `sample`. hmtx comes before glyf, and another table between glyf and loca.
+// Where the tables are in `sample`. Another table is between glyf and loca.
 priv const AT_HEAD: u64 = 0
 priv const AT_HHEA: u64 = 1
 priv const AT_MAXP: u64 = 2
-priv const AT_HMTX: u64 = 3
-priv const AT_GLYF: u64 = 4
-priv const AT_OTHER: u64 = 5
-priv const AT_LOCA: u64 = 6
+priv const AT_GLYF: u64 = 3
+priv const AT_OTHER: u64 = 4
+priv const AT_LOCA: u64 = 5
+priv const AT_HMTX: u64 = 6
 
 priv fn sample() -> Vec<Piece> {
     [
         piece(1, Vec.filled(54, 0u8)),
         piece(2, join([Vec.filled(34, 0u8), words([3])])),
         piece(4, words([0, 0x5000, 5])),
-        piece(1 << 6 | 3, join([[3], words([500, 600, 700])])),
         piece(10, pack_glyf(sample_glyf())),
         Piece { flags: 63, tag: "Test", original: 3, body: [1, 2, 3] },
         Piece { flags: 11, original: 12, body: [] },
+        Piece { flags: 1 << 6 | 3, original: 16, body: join([[3], words([500, 600, 700])]) },
     ]
 }
 
@@ -162,20 +162,24 @@ priv fn woff2(pieces: Vec<Piece>) -> Vec<u8> {
         rows.push_str(p.tag)
         push_base128(mut rows, p.original)
         let outline = p.flags & 63 == 10 || p.flags & 63 == 11
-        if p.flags >> 6 != (if outline { 3 } else { 0 }) { push_base128(mut rows, p.body.len()) }
+        // A tag that is written out here is always that of a transformed glyf or a plain table.
+        if p.tag == "glyf" || p.flags >> 6 != (if outline { 3 } else { 0 }) { push_base128(mut rows, p.body.len()) }
         for b in p.body { body.push(b) }
     }
     let stream = stored(body)
     let out: Vec<u8> = []
     out.push_u32_be(0x774F4632)
     out.push_u32_be(0x00010000)
-    out.push_u32_be((48 + rows.len() + stream.len()).to_u32())
+    out.push_u32_be(aligned(48 + rows.len() + stream.len()).to_u32())
     out.push_u16_be(pieces.len().to_u16())
-    // The reserved field and the total are wrong here, which must not matter.
+    // The reserved field and the total are wrong here, which must not matter. This total is the least
+    // that Chromium takes.
     out.push_u16_be(9)
-    out.push_u32_be(9)
+    out.push_u32_be((aligned(48 + rows.len() + stream.len())).to_u32())
     out.push_u32_be(stream.len().to_u32())
-    join([out, Vec.filled(24, 0u8), rows, stream])
+    let file = join([out, Vec.filled(24, 0u8), rows, stream])
+    while file.len() % 4 != 0 { file.push(0) }
+    file
 }
 
 /// Why a file is refused, or "unpacked".
@@ -221,27 +225,23 @@ test "outlines that are not transformed stay as they are" {
     let p = sample()
     p[AT_GLYF] = piece(3 << 6 | 10, plain_glyf())
     p[AT_LOCA] = piece(3 << 6 | 11, plain_loca())
+    // Chromium takes the side bearings only from a transformed glyf.
+    assert verdict(woff2(p)) == "hmtx needs a transformed glyf"
+    let metrics = words([500, 0, 600, 0, 700, -1, 5, 7])
+    p[AT_HMTX] = piece(3, metrics.clone())
     let font = to_sfnt(woff2(p))?
-    assert named(font, GLYF) == plain_glyf()
-    assert named(font, HMTX) == words([500, 0, 600, 0, 700, -1, 5, 7])
-    // A glyph whose place is outside of glyf.
-    p[AT_LOCA].body = words([0, 12, 12, 24, 90, 99])
-    assert verdict(woff2(p)) == "a part ends too early"
+    assert named(font, GLYF) == plain_glyf() && named(font, LOCA) == plain_loca()
+    assert named(font, HMTX) == metrics
+    // Then the order does not matter either.
+    p.swap(AT_GLYF, AT_LOCA)
+    assert verdict(woff2(p)) == "unpacked"
 }
 
 test "a known tag may be written out" {
     let p = sample()
     p[AT_GLYF].flags = 63
     p[AT_GLYF].tag = "glyf"
-    // The length of the transformed table follows, which `woff2` only writes for flags 10.
-    let file = woff2(p)
-    let row = 48u64 + 2 + 2 + 2 + 3
-    assert file[row] == 63 && file[row + 1] == 'g'
-    let length: Vec<u8> = []
-    push_base128(mut length, p[AT_GLYF].body.len())
-    let longer = join([file.slice(0, row + 5 + length.len()), length.clone(), file.slice(row + 5 + length.len(), file.len())])
-    longer.put_u32_be(8, longer.len().to_u32())
-    assert named(to_sfnt(move longer)?, GLYF) == plain_glyf()
+    assert named(to_sfnt(woff2(p))?, GLYF) == plain_glyf()
 }
 
 test "points are read as in the table of the document" {
@@ -290,8 +290,12 @@ test "damaged outlines are refused" {
     let h = sample_glyf()
     h.parts[0] = words([1, 0, 1, -2, 1])
     assert with_glyf(h) == "the number of contours"
+    // A contour without points: first, and after another one of the same glyph.
     let points = sample_glyf()
     points.parts[1] = [0, 253, 0, 2, 5]
+    assert with_glyf(points) == "the number of points"
+    points.parts[0] = words([2, 0, 1, -1, 1])
+    points.parts[1] = [3, 0, 253, 0, 2, 5]
     assert with_glyf(points) == "the number of points"
     // Three steps of 30000 to the right: each fits into 16 bits, but not where they lead.
     let far = sample_glyf()
@@ -315,9 +319,35 @@ test "tables that do not match are refused" {
         p[table].body[at] = if table == AT_HEAD { 1 } else { 9 }
         assert verdict(woff2(p)) == want
     }
-    let p = sample()
-    p[AT_HMTX].body.push(0)
-    assert verdict(woff2(p)) == "the length of hmtx"
+    let widths = sample()
+    widths[AT_HHEA].body[35] = 0
+    assert verdict(woff2(widths)) == "hmtx has no widths"
+    // With four widths hmtx takes 18 bytes. Chromium accepts a larger length up to the next multiple of
+    // four.
+    for (n, want) in [(17u64, "the length of hmtx"), (18, "unpacked"), (20, "unpacked"), (21, "the length of hmtx")] {
+        let p = sample()
+        p[AT_HHEA].body[35] = 4
+        p[AT_HMTX] = Piece { flags: 1 << 6 | 3, original: n, body: join([[3], words([500, 600, 700, 800])]) }
+        assert verdict(woff2(p)) == want
+    }
+    for flags in [0u8, 4, 7] {
+        let p = sample()
+        p[AT_HMTX].body[0] = flags
+        assert verdict(woff2(p)) == "the flags of hmtx"
+    }
+    let early = sample()
+    early.swap(AT_GLYF, AT_HMTX)
+    assert verdict(woff2(early)) == "loca is before glyf"
+    let first = sample()
+    let hmtx = first.remove(AT_HMTX)?
+    first.insert(AT_GLYF, move hmtx)?
+    assert verdict(woff2(first)) == "hmtx is before glyf"
+    let full = sample()
+    full[AT_LOCA].body = [0, 0]
+    assert verdict(woff2(full)) == "the length of loca"
+    let empty = sample()
+    empty[AT_OTHER] = Piece { flags: 63, tag: "Test", original: 0, body: [] }
+    assert verdict(woff2(empty)) == "an empty table"
     let short = sample()
     short[AT_LOCA].original = 10
     assert verdict(woff2(short)) == "the length of loca"
@@ -331,11 +361,11 @@ test "tables that do not match are refused" {
     unknown[AT_HEAD].flags = 1 << 6 | 1
     assert verdict(woff2(unknown)) == "an unknown transformation of a table"
     let pieces = sample()
-    pieces.truncate(AT_LOCA)
+    pieces.remove(AT_LOCA)?
     assert verdict(woff2(pieces)) == "glyf and loca must come together"
+    pieces.remove(AT_GLYF)?
+    assert verdict(woff2(pieces)) == "hmtx needs a transformed glyf"
     pieces.truncate(AT_GLYF)
-    assert verdict(woff2(pieces)) == "hmtx needs a glyf table"
-    pieces.truncate(AT_HMTX)
     assert verdict(woff2(pieces)) == "unpacked"
     assert verdict(woff2([piece(2, [1])])) == "the head table is missing or too short"
 }
@@ -343,22 +373,35 @@ test "tables that do not match are refused" {
 test "damaged files are refused" {
     let good = woff2(sample())
     assert verdict(good.clone()) == "unpacked"
-    let header: [(u64, u32, str); 6] = [
-        (4, COLLECTION, "unsupported: font collections"),
+    let least = good.len().to_u32()
+    let header: [(u64, u32, str); 10] = [
+        (4, 0x74746366, "unsupported: font collections"),
+        (4, 0, "the kind of font inside"),
+        (16, least - 1, "the total in the header"),
+        (16, 128 << 20, "unpacked"),
+        (16, (128 << 20) + 1, "the total in the header"),
         (8, 1, "the header gives another length than the file has"),
         (12, 0, "the number of tables"),
         (20, 0xFFFFFFFF, "a part ends too early"),
         (28, 50, "the place of the metadata or private data"),
-        (44, 1, "the place of the metadata or private data"),
+        // A length without a place does not matter.
+        (44, 1, "unpacked"),
     ]
     for (at, value, want) in header {
         let bad = good.clone()
         bad.put_u32_be(at, value)
         assert verdict(move bad) == want
     }
-    let long = join([good.clone(), [0, 0, 0, 0]])
-    long.put_u32_be(8, long.len().to_u32())
-    assert verdict(move long) == "bytes after the last part"
+    for n in 1..5 {
+        let long = join([good.clone(), Vec.filled(n, 0u8)])
+        long.put_u32_be(8, long.len().to_u32())
+        long.put_u32_be(16, long.len().to_u32())
+        assert verdict(move long) == "bytes after the last part"
+    }
+    // A stream that is not Brotli, in a file whose tables say that they are empty.
+    let nothing = woff2([Piece { flags: 63, tag: "Test", original: 0, body: [] }])
+    nothing[54] = 0xFF
+    assert verdict(move nothing) == "the compressed data"
     // More and less data than the directory says.
     for n in [2u64, 4] {
         let p = sample()
@@ -367,20 +410,39 @@ test "damaged files are refused" {
     }
 }
 
-test "metadata and private data are skipped" {
-    let file = woff2(sample())
-    while file.len() % 4 != 0 { file.push(0) }
+/// The file with these bytes at its end, and with places and lengths for the metadata and the private
+/// data. Places count from the old end, and `None` stands for 0.
+priv fn with_extras(file: Vec<u8>, move tail: Vec<u8>, meta: (Option<u32>, u32, u32), private: (Option<u32>, u32)) -> Vec<u8> {
     let at = file.len().to_u32()
-    // The metadata is no Brotli stream, which must not matter.
-    let both = join([file, [9, 9, 9, 9, 9, 0, 0, 0, 7, 7]])
-    both.put_u32_be(8, both.len().to_u32())
-    both.put_u32_be(28, at)
-    both.put_u32_be(32, 5)
-    both.put_u32_be(40, at + 8)
-    both.put_u32_be(44, 2)
-    assert verdict(both.clone()) == "unpacked"
-    both[at.to_u64() + 6] = 1
-    assert verdict(both) == "bytes between two parts"
+    let out = join([file.clone(), tail])
+    out.put_u32_be(8, out.len().to_u32())
+    let fields = if file[3] == 'F' { 24u64 } else { 28 }
+    if file[3] == '2' { out.put_u32_be(16, out.len().to_u32()) }
+    out.put_u32_be(fields, if meta.0 is .Some(n) { at + n } else { 0 })
+    out.put_u32_be(fields + 4, meta.1)
+    out.put_u32_be(fields + 8, meta.2)
+    out.put_u32_be(fields + 12, if private.0 is .Some(n) { at + n } else { 0 })
+    out.put_u32_be(fields + 16, private.1)
+    out
+}
+
+test "metadata and private data are skipped where Chromium does" {
+    let new = woff2(sample())
+    let place = "the place of the metadata or private data"
+    for file in [new.clone(), woff1(to_sfnt(move new)?)] {
+        // The metadata is no Brotli stream, which must not matter.
+        for n in [5u64, 6, 7, 8] { assert verdict(with_extras(file, Vec.filled(n, 7u8), (.Some(0), 5, 9), (.None, 0))) == "unpacked" }
+        assert verdict(with_extras(file, Vec.filled(9, 0u8), (.Some(0), 5, 9), (.None, 0))) == "bytes after the last part"
+        assert verdict(with_extras(file, Vec.filled(4, 0u8), (.Some(0), 5, 9), (.None, 0))) == "a part ends too early"
+        for n in [11u64, 12] { assert verdict(with_extras(file, Vec.filled(n, 7u8), (.Some(0), 5, 9), (.Some(8), 3))) == "unpacked" }
+        assert verdict(with_extras(file, Vec.filled(8, 7u8), (.Some(0), 5, 9), (.Some(5), 3))) == place
+        assert verdict(with_extras(file, Vec.filled(9, 0u8), (.Some(4), 5, 9), (.None, 0))) == place
+        assert verdict(with_extras(file, Vec.filled(3, 7u8), (.None, 0, 0), (.Some(0), 3))) == "unpacked"
+        // Without a place the lengths do not matter, and with one the length may not be 0.
+        assert verdict(with_extras(file, [], (.None, 5, 9), (.None, 5))) == "unpacked"
+        assert verdict(with_extras(file, [], (.Some(0), 0, 5), (.None, 0))) == place
+        assert verdict(with_extras(file, [], (.None, 0, 0), (.Some(0), 0))) == place
+    }
 }
 
 test "a size in the header is not a size to allocate" {
@@ -431,7 +493,7 @@ test "damaged WOFF 1.0 files are refused" {
     let good = woff1(to_sfnt(woff2(sample()))?)
     // The first row is that of the table Test, and the second that of glyf.
     let cases: [(u64, u32, str); 8] = [
-        (4, COLLECTION, "unsupported: font collections"),
+        (4, 0x74746366, "the kind of font inside"),
         (12, 7 << 16 | 1, "the reserved field is not zero"),
         (16, 400, "the header gives another total than the tables have"),
         (24, 4, "the place of the metadata or private data"),
@@ -451,6 +513,47 @@ test "damaged WOFF 1.0 files are refused" {
     assert verdict(move huge) == "the font is larger than 64 MiB when unpacked"
 }
 
+/// A WOFF 1.0 file with more bytes at `at`, and the tables behind them moved.
+priv fn with_gap(file: Vec<u8>, at: u64, gap: Vec<u8>) -> Vec<u8> {
+    let out = join([file.slice(0, at), gap.clone(), file.slice(at, file.len())])
+    out.put_u32_be(8, out.len().to_u32())
+    for row in 0..number(file, 12) >> 16 {
+        let place = 48 + row * 20
+        if number(file, place) >= at { out.put_u32_be(place, (number(file, place) + gap.len()).to_u32()) }
+    }
+    out
+}
+
+test "places in a WOFF 1.0 file are read as in Chromium" {
+    let font = to_sfnt(woff2(sample()))?
+    let file = woff1(font)
+    // Where the tables start, and which one is compressed.
+    let starts = [number(file, 48 + row * 20) for row in 0..7]
+    starts.sort()
+    for i in 0..7 {
+        let gap = with_gap(file, starts[i], [7, 7, 7, 7])
+        if i == 0 { assert verdict(move gap) == "the place of a table" } else { assert to_sfnt(move gap)? == font }
+        assert verdict(with_gap(file, starts[i], [0, 0])) == "the place of a table"
+    }
+    // Bytes after a zlib stream do not matter, but its checksum does.
+    let row = 0u64
+    while number(file, 52 + row * 20) == number(file, 56 + row * 20) { row += 1 }
+    let end = number(file, 48 + row * 20) + number(file, 52 + row * 20)
+    let more = with_gap(file, end, [9, 9, 9, 9])
+    more.put_u32_be(52 + row * 20, number(file, 52 + row * 20).to_u32() + 4)
+    assert to_sfnt(more.clone())? == font
+    more[end - 1] ^= 1
+    assert verdict(move more) == "the compressed data"
+    // A stream that ends before the table does.
+    let short = file.clone()
+    for field in [16u64, 56 + row * 20] { short.put_u32_be(field, (number(file, field) + 4).to_u32()) }
+    assert verdict(move short) == "the compressed data"
+    // Two tables at one place.
+    let same = file.clone()
+    for row in 0..7 { if number(file, 48 + row * 20) == starts[2] { same.put_u32_be(48 + row * 20, starts[1].to_u32()) } }
+    assert verdict(move same) == "the place of a table"
+}
+
 test "other files come back unchanged" {
     let files: Vec<Vec<u8>> = [[], [0, 1], [0, 1, 0, 0, 0, 0], [0x77, 0x4F, 0x46]]
     for file in files { assert to_sfnt(file.clone())? == file }
@@ -461,11 +564,19 @@ test "every cut is refused" {
     for file in [woff2(p), woff1(to_sfnt(woff2(p))?)] {
         for n in 4..file.len() {
             assert verdict(file.slice(0, n)) != "unpacked"
-            // Also with a length in the header that fits. WOFF 1.0 may lack the padding at the end.
+            // Also with a length in the header that fits.
             let cut = file.slice(0, n)
             if n >= 12 { cut.put_u32_be(8, n.to_u32()) }
-            assert verdict(cut) != "unpacked" || file.len() - n < 4 && file[3] == 'F'
+            assert verdict(cut) != "unpacked"
         }
+    }
+    // The padding at the end must be whole, whatever its length.
+    for n in 3..7 {
+        p[AT_OTHER] = Piece { flags: 63, tag: "Test", original: n, body: Vec.filled(n, 1u8) }
+        let file = woff2(p)
+        let cut = file.slice(0, file.len() - 1)
+        cut.put_u32_be(8, cut.len().to_u32())
+        assert verdict(move cut) == "a part ends too early"
     }
     // Cuts of the tables inside, which Brotli cannot find.
     for i in [AT_HMTX, AT_GLYF] {
@@ -510,7 +621,7 @@ test "damaged bytes never trap" (seed: u64) {
             verdict(move bad).len()
         }
         let p = sample()
-        let i = next_random(mut state) % AT_OTHER
+        let i = [AT_HEAD, AT_HHEA, AT_MAXP, AT_GLYF, AT_HMTX][next_random(mut state) % 5]
         damage(mut p[i].body, 0, mut state)
         if verdict(woff2(p)) == "unpacked" { unpacked += 1 }
         let noise = [next_random(mut state).to_u8() for _ in 0..next_random(mut state) % 200]
