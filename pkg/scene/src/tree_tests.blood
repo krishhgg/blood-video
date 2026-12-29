@@ -1,0 +1,188 @@
+namespace bvideo.scene
+
+priv fn make(id: u32) -> bvideo.contract.Op { .Create { id, tag: "div", source: .None } }
+priv fn put(parent: u32, id: u32, before: u32) -> bvideo.contract.Op { .Insert { parent, id, before } }
+
+priv fn set(id: u32, name: str, value: str) -> bvideo.contract.Op { .SetStyle { id, name: name.clone(), value: value.clone() } }
+
+/// The tree in brackets, each element as its id and each text node as its text.
+priv fn shown(t: Tree, place: u64) -> str {
+    let n = t.node(place)
+    if n.kind == .Text { return "'${n.text}'" }
+    let out = "${n.id}"
+    let children = t.children(place)
+    if !children.is_empty() {
+        let parts = [shown(t, c) for c in children]
+        out.push("(")
+        out.push(std.text.join(parts, " "))
+        out.push(")")
+    }
+    out
+}
+
+/// The first problem with these operations on a tree that holds `0(1(2 3) 4)`.
+priv fn problem_of(ops: Vec<bvideo.contract.Op>) -> Option<BadScene> fails { BadScene } {
+    let t = small()?
+    let done = try t.apply(ops)
+    (move done).err()
+}
+
+priv fn small() -> Tree fails { BadScene } {
+    let t = Tree.new()
+    t.apply([make(1), make(2), make(3), make(4), put(1, 2, 0), put(0, 1, 0), put(1, 3, 0), put(0, 4, 0)])?
+    t
+}
+
+test "operations build and change a tree" {
+    let t = small()?
+    assert shown(t, ROOT) == "0(1(2 3) 4)"
+    t.apply([.CreateText { id: 9, text: "hi" }, put(1, 9, 3)])?
+    assert shown(t, ROOT) == "0(1(2 'hi' 3) 4)"
+    t.apply([.SetText { id: 9, text: "ho" }, put(1, 3, 2)])?
+    assert shown(t, ROOT) == "0(1(3 2 'ho') 4)"
+    // Moving to the end, to another parent, and before the sibling it is already before.
+    t.apply([put(1, 3, 0), put(4, 2, 0), put(1, 9, 3)])?
+    assert shown(t, ROOT) == "0(1('ho' 3) 4(2))"
+    t.apply([.Remove { id: 1 }])?
+    assert shown(t, ROOT) == "0(4(2))"
+    assert t.len() == 3
+    // The places of removed nodes are used again, with nothing left from before.
+    t.apply([make(10), put(4, 10, 2)])?
+    assert shown(t, ROOT) == "0(4(10 2))"
+    assert t.nodes.len() == 6
+}
+
+test "names keep their place and values change" {
+    let t = small()?
+    t.apply([set(2, "top", "1px"), set(2, "left", "2px"), set(2, "right", "3px")])?
+    t.apply([set(2, "top", "4px"), .RemoveStyle { id: 2, name: "left" }, set(2, "left", "5px")])?
+    let place = t.children(t.children(ROOT)[0])[0]
+    assert [d.name.clone() for d in t.node(place).style] == ["top", "right", "left"]
+    assert [d.value.clone() for d in t.node(place).style] == ["4px", "3px", "5px"]
+
+    let at = bvideo.contract.SourcePos { file: "a.tsx", line: 2, column: 3 }
+    t.apply([.SetAttribute { id: 2, name: "src", value: "a" }, .SetAttribute { id: 2, name: "lang", value: "ro" }, .SetClass { id: 2, class: "c" }, .SetSource { id: 2, source: .Some(at.clone()) }])?
+    t.apply([.RemoveAttribute { id: 2, name: "src" }])?
+    assert t.node(place).attributes == [Named { name: "lang", value: "ro" }]
+    assert t.node(place).class == "c"
+    assert t.node(place).source == .Some(at)
+}
+
+test "the tree does not depend on the way to it" {
+    let direct = Tree.new()
+    direct.apply([make(7), make(5), make(6), put(0, 7, 0), put(7, 5, 0), put(7, 6, 0)])?
+    let around = small()?
+    around.apply([.Remove { id: 2 }, make(7), put(0, 7, 1), make(6), put(7, 6, 0), .Remove { id: 1 }, .Remove { id: 4 }])?
+    around.apply([make(5), put(7, 5, 6)])?
+    assert shown(direct, ROOT) == shown(around, ROOT)
+}
+
+test "messages that do not fit the tree are refused" {
+    let cases: Vec<(Vec<bvideo.contract.Op>, u64, Problem)> = [
+        ([put(0, 8, 0)], 0, .NoSuchNode),
+        ([put(8, 2, 0)], 0, .NoSuchNode),
+        ([put(1, 2, 8)], 0, .NoSuchNode),
+        ([.Remove { id: 8 }], 0, .NoSuchNode),
+        ([put(0, 5, 0), make(5)], 0, .NoSuchNode),
+        ([.Remove { id: 1 }, .SetClass { id: 2, class: "a" }], 1, .NoSuchNode),
+        ([make(3)], 0, .IdUsedTwice),
+        ([make(5), put(0, 5, 0), .Remove { id: 5 }, make(5)], 3, .IdUsedTwice),
+        ([make(0)], 0, .IdUsedTwice),
+        ([.SetText { id: 2, text: "a" }], 0, .WrongKind),
+        ([.SetClass { id: 0, class: "a" }], 0, .WrongKind),
+        ([.Remove { id: 0 }], 0, .WrongKind),
+        ([put(1, 0, 0)], 0, .WrongKind),
+        ([.CreateText { id: 5, text: "" }, put(0, 5, 0), put(5, 2, 0)], 2, .WrongKind),
+        ([.CreateText { id: 5, text: "" }, .SetStyle { id: 5, name: "top", value: "0" }], 1, .WrongKind),
+        ([.CreateText { id: 5, text: "" }, .SetAttribute { id: 5, name: "src", value: "0" }], 1, .WrongKind),
+        ([.CreateText { id: 5, text: "" }, .SetSource { id: 5, source: .None }], 1, .WrongKind),
+        ([put(0, 4, 2)], 0, .NotAChild),
+        ([make(5), put(0, 4, 5)], 1, .NotAChild),
+        ([put(1, 2, 2)], 0, .NotAChild),
+        ([put(2, 1, 0)], 0, .Cycle),
+        ([put(1, 1, 0)], 0, .Cycle),
+        ([put(3, 3, 0)], 0, .Cycle),
+        ([make(5), put(5, 5, 0)], 1, .Cycle),
+        ([make(5)], 1, .LeftOutside),
+    ]
+    for (ops, op, problem) in cases {
+        assert problem_of(ops)? == .Some(BadScene { op, problem })
+    }
+    assert problem_of([put(4, 1, 0)])? == .None
+    assert problem_of([.Remove { id: 2 }, make(5), put(0, 5, 0)])? == .None
+    assert problem_of([make(5), .Remove { id: 5 }])? == .None
+}
+
+test "a parent without its last child can get another one" {
+    let t = small()?
+    t.apply([.Remove { id: 4 }, make(5), put(0, 5, 0)])?
+    assert [t.node(c).id for c in t.children(ROOT)] == [1, 5]
+}
+
+test "a problem names the operation" {
+    let d = BadScene { op: 3, problem: .Cycle }.to_diagnostic()
+    assert d.code == "BV9002"
+    assert d.feature == "scene operation 3"
+    assert d.message == "the node would be inside itself"
+}
+
+test "a removed id cannot come back in the message that removes it" {
+    assert problem_of([.Remove { id: 2 }, make(2), put(0, 2, 0)])? == .Some(BadScene { op: 1, problem: .IdUsedTwice })
+}
+
+test "a failed message makes the tree useless" {
+    let t = small()?
+    assert (try t.apply([.Remove { id: 2 }, .Remove { id: 2 }])).is_err()
+    assert (try t.apply([])).err() == .Some(BadScene { op: 0, problem: .Broken })
+}
+
+/// A chain of `n` elements under the root, built from the outside in or from the inside out.
+priv fn chain(n: u32, inwards: bool) -> Option<BadScene> {
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = [make(i) for i in 1..n + 1]
+    for i in 1..n + 1 {
+        let id = if inwards { i } else { n + 1 - i }
+        ops.push(put(id - 1, id, 0))
+    }
+    let done = try t.apply(ops)
+    (move done).err()
+}
+
+test "nesting has a limit" {
+    for inwards in [true, false] {
+        assert chain(512, inwards) == .None
+        assert chain(513, inwards).map({ move b => b.problem }) == .Some(.TooDeep)
+    }
+}
+
+test "a branch cannot go below the limit" {
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = [make(i) for i in 1..513u32]
+    for i in 1..513u32 { ops.push(put(i - 1, i, 0)) }
+    t.apply(ops)?
+    assert (try t.apply([make(600), make(601), put(600, 601, 0), put(512, 600, 0)])).err() == .Some(BadScene { op: 3, problem: .TooDeep })
+}
+
+test "names have a limit" {
+    let ops = [bvideo.contract.Op.SetStyle { id: 2, name: "--a$i", value: "" } for i in 0..512]
+    assert problem_of(ops)? == .None
+    ops.push(.SetStyle { id: 2, name: "--a0", value: "1" })
+    assert problem_of(ops)? == .None
+    ops.push(.SetStyle { id: 2, name: "--b", value: "" })
+    assert problem_of(ops)? == .Some(BadScene { op: 513, problem: .TooManyNames })
+}
+
+test "large messages take time in proportion" {
+    // Every node goes to the front of one parent, with ids in falling order. Searching through the
+    // children or the ids would take far longer than the time limit of a test.
+    let count = 200_000u32
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = []
+    for i in 0..count {
+        ops.push(make(count - i))
+        ops.push(put(0, count - i, if i == 0 { 0 } else { count - i + 1 }))
+    }
+    t.apply(ops)?
+    assert t.children(ROOT).len() == count.to_u64()
+    assert t.node(t.children(ROOT)[0]).id == 1
+}
