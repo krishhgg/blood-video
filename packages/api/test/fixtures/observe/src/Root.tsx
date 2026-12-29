@@ -1,14 +1,18 @@
 import { Component, createContext, createElement, Fragment, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { linearTiming, springTiming, TransitionSeries, useTransitionProgress } from "@remotion/transitions";
+import { fade } from "@remotion/transitions/fade";
+import { none } from "@remotion/transitions/none";
 import * as api from "remotion";
 import { confirm, confirm2, confirm3 } from "./confirm";
 import * as development from "./development";
 import { edges, edges2 } from "./edges";
-import { type Api, build, observe, plain, type Tree } from "./evaluate";
+import { type Api, build, observe, plain, timingOf, type Tree } from "./evaluate";
 import { far } from "./far";
 import { margin } from "./margin";
 import * as heldout from "./heldout";
 import { colors2, mixed, mixed2, small } from "./small";
 import * as springs from "./springs";
+import { transitions } from "./transitions";
 
 const { AbsoluteFill, cancelRender, Composition, continueRender, delayRender, Folder, Freeze, Img, Loop, Sequence, Series, Still, Track, useCurrentFrame, useVideoConfig } = api;
 const emit = (value: unknown) => console.log(`OBSERVED ${JSON.stringify(value)}`);
@@ -24,7 +28,7 @@ const useReport = (report: () => void) =>
   });
 
 const { springs60, springs50, limits, steady } = springs;
-const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60, springs50, limits, steady, edges, edges2, ...small, mixed, mixed2, colors2, ...far, ...margin };
+const sets = { development, heldout, confirm, confirm2, confirm3, springs, springs60, springs50, limits, steady, edges, edges2, ...small, mixed, mixed2, colors2, ...transitions, ...far, ...margin };
 type SetProps = { set: keyof typeof sets };
 
 /** One case per frame. */
@@ -32,7 +36,7 @@ const Values = ({ set }: SetProps) => {
   const index = useCurrentFrame();
   useReport(() => {
     const item = sets[set].cases[index];
-    if (item) emit({ index, ...item, outputs: observe(api as unknown as Api, item) });
+    if (item) emit({ index, ...item, outputs: observe({ ...api, linearTiming, springTiming } as unknown as Api, item) });
   });
   return null;
 };
@@ -70,11 +74,34 @@ const LoopProbe = ({ id }: { id: string }) => <i id={id}>{JSON.stringify(plain([
 const FreezeBelow = ({ below, ...props }: { below: number; frame: number; children: ReactNode }) => <Freeze {...props} active={(frame) => frame < below} />;
 const FreezeWhen = ({ value, ...props }: { value: unknown; frame: number; children: ReactNode }) => <Freeze {...props} active={() => value as boolean} />;
 const Wrapped = (props: { durationInFrames: number; children: ReactNode }) => <Series.Sequence {...props} />;
-const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Handles, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
+const ProgressProbe = ({ id }: { id: string }) => {
+  const { durationInFrames, width, height } = useVideoConfig();
+  const { entering, exiting, isInTransitionSeries } = useTransitionProgress();
+  return <i id={id}>{JSON.stringify(plain([useCurrentFrame(), durationInFrames, width, height, entering, exiting, isInTransitionSeries]))}</i>;
+};
+/** The documented props of a presentation, and what the hooks give in its place. */
+const Shown = ({ children, presentationDirection, presentationProgress, presentationDurationInFrames, passedProps }: { children: ReactNode; presentationDirection: string; presentationProgress: number; presentationDurationInFrames: number; passedProps: object }) => (
+  <u>
+    <s>{JSON.stringify(plain([presentationDirection, presentationProgress, presentationDurationInFrames, passedProps, useCurrentFrame(), useVideoConfig().durationInFrames]))}</s>
+    {children}
+  </u>
+);
+const presentations: Record<string, (options: never) => unknown> = { fade, none, shown: (props) => ({ component: Shown, props }) };
+/** A timing or presentation is written as [name, options]. */
+const prepare = ({ timing, presentation, ...props }: { timing?: [string]; presentation?: [string, never] }) => ({
+  ...props,
+  ...(timing ? { timing: timingOf({ Easing: api.Easing, linearTiming, springTiming } as unknown as Api, timing) } : {}),
+  ...(presentation ? { presentation: presentations[presentation[0]]!(presentation[1]) } : {}),
+});
+const WrappedScene = (props: { durationInFrames: number; children: ReactNode }) => <TransitionSeries.Sequence {...props} />;
+const inTransitions = { ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
+const parts = { ...inTransitions, AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Handles, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
-class Catch extends Component<{ children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+/** An error counts for its own frame only: the next frame begins again, also in the same tab. */
+class Catch extends Component<{ frame: number; children: ReactNode }, { failed: boolean; frame: number }> {
+  override state = { failed: false, frame: this.props.frame };
   static getDerivedStateFromError = () => ({ failed: true });
+  static getDerivedStateFromProps = ({ frame }: { frame: number }, state: { frame: number }) => (frame === state.frame ? null : { failed: false, frame });
   override render() {
     return this.state.failed ? <b data-error="" /> : this.props.children;
   }
@@ -94,8 +121,9 @@ const Trees = ({ set }: SetProps) => {
       frame,
       trees: [...root.current!.children].map((holder) => {
         if (holder.querySelector("[data-error]")) return { error: true };
+        if (set === "drawn" || set === "drawn2") return { text: holder.textContent };
         const elements = [...holder.querySelectorAll("*")];
-        return set !== "development" && !(set in small) ? { text: elements.flatMap((e) => (e.tagName === "I" ? [[e.id, e.textContent]] : [])) } : { text: holder.textContent, elements: elements.map(describe) };
+        return set !== "development" && !(set in small) && !(set in transitions) ? { text: elements.flatMap((e) => (e.tagName === "I" ? [[e.id, e.textContent]] : [])) } : { text: holder.textContent, elements: elements.map(describe) };
       }),
     });
   });
@@ -103,7 +131,7 @@ const Trees = ({ set }: SetProps) => {
     <div ref={root}>
       {(sets[set].trees as Tree[]).map((tree, index) => (
         <div key={index}>
-          <Catch>{build(createElement, parts, tree) as ReactNode}</Catch>
+          <Catch frame={frame}>{build(createElement, parts, tree) as ReactNode}</Catch>
         </div>
       ))}
     </div>

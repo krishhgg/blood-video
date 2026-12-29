@@ -35,6 +35,8 @@ Everything here is refused with a diagnostic.
 - **The length of a spring that swings past its end, and that includes the default spring** (damping 10, mass 1, stiffness 100). This concerns `measureSpring()`, `Easing.spring()`, and `spring()` with `durationInFrames` or `reverse`. They work only with a damping of at least `2 * sqrt(mass * stiffness)`, which is 20 for the default mass and stiffness. `Easing.spring()` without a configuration is refused too. The diagnostic names the smallest damping that works.
 - **Such a length above 120 fps, or of more than 5 seconds.**
 - **`spring()` and `measureSpring()` below 23 fps.** How a spring moves there has not been worked out yet. 23.976 is the lowest frame rate that real projects use, and `frame / fps` is the time there and at 23.
+- **`springTiming()` without a `damping`**, because it needs the length of its spring, and the default spring swings. `springTiming({ config: { damping: 200 } })` works. The other limits of `spring()` apply too.
+- **A `<TransitionSeries.Transition>` without a `presentation`.** That would be `slide()`, which is not supported yet. Name `none()` or `fade()`.
 - `interpolate()` to text, tuples or booleans, `outputType`, and `Easing.spring({ allowTail: true })`.
 
 `spring()` without `durationInFrames` and `reverse` works for every spring from 23 fps on.
@@ -69,11 +71,11 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `colors`, `mixed`, `mixed2` and `colors2`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `colors`, `mixed`, `mixed2`, `colors2`, `looks`, `order`, `scenes`, `whole`, `overlays`, `timings`, `halves`, `drawn` and `drawn2`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
-The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop`, `track` and `colors` before it was. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop`, `track`, `colors`, `looks`, `order`, `scenes`, `whole`, `overlays` and `timings` before it was. `halves` was chosen by hand after it, to test one rule about overlays that `drawn` had shown. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
 
 | Set | Values that differ at first | Pages that differ at first | Cause |
 | --- | --- | --- | --- |
@@ -87,6 +89,8 @@ The `development` cases were chosen by hand while the code was written, and `sti
 | `mixed` | – | Not counted, of 18,000 | `Sequence`, `Series`, `Loop`, `Freeze` and `Track` inside each other. `Freeze` counted from the composition and not from the nearest parent. Rounding kept a frame in the round of a loop before. Last digits, see below. |
 | `mixed2` | – | 9 of 12,000 | The same with more fractions. Only the last digit: `Series` added up the starts of its scenes in another order. |
 | `colors2` | 0 of 3,200 | – | `interpolateColors` |
+| `drawn` | – | 137 of 9,000 | `TransitionSeries` inside each other. A mistake in a series was an error before the series was visible. The limits of an overlay of odd length were rounded. |
+| `drawn2` | – | 0 of 9,000 | The same with another seed |
 
 A page is one tree of `Sequence` elements at one frame. All causes are fixed, but for the last digit of a frame number in one tree of `mixed` (6 pages) and one of `mixed2` (1 page). There a `Loop` whose length is a fraction gives 7e-15 or -2e-15 where Remotion gives 0, so `useCurrentFrame() === 0` is false. The test names these pages. **A component in a loop that hands out a frame closer than 1e-9 to a whole one, but not whole, gives a warning (BV3003).** All 7 pages have it, and so do 236 others in which the frame is the same as in Remotion. Outside of loops such frames exist too. There they are the same on all recorded pages, so nothing is said.
 
@@ -94,7 +98,11 @@ The last cause was rounding: `-5.13 + 10.13` is 5.000000000000001 in JavaScript,
 
 The first run of these sets used a formula for springs at low frame rates whose source could not be shown. It has been removed, so for springs these results say nothing about the code that is here now. The five sets under "Known gaps" were recorded later.
 
-All recorded values stay in the files, also those that we refuse. Of 113,868 values, the test compares 80,168 and counts the others by reason: 30,678 need the length of a spring that swings, 1,935 a length of more than 5 seconds, 260 a length above 120 fps, 803 are below 23 fps, and 24 differ on purpose.
+In the first recording of `drawn`, 272 pages were errors that Remotion does not have: after an error, our recorder showed one for all later frames of the same tab. Now each frame begins again. All sets for transitions were recorded again with it, and the 137 pages are the first code against that recording.
+
+In the sets for transitions, numbers count with 12 digits, because our springs differ in the last ones. An element that Remotion puts around overlays is not compared. It has `display: contents` and draws nothing, and we leave it out, so only CSS that counts children can see it.
+
+All recorded values stay in the files, also those that we refuse. Of 114,927 values, the test compares 81,225 and counts the others by reason: 30,678 need the length of a spring that swings, 1,935 a length of more than 5 seconds, 260 a length above 120 fps, 803 are below 23 fps, and 26 differ on purpose.
 
 Left out, because the installed Remotion did not return in time: `measureSpring()` with a stiffness of 0, `spring()` with a `durationInFrames` and a `durationRestThreshold` of 0, and `spring()` with a `delay` of -Infinity.
 
@@ -119,8 +127,14 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
 | `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
+| `TransitionSeries` | What `Sequence` has |
+| `TransitionSeries.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop`. `from` has no effect. |
+| `TransitionSeries.Transition` | `timing` and `presentation`, also your own. A `presentation` is needed. Not `motionBlur`. |
+| `TransitionSeries.Overlay` | `durationInFrames`, `offset`, `hidden` |
+| `linearTiming`, `springTiming`, `useTransitionProgress` | Everything but the [springs that swing](#limits) |
+| `none`, `fade` | Everything |
 
-Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
+Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/slide`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.

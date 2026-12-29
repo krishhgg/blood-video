@@ -8,6 +8,8 @@ export type Case =
   | { call: "interpolate"; inputRange: Value[]; outputRange: Value[]; options?: Record<string, unknown>; easing?: Curve | Curve[]; inputs: Value[] }
   | { call: "spring" | "measureSpring"; options: Record<string, unknown>; vary: string; inputs: Value[] }
   | { call: "interpolateColors"; inputRange: Value[]; outputRange: unknown[]; options?: Record<string, unknown>; easing?: Curve | Curve[]; inputs: Value[] }
+  | { call: "timingLength"; timing: [name: string, options?: Record<string, unknown>]; inputs: Value[] }
+  | { call: "timingProgress"; timing: [name: string, options?: Record<string, unknown>]; fps: number; inputs: Value[] }
   | { call: "staticFile"; inputs: unknown[] };
 /** JSON has no NaN, infinities, negative zero or undefined, so these are written as "#NaN" and so on. */
 export type Value = number | string;
@@ -21,6 +23,12 @@ export interface Api {
   spring: (...args: never[]) => unknown;
   measureSpring: (...args: never[]) => unknown;
   staticFile: (...args: never[]) => unknown;
+  linearTiming: (...args: never[]) => unknown;
+  springTiming: (...args: never[]) => unknown;
+}
+export interface Timing {
+  getDurationInFrames(options: { fps: number }): number;
+  getProgress(options: { frame: number; fps: number }): number;
 }
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -70,9 +78,22 @@ function run(api: Api, item: Case, input: unknown): unknown {
       else options[outer] = { ...(options[outer] as object), [inner]: input };
       return call(item.call, options);
     }
+    case "timingLength":
+      return timingOf(api, item.timing).getDurationInFrames({ fps: input as number });
+    case "timingProgress":
+      return timingOf(api, item.timing).getProgress({ frame: input as number, fps: item.fps });
     case "staticFile":
       return call("staticFile", input);
   }
+}
+
+/** ["linear", options] and ["spring", options]. "own" goes from one number to another in even steps. */
+export function timingOf(api: Pick<Api, "Easing" | "linearTiming" | "springTiming">, [name, given = {}]: [name: string, options?: Record<string, unknown>]): Timing {
+  const options = real(given) as Record<string, unknown>;
+  if (options["easing"]) options["easing"] = curveOf(api.Easing as Easings, options["easing"] as Curve);
+  if (name !== "own") return ((name === "linear" ? api.linearTiming : api.springTiming) as (options: unknown) => Timing)(options);
+  const { frames, from = 0, to = 1 } = options as { frames: number; from?: number; to?: number };
+  return { getDurationInFrames: () => frames, getProgress: ({ frame }) => from + ((to - from) * frame) / frames };
 }
 
 const structuredCopy = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
@@ -91,7 +112,9 @@ export type Tree = [name: string, props?: Record<string, unknown> | null, ...chi
 
 export function build(createElement: (...args: never[]) => unknown, parts: Record<string, unknown>, [name, props, ...children]: Tree): unknown {
   const create = createElement as (...args: unknown[]) => unknown;
-  return create(parts[name] ?? name, real(props ?? {}), ...children.map((child) => {
+  const prepare = parts[`#${name}`] as ((props: object) => object) | undefined;
+  const given = real(props ?? {}) as object;
+  return create(parts[name] ?? name, prepare ? prepare(given) : given, ...children.map((child) => {
     if (typeof child === "string" || child === null) return child;
     if (child[0] !== "#list") return build(createElement, parts, child);
     return (child.slice(2) as Tree[]).map(([name, props, ...inner], key) => build(createElement, parts, [name, { ...props, key }, ...inner]));
