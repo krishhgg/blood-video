@@ -10,6 +10,8 @@ export { Composition, Folder, registerRoot, Still } from "./composition.ts";
 export type { CompositionProps } from "./composition.ts";
 export { Freeze, Loop, Series, Track } from "./scenes.ts";
 export type { FreezeProps, LoopProps, SeriesProps, SeriesSequenceProps, TrackProps } from "./scenes.ts";
+export { interpolateColors } from "./colors.ts";
+export type { InterpolateColorsOptions } from "./colors.ts";
 export { cancelRender, continueRender, delayRender } from "./delay.ts";
 export { Easing } from "./easing.ts";
 export type { EasingFunction } from "./easing.ts";
