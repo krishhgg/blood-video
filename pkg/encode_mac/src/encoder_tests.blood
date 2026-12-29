@@ -185,6 +185,7 @@ test "with B-frames packets still follow the contract at every frame rate" {
             let .Some(out) = check_stream(Config { timescale, frame_duration, reorder: true, surfaces: MIN_REORDER_SURFACES, ..SMALL }, 24)? else { return }
             let reordered = false
             for i in 0..out.len() {
+                assert (out[i].pts - out[i].dts).to_u64() <= MAX_LEAD * frame_duration
                 // One fixed shift for the whole video.
                 assert out[i].dts == (i.to_i64() - REORDER_SHIFT.to_i64()) * frame_duration.to_i64()
                 if i > 0 && out[i].pts < out[i - 1].pts { reordered = true }
@@ -305,6 +306,50 @@ test "an encoder error in the middle of a video is repeated by every later call"
 
 @target(os: "macos")
 @tag("hardware")
+test "finish still returns the packets from before an error in acquire" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(Config { reorder: true, ..SMALL }, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        // With B-frames the encoder holds the first pictures back.
+        for n in 0i64..3i64 { e.encode(cpu_frame(SMALL, .I420, n.to_u64()), n, 1, mut out)? }
+        let early = out.len()
+        assert early < 3
+        // Let them finish without taking their packets, then report an error.
+        check("complete", Video.complete(some(e.session, "session")?, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 }))?
+        e.sent += 1
+        output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, -12902, 0, .None)
+        assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert out.len() == 3
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "CPU frames share the limit with the surfaces that the renderer holds" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(Config { surfaces: 2, ..SMALL }, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let .Surface { frame: a } = e.acquire(0)? else { assert false; return }
+        let .Surface { frame: b } = e.acquire(0)? else { assert false; return }
+        let next = cpu_frame(SMALL, .I420, 0)
+        assert (try { e.encode(next, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert e.sent == 0
+        // It was the renderer's mistake, so the same picture is fine once a surface is back.
+        e.release(a)?
+        for n in 0i64..4i64 {
+            e.encode(next, n, 1, mut out)?
+            assert e.held + e.sent - e.received <= 2
+        }
+        e.release(b)?
+        assert (e.finish(mut out)?).frames == 4 && out.len() == 4
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
 test "an encoder can be closed with pictures still inside" {
     provide { Apple, std.Unsafe } {
         let .Some(e) = open_or_skip(Config { reorder: true, ..SMALL }, .Hardware)? else { return }
@@ -359,11 +404,14 @@ test "a sample without attachments is a key packet" {
 test "settings the encoder cannot take are refused" {
     check_config(SMALL)?
     check_config(Config { surfaces: 1, ..SMALL })?
+    check_config(Config { reorder: true, frame_duration: 268435455, ..SMALL })?
     for bad in [
         Config { width: 319, ..SMALL }, Config { height: 0, ..SMALL }, Config { timescale: 0, ..SMALL },
         Config { timescale: 2147483648, ..SMALL }, Config { frame_duration: 0, ..SMALL },
         Config { frame_duration: 2147483648, ..SMALL }, Config { bit_rate: 0, ..SMALL }, Config { surfaces: 0, ..SMALL },
         Config { reorder: true, surfaces: MIN_REORDER_SURFACES - 1, ..SMALL },
+        // With B-frames, the shifted decode times must still fit the contract.
+        Config { reorder: true, frame_duration: 268435456, ..SMALL },
     ] { assert (try { check_config(bad)?; "none" } catch { e => code_of(e) }) == "invalid" }
 }
 

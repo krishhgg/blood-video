@@ -32,6 +32,8 @@ priv const MIN_REORDER_SURFACES: u64 = 4
 /// allows for 4 reference frames, so 4 leaves room for other models. `decode_time` fails if one
 /// needs more.
 priv const REORDER_SHIFT: u64 = 4
+/// Frames that `pts` may be ahead of the moved `dts` with `reorder`. The Apple M5 encoder reaches 7.
+priv const MAX_LEAD: u64 = 8
 /// How long the encoder may take over one picture before we call it stuck.
 priv const STALL_MS: u64 = 5000
 priv const BGRA: i32 = 1111970369
@@ -255,6 +257,7 @@ priv fn check_config(c: Config) fails { bvideo.contract.MediaError } {
     bvideo.contract.Picture { format: .Nv12, color: .Bt709Limited, alpha: .Opaque, width: c.width, height: c.height }.check()?
     if c.timescale == 0 || c.timescale.to_u64() > bvideo.contract.MAX_INT { fail invalid("timescale is out of range") }
     if c.frame_duration == 0 || c.frame_duration > bvideo.contract.MAX_INT { fail invalid("frame duration is out of range") }
+    if c.reorder && c.frame_duration > bvideo.contract.MAX_INT / MAX_LEAD { fail invalid("frame duration is too long for B-frames") }
     if c.bit_rate <= 0 { fail invalid("bit rate must be above zero") }
     if c.surfaces < (if c.reorder { MIN_REORDER_SURFACES } else { 1 }) { fail invalid("too few surfaces") }
 }
@@ -542,11 +545,14 @@ priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration:
     if picture.width != e.config.width || picture.height != e.config.height { fail invalid("the frame has another size than the video") }
     if frame is .Gpu { .. } && picture.format != .Bgra8 { fail invalid("a surface is always BGRA") }
     if picture.alpha != .Opaque { fail unsupported("H.264 has no alpha") }
-    e.rules.push(frame, pts, duration)?
     let session = some(e.session, "encoder")?
-    while e.sent - e.received >= e.config.surfaces {
-        if !take_output(mut e, STALL_MS)? { fail failed("the encoder returned nothing for ${STALL_MS} ms") }
+    // This comes before `push`, so that the caller can repeat a picture that found no room.
+    while e.held + e.sent - e.received >= e.config.surfaces {
+        if e.sent > e.received && take_output(mut e, STALL_MS)? { continue }
+        if e.held > 0 { fail invalid("no room for a picture: release a surface first") }
+        fail failed("the encoder returned nothing for ${STALL_MS} ms")
     }
+    e.rules.push(frame, pts, duration)?
     let surface = encodable_surface(mut e, frame)?
     defer Foundation.release(surface)
     for (key, value) in [
@@ -565,9 +571,9 @@ priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration:
 
 /// Wait for the last packet. Fails if a picture gave none.
 pub fn Encoder.finish(mut e: Encoder, mut out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    defer out.append_move(std.mem.take(mut e.ready))
     check_open(e)?
     e.finished = true
-    defer out.append_move(std.mem.take(mut e.ready))
     let pool = Foundation.pool_push()
     defer Foundation.pool_pop(pool)
     drain(mut e) catch { error => {
