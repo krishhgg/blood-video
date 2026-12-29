@@ -188,7 +188,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 `rounding.blood`, before filling, at every size:
 
 1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
-2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The inner ends of the pieces are rounded from the upper end of the part down: how far a point lies below that end is rounded to 1/4 px and added to the rounded height of the end. A point that would lie below the rounded lower end moves up to it, and one at the same height as the point above it is left out.
+2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The upper end goes to 1/4 px, and the whole part moves with it. Then each inner point is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, its height goes to the nearest whole row, and it moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px and it does not move sideways. All halves go up. A point that would lie below the rounded lower end moves up to it, and one that is not below the rounded point before it is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px. For large ones this is probably wrong, see [Single glyphs](#single-glyphs).
 
 ### Step 2: contrast
@@ -218,7 +218,7 @@ The two steps were worked out from Chromium's output for shapes that are not let
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
-- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 2.5 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were not used to find the rules.
+- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 2.0 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were not used to find the rules.
 
 The limits for curves come from 600 random curves that bend by about 3.75, 15 or 60 px, and were then checked with 800 others. A curve tells which number of pieces Chromium used if one choice is clearly closer than the other:
 
@@ -229,9 +229,9 @@ The limits for curves come from 600 random curves that bend by about 3.75, 15 or
 | Around 64 px | 163 | 2 | 37 | **0** |
 | Around 256 px | 167 | 0 | 39 | **0** |
 
-None of the curves around 256 px in this table lies between 255.75 and 256 px. So 60 more were drawn, with bends of 255.3 to 256.3 px. 39 of them tell, and the number changes between 255.73 and 255.75 px, with one curve that does not follow. That was measured while inner points were still rounded by themselves, and not again since. Larger bends were not measured.
+None of the curves around 256 px in this table lies between 255.75 and 256 px. So 60 more were drawn, with bends of 255.3 to 256.3 px. 39 of them tell, and the number changes between 255.73 and 255.75 px, with one curve that does not follow. That was measured while inner points were still rounded by themselves, and not again since. With whole rows for long pieces the limits at 3.75, 15.75 and 63.75 px were compared again with those at 4, 16, 64 and at 3.75, 15, 60. Both are worse. Larger bends were not measured.
 
-How inner points are rounded was checked with curves that were not used to find the rule, recorded on Linux x86-64. Each number is the sum of all differences:
+That inner points are rounded from the upper end was checked with curves that were not used to find the rule, recorded on Linux x86-64. Each number is the sum of all differences:
 
 | Curves | Each point by itself | From where the curve starts | **From its upper end** |
 | --- | --- | --- | --- |
@@ -239,6 +239,23 @@ How inner points are rounded was checked with curves that were not used to find 
 | 400 bars with a very flat curve, in 4 setups | 169,894 | not measured | **70,730** |
 
 The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. Two more curves have an inner point that lies above the lower end before rounding, but already slightly below the rounded one. Moving it up to the rounded end, as we do, gives a sum of 28, and leaving it out 310.
+
+These sums are older than the rule for long pieces, which end on whole rows. That rule comes from curves of shapes in `pkg/draw`, and glyphs follow it too. On the same recordings on Linux x86-64, without it and with it:
+
+| Drawings | Number | Pixels off by more than 2 steps | Largest difference | Sum of all differences |
+| --- | --- | --- | --- | --- |
+| Letters at 12 and 16 px | 2,240 | 20,305, the same | 62, the same | the same |
+| Letters at 24 px | 960 | 16,231 to 15,997 | 64, the same | 149,529 to 145,600 |
+| Letters at 48 px | 80 | 3,401 to 2,821 | 66, the same | 36,178 to 27,410 |
+| Letters at 96 px | 272 | 13,671 to 10,829 | 71 to 69 | 151,899 to 109,007 |
+| Letters at 160 px | 24 | 5,714 to 3,821 | 89 to 66 | 60,384 to 31,249 |
+| Turned, skewed and scaled letters | 46 | 2,943 to 2,743 | 77 to 66 | 29,524 to 25,940 |
+| Curves of `curves.ttf` | 253 | not counted | not counted | 40,034 to 22,623 |
+| 40 of them turned | 40 | not counted | 77 to 96 | 26,950 to 23,278 |
+
+The 96 is one curve whose upper end lies exactly halfway between two quarters after the turn `matrix(0.8, 0.6, -0.6, 0.8, 0, 0)`. Chromium moves it up there and we move it down. We do not follow that: of 248 such ties in a local Chromium on arm64, it goes the other way only under this one of four turns, and there only for some heights. So it comes from how the browser rounds the numbers of the turn.
+
+One letter got a worse single pixel in a check with other fonts, on a local Chromium on arm64: "g" of DejaVu Serif at 160 px. Its largest difference goes from 113 to 174 steps, where a point lies 1/128 px from a tie. The sum of its differences falls from 5,876 to 4,078.
 
 `curve_tests.blood` checks these two and 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 

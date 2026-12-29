@@ -54,9 +54,9 @@ test "curves become the pieces that Chromium draws" {
         // bars with a flat curve, two with a point that would lie below the rounded lower end, and the
         // curves of any bend again.
         let sets: [(u32, u32, Turn, i64); 8] = [
-            (0, 60, upright, 2378), (60, 40, upright, 10169), (100, 10, upright, 12105), (110, 1, upright, 715),
-            (111, 40, upright, 13559), (151, 100, upright, 1080), (251, 2, upright, 28),
-            (111, 40, turned, 26950),
+            (0, 60, upright, 1743), (60, 40, upright, 5518), (100, 10, upright, 6206), (110, 1, upright, 412),
+            (111, 40, upright, 7636), (151, 100, upright, 1080), (251, 2, upright, 28),
+            (111, 40, turned, 23278),
         ]
         for (first, count, turn, most) in sets {
             let off = 0i64
@@ -77,5 +77,27 @@ test "curves become the pieces that Chromium draws" {
             assert off <= most
         }
         assert at == d.len()
+    }
+}
+
+// testdata/pieces.tsv has curves in 1/64 px and the points that they become in pixels, worked out from the text of
+// docs/fonts.md with exact fractions, in another language. pkg/draw has the same rule for its shapes in `f64`.
+test "curves become the points of the written rule" {
+    provide { std.sys.Host } {
+        let checked = 0u64
+        for line in std.sys.Fs.read_text("pkg/font/testdata/pieces.tsv")?.lines() {
+            let field = line.split("\t")
+            let c = [n * ONE / 64 for n in numbers(field[0])]
+            let want = [std.num.parse_f64(n)? for n in field[1].split(" ")]
+            let out: Vec<Spot> = []
+            pieces(mut out, Spot { x: c[0], y: c[1] }, Spot { x: c[2], y: c[3] }, Spot { x: c[4], y: c[5] })
+            assert out.len() * 2 == want.len()
+            for i in 0..out.len() {
+                assert (to_px(out[i].x) - want[i * 2]).abs() < 0.0002
+                assert to_px(out[i].y) == want[i * 2 + 1]
+            }
+            checked += 1
+        }
+        assert checked == 51
     }
 }
