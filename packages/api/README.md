@@ -43,7 +43,7 @@ We tried wider limits first, and measurements showed that they were wrong. Each 
 | `limits` | Damping of 6 or more, 23.976 to 50 fps | 146 of 23,851 |
 | `steady` | **Never pass their end, 23 to 120 fps** | **0 of 34,862, and 0 of 11,632 values of `spring()`** |
 
-We thought of the last limit after we had seen the misses of the other sets. So `steady` is the only set that tested it. In all recorded sets together, none of 53,759 lengths of springs that never pass their end differs. That is a measurement and not a proof.
+We thought of the last limit after we had seen the misses of the other sets. So `steady` is the only set that tested it. In all recorded sets together, none of the 53,619 lengths that we return differs. That is a measurement and not a proof.
 
 ### Math
 
@@ -115,16 +115,50 @@ The same frame must look the same in every run and from every starting point. Re
 - While the project loads they give the same values in every run, with a warning.
 - Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
 - A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
+- **A font belongs to the frames whose components add it.** The same holds for timers, for a `delayRender()` of the project that a component ends, and for everything else in the environment that a component changes. After such a frame, and after an error, the next one starts from a fresh tree and from the state after loading. That costs time in every frame, so load fonts outside the components if you can.
+- **Fonts that the project asks for while it loads are settled before the first frame.** The code that waits for them, the fonts it asks for next and the timers it sets still count as loading. Loading and a frame settle fonts before any timer fires. Timers from loading always run, also one that is only a time limit for a font that has arrived, so what it does counts for every frame. Within a frame such a timer is stopped, with BV3014.
 - An error in a timer fails the frame, like an error in a component. An error in a timer while the project loads is reported once with every frame, and the timer is stopped.
 - A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
 - After an error boundary has caught an error, the next frame starts from a fresh tree.
 - **The time zone is UTC on every computer.** Remotion uses the one of the computer, or of its browser. `new Date(2020, 0, 1)`, `getHours()` and text without a zone all mean UTC here.
-- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. Any other text is an error. Remotion gives an invalid date for some of those texts, and guesses others.
+- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. A text without a digit, such as `"nonsense"`, gives an invalid date, as in every engine we tested. Any other text is an error, also when the project catches it. Remotion gives an invalid date for some of those texts, and guesses others.
 - `Intl`, `toLocaleString()` and its relatives, `localeCompare()` and `toLocaleUpperCase()` are errors, also while the project loads. Their results depend on the language of the computer, and not every engine has them. `Temporal` is removed.
 
 A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.
 
-State that a component keeps from earlier frames is not detected: a counter in `useState` or `useRef` still depends on the order of the frames.
+**State that a component keeps from earlier frames is not detected.** The picture then depends on which frames were rendered before, and nothing reports it. Three examples:
+
+```tsx
+let count = 0;
+const Module = () => <p>{++count}</p>; // A variable of the module.
+
+const Counter = () => {
+  const frame = useCurrentFrame();
+  const [seen, setSeen] = useState(0); // State of React, and the same with useRef().
+  useEffect(() => setSeen((n) => n + 1), [frame]);
+  return <p>{seen}</p>;
+};
+
+const First = () => {
+  const frame = useCurrentFrame();
+  const [text, setText] = useState("");
+  useEffect(() => setText(`Frame ${frame}`), []); // Runs only in the first frame that is rendered.
+  return <p>{text}</p>;
+};
+```
+
+The clean-up function of an effect belongs to this too. If its component is only there in some frames, the function runs in the next frame that is rendered, and only if an earlier one had the component.
+
+Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
+
+### Fonts in components
+
+Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:
+
+- The next frame starts from a fresh tree, so every frame takes longer and sends the whole tree.
+- **A frame is refused, with BV4003, if a component added a font in an earlier frame but not in this one, and this frame could use it.** Such a project may remember in a variable that the font is loaded, and then the frame would have had the font if it had been rendered alone. We cannot tell this from a component that is only there in some frames.
+- We do not see stylesheets here. So a frame "could use" the font if a style or attribute names it, if any element has a class, or if the element around some text does not set a font in its own `style`. **With classes, a font that is loaded in a component that is only there in some frames is therefore refused, even if no other frame uses it.**
+- **Such a render can pass or fail depending on which worker gets which frame.** After an earlier frame has added a font, text is never drawn without it in silence. The check does not look at other things that depend on a font: text that only a stylesheet adds, lengths such as `2ch`, and the place of a picture in a line of text.
 
 ## Interface for the engine
 
@@ -139,10 +173,10 @@ If a diagnostic is an error, do not draw the frame. `ops` is then still a valid 
 
 **Any other host** uses the global `bloodVideo`:
 
-1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again.
+1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.
 2. Call `start({ kind: "list" })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
 3. Run the promise jobs until there are none, then call `poll()`.
-4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for.
+4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for. `poll()` may be called again only after at least one of the listed fonts has an answer. One at a time is fine. Calling it on a timer while a file is still being read is a mistake: with no new answer, the request fails with BV4002. A font keeps its `id`, so a later request for it can be answered without reading the file again.
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
 
 The same composition and props stay mounted from frame to frame, in any order. Other props start again. Messages go on from the last one in both cases, so the receiver keeps one tree for the life of the bundle. After BV9001 the bundle has to be loaded again.
@@ -153,12 +187,14 @@ The same composition and props stay mounted from frame to frame, in any order. O
 
 | | Title card, 150 frames | 500 moving elements, 300 frames |
 | --- | --- | --- |
-| First frame, median | 1.5 ms | 10.4 ms |
-| Later frames, median | 0.15 ms | 3.0 ms |
-| Later frames, 95th percentile | 0.25 ms | 3.7 ms |
-| Later frames, slowest | 1.2 ms | 27 ms |
+| First frame, median | 1.8 ms | 10.4 ms |
+| Later frames, median | 0.34 ms | 3.0 ms |
+| Later frames, 95th percentile | 0.54 ms | 3.5 ms |
+| Later frames, slowest | 3.6 ms | 15 ms |
 | First message | 1,781 bytes | 187,071 bytes |
-| Later messages, median and largest | 260 and 1,770 bytes | 85,986 and 86,627 bytes |
+| Later messages, median and largest | 5,468 and 5,547 bytes | 85,986 and 86,627 bytes |
+
+The title card loads its fonts in a component, so each of its frames starts from a fresh tree and sends the whole tree.
 
 This is JavaScript time only, with fonts answered at once. It says nothing about other engines or about drawing.
 
@@ -166,8 +202,8 @@ V8 hides costs that a plain interpreter has. `node packages/api/test/measure-qui
 
 | | Title card | 500 moving elements |
 | --- | --- | --- |
-| First frame | 5.6 ms | 66 ms |
-| Later frames in order, median and 95th percentile | 1.3 and 1.6 ms | 36 and 38 ms |
-| Later frames shuffled, median and 95th percentile | 1.4 and 2.6 ms | 35 and 37 ms |
+| First frame | 6.3 ms | 64 ms |
+| Later frames in order, median and 95th percentile | 2.7 and 3.5 ms | 36 and 39 ms |
+| Later frames shuffled, median and 95th percentile | 2.4 and 3.2 ms | 36 and 38 ms |
 
 About 11 ms of each frame with 500 elements go into writing the bytes of its message.

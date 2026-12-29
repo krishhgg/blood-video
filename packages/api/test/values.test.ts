@@ -126,8 +126,28 @@ test("the diagnostic for a spring that swings names the smallest damping that wo
     const [{ fix }] = takeNoted() as unknown as [{ fix: string }];
     assert.match(fix, /spring\(\) without durationInFrames and reverse/);
     const damping = Number(/damping of ([\d.]+) or more/.exec(fix)?.[1]);
-    assert.ok(damping - 2 * Math.sqrt(mass * stiffness) < 0.011);
+    assert.ok(damping - 2 * Math.sqrt(mass * stiffness) < 0.021);
     assert.equal(typeof measureSpring({ fps: 30, config: { mass, stiffness, damping }, threshold: 0.1 }), "number");
+  }
+});
+
+test("the damping that the diagnostic suggests is never refused for being too small", () => {
+  const damping = (mass: number, stiffness: number, given: number): number | null => {
+    takeNoted();
+    try {
+      measureSpring({ fps: 30, config: { mass, stiffness, damping: given } });
+    } catch {
+      // What was noted counts.
+    }
+    const swings = takeNoted().find(({ feature }) => feature.includes(" with a damping of "));
+    return swings ? Number(/damping of (\S+) or more/.exec(swings.fix)![1]) : null;
+  };
+  assert.equal(damping(1, 0.055225, 0.001), 0.48);
+  // Squares of hundredths, whose border is a number of hundredths, or just beside one.
+  const springs = Array.from({ length: 5000 }, (_, i) => [1, ((i + 1) / 100) ** 2]).concat([[0.07, 3.3], [1, 2.0564384999999999e27], [1e300, 1e9], [1e-9, 1e-9]]) as [number, number][];
+  for (const [mass, stiffness] of springs) {
+    const suggested = damping(mass, stiffness, 1e-300);
+    assert.ok(suggested !== null && damping(mass, stiffness, suggested) === null, `mass ${mass}, stiffness ${stiffness}: ${suggested}`);
   }
 });
 

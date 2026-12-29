@@ -96,7 +96,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3013 | Component that changes its state without end |
 | BV3014 | Timer still running when the frame was complete |
 | BV4001 | Font source not supported |
-| BV4002 | Font that could not be loaded |
+| BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
+| BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |

@@ -98,6 +98,43 @@ export function find(parent: Container, tag: string): HostElement[] {
   return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
+// Only what is certainly valid and certainly names a family. Anything else could leave the choice to a stylesheet.
+const isFamilyList = (value: string) =>
+  value.split(",").every((one) => /^\s*("[^"]+"|'[^']+'|(?!(inherit|initial|unset|revert|revert-layer|default)\s*$)-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*(\s+-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*)*)\s*$/i.test(one));
+const FONT_BEFORE_FAMILY = /^\s*((normal|italic|oblique|small-caps|bold|bolder|lighter|[1-9]00)\s+)*\d*\.?\d+(px|em|rem|%|pt|vw|vh)(\s*\/\s*\d*\.?\d+(px|em|rem|%|pt|vw|vh)?)?(\s+|(?=["']))/i;
+/** Whether an element's own style decides its family. Of "font" and "font-family", the later one counts. */
+function setsFamily({ names, values }: Texts): boolean {
+  let sets = false;
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] === "font-family") sets = isFamilyList(values[i]!);
+    else if (names[i] === "font") sets = FONT_BEFORE_FAMILY.test(values[i]!) && isFamilyList(values[i]!.replace(FONT_BEFORE_FAMILY, ""));
+    else if (names[i] === "all") sets = false;
+  }
+  return sets;
+}
+/**
+ * Whether anything in the frame could be drawn with one of these fonts. Stylesheets are not visible from here, so any class counts, and
+ * so does text whose own element does not set a font. Layout knows the real family of each element and can make this exact later.
+ */
+export function couldUse(parent: Container, families: readonly string[]): boolean {
+  const names = families.map(plain);
+  // A backslash or a comment can hide a name.
+  const mentions = (property: string, value: string) =>
+    /\\|\/\*/.test(value) || value.split(",").map(plain).some((one) => names.some((name) => one === name || (property !== "font-family" && one.endsWith(` ${name}`))));
+  const isFont = (name: string) => name === "font-family" || name === "font" || name.startsWith("--");
+  const inside = (node: HostElement, setsFont: boolean): boolean =>
+    node.children.some((child) => {
+      if (child instanceof HostText) return !setsFont && child.text.trim() !== "";
+      if (child.tag === PROBLEM) return false;
+      const { className, style, attributes } = child.content;
+      if (className !== "" || mentions("font-family", attributes.get("font-family") ?? "")) return true;
+      if (style.names.some((name, at) => isFont(name) && mentions(name, style.values[at]!))) return true;
+      return inside(child, setsFamily(style));
+    });
+  return inside(parent as HostElement, false);
+}
+
 // React numbers useId() in the order in which components first appeared, which depends on the frames seen before.
 // In a message they are numbered from the top of the tree instead.
 const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;

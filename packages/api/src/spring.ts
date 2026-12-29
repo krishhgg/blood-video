@@ -95,7 +95,10 @@ export function springLength(caller: string, fps: number, config: SpringConfig, 
   if (!(mass > 0 && stiffness > 0)) throw new Error(`A spring with a mass of ${mass} and a stiffness of ${stiffness} never comes to rest.`);
   const smallest = 2 * Math.sqrt(stiffness * mass);
   if (!(damping >= smallest)) {
-    refuse("apiPart", `${caller} with a damping of ${damping}`, "this spring swings past its end, and how long such a spring takes has not been worked out yet", `Use a damping of ${Math.ceil(smallest * 100) / 100} or more. ${PLAIN_SPRING}`);
+    // Two digits after the point, or all of them for a number too large to have any. Rounding can end just below the border.
+    const hundredths = Math.ceil(smallest * 100);
+    const works = [hundredths / 100, (hundredths + 1) / 100, smallest].find((one) => one >= smallest);
+    refuse("apiPart", `${caller} with a damping of ${damping}`, "this spring swings past its end, and how long such a spring takes has not been worked out yet", `Use a damping of ${works} or more. ${PLAIN_SPRING}`);
   }
   if (fps > HIGHEST_FPS_WITH_LENGTH) refuse("apiPart", `${caller} at ${fps} fps`, `how long a spring takes above ${HIGHEST_FPS_WITH_LENGTH} fps has not been checked yet`, `Use a composition with at most ${HIGHEST_FPS_WITH_LENGTH} fps. ${PLAIN_SPRING}`);
   // Recorded, development, with the default spring: these two.

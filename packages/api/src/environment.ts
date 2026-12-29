@@ -1,6 +1,6 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { utcDates } from "./dates.ts";
-import { type Diagnostic, errorText, problem, refuse, takeNoted } from "./problem.ts";
+import { type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -15,6 +15,32 @@ function keep(found: readonly Diagnostic[]): void {
   loadProblems = [...loadProblems, ...found.filter((one) => known.size < known.add(JSON.stringify(one)).size)];
 }
 
+// ---- What a frame changes in the state that loading has left. It is undone before another frame can see it.
+
+let changes: (() => void)[] = [];
+/** Records how to undo a change. While the project loads there is nothing to undo. */
+export function undoAfterFrame(undo: () => void): void {
+  if (evaluating) changes.push(undo);
+}
+export const hasChanges = (): boolean => changes.length > 0;
+export function undoChanges(): void {
+  for (const undo of changes.reverse()) undo();
+  changes = [];
+  askedNow.clear();
+}
+
+/** An object that a frame may write to, but only for itself. */
+function untilFrameEnds(target: object): object {
+  const keep = (name: string | symbol) => {
+    const before = Reflect.getOwnPropertyDescriptor(target, name);
+    undoAfterFrame(() => void (before ? Reflect.defineProperty(target, name, before) : Reflect.deleteProperty(target, name)));
+  };
+  return new Proxy(target, {
+    defineProperty: (_, name, property) => (keep(name), Reflect.defineProperty(target, name, property)), // Also for "=".
+    deleteProperty: (_, name) => (keep(name), Reflect.deleteProperty(target, name)),
+  });
+}
+
 // ---- Timers. There is no real time: a timer fires when nothing else is left to do and the frame is still waiting.
 // None outlives its frame, because it would then change a later one.
 
@@ -27,8 +53,7 @@ interface Timer {
 const timers = new Map<number, Timer>();
 let lastTimer = 0;
 let now = 0;
-/** When the frame, or loading, began. */
-let began = 0;
+/** Since the frame, or loading, began. */
 let fired = 0;
 /** In virtual milliseconds. The documented time limit of delayRender() is the same. */
 const LONGEST_WAIT = 30_000;
@@ -44,6 +69,7 @@ function startTimer(repeat: boolean) {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
     const wait = milliseconds(delay);
     timers.set(++lastTimer, { due: now + wait, every: repeat ? Math.max(wait, 1) : null, run: () => run(...args) });
+    undoAfterFrame(() => {}); // It is gone by then, but what it did or would have done is not.
     return lastTimer;
   };
 }
@@ -53,7 +79,7 @@ const stopTimer = (id?: unknown) => void timers.delete(id as number);
 export function fireNextTimer(): boolean {
   let first: [number, Timer] | undefined;
   for (const entry of timers) if (!first || entry[1].due < first[1].due) first = entry;
-  if (!first || first[1].due - began > LONGEST_WAIT || fired === MOST_TIMERS) return false;
+  if (!first || first[1].due > LONGEST_WAIT || fired === MOST_TIMERS) return false;
   fired++;
   const [id, timer] = first;
   now = Math.max(now, timer.due);
@@ -71,15 +97,19 @@ export function fireNextTimer(): boolean {
 export function dropTimers(): Diagnostic[] {
   const names = new Set([...timers.values()].map(({ every }) => (every === null ? "setTimeout()" : "setInterval()")));
   timers.clear();
-  began = now;
+  now = 0;
   fired = 0;
   return [...names].map((name) => problem("timerLeft", name, "it was still running when everything else was done, so it was stopped", "Use useCurrentFrame() to animate, or delayRender() to wait for the timer.", null, "warning"));
 }
 
-/** For timers that the project set while it loaded. Returns false when loading is over. */
+/** What the project has noted while it loaded holds for every frame, even if it caught the error. */
+export const keepNoted = (): void => keep(takeNoted());
+/** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
 export function fireLoadTimer(): boolean {
   if (evaluating) return false;
-  keep(takeNoted());
+  keepNoted();
+  // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
+  if (pendingFonts().length > 0) return false;
   try {
     return fireNextTimer();
   } catch (error) {
@@ -91,8 +121,8 @@ export function fireLoadTimer(): boolean {
 }
 export function beginEvaluating(): void {
   if (evaluating) return;
-  // What the project has noted by now also holds for every frame, even if it caught the error.
-  keep([...takeNoted(), ...dropTimers()]);
+  keepNoted();
+  keep(dropTimers());
   evaluating = true;
 }
 
@@ -185,36 +215,78 @@ export interface FontRequest {
   stretch: string;
   unicodeRange: string;
 }
-interface FontJob extends FontRequest {
-  settled: boolean;
+interface FontJob {
+  request: FontRequest;
   settle: (error: string | null) => void;
 }
-const jobs = new Map<number, FontJob>();
-const requestOf = ({ settled: _, settle: __, ...request }: FontJob): FontRequest => request;
-export const pendingFonts = (): FontRequest[] => [...jobs.values()].filter((job) => !job.settled).map(requestOf);
-/** The outcome of one request: null when the font is ready to draw. */
-export function settleFont(id: number, error: string | null): void {
-  const job = jobs.get(id);
-  if (!job || job.settled) throw new Error(`There is no open font request ${id}`);
-  job.settled = true;
-  job.settle(error);
+const openJobs = new Set<FontJob>();
+
+/** A font that a component has asked for in some frame, and whether it got as far as document.fonts.add(). */
+interface FrameFont {
+  font: FontRequest;
+  added: boolean;
+  by: string;
+}
+const frameFonts = new Map<number, FrameFont>();
+/** In this frame, and whether they were also added. */
+const askedNow = new Map<number, boolean>();
+let currentFrame = "";
+/** What to call the frame in a message. */
+export const setCurrentFrame = (name: string): void => void (currentFrame = name);
+function rememberFont(font: FontRequest, added: boolean): void {
+  if (!evaluating) return;
+  askedNow.set(font.id, added || (askedNow.get(font.id) ?? false));
+  if (!frameFonts.has(font.id) || (added && !frameFonts.get(font.id)!.added)) frameFonts.set(font.id, { font, added, by: currentFrame });
+}
+/**
+ * Fonts from earlier frames that this one, which is complete, does not have. There are two reasons, and they cannot be told apart here:
+ * the component that adds the font is not in this frame, or the project remembers in a variable that it has loaded the font.
+ * In the second case the frame would have the font if it were rendered alone.
+ */
+export function missingFonts(): FrameFont[] {
+  const usable = new Set(addedFonts().map(({ id }) => id));
+  // This frame has shown that the project only asks for them.
+  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added) frameFonts.delete(id);
+  return [...frameFonts].filter(([id, { added }]) => !usable.has(id) && !askedNow.get(id) && (added || !askedNow.has(id))).map(([, found]) => found);
+}
+/** The same font has the same id each time, so a host can answer it again without reading the file again. */
+const ids = new Map<string, number>();
+function idOf(font: Omit<FontRequest, "id">): number {
+  const key = JSON.stringify(Object.values(font));
+  if (!ids.has(key)) ids.set(key, ids.size + 1);
+  return ids.get(key)!;
+}
+export const pendingFonts = (): FontRequest[] => [...new Map([...openJobs].map(({ request }) => [request.id, request])).values()];
+/** The outcome of one request: null when the font is ready to draw. An answer for a frame that is over changes nothing, and gives false. */
+export function settleFont(id: number, error: string | null): boolean {
+  if (!(Number.isInteger(id) && id >= 1 && id <= ids.size)) throw new Error(`There was no font request ${id}`);
+  let isOpen = false;
+  for (const job of [...openJobs]) {
+    if (job.request.id !== id) continue;
+    openJobs.delete(job);
+    job.settle(error);
+    isOpen = true;
+  }
+  return isOpen;
 }
 
-/** The text would be drawn in another font, so these count for every frame. */
-const fontProblems: Diagnostic[] = [];
-export const failedFonts = (): readonly Diagnostic[] => fontProblems;
+/** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
+let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
 
 class FontFace {
+  static {
+    readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
+  }
   readonly family: string;
   readonly weight: string;
   readonly style: string;
   readonly stretch: string;
   readonly unicodeRange: string;
-  status: "unloaded" | "loading" | "loaded" | "error" = "unloaded";
-  readonly loaded: Promise<FontFace>;
+  #status: "unloaded" | "loading" | "loaded" | "error" = "unloaded";
   readonly #url: string;
+  #loaded!: Promise<FontFace>;
   #finish!: (error: string | null) => void;
-  request: FontRequest | null = null;
+  #request: FontRequest | null = null;
 
   constructor(family: string, source: unknown, { weight = "normal", style = "normal", stretch = "normal", unicodeRange = "U+0-10FFFF" }: Record<string, string> = {}) {
     this.family = String(family).replace(/^(["'])(.*)\1$/, "$2");
@@ -222,43 +294,75 @@ class FontFace {
     const url = typeof source === "string" ? /^\s*url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s]+))\s*\)(\s*format\([^)]*\))?\s*$/.exec(source) : null;
     if (!url) refuse("fontSource", `FontFace ${this.family}`, "only a font from one url() is supported", "Put the font file in public/ and use url() with staticFile().");
     this.#url = url[1] ?? url[2] ?? url[3] ?? "";
-    this.loaded = new Promise((resolve, reject) => {
+    this.#unload();
+  }
+  get status() {
+    return this.#status;
+  }
+  get loaded(): Promise<FontFace> {
+    return this.#loaded;
+  }
+  #unload() {
+    this.#status = "unloaded";
+    this.#request = null;
+    this.#loaded = new Promise((resolve, reject) => {
       this.#finish = (error) => {
-        this.status = error === null ? "loaded" : "error";
+        this.#status = error === null ? "loaded" : "error";
         if (error === null) return resolve(this);
-        fontProblems.push(problem("fontFailed", `font ${this.family}`, error, "Check that the file is in public/ and is a TrueType font."));
+        note(problem("fontFailed", `font ${this.family}`, error, "Check that the file is in public/ and is a TrueType font."));
         reject(new Error(`${this.family}: ${error}`));
       };
     });
-    this.loaded.catch(() => {}); // It has been reported, whether or not the project looks at it.
+    this.#loaded.catch(() => {}); // It has been reported, whether or not the project looks at it.
   }
   load(): Promise<FontFace> {
-    if (this.status === "unloaded") {
-      this.status = "loading";
+    if (this.#status === "unloaded") {
+      this.#status = "loading";
       const { family, weight, style, stretch, unicodeRange } = this;
-      const id = jobs.size + 1;
-      this.request = { id, family, url: this.#url, weight, style, stretch, unicodeRange };
-      jobs.set(id, { ...this.request, settled: false, settle: this.#finish });
+      const font = { family, url: this.#url, weight, style, stretch, unicodeRange };
+      const request = { id: idOf(font), ...font };
+      this.#request = request;
+      const job = { request, settle: this.#finish };
+      openJobs.add(job);
+      rememberFont(request, false);
+      undoAfterFrame(() => {
+        openJobs.delete(job);
+        this.#unload();
+      });
     }
-    return this.loaded;
+    return this.#loaded;
   }
 }
 
 const faces = new Set<FontFace>();
+function changeFaces(change: () => void): void {
+  const before = [...faces];
+  change();
+  undoAfterFrame(() => {
+    faces.clear();
+    for (const face of before) faces.add(face);
+  });
+}
 /** Fonts that text may use, in the order in which the project added them. */
-export const addedFonts = (): FontRequest[] => [...faces].filter((face) => face.status === "loaded").map((face) => face.request!);
+export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
 const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
   add(face: FontFace) {
-    faces.add(face);
+    const isNew = !faces.has(face);
+    if (isNew) changeFaces(() => void faces.add(face));
     void face.load();
-    return fontSet;
+    if (isNew) rememberFont(readFace(face).request!, true);
+    return pageFonts;
   },
-  delete: (face: FontFace) => faces.delete(face),
+  delete(face: FontFace) {
+    if (!faces.has(face)) return false;
+    changeFaces(() => void faces.delete(face));
+    return true;
+  },
   has: (face: FontFace) => faces.has(face),
   get ready() {
-    return Promise.allSettled([...faces].map((face) => face.loaded)).then(() => fontSet);
+    return Promise.allSettled([...faces].map((face) => face.loaded)).then(() => pageFonts);
   },
 };
 
@@ -266,10 +370,14 @@ const fontSet = {
 function only(name: string, known: object, message: string, fix: string): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
   return new Proxy(known, {
-    get: (target, part) => (part in target || typeof part === "symbol" ? (Reflect.get(target, part) as unknown) : report(part)),
+    // A promise that resolves with the object asks for "then".
+    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
     set: (_, part) => report(part),
+    defineProperty: (_, part) => report(part),
+    deleteProperty: (_, part) => report(part),
   });
 }
+const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
 /** For a host that runs promise jobs first and timers after them. */
@@ -282,11 +390,11 @@ export function afterHostJobs(run: () => void): void {
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
   const missing: Record<string, unknown> = {
-    process: { env: {} },
+    process: untilFrameEnds({ env: untilFrameEnds({}) }),
     queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
     console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
     FontFace,
-    document: only("document", { fonts: only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().") }, NO_BROWSER, "Return the elements from the component instead."),
+    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
   };
   for (const [name, value] of Object.entries(missing)) if (!(name in globals)) globals[name] = value;
 
