@@ -4,10 +4,10 @@ namespace bvideo.draw
 
 priv fn floats(field: str) -> Vec<f32> { [(std.num.parse_f64(n) ?? 1000000.0).to_f32() for n in field.split(" ")] }
 
-test "boxes, corners and turned boxes cover each row as in Chromium" {
+test "boxes, corners, and turned and sheared boxes cover each row as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let cases = 0u64
-        let sum_of_errors = 0.0f64
+        let (sum_of_errors, sum_of_shears) = (0.0f64, 0.0f64)
         for line in std.sys.Fs.read_text("pkg/draw/testdata/outlines.tsv")?.lines() {
             let field = line.split("\t")
             let (b, r, m) = (floats(field[0]), floats(field[1]), floats(field[2]))
@@ -27,6 +27,15 @@ test "boxes, corners and turned boxes cover each row as in Chromium" {
                 total += (sum.to_f64() - (if y < rows.len() { rows[y].to_f64() } else { 0.0 })).abs() / 255.0
             }
             let error = total / count.to_f64()
+            cases += 1
+            if cases > 48 {
+                // Shears. An edge that is almost level turns 1/100 px of height into 1/5 px of width.
+                let steep = m[0] == 1.0 && m[2] == 0.0
+                let flat = m[0] == 20.0
+                assert error <= if steep { 0.027 } else if flat { 0.46 } else { 0.078 }
+                sum_of_shears += error
+                continue
+            }
             // Mean error of a row's covered width in px. The rules differ by more than this at the radii tested.
             let square = r[1] == 0.0
             let upright = m[0] * m[1] == 0.0
@@ -35,9 +44,8 @@ test "boxes, corners and turned boxes cover each row as in Chromium" {
             let limit = if square && upright { 0.0 } else if square { 0.022 } else if single { 0.05 } else if ellipse { 0.27 } else { 0.106 }
             assert error <= limit
             sum_of_errors += error
-            cases += 1
         }
-        assert cases == 48
-        assert sum_of_errors / 48.0 <= 0.041
+        assert cases == 128
+        assert sum_of_errors / 48.0 <= 0.041 && sum_of_shears / 80.0 <= 0.0435
     }
 }
