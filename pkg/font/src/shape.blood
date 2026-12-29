@@ -94,8 +94,8 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         let advance = advance_of(f, units, drawn_size(size))
         if options.weight.place != 0 && advance >= 32768 * ONE { fail OutOfRange.Position }
         // Text that is too small to draw has no width, not even a negative one.
-        if drawn_size(size) > 0 { advance += scale(f, s.advance, size) }
-        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + scale(f, s.x, size), y: -scale(f, s.y, size), advance })
+        if drawn_size(size) > 0 { advance += shift_of(f, s.advance, size) }
+        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + shift_of(f, s.x, size), y: -shift_of(f, s.y, size), advance })
         pen += advance
         if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
@@ -103,9 +103,9 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
 }
 
 /// A CSS `font-size` in pixels as Chromium uses it: cut to two decimals, in 32 bits, so that 8.4 gives
-/// 8.39. Recorded in `testdata/widths.tsv`. A negative size stays negative.
+/// 8.39, and then to 1/65536 px. Recorded in `testdata/widths.tsv`. A negative size stays negative.
 pub fn page_size(v: f64) -> i64 {
-    if v < 0.0 { std.num.min(px(v), -1) } else { px(((v.to_f32() * 100.0).trunc() / 100.0).to_f64()) }
+    if v < 0.0 { std.num.min(px(v), -1) } else { (((v.to_f32() * 100.0).trunc() / 100.0).to_f64() * 65536.0).to_i64() }
 }
 
 /// The size that Chromium draws text at, from its `page_size` and before any transform. Below 256 px it
@@ -122,6 +122,13 @@ priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
         return (width.to_f64() * 65536.0).to_i64()
     }
     mul_div(units, mul_div(size, 64, f.units), 64)
+}
+
+/// How far a kerning rule moves a glyph. Chromium keeps the size of a font unit in 32 bits, and rounds
+/// the product to 1/65536 px. Recorded in `testdata/kerning.tsv`.
+priv fn shift_of(f: Font, units: i64, size: i64) -> i64 {
+    let unit = (size.to_f64() / f.units.to_f64()).to_f32().to_f64()
+    (units.to_f64() * unit + 0.5).floor().to_i64()
 }
 
 @derive(Copy)
