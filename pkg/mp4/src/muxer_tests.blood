@@ -1,0 +1,680 @@
+namespace bvideo.mp4
+
+/// A decoder configuration with the right structure. The parameter sets in it mean nothing.
+priv const AVCC: [u8; 13] = [1, 66, 0, 40, 255, 225, 0, 2, 0x67, 66, 1, 0, 1]
+
+priv fn avcc() -> Vec<u8> {
+    let c = std.slice.to_vec(AVCC)
+    c.push(0x68)
+    c
+}
+
+priv fn video(timescale: u32) -> bvideo.contract.Track {
+    bvideo.contract.Track { timescale, format: .H264 { width: 1920, height: 1080, color: .Bt709Limited, config: avcc() } }
+}
+
+priv fn sound(rate: u32) -> bvideo.contract.Track {
+    bvideo.contract.Track { timescale: rate, format: .Aac { sample_rate: rate, channels: 2, config: [0x11, 0x90] } }
+}
+
+/// A packet with one NAL unit of `size` bytes, each of them `fill`.
+priv fn packet(pts: i64, dts: i64, duration: u64, key: bool, size: u64, fill: u8) -> bvideo.contract.Packet {
+    let data: Vec<u8> = []
+    data.push_u32_be(size.to_u32())
+    for _ in 0..size { data.push(fill) }
+    bvideo.contract.Packet { pts, dts, duration, key, data }
+}
+
+priv fn join(media: std.bytes.Bytes, pieces: Vec<bvideo.contract.Piece>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for p in pieces {
+        match p {
+            .Bytes { bytes } => out.push_bytes(bytes),
+            .Media { at, len } => out.push_bytes(media.view_of()[at..at + len]),
+        }
+    }
+    out
+}
+
+/// Muxes packets, each with its track number, in the given order.
+priv fn mux(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.contract.Packet)>) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    for t in move tracks { let _ = m.add_track(move t)? }
+    for (track, p) in packets { m.write(track, p, mut media)? }
+    let pieces: Vec<bvideo.contract.Piece> = []
+    m.finish(mut media, mut pieces)?
+    join(media, pieces)
+}
+
+priv fn why(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Invalid { why: text.clone() }) }
+
+priv fn limit(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Unsupported { why: text.clone() }) }
+
+priv fn mux_error(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.contract.Packet)>) -> Option<bvideo.contract.MediaError> {
+    let made = try mux(move tracks, packets)
+    (move made).err()
+}
+
+/// What `read_track` should return for these packets.
+priv fn want(packets: Vec<(u32, bvideo.contract.Packet)>, track: u32) -> Vec<(i64, i64, bool, Vec<u8>)> {
+    [(p.pts, p.dts, p.key, p.data.clone()) for (t, p) in packets if t == track]
+}
+
+test "reordered pictures and sound come back with their times, keys and bytes" {
+    // One key picture, then groups of P, B, B. The decode times start before zero.
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(0, -2002, 1001, true, 9, 1))]
+    let dts: i64 = -1001
+    for group in 0i64..10i64 {
+        for step in [3i64, 1, 2] {
+            packets.push((0, packet((group * 3 + step) * 1001, dts, 1001, false, 5, step.to_u8())))
+            dts += 1001
+        }
+    }
+    for i in 0i64..50i64 { packets.push((1, packet((i - 1) * 1024, (i - 1) * 1024, 1024, true, 3, i.to_u8()))) }
+    let file = mux([video(30000), sound(48000)], packets)?
+    assert read_track(file, 0) == want(packets, 0)
+    assert read_track(file, 1) == want(packets, 1)
+    // 31 pictures of 1001/30000 s, and 49 sound packets after time zero, in film ticks of 1/240000 s.
+    assert movie_scale_of(file) == 240000
+    assert edits(file, 0) == [(31 * 1001 * 8, 2002)]
+    assert edits(file, 1) == [(49 * 1024 * 5, 1024)]
+}
+
+test "random packets of random tracks come back unchanged" {
+    verify.property(seed: 41, trials: 300) { mut t =>
+        let scales = [30u32, 30000, 24000, 48000, 44100]
+        let tracks: Vec<bvideo.contract.Track> = []
+        let clocks: Vec<i64> = []
+        for _ in 0..1 + t.pick(3) {
+            let scale = scales[t.pick(5)]
+            tracks.push(if scale > 40000 { sound(scale) } else { video(scale) })
+            // Zero, or up to two ticks before or after it.
+            clocks.push(t.pick(5).to_i64() - 2)
+        }
+        let count = tracks.len()
+        let packets: Vec<(u32, bvideo.contract.Packet)> = []
+        let fill: u64 = 0
+        for round in 0..1 + t.pick(30) {
+            for i in 0..count {
+                for _ in 0..(if round == 0 { 1u64 } else { t.pick(3) }) {
+                    // Odd steps and even extra times keep every `pts` of a track different.
+                    let long = 1 + t.pick(20000) * 2
+                    let first = round == 0
+                    packets.push((i.to_u32(), packet(clocks[i], clocks[i], long, first || t.bool(), 1 + t.pick(40), fill.to_u8())))
+                    fill = (fill + 1) % 251
+                    clocks[i] += long.to_i64()
+                }
+            }
+        }
+        let refused = false
+        for i in 0..count { if clocks[i] <= 0 { refused = true } }
+        let made = try mux(move tracks, packets)
+        if refused { return made.is_err() }
+        let .Some(file) = (move made).ok() else { return false }
+        let same = true
+        for i in 0..count { if read_track(file, i) != want(packets, i.to_u32()) { same = false } }
+        same
+    }
+}
+
+test "the index comes before the media, and the file ends with it" {
+    let file = mux([video(30)], [(0, packet(0, 0, 1, true, 4, 7))])?
+    assert std.text.from_utf8_lossy(file.view_of()[4..12]) == "ftypisom"
+    let (_, moov_end) = child(file, 0, file.len(), "moov", 0) ?? (0u64, 0u64)
+    let (media, end) = child(file, 0, file.len(), "mdat", 0) ?? (0u64, 0u64)
+    assert media == moov_end + 8 && end == file.len()
+    assert file.view_of()[media..].eq([0u8, 0, 0, 4, 7, 7, 7, 7])
+}
+
+test "the picture is tagged BT.709, limited range, with its size" {
+    let file = mux([video(30)], [(0, packet(0, 0, 1, true, 4, 7))])?
+    let (stsd, end) = in_track(file, 0, "mdia/minf/stbl/stsd") ?? (0u64, 0u64)
+    let (avc1, avc1_end) = child(file, stsd + 8, end, "avc1", 0) ?? (0u64, 0u64)
+    assert be(file, avc1 + 24, 2) == 1920 && be(file, avc1 + 26, 2) == 1080
+    // The fields of avc1 take 78 bytes, and boxes follow.
+    let (colr, colr_end) = child(file, avc1 + 78, avc1_end, "colr", 0) ?? (0u64, 0u64)
+    assert file.view_of()[colr..colr_end].eq([110u8, 99, 108, 120, 0, 1, 0, 1, 0, 1, 0])
+    let (config, config_end) = child(file, avc1 + 78, avc1_end, "avcC", 0) ?? (0u64, 0u64)
+    assert file.view_of()[config..config_end].eq(avcc())
+    let (tkhd, _) = in_track(file, 0, "tkhd") ?? (0u64, 0u64)
+    assert be(file, tkhd + 76, 4) == 1920 << 16 && be(file, tkhd + 80, 4) == 1080 << 16
+}
+
+test "the AAC configuration is inside its descriptors" {
+    for (rate, field) in [(48000u32, 48000u64), (96000, 0)] {
+        let file = mux([sound(rate)], [(0, packet(0, 0, 1024, true, 4, 7))])?
+        let (stsd, end) = in_track(file, 0, "mdia/minf/stbl/stsd") ?? (0u64, 0u64)
+        let (mp4a, mp4a_end) = child(file, stsd + 8, end, "mp4a", 0) ?? (0u64, 0u64)
+        assert be(file, mp4a + 16, 2) == 2 && be(file, mp4a + 24, 4) == field << 16
+        let (esds, esds_end) = child(file, mp4a + 28, mp4a_end, "esds", 0) ?? (0u64, 0u64)
+        // Version, then descriptor 3 (length 34) with descriptors 4 (20), 5 (2) and 6 (1) in it.
+        let expected: Vec<u8> = [
+            0, 0, 0, 0, 3, 128, 128, 128, 34, 0, 0, 0, 4, 128, 128, 128, 20, 0x40, 0x15, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0,
+            5, 128, 128, 128, 2, 0x11, 0x90, 6, 128, 128, 128, 1, 2,
+        ]
+        assert file.view_of()[esds..esds_end].eq(expected)
+    }
+}
+
+test "tables that say nothing are left out" {
+    let all_keys = mux([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(1, 1, 1, true, 4, 8))])?
+    assert table(all_keys, 0, "stss") == .None && table(all_keys, 0, "ctts") == .None
+    assert in_track(all_keys, 0, "edts") == .None
+    // One chunk, and one entry for it.
+    assert be(all_keys, (table(all_keys, 0, "stsc") ?? 0) + 4, 4) == 1
+    let one_key = mux([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(1, 1, 1, false, 4, 8))])?
+    assert table(one_key, 0, "stss").is_some()
+}
+
+test "a track that starts late waits, and one that starts early is cut" {
+    let late = mux([video(30), sound(48000)], [(0, packet(0, 0, 30, true, 4, 7)), (1, packet(24000, 24000, 1024, true, 4, 7))])?
+    assert edits(late, 1) == [(24000, -1), (1024, 0)]
+    let early = mux([sound(48000)], [(0, packet(-1024, -1024, 1024, true, 4, 7)), (0, packet(0, 0, 1024, true, 4, 7))])?
+    assert edits(early, 0) == [(1024, 1024)]
+    // The first packet need not be the first picture.
+    let swapped = mux([video(30)], [(0, packet(5, 0, 1, true, 4, 7)), (0, packet(3, 1, 1, false, 4, 7)), (0, packet(4, 2, 1, false, 4, 7))])?
+    assert edits(swapped, 0) == [(3, -1), (3, 3)]
+    // A media time is signed, so it needs 64 bits from 2^31.
+    let cut = mux([sound(48000)], [(0, packet(-3000000000, -3000000000, 1500000000, true, 4, 7)), (0, packet(-1500000000, -1500000000, 1500000000, true, 4, 7)), (0, packet(0, 0, 9, true, 4, 7))])?
+    assert edits(cut, 0) == [(9, 3000000000)]
+    // A delay longer than 32 bits needs the long form of the table and of the durations.
+    let far = 5000000000i64
+    let long = mux([video(30)], [(0, packet(far, far, 1, true, 4, 7))])?
+    assert edits(long, 0) == [(5000000000, -1), (1, 0)]
+    assert read_track(long, 0) == [(far, far, true, packet(0, 0, 1, true, 4, 7).data)]
+}
+
+test "chunks of two tracks alternate by time, however late one track arrives" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = []
+    for i in 0i64..90i64 { packets.push((0, packet(i, i, 1, i == 0, 20, 1))) }
+    for i in 0i64..141i64 { packets.push((1, packet(i * 1024, i * 1024, 1024, true, 10, 2))) }
+    let file = mux([video(30), sound(48000)], packets)?
+    assert read_track(file, 0) == want(packets, 0) && read_track(file, 1) == want(packets, 1)
+    // Three seconds in half-second chunks. Each sound chunk lies between two picture chunks.
+    let pictures = table(file, 0, "stco") ?? 0
+    let sounds = table(file, 1, "stco") ?? 0
+    assert be(file, pictures + 4, 4) == 6 && be(file, sounds + 4, 4) == 6
+    for i in 0u64..6u64 {
+        let sound_at = be(file, sounds + 8 + i * 4, 4)
+        assert be(file, pictures + 8 + i * 4, 4) < sound_at
+        assert i == 5 || sound_at < be(file, pictures + 12 + i * 4, 4)
+    }
+}
+
+test "the muxer holds back at most half a second or 1 MiB" {
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let media = std.bytes.Bytes.new()
+    for i in 0i64..15i64 { m.write(0, packet(i, i, 1, i == 0, 100, 1), mut media)? }
+    assert media.is_empty()
+    m.write(0, packet(15, 15, 1, false, 100, 1), mut media)?
+    assert media.len() == 15 * 104
+    media.clear()
+    m.write(0, packet(16, 16, 1, false, 1048576 - 4 - 104, 1), mut media)?
+    assert media.is_empty()
+    m.write(0, packet(17, 17, 1, false, 1, 1), mut media)?
+    assert media.len() == 1048576
+}
+
+/// A good packet, then one with this data.
+priv fn second(move data: Vec<u8>) -> Vec<(u32, bvideo.contract.Packet)> {
+    [(0, packet(0, 0, 1, true, 4, 7)), (0, bvideo.contract.Packet { pts: 1, dts: 1, duration: 1, key: false, data })]
+}
+
+test "each packet rule of the muxer has a packet that breaks only it" {
+    assert mux_error([video(30)], second([0, 0, 0, 1, 9])) == .None
+    assert mux_error([video(30)], second([0, 0, 0, 1, 9, 0, 0, 0])) == why("packet ends inside a NAL unit length")
+    assert mux_error([video(30)], second([0, 0, 0, 0])) == why("packet has an empty NAL unit")
+    assert mux_error([video(30)], second([0, 0, 0, 2, 9])) == why("NAL unit ends outside its packet")
+    assert mux_error([video(30)], second([255, 255, 255, 255, 9])) == why("NAL unit ends outside its packet")
+    // Sound has no units, so any bytes will do.
+    assert mux_error([sound(48000)], second([0, 0, 0])) == .None
+    assert mux_error([video(30)], second([])) == why("packet has no data")
+}
+
+test "each time rule of the muxer has packets that break only it" {
+    let max = std.i64.MAX
+    assert mux_error([video(30)], [(0, packet(0, 0, 2147483647, true, 4, 7)), (0, packet(2147483647, 2147483647, 1, true, 4, 7))]) == .None
+    assert mux_error([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(2147483648, 2147483648, 1, true, 4, 7))]) == limit("time between two packets is too long")
+    assert mux_error([video(30)], [(0, packet(max - 1, max - 1, 1, true, 4, 7))]) == .None
+    assert mux_error([video(30)], [(0, packet(max, max, 1, true, 4, 7))]) == why("packet time is out of range")
+    assert mux_error([video(30)], [(0, packet(std.i64.MIN, std.i64.MIN, 1, true, 4, 7)), (0, packet(max - 5, max - 5, 1, true, 4, 7))]) == why("packet time is out of range")
+}
+
+/// Packets of a track as (pts, dts, duration).
+priv fn timed(times: Vec<(i64, i64, u64)>) -> Vec<(u32, bvideo.contract.Packet)> { [(0, packet(pts, dts, duration, true, 4, 7)) for (pts, dts, duration) in times] }
+
+test "a gap or an overlap is refused with its track and time, whatever the order of decoding" {
+    let cases: Vec<(Vec<(i64, i64, u64)>, str)> = [
+        ([(0, 0, 1), (1, 1, 5), (6, 6, 2)], ""),
+        ([(0, 0, 1), (10, 10, 1)], "a gap at tick 1"),
+        ([(0, 0, 5), (4, 4, 1)], "an overlap at tick 4"),
+        // One packet inside another, and two that end together.
+        ([(0, 0, 9), (4, 4, 1), (9, 9, 1)], "an overlap at tick 4"),
+        ([(0, 0, 9), (4, 4, 5), (9, 9, 1)], "an overlap at tick 4"),
+        // Only the first of several is named.
+        ([(0, 0, 1), (2, 2, 5), (6, 6, 1)], "a gap at tick 1"),
+        ([(0, 0, 5), (4, 4, 1), (7, 7, 1)], "an overlap at tick 4"),
+        // Shown as 0, 10, 13, 20 and decoded as 0, 13, 10, 20, so no decode step is a duration.
+        ([(0, -9, 10), (13, -4, 7), (10, 3, 3), (20, 11, 4)], ""),
+        ([(0, -9, 10), (13, -4, 7), (10, 3, 2), (20, 11, 4)], "a gap at tick 12"),
+        ([(0, -9, 10), (13, -4, 7), (10, 3, 4), (20, 11, 4)], "an overlap at tick 13"),
+        ([(0, -9, 10), (13, -4, 6), (10, 3, 3), (20, 11, 4)], "a gap at tick 19"),
+        // The first packet need not be shown first.
+        ([(5, 0, 2), (3, 1, 2), (7, 2, 1)], ""),
+        ([(5, 0, 2), (3, 1, 1), (7, 2, 1)], "a gap at tick 4"),
+    ]
+    for (times, problem) in cases {
+        let packets = timed(times)
+        let expected = if problem.is_empty() { Option<bvideo.contract.MediaError>.None } else { limit("track 0 has $problem, with 30 ticks in a second") }
+        assert mux_error([video(30)], packets) == expected
+        if problem.is_empty() { assert read_track(mux([video(30)], packets)?, 0) == want(packets, 0) }
+    }
+}
+
+test "random orders and lengths are refused exactly when a sorted list has a gap or overlap" {
+    verify.property(seed: 43, trials: 1000) { mut t =>
+        let count = 1 + t.pick(8)
+        // In the order of showing. One start may be off by a tick or more.
+        let shown: Vec<(i64, u64)> = []
+        let at: i64 = 0
+        for _ in 0..count {
+            let length = 2 + t.pick(5)
+            shown.push((at, length))
+            at += length.to_i64()
+        }
+        if t.bool() {
+            let i = t.pick(count)
+            shown[i] = (shown[i].0, 1 + t.pick(9))
+        }
+        let problem = ""
+        for i in 1..count {
+            let end = shown[i - 1].0 + shown[i - 1].1.to_i64()
+            if problem.is_empty() && end != shown[i].0 { problem = if end < shown[i].0 { "a gap at tick $end" } else { "an overlap at tick ${shown[i].0}" } }
+        }
+        // Decode them in any order, some long before they are shown and some just in time.
+        let packets: Vec<(u32, bvideo.contract.Packet)> = []
+        let left = shown.clone()
+        let dts: i64 = -20
+        while !left.is_empty() {
+            let (pts, length) = left.swap_remove(t.pick(left.len())) ?? (0i64, 0u64)
+            let soonest = pts + 100
+            for (p, _) in left { soonest = std.num.min(soonest, p) }
+            packets.push((0, packet(pts, dts, length, true, 4, 7)))
+            // The next one has to be decoded before any that is left is shown.
+            let room = std.num.min(soonest - left.len().to_i64() - dts, 9)
+            dts += 1 + (if room > 0 { t.pick(room.to_u64()).to_i64() } else { 0 })
+        }
+        let expected = if problem.is_empty() { Option<bvideo.contract.MediaError>.None } else { limit("track 0 has $problem, with 30 ticks in a second") }
+        mux_error([video(30)], packets) == expected
+    }
+}
+
+test "a gap in the sound names its track" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(0, 0, 30, true, 4, 7))]
+    for at in [-1024i64, 0, 1024, 3072] { packets.push((1, packet(at, at, 1024, true, 3, 1))) }
+    assert mux_error([video(30), sound(48000)], packets) == limit("track 1 has a gap at tick 2048, with 48000 ticks in a second")
+    // Here only the end of the file proves the gap, because a later packet could still fill it.
+    let open: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(0, 0, 30, true, 4, 7)), (1, packet(0, -9, 10, true, 3, 1)), (1, packet(13, -4, 7, true, 3, 1))]
+    assert mux_error([video(30), sound(48000)], open) == limit("track 1 has a gap at tick 10, with 48000 ticks in a second")
+    // Each track has its own times, and need not start or end with the others.
+    let good: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(7, 7, 30, true, 4, 7)), (1, packet(-1024, -1024, 1024, true, 3, 1)), (1, packet(0, 0, 500, true, 3, 1))]
+    assert mux_error([video(30), sound(48000)], good) == .None
+}
+
+test "a gap is refused as soon as no later packet can fill it" {
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let media = std.bytes.Bytes.new()
+    // Nothing is shown from 10 to 13. Only a packet decoded at 10 proves that nothing will be.
+    m.write(0, packet(0, -9, 10, true, 4, 7), mut media)?
+    m.write(0, packet(13, 5, 7, false, 4, 7), mut media)?
+    m.write(0, packet(20, 9, 1, false, 4, 7), mut media)?
+    let refused = try m.write(0, packet(21, 10, 1, false, 4, 7), mut media)
+    assert (move refused).err() == limit("track 0 has a gap at tick 10, with 30 ticks in a second")
+}
+
+test "times that are joined are forgotten" {
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let media = std.bytes.Bytes.new()
+    m.write(0, packet(0, -2, 1, true, 4, 7), mut media)?
+    for group in 0i64..100i64 {
+        for (i, step) in [(0i64, 3i64), (1, 1), (2, 2)] { m.write(0, packet(group * 3 + step, group * 3 + i - 1, 1, false, 4, 7), mut media)? }
+        assert m.tracks[0].lone_starts == [0] && m.tracks[0].lone_ends == [group * 3 + 4]
+    }
+}
+
+test "the picture that is shown last lasts for its own duration" {
+    let cases: Vec<(Vec<(i64, i64, u64)>, u64, Vec<(u64, i64)>)> = [
+        ([(0, 0, 10), (20, 5, 7), (10, 10, 10)], 27, []),
+        ([(0, -1, 1), (2, 0, 5), (1, 1, 1)], 7, [(7, 1)]),
+        ([(0, -10, 10), (20, 0, 25), (10, 10, 10)], 45, [(45, 10)]),
+        // Equal lengths need nothing special.
+        ([(0, -1, 1), (2, 0, 1), (1, 1, 1)], 3, [(3, 1)]),
+        // The media may be longer than what is shown, never shorter.
+        ([(0, -5, 1), (2, 0, 1), (1, 1, 1)], 7, [(3, 5)]),
+        ([(0, -3, 2), (2, 0, 10)], 13, [(12, 3)]),
+    ]
+    for (times, length, edit) in cases {
+        let packets = timed(times)
+        let file = mux([video(30)], packets)?
+        assert read_track(file, 0) == want(packets, 0) && edits(file, 0) == edit
+        let (mdhd, _) = in_track(file, 0, "mdia/mdhd") ?? (0u64, 0u64)
+        assert be(file, mdhd + 16, 4) == length
+        // The decode steps add up to the same.
+        let stts = table(file, 0, "stts") ?? 0
+        let sum: u64 = 0
+        for i in 0..be(file, stts + 4, 4) { sum += be(file, stts + 8 + i * 8, 4) * be(file, stts + 12 + i * 8, 4) }
+        assert sum == length
+    }
+}
+
+test "the last decode step has the same limit as every other" {
+    // Decoded at 0, 1 and 2. The one in the middle is shown last.
+    for (length, expected) in [(2147483639u64, Option<bvideo.contract.MediaError>.None), (2147483640, limit("the picture that is shown last ends too long after the last one is decoded"))] {
+        assert mux_error([video(30)], timed([(0, 0, 5), (10, 1, length), (5, 2, 5)])) == expected
+    }
+}
+
+test "a track keeps at most 64 packets that wait for a neighbour" {
+    for (count, expected) in [(64i64, Option<bvideo.contract.MediaError>.None), (65, limit("track 0 has more than 64 packets that wait for the one shown before or after them"))] {
+        // Every second picture first, then those between them.
+        let times: Vec<(i64, i64, u64)> = [(i * 2, i - 1000, 1) for i in 0i64..count]
+        for i in 0i64..count - 1 { times.push((i * 2 + 1, i - 900, 1)) }
+        assert mux_error([video(30)], timed(times)) == expected
+    }
+}
+
+test "a file needs tracks, and each track needs something to show" {
+    assert mux_error([], []) == why("file has no tracks")
+    assert mux_error([video(30), sound(48000)], [(0, packet(0, 0, 1, true, 4, 7))]) == why("track has no packets")
+    assert mux_error([sound(48000)], [(0, packet(-1024, -1024, 1024, true, 4, 7))]) == why("track ends before time zero")
+}
+
+priv fn config_error(move config: Vec<u8>) -> Option<bvideo.contract.MediaError> {
+    let m = Muxer.new()
+    let added = try m.add_track(bvideo.contract.Track { timescale: 30, format: .H264 { width: 16, height: 16, color: .Bt709Limited, config } })
+    (move added).err()
+}
+
+test "each configuration rule has a configuration that breaks only it" {
+    let damaged = why("H.264 decoder configuration is damaged")
+    assert config_error(avcc()) == .None
+    let c = avcc()
+    c[0] = 2
+    assert config_error(c.clone()) == damaged
+    c = avcc()
+    c[4] = 253
+    assert config_error(c.clone()) == why("NAL unit lengths are not 4 bytes")
+    c = avcc()
+    c[5] = 224
+    assert config_error(c.clone()) == why("H.264 decoder configuration has no parameter sets")
+    c = avcc()
+    c[7] = 0
+    assert config_error(c.clone()) == damaged
+    c = avcc()
+    c[7] = 200
+    assert config_error(c.clone()) == damaged
+    // An empty parameter set, with everything around it right.
+    assert config_error([1, 66, 0, 40, 255, 225, 0, 0, 1, 0, 1, 0x68]) == damaged
+    // Every shorter form of a good one.
+    for length in 1..avcc().len() { assert config_error(avcc().view_of()[..length].to_vec()) == damaged }
+    let long = avcc()
+    long.push_bytes(Vec.filled<u8>(65536, 0))
+    assert config_error(long.clone()) == limit("decoder configuration is too long")
+    let m = Muxer.new()
+    let added = try m.add_track(bvideo.contract.Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [17] } })
+    assert (move added).err() == why("AAC decoder configuration is damaged")
+}
+
+test "after an error the muxer refuses everything, and after the end too" {
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    let _ = m.add_track(video(30))?
+    m.write(0, packet(0, 0, 1, true, 4, 7), mut media)?
+    let wrong = try m.write(0, packet(0, 0, 1, true, 4, 7), mut media)
+    assert wrong.is_err()
+    let failed = why("the muxer has failed or finished")
+    let next = try m.write(0, packet(1, 1, 1, true, 4, 7), mut media)
+    assert (move next).err() == failed
+    let pieces: Vec<bvideo.contract.Piece> = []
+    let end = try m.finish(mut media, mut pieces)
+    assert (move end).err() == failed && pieces.is_empty()
+
+    // Errors that only this muxer finds, in a packet and in a track.
+    let units = Muxer.new()
+    let _ = units.add_track(video(30))?
+    assert (try units.write(0, bvideo.contract.Packet { data: [0, 0, 0, 9, 5], ..packet(0, 0, 1, true, 4, 7) }, mut media)).is_err()
+    let after_units = try units.write(0, packet(0, 0, 1, true, 4, 7), mut media)
+    assert (move after_units).err() == failed
+    let config = Muxer.new()
+    assert (try config.add_track(bvideo.contract.Track { timescale: 30, format: .H264 { width: 2, height: 2, color: .Bt709Limited, config: [1] } })).is_err()
+    let after_config = try config.add_track(video(30))
+    assert (move after_config).err() == failed
+
+    let done = Muxer.new()
+    let _ = done.add_track(video(30))?
+    done.write(0, packet(0, 0, 1, true, 4, 7), mut media)?
+    done.finish(mut media, mut pieces)?
+    let again = try done.finish(mut media, mut pieces)
+    assert (move again).err() == why("the muxer has failed or finished")
+}
+
+test "random bytes as packets are refused or kept, never a crash" {
+    verify.property(seed: 42, trials: 2000) { mut t =>
+        let m = Muxer.new()
+        let media = std.bytes.Bytes.new()
+        let extremes = [std.i64.MIN, std.i64.MIN + 1, -4294967296, -1, 0, 1, 4294967295, 4294967296, std.i64.MAX - 1, std.i64.MAX]
+        let config: Vec<u8> = if t.bool() { avcc() } else { [t.pick(256).to_u8() for _ in 0..t.pick(16)] }
+        let _ = try m.add_track(bvideo.contract.Track { timescale: 1 + t.pick(3).to_u32() * 1073741823, format: .H264 { width: 2, height: 2, color: .Bt709Limited, config } })
+        for _ in 0..t.pick(5) {
+            let dts = extremes[t.pick(10)]
+            let pts = if t.bool() { dts } else { extremes[t.pick(10)] }
+            let data: Vec<u8> = if t.bool() { [0, 0, 0, 1, 5] } else { [t.pick(4).to_u8() for _ in 0..t.pick(12)] }
+            let _ = try m.write(t.pick(2).to_u32(), bvideo.contract.Packet { pts, dts, duration: t.draw<u64>(), key: true, data }, mut media)
+        }
+        let pieces: Vec<bvideo.contract.Piece> = []
+        let _ = try m.finish(mut media, mut pieces)
+        true
+    }
+}
+
+test "tracks of the finest timescales still get a film timescale" {
+    for (scale, film) in [(30000u32, 240000u64), (2147483647, 2147483647)] {
+        let file = mux([video(scale), sound(48000)], [(0, packet(0, 0, scale.to_u64(), true, 4, 7)), (1, packet(0, 0, 48000, true, 4, 7))])?
+        assert movie_scale_of(file) == film
+    }
+}
+
+test "times of different timescales compare exactly" {
+    assert is_earlier(1, 30, 2, 30) && !is_earlier(2, 30, 1, 30) && !is_earlier(1, 30, 1600, 48000)
+    assert is_earlier(1599, 48000, 1, 30) && !is_earlier(1601, 48000, 1, 30)
+    assert is_earlier(-1, 30, 0, 30) && !is_earlier(0, 30, -1, 30)
+    assert is_earlier(-2, 30, -1, 30) && !is_earlier(-1, 30, -2, 30)
+    assert is_earlier(std.i64.MIN, 1, std.i64.MIN + 1, 1) && is_earlier(std.i64.MAX - 1, 2147483647, std.i64.MAX, 2147483647)
+}
+
+/// The index and media header of a file with two chunks, where the first is said to have `size` bytes.
+priv fn large_head(size: u64) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    let _ = m.add_track(video(30))?
+    m.write(0, packet(0, 0, 30, true, 4, 7), mut media)?
+    m.write(0, packet(30, 30, 30, true, 4, 7), mut media)?
+    // Nothing reads the media itself, so only its length has to be large.
+    m.tracks[0].chunks[0].len = size
+    m.media_len = size
+    let file: Vec<bvideo.contract.Piece> = []
+    m.finish(mut media, mut file)?
+    match file[0] { .Bytes { bytes } => bytes.clone(), .Media { .. } => [] }
+}
+
+test "positions and sizes grow to 64 bits exactly when 32 are too few" {
+    let head_size = large_head(1000)?.len()
+    // The largest file with 32-bit positions, then one byte more. The second chunk has 8 bytes.
+    let most = 4294967295 - head_size - 8
+    let small = large_head(most)?
+    assert table(small, 0, "co64") == .None
+    let stco = table(small, 0, "stco") ?? 0
+    assert be(small, stco + 8, 4) == head_size && be(small, stco + 12, 4) == head_size + most
+    assert be(small, head_size - 8, 4) == most + 16
+
+    let large = large_head(most + 1)?
+    assert table(large, 0, "stco") == .None
+    let co64 = table(large, 0, "co64") ?? 0
+    assert be(large, co64 + 8, 8) == large.len() && be(large, co64 + 16, 8) == large.len() + most + 1
+    assert be(large, large.len() - 8, 4) == most + 17
+
+    // The media box itself: 8 bytes of header and 8 of the second chunk.
+    let last = large_head(4294967295 - 16)?
+    assert be(last, last.len() - 8, 4) == 4294967295
+    let wide = large_head(4294967295 - 15)?
+    assert be(wide, wide.len() - 16, 4) == 1 && be(wide, wide.len() - 8, 8) == 4294967296 + 8
+    assert be(wide, (table(wide, 0, "co64") ?? 0) + 8, 8) == wide.len()
+}
+
+/// Three packets from `start` on, which last `length` ticks together.
+priv fn lasting(start: i64, length: u64) -> Vec<(u32, bvideo.contract.Packet)> {
+    let step = 2000000000i64
+    [(0, packet(start + i * step, start + i * step, if i == 2 { length - 4000000000 } else { 2000000000 }, i == 0, 4, 7)) for i in 0i64..3i64]
+}
+
+/// The version of a box and the duration in it, which follows two times and `fixed` other bytes.
+priv fn duration_in(b: [u8], at: u64, fixed: u64) -> (u8, u64) {
+    (b[at], if b[at] == 1 { be(b, at + 20 + fixed, 8) } else { be(b, at + 12 + fixed, 4) })
+}
+
+test "a duration of 32 ones means not known, so it and all longer ones take 64 bits" {
+    for (length, version) in [(4294967294u64, 0u8), (4294967295, 1), (4294967296, 1), (6000000000, 1)] {
+        let packets = lasting(0, length)
+        let file = mux([video(1000000)], packets)?
+        assert read_track(file, 0) == want(packets, 0)
+        let (moov, end) = child(file, 0, file.len(), "moov", 0) ?? (0u64, 0u64)
+        let (mvhd, _) = child(file, moov, end, "mvhd", 0) ?? (0u64, 0u64)
+        let (tkhd, _) = in_track(file, 0, "tkhd") ?? (0u64, 0u64)
+        let (mdhd, _) = in_track(file, 0, "mdia/mdhd") ?? (0u64, 0u64)
+        assert duration_in(file, mvhd, 4) == (version, length)
+        assert duration_in(file, tkhd, 8) == (version, length)
+        assert duration_in(file, mdhd, 4) == (version, length)
+    }
+}
+
+/// The version of the edit list, and its edits.
+priv fn edits_of(packets: Vec<(u32, bvideo.contract.Packet)>) -> (u8, Vec<(u64, i64)>) fails { bvideo.contract.MediaError } {
+    let file = mux([video(1000000)], packets)?
+    assert read_track(file, 0) == want(packets, 0)
+    let (elst, _) = in_track(file, 0, "edts/elst") ?? (0u64, 0u64)
+    (file[elst], edits(file, 0))
+}
+
+test "each time in an edit list grows to 64 bits when 32 are too few" {
+    for (length, version) in [(4294967294u64, 0u8), (4294967295, 1), (4294967296, 1)] {
+        // First the wait before a track is long, then the part that is shown.
+        assert edits_of([(0, packet(length.to_i64(), length.to_i64(), 5, true, 4, 7))])? == (version, [(length, -1), (5, 0)])
+        assert edits_of(lasting(1, length))? == (version, [(1, -1), (length, 0)])
+    }
+    // The time that is cut off has a sign.
+    for (cut, version) in [(2147483647i64, 0u8), (2147483648, 1)] {
+        let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(-cut, -cut, (cut - 1).to_u64(), true, 4, 7)), (0, packet(-1, -1, 10, true, 4, 7))]
+        assert edits_of(packets)? == (version, [(9, cut)])
+    }
+}
+
+test "a sample rate is written if it fits in 16 bits" {
+    for (rate, field) in [(65535u32, 65535u64), (65536, 0)] {
+        let file = mux([sound(rate)], [(0, packet(0, 0, 1024, true, 4, 7))])?
+        let stsd = table(file, 0, "stsd") ?? 0
+        // The entry starts after 8 bytes and its own header of 8. The field is at 24 in it.
+        assert be(file, stsd + 16 + 24, 4) == field << 16
+    }
+}
+
+test "tracks are on, use this file and have square pixels" {
+    let file = mux([video(30), sound(48000)], [(0, packet(0, 0, 1, true, 4, 7)), (1, packet(0, 0, 1024, true, 4, 7))])?
+    for track in 0u64..2u64 {
+        let (tkhd, _) = in_track(file, track, "tkhd") ?? (0u64, 0u64)
+        let (dref, end) = in_track(file, track, "mdia/minf/dinf/dref") ?? (0u64, 0u64)
+        let (url, _) = child(file, dref + 8, end, "url ", 0) ?? (0u64, 0u64)
+        // On and part of the film, and media in the same file.
+        assert be(file, tkhd, 4) == 3 && be(file, dref + 4, 4) == 1 && be(file, url, 4) == 1
+    }
+    let (vmhd, _) = in_track(file, 0, "mdia/minf/vmhd") ?? (0u64, 0u64)
+    assert be(file, vmhd, 4) == 1
+    // The boxes in `avc1` follow 78 bytes of fields.
+    let (stsd, end) = in_track(file, 0, "mdia/minf/stbl/stsd") ?? (0u64, 0u64)
+    let (avc1, avc1_end) = child(file, stsd + 8, end, "avc1", 0) ?? (0u64, 0u64)
+    let (pasp, _) = child(file, avc1 + 78, avc1_end, "pasp", 0) ?? (0u64, 0u64)
+    assert be(file, pasp, 4) == 1 && be(file, pasp + 4, 4) == 1
+}
+
+test "the last packet lasts for its own duration, and equal chunks share an entry" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(i * 30, i * 30, if i == 3 { 7 } else { 30 }, true, 4, 7)) for i in 0i64..4i64]
+    let file = mux([video(30)], packets)?
+    let stts = table(file, 0, "stts") ?? 0
+    assert file.view_of()[stts + 4..stts + 24].eq([0u8, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 30, 0, 0, 0, 1, 0, 0, 0, 7])
+    let (mdhd, _) = in_track(file, 0, "mdia/mdhd") ?? (0u64, 0u64)
+    assert be(file, mdhd + 16, 4) == 97
+    let stsc = table(file, 0, "stsc") ?? 0
+    assert be(file, (table(file, 0, "stco") ?? 0) + 4, 4) == 4 && be(file, stsc + 4, 4) == 1
+}
+
+test "a time between two film ticks goes to the nearest" {
+    assert rescale(1, 3, 1) == 0 && rescale(2, 3, 1) == 1 && rescale(1, 2, 1) == 1
+    assert rescale(std.i64.MAX.to_u64(), 1, 2) == std.i64.MAX.to_u64()
+}
+
+priv fn size_error(size: u64) -> Option<bvideo.contract.MediaError> {
+    let checked = try check_size(size)
+    (move checked).err()
+}
+
+test "a packet of 4 GiB does not fit its size field" {
+    assert size_error(4294967295) == .None
+    assert size_error(4294967296) == limit("packet is larger than 4 GiB")
+}
+
+test "the index is never larger than the muxer expects" {
+    let media = std.bytes.Bytes.new()
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let _ = m.add_track(sound(48000))?
+    // The worst packets: no table can join two of them.
+    let dts = 100i64
+    for i in 0i64..1000i64 {
+        // Two packets share every third chunk, so that chunks differ too.
+        let next = dts + (if i % 3 == 0 { 2 } else { 40 + i % 2 })
+        // The next packet is shown 1 tick earlier or later after its decoding than this one.
+        let turn = 1 - i % 2 * 2
+        m.write(0, packet(dts + i % 2, dts, (next - dts + turn).to_u64(), i % 2 == 0, 4, 7), mut media)?
+        m.write(1, packet(dts * 48000 + i % 2, dts * 48000, ((next - dts) * 48000 + turn).to_u64(), i % 2 == 0, 4, 7), mut media)?
+        dts = next
+    }
+    let expected = m.index_size
+    let file: Vec<bvideo.contract.Piece> = []
+    m.media_len += 4294967296
+    m.finish(mut media, mut file)?
+    let size = match file[0] { .Bytes { bytes } => bytes.len(), .Media { .. } => 0 }
+    assert size <= expected && size > expected * 6 / 10
+}
+
+test "an index over 4 GiB is refused, by a packet and by a track" {
+    let media = std.bytes.Bytes.new()
+    let full = limit("the index would be larger than 4 GiB")
+    for (room, fits) in [(44u64, true), (43, false)] {
+        let m = Muxer.new()
+        let _ = m.add_track(video(30))?
+        m.index_size = 4294967295 - room
+        let written = try m.write(0, packet(0, 0, 1, true, 4, 7), mut media)
+        let error = (move written).err()
+        assert if fits { error.is_none() } else { error == full }
+    }
+    for (room, fits) in [(1024 + avcc().len(), true), (1023 + avcc().len(), false)] {
+        let m = Muxer.new()
+        m.index_size = 4294967295 - room
+        let added = try m.add_track(video(30))
+        let error = (move added).err()
+        assert if fits { error.is_none() } else { error == full }
+    }
+}

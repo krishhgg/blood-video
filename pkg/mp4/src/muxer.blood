@@ -1,0 +1,331 @@
+/// An MP4 muxer: packets go in, bytes and their order come out. It never touches a file.
+/// `docs/mp4.md` describes the files it makes.
+namespace bvideo.mp4
+
+/// A chunk is packets of one track that lie side by side in the file. It ends at half a second or
+/// at this many bytes, so each track holds back at most one chunk, or one larger packet.
+priv const CHUNK_BYTES: u64 = 1048576
+/// Starts, and ends, of one track that wait for the packet beside them. H.264 holds back at most 16
+/// pictures, so no real video comes near this.
+priv const MAX_WAITING: u64 = 64
+priv const U32_MAX: u64 = 4294967295
+/// The most that one packet can add to the index: 4 bytes in `stsz` and `stss`, 8 in `stts` and
+/// `ctts`, and a chunk of its own with 12 in `stsc` and 8 in `co64`.
+priv const PACKET_INDEX: u64 = 44
+/// More than everything else about one track, without its decoder configuration. The same again is
+/// more than what belongs to the whole file.
+priv const TRACK_INDEX: u64 = 1024
+
+/// `count` samples in a row with the same value.
+@derive(Copy, Eq, Show)
+priv struct Run { priv count: u32, priv value: u32 }
+
+@derive(Copy)
+priv struct Chunk {
+    /// Where it starts in the media file.
+    priv at: u64
+    priv len: u64
+    /// Decode time of its first packet.
+    priv start: i64
+    priv samples: u32
+}
+
+priv struct TrackState {
+    priv track: bvideo.contract.Track
+    /// Times of the packets so far, in track ticks. The first and last by `dts`, the rest by `pts`.
+    priv first_dts: i64
+    priv last_dts: i64
+    priv last_duration: u32
+    priv start: i64
+    priv end: i64
+    /// Where packets start and no other packet ends, and the other way round. Only for the packets
+    /// that later ones may still join. `MAX_WAITING` limits both.
+    priv lone_starts: Vec<i64>
+    priv lone_ends: Vec<i64>
+    priv sizes: Vec<u32>
+    /// Decode time from each packet to the next.
+    priv deltas: Vec<Run>
+    /// From decoding to showing each packet.
+    priv offsets: Vec<Run>
+    /// Numbers of the key packets, from 1.
+    priv keys: Vec<u32>
+    priv chunks: Vec<Chunk>
+    /// The chunk that is still growing.
+    priv open: Vec<u8>
+    priv open_start: i64
+    priv open_samples: u32
+}
+
+pub struct Muxer {
+    priv rules: bvideo.contract.PacketRules
+    priv tracks: Vec<TrackState>
+    priv media_len: u64
+    /// The index is never larger than this.
+    priv index_size: u64
+}
+
+pub fn Muxer.new() -> Muxer {
+    Muxer { rules: bvideo.contract.PacketRules.new(), tracks: [], media_len: 0, index_size: TRACK_INDEX }
+}
+
+/// A box can say at most 4 GiB of its size, and the whole index is one box.
+priv fn Muxer.grow_index(mut m: Muxer, bytes: u64) -> () fails { bvideo.contract.MediaError } {
+    m.index_size += bytes
+    if m.index_size > U32_MAX { fail too_much("the index would be larger than 4 GiB") }
+}
+
+impl bvideo.contract.Muxer for Muxer {
+    fn add_track(mut m: Self, move track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } {
+        errdefer m.rules.stop()
+        let number = m.rules.add_track(track)?
+        m.grow_index(TRACK_INDEX + check_config(track)?)?
+        m.tracks.push(TrackState {
+            track, first_dts: 0, last_dts: 0, last_duration: 0, start: 0, end: 0, lone_starts: [], lone_ends: [], sizes: [], deltas: [], offsets: [],
+            keys: [], chunks: [], open: [], open_start: 0, open_samples: 0,
+        })
+        number
+    }
+
+    fn write(mut m: Self, track: u32, packet: bvideo.contract.Packet, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
+        errdefer m.rules.stop()
+        m.rules.check(track, packet)?
+        m.grow_index(PACKET_INDEX)?
+        let i = track.to_u64()
+        m.tracks[i].add(packet, mut m.media_len, mut media)?
+        // Later packets are decoded later, and none is shown before it is decoded. So up to this
+        // time nothing can change any more.
+        m.tracks[i].check_joints(track, packet.dts)?
+    }
+
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
+        m.rules.finish()?
+        if m.tracks.is_empty() { fail bad("file has no tracks") }
+        for t in m.tracks {
+            if t.sizes.is_empty() { fail bad("track has no packets") }
+            if t.end <= 0 { fail bad("track ends before time zero") }
+        }
+        for i in 0..m.tracks.len() {
+            m.tracks[i].check_joints(i.to_u32(), std.i64.MAX)?
+            if last_delta(m.tracks[i]) > bvideo.contract.MAX_INT { fail too_much("the picture that is shown last ends too long after the last one is decoded") }
+        }
+        for t in mut m.tracks { t.close_chunk(mut m.media_len, mut media) }
+
+        let order = m.chunk_order()
+        let wide = m.media_len + 8 > U32_MAX
+        // The index holds file positions, and its own length moves them. Its length depends only on
+        // how wide a position is, so build it once to measure it, and once with the right positions.
+        let positions = m.positions(order, 0)
+        let long = false
+        let head = head_box(m.tracks, positions, long)
+        if head_end(head, wide) + m.media_len > U32_MAX {
+            long = true
+            head = head_box(m.tracks, positions, long)
+        }
+        positions = m.positions(order, head_end(head, wide))
+        head = head_box(m.tracks, positions, long)
+        push_media_header(mut head, m.media_len, wide)
+        file.push(bvideo.contract.Piece.Bytes { bytes: move head })
+        for (t, c) in order {
+            let chunk = m.tracks[t].chunks[c]
+            push_media(mut file, chunk.at, chunk.len)
+        }
+    }
+}
+
+/// Every chunk as (track, chunk), by decode time. Equal times keep the order of the tracks.
+priv fn Muxer.chunk_order(m: Muxer) -> Vec<(u64, u64)> {
+    let next = Vec.filled<u64>(m.tracks.len(), 0)
+    let out: Vec<(u64, u64)> = []
+    while true {
+        let first: Option<u64> = .None
+        for i in 0..m.tracks.len() {
+            if next[i] == m.tracks[i].chunks.len() { continue }
+            first = match first {
+                .None => .Some(i),
+                .Some(j) => {
+                    let a = m.tracks[i]
+                    let b = m.tracks[j]
+                    if is_earlier(a.chunks[next[i]].start, a.track.timescale, b.chunks[next[j]].start, b.track.timescale) { .Some(i) } else { .Some(j) }
+                },
+            }
+        }
+        let .Some(i) = first else { break }
+        out.push((i, next[i]))
+        next[i] += 1
+    }
+    out
+}
+
+/// Where each chunk of each track starts in the finished file, if the media starts at `base`.
+priv fn Muxer.positions(m: Muxer, order: Vec<(u64, u64)>, base: u64) -> Vec<Vec<u64>> {
+    let out: Vec<Vec<u64>> = [[] for _ in m.tracks]
+    let at = base
+    for (t, c) in order {
+        out[t].push(at)
+        at += m.tracks[t].chunks[c].len
+    }
+    out
+}
+
+priv fn TrackState.add(mut t: TrackState, p: bvideo.contract.Packet, mut media_len: u64, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
+    if t.track.format is .H264 { .. } { check_units(p.data)? }
+    check_size(p.data.len())?
+    let end = std.i64.checked_add(p.pts, p.duration.to_i64()) catch { std.Overflow => fail bad("packet time is out of range") }
+    // The last packet lasts until its own end, so that end has to be in range too.
+    let first = if t.sizes.is_empty() { p.dts } else { t.first_dts }
+    let _ = std.i64.checked_sub(end, first) catch { std.Overflow => fail bad("packet time is out of range") }
+
+    if t.sizes.is_empty() {
+        t.first_dts = p.dts
+        t.start = p.pts
+        t.end = end
+    } else {
+        let delta = (p.dts - t.last_dts).to_u64()
+        // The same limit as for a duration. ffmpeg misreads the largest values that would fit.
+        if delta > bvideo.contract.MAX_INT { fail too_much("time between two packets is too long") }
+        push_run(mut t.deltas, delta.to_u32())
+        t.start = std.num.min(t.start, p.pts)
+        t.end = std.num.max(t.end, end)
+    }
+    join_up(mut t.lone_ends, mut t.lone_starts, p.pts)
+    join_up(mut t.lone_starts, mut t.lone_ends, end)
+    t.last_dts = p.dts
+    t.last_duration = p.duration.to_u32()
+
+    if t.open_samples > 0 {
+        let held = (p.dts - t.open_start).to_u64()
+        if held * 2 >= t.track.timescale.to_u64() || t.open.len() + p.data.len() > CHUNK_BYTES { t.close_chunk(mut media_len, mut media) }
+    }
+    if t.open_samples == 0 { t.open_start = p.dts }
+    t.open.push_bytes(p.data)
+    t.open_samples += 1
+    t.sizes.push(p.data.len().to_u32())
+    push_run(mut t.offsets, (p.pts - p.dts).to_u32())
+    if p.key { t.keys.push(t.sizes.len().to_u32()) }
+}
+
+/// Pairs a time with the same time on the other side, or keeps it until that comes.
+priv fn join_up(mut others: Vec<i64>, mut own: Vec<i64>, time: i64) {
+    if (try others.index_of(time)) is .Ok(i) { let _ = others.swap_remove(i) ?? 0 } else { own.push(time) }
+}
+
+/// The file holds no durations, only the time to the next packet. So the packets, in the order in
+/// which they are shown, have to follow each other without a gap or an overlap. That is so when each
+/// packet but the first starts where another one ends. This looks at the times up to `until`.
+priv fn TrackState.check_joints(t: TrackState, number: u32, until: i64) -> () fails { bvideo.contract.MediaError } {
+    let first: Option<(i64, str)> = .None
+    for (times, open, name) in [(t.lone_starts.view_of(), t.start, "an overlap"), (t.lone_ends.view_of(), t.end, "a gap")] {
+        for time in times {
+            if time == open || time > until { continue }
+            if first is .Some((earlier, _)) && earlier < time { continue }
+            first = .Some((time, name.clone()))
+        }
+    }
+    if first is .Some((time, name)) { fail too_much("track $number has $name at tick $time, with ${t.track.timescale} ticks in a second") }
+    if std.num.max(t.lone_starts.len(), t.lone_ends.len()) > MAX_WAITING { fail too_much("track $number has more than $MAX_WAITING packets that wait for the one shown before or after them") }
+}
+
+/// The length of the media: the decode steps, which also have to add up to it. It is at least the
+/// time that all packets are shown, because players cut an edit list at the end of the media.
+priv fn media_length(t: TrackState) -> u64 { (t.last_dts - t.first_dts).to_u64() + last_delta(t) }
+
+/// The decode step of the last packet. No packet follows it, so any value keeps every time as it is.
+/// It is longer than the packet if one that is shown later was decoded before it.
+priv fn last_delta(t: TrackState) -> u64 {
+    let shown = (t.end - t.start).to_u64()
+    let steps = (t.last_dts - t.first_dts).to_u64()
+    let own = t.last_duration.to_u64()
+    if shown > steps + own { shown - steps } else { own }
+}
+
+priv fn TrackState.close_chunk(mut t: TrackState, mut media_len: u64, mut media: std.bytes.Bytes) {
+    if t.open_samples == 0 { return }
+    t.chunks.push(Chunk { at: media_len, len: t.open.len(), start: t.open_start, samples: t.open_samples })
+    media.push_bytes(t.open)
+    media_len += t.open.len()
+    t.open.clear()
+    t.open_samples = 0
+}
+
+priv fn push_run(mut runs: Vec<Run>, value: u32) {
+    let n = runs.len()
+    if n > 0 && runs[n - 1].value == value { runs[n - 1].count += 1 } else { runs.push(Run { count: 1, value }) }
+}
+
+/// Adds a part of the media file, as one piece with the part before it where they touch.
+priv fn push_media(mut file: Vec<bvideo.contract.Piece>, at: u64, len: u64) {
+    let n = file.len()
+    if n > 0 && file[n - 1] is .Media { at: before, len: size } && before + size == at {
+        file[n - 1] = bvideo.contract.Piece.Media { at: before, len: size + len }
+    } else {
+        file.push(bvideo.contract.Piece.Media { at, len })
+    }
+}
+
+/// Whether `a / a_scale` is before `b / b_scale`.
+priv fn is_earlier(a: i64, a_scale: u32, b: i64, b_scale: u32) -> bool {
+    if (a < 0) != (b < 0) { return a < 0 }
+    let x = std.u64.mul_wide(magnitude(a), b_scale.to_u64())
+    let y = std.u64.mul_wide(magnitude(b), a_scale.to_u64())
+    let (low, high) = if a < 0 { (y, x) } else { (x, y) }
+    low.hi < high.hi || (low.hi == high.hi && low.lo < high.lo)
+}
+
+priv fn magnitude(x: i64) -> u64 { if x < 0 { 0u64.wrapping_sub(x.to_u64()) } else { x.to_u64() } }
+
+priv fn check_size(size: u64) -> () fails { bvideo.contract.MediaError } {
+    if size > U32_MAX { fail too_much("packet is larger than 4 GiB") }
+}
+
+/// Each unit in a packet has a 4-byte length before it, and the units fill the packet.
+priv fn check_units(data: [u8]) -> () fails { bvideo.contract.MediaError } {
+    let at: u64 = 0
+    while at < data.len() {
+        if data.len() - at < 4 { fail bad("packet ends inside a NAL unit length") }
+        let size = u32_at(data, at)
+        at += 4
+        if size == 0 { fail bad("packet has an empty NAL unit") }
+        if size > data.len() - at { fail bad("NAL unit ends outside its packet") }
+        at += size
+    }
+}
+
+priv fn u32_at(data: [u8], at: u64) -> u64 {
+    data[at].to_u64() << 24 | data[at + 1].to_u64() << 16 | data[at + 2].to_u64() << 8 | data[at + 3].to_u64()
+}
+
+/// Checks the parts of a decoder configuration that this muxer or a player relies on, and returns its size.
+priv fn check_config(track: bvideo.contract.Track) -> u64 fails { bvideo.contract.MediaError } {
+    let config: [u8] = match track.format {
+        .H264 { config, .. } => config,
+        .Aac { config, .. } => config,
+    }
+    if config.len() > 65535 { fail too_much("decoder configuration is too long") }
+    if track.format is .H264 { .. } {
+        let broken = bad("H.264 decoder configuration is damaged")
+        if config.len() < 7 || config[0] != 1 { fail broken }
+        if config[4] & 3 != 3 { fail bad("NAL unit lengths are not 4 bytes") }
+        let at: u64 = 5
+        // Sequence parameter sets, then picture parameter sets.
+        for mask in [31u8, 255] {
+            if at >= config.len() { fail broken }
+            let count = config[at] & mask
+            if count == 0 { fail bad("H.264 decoder configuration has no parameter sets") }
+            at += 1
+            for _ in 0..count {
+                if config.len() - at < 2 { fail broken }
+                let size = config[at].to_u64() << 8 | config[at + 1].to_u64()
+                at += 2
+                if size == 0 || size > config.len() - at { fail broken }
+                at += size
+            }
+        }
+    } else if config.len() < 2 {
+        fail bad("AAC decoder configuration is damaged")
+    }
+    config.len()
+}
+
+priv fn bad(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
+
+priv fn too_much(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Unsupported { why: why.clone() } }

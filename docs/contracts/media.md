@@ -122,7 +122,7 @@ Both count the bytes of the visible pixels at the place they are written to, wit
 
 ### Shared rules
 
-`FrameRules` is a pure value that checks these rules for a sink or encoder, as `PacketRules` does for a muxer. The macOS encoder uses it, and it made that encoder shorter. It stays in version 1 only if it does the same for others.
+`FrameRules` is a pure value that checks these rules for an encoder, as `PacketRules` does for a muxer. It is not for a sink that makes no packets: it would wait for a packet for every picture. It stays in version 1 only if it makes other encoders shorter too.
 
 | Call | When | Refuses |
 |---|---|---|
@@ -153,7 +153,7 @@ The index can therefore come before the media, and tracks can be put in time ord
 
 - Every `Media` piece lies inside the media file, and each media byte is used at most once.
 - Rename the finished file to its final name only after the last write has succeeded, and never after an error. A file with the final name is therefore always complete. Then delete the media file.
-- After an error from `write` or `finish`, the muxer refuses every later call. Otherwise a caller that ignored the error could get a file with a missing picture.
+- After an error from `write` or `finish`, the muxer refuses every later call. Otherwise a caller that ignored the error could get a file with a missing picture. `PacketRules` does this for its own errors, for errors that the muxer reports to it with `stop`, and after `finish`.
 - Only the index and at most one chunk per track stay in memory. A chunk is about half a second or 1 MiB, whichever is less.
 
 The cost is one more copy of the media at the end, and disk space for the media twice while that runs.
@@ -165,6 +165,8 @@ A muxer takes any number of tracks. Add them all, then write packets. `PacketRul
 - `dts` is never later than `pts`, and the difference fits in a signed 32-bit integer.
 - A packet has data, and a duration from 1 to 2^31 − 1 ticks. That fits an MP4 sample duration and a `CMTime`.
 - In one track, no two packets have the same `pts`.
+
+In the order in which they are shown, the packets of a track may have a gap or an overlap between them. A muxer whose format cannot say that refuses it with `Unsupported`, and names the track and the time. It never changes a duration silently. The time between two `dts` says nothing about this, because packets with B-frames are decoded in another order.
 
 `write` takes the track number that `add_track` returned. A packet does not name its track, because an encoder does not know it. Packets of different tracks may arrive in any order. The muxer interleaves them.
 
