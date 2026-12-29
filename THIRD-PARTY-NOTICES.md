@@ -148,7 +148,7 @@ THE SOFTWARE.
 
 ## FDLIBM, as maintained in FreeBSD
 
-- **Files:** `pkg/js/vendor/fdlibm/*.c` and `k_log.h`, unmodified. `math_private.h` there is ours.
+- **Files:** `pkg/js/vendor/fdlibm/*.c` and `k_log.h`, unmodified except `k_exp.c`, which leaves out the unused complex function `__ldexp_cexp`. `math_private.h` there is ours.
 - **Source:** https://github.com/freebsd/freebsd-src at tag `release/14.2.0`, commit `c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7`, folder `lib/msun/src`
 - **Licence:** FDLIBM notice for every file except `k_exp.c`, which is BSD-2-Clause
 

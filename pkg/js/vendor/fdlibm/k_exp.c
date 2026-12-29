@@ -26,8 +26,6 @@
  * SUCH DAMAGE.
  */
 
-#include <complex.h>
-
 #include "math.h"
 #include "math_private.h"
 
@@ -61,8 +59,8 @@ __frexp_exp(double x, int *expt)
 }
 
 /*
- * __ldexp_exp(x, expt) and __ldexp_cexp(x, expt) compute exp(x) * 2**expt.
- * They are intended for large arguments (real part >= ln(DBL_MAX))
+ * __ldexp_exp(x, expt) computes exp(x) * 2**expt.
+ * It is intended for large arguments (real part >= ln(DBL_MAX))
  * where care is needed to avoid overflow.
  *
  * The present implementation is narrowly tailored for our hyperbolic and
@@ -80,29 +78,4 @@ __ldexp_exp(double x, int expt)
 	expt += ex_expt;
 	INSERT_WORDS(scale, (0x3ff + expt) << 20, 0);
 	return (exp_x * scale);
-}
-
-double complex
-__ldexp_cexp(double complex z, int expt)
-{
-	double c, exp_x, s, scale1, scale2, x, y;
-	int ex_expt, half_expt;
-
-	x = creal(z);
-	y = cimag(z);
-	exp_x = __frexp_exp(x, &ex_expt);
-	expt += ex_expt;
-
-	/*
-	 * Arrange so that scale1 * scale2 == 2**expt.  We use this to
-	 * compensate for scalbn being horrendously slow.
-	 */
-	half_expt = expt / 2;
-	INSERT_WORDS(scale1, (0x3ff + half_expt) << 20, 0);
-	half_expt = expt - half_expt;
-	INSERT_WORDS(scale2, (0x3ff + half_expt) << 20, 0);
-
-	sincos(y, &s, &c);
-	return (CMPLX(c * exp_x * scale1 * scale2,
-	    s * exp_x * scale1 * scale2));
 }

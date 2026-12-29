@@ -60,6 +60,8 @@ jobs:
         run: |
           blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
           python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
+      - name: Check that the JavaScript engine's C code gives the same results on every platform
+        run: bash pkg/js/check-determinism.sh
 
   node:
     name: Node
