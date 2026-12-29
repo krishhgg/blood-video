@@ -530,36 +530,77 @@ test "a curve from very far left or right goes along that side first" {
     }
 }
 
+test "a curve from very far away crosses the borders on its last tangent" {
+    // The end goes down to the right at 45 degrees. It meets the top at -20, the left side at 20 and the bottom at 40.
+    for far in [1.0e12f64, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e20] {
+        let (a, c, b) = (Spot { x: -1.5 * far, y: -3.0 * far }, Spot { x: 80.0 - far, y: 100.0 - far }, Spot { x: 80.0, y: 100.0 })
+        let room = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: 60.0, y: 60.0 } }
+        let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+        draw_curve(mut pen, a, c, b)
+        let n = pen.spots.len()
+        for (p, x, y) in [(pen.spots[n - 2], 0.0f64, 20.0f64), (pen.spots[n - 1], 40.0, 60.0)] {
+            assert (p.x - x).abs() < 0.001 && p.y == y
+        }
+    }
+}
+
+test "a curve from very far away is there if two borders change places" {
+    // In `f64` the border at 60 comes before the one at 20.
+    let (a, c, b) = (-2.22e17f64, -1.38e17f64, 827.0f64)
+    assert place_of(a, c, b, 60.0) < place_of(a, c, b, 20.0)
+    let room = Bounds { from: Spot { x: 0.0, y: 20.0 }, to: Spot { x: 200.0, y: 60.0 } }
+    let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+    draw_curve(mut pen, Spot { x: 90.0, y: a }, Spot { x: 90.0, y: c }, Spot { x: 90.0, y: b })
+    let n = pen.spots.len()
+    assert n > 1 && pen.spots[0].y == 20.0 && pen.spots[n - 1].y == 60.0
+}
+
 test "a box with a huge corner is there from all sides" {
     provide { std.tasks.PoolTasks } {
-        // The picture is 120 by 140 px and the clip leaves 100 by 100 px of it. The round corner is as far away as it is large.
-        for long_down in [true, false] {
-            for far in [1.0e6f32, 1.0e20, 1.0e22, 1.0e25] {
-                let huge = if long_down { bvideo.contract.Point { x: 20.0, y: far } } else { bvideo.contract.Point { x: far, y: 20.0 } }
-                let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
-                // The side beside the round corner is straight here. The box begins or ends 10 px outside of the clip.
-                for corner in 0..4u64 {
-                    let r: [bvideo.contract.Point; 4] = [none; 4]
-                    r[corner] = huge
-                    let radii = bvideo.contract.Radii { top_left: r[0], top_right: r[1], bottom_right: r[2], bottom_left: r[3] }
-                    let back = if long_down { corner < 2 } else { corner == 0 || corner == 3 }
-                    let start = if back { -far } else { 0.0 }
-                    let (e, f) = (if !long_down && back { 120.0f32 } else { 0.0 }, if long_down && back { 140.0f32 } else { 0.0 })
-                    let shape = bvideo.contract.RoundedRect { rect: if long_down { box(50.0, start, 60.0, far) } else { box(start, 50.0, far, 60.0) }, radii }
-                    let frame = draw_once(small(120, 140, [
-                        fill(box(0.0, 0.0, 120.0, 140.0), 0), .PushClip { shape: rounded(box(10.0, 20.0, 100.0, 100.0), 0.0, 0.0, 0.0, 0.0) },
-                        transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e, f }), .FillRoundedRect { shape, color: hex(0xffffff, 1.0) }, .PopTransform, .PopClip,
-                    ]), [])?
-                    for y in 0..140u64 {
-                        for x in 0..120u64 {
-                            let across = if long_down { x } else { y }
-                            let inside = x >= 10 && x < 110 && y >= 20 && y < 120 && across >= 50 && across < 110
-                            assert frame.bytes[(y * 120 + x) * 4] == (if inside { 255 } else { 0 })
+        let (all, wrong) = (0u64, 0u64)
+        // The clip has 60 by 20 px and begins at `from`, in a picture that ends 20 px behind it. The box is 14 px wide and
+        // ends before the middle of the clip, in it or behind it. It comes from as far away as its round corner is large.
+        for from in [10u64, 200, 5000] {
+            for stop in [from - 5, from + 23, from + 75] {
+                for far in [1.0e6f32, 1.0e12, 1.0e16, 1.0e17, 1.0e18, 1.0e20, 1.0e22, 1.0e25, 3.4e38] {
+                    for way in 0..16u64 {
+                        // Down or across, to larger or to smaller numbers, and which corners are round.
+                        let (long_down, back, first, second) = (way % 2 == 0, way / 2 % 2 == 0, way / 4 % 2 == 0, way / 8 % 2 == 0)
+                        if !first && !second { continue }
+                        let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
+                        let huge = if long_down { bvideo.contract.Point { x: 6.0, y: far } } else { bvideo.contract.Point { x: far, y: 6.0 } }
+                        let (one, two) = (if first { huge } else { none }, if second { huge } else { none })
+                        // The round corners are at the end that is far away.
+                        let radii = match (long_down, back) {
+                            (true, true) => bvideo.contract.Radii { top_left: one, top_right: two, bottom_right: none, bottom_left: none },
+                            (true, false) => bvideo.contract.Radii { top_left: none, top_right: none, bottom_right: one, bottom_left: two },
+                            (false, true) => bvideo.contract.Radii { top_left: one, top_right: none, bottom_right: none, bottom_left: two },
+                            (false, false) => bvideo.contract.Radii { top_left: none, top_right: one, bottom_right: two, bottom_left: none },
                         }
+                        let (start, end) = (if back { -far } else { 0.0 }, stop.to_f32())
+                        let shape = bvideo.contract.RoundedRect { rect: if long_down { box(3.0, start, 14.0, far) } else { box(start, 3.0, far, 14.0) }, radii }
+                        let clip = if long_down { box(0.0, from.to_f32(), 20.0, 60.0) } else { box(from.to_f32(), 0.0, 60.0, 20.0) }
+                        let (w, h) = if long_down { (20u32, (from + 80).to_u32()) } else { ((from + 80).to_u32(), 20u32) }
+                        let bytes = draw_once(small(w, h, [
+                            fill(box(0.0, 0.0, w.to_f32(), h.to_f32()), 0), .PushClip { shape: rounded(clip, 0.0, 0.0, 0.0, 0.0) },
+                            transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: if long_down { 0.0 } else { end }, f: if long_down { end } else { 0.0 } }),
+                            .FillRoundedRect { shape, color: hex(0xffffff, 1.0) }, .PopTransform, .PopClip,
+                        ]), [])?.bytes
+                        let off = 0u64
+                        for y in 0..h.to_u64() {
+                            for x in 0..w.to_u64() {
+                                let (along, across) = if long_down { (y, x) } else { (x, y) }
+                                let inside = along >= from && along < from + 60 && across >= 3 && across < 17 && (if back { along < stop } else { along >= stop })
+                                if bytes[(y * w.to_u64() + x) * 4] != (if inside { 255 } else { 0 }) { off += 1 }
+                            }
+                        }
+                        all += 1
+                        if off > 0 { wrong += 1 }
                     }
                 }
             }
         }
+        assert all == 972 && wrong == 0
     }
 }
 
