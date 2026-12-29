@@ -63,7 +63,7 @@ The tests make each disk operation fail in turn, fill the disk at different poin
 
 ## Checking with ffmpeg
 
-`pkg/remux/check.py` lets ffmpeg make a video with B-frames and AAC, gives only its packets to our muxer, and compares the result. Times, sizes, key frames, decoded pictures and decoded sound must all be the same.
+`pkg/remux/check.py` lets ffmpeg make a video with B-frames and AAC, gives only its packets to our muxer, and compares the result. Times, sizes, key frames, decoded pictures and decoded sound must all be the same. It also muxes two stored videos from Apple's hardware encoder, with and without B-frames.
 
 ```sh
 blood build bvideo.remux.main --release -o remux

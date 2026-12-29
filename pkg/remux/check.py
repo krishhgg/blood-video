@@ -4,6 +4,9 @@ ffmpeg encodes a test video with B-frames and AAC sound. Our muxer gets only the
 decoder configurations, and writes a new file. The new file must hold the same packets at the same
 times and decode to the same pictures and sound.
 
+The same goes for two stored videos from Apple's hardware encoder. One has B-frames, and so decode
+times before zero. `pkg/mp4/testdata/README.md` says how they were made and what they show.
+
 Usage: python3 pkg/remux/check.py PATH_TO_REMUX
 """
 import json
@@ -11,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+STORED = Path(__file__).resolve().parent.parent / "mp4" / "testdata"
 
 
 def run(*args):
@@ -134,6 +139,38 @@ def check(remux, folder, rate, timescale, order):
           f"{turns} turns, video duration {stream['duration']}")
 
 
+def check_stored(remux, folder, name):
+    listing, source, output = STORED / f"{name}.txt", STORED / f"{name}.bin", folder / "output.mp4"
+    run(remux, listing, source, output)
+    first, *rest = [line.split()[1:] for line in listing.read_text().splitlines()]
+    timescale, width, height, config_at, config_size = map(int, first)
+    wanted = [[int(n) for n in line[1:]] for line in rest]
+    got = packets(output, "0")
+    assert [[p["pts"], p["dts"], p["duration"], int(p["flags"][0] == "K"), int(p["size"])] for p in got] == \
+        [[pts, dts, duration, key, size] for pts, dts, duration, key, _, size in wanted], f"{name}: packets"
+    data, made = source.read_bytes(), output.read_bytes()
+    for (*_, at, size), p in zip(wanted, got):
+        assert made[int(p["pos"]) :][:size] == data[at : at + size], f"{name}: packet bytes"
+    at, size = config(made, b"avcC", 0)
+    assert made[at : at + size] == data[config_at : config_at + config_size], f"{name}: avcC"
+
+    warnings = run("ffmpeg", "-v", "warning", "-i", output, "-f", "null", "-").stderr
+    assert warnings == "", warnings
+
+    # In picture N the red square starts at column 20 + 9 N. So its place says which picture it is.
+    done = subprocess.run(["ffmpeg", "-v", "error", "-i", output, "-fps_mode", "passthrough",
+                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    size = width * height * 3
+    assert len(done.stdout) == size * len(wanted), f"{name}: number of pictures"
+    for number in range(len(wanted)):
+        for column, red in ((15 + 9 * number, False), (25 + 9 * number, True)):
+            at = number * size + (64 * width + column) * 3
+            r, g, _ = done.stdout[at : at + 3]
+            assert (r - g > 100) == red, f"{name}: picture {number} is not the one that belongs here"
+    shifted = min(p["dts"] for p in got)
+    print(f"ok: {name}: {len(got)} pictures in the right order, first decode time {shifted}")
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -148,6 +185,8 @@ def main():
         for rate, timescale in (("30", 30), ("30000/1001", 30000)):
             for order in ("by time", "video first"):
                 check(Path(sys.argv[1]).resolve(), Path(folder), rate, timescale, order)
+        for name in ("mac-ip", "mac-b"):
+            check_stored(Path(sys.argv[1]).resolve(), Path(folder), name)
 
 
 main()
