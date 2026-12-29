@@ -130,15 +130,104 @@ priv fn is_axial(m: Matrix) -> bool { (m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 
 priv fn outline_of_clip(r: Frame, m: Matrix, width: u32, height: u32) -> Shape {
     if !(is_axial(m) && is_box(r.radii)) { return trace(r, m, width, height, true, .None) }
     let (p, q) = (place(m, r.from), place(m, r.to))
-    let whole = true
-    for v in [p.x, p.y, q.x, q.y] {
-        let near = to_step(v, 4.0)
-        if near != near.floor() { whole = false }
-    }
-    let to_side: fn(f64, bool) -> f64 = { v, whole => if whole { to_step(v, 4.0) } else { (v * 256.0).floor() / 256.0 } }
-    let (left, right, top, bottom) = (to_side(p.x, whole), to_side(q.x, whole), to_step(p.y, 4.0), to_step(q.y, 4.0))
+    let sides = [p.x, p.y, q.x, q.y]
+    let at = sides_of_clip(sides, quarters_of_clip(sides, m))
+    let (left, top, right, bottom) = (at[0], at[1], at[2], at[3])
     joined([Spot { x: left, y: top }, Spot { x: right, y: top }, Spot { x: right, y: bottom }, Spot { x: left, y: bottom }], Spot { x: width.to_f64(), y: height.to_f64() }, true)
 }
+
+/// The sides of a clip, each on the next 1/4 px. Half way between two they go right and down.
+///
+/// Chromium rounds to 32 bits after each step of nested transforms, and a list does not have these steps. What is meant
+/// to be half way is then often a little less here, and Chromium mostly goes right and down. So a side that is less than
+/// half way by one step of an `f32` goes there too. One transform by itself has no such steps, and the exact place decides.
+priv fn quarters_of_clip(sides: [f64; 4], m: Matrix) -> [f64; 4] {
+    let one = is_single(m)
+    let out = sides
+    for i in 0..4u64 { out[i] = to_step(sides[i] + (if one { 0.0 } else { step_at(sides[i]) }), 4.0) }
+    out
+}
+
+/// Where the sides of a clip go, with these quarters next to them. If all are whole, they are taken. Else the left and
+/// the right side go to 1/256 px.
+priv fn sides_of_clip(sides: [f64; 4], quarters: [f64; 4]) -> [f64; 4] {
+    if (quarters.all { v => v == v.floor() }) { return quarters }
+    [(sides[0] * 256.0).floor() / 256.0, quarters[1], (sides[2] * 256.0).floor() / 256.0, quarters[3]]
+}
+
+/// Whether these are the numbers of one transform from a list. A product of two almost never has only numbers of 32 bits.
+priv fn is_single(m: Matrix) -> bool { [m.a, m.b, m.c, m.d, m.e, m.f].all { v => v.to_f32().to_f64() == v } }
+
+/// From the size of `v` to the next `f32`.
+priv fn step_at(v: f64) -> f64 {
+    let size = v.to_f32().abs()
+    std.f32.from_bits(size.to_bits() + 1).to_f64() - size.to_f64()
+}
+
+/// How much the edge of a clip can differ from Chromium's at most, in steps of 255, because the last digit decides where
+/// a side of it goes. 0 if no side is that close, or if it changes nothing. The caller should warn from 3 steps on: a flat
+/// area may differ by 2.
+///
+/// The upper and the lower side of an upright clip go to 1/4 px. Half way between two quarters, Chromium may take the other
+/// one. If all four sides of a box are then on whole pixels, the left and the right one move too. A clip with round corners
+/// counts with its straight sides. For one that is turned this is 0.
+///
+/// `m` is the product of all open transforms in `f64`, and `nested` says that there are more than one. A product can look
+/// like a single transform, so the numbers do not tell. The picture has `width` by `height` pixels. This does not know what
+/// the clip cuts off, or which other clips hide its edge.
+pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested: bool, width: u32, height: u32) -> u32 {
+    let matrix = Matrix { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
+    if !is_axial(matrix) { return 0 }
+    let square = is_box(shape.radii)
+    let r = frame_of(shape)
+    let (p, q) = (place(matrix, r.from), place(matrix, r.to))
+    let sides = [p.x, p.y, q.x, q.y]
+    let ours = if square { quarters_of_clip(sides, matrix) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
+    let others = ours
+    // Steps also get lost where a large number and a large move give a small place.
+    let move_by = [matrix.e, matrix.f, matrix.e, matrix.f]
+    for i in 0..4u64 {
+        if !square && i % 2 == 0 { continue }
+        let step = step_at(std.f64.max(sides[i].abs(), std.f64.max(move_by[i].abs(), (sides[i] - move_by[i]).abs())))
+        let half = to_step(sides[i] - 0.125, 4.0) + 0.125
+        let away = (sides[i] - half).abs()
+        let unsure = if nested { away <= UNSURE_MORE * step } else { away > 0.0 && away <= UNSURE_ONE * step }
+        if unsure { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
+    }
+    if others == ours { return 0 }
+    let drawn = sides_of_clip(sides, ours)
+    let (columns, rows) = (pixels_at(sides[0], sides[2], width), pixels_at(sides[1], sides[3], height))
+    let most = 0.0f64
+    // Each side can be the only one that Chromium moves.
+    for mask in 1..16u64 {
+        let quarters = ours
+        for i in 0..4u64 { if mask >> i & 1 == 1 { quarters[i] = others[i] } }
+        let other = sides_of_clip(sides, quarters)
+        for x in columns {
+            for y in rows {
+                let change = share_of(x, drawn[0], drawn[2]) * share_of(y, drawn[1], drawn[3]) - share_of(x, other[0], other[2]) * share_of(y, other[1], other[3])
+                most = std.f64.max(most, change.abs())
+            }
+        }
+    }
+    (most * 255.0).ceil().to_u32()
+}
+
+/// How far a side can be from the middle of two quarters so that Chromium may take the other one, in steps of an `f32`.
+/// For one transform, and for nested ones. Of 7,932 sides recorded on Linux x86-64 the farthest were 0.9 and 3.0 steps away.
+priv const UNSURE_ONE: f64 = 2.0
+priv const UNSURE_MORE: f64 = 5.0
+
+/// The pixels of a picture of `size` pixels where two sides can change something: those around each side, and the first and
+/// the last one.
+priv fn pixels_at(a: f64, b: f64, size: u32) -> Vec<f64> {
+    let last = size.to_f64() - 1.0
+    let all: Vec<f64> = [0.0, last, a.floor() - 1.0, a.floor(), a.floor() + 1.0, b.floor() - 1.0, b.floor(), b.floor() + 1.0]
+    all.filter { v => v >= 0.0 && v <= last }
+}
+
+/// How much of pixel `at` lies between two sides.
+priv fn share_of(at: f64, a: f64, b: f64) -> f64 { std.f64.max(0.0, std.f64.min(at + 1.0, std.f64.max(a, b)) - std.f64.max(at, std.f64.min(a, b))) }
 
 /// The shape with these corners, as far as it is on a surface of `size`.
 priv fn joined(move spots: Vec<Spot>, size: Spot, nearest: bool) -> Shape {
