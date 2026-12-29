@@ -6,7 +6,13 @@
 //   DYLD_INSERT_LIBRARIES=./count_reads.dylib ./encode_mac encode nv12 1080 150 20 out.h264
 //
 // This is Objective-C because dyld reads replacements from a Mach-O __interpose section, which
-// Blood cannot emit. It sees only this process, and not copies that a compiler wrote inline.
+// Blood cannot emit. It sees only this process.
+//
+// What it does not see:
+// - copies that a compiler wrote inline;
+// - a Metal blit into a shared MTLBuffer that the CPU then reads through `contents`;
+// - reads through IOSurfaceGetBaseAddress or CVPixelBufferGetBaseAddress without a lock.
+// It may count one texture read twice, when Metal's short read method calls the long one.
 #import <CoreVideo/CoreVideo.h>
 #import <IOSurface/IOSurface.h>
 #import <Metal/Metal.h>

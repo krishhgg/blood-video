@@ -37,12 +37,11 @@ priv fn usage() -> (u64, u64) needs { System } {
     (words[30], words[42])
 }
 
-priv fn encode(args: Vec<str>) needs { Apple, std.Unsafe, std.sys.Stdio, std.sys.Fs } fails { Usage, Error, std.sys.IoError, annexb.BadLength } {
+priv fn encode(args: Vec<str>) needs { Apple, std.Unsafe, std.sys.Stdio, std.sys.Fs } fails { Usage, scene.BadHeight, Error, std.sys.IoError, annexb.BadLength } {
     let .Some(name) = args.get_view(1) else { fail Usage {} }
     let route = if name == "bgra" { Route.Bgra } else if name == "nv12" { Route.Nv12 } else if name == "readback" { Route.Readback } else { fail Usage {} }
-    let height = count(args, 2)?
-    if height != 1080 && height != 2160 { fail Usage {} }
-    let width = height * 16 / 9
+    let size = scene.Size.from_height(count(args, 2)?)?
+    let (width, height) = (size.width(), size.height())
     let frames = count(args, 3)?
     let bit_rate = (count(args, 4)? * 1000000).to_i32()
     let .Some(path) = args.get_view(5) else { fail Usage {} }
@@ -54,7 +53,7 @@ priv fn encode(args: Vec<str>) needs { Apple, std.Unsafe, std.sys.Stdio, std.sys
     let ready = System.nanoseconds(8)
     let (_, energy_before) = usage()
     let packets: Vec<Packet> = []
-    for frame in 0..frames { Sink.render(mut sink, scene.quads(width, height, frame), mut packets)? }
+    for frame in 0..frames { Sink.render(mut sink, scene.quads(size, frame), mut packets)? }
     Sink.finish(mut sink, mut packets)?
     let ended = System.nanoseconds(8)
     let (peak, energy_after) = usage()
@@ -65,13 +64,13 @@ priv fn encode(args: Vec<str>) needs { Apple, std.Unsafe, std.sys.Stdio, std.sys
         annexb.append(mut stream, p.sets, p.bytes, p.length_size)?
         table.push("${p.frame},${p.presentation},${p.decode},${p.duration},${p.timescale},${p.keyframe},${p.bytes.len()}\n")
     }
-    let size = stream.len()
+    let bytes = stream.len()
     std.sys.Fs.write(path, std.bytes.Bytes.into_vec(move stream))?
     std.sys.write_text("$path.csv", table)?
 
     let c = Sink.counters(sink)
     let total_ms = (ended - ready).to_f64() / 1000000.0
-    say("route=$name width=$width height=$height frames=$frames bytes=$size")?
+    say("route=$name width=$width height=$height frames=$frames bytes=$bytes")?
     say("sent=${c.sent} received=${c.received} waits=${c.waits}")?
     say("readbacks=${c.readbacks} readback_bytes=${c.readback_bytes}")?
     say("open_ms=${fixed((ready - began).to_f64() / 1000000.0)} total_ms=${fixed(total_ms)} fps=${fixed(frames.to_f64() * 1000.0 / total_ms)}")?
@@ -92,11 +91,11 @@ priv fn read_frame(mut buffer: std.bytes.Bytes, size: u64) -> bool needs { std.s
 }
 
 /// Returns whether every check passed.
-priv fn verify(args: Vec<str>) -> bool needs { std.sys.Stdio } fails { Usage, std.sys.IoError } {
-    let height = count(args, 1)?
+priv fn verify(args: Vec<str>) -> bool needs { std.sys.Stdio } fails { Usage, scene.BadHeight, std.sys.IoError } {
+    let size = scene.Size.from_height(count(args, 1)?)?
     let frames = count(args, 2)?
     let siting = if args.len() > 3 { color.Siting.Center } else { color.Siting.Left }
-    let report = check_video(height, frames, siting) { mut buffer, size => read_frame(mut buffer, size)? }?
+    let report = check_video(size, frames, siting) { mut buffer, bytes => read_frame(mut buffer, bytes)? }?
     for line in report.lines { say(line)? }
     report.passed
 }
@@ -118,6 +117,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
         } else { fail Usage {} }
     } catch {
         Usage {} => { std.sys.Stdio.eprintln(USAGE); 2 }
+        scene.BadHeight { height } => { std.sys.Stdio.eprintln("the test scene is 1080 or 2160 lines high, not $height"); 2 }
         annexb.BadLength { at } => { std.sys.Stdio.eprintln("encoder packet has a bad length at byte $at"); 1 }
         std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 1 }
         Error.NoHardwareEncoder { status } => { std.sys.Stdio.eprintln("no hardware H.264 encoder on this machine (status $status)"); 3 }

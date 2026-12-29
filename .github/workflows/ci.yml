@@ -47,6 +47,9 @@ jobs:
       - run: blood check
       - run: blood lint
       - run: blood test
+      - name: Count the hardware tests that ran
+        if: runner.os == 'macOS'
+        run: bash pkg/encode_mac/tools/count_hardware_tests.sh
 
   node:
     name: Node

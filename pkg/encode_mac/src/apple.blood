@@ -1,6 +1,7 @@
 /// The parts of Apple's public C and Objective-C interfaces that this package calls.
 ///
-/// Everything is declared here in Blood; the package has no C or Objective-C source. Blood's
+/// Everything is declared here in Blood. The only Objective-C source, `tools/count_reads.m`, is a
+/// measuring tool that the package does not use. Blood's
 /// own `objc` package is not used: as a downloaded dependency it fails a plain `blood check`
 /// in 0.0.23, because helpers we do not call read raw memory.
 ///
@@ -44,8 +45,12 @@ priv extern service Foundation {
     fn dictionary(alloc: Option<Ref>, capacity: i64, keys: std.ffi.Ptr<u8>, values: std.ffi.Ptr<u8>) -> Option<Ref> = "CFDictionaryCreateMutable"
     fn dictionary_set(d: Ref, key: Ref, value: Ref) = "CFDictionarySetValue"
     fn cf_description(o: Ref) -> Option<Ref> = "CFCopyDescription"
+    fn array(alloc: Option<Ref>, values: Option<std.ffi.Ptr<u8>>, count: i64, callbacks: Option<std.ffi.Ptr<u8>>) -> Option<Ref> = "CFArrayCreate"
+    fn array_count(a: Ref) -> i64 = "CFArrayGetCount"
     fn array_at(a: Ref, i: i64) -> Ref = "CFArrayGetValueAtIndex"
     fn dictionary_get(d: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
+
+    fn equal(a: Ref, b: Ref) -> u8 = "CFEqual"
 
     @c_symbol("kCFTypeDictionaryKeyCallBacks") fn dictionary_keys() -> std.ffi.Ptr<u8>
     @c_symbol("kCFTypeDictionaryValueCallBacks") fn dictionary_values() -> std.ffi.Ptr<u8>
@@ -100,6 +105,7 @@ priv extern service Metal {
     @objc("renderCommandEncoderWithDescriptor:") fn render_encoder(commands: Ref, pass: Ref) -> Option<Ref>
     @objc("setRenderPipelineState:") fn set_render_pipeline(encoder: Ref, pipeline: Ref)
     @objc("setVertexBytes:length:atIndex:") fn set_vertex_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
+    @objc("setVertexBytes:length:atIndex:") fn set_frame_size(encoder: Ref, @ptr size: [i32], length: u64, index: u64)
     @objc("setFragmentBytes:length:atIndex:") fn set_fragment_bytes(encoder: Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
     @objc("drawPrimitives:vertexStart:vertexCount:instanceCount:") fn draw(encoder: Ref, primitive: u64, start: u64, vertices: u64, instances: u64)
     @objc("computeCommandEncoder") fn compute_encoder(commands: Ref) -> Option<Ref>
@@ -172,8 +178,15 @@ priv extern service Video {
         mut count: std.ffi.CSize, mut length_size: i32,
     ) -> i32 = "CMVideoFormatDescriptionGetH264ParameterSetAtIndex"
 
+    fn format_from_sets(
+        alloc: Option<Ref>, count: std.ffi.CSize, @ptr sets: [u64], @ptr sizes: [u64], length_size: i32, mut out: Option<Ref>,
+    ) -> i32 = "CMVideoFormatDescriptionCreateFromH264ParameterSets"
+    fn extension(format: Ref, key: Ref) -> Option<Ref> = "CMFormatDescriptionGetExtension"
+
+    @c_symbol("kCMFormatDescriptionExtension_FullRangeVideo") fn full_range() -> std.ffi.Ptr<Ref>
     @c_symbol("kCMSampleAttachmentKey_NotSync") fn not_sync() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder") fn require_hardware() -> std.ffi.Ptr<Ref>
+    @c_symbol("kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder") fn enable_hardware() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder") fn using_hardware() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTCompressionPropertyKey_ProfileLevel") fn profile_key() -> std.ffi.Ptr<Ref>
     @c_symbol("kVTProfileLevel_H264_High_AutoLevel") fn profile_high() -> std.ffi.Ptr<Ref>
