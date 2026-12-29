@@ -86,6 +86,8 @@ priv fn moves_of(f: Font, glyph: u64, weight: Weight, points: [Point], ends: [u6
         if !known { continue }
         let part = part_of(from, peak, to, weight.place.to_i64())
         if part == 0 { continue }
+        // Chromium then changes the width of the glyph but does not move its points.
+        if kind & 0x2000 == 0 && sets & 0x8000 == 0 { fail malformed(g, body, .BadValue) }
         need(g, body, size)?
         let s = Table { tag: GVAR, at: g.at + body, len: size }
         let at = 0u64

@@ -106,3 +106,80 @@ test "damaged moves draw what Chromium draws, or nothing" {
         assert "$agree $refused $off" == "45701 1355 "
     }
 }
+
+/// The sample font with an axis, and with moves for glyph 1. `points` are the points that all sets share, or
+/// empty. Each of the sets has the same `steps` and counts fully at the end of the axis.
+priv fn sample_with_moves(points: [u8], steps: [u8], sets: u64) -> Vec<u8> {
+    let start = 4 + 6 * sets
+    let size = start + points.len() + sets * steps.len()
+    let parts: Vec<Vec<u8>> = [words([1, 0, 1, 0, 0, 0, 5, 1, 0, 44, 0, 0, 0, 0])]
+    // Where the moves of each glyph end.
+    for _ in 1..5 { parts.push(words([(size >> 16).to_i64(), (size & 0xFFFF).to_i64()])) }
+    let shared: i64 = if points.is_empty() { 0 } else { 0x8000 }
+    parts.push(words([shared + sets.to_i64(), start.to_i64()]))
+    for _ in 0..sets { parts.push(words([steps.len().to_i64(), 0x8000, 16384])) }
+    parts.push(points.to_vec())
+    for _ in 0..sets { parts.push(steps.to_vec()) }
+    assemble(replace(replace(sample_parts(), "fvar", fvar(["wght"])), "gvar", join(parts)))
+}
+
+/// The width of the drawn glyph 1 at the boldest weight.
+priv fn drawn_width(data: Vec<u8>) -> str {
+    try {
+        let f = read_font(data.clone())?
+        let m = f.mask_turned(1, f.weight_at(900, 1, 1000)?, Turn.upright(100 * ONE), 0, 0, Tone.of(0, 0, 0))?
+        "${m.left} ${m.width}"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
+    }
+}
+
+test "an origin that moves too far fails" {
+    // Glyph 1 is a box of 4 points, and the next one is its origin. It moves by 100 units, then 4,000
+    // times by 32,767.
+    assert drawn_width(sample_with_moves(b"\x01\x00\x04", b"\x40\x00\x64\x80", 1)) == "0 40"
+    assert drawn_width(sample_with_moves(b"\x01\x00\x04", b"\x40\x7F\xFF\x80", 4000)) == "glyf Problem.BadValue"
+}
+
+test "a set of moves without a list of points fails" {
+    // All eight points move by one unit.
+    let steps = b"\x07\x01\x01\x01\x01\x01\x01\x01\x01\x87"
+    assert drawn_width(sample_with_moves(b"\x00", steps, 1)) == "10 40"
+    assert drawn_width(sample_with_moves([], steps, 1)) == "gvar Problem.BadValue"
+}
+
+test "the move of a part is not scaled with its offset" {
+    provide { std.sys.Host } {
+        let data = testdata("moves.ttf")?
+        let plain = read_font(data.clone())?
+        let glyph = plain.glyph_id('J')?
+        let (start, _) = range_of(Glyphs { glyf: plain.glyf, loca: plain.loca, long_loca: plain.long_loca, count: plain.glyphs }, plain.data, glyph.to_u64())?
+        // SCALED_COMPONENT_OFFSET of the first part, which has half the size and lies at (1, 2).
+        data[plain.glyf.at + start + 10] |= 8
+        let scaled = read_font(move data)?
+        for wanted in [400u32, 912] {
+            let weight = plain.weight_at(wanted, 1, 1000)?
+            let a = plain.outline_at(glyph, weight)?.points
+            let b = scaled.outline_at(glyph, weight)?.points
+            for i in 0u64..4 { assert b[i].x - a[i].x == -UNIT / 2 && b[i].y - a[i].y == -UNIT }
+        }
+    }
+}
+
+test "an HVAR table without room for its header counts as missing" {
+    provide { std.sys.Host } {
+        let whole = testdata("moves.ttf")?
+        let short = whole.clone()
+        short[entry_of(whole, "HVAR") + 15] = 19
+        let none = whole.clone()
+        none[entry_of(whole, "HVAR")] = 0x78
+        let (a, b) = (read_font(move short)?, read_font(move none)?)
+        for i in 0..MOVES_CHARS.len() {
+            let c = MOVES_CHARS[i..i + 1]
+            assert drawn_as(drawn_at_700(a, c)?.get()?.0, drawn_at_700(b, c)?)
+            assert drawn_at_700(a, c)?.get()?.1 == drawn_at_700(b, c)?.get()?.1
+        }
+    }
+}

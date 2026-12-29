@@ -131,7 +131,8 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     // A font without an axis has no use for it.
     if axis.is_some() && dir.find(HVAR) is .Some(t) {
         if t.len == 0 { fail malformed(t, 0, .Truncated) }
-        hvar = .Some(read_widths(d, t))
+        // Chromium takes a table without room for its header as missing.
+        if t.len >= 20 { hvar = .Some(read_widths(d, t)) }
     }
     let gvar: Option<Table> = if axis.is_some() { dir.find(GVAR) } else { .None }
     if gvar is .Some(t) {

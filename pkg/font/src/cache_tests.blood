@@ -18,6 +18,20 @@ test "a cached glyph is the drawn glyph" {
     assert c.len() == 5
 }
 
+test "the cache keeps the weights of a glyph apart" {
+    provide { std.sys.Host } {
+        let f = read_font(testdata("moves.ttf")?)?
+        let glyph = f.glyph_id('A')?
+        let c = MaskCache.new(1_000_000)
+        for wanted in [400u32, 700, 900, 400, 700] {
+            let weight = f.weight_at(wanted, 1, 1000)?
+            let (turn, black) = (Turn.upright(48 * ONE), Tone.of(0, 0, 0))
+            assert c.mask_turned(1, f, glyph, weight, turn, 0, 0, black)?.coverage == f.mask_turned(glyph, weight, turn, 0, 0, black)?.coverage
+        }
+        assert c.len() == 3
+    }
+}
+
 test "the cache stays inside its limit" {
     let f = parse(sample())?
     let black = Tone.of(0, 0, 0)

@@ -173,7 +173,7 @@ priv fn units_at(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fail
     // Chromium does not look at the changes for the font's own weight, even if one of them applies to all.
     if weight.place == 0 { return advance_units(f, glyph)? }
     let own = advance_units(f, glyph)?
-    if f.hvar.is_some() { return own + width_change(f, glyph, weight, mut work)? }
+    if f.hvar is .Some(w) { return own + width_change(f, w, glyph, weight, mut work)? }
     // Without HVAR the widths follow from the outlines.
     let out = Outline { points: [], ends: [] }
     let left = Left { parts: MAX_PARTS, moves: work }
@@ -184,8 +184,7 @@ priv fn units_at(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fail
 }
 
 /// How much wider the glyph is at this weight than in the font's own, in whole font units.
-priv fn width_change(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
-    let .Some(w) = f.hvar else { return 0 }
+priv fn width_change(f: Font, w: Widths, glyph: u64, weight: Weight, mut work: u64) -> i64 fails { Malformed } {
     if !w.usable { return 0 }
     let t = w.table
     let d = f.data.view_of()

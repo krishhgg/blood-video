@@ -38,6 +38,7 @@ pub fn Font.outline_at(f: Font, glyph: u32, weight: Weight) -> Outline fails { M
     let origin = add_glyph(f, glyph.to_u64(), weight, 0, mut left, mut out)?.origin
     if origin != 0 {
         for p in mut out.points { p.x -= origin }
+        check_range(f.glyf, out, 0)?
     }
     out
 }
@@ -210,15 +211,16 @@ priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64,
         if offsets {
             dx = argument(d, t, args_at, words)? * UNIT
             dy = argument(d, t, args_at + step, words)? * UNIT
-            if !moves.is_empty() {
-                dx += whole_units(moves[number].x)
-                dy += whole_units(moves[number].y)
-            }
             // Offsets are scaled with the part only when the font says so. x is stretched by the
             // factors that make up x', which are a and c, and y by b and e.
             if flags & 0x1800 == 0x800 {
                 dx = floor_div(dx * length(a, c) + 8192, 16384)
                 dy = floor_div(dy * length(b, e) + 8192, 16384)
+            }
+            // Chromium does not scale the moves.
+            if !moves.is_empty() {
+                dx += whole_units(moves[number].x)
+                dy += whole_units(moves[number].y)
             }
         } else {
             // The arguments name a point already placed and a point of this part to put on it.

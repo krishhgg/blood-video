@@ -143,11 +143,11 @@ Only whole numbers are taken for the weight. Chromium seems to cut others to a q
 
 1. Points that a set of moves does not name follow the named ones before and after them on their contour, as the specification describes.
 2. The moves of all sets are added up. The moved point is rounded to 1/64 font unit, halves up.
-3. A part of a composite glyph moves by whole font units, rounded halves up.
+3. A part of a composite glyph moves by whole font units, rounded halves up. If the font scales the offset of a part (`SCALED_COMPONENT_OFFSET`), that does not scale its move.
 4. The origin of the glyph can move too. It moves by whole units as well, but in a font without `HVAR` a simple glyph's moves by 1/64.
 5. In a font without `HVAR`, a glyph gets wider by the distance that its origin and its end move apart, rounded to a whole unit. A composite glyph that takes the width of one of its parts gets wider by as much as that part.
 
-`testdata/moves_font.py` builds two fonts for these steps, with 16 units to an em, so that a whole unit is easy to see. `testdata/capture_moves.mjs` records them on Linux x86-64: 309 rows of widths, which are all the same, and 480 drawings, with an SSIM above 0.96 and ink within 3%. Among them are contours that overlap at some weights only. The rounding to 1/64 was found with real fonts: of eight ways to round, it came closest to Chromium over 14 families.
+`testdata/moves_font.py` builds two fonts for these steps, with 16 units to an em, so that a whole unit is easy to see. `testdata/capture_moves.mjs` records them on Linux x86-64: 309 rows of widths, which are all the same, and 480 drawings, with an SSIM above 0.96 and ink within 3%. Among them are contours that overlap at some weights only. The rounding to 1/64 was found with real fonts, and an independent measurement of single points confirmed it exactly.
 
 32 variable fonts from Google Fonts were compared at 13, 48 and 160 px and at weights 250, 333, 450, 617 and 755, with 40 letters each. JetBrains Mono, the only one without `HVAR`, is among them. Of 19,200 drawings, 90 are of six letters that their font replaces by another glyph at some weights (`rvrn`), such as a dollar sign without the inner bar. That is not read yet. For the other 19,110:
 
