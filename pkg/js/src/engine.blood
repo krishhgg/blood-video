@@ -8,6 +8,19 @@ const EXCEPTION: i32 = 3
 const BAD_CACHE: i32 = 4
 const NO_FRAME_HANDLER: i32 = 5
 const BAD_FRAME_RESULT: i32 = 6
+const STALLED: i32 = 7
+const WAIT_LIMIT: i32 = 8
+const RUN_LIMIT: i32 = 9
+const NOT_CONNECTED: i32 = 10
+const FAILED: i32 = 11
+
+const BAD_EPOCH: i32 = 1
+const BAD_WAIT_LIMIT: i32 = 2
+const BAD_RUN_LIMIT: i32 = 3
+
+const USED_RANDOM: u64 = 1
+const USED_DATE: u64 = 2
+const LEFT_TIMERS: u64 = 4
 
 @repr(C) @derive(Copy)
 pub struct RawConfig {
@@ -16,6 +29,8 @@ pub struct RawConfig {
     max_source_bytes: u64
     random_seed: u64
     epoch_ms: f64
+    wait_limit_ms: f64
+    run_limit_ms: f64
 }
 
 /// Memory held by one runtime. `heap_allocated_bytes` includes allocator rounding.
@@ -26,6 +41,24 @@ pub struct Stats {
     pub object_count: u64 = 0
     /// JavaScript stack available on the thread that made the last call.
     pub stack_limit_bytes: u64 = 0
+    priv used_inputs: u64 = 0
+}
+
+/// True if the bundle called `Math.random()` since the runtime opened. Values kept from an earlier
+/// frame then depend on which frames this runtime rendered.
+pub fn Stats.used_random(stats: Stats) -> bool {
+    stats.used_inputs & USED_RANDOM != 0
+}
+
+/// True if the bundle read the current date since the runtime opened.
+pub fn Stats.used_date(stats: Stats) -> bool {
+    stats.used_inputs & USED_DATE != 0
+}
+
+/// True if a load or frame ended while the bundle still had timers. They were dropped, so that they
+/// cannot change a later frame.
+pub fn Stats.left_timers(stats: Stats) -> bool {
+    stats.used_inputs & LEFT_TIMERS != 0
 }
 
 pub shareable extern service Engine {
@@ -35,7 +68,14 @@ pub shareable extern service Engine {
     fn load(host: u64, name: [u8], source: [u8], cache: [u8]) -> i32 = "bvjs_load"
     fn compile(host: u64, name: [u8], source: [u8]) -> i32 = "bvjs_compile"
     fn render(host: u64, frame: u32, time_ms: f64) -> i32 = "bvjs_render"
+    fn compositions(host: u64, props: [u8]) -> i32 = "bvjs_compositions"
+    fn evaluate(host: u64, composition: [u8], props: [u8], frame: u32, time_ms: f64) -> i32 = "bvjs_evaluate"
+    fn diagnostics_len(host: u64) -> u64 = "bvjs_diagnostics_len"
+    fn diagnostics_read(host: u64, mut out: [u8]) -> u64 = "bvjs_diagnostics_read"
     fn output_len(host: u64) -> u64 = "bvjs_output_len"
     fn output_read(host: u64, mut out: [u8]) -> u64 = "bvjs_output_read"
+    fn log_len(host: u64) -> u64 = "bvjs_log_len"
+    fn log_read(host: u64, mut out: [u8]) -> u64 = "bvjs_log_read"
+    fn log_clear(host: u64) = "bvjs_log_clear"
     fn stats(host: u64, mut out: Stats) = "bvjs_stats"
 }

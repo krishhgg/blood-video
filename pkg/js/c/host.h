@@ -13,6 +13,15 @@
 #define BVJS_BAD_CACHE 4
 #define BVJS_NO_FRAME_HANDLER 5
 #define BVJS_BAD_FRAME_RESULT 6
+#define BVJS_STALLED 7
+#define BVJS_WAIT_LIMIT 8
+#define BVJS_RUN_LIMIT 9
+#define BVJS_NOT_CONNECTED 10
+#define BVJS_FAILED 11
+
+#define BVJS_USED_RANDOM 1u
+#define BVJS_USED_DATE 2u
+#define BVJS_LEFT_TIMERS 4u
 
 typedef struct BvjsConfig {
     uint64_t max_stack_bytes;
@@ -20,6 +29,8 @@ typedef struct BvjsConfig {
     uint64_t max_source_bytes;   /* also for eval() and new Function(), 0 = BVJS_MAX_SOURCE */
     uint64_t random_seed;
     double epoch_ms;
+    double wait_limit_ms; /* virtual time one frame may wait for */
+    double run_limit_ms;  /* real time one call may run for, 0 = no limit */
 } BvjsConfig;
 
 #define BVJS_MAX_SOURCE (UINT64_C(8) << 20)
@@ -29,18 +40,24 @@ typedef struct BvjsStats {
     uint64_t heap_allocated_bytes;
     uint64_t object_count;
     uint64_t stack_limit_bytes;
+    uint64_t used_inputs; /* BVJS_USED_* and BVJS_LEFT_* since open */
 } BvjsStats;
 
 /* Clocks count nanoseconds in 64 bits, so times outside these bounds are refused, NaN included. */
 #define BVJS_MAX_EPOCH_MS 8e12 /* either side of 1970: the years 1716 to 2223 */
 #define BVJS_MAX_TIME_MS 1e11  /* three years */
 
-/* 0 if bvjs_open accepts the config, else BVJS_BAD_EPOCH. */
+/* 0 if bvjs_open accepts the config, else one of these. */
 #define BVJS_BAD_EPOCH 1
+#define BVJS_BAD_WAIT_LIMIT 2
+#define BVJS_BAD_RUN_LIMIT 3
 int32_t bvjs_config_problem(const BvjsConfig *config);
 /* 0 if memory ran out or the config has a problem. */
 uint64_t bvjs_open(const BvjsConfig *config);
 void bvjs_close(uint64_t host);
+
+/* After BVJS_OUT_OF_MEMORY, _EXCEPTION, _BAD_FRAME_RESULT, _STALLED, _WAIT_LIMIT or _RUN_LIMIT from a
+ * call that ran the bundle, every later call returns BVJS_FAILED. */
 
 /* Runs a bundle. `cache` comes from bvjs_compile for the same name and source, or is empty. */
 int32_t bvjs_load(uint64_t host, const uint8_t *name, size_t name_len,
@@ -50,9 +67,24 @@ int32_t bvjs_compile(uint64_t host, const uint8_t *name, size_t name_len,
                      const uint8_t *source, size_t source_len);
 int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
-/* Bytes of the last call: the frame or cache if it returned BVJS_OK, else the error text. */
+/* The frame handler may return a promise. Rendering then runs timers in virtual time until it settles. */
+
+/* JSON list of compositions in the output. */
+int32_t bvjs_compositions(uint64_t host, const uint8_t *props_json, size_t props_len);
+/* SceneOps bytes in the output, and a JSON list in the diagnostics. */
+int32_t bvjs_evaluate(uint64_t host, const uint8_t *composition, size_t composition_len,
+                      const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms);
+uint64_t bvjs_diagnostics_len(uint64_t host);
+uint64_t bvjs_diagnostics_read(uint64_t host, uint8_t *out, size_t out_len);
+
+/* Bytes of the last call: the frame, list or cache if it returned BVJS_OK, else the error text. */
 uint64_t bvjs_output_len(uint64_t host);
 uint64_t bvjs_output_read(uint64_t host, uint8_t *out, size_t out_len);
+
+/* Console lines since the last bvjs_log_clear: u8 level, u32 length (little endian), UTF-8 text. */
+uint64_t bvjs_log_len(uint64_t host);
+uint64_t bvjs_log_read(uint64_t host, uint8_t *out, size_t out_len);
+void bvjs_log_clear(uint64_t host);
 
 void bvjs_stats(uint64_t host, BvjsStats *out);
 

@@ -1,6 +1,41 @@
 # bvideo.js
 
-Runs a project's JavaScript in QuickJS-ng. `src/runtime.blood` has the interface. [The decision](../../docs/decisions/js-engine.md) says why this engine and what we measured.
+Runs a JavaScript bundle and turns frame numbers into bytes. It embeds [QuickJS-ng 0.19.0](vendor/quickjs-ng/UPSTREAM.md). [The decision](../../docs/decisions/js-engine.md) says why.
+
+```blood
+let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
+defer bvideo.js.Runtime.close(move rt)
+rt.load("bundle.js", source)?
+let list = rt.compositions(props_json)?                          // JSON
+let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics
+```
+
+Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
+
+A bundled project connects once, while it loads:
+
+```js
+bloodVideo.connect({
+  // The list that Runtime.compositions returns as JSON, or a promise of it
+  compositions({ props }) {},
+  // { ops: Uint8Array, diagnostics: [] }, or a promise of it while still waiting
+  evaluate({ composition, frame, props }) {},
+  // Labels of what is pending, for the error if a frame never becomes ready
+  waitingFor() {},
+});
+```
+
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame.
+
+There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
+
+The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
+
+## After an error
+
+After any error from a call that ran the bundle, its state is unknown. A React update may have stopped in the middle, for example. The runtime then refuses every later call with `Failed`. Close it and open another.
+
+`BadInput`, `BadCache`, `NoFrameHandler` and `NotConnected` come before anything runs, so the runtime stays usable.
 
 ## Memory
 
@@ -8,7 +43,7 @@ Runs a project's JavaScript in QuickJS-ng. `src/runtime.blood` has the interface
 
 - **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB. Our largest bundle, with React and not minified, has 0.6 MB.
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
-- **After parsing, the memory limit counts again.** If the code is over it, the call fails with `OutOfMemory` and so does every later one. The project cannot catch this error.
+- **After parsing, the memory limit counts again.** If the code is over it, the call fails with `OutOfMemory`, the project cannot catch that, and every later call fails with `Failed`.
 
 **The worst case:** for a moment, the parser can take 2.2 GB on top of the limit with the default of 8 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
 
@@ -23,3 +58,69 @@ Runs a project's JavaScript in QuickJS-ng. `src/runtime.blood` has the interface
 There may be worse code that we did not find. To run projects from strangers, choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
 The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+
+## Threads
+
+A `Runtime` starts no threads and takes no locks. Any thread may use it, one at a time. For parallel rendering, open one per thread and give each a contiguous range of frames.
+
+The JavaScript stack never takes more than the calling thread has left, so endless recursion throws a `RangeError`. A thread with 512 KiB, as on macOS, leaves JavaScript about 380 KiB. Give a rendering thread 2 MiB or more, so that deep component trees fit.
+
+## Same input, same bytes
+
+A bundle cannot read anything about the machine or the moment it runs on:
+
+| JavaScript | What it gets |
+| --- | --- |
+| `**` and the 22 Math functions that platforms round differently, such as `Math.sin` | FDLIBM, with the same bits on every platform |
+| `Math.random()` | Starts again at every frame from `random_seed` and the frame number |
+| `Date.now()`, `new Date()` | `epoch_ms` plus the frame's time, always in UTC |
+| `performance.now()` | Exactly the frame's time when the frame starts |
+| `setTimeout`, `setInterval` | Virtual time. A 5-second timer that a frame waits for costs no real time. The numbers they return depend only on the frame |
+
+One case still depends on which frames a runtime rendered: a random number that a component keeps, for example in `useState`. A runtime that starts at frame 100 creates it at frame 100, not at 0. `stats().used_random()` tells you when a bundle calls `Math.random()`, so that a check can warn.
+
+NaN is the other exception. The Math functions return one fixed NaN, but plain arithmetic such as `0 / 0` sets a different sign bit on x86-64 and arm64. Code that writes raw floats should write one fixed NaN.
+
+## Waiting
+
+While a frame's promise is pending, the host runs promise jobs, then the next timer, and repeats. It fails the frame when:
+
+- no job or timer is left, so the promise can never settle (`Stalled`)
+- the next timer is due after `wait_limit_ms` of virtual time (`WaitLimit`)
+- 10,000 timers ran in a row while virtual time stood still (`WaitLimit`)
+- the call has run for `run_limit_ms` of real time (`RunLimit`)
+- a promise was rejected and nobody handled it (`Exception`)
+
+`Stalled` and `WaitLimit` include the labels from `waitingFor()`.
+
+**`run_limit_ms` cannot stop every endless call.** QuickJS-ng checks it between steps of JavaScript, in regular expressions and in some built-in functions. These never check it:
+
+- `concat`, `copyWithin`, `flat`, `join`, `reverse`, `shift`, `slice`, `sort`, `splice` and `unshift` of `Array.prototype`. They visit every index of a huge length, even if nothing is there and no memory is used. `Array.prototype.join.call({ length: 2 ** 53 - 1 }, '')` would run for years, and `new Array(2 ** 32 - 1).join('')` for about a minute.
+- `indexOf` of strings that are both long: `('a'.repeat(2e6) + 'c').indexOf('a'.repeat(1e6) + 'b')` compares a million characters at each of a million places.
+- Large BigInts: `(2n ** 1048500n).toString()` takes about 4 seconds.
+- The parser, also for `eval` and `new Function`. [Memory](#memory) says how long it can take.
+
+There may be others. **Whoever renders projects from strangers needs a time limit on the whole process, from outside.**
+
+Timers that are left when a frame is done are dropped, so that they cannot change a later frame. `stats().left_timers()` says that it happened. Timers set while the bundle loads run before `load` returns, also in virtual time. Intervals that are left then are dropped in the same way.
+
+At most 10,000 timers can wait at once. They count towards `memory_limit_bytes`.
+
+## What JavaScript has
+
+ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `process.env.NODE_ENV`, set to `production`. Read console output with `take_log()`. It keeps up to 1 MiB between two calls, then adds a line that says the rest is dropped.
+
+It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
+
+## Cache
+
+```blood
+let cache = rt.compile("bundle.js", source)?
+other.load("bundle.js", source, .Some(cache))?
+```
+
+A cache is the compiled bundle, and loads about 8 times faster. `load` still takes the source and refuses a cache that is damaged, or comes from another name, source or QuickJS-ng version (`BadCache`). Load from the source then.
+
+QuickJS-ng trusts a cache completely, and the checks do not stop a forged one: it can take over the process. So `load` takes only a `Cache`, never plain bytes. `Cache.from_trusted_bytes` turns a saved one back. Use it only for a file that nobody else can write. If you cannot be sure of that, load from the source.
+
+Function source text is not in the cache, so `fn.toString()` does not return it.
