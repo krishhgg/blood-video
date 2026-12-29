@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Blood standard packages
 
-- **Packages:** `timeline`, and `verify` for tests, fetched at build time and pinned in `package.lock`
+- **Packages:** `timeline` and `image`, and `verify` for tests, fetched at build time and pinned in `package.lock`
 - **Source:** https://github.com/anomalyco/blood at tag `v0.0.23`
 - **Licence:** MIT
 
@@ -59,6 +59,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+Part of `image` follows [image-rs](https://github.com/image-rs/image) 0.24.8, copyright PistonDevelopers and image-rs contributors, MIT or Apache-2.0: the loop filters, colour coefficients and chroma upsampling for lossy WebP. We use it under the MIT licence, with the text above.
 
 ## npm packages, development only
 
@@ -99,8 +101,14 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 `tools/reference/` and the scripts in `pkg/font/testdata/` use these, from npm and PyPI. They are not copied into this repository and are not part of the renderer.
 
 - `playwright` and `playwright-core` 1.66.1, Apache-2.0.
-- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`. In `pkg/font/testdata/` it draws `glyphs.bin`, `look.bin` and `overlap.bin` and measures `lines.tsv` and `colours.txt`. It also gave the table in `pkg/font/src/language.blood`.
+- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/` and measures `pkg/picture/testdata/files.tsv`. In `pkg/font/testdata/` it draws `glyphs.bin`, `look.bin` and `overlap.bin` and measures `lines.tsv` and `colours.txt`. It also gave the table in `pkg/font/src/language.blood`.
 - `pngjs` 7.0.0, MIT.
 - [fontTools](https://github.com/fonttools/fonttools), MIT. Version 4.63.0 builds `look.ttf`, `overlap.ttf` and `overlap_letters.ttf` in `pkg/font/testdata/` and the fonts for the language measurement. Version 4.69.1 builds the fonts for the feature measurement.
 - [uharfbuzz](https://github.com/trufont/uharfbuzz) 0.57.0, Apache-2.0. It contains [HarfBuzz](https://github.com/harfbuzz/harfbuzz) 15.0.0, under the Old MIT licence. The feature measurement compares Chromium with it.
 - The list of [OpenType language system tags](https://learn.microsoft.com/en-us/typography/opentype/spec/languagetags), copyright Microsoft. The language measurement reads the tags from it. The page is not copied here.
+
+`pkg/picture/testdata/make_files.py` uses these to write its test pictures. They are not copied into this repository and are not part of the renderer.
+
+- [Pillow](https://github.com/python-pillow/Pillow) 13.0.0, MIT-CMU. The sRGB profiles in the pictures come from Little CMS, MIT, which is part of it.
+- [NumPy](https://github.com/numpy/numpy) 2.6.0, BSD-3-Clause.
+- [FFmpeg](https://ffmpeg.org) 6.1.1, LGPL-2.1-or-later, or GPL-2.0-or-later as many systems build it. It writes `411.jpg` and `440.jpg`.

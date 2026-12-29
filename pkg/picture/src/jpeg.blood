@@ -1,0 +1,33 @@
+namespace bvideo.picture
+
+priv fn jpeg_head(bytes: [u8]) -> Head fails { Error } {
+    let size = size_of(bytes)?
+    let turn: Option<Turn> = .None
+    // A profile can be split over up to 255 segments, in any order.
+    let parts: Vec<(u8, u64, u64)> = []
+    let at = 2u64
+    // The segments before the first scan. Each is FF, a code, and a length that counts itself.
+    while true {
+        if at + 4 > bytes.len() || bytes[at] != 0xff { fail Error.Damaged }
+        let code = bytes[at + 1]
+        // More FF bytes may stand before the code.
+        if code == 0xff {
+            at += 1
+            continue
+        }
+        if code == 0xda { break }
+        let len = u16_at(bytes, at + 2)
+        if len < 2 || len > bytes.len() - at - 2 { fail Error.Damaged }
+        let (from, to) = (at + 4, at + 2 + len)
+        if code == 0xe1 && turn is .None && starts_with(bytes[0..to], from, b"Exif\x00\x00") { turn = .Some(exif_turn(bytes[from + 6..to])) }
+        if code == 0xe2 && starts_with(bytes[0..to], from, b"ICC_PROFILE\x00") && to >= from + 14 { parts.push((bytes[from + 12], from + 14, to)) }
+        at = to
+    }
+    if !parts.is_empty() {
+        parts.sort_by { a, b => a.0.cmp(b.0) }
+        let profile: Vec<u8> = []
+        for (_, from, to) in parts { profile.push_bytes(bytes[from..to]) }
+        if !is_srgb(profile) { fail other_colors() }
+    }
+    Head { size, turn: turn ?? UPRIGHT, opaque: true }
+}

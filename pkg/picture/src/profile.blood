@@ -1,0 +1,70 @@
+namespace bvideo.picture
+
+/// Most bytes of an unpacked colour profile. Those for screens and cameras have a few thousand.
+priv const MAX_PROFILE: u64 = 4194304
+
+/// The colours of sRGB's red, green and blue in a profile, whose white is always D50.
+priv const SRGB: [([u8; 4], [f64; 3]); 3] = [(b"rXYZ", [0.4361, 0.2225, 0.0139]), (b"gXYZ", [0.3851, 0.7169, 0.0971]), (b"bXYZ", [0.1431, 0.0606, 0.7141])]
+
+/// Whether an ICC profile describes sRGB, so that nothing has to be converted. Many programs write
+/// their own, so this compares the numbers: colours to 0.001, and curves to half a step of 255.
+priv fn is_srgb(profile: [u8]) -> bool {
+    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") { return false }
+    // Tables that replace the curves.
+    if find_tag(profile, b"A2B0") is .Some(_) { return false }
+    for (name, want) in SRGB {
+        let .Some(tag) = find_tag(profile, name) else { return false }
+        if !starts_with(tag, 0, b"XYZ ") || tag.len() < 20 { return false }
+        for i in 0..3u64 {
+            if (fixed(tag, 8 + i * 4) - want[i]).abs() > 0.001 { return false }
+        }
+    }
+    for name in [b"rTRC", b"gTRC", b"bTRC"] {
+        let .Some(tag) = find_tag(profile, name) else { return false }
+        for i in 0..256u64 {
+            let .Some(light) = curve(tag, i.to_f64() / 255.0) else { return false }
+            if light < srgb_light((i.to_f64() - 0.5) / 255.0) || light > srgb_light((i.to_f64() + 0.5) / 255.0) { return false }
+        }
+    }
+    true
+}
+
+priv fn srgb_light(v: f64) -> f64 { if v <= 0.04045 { v / 12.92 } else { std.f64.pow((v + 0.055) / 1.055, 2.4) } }
+
+/// A copy of the data of a tag, found in the table at byte 128.
+priv fn find_tag(profile: [u8], name: [u8]) -> Option<Vec<u8>> {
+    for i in 0..std.num.min(u32_at(profile, 128), 100) {
+        let at = 132 + i * 12
+        if at + 12 > profile.len() { return .None }
+        if !starts_with(profile, at, name) { continue }
+        let (from, len) = (u32_at(profile, at + 4), u32_at(profile, at + 8))
+        if from > profile.len() || len > profile.len() - from { return .None }
+        return .Some(profile[from..from + len].to_vec())
+    }
+    .None
+}
+
+/// A signed number with 16 bits after the point.
+priv fn fixed(data: [u8], at: u64) -> f64 {
+    let n = u32_at(data, at).to_i64()
+    (if n >= 2147483648 { n - 4294967296 } else { n }).to_f64() / 65536.0
+}
+
+/// The light that a `curv` or `para` tag gives for `v`, or none if the tag is damaged.
+priv fn curve(tag: [u8], v: f64) -> Option<f64> {
+    if tag.len() < 12 { return .None }
+    if starts_with(tag, 0, b"curv") {
+        let n = u32_at(tag, 8)
+        if n > (tag.len() - 12) / 2 { return .None }
+        if n == 0 { return .Some(v) }
+        if n == 1 { return .Some(std.f64.pow(v, u16_at(tag, 12).to_f64() / 256.0)) }
+        let place = v * (n - 1).to_f64()
+        let i = std.num.min(place.floor().to_u64(), n - 2)
+        let (low, high) = (u16_at(tag, 12 + i * 2).to_f64(), u16_at(tag, 14 + i * 2).to_f64())
+        return .Some((low + (high - low) * (place - i.to_f64())) / 65535.0)
+    }
+    // sRGB is written as kind 3: (a v + b) ^ g from d on, and c v below.
+    if !starts_with(tag, 0, b"para") || u16_at(tag, 8) != 3 || tag.len() < 32 { return .None }
+    let (g, a, b, c, d) = (fixed(tag, 12), fixed(tag, 16), fixed(tag, 20), fixed(tag, 24), fixed(tag, 28))
+    .Some(if v >= d { std.f64.pow(a * v + b, g) } else { c * v })
+}

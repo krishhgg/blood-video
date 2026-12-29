@@ -1,0 +1,127 @@
+namespace bvideo.picture
+
+/// Most bytes of a PNG picture before they become 8-bit RGBA: 256 MiB. `image` has the same limit.
+priv const MAX_UNPACKED: u64 = 268435456
+
+/// One chunk of a PNG file. `at` is where its data starts.
+@derive(Copy)
+priv struct Chunk { at: u64, len: u64, next: u64 }
+
+/// The chunk that starts at `from`. `image` checks the checksums: those before the pixels in
+/// `inspect`, and the others in `decode`.
+priv fn chunk_at(bytes: [u8], from: u64) -> Chunk fails { Error } {
+    if from + 12 > bytes.len() { fail Error.Damaged }
+    let len = u32_at(bytes, from)
+    if len > bytes.len() - from - 12 { fail Error.Damaged }
+    Chunk { at: from + 8, len, next: from + 12 + len }
+}
+
+priv fn Chunk.is(c: Chunk, bytes: [u8], name: [u8]) -> bool { starts_with(bytes, c.at - 4, name) }
+
+priv fn png_head(bytes: [u8]) -> Head fails { Error } {
+    let size = size_of(bytes)?
+    // Each row starts with one more byte, and an interlaced picture has almost twice as many rows.
+    if size.h.to_u64() * (row_bytes(bytes) + 2) > MAX_UNPACKED { fail Error.TooLarge { width: size.w, height: size.h } }
+    let turn = UPRIGHT
+    let (profile, coding, gamma, primaries, srgb): (Option<Chunk>, Option<Chunk>, Option<Chunk>, bool, bool) = (.None, .None, .None, false, false)
+    let at = 8u64
+    // Only what comes before the pixels counts.
+    while true {
+        let c = chunk_at(bytes, at)?
+        if c.is(bytes, b"IDAT") { break }
+        if c.is(bytes, b"IEND") { fail Error.Damaged }
+        if c.is(bytes, b"acTL") { fail animated() }
+        if c.is(bytes, b"eXIf") { turn = exif_turn(bytes[c.at..c.at + c.len]) }
+        if c.is(bytes, b"iCCP") { profile = .Some(c) }
+        if c.is(bytes, b"cICP") { coding = .Some(c) }
+        if c.is(bytes, b"gAMA") { gamma = .Some(c) }
+        if c.is(bytes, b"cHRM") { primaries = true }
+        if c.is(bytes, b"sRGB") { srgb = true }
+        at = c.next
+    }
+    // The first of these that is there decides: cICP, iCCP, sRGB, then gAMA with cHRM.
+    let same = if coding is .Some(c) {
+        starts_with(bytes, c.at, b"\x01\x0d\x00\x01") && c.len == 4
+    } else if profile is .Some(c) {
+        is_srgb(unpacked_profile(bytes[c.at..c.at + c.len])?)
+    } else if srgb {
+        true
+    } else if gamma is .Some(c) {
+        // With gAMA alone Chromium leaves values near 1/2.2 as they are. With cHRM it converts them.
+        let value = if c.len == 4 { u32_at(bytes, c.at) } else { 0 }
+        !primaries && value >= 45000 && value <= 45500
+    } else {
+        true
+    }
+    if !same { fail other_colors() }
+    // `image` counts a transparent colour as alpha.
+    Head { size, turn, opaque: !size.has_alpha }
+}
+
+/// The data of an iCCP chunk: a name, 0, 0 for zlib, then the packed profile.
+priv fn unpacked_profile(data: [u8]) -> Vec<u8> fails { Error } {
+    let .Some(end) = data.find_index { b => b == 0 } else { fail Error.Damaged }
+    if data.len() < end + 8 || data[end + 1] != 0 { fail Error.Damaged }
+    // Two bytes of zlib header first, and a checksum last.
+    try { std.compress.deflate.inflate(data[end + 4..data.len() - 4], std.compress.deflate.Options { max_out: MAX_PROFILE })? } catch { _ => fail Error.Damaged }
+}
+
+/// Where the file ends. What follows does not matter.
+priv fn png_end(bytes: [u8]) -> u64 fails { Error } {
+    let at = 8u64
+    let packed = 0u64
+    while true {
+        let c = chunk_at(bytes, at)?
+        at = c.next
+        if c.is(bytes, b"IDAT") { packed += c.len }
+        if c.is(bytes, b"IEND") { break }
+    }
+    // Deflate makes data at most 1,032 times smaller. A file that promises more has no such picture,
+    // and is refused before any memory is taken for it.
+    if u32_at(bytes, 20) * row_bytes(bytes) > packed * 1032 { fail Error.Damaged }
+    at
+}
+
+/// The bytes of one row of pixels, whose header `image` has accepted.
+priv fn row_bytes(bytes: [u8]) -> u64 {
+    let depth = bytes[24].to_u64() * (match bytes[25] { 2 => 3u64, 4 => 2, 6 => 4, _ => 1 })
+    (u32_at(bytes, 16) * depth + 7) / 8
+}
+
+/// A palette may have fewer colours than the pixels can name. Chromium shows the missing ones as the
+/// last colour with its alpha, and `image` as black. Returns the file with these colours added, or
+/// nothing if none are missing.
+priv fn full_palette(bytes: [u8]) -> Vec<u8> fails { Error } {
+    if bytes[25] != 3 { return [] }
+    let most = 1u64 << std.num.min(bytes[24].to_u64(), 8)
+    let out: Vec<u8> = []
+    let colors = most
+    let at = 8u64
+    while at < bytes.len() {
+        let c = chunk_at(bytes, at)?
+        if c.is(bytes, b"PLTE") {
+            colors = c.len / 3
+            if colors == 0 || colors >= most { return [] }
+            out.push_bytes(bytes[0..at])
+            push_longer(mut out, bytes, c, 3, most - colors)
+        } else if c.is(bytes, b"tRNS") && c.len == colors {
+            // A shorter list leaves the last colour opaque, and with it the added ones.
+            push_longer(mut out, bytes, c, 1, most - colors)
+        } else if colors < most {
+            out.push_bytes(bytes[at..c.next])
+        }
+        at = c.next
+    }
+    out
+}
+
+/// Adds the chunk with its last `size` bytes repeated `times` more.
+priv fn push_longer(mut out: Vec<u8>, bytes: [u8], c: Chunk, size: u64, times: u64) {
+    let end = c.at + c.len
+    // `read_head` had the old checksum checked.
+    let data: Vec<u8> = bytes[c.at - 4..end].to_vec()
+    for _ in 0..times { data.push_bytes(bytes[end - size..end]) }
+    out.push_u32_be((data.len() - 4).to_u32())
+    out.push_bytes(data)
+    out.push_u32_be(std.hash.crc32(data))
+}
