@@ -1,0 +1,352 @@
+/// The boxes of an MP4 file, from ISO/IEC 14496-12, 14496-14 and 14496-15.
+namespace bvideo.mp4
+
+/// Starts a box and returns where, for `end_box`.
+priv fn start_box(mut b: Vec<u8>, name: str) -> u64 {
+    let at = b.len()
+    b.push_u32_be(0)
+    b.push_str(name)
+    at
+}
+
+/// Starts a box that has a version and flags.
+priv fn start_full(mut b: Vec<u8>, name: str, version: u32, flags: u32) -> u64 {
+    let at = start_box(mut b, name)
+    b.push_u32_be(version << 24 | flags)
+    at
+}
+
+priv fn end_box(mut b: Vec<u8>, at: u64) {
+    let size = b.len() - at
+    b.put_u32_be(at, size.to_u32())
+}
+
+priv fn push_zeros(mut b: Vec<u8>, count: u64) {
+    for _ in 0..count { b.push(0) }
+}
+
+/// A time or duration: 32 bits in version 0 of a box, 64 in version 1.
+priv fn push_time(mut b: Vec<u8>, version: u32, value: u64) {
+    if version == 1 { b.push_u64_be(value) } else { b.push_u32_be(value.to_u32()) }
+}
+
+priv fn version_for(duration: u64) -> u32 { if duration > U32_MAX { 1 } else { 0 } }
+
+/// Where the media starts, if it follows `head` and its own header.
+priv fn head_end(head: Vec<u8>, wide: bool) -> u64 { head.len() + (if wide { 16u64 } else { 8 }) }
+
+priv fn push_media_header(mut b: Vec<u8>, media_len: u64, wide: bool) {
+    b.push_u32_be(if wide { 1 } else { (media_len + 8).to_u32() })
+    b.push_str("mdat")
+    if wide { b.push_u64_be(media_len + 16) }
+}
+
+/// Everything before the media: `ftyp` and `moov`.
+priv fn head_box(tracks: Vec<TrackState>, positions: Vec<Vec<u64>>, long: bool) -> Vec<u8> {
+    let b: Vec<u8> = []
+    let ftyp = start_box(mut b, "ftyp")
+    b.push_str("isom")
+    b.push_u32_be(0)
+    b.push_str("isomiso2avc1mp41")
+    end_box(mut b, ftyp)
+
+    let scale = movie_scale(tracks)
+    let moov = start_box(mut b, "moov")
+    let duration: u64 = 0
+    for t in tracks { duration = std.num.max(duration, rescale(t.end.to_u64(), t.track.timescale, scale)) }
+    push_mvhd(mut b, scale, duration, tracks.len())
+    for i in 0..tracks.len() { push_trak(mut b, i, tracks[i], positions[i], scale, long) }
+    end_box(mut b, moov)
+    b
+}
+
+/// A timescale in which every track's times are exact, or the finest one of a track if that is too large.
+priv fn movie_scale(tracks: Vec<TrackState>) -> u32 {
+    let scale: u64 = 1
+    let finest: u32 = 1
+    for t in tracks {
+        let own = t.track.timescale.to_u64()
+        finest = std.num.max(finest, t.track.timescale)
+        if scale <= bvideo.contract.MAX_INT { scale = scale / gcd(scale, own) * own }
+    }
+    if scale > bvideo.contract.MAX_INT { finest } else { scale.to_u32() }
+}
+
+priv fn gcd(a: u64, b: u64) -> u64 {
+    let x = a
+    let y = b
+    while y != 0 {
+        let rest = x % y
+        x = y
+        y = rest
+    }
+    x
+}
+
+/// `ticks` in another timescale, rounded to the nearest. A time too long for 64 bits stops at the longest.
+priv fn rescale(ticks: u64, from_scale: u32, to_scale: u32) -> u64 {
+    let wide = std.u64.mul_wide(ticks, to_scale.to_u64())
+    let (whole, rest) = try { std.u64.div_rem_wide(wide, from_scale.to_u64())? } catch { std.DivByZero | std.Overflow => return std.i64.MAX.to_u64() }
+    let nearest = if rest * 2 >= from_scale.to_u64() { std.u64.saturating_add(whole, 1) } else { whole }
+    std.num.min(nearest, std.i64.MAX.to_u64())
+}
+
+/// The identity matrix: the picture is not moved, scaled or turned.
+priv fn push_matrix(mut b: Vec<u8>) {
+    for v in [0x10000u32, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000] { b.push_u32_be(v) }
+}
+
+priv fn push_mvhd(mut b: Vec<u8>, scale: u32, duration: u64, tracks: u64) {
+    let version = version_for(duration)
+    let at = start_full(mut b, "mvhd", version, 0)
+    // The creation and change times stay 0, so that the same video gives the same bytes.
+    push_time(mut b, version, 0)
+    push_time(mut b, version, 0)
+    b.push_u32_be(scale)
+    push_time(mut b, version, duration)
+    b.push_u32_be(0x10000)
+    b.push_u16_be(0x100)
+    push_zeros(mut b, 10)
+    push_matrix(mut b)
+    push_zeros(mut b, 24)
+    b.push_u32_be(tracks.to_u32() + 1)
+    end_box(mut b, at)
+}
+
+priv fn push_trak(mut b: Vec<u8>, index: u64, t: TrackState, positions: Vec<u64>, scale: u32, long: bool) {
+    let trak = start_box(mut b, "trak")
+    let shown = rescale(t.end.to_u64(), t.track.timescale, scale)
+    let version = version_for(shown)
+    // Flags: the track is on and part of the film.
+    let tkhd = start_full(mut b, "tkhd", version, 3)
+    push_time(mut b, version, 0)
+    push_time(mut b, version, 0)
+    b.push_u32_be(index.to_u32() + 1)
+    b.push_u32_be(0)
+    push_time(mut b, version, shown)
+    push_zeros(mut b, 12)
+    let (width, height) = match t.track.format { .H264 { width, height, .. } => (width, height), .Aac { .. } => (0u32, 0u32) }
+    b.push_u16_be(if width == 0 { 0x100 } else { 0 })
+    b.push_u16_be(0)
+    push_matrix(mut b)
+    b.push_u32_be(width << 16)
+    b.push_u32_be(height << 16)
+    end_box(mut b, tkhd)
+    push_edits(mut b, t, scale)
+    push_mdia(mut b, t, positions, long)
+    end_box(mut b, trak)
+}
+
+/// The edit list. MP4 counts a track's time from the decode time of its first packet, so a track
+/// needs one when it starts late, starts before zero, or decodes earlier than it shows.
+priv fn push_edits(mut b: Vec<u8>, t: TrackState, scale: u32) {
+    // Anything before time zero is decoded and not shown, such as the start-up samples of AAC.
+    let from_time = std.num.max(t.start, 0)
+    // Cannot overflow: `end - first_dts` fits, and `from_time` lies between them.
+    let skipped = (from_time - t.first_dts).to_u64()
+    if skipped == 0 && from_time == 0 { return }
+    let gap = rescale(from_time.to_u64(), t.track.timescale, scale)
+    let shown = rescale(t.end.to_u64(), t.track.timescale, scale) - gap
+    let version = version_for(std.num.max(std.num.max(gap, shown), skipped * 2))
+    let edts = start_box(mut b, "edts")
+    let elst = start_full(mut b, "elst", version, 0)
+    b.push_u32_be(if gap > 0 { 2 } else { 1 })
+    if gap > 0 {
+        push_time(mut b, version, gap)
+        // A media time of -1 shows nothing.
+        push_time(mut b, version, std.u64.MAX)
+        b.push_u32_be(0x10000)
+    }
+    push_time(mut b, version, shown)
+    push_time(mut b, version, skipped)
+    b.push_u32_be(0x10000)
+    end_box(mut b, elst)
+    end_box(mut b, edts)
+}
+
+priv fn push_mdia(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool) {
+    let mdia = start_box(mut b, "mdia")
+    let duration = (t.last_dts - t.first_dts).to_u64() + t.last_duration.to_u64()
+    let version = version_for(duration)
+    let mdhd = start_full(mut b, "mdhd", version, 0)
+    push_time(mut b, version, 0)
+    push_time(mut b, version, 0)
+    b.push_u32_be(t.track.timescale)
+    push_time(mut b, version, duration)
+    // Language "und": three letters of five bits.
+    b.push_u16_be(0x55C4)
+    b.push_u16_be(0)
+    end_box(mut b, mdhd)
+
+    let video = t.track.format is .H264 { .. }
+    let hdlr = start_full(mut b, "hdlr", 0, 0)
+    b.push_u32_be(0)
+    b.push_str(if video { "vide" } else { "soun" })
+    push_zeros(mut b, 12)
+    b.push_str(if video { "Video" } else { "Sound" })
+    b.push(0)
+    end_box(mut b, hdlr)
+
+    let minf = start_box(mut b, "minf")
+    if video {
+        let vmhd = start_full(mut b, "vmhd", 0, 1)
+        push_zeros(mut b, 8)
+        end_box(mut b, vmhd)
+    } else {
+        let smhd = start_full(mut b, "smhd", 0, 0)
+        push_zeros(mut b, 4)
+        end_box(mut b, smhd)
+    }
+    let dinf = start_box(mut b, "dinf")
+    let dref = start_full(mut b, "dref", 0, 0)
+    b.push_u32_be(1)
+    // Flag 1: the media is in this file.
+    let url = start_full(mut b, "url ", 0, 1)
+    end_box(mut b, url)
+    end_box(mut b, dref)
+    end_box(mut b, dinf)
+    push_stbl(mut b, t, positions, long)
+    end_box(mut b, minf)
+    end_box(mut b, mdia)
+}
+
+priv fn push_runs(mut b: Vec<u8>, name: str, runs: Vec<Run>) {
+    let at = start_full(mut b, name, 0, 0)
+    b.push_u32_be(runs.len().to_u32())
+    for r in runs {
+        b.push_u32_be(r.count)
+        b.push_u32_be(r.value)
+    }
+    end_box(mut b, at)
+}
+
+priv fn push_stbl(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool) {
+    let stbl = start_box(mut b, "stbl")
+    let stsd = start_full(mut b, "stsd", 0, 0)
+    b.push_u32_be(1)
+    match t.track.format {
+        .H264 { width, height, config, .. } => push_avc1(mut b, width, height, config),
+        .Aac { sample_rate, channels, config } => push_mp4a(mut b, sample_rate, channels, config, t),
+    }
+    end_box(mut b, stsd)
+
+    let deltas = t.deltas.clone()
+    push_run(mut deltas, t.last_duration)
+    push_runs(mut b, "stts", deltas)
+    // Without this table every packet is shown when it is decoded.
+    if t.offsets.len() != 1 || t.offsets[0].value != 0 { push_runs(mut b, "ctts", t.offsets) }
+    // Without this one every packet is a key packet.
+    if t.keys.len() != t.sizes.len() {
+        let stss = start_full(mut b, "stss", 0, 0)
+        b.push_u32_be(t.keys.len().to_u32())
+        for k in t.keys { b.push_u32_be(k) }
+        end_box(mut b, stss)
+    }
+
+    // Packets per chunk, written only where the number changes.
+    let stsc = start_full(mut b, "stsc", 0, 0)
+    let entries_at = b.len()
+    b.push_u32_be(0)
+    let entries: u32 = 0
+    let last: u32 = 0
+    for i in 0..t.chunks.len() {
+        let samples = t.chunks[i].samples
+        if samples != last {
+            b.push_u32_be(i.to_u32() + 1)
+            b.push_u32_be(samples)
+            b.push_u32_be(1)
+            entries += 1
+            last = samples
+        }
+    }
+    b.put_u32_be(entries_at, entries)
+    end_box(mut b, stsc)
+
+    let stsz = start_full(mut b, "stsz", 0, 0)
+    b.push_u32_be(0)
+    b.push_u32_be(t.sizes.len().to_u32())
+    for s in t.sizes { b.push_u32_be(s) }
+    end_box(mut b, stsz)
+
+    let stco = start_full(mut b, if long { "co64" } else { "stco" }, 0, 0)
+    b.push_u32_be(positions.len().to_u32())
+    for p in positions { if long { b.push_u64_be(p) } else { b.push_u32_be(p.to_u32()) } }
+    end_box(mut b, stco)
+    end_box(mut b, stbl)
+}
+
+priv fn push_avc1(mut b: Vec<u8>, width: u32, height: u32, config: Vec<u8>) {
+    let avc1 = start_box(mut b, "avc1")
+    push_zeros(mut b, 6)
+    b.push_u16_be(1)
+    push_zeros(mut b, 16)
+    b.push_u16_be(width.to_u16())
+    b.push_u16_be(height.to_u16())
+    // 72 dots per inch, which players ignore.
+    b.push_u32_be(0x480000)
+    b.push_u32_be(0x480000)
+    b.push_u32_be(0)
+    b.push_u16_be(1)
+    // No encoder name.
+    push_zeros(mut b, 32)
+    b.push_u16_be(24)
+    b.push_u16_be(65535)
+    let avcc = start_box(mut b, "avcC")
+    b.push_bytes(config)
+    end_box(mut b, avcc)
+    // BT.709 primaries, transfer and matrix, and limited range. The contract allows nothing else.
+    let colr = start_box(mut b, "colr")
+    b.push_str("nclx")
+    b.push_u16_be(1)
+    b.push_u16_be(1)
+    b.push_u16_be(1)
+    b.push(0)
+    end_box(mut b, colr)
+    let pasp = start_box(mut b, "pasp")
+    b.push_u32_be(1)
+    b.push_u32_be(1)
+    end_box(mut b, pasp)
+    end_box(mut b, avc1)
+}
+
+/// The length of a descriptor in MPEG-4 Systems, always in its 4-byte form.
+priv fn push_descriptor(mut b: Vec<u8>, tag: u8, size: u64) {
+    b.push(tag)
+    for shift in [21u64, 14, 7] { b.push((size >> shift & 127 | 128).to_u8()) }
+    b.push((size & 127).to_u8())
+}
+
+priv fn push_mp4a(mut b: Vec<u8>, sample_rate: u32, channels: u16, config: Vec<u8>, t: TrackState) {
+    let mp4a = start_box(mut b, "mp4a")
+    push_zeros(mut b, 6)
+    b.push_u16_be(1)
+    push_zeros(mut b, 8)
+    b.push_u16_be(channels)
+    b.push_u16_be(16)
+    b.push_u32_be(0)
+    // This field stops at 65535. Faster tracks give 0 here, and players read the configuration.
+    b.push_u32_be(if sample_rate > 65535 { 0 } else { sample_rate << 16 })
+    let esds = start_full(mut b, "esds", 0, 0)
+    // A descriptor header is 5 bytes. The parts are the decoder's, its configuration and the sync layer's.
+    let config_len = 5 + config.len()
+    let decoder_len = 13 + config_len
+    push_descriptor(mut b, 3, 3 + 5 + decoder_len + 6)
+    b.push_u16_be(0)
+    b.push(0)
+    push_descriptor(mut b, 4, decoder_len)
+    // MPEG-4 audio, as an audio stream.
+    b.push(0x40)
+    b.push(0x15)
+    let largest: u32 = 0
+    for s in t.sizes { largest = std.num.max(largest, s) }
+    b.push_u24_be(std.num.min(largest, 0xFFFFFF))
+    // Highest and average bit rate. 0 means that it varies or is not known.
+    b.push_u32_be(0)
+    b.push_u32_be(0)
+    push_descriptor(mut b, 5, config.len())
+    b.push_bytes(config)
+    push_descriptor(mut b, 6, 1)
+    b.push(2)
+    end_box(mut b, esds)
+    end_box(mut b, mp4a)
+}

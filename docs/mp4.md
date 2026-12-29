@@ -1,0 +1,59 @@
+# MP4 files
+
+`pkg/mp4` turns packets into an MP4 file. It implements the `Muxer` trait from [media.md](contracts/media.md) and never touches a file itself. `pkg/file` writes the result to disk and works with any `Muxer`. The formats come from ISO/IEC 14496-12, 14496-14 and 14496-15.
+
+## What is in a file
+
+| Part | How |
+|---|---|
+| Tracks | Any number of H.264 (`avc1`) and AAC (`mp4a`) tracks |
+| B-frames | `ctts` holds the time from decoding to showing. Left out when it is always zero. |
+| Start times | An edit list, when a track starts late, starts before zero, or decodes before it shows. What lies before zero is decoded and not shown, such as the start-up samples of AAC. |
+| Colour | `colr` says BT.709 primaries, transfer and matrix, in limited range |
+| Key frames | `stss`. Left out when every packet is a key packet. |
+| Large files | 64-bit positions (`co64`) and media size, only when 32 bits are too few. Durations and edit times do the same. |
+| Order | `ftyp`, `moov`, `mdat`. The index comes first, so a player can start before it has the whole file. |
+| Tracks in the media | Chunks of up to half a second or 1 MiB, in order of decode time, whatever order the packets came in |
+
+The film's timescale is one in which every track's times are exact: 240000 for 30000 and 48000. If that does not fit in 31 bits, edit times are rounded to the nearest tick of the finest track.
+
+The same packets always give the same bytes. Creation times are zero.
+
+`ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as VideoToolbox, shifts its decode times first.
+
+## What needs a second pass
+
+Two things are known only after the last packet:
+
+1. **The size of the index.** It comes before the media, so the media cannot be in its final place until then.
+2. **The order of the chunks**, if one track arrives much later than another.
+
+So media bytes first go to a temporary file. At the end they are copied behind the index into a second one. Everything else is collected on the way: sample tables, durations, key frames and 64-bit sizes need no second look at the media.
+
+## Memory
+
+A track holds back one chunk, which is at most 1 MiB or one larger packet. The tables grow by 4 bytes per packet, plus 4 for a key packet, 8 for each change of duration or display delay, and 32 bytes per chunk.
+
+## A failed video leaves no video
+
+- The final name appears only through a rename, after every byte has been written and flushed. A file that was there before stays until that moment.
+- After any error the muxer refuses every later call, also `finish`.
+- The temporary files are called `NAME.PROCESS-NUMBER.media` and `NAME.PROCESS-NUMBER.part`. They are removed on every error. A process that is killed can leave them behind. The first has no header, so nothing plays it.
+
+The tests make each disk operation fail in turn, fill the disk at different points and cut the power on a simulated disk. The final name then always holds the old file or the whole new one.
+
+## Limits
+
+- 268,435,456 packets in a track, and 4 GiB in a packet.
+- An AAC sample rate above 65535 does not fit its field in `mp4a`. The field is then 0, and players read the rate from the AAC configuration.
+- `mp4a` gives no bit rates. The standard allows 0 for unknown or changing rates.
+- The muxer checks the structure of the H.264 configuration and of each packet. It does not check that the picture size in it matches the track.
+
+## Checking with ffmpeg
+
+`pkg/remux/check.py` lets ffmpeg make a video with B-frames and AAC, gives only its packets to our muxer, and compares the result. Times, sizes, key frames, decoded pictures and decoded sound must all be the same.
+
+```sh
+blood build bvideo.remux.main --release -o remux
+python3 pkg/remux/check.py ./remux
+```

@@ -122,7 +122,7 @@ Both count the bytes of the visible pixels at the place they are written to, wit
 
 ### Shared rules
 
-`FrameRules` is a pure value that checks these rules for a sink or encoder, as `PacketRules` does for a muxer. The macOS encoder uses it, and it made that encoder shorter. It stays in version 1 only if it does the same for others.
+`FrameRules` is a pure value that checks these rules for an encoder, as `PacketRules` does for a muxer. It is not for a sink that makes no packets: it would wait for a packet for every picture.
 
 | Call | When | Refuses |
 |---|---|---|
@@ -153,7 +153,7 @@ The index can therefore come before the media, and tracks can be put in time ord
 
 - Every `Media` piece lies inside the media file, and each media byte is used at most once.
 - Rename the finished file to its final name only after the last write has succeeded, and never after an error. A file with the final name is therefore always complete. Then delete the media file.
-- After an error from `write` or `finish`, the muxer refuses every later call. Otherwise a caller that ignored the error could get a file with a missing picture.
+- After an error from `write` or `finish`, the muxer refuses every later call. Otherwise a caller that ignored the error could get a file with a missing picture. `PacketRules` does this for its own errors, for errors that the muxer reports to it with `stop`, and after `finish`.
 - Only the index and at most one chunk per track stay in memory. A chunk is about half a second or 1 MiB, whichever is less.
 
 The cost is one more copy of the media at the end, and disk space for the media twice while that runs.

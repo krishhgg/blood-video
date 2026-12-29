@@ -1,0 +1,94 @@
+/// Puts a muxer's output in a file. The file gets its real name only when it is complete.
+namespace bvideo.file
+
+priv const COPY_BYTES: u64 = 1048576
+
+/// A video that is being written. Write `defer w.close()` right after `create`. The compiler refuses
+/// code that can leave without it.
+///
+/// Media bytes go to a temporary file beside `path`. It has no header, so nothing plays it.
+/// `finish` copies them behind the index into a second temporary file, and renames that one to
+/// `path`. A process that is killed can leave those two files behind, and never a file at `path`.
+pub linear struct Writer<M: Discard> {
+    priv muxer: M
+    priv path: str
+    priv media_path: str
+    priv part_path: str
+    priv media: std.os.Fd
+    priv buffer: std.bytes.Bytes
+    /// A media byte did not reach the disk, so the file cannot be finished.
+    priv lost: bool
+}
+
+pub fn Writer.create<M: bvideo.contract.Muxer>(path: str, move muxer: M) -> Writer<M> needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let (process, number) = std.sys.Fs.temp_seed(path)
+    let media_path = "$path.$process-$number.media"
+    let media = std.sys.Fs.open(media_path, .ReadWriteCreateNew) catch { e => fail io_error("cannot create", e) }
+    Writer { muxer, path: path.clone(), media_path, part_path: "$path.$process-$number.part", media, buffer: std.bytes.Bytes.new(), lost: false }
+}
+
+pub fn Writer.add_track<M: bvideo.contract.Muxer>(mut w: Writer<M>, move track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } { w.muxer.add_track(move track)? }
+
+pub fn Writer.write<M: bvideo.contract.Muxer>(mut w: Writer<M>, track: u32, packet: bvideo.contract.Packet) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    w.muxer.write(track, packet, mut w.buffer)?
+    w.append()?
+}
+
+priv fn Writer.append<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    if w.lost { fail bvideo.contract.MediaError.Failed { why: "an earlier write to the disk failed" } }
+    if w.buffer.is_empty() { return }
+    errdefer { w.lost = true }
+    std.sys.Fs.write_all(w.media, w.buffer) catch { e => fail io_error("cannot write", e) }
+    w.buffer.clear()
+}
+
+/// Completes the file and gives it its name, replacing a file that was there. If this fails, the
+/// name still has what it had before. Call once, and `close` after it.
+pub fn Writer.finish<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    errdefer remove_quiet(w.part_path)
+    w.assemble()?
+    std.sys.Fs.rename(w.part_path, w.path) catch { e => fail io_error("cannot create", e) }
+}
+
+/// Removes what is left of the temporary files. Without `finish` before it, this cancels the video.
+pub fn Writer.close<M: bvideo.contract.Muxer>(move w: Writer<M>) needs { std.sys.Fs } {
+    let Writer { media, media_path, .. } = move w
+    std.sys.Fs.close_quiet(move media)
+    remove_quiet(media_path)
+}
+
+priv fn Writer.assemble<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let pieces: Vec<bvideo.contract.Piece> = []
+    w.muxer.finish(mut w.buffer, mut pieces)?
+    w.append()?
+    let part = std.sys.Fs.open(w.part_path, .CreateNew) catch { e => fail io_error("cannot create", e) }
+    defer std.sys.Fs.close_quiet(move part)
+    for piece in pieces {
+        match piece {
+            .Bytes { bytes } => std.sys.Fs.write_all(part, bytes) catch { e => fail io_error("cannot write", e) },
+            .Media { at, len } => w.copy_media(part, at, len)?,
+        }
+    }
+    // Without this a power cut after the rename could leave a complete name and missing bytes.
+    std.sys.Fs.sync(part, .Stable) catch { e => fail io_error("cannot write", e) }
+}
+
+priv fn Writer.copy_media<M: bvideo.contract.Muxer>(mut w: Writer<M>, part: std.os.Fd, at: u64, len: u64) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let from = at
+    let left = len
+    while left > 0 {
+        w.buffer.clear()
+        let got = std.sys.Fs.read_at(w.media, from, std.num.min(left, COPY_BYTES), mut w.buffer) catch { e => fail io_error("cannot read back", e) }
+        if got == 0 { fail bvideo.contract.MediaError.Failed { why: "the temporary media file is too short" } }
+        std.sys.Fs.write_all(part, w.buffer) catch { e => fail io_error("cannot write", e) }
+        from += got
+        left -= got
+    }
+}
+
+/// Nothing can be done about a temporary file that stays: the video itself is already right or refused.
+priv fn remove_quiet(path: str) needs { std.sys.Fs } { std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => return } }
+
+priv fn io_error(what: str, e: std.sys.IoError) -> bvideo.contract.MediaError {
+    bvideo.contract.MediaError.Failed { why: "$what ${e.path}: ${e.kind.message()}" }
+}

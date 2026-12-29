@@ -1,0 +1,246 @@
+namespace bvideo.file
+
+priv const PATH: str = "/out/a.mp4"
+
+priv fn picture(i: i64) -> bvideo.contract.Packet {
+    bvideo.contract.Packet { pts: i, dts: i, duration: 1, key: i == 0, data: [0, 0, 0, 2, 5, i.to_u8()] }
+}
+
+/// A writer for one track of 30 pictures per second.
+priv fn open() -> Writer<bvideo.mp4.Muxer> needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let w = Writer.create(PATH, bvideo.mp4.Muxer.new())?
+    errdefer w.close()
+    let config: Vec<u8> = [1, 66, 0, 40, 255, 225, 0, 1, 0x67, 1, 0, 1, 0x68]
+    let _ = w.add_track(bvideo.contract.Track { timescale: 30, format: .H264 { width: 16, height: 16, color: .Bt709Limited, config } })?
+    w
+}
+
+/// Writes these pictures and finishes. This is also how a caller should clean up.
+priv fn save(numbers: Vec<i64>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let w = open()?
+    defer w.close()
+    for i in numbers { w.write(0, picture(i))? }
+    w.finish()?
+}
+
+priv fn save_error(numbers: Vec<i64>) -> str needs { std.sys.Fs } {
+    try { save(numbers)?; "" } catch {
+        bvideo.contract.MediaError.Failed { why } | bvideo.contract.MediaError.Invalid { why } | bvideo.contract.MediaError.Unsupported { why } => why,
+    }
+}
+
+priv fn names() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } { [e.name.clone() for e in std.sys.Fs.list("/out")?] }
+
+test "a finished file has its real name, all its bytes, and nothing beside it" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let numbers: Vec<i64> = [i for i in 0i64..100i64]
+        // The same muxer without files says what the bytes should be.
+        let m = bvideo.mp4.Muxer.new()
+        let config: Vec<u8> = [1, 66, 0, 40, 255, 225, 0, 1, 0x67, 1, 0, 1, 0x68]
+        let _ = m.add_track(bvideo.contract.Track { timescale: 30, format: .H264 { width: 16, height: 16, color: .Bt709Limited, config } })?
+        let media = std.bytes.Bytes.new()
+        for i in numbers { m.write(0, picture(i), mut media)? }
+        let pieces: Vec<bvideo.contract.Piece> = []
+        m.finish(mut media, mut pieces)?
+        let want: Vec<u8> = []
+        for p in pieces {
+            match p {
+                .Bytes { bytes } => want.push_bytes(bytes),
+                .Media { at, len } => want.push_bytes(media.view_of()[at..at + len]),
+            }
+        }
+
+        let w = open()?
+        defer w.close()
+        for i in numbers { w.write(0, picture(i))? }
+        // Until the end there is no file with the real name, and none that ends like a video.
+        for name in names()? { assert !name.ends_with(".mp4") }
+        w.finish()?
+        assert std.sys.Fs.read(PATH)? == want
+    }
+}
+
+test "a cancelled or failed file leaves nothing, and keeps an older one" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let w = open()?
+        w.close()
+        assert names()?.is_empty()
+
+        std.sys.Fs.write(PATH, [1, 2, 3])?
+        assert save_error([0, 1, 1]) == "decode times do not increase"
+        assert save_error([]) == "track has no packets"
+        assert names()? == ["a.mp4"] && std.sys.Fs.read(PATH)? == [1, 2, 3]
+        assert save_error([0, 1]) == ""
+        assert names()? == ["a.mp4"] && std.sys.Fs.read(PATH)? != [1, 2, 3]
+    }
+}
+
+test "finish refuses after a refused packet, even if the caller ignores the error" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let w = open()?
+        defer w.close()
+        w.write(0, picture(0))?
+        assert (try w.write(0, picture(0))).is_err()
+        let done = try w.finish()
+        assert done.is_err() && !std.sys.Fs.exists(PATH)?
+    }
+}
+
+/// Saves 40 pictures on a simulated disk with a fault, then cuts the power if `cut`. Whatever
+/// happens, the final name must hold the old file or the whole new one. Returns whether saving worked.
+priv fn survives(faults: std.sim.SimFsFaults, cut: Option<u64>, whole: Vec<u8>) -> bool fails { std.sys.IoError } {
+    provide { std.sim.SimDisk() } {
+        provide { std.sys.SimFs } {
+            std.sys.Fs.make_dir_all("/out")?
+            std.sys.Fs.write_durable(PATH, [1, 2, 3], .Stable)?
+            std.sys.Fs.sync_dir_os(std.path.OsPath.from_str("/out"))?
+            std.sim.Disk.faults(faults)
+            let error = save_error([i for i in 0i64..40i64])
+            std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+            // A disk that still removes files has no other names left on it.
+            if faults.eio_at == 0 && faults.meta_eio_at == 0 { assert names()? == ["a.mp4"] }
+            if cut is .Some(seed) { std.sim.Disk.crash(seed) }
+            let now = std.sys.Fs.read(PATH)?
+            assert now == [1, 2, 3] || now == whole
+            if cut.is_none() { assert (now == whole) == error.is_empty() }
+            error.is_empty()
+        }
+    }
+}
+
+priv fn whole_file() -> Vec<u8> fails { bvideo.contract.MediaError, std.sys.IoError } {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        save([i for i in 0i64..40i64])?
+        std.sys.Fs.read(PATH)?
+    }
+}
+
+test "whichever disk operation fails, the final name holds the old file or the whole new one" {
+    let whole = whole_file()?
+    let failures: u64 = 0
+    for at in 0u64..40u64 {
+        for faults in [
+            std.sim.SimFsFaults { eio_at: at, space: 0 },
+            std.sim.SimFsFaults { eio_at: 0, space: 0, meta_eio_at: at },
+            std.sim.SimFsFaults { eio_at: 0, space: 0, read_eio_at: at },
+            std.sim.SimFsFaults { eio_at: 0, space: 0, short_write_at: at },
+            std.sim.SimFsFaults { eio_at: 0, space: at * 40 },
+        ] {
+            if !survives(faults, .None, whole)? { failures += 1 }
+            let _ = survives(faults, .Some(at), whole)?
+        }
+    }
+    // The faults did reach the writer. Without any, saving works.
+    assert failures > 20
+    assert survives(std.sim.SimFsFaults { eio_at: 0, space: 0 }, .None, whole)?
+}
+
+test "a lost write is remembered, even if the caller ignores the error" {
+    for at in 1u64..30u64 {
+        provide { std.sim.SimDisk() } {
+            provide { std.sys.SimFs } {
+                std.sys.Fs.make_dir_all("/out")?
+                let w = open()?
+                defer w.close()
+                std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: at, space: 0 })
+                let lost = false
+                // One picture in two seconds, so that every call writes the one before.
+                for i in 0i64..20i64 {
+                    if (try w.write(0, bvideo.contract.Packet { pts: i * 60, dts: i * 60, ..picture(i) })).is_err() { lost = true }
+                }
+                std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+                let done = try w.finish()
+                assert done.is_err() == lost && std.sys.Fs.exists(PATH)? != lost
+            }
+        }
+    }
+}
+
+test "media longer than one copy step arrives whole" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let w = open()?
+        defer w.close()
+        // Three packets of 1 MiB and a bit, each filled with its own number.
+        let want: Vec<u8> = []
+        for i in 0i64..3i64 {
+            let data: Vec<u8> = []
+            data.push_u32_be(1100000)
+            data.push_bytes(Vec.filled<u8>(1100000, i.to_u8() + 1))
+            want.push_bytes(data)
+            w.write(0, bvideo.contract.Packet { data, ..picture(i) })?
+        }
+        w.finish()?
+        let made = std.sys.Fs.read(PATH)?
+        assert made.view_of()[made.len() - want.len()..].eq(want)
+    }
+}
+
+/// A muxer with a mistake: its file needs more media than it gave.
+@derive(Copy)
+priv struct WrongMuxer { given: u64 }
+
+impl bvideo.contract.Muxer for WrongMuxer {
+    fn add_track(mut _m: Self, move _track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } { 0 }
+    fn write(mut _m: Self, _track: u32, _packet: bvideo.contract.Packet, mut _media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {}
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
+        for _ in 0..m.given { media.push_byte(7) }
+        file.push(bvideo.contract.Piece.Media { at: 0, len: 10 })
+    }
+}
+
+test "a muxer that asks for media it never gave makes no file" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        for given in [10u64, 9] {
+            let w = Writer.create(PATH, WrongMuxer { given })?
+            defer w.close()
+            let done = try w.finish()
+            if given == 10 {
+                assert done.is_ok() && std.sys.Fs.read(PATH)?.len() == 10
+                std.sys.Fs.remove(PATH)?
+            } else {
+                assert (move done).err() == .Some(bvideo.contract.MediaError.Failed { why: "the temporary media file is too short" })
+                assert !std.sys.Fs.exists(PATH)?
+            }
+        }
+    }
+}
+
+/// A muxer that gives one byte for each packet and three at the end, and puts the last ones first.
+@derive(Copy)
+priv struct LastFirst { given: u64 }
+
+impl bvideo.contract.Muxer for LastFirst {
+    fn add_track(mut _m: Self, move _track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } { 0 }
+    fn write(mut m: Self, _track: u32, packet: bvideo.contract.Packet, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
+        media.push_byte(packet.pts.to_u8())
+        m.given += 1
+    }
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
+        for i in 100u8..103u8 { media.push_byte(i) }
+        file.push(bvideo.contract.Piece.Media { at: m.given, len: 3 })
+        file.push(bvideo.contract.Piece.Media { at: 0, len: m.given })
+    }
+}
+
+/// The file must be `want`. A writer that keeps old bytes in its buffer writes them twice, and one
+/// that reads pieces before it adds the last media bytes finds the temporary file too short.
+test "each media byte is stored once, and the last ones before any piece is read" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let w = Writer.create(PATH, LastFirst { given: 0 })?
+        defer w.close()
+        for i in 1i64..5i64 { w.write(0, picture(i))? }
+        w.finish()?
+        assert std.sys.Fs.read(PATH)? == [100, 101, 102, 1, 2, 3, 4]
+    }
+}
+
+test "a folder that does not exist is an error with the path in it" {
+    provide { std.sys.MemFs } { assert save_error([0]).starts_with("cannot create /out/a.mp4") }
+}

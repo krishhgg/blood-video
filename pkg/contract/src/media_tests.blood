@@ -169,9 +169,33 @@ test "frame times are exact" {
 
 priv fn packet(pts: i64, dts: i64, key: bool) -> Packet { Packet { pts, dts, duration: 1, key, data: [0] } }
 
+/// Checks a packet with a copy of the rules, because an error stops them.
 priv fn packet_error(mut rules: PacketRules, track: u32, p: Packet) -> Option<MediaError> {
+    let before = rules.clone()
     let checked = try rules.check(track, p)
+    if checked.is_err() { rules = move before }
     (move checked).err()
+}
+
+test "after an error, or after the end, the packet rules refuse everything" {
+    let stopped = why("the muxer has failed or finished")
+    for how in 0..4 {
+        let rules = PacketRules.new()
+        let _ = rules.add_track(video())?
+        rules.check(0, packet(0, 0, true))?
+        match how {
+            0 => { assert (try rules.check(0, packet(0, 0, true))).is_err() },
+            1 => { assert (try rules.add_track(video())).is_err() },
+            2 => rules.stop(),
+            _ => rules.finish()?,
+        }
+        let next = try rules.check(0, packet(1, 1, false))
+        assert (move next).err() == stopped
+        let track = try rules.add_track(video())
+        assert (move track).err() == stopped
+        let end = try rules.finish()
+        assert (move end).err() == stopped
+    }
 }
 
 test "packets of two tracks keep their own order, with reordered pictures" {
@@ -239,7 +263,7 @@ test "pictures are valid and in show order" {
     let rules = FrameRules.new()
     let good = Frame.Cpu { frame: nv12() }
     assert push_error(mut rules, Frame.Gpu { frame: surface(0) }, 0, 1) == why("surface handle is null")
-    assert push_error(mut rules, good, 0, 0) == why("duration is out of range")
+    for duration in [0u64, MAX_INT + 1] { assert push_error(mut rules, good, 0, duration) == why("duration is out of range") }
     assert push_error(mut rules, good, 5, 1) == .None
     assert push_error(mut rules, good, 5, 1) == why("pictures are not in show order")
     assert push_error(mut rules, good, 4, 1) == why("pictures are not in show order")
@@ -270,6 +294,7 @@ impl Muxer for LengthsFirst {
         media.push_bytes(packet.data.view_of())
     }
     fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<Piece>) -> () fails { MediaError } {
+        m.rules.finish()?
         file.push(Piece.Bytes { bytes: m.lengths.clone() })
         let at = 0
         for n in m.lengths {
