@@ -116,6 +116,12 @@ const joined = (least, most) => some(least, most, () => pick([".5", ".25", "1", 
 for (let i = 0; i < 60; i++) {
   for (const [name, value] of [["color", `${pick(["rgb", "hsl"])}(${joined(1, 4)})`], ["flex", joined(1, 3)]]) cases.set(`${name}\t${value}`, [name, value]);
 }
+// Some words are no name of a font, alone or as the first of several.
+const special = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "math", "-webkit-body", "ui-serif", "emoji", "generic", "none", "auto", "normal", "default", "inherit", "initial", "unset", "revert", "revert-layer", "revert-rule"];
+for (const word of special) {
+  for (const value of [word, word.toUpperCase(), `${word} Foo`, `Foo ${word}`, `${word}, Arial`, `Arial, ${word}`, `Arial, ${word} Foo`, `"${word}"`, `"${word}" Foo`]) cases.set(`font-family\t${value}`, ["font-family", value]);
+}
+for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"]]) cases.set(`${name}\t${value}`, [name, value]);
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });

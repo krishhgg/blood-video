@@ -1673,6 +1673,196 @@ flex	0.5	1
 flex	1e-11.5	1	
 color	rgb(-.50.5)	0	
 flex	.5-.5	0	
+font-family	serif	1	
+font-family	SERIF	1	
+font-family	serif Foo	0	
+font-family	Foo serif	1	
+font-family	serif, Arial	1	
+font-family	Arial, serif	1	
+font-family	Arial, serif Foo	0	
+font-family	"serif"	1	
+font-family	"serif" Foo	0	
+font-family	SANS-SERIF	1	
+font-family	sans-serif Foo	0	
+font-family	Foo sans-serif	1	
+font-family	sans-serif, Arial	1	
+font-family	Arial, sans-serif	1	
+font-family	Arial, sans-serif Foo	0	
+font-family	"sans-serif"	1	
+font-family	"sans-serif" Foo	0	
+font-family	monospace	1	
+font-family	MONOSPACE	1	
+font-family	monospace Foo	0	
+font-family	Foo monospace	1	
+font-family	monospace, Arial	1	
+font-family	Arial, monospace	1	
+font-family	Arial, monospace Foo	0	
+font-family	"monospace"	1	
+font-family	"monospace" Foo	0	
+font-family	cursive	1	
+font-family	CURSIVE	1	
+font-family	cursive Foo	0	
+font-family	Foo cursive	1	
+font-family	cursive, Arial	1	
+font-family	Arial, cursive	1	
+font-family	Arial, cursive Foo	0	
+font-family	"cursive"	1	
+font-family	"cursive" Foo	0	
+font-family	fantasy	1	
+font-family	FANTASY	1	
+font-family	fantasy Foo	0	
+font-family	Foo fantasy	1	
+font-family	fantasy, Arial	1	
+font-family	Arial, fantasy	1	
+font-family	Arial, fantasy Foo	0	
+font-family	"fantasy"	1	
+font-family	"fantasy" Foo	0	
+font-family	system-ui	1	
+font-family	SYSTEM-UI	1	
+font-family	system-ui Foo	0	
+font-family	Foo system-ui	1	
+font-family	system-ui, Arial	1	
+font-family	Arial, system-ui	1	
+font-family	Arial, system-ui Foo	0	
+font-family	"system-ui"	1	
+font-family	"system-ui" Foo	0	
+font-family	math	1	
+font-family	MATH	1	
+font-family	math Foo	0	
+font-family	Foo math	1	
+font-family	math, Arial	1	
+font-family	Arial, math	1	
+font-family	Arial, math Foo	0	
+font-family	"math"	1	
+font-family	"math" Foo	0	
+font-family	-webkit-body	1	
+font-family	-WEBKIT-BODY	1	
+font-family	-webkit-body Foo	0	
+font-family	Foo -webkit-body	1	
+font-family	-webkit-body, Arial	1	
+font-family	Arial, -webkit-body	1	
+font-family	Arial, -webkit-body Foo	0	
+font-family	"-webkit-body"	1	
+font-family	"-webkit-body" Foo	0	
+font-family	ui-serif	1	
+font-family	UI-SERIF	1	
+font-family	ui-serif Foo	1	
+font-family	Foo ui-serif	1	
+font-family	ui-serif, Arial	1	
+font-family	Arial, ui-serif	1	
+font-family	Arial, ui-serif Foo	1	
+font-family	"ui-serif"	1	
+font-family	"ui-serif" Foo	0	
+font-family	emoji	1	
+font-family	EMOJI	1	
+font-family	emoji Foo	1	
+font-family	Foo emoji	1	
+font-family	emoji, Arial	1	
+font-family	Arial, emoji	1	
+font-family	Arial, emoji Foo	1	
+font-family	"emoji"	1	
+font-family	"emoji" Foo	0	
+font-family	generic	1	
+font-family	GENERIC	1	
+font-family	generic Foo	1	
+font-family	Foo generic	1	
+font-family	generic, Arial	1	
+font-family	Arial, generic	1	
+font-family	Arial, generic Foo	1	
+font-family	"generic"	1	
+font-family	"generic" Foo	0	
+font-family	none	1	
+font-family	NONE	1	
+font-family	none Foo	1	
+font-family	Foo none	1	
+font-family	none, Arial	1	
+font-family	Arial, none	1	
+font-family	Arial, none Foo	1	
+font-family	"none"	1	
+font-family	"none" Foo	0	
+font-family	auto	1	
+font-family	AUTO	1	
+font-family	auto Foo	1	
+font-family	Foo auto	1	
+font-family	auto, Arial	1	
+font-family	Arial, auto	1	
+font-family	Arial, auto Foo	1	
+font-family	"auto"	1	
+font-family	"auto" Foo	0	
+font-family	normal	1	
+font-family	NORMAL	1	
+font-family	normal Foo	1	
+font-family	Foo normal	1	
+font-family	normal, Arial	1	
+font-family	Arial, normal	1	
+font-family	Arial, normal Foo	1	
+font-family	"normal"	1	
+font-family	"normal" Foo	0	
+font-family	default	0	
+font-family	DEFAULT	0	
+font-family	default Foo	1	
+font-family	Foo default	1	
+font-family	default, Arial	0	
+font-family	Arial, default	0	
+font-family	Arial, default Foo	1	
+font-family	"default"	1	
+font-family	"default" Foo	0	
+font-family	inherit	1	
+font-family	INHERIT	1	
+font-family	inherit Foo	1	
+font-family	Foo inherit	1	
+font-family	inherit, Arial	0	
+font-family	Arial, inherit	0	
+font-family	Arial, inherit Foo	1	
+font-family	"inherit"	1	
+font-family	"inherit" Foo	0	
+font-family	initial	1	
+font-family	INITIAL	1	
+font-family	initial Foo	1	
+font-family	Foo initial	1	
+font-family	initial, Arial	0	
+font-family	Arial, initial	0	
+font-family	Arial, initial Foo	1	
+font-family	"initial"	1	
+font-family	"initial" Foo	0	
+font-family	unset	1	
+font-family	UNSET	1	
+font-family	unset Foo	1	
+font-family	Foo unset	1	
+font-family	unset, Arial	0	
+font-family	Arial, unset	0	
+font-family	Arial, unset Foo	1	
+font-family	"unset"	1	
+font-family	"unset" Foo	0	
+font-family	revert	1	
+font-family	REVERT	1	
+font-family	revert Foo	1	
+font-family	Foo revert	1	
+font-family	revert, Arial	0	
+font-family	Arial, revert	0	
+font-family	Arial, revert Foo	1	
+font-family	"revert"	1	
+font-family	"revert" Foo	0	
+font-family	revert-layer	1	
+font-family	REVERT-LAYER	1	
+font-family	revert-layer Foo	1	
+font-family	Foo revert-layer	1	
+font-family	revert-layer, Arial	0	
+font-family	Arial, revert-layer	0	
+font-family	Arial, revert-layer Foo	1	
+font-family	"revert-layer"	1	
+font-family	"revert-layer" Foo	0	
+font-family	revert-rule	1	
+font-family	REVERT-RULE	1	
+font-family	revert-rule Foo	1	
+font-family	Foo revert-rule	1	
+font-family	revert-rule, Arial	0	
+font-family	Arial, revert-rule	0	
+font-family	Arial, revert-rule Foo	1	
+font-family	"revert-rule"	1	
+font-family	"revert-rule" Foo	0	
+line-height	-1	0	
+box-shadow	0 0 -1px red	0	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)
