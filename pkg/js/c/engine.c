@@ -99,26 +99,35 @@ static inline void *bv_copy(void *to, const void *from, size_t len) {
  * (rt, (ctx->rt or (s->ctx->rt. They leave the functions themselves alone, which start with
  * (JSRuntime *rt. Any other form does not compile.
  */
-static void *bv_checked(JSRuntime *rt, void *memory, size_t size) {
-    if (!memory && size > 0) {
+static inline size_t bv_in_use(const JSRuntime *rt);
+static inline void bv_note_rounding(JSRuntime *rt, size_t before, size_t wanted);
+/* `wanted` is what would be in use if the system gave exactly the size that was asked for. */
+static void *bv_checked(JSRuntime *rt, void *memory, size_t size, size_t before, size_t wanted) {
+    if (memory) {
+        bv_note_rounding(rt, before, wanted);
+    } else if (size > 0) {
         bv_note_out_of_memory(rt);
     }
     return memory;
 }
 static void *bv_malloc_rt(JSRuntime *rt, size_t size) {
-    return bv_checked(rt, js_malloc_rt(rt, size), size);
+    size_t before = bv_in_use(rt);
+    return bv_checked(rt, js_malloc_rt(rt, size), size, before, before + size);
 }
 static void *bv_calloc_rt(JSRuntime *rt, size_t count, size_t size) {
-    return bv_checked(rt, js_calloc_rt(rt, count, size), count && size);
+    size_t before = bv_in_use(rt);
+    return bv_checked(rt, js_calloc_rt(rt, count, size), count && size, before, before + count * size);
 }
 static void *bv_realloc_rt(JSRuntime *rt, void *old, size_t size) {
+    size_t before = bv_in_use(rt);
+    size_t old_size = js_malloc_usable_size_rt(rt, old);
     void *memory = js_realloc_rt(rt, old, size);
     /* js_array_constructor makes the block of `length` smaller and does not expect that to fail.
      * The old block is still valid and large enough. */
-    if (!memory && size > 0 && old && size <= js_malloc_usable_size_rt(rt, old)) {
+    if (!memory && size > 0 && old && size <= old_size) {
         return old;
     }
-    return bv_checked(rt, memory, size);
+    return bv_checked(rt, memory, size, before, before - old_size + size);
 }
 void *bv_resize(JSRuntime *rt, void *memory, size_t size) {
     return bv_realloc_rt(rt, memory, size);
@@ -203,6 +212,19 @@ static JSValue bv_bytecode_eval(JSContext *ctx, const uint8_t *code, size_t len,
         return JS_EXCEPTION;
     }
     return result;
+}
+
+static inline size_t bv_in_use(const JSRuntime *rt) {
+    return rt->malloc_state.malloc_size;
+}
+
+/* QuickJS-ng compares the limit with the size that is asked for, and then counts the size that the system gave. So one block
+ * can go over the limit by its rounding, and nothing fits after it. */
+static inline void bv_note_rounding(JSRuntime *rt, size_t before, size_t wanted) {
+    const JSMallocState *memory = &rt->malloc_state;
+    if (unlikely(memory->malloc_size > memory->malloc_limit - 1) && memory->malloc_size > before) { /* no limit is 0 */
+        bv_note_over_limit(rt, memory->malloc_size - memory->malloc_limit, memory->malloc_size - wanted);
+    }
 }
 
 /* QuickJS seeds Math.random() once per context and has no call to seed it again. */

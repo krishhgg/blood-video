@@ -29,11 +29,14 @@ typedef struct BvLimits {
     BvLoadedTexts *texts; /* newest first */
     bool passed; /* code took more than `memory`, or none was left for bv_watch.c. The runtime must not be used again. */
     bool ran_out; /* an allocation failed since the call began */
+    size_t over; /* the most bytes in use beyond `memory` after a block was made, see bv_checked */
+    size_t rounding; /* what that block took beyond its size */
 } BvLimits;
 
 /* host.c */
 BvLimits *bv_limits(JSContext *ctx);
 void bv_note_out_of_memory(JSRuntime *rt);
+void bv_note_over_limit(JSRuntime *rt, size_t over, size_t rounding);
 #define BV_SOURCE_TOO_LARGE "the source has %zu bytes, more than the limit of %zu (max_source_bytes)"
 
 /* engine.c. Applies the limits to everything that is parsed, also by eval() and new Function(). */

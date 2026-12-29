@@ -12,6 +12,8 @@ pub struct Config {
     /// take more than this. `max_source_bytes` limits how much: the worst code found so far needs 263
     /// bytes for each byte of source, so 2.2 GB with the default, see
     /// README.md. If the parsed code is still over the limit, the call fails with `OutOfMemory`.
+    ///
+    /// The last block before the limit can go over it by what the system rounds it up. Then nothing more fits until something is freed.
     pub memory_limit_bytes: u64 = 0
     /// Longer code is refused before it is parsed: a bundle with `BadInput`, and code for `eval`
     /// or `new Function` with a `RangeError`. 0 means the default of 8 MiB.

@@ -70,7 +70,13 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
 - **After parsing, the memory limit counts again.** If the code is over it, the call fails with `OutOfMemory`, the project cannot catch that, and every later call fails with `Failed`.
 
-**The worst case:** for a moment, the parser can take 2.2 GB on top of the limit with the default of 8 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
+**One block can go over the limit, by its rounding.** The limit is compared with the size that the engine asks for. What counts as in use is the size that the system gives, which is rounded up. So the last block before the limit can end a little beyond it, and then nothing more fits until something is freed. How much that is depends on the system:
+
+- Blocks of up to 504 bytes come from the engine's own pages, and go over by at most 39 bytes.
+- On Linux with glibc, larger blocks go over by up to 39 bytes, and large ones that get pages of their own by almost a page.
+- [macOS](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/thresholds.h) rounds blocks of up to 32 KiB to at most 512 bytes. Larger ones get whole pages, of 16 KiB on Apple silicon, or a multiple of 32 KiB on a computer with 32 GiB of memory or more.
+
+**The worst case of the parser:** for a moment, the parser can take 2.2 GB on top of the limit with the default of 8 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
 
 | Source | Parser memory for each byte |
 | --- | ---: |

@@ -115,6 +115,14 @@ void bv_note_out_of_memory(JSRuntime *rt) {
     }
 }
 
+void bv_note_over_limit(JSRuntime *rt, size_t over, size_t rounding) {
+    Host *h = JS_GetRuntimeOpaque(rt); /* there before there is a limit */
+    if (over > h->limits.over) {
+        h->limits.over = over;
+        h->limits.rounding = rounding;
+    }
+}
+
 JSClassID bv_scene_writer_class(JSContext *ctx) {
     return ((Host *)JS_GetContextOpaque(ctx))->scene_writer;
 }
@@ -1894,4 +1902,6 @@ void bvjs_stats(uint64_t handle, BvjsStats *out) {
     out->object_count = (uint64_t)usage.obj_count;
     out->stack_limit_bytes = h->stack_limit;
     out->used_inputs = h->used_inputs;
+    out->over_limit_bytes = h->limits.over;
+    out->block_rounding_bytes = h->limits.rounding;
 }
