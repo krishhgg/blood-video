@@ -183,3 +183,17 @@ test "an HVAR table without room for its header counts as missing" {
         }
     }
 }
+
+test "widths that follow from the outlines are paid for" {
+    // 8 for each part, 1 for each point and 4 for each set.
+    let spent = [0u64, 0, 0]
+    // Glyph 1 without sets of moves, with 4,000, and glyph 3, which has a part.
+    let fonts = [sample_with_moves([], [], 0), sample_with_moves(b"\x01\x00\x04", b"\x40\x00\x00\x80", 4000)]
+    for i in 0..3 {
+        let f = read_font(fonts[i % 2].clone())?
+        let work = LINE_WORK
+        let _ = units_at(f, if i == 2 { 3 } else { 1 }, f.weight_at(100, 1, 1000)?, mut work)?
+        spent[i] = LINE_WORK - work
+    }
+    assert "${[n for n in spent]}" == "[12, 16013, 20]"
+}

@@ -54,6 +54,8 @@ priv fn moves_of(f: Font, glyph: u64, weight: Weight, points: [Point], ends: [u6
     // Empty stands for all points.
     let shared: Vec<u64> = []
     if sets & 0x8000 != 0 { shared = read_points(d, g, mut data)? }
+    // Many glyphs and parts can share these sets, also those that do not apply.
+    spend(mut work, shared.len() + 4 * (sets & 0x0FFF), g, 0)?
     if u16_at(d, t, 4)? == 0 { fail malformed(t, 4, .BadValue) }
     let peaks = shared_peaks(d, t)?
     let head = 4u64
