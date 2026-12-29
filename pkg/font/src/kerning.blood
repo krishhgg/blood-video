@@ -4,14 +4,19 @@ namespace font
 @derive(Copy)
 priv struct Shift {
     /// In font units.
-    x: i64
-    y: i64
-    advance: i64
+    x: i64 = 0
+    y: i64 = 0
+    advance: i64 = 0
     /// What the weight adds, in 1/65536 px. Chromium scales and rounds each of these by itself.
-    x_change: i64
-    y_change: i64
-    advance_change: i64
+    x_change: i64 = 0
+    y_change: i64 = 0
+    advance_change: i64 = 0
+    /// For a mark, the place in the text of the glyph that it sits on. `x` and `y` then count from where
+    /// that one is drawn.
+    on: u64 = NO_PLACE
 }
+
+priv const NO_PLACE: u64 = 0xFFFFFFFFFFFFFFFF
 
 priv struct Pair {
     first: Shift
@@ -21,24 +26,25 @@ priv struct Pair {
 }
 
 /// Applies GPOS rules and adds the results to `shifts`, which has an entry for each glyph of the
-/// text. Returns the first glyph that needs a rule other than pair kerning, if any.
+/// text. Returns the first glyph that needs a rule other than for pairs and marks, if any.
 priv fn position(d: [u8], t: Table, gdef: Option<Table>, drift: Drift, rules: [Rule], line: Runs, mut starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
     for r in rules {
         let l = read_lookup(d, t, r.lookup, mut work)?
         find_starters(mut starters, d, t, l, 9, 7, mut work)?
         if starters.list.is_empty() { continue }
-        let found = if l.flags & 6 == 0 {
-            kern(d, t, l, drift, line, starters, mut shifts, mut work)?
+        let found = if !may_skip(l, line) {
+            kern(d, t, gdef, l, drift, line, line, starters, mut shifts, mut work)?
         } else {
-            kern(d, t, l, drift, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut shifts, mut work)?
+            kern(d, t, gdef, l, drift, seen_by(d, t, gdef, l, line, mut work)?, line, starters, mut shifts, mut work)?
         }
         if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
     }
     .None
 }
 
-/// Applies the pairs of one lookup. Returns the first place where another kind of rule applies.
-priv fn kern(d: [u8], t: Table, l: Lookup, drift: Drift, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
+/// Applies the pairs and marks of one lookup. `line` has the glyphs that the lookup sees, and `whole` all of
+/// them. Returns the first place where another kind of rule applies.
+priv fn kern(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, drift: Drift, line: Runs, whole: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
     for (start, end) in line.spans {
         let ids = line.ids.view_of()[start..end]
         spend(mut work, 1 + end - start, t, l.at)?
@@ -51,8 +57,16 @@ priv fn kern(d: [u8], t: Table, l: Lookup, drift: Drift, line: Runs, starters: S
                 next = starter.next
                 let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 9)?
                 spend(mut work, 4, t, sub.at)?
+                if sub.kind >= 4 && sub.kind <= 6 {
+                    let row = line.rows[i]
+                    let .Some(base) = mark_base(d, gdef, t, l, sub, whole, row, mut work)? else { continue }
+                    let .Some(p) = mark_rule(d, t, sub, drift, whole.ids[row], whole.ids[base], mut work)? else { continue }
+                    let to = line.places[i]
+                    shifts[to] = Shift { x: p.x, y: p.y, x_change: p.x_change, y_change: p.y_change, advance: shifts[to].advance, advance_change: shifts[to].advance_change, on: whole.places[base] }
+                    break
+                }
                 if sub.kind != 2 {
-                    match other_rule(d, t, sub, l.flags, ids, i - start, mut work)? {
+                    match other_rule(d, t, sub, ids, i - start, mut work)? {
                         .Differs => continue,
                         .Keeps => break,
                         .Replaces | .Joins { .. } => { return .Some(line.places[i]) },
@@ -73,20 +87,14 @@ priv fn kern(d: [u8], t: Table, l: Lookup, drift: Drift, line: Runs, starters: S
 }
 
 /// Whether a rule that this package does not apply would act at glyph `i`, which it can start at.
-priv fn other_rule(d: [u8], t: Table, sub: Subtable, flags: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+priv fn other_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
     let at = sub.at
     let format = u16_at(d, t, at)?
     let acts = match sub.kind {
         // Cursive: this glyph has a place to leave from and the next one a place to enter.
         3 => {
             if format != 1 { fail malformed(t, at, .BadValue) }
-            i + 1 < ids.len() && anchor(d, t, at, ids[i], 2, mut work)? && anchor(d, t, at, ids[i + 1], 0, mut work)?
-        }
-        // Marks, attached to a glyph before them. Which one that is depends on the flags in ways
-        // that were not measured.
-        4 | 5 | 6 => {
-            if format != 1 { fail malformed(t, at, .BadValue) }
-            flags & 6 != 0 || (i > 0 && coverage(d, t, follow(d, t, at, at + 4)?, ids[i - 1], mut work)?.is_some())
+            i + 1 < ids.len() && has_anchor(d, t, at, ids[i], 2, mut work)? && has_anchor(d, t, at, ids[i + 1], 0, mut work)?
         }
         // GSUB has the same contextual rules, as kinds 5 and 6.
         7 | 8 => { return in_context(d, t, Subtable { at, kind: sub.kind - 2 }, format, ids, i, mut work)? }
@@ -96,7 +104,7 @@ priv fn other_rule(d: [u8], t: Table, sub: Subtable, flags: u64, ids: [u64], i: 
 }
 
 /// Whether a cursive rule has an anchor for the glyph: the entry at `field` 0, the exit at 2.
-priv fn anchor(d: [u8], t: Table, at: u64, glyph: u64, field: u64, mut work: u64) -> bool fails { Malformed } {
+priv fn has_anchor(d: [u8], t: Table, at: u64, glyph: u64, field: u64, mut work: u64) -> bool fails { Malformed } {
     let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, glyph, mut work)? else { return false }
     if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
     u16_at(d, t, at + 6 + index * 4 + field)? != 0
@@ -199,21 +207,28 @@ priv fn read_drift(d: [u8], t: Table) -> Option<Store> fails { Malformed } {
     if store == 0 { .None } else { Option.Some(check_store(d, t, store)?) }
 }
 
-/// The change that the offset at `field` leads to, in 1/65536 px. Chromium does not round it before it
-/// scales it, in 32 bits. It takes one that it cannot read as 0. Recorded in `testdata/repeats.tsv`.
+/// The change that the offset at `field` leads to, in 1/65536 px. Recorded in `testdata/repeats.tsv`.
 priv fn drifted(d: [u8], t: Table, base: u64, field: u64, drift: Drift, mut work: u64) -> i64 fails { Malformed } {
-    let .Some(store) = drift.store else { return 0 }
+    (exact_drift(d, t, base, field, drift, mut work)?.to_f64() * 65536.0 + 0.5).floor().to_i64()
+}
+
+/// The same in pixels. Chromium does not round the change before it scales it, in 32 bits. It takes one that
+/// it cannot read as 0.
+priv fn exact_drift(d: [u8], t: Table, base: u64, field: u64, drift: Drift, mut work: u64) -> f32 fails { Malformed } {
+    let .Some(store) = drift.store else { return 0.0 }
     let at = follow(d, t, base, field)?
     // The other formats only adjust hinted sizes, and text is not hinted.
-    if drift.weight.place == 0 || at == 0 || at + 6 > t.len || u16_at(d, t, at + 4)? != 0x8000 { return 0 }
+    if drift.weight.place == 0 || at == 0 || at + 6 > t.len || u16_at(d, t, at + 4)? != 0x8000 { return 0.0 }
     let change = stored_change(d, store, u16_at(d, t, at)?, u16_at(d, t, at + 2)?, drift.weight, mut work)?.exact * drift.unit
     // Chromium's numbers overflow here.
     if change.abs() >= 32768.0 { fail malformed(t, at, .BadValue) }
-    (change.to_f64() * 65536.0 + 0.5).floor().to_i64()
+    change
 }
 
-/// Adds pairs from the old kern table. Returns false if it holds a kind this package cannot apply.
-priv fn kern_table(d: [u8], t: Table, line: Runs, mut shifts: Vec<Shift>, mut work: u64) -> bool fails { Malformed } {
+/// Adds pairs from the old kern table, which passes over marks. Only a mark at the start of a run counts, as
+/// the first glyph of a pair. `unit` is from `unit_of`. Returns false if it holds a kind this
+/// package cannot apply.
+priv fn kern_table(d: [u8], t: Table, line: Runs, has_marks: bool, unit: f64, mut shifts: Vec<Shift>, mut work: u64) -> bool fails { Malformed } {
     if u16_at(d, t, 0)? != 0 { return false }
     let tables = u16_at(d, t, 2)?
     let at = 4u64
@@ -232,7 +247,18 @@ priv fn kern_table(d: [u8], t: Table, line: Runs, mut shifts: Vec<Shift>, mut wo
             spend(mut work, 1, t, at)?
             for i in start + 1..end {
                 let row = pair_row(d, t, at + 14, count, (line.ids[i - 1] << 16) | line.ids[i], mut work)?
-                if row < count { shifts[line.places[i - 1]].advance += i16_at(d, t, at + 18 + row * 6)? }
+                if row == count { continue }
+                let by = i16_at(d, t, at + 18 + row * 6)?
+                if !has_marks {
+                    shifts[line.places[i - 1]].advance += by
+                    continue
+                }
+                // Half before the marks between the two glyphs and half after them. Both together are as wide as
+                // the pair without marks, to the last digit.
+                let whole = scaled(by, unit)
+                let half = floor_div(whole, 2)
+                add_shift(mut shifts[line.places[i - 1]], Shift { advance_change: half })
+                add_shift(mut shifts[line.places[i]], Shift { x_change: whole - half, advance_change: whole - half })
             }
         }
         at += len

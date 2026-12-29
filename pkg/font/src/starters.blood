@@ -13,8 +13,13 @@ priv struct Runs {
     slots: Vec<u64>
     /// Whether the glyph is a ligature that was put in the place of several others.
     joined: Vec<bool>
+    /// Whether each glyph is a mark.
+    marks: Vec<bool>
+    /// Where each glyph is in the line with all glyphs.
+    rows: Vec<u64>
     /// Start and end of each run. No rule looks across.
     spans: Vec<(u64, u64)>
+    has_marks: bool = false
 }
 
 priv const NONE: u32 = 0xFFFFFFFF
@@ -42,13 +47,16 @@ priv struct Starters {
 
 /// Collects the runs of `script` from the whole text.
 priv fn line_of(chars: [Char], script: u32) -> (Runs, Starters) {
-    let line = Runs { ids: [], places: [], slots: [], joined: [], spans: [] }
+    let line = Runs { ids: [], places: [], slots: [], joined: [], marks: [], rows: [], spans: [] }
     for i in 0..chars.len() {
         if chars[i].script != script { continue }
         if i == 0 || chars[i - 1].script != script { line.spans.push((line.ids.len(), 0)) }
         line.ids.push(chars[i].glyph)
         line.places.push(i)
         line.joined.push(false)
+        line.marks.push(chars[i].is_mark)
+        line.rows.push(line.rows.len())
+        if chars[i].is_mark { line.has_marks = true }
         line.spans[line.spans.len() - 1].1 = line.ids.len()
     }
     let starters = starters_of(mut line)
@@ -78,27 +86,74 @@ priv fn first_not_below(sorted: [u64], v: u64) -> u64 {
     lo
 }
 
-/// The line without the glyphs that the lookup passes over. Its flags can name bases or ligatures.
-/// Runs never contain marks, so the flags about marks change nothing. If the font has no table of kinds,
-/// Chromium takes the ligatures that it made for ligatures and all other glyphs for bases.
-priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, flags: u64, line: Runs, mut work: u64) -> Runs fails { Malformed } {
-    let seen = Runs { ids: [], places: [], slots: [], joined: [], spans: [] }
+/// Whether the lookup may pass over some glyphs of the line.
+priv fn may_skip(l: Lookup, line: Runs) -> bool { l.flags & 6 != 0 || (line.has_marks && l.flags & 0xFF18 != 0) }
+
+/// The line without the glyphs that the lookup passes over. If the font has no table of kinds, Chromium
+/// takes the ligatures that it made for ligatures, and all other glyphs that are not marks for bases.
+priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, line: Runs, mut work: u64) -> Runs fails { Malformed } {
+    let seen = Runs { ids: [], places: [], slots: [], joined: [], marks: [], rows: [], spans: [] }
     let classes = if gdef is .Some(g) { u16_at(d, g, 4)? } else { 0 }
     for (start, end) in line.spans {
         spend(mut work, 4, t, 8)?
         let from = seen.ids.len()
         for i in start..end {
             spend(mut work, 4, t, 8)?
-            let kind = if classes != 0 { glyph_kind(d, gdef, line.ids[i], mut work)? } else if line.joined[i] { 2 } else { 1 }
-            if (kind == 1 && flags & 2 != 0) || (kind == 2 && flags & 4 != 0) { continue }
+            if line.marks[i] {
+                if skips_mark(d, gdef, l, line.ids[i], mut work)? { continue }
+                seen.has_marks = true
+            } else {
+                let kind = if classes != 0 { glyph_kind(d, gdef, line.ids[i], mut work)? } else if line.joined[i] { 2 } else { 1 }
+                if (kind == 1 && l.flags & 2 != 0) || (kind == 2 && l.flags & 4 != 0) { continue }
+            }
             seen.ids.push(line.ids[i])
             seen.places.push(line.places[i])
             seen.slots.push(line.slots[i])
             seen.joined.push(line.joined[i])
+            seen.marks.push(line.marks[i])
+            seen.rows.push(line.rows[i])
         }
         if seen.ids.len() > from { seen.spans.push((from, seen.ids.len())) }
     }
     seen
+}
+
+/// The line without marks, except where a run starts with one.
+priv fn without_marks(line: Runs) -> Runs {
+    let seen = Runs { ids: [], places: [], slots: [], joined: [], marks: [], rows: [], spans: [] }
+    for (start, end) in line.spans {
+        let from = seen.ids.len()
+        for i in start..end {
+            if line.marks[i] && i > start { continue }
+            seen.ids.push(line.ids[i])
+            seen.places.push(line.places[i])
+            seen.slots.push(line.slots[i])
+            seen.joined.push(line.joined[i])
+            seen.marks.push(line.marks[i])
+            seen.rows.push(line.rows[i])
+        }
+        seen.spans.push((from, seen.ids.len()))
+    }
+    seen
+}
+
+/// Whether the lookup passes over a mark: over all of them, over those outside of one set of `GDEF`, or
+/// over those of another attachment class.
+priv fn skips_mark(d: [u8], gdef: Option<Table>, l: Lookup, glyph: u64, mut work: u64) -> bool fails { Malformed } {
+    if l.flags & 8 != 0 { return true }
+    let kind = l.flags >> 8
+    if l.flags & 16 != 0 && gdef is .Some(t) {
+        let sets = if u16_at(d, t, 2)? >= 2 { follow(d, t, 0, 12)? } else { 0 }
+        // Without the set, Chromium goes by the class.
+        if sets != 0 && l.set < u16_at(d, t, sets + 2)? {
+            if u16_at(d, t, sets)? != 1 { fail malformed(t, sets, .BadValue) }
+            let offset = u32_at(d, t, sets + 4 + l.set * 4)?
+            return coverage(d, t, if offset == 0 { 0 } else { sets + offset }, glyph, mut work)?.is_none()
+        }
+    }
+    if kind == 0 { return false }
+    let .Some(t) = gdef else { return true }
+    class_of(d, t, follow(d, t, 0, 10)?, glyph, mut work)? != kind
 }
 
 /// Finds the starters of a lookup. `extension` and `context` are the table's kinds for extension

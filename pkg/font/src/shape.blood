@@ -20,7 +20,8 @@ pub struct ShapeOptions {
 @derive(Copy, Eq, Show)
 pub struct Glyph {
     pub id: u32
-    /// Byte offset of its character in the text. For a ligature, of its first character.
+    /// Byte offset of its character in the text. A ligature has that of its first character, and a mark that
+    /// of the letter that it follows.
     pub at: u64
     /// Where the glyph's origin goes, from the start of the run and the baseline.
     pub x: i64
@@ -83,22 +84,22 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
 pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options: ShapeOptions, mut work: Work) -> Run fails { Malformed, Unsupported, OutOfRange } {
     assert scripts.is_empty() || scripts.len() == text.len()
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
-    let chars: Vec<Char> = []
-    let at = 0u64
-    for c in text.chars() {
-        work.left += CHAR_WORK
-        chars.push(read_char(f, c, at, mut work.left)?)
-        at += utf8_len(c)
-    }
-    if scripts.is_empty() {
-        resolve_scripts(mut chars)
-    } else {
-        for c in mut chars {
-            if only_script(choices(c).0).is_none() { c.script = scripts[c.at].tag }
+    let chars = read_text(f, text, mut work.left)?
+    let own = if scripts.is_empty() { byte_scripts(text) } else { [s.tag for s in scripts] }
+    // A letter and its marks have one script: that of the letter, if it has one.
+    let (last, script) = (NO_PLACE, COMMON)
+    for c in mut chars {
+        if scripts.is_empty() {
+            script = own[c.at]
+        } else if c.at != last {
+            script = if own[c.at] == MIXED { MIXED } else { only_script(choices(c).0) ?? own[c.at] }
         }
+        last = c.at
+        c.script = script
     }
     for c in chars {
-        if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+        let is_good = c.script != MIXED && if c.is_combining { mark_fits(c.code, c.script, false) } else { fits(c.code, c.script) }
+        if !is_good { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
     }
 
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0, x_change: 0, y_change: 0, advance_change: 0 })
@@ -123,6 +124,11 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
                 chars[line.places[i]].glyph = line.ids[i]
                 chars[line.places[i]].is_joined = false
             }
+            // Not measured: a mark that becomes a part of a ligature, and one after a ligature.
+            for i in 1..chars.len() {
+                let c = chars[i]
+                if (c.is_mark || c.is_combining) && (c.is_joined || chars[i - 1].is_joined) { fail Unsupported { feature: .Substitution, at: c.at, codepoint: c.code } }
+            }
         }
         let moved = apply_positions(f, line, mut starters, plan, size, options.weight, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
@@ -130,6 +136,8 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
 
     let glyphs = Vec.with_capacity<Glyph>(chars.len())
     let pen = 0i64
+    // Where the glyph of each of `chars` is in `glyphs`. A mark comes after the glyph that it sits on.
+    let entries = Vec.filled(chars.len(), 0u64)
     for i in 0..chars.len() {
         let c = chars[i]
         if c.is_joined { continue }
@@ -147,7 +155,17 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         let kerned = shift_of(f, s.advance, size) + s.advance_change
         if options.weight.place != 0 && distance(kerned, 0) >= 32768 * ONE { fail OutOfRange.Position }
         if drawn_size(size) > 0 { advance += kerned }
-        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + shift_of(f, s.x, size) + s.x_change, y: -shift_of(f, s.y, size) - s.y_change, advance })
+        // Marks take no room, whatever the font says.
+        if c.is_mark { advance = 0 }
+        let (x, y) = if s.on == NO_PLACE { (pen, 0i64) } else { (glyphs[entries[s.on]].x, glyphs[entries[s.on]].y) }
+        let (dx, dy) = (shift_of(f, s.x, size) + s.x_change, shift_of(f, s.y, size) + s.y_change)
+        x += dx
+        y -= dy
+        // Chromium counts from where the glyph would be without rules, so moves of marks on marks add up.
+        if std.num.max(distance(x, pen), distance(y, 0)) >= 32768 * ONE { fail OutOfRange.Position }
+        if distance(x, 0) > MAX_WIDTH || distance(y, 0) > MAX_WIDTH { fail OutOfRange.Position }
+        entries[i] = glyphs.len()
+        glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x, y, advance })
         pen += advance
         if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
@@ -180,11 +198,14 @@ priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
 
 /// How far a kerning rule moves a glyph. Chromium keeps the size of a font unit in 32 bits, cut to
 /// 1/65536 of a unit of ours, and rounds the product to 1/65536 px. Recorded in `testdata/kerning.tsv`.
-priv fn shift_of(f: Font, units: i64, size: i64) -> i64 {
+priv fn shift_of(f: Font, units: i64, size: i64) -> i64 { scaled(units, unit_of(f, size)) }
+
+priv fn unit_of(f: Font, size: i64) -> f64 {
     // From 128 on, 32 bits have no smaller steps, and the cut changes nothing.
-    let unit = ((size.to_f64() / f.units.to_f64()).to_f32().to_f64() * 65536.0).trunc() / 65536.0
-    (units.to_f64() * unit + 0.5).floor().to_i64()
+    ((size.to_f64() / f.units.to_f64()).to_f32().to_f64() * 65536.0).trunc() / 65536.0
 }
+
+priv fn scaled(units: i64, unit: f64) -> i64 { (units.to_f64() * unit + 0.5).floor().to_i64() }
 
 @derive(Copy)
 priv struct Char {
@@ -194,21 +215,86 @@ priv struct Char {
     script: u32
     /// Part of a ligature that starts at an earlier character.
     is_joined: bool = false
+    /// A mark for the font, which can call any glyph one.
+    is_mark: bool = false
+    /// A combining mark in Unicode.
+    is_combining: bool = false
+    /// The text has marks after the character. They can be part of this glyph.
+    has_marks: bool = false
 }
 
 priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
     Unsupported { feature, at: c.at, codepoint: c.code, tag: tag_text(tag) }
 }
 
-priv fn read_char(f: Font, code: u32, at: u64, mut work: u64) -> Char fails { Malformed, Unsupported } {
-    let script = match script_of(code) {
-        .Ok(s) => s,
-        .Err(feature) => { fail Unsupported { feature, at, codepoint: code } }
+/// The characters of the text, or others that Chromium takes in their place, with their glyphs.
+priv fn read_text(f: Font, text: str, mut work: u64) -> Vec<Char> fails { Malformed, Unsupported } {
+    let chars: Vec<Char> = []
+    let cluster: Vec<u32> = []
+    let (start, at) = (0u64, 0u64)
+    for c in text.chars() {
+        let code: u32 = c
+        work += CHAR_WORK
+        if mark_class(c).is_none() && !cluster.is_empty() {
+            add_cluster(f, cluster, start, mut chars, mut work)?
+            cluster.clear()
+        }
+        if cluster.is_empty() { start = at }
+        cluster.push(code)
+        at += utf8_len(c)
     }
-    let glyph = f.glyph_id(code)?.to_u64()
-    if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
-    if glyph_kind(f.data, f.gdef, glyph, mut work)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
-    Char { code, at, glyph, script }
+    if !cluster.is_empty() { add_cluster(f, cluster, start, mut chars, mut work)? }
+    chars
+}
+
+/// Adds a character and the marks after it. They can also start the text without one.
+priv fn add_cluster(f: Font, cluster: [u32], start: u64, mut chars: Vec<Char>, mut work: u64) fails { Malformed, Unsupported } {
+    let script = COMMON
+    if mark_class(cluster[0]).is_none() {
+        script = match script_of(cluster[0]) {
+            .Ok(s) => s,
+            .Err(feature) => { fail Unsupported { feature, at: start, codepoint: cluster[0] } }
+        }
+    }
+    if cluster.len() == 1 {
+        let glyph = f.glyph_id(cluster[0])?.to_u64()
+        if glyph != 0 {
+            chars.push(read_char(f, cluster, start, Spelled { code: cluster[0], glyph }, script, mut work)?)
+            return
+        }
+    }
+    for s in spell(f, cluster)? {
+        let c = read_char(f, cluster, start, s, script, mut work)?
+        // What counts for the script is the character in the text.
+        if chars.is_empty() || chars[chars.len() - 1].at != start { c.code = cluster[0] }
+        chars.push(c)
+    }
+}
+
+/// One glyph of a letter with its marks. The letter is at byte `start`.
+priv fn read_char(f: Font, cluster: [u32], start: u64, s: Spelled, script: u32, mut work: u64) -> Char fails { Malformed, Unsupported } {
+    if s.glyph == 0 { fail Unsupported { feature: .MissingGlyph, at: start + bytes_before(cluster, s.code), codepoint: s.code } }
+    let is_combining = mark_class(s.code).is_some()
+    let is_mark = if has_kinds(f.data, f.gdef)? {
+        glyph_kind(f.data, f.gdef, s.glyph, mut work)? == 3
+    } else {
+        // Enclosing marks, of class 0, are not marks then.
+        class_or_none(s.code) != 0
+    }
+    // Without any GPOS table Chromium works out itself where marks go.
+    if (is_mark || is_combining) && f.gpos.is_none() { fail Unsupported { feature: .CombiningMark, at: start, codepoint: s.code, tag: "GPOS" } }
+    if is_combining && !mark_fits(s.code, CYRL, script == COMMON) { fail Unsupported { feature: .Script, at: start + bytes_before(cluster, s.code), codepoint: s.code } }
+    Char { code: s.code, at: start, glyph: s.glyph, script, is_mark, is_combining, has_marks: cluster.len() > 1 }
+}
+
+/// How many bytes after the start of a letter with marks a character is, or 0 if it is a part of another one.
+priv fn bytes_before(cluster: [u32], code: u32) -> u64 {
+    let at = 0u64
+    for c in cluster {
+        if c == code { return at }
+        at += utf8_len(c)
+    }
+    0
 }
 
 priv fn utf8_len(c: u32) -> u64 {
@@ -223,11 +309,11 @@ pub fn scripts_of(text: str) -> Vec<Script> fails { Unsupported } {
     let chars: Vec<Char> = []
     let at = 0u64
     for code in text.chars() {
-        let script = match script_of(code) {
-            .Ok(s) => s,
-            .Err(feature) => {
-                if code != '\n' { fail Unsupported { feature, at, codepoint: code } }
-                COMMON
+        let script = COMMON
+        if code != '\n' && mark_class(code).is_none() {
+            script = match script_of(code) {
+                .Ok(s) => s,
+                .Err(feature) => { fail Unsupported { feature, at, codepoint: code } }
             }
         }
         chars.push(Char { code, at, glyph: 0, script })
@@ -235,8 +321,11 @@ pub fn scripts_of(text: str) -> Vec<Script> fails { Unsupported } {
     }
     resolve_scripts(mut chars)
     let out = Vec.with_capacity<Script>(text.len())
+    let script = COMMON
     for c in chars {
-        for _ in 0..utf8_len(c.code) { out.push(Script { tag: c.script }) }
+        // A letter and its marks stay together.
+        if out.is_empty() || mark_class(c.code).is_none() { script = c.script }
+        for _ in 0..utf8_len(c.code) { out.push(Script { tag: script }) }
     }
     out
 }
@@ -262,18 +351,28 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
     let stretches: Vec<Stretch> = [Stretch { allowed: ANY, script: COMMON }]
     let owners = Vec.with_capacity<u64>(chars.len())
     let open: Vec<(u64, u64)> = []
-    for c in chars {
+    for i in 0..chars.len() {
+        let c = chars[i]
         let now = stretches.len() - 1
-        let (allowed, script) = choices(c)
+        let (allowed, script) = choices_at(chars, i)
         if bracket(c.code) is .Some(b) && b % 2 == 1 {
             let found = open.len()
             while found > 0 && open[found - 1].0 != b { found -= 1 }
             if found > 0 {
                 let from = open[found - 1].1
                 let s = stretches[from]
-                script = s.script
                 // What a stretch became at its end stays so.
-                allowed = if from == now { s.allowed } else if is_foreign(s.script) { s.allowed & SOME_FOREIGN } else { s.allowed & ~SOME_FOREIGN }
+                let left = if from == now { s.allowed } else if is_foreign(s.script) { s.allowed & SOME_FOREIGN } else { s.allowed & ~SOME_FOREIGN }
+                // A mark on this one can rule out the script of the opening one. Then the mark counts if the opening one
+                // is in the current stretch and the mark does not go with that either.
+                let brought = if allowed == choices(c).0 { ANY } else { allowed }
+                if left & brought != 0 {
+                    allowed = left & brought
+                    if s.script != COMMON { script = if allowed == left { s.script } else { narrowed(allowed, s.script) } }
+                } else if from != now || brought & stretches[now].allowed != 0 {
+                    allowed = left
+                    script = s.script
+                }
                 open.truncate(found)
             }
         }
@@ -282,7 +381,7 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
         if both == 0 {
             stretches.push(Stretch { allowed, script })
         } else if both != current.allowed {
-            stretches[now] = Stretch { allowed: both, script: only_script(both) ?? if current.script == COMMON { script } else { current.script } }
+            stretches[now] = Stretch { allowed: both, script: if current.script == COMMON { script } else { narrowed(both, current.script) } }
         }
         owners.push(stretches.len() - 1)
         if bracket(c.code) is .Some(b) && b % 2 == 0 {
@@ -306,13 +405,25 @@ pub fn joined_bytes(paragraph: str, scripts: [Script]) -> Vec<bool> {
     out
 }
 
+/// The script of each byte of a text.
+priv fn byte_scripts(text: str) -> Vec<u32> {
+    let chars: Vec<Char> = []
+    for c in text.chars() { chars.push(Char { code: c, at: 0, glyph: 0, script: script_of(c).unwrap_or(COMMON) }) }
+    resolve_scripts(mut chars)
+    let out = Vec.with_capacity<u32>(text.len())
+    for c in chars {
+        for _ in 0..utf8_len(c.code) { out.push(c.script) }
+    }
+    out
+}
+
 /// Fails if the font has rules for a script that we cannot set. Without them, its default rules count.
 priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fails { Malformed, Unsupported } {
     for table in [f.gsub, f.gpos] {
         let .Some(t) = table else { continue }
         if !has_script(f.data, t, script, mut work)? { continue }
         for c in chars {
-            if c.script == script && choices(c).1 == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+            if c.script == script && (choices(c).1 == script || c.has_marks || c.is_combining) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
         }
         // The character that decided is in another part of the paragraph.
         for c in chars {
@@ -412,7 +523,12 @@ priv fn apply_positions(f: Font, line: Runs, mut starters: Starters, plan: Plan,
         if hit.is_some() { return hit }
     }
     if plan.old_kerning && f.kern is .Some(t) {
-        if !kern_table(d, t, line, mut shifts, mut work)? { return .Some(Hit { glyph: line.places[0], feature: KERN }) }
+        let is_known = if line.has_marks {
+            kern_table(d, t, without_marks(line), true, unit_of(f, size), mut shifts, mut work)?
+        } else {
+            kern_table(d, t, line, false, 0.0, mut shifts, mut work)?
+        }
+        if !is_known { return .Some(Hit { glyph: line.places[0], feature: KERN }) }
     }
     .None
 }

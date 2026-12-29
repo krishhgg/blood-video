@@ -75,3 +75,114 @@ test "a closing bracket finds its opening one among the last 32, as in Chromium"
         assert checked == 513
     }
 }
+
+/// The kerning after each character and its marks in 1/1000 em, from the scripts of the whole text. `usual` is
+/// the font without rules for other scripts. None if a script is not clear.
+priv fn kerning_by_scripts(text: str, usual: bool) -> Option<str> {
+    let scripts = byte_scripts(text)
+    let sums: Vec<i64> = []
+    let at = 0u64
+    let last: u32 = 0x0A
+    for char in text.chars() {
+        let c: u32 = char
+        if at > 0 && c != 0x0A && last != 0x0A && scripts[at - 1] == scripts[at] {
+            sums[sums.len() - 1] += match scripts[at] {
+                LATN => 3,
+                CYRL => 9,
+                GREK => 27,
+                COPT => if usual { 1 } else { 81 },
+                CHER => if usual { 1 } else { 243 },
+                ARMN => if usual { 1 } else { 729 },
+                _ => 1,
+            }
+        }
+        if scripts[at] == MIXED { return .None }
+        if at == 0 || mark_class(c).is_none() { sums.push(0) }
+        last = c
+        at += utf8_len(c)
+    }
+    .Some(std.text.join(["$n" for n in sums], ","))
+}
+
+test "marks and brackets give a text the scripts that it has in Chromium" {
+    provide { std.sys.Host } {
+        let off = ""
+        let (same, unclear) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/font/testdata/accents.tsv")?.lines() {
+            let p = row.split("\t")
+            let text = text_of(p[0])?
+            for (column, usual) in [(1u64, true), (6, false)] {
+                if kerning_by_scripts(text, usual) is .Some(ours) {
+                    if ours == p[column] { same += 1 } else { off.push("$row: $ours\n") }
+                } else {
+                    unclear += 1
+                }
+            }
+        }
+        assert off == ""
+        assert "$same $unclear" == "5360 240"
+    }
+}
+
+test "of ranges that overlap the one that Chromium finds first counts" {
+    provide { std.sys.Host } {
+        let f = parse(testdata("ranges.ttf")?)?
+        let seen = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/ranges.tsv")?.lines() {
+            let p = row.split("\t")
+            let kerning = 100 * ONE - f.shape("${p[0]}z", 100 * ONE, ShapeOptions {})?.glyphs[0].advance
+            assert "${p[0]} ${floor_div(kerning * 10 + ONE / 2, ONE)}" == "${p[0]} ${p[1]}"
+            seen += 1
+        }
+        assert seen == 32
+    }
+}
+
+// The first mark after a character without a script can make the text Cherokee or Armenian.
+test "marks after characters without a script take the rules that Chromium takes" {
+    provide { std.sys.Host } {
+        let names = ["usual", "latin", "cher", "armn", "copt", "all"]
+        let off = ""
+        let (same, refused) = ([0u64; 6], [0u64; 6])
+        for k in 0..6 {
+            let f = parse(testdata("accents_${names[k]}.ttf")?)?
+            for row in std.sys.Fs.read_text("pkg/font/testdata/accents.tsv")?.lines() {
+                let p = row.split("\t")
+                // Lines are cut before they are shaped.
+                if p[0].split(" ").any({ c => c == "a" }) { continue }
+                let run = try { f.shape(text_of(p[0])?, px(100.0), ShapeOptions {})? } catch {
+                    Unsupported { feature: .Script, .. } => {
+                        refused[k] += 1
+                        continue
+                    },
+                    _ => ?
+                }
+                // Each stretch of the text by itself gives the same.
+                let text = text_of(p[0])?
+                let scripts = scripts_of(text)?
+                let parts = starts_of(text)?
+                let work = Work.new()
+                let next = 0u64
+                for i in 0..parts.len() {
+                    let end = if i + 1 < parts.len() { parts[i + 1].0 } else { text.len() }
+                    for g in f.shape_part(text[parts[i].0..end], scripts[parts[i].0..end], px(100.0), ShapeOptions {}, mut work)?.glyphs {
+                        if g.id != run.glyphs[next].id || g.advance != run.glyphs[next].advance { off.push("${names[k]} $row: other in stretches\n") }
+                        next += 1
+                    }
+                }
+                assert next == run.glyphs.len()
+                // The kerning after each character and its marks.
+                let sums: Vec<i64> = []
+                for i in 0..run.glyphs.len() {
+                    let g = run.glyphs[i]
+                    if i == 0 || run.glyphs[i - 1].at != g.at { sums.push(0) }
+                    sums[sums.len() - 1] += std.f64.round((300.0 - to_px(g.advance)) * 10.0).to_i64()
+                }
+                let got = std.text.join(["$n" for n in sums], ",")
+                if got == p[k + 1] { same[k] += 1 } else { off.push("${names[k]} $row: $got\n") }
+            }
+        }
+        assert off == ""
+        assert "${[n for n in same]} ${[n for n in refused]}" == "[2394, 2394, 2103, 2378, 2269, 1964] [106, 106, 397, 122, 231, 536]"
+    }
+}

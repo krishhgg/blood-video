@@ -1,0 +1,278 @@
+namespace font
+
+// testdata/marks_font.py builds fonts with combining marks, and testdata/capture_marks.mjs records which
+// glyphs Chromium takes and where it puts them.
+
+test "marks and letters with marks are set as in Chromium" {
+    provide { std.sys.Host } {
+        let seen = 0u64
+        let refused = 0u64
+        let off = ""
+        let name = ""
+        let f = parse(sample())?
+        for row in std.sys.Fs.read_text("pkg/font/testdata/marks.tsv")?.lines() {
+            let p = row.split("\t")
+            if p[0] != name {
+                name = p[0].clone()
+                f = parse(testdata("marks_$name.ttf")?)?
+            }
+            let text = text_of(p[3])?
+            let weight = f.weight_at(std.num.parse_u64(p[2])?.to_u32(), 1, 1000)?
+            seen += 1
+            let run = try { f.shape(text, page_size(std.num.parse_f64(p[1])?), ShapeOptions { weight })? } catch {
+                Unsupported { feature: .Script, codepoint: 0x323, .. } => {
+                    // This mark brings its own scripts to a text that starts with marks.
+                    assert mark_class(std.num.parse_u64_radix(p[3].split(" ")[0], 16)?.to_u32()).is_some()
+                    refused += 1
+                    continue
+                },
+                _ => ?
+            }
+            if !is_placed(run, p[4], p[5])? { off.push("$row ${run.width * 64 / ONE} ${[(g.id, to_px(g.x), to_px(g.y)) for g in run.glyphs]}\n") }
+        }
+        assert off == ""
+        assert (seen, refused) == (3279, 143)
+    }
+}
+
+/// The characters of a text from their numbers in hex.
+priv fn text_of(codes: str) -> str fails { std.Malformed, std.Overflow } {
+    let bytes = std.bytes.Bytes.new()
+    for c in codes.split(" ") { let _ = bytes.push_scalar(std.num.parse_u64_radix(c, 16)?.to_u32()) }
+    bytes.to_str() ?? ""
+}
+
+/// Whether a run has the recorded width, glyphs and places.
+priv fn is_placed(run: Run, width: str, places: str) -> bool fails { std.Malformed } {
+    let glyphs = places.split(" ")
+    let is_good = glyphs.len() == run.glyphs.len() && -floor_div(-run.width * 64, ONE) == std.num.parse_f64(width)?.to_i64()
+    for i in 0..std.num.min(glyphs.len(), run.glyphs.len()) {
+        let (g, want) = (run.glyphs[i], glyphs[i].split(","))
+        if "${g.id}" != want[0] || is_apart(g.x, want[1])? || is_apart(g.y, want[2])? { is_good = false }
+    }
+    is_good
+}
+
+/// Puts another table into a font file, from its bytes in hex. `-` keeps the font's own, and `none` removes it.
+priv fn put_hex_table(mut data: Vec<u8>, tag: str, table: str) {
+    if table == "-" { return }
+    if table == "none" {
+        data[entry_of(data, tag)] = 0x78
+        return
+    }
+    put_table(mut data, tag, from_hex(table))
+}
+
+// The lookups pass over marks in all ways, with every kind of set in GDEF, and anchors end too early.
+test "filters for marks and cut-off anchors do what they do in Chromium, or fail" {
+    provide { std.sys.Host } {
+        let (same, refused) = (0u64, 0u64)
+        let off = ""
+        for row in std.sys.Fs.read_text("pkg/font/testdata/marks_damage.tsv")?.lines() {
+            let p = row.split("\t")
+            let data = testdata("marks_${p[0]}.ttf")?
+            put_hex_table(mut data, "GDEF", p[2])
+            put_hex_table(mut data, "GPOS", p[3])
+            let run = try {
+                let f = parse(move data)?
+                f.shape(text_of(p[4])?, 100 * ONE, ShapeOptions { weight: f.weight_at(std.num.parse_u64(p[1])?.to_u32(), 1, 1000)? })?
+            } catch {
+                Malformed { .. } => {
+                    refused += 1
+                    continue
+                },
+                _ => ?
+            }
+            if is_placed(run, p[5], p[6])? { same += 1 } else { off.push("$row ${[(g.id, to_px(g.x), to_px(g.y)) for g in run.glyphs]}\n") }
+        }
+        assert off == ""
+        assert "$same $refused" == "658 296"
+    }
+}
+
+/// Whether a place is more than 1/64 px away from a number in 1/1000 px.
+priv fn is_apart(v: i64, thousandths: str) -> bool fails { std.Malformed } {
+    distance(v, px(std.num.parse_f64(thousandths)? / 1000.0)) > ONE / 64
+}
+
+test "marks have the offset of their letter" {
+    provide { std.sys.Host } {
+        let f = parse(testdata("marks_plain.ttf")?)?
+        let run = f.shape("b\u{304}\u{301}a\u{323}", 100 * ONE, ShapeOptions {})?
+        assert [g.at for g in run.glyphs] == [0, 0, 0, 5, 5]
+        assert run.glyphs[1].advance == 0 && run.glyphs[4].advance == 0
+        // One character that the font has in two parts only.
+        assert [g.at for g in f.shape("b\u{101}", 100 * ONE, ShapeOptions {})?.glyphs] == [0, 1, 1]
+    }
+}
+
+test "marks need a GPOS table" {
+    provide { std.sys.Host } {
+        let data = testdata("marks_plain.ttf")?
+        data[entry_of(data, "GPOS")] = 0x78
+        for (text, at) in [("ba\u{301}", 1u64), ("b\u{101}", 1), ("\u{301}", 0)] {
+            assert width_of(data, text, ShapeOptions {}) == "Feature.CombiningMark $at GPOS"
+        }
+        assert width_of(data, "ba", ShapeOptions {}) == "1140"
+    }
+}
+
+test "a mark that is not in the font is named with its own place" {
+    assert width_of(sample(), "AB\u{301}", ShapeOptions {}) == "Feature.MissingGlyph 2 "
+    assert width_of(sample(), "\u{C1}", ShapeOptions {}) == "Feature.MissingGlyph 0 "
+}
+
+// As in Chromium 161: a dot belongs below a letter and is put first, but not in a row of more than 32.
+test "long rows of marks stay as they are" {
+    for (count, is_sorted) in [(31u64, true), (32, false)] {
+        let row = [Spelled { code: 0x301, glyph: 1 } for _ in 0..count]
+        row.push(Spelled { code: 0x323, glyph: 2 })
+        put_in_order(mut row)
+        assert (row[0].code == 0x323) == is_sorted
+        assert row.len() == count + 1 && row[count].code == if is_sorted { 0x301 } else { 0x323 }
+    }
+}
+
+test "combining classes and parts are found at the ends of their ranges" {
+    let classes: [(u32, Option<u32>); 14] = [
+        (0x2FF, .None), (0x300, .Some(230)), (0x314, .Some(230)), (0x315, .Some(232)), (0x334, .Some(1)), (0x345, .Some(240)), (0x34F, .None)
+        (0x36F, .Some(230)), (0x370, .None), (0x482, .None), (0x488, .Some(0)), (0x1ACF, .None), (0xFE2F, .Some(230)), (0xFE30, .None)
+    ]
+    for (c, class) in classes { assert mark_class(c) == class }
+    let parts: [(u32, Option<(u32, u32)>); 9] = [
+        (0xBF, .None), (0xC0, .Some((0x41, 0x300))), (0xC6, .None), (0x1DF, .Some((0xE4, 0x304))), (0x344, .Some((0x308, 0x301)))
+        (0x212B, .Some((0xC5, 0))), (0x2260, .Some((0x3D, 0x338))), (0x22ED, .Some((0x22B5, 0x338))), (0x22EE, .None)
+    ]
+    for (c, made_of) in parts { assert parts_of(c) == made_of }
+    assert whole_of(0x61, 0x301) == .Some(0xE1) && whole_of(0x61, 0x334) == .None
+    // Names for another character and the pair of marks are never made.
+    assert whole_of(0xC5, 0) == .None && whole_of(0x308, 0x301) == .None
+}
+
+// Measured in Chromium 161 for all 263 marks, after a letter of each script, "1" and "(".
+test "a mark after a character without a script is refused if it brings its own" {
+    let marks: [(u32, bool, bool, bool); 8] = [
+        (0x301, true, true, true), (0x304, true, true, true), (0x303, true, true, false), (0x323, true, true, false)
+        (0x36F, true, true, false), (0x483, false, true, false), (0x485, true, true, false), (0xFE2F, false, true, false)
+    ]
+    for (c, latin, cyrillic, shared) in marks {
+        assert (mark_fits(c, LATN, false), mark_fits(c, CYRL, false), mark_fits(c, LATN, true)) == (latin, cyrillic, shared)
+    }
+    provide { std.sys.Host } {
+        let data = testdata("marks_plain.ttf")?
+        assert width_of(data, " \u{323}", ShapeOptions {}) == "Feature.Script 1 "
+        assert width_of(data, "a \u{323}", ShapeOptions {}) == "Feature.Script 2 "
+        assert width_of(data, " \u{301}", ShapeOptions {}) == "250"
+    }
+}
+
+test "a mark table that is damaged is refused" {
+    // Glyph 2 goes on glyph 1: one class, one mark with its anchor and one base with its anchor.
+    let whole: [i64; 20] = [1, 12, 18, 1, 24, 36, 1, 1, 2, 1, 1, 1, 1, 0, 6, 1, 0, 0, 1, 4]
+    let body = whole.to_vec()
+    for v in [1i64, 100, 50] { body.push(v) }
+    assert width_of(sample_with("GPOS", rule("mark", 4, 0, words(body))), "AB", ShapeOptions {}) == "1000"
+    // Another format, no marks, a class that is not there, no bases, and an anchor of an unknown format.
+    for (at, value) in [(0u64, 2i64), (12, 0), (13, 1), (18, 0), (20, 4)] {
+        let bad = body.clone()
+        bad[at] = value
+        assert width_of(sample_with("GPOS", rule("mark", 4, 0, words(bad))), "AB", ShapeOptions {}) == "GPOS Problem.BadValue"
+    }
+}
+
+test "a damaged anchor is refused in text that does not use it" {
+    // Glyph 2 goes on glyph 1, with the anchor of glyph 1 at the end. A ligature lists the anchors of each letter.
+    let head: [i64; 18] = [1, 12, 18, 1, 24, 36, 1, 1, 2, 1, 1, 1, 1, 0, 6, 1, 0, 0]
+    for kind in 4i64..7 {
+        let body = head.to_vec()
+        for v in (if kind == 5 { [1i64, 4, 1, 4, 1, 100, 50].to_vec() } else { [1i64, 4, 1, 100, 50].to_vec() }) { body.push(v) }
+        let unknown = body.clone()
+        unknown[body.len() - 3] = 4
+        let cut = body[..body.len() - 1].to_vec()
+        for is_far in [false, true] {
+            // Kind 9 holds the same table behind a longer offset.
+            let start: Vec<i64> = if is_far { [1, kind, 0, 8] } else { [] }
+            let outer = if is_far { 9i64 } else { kind }
+            let answers = [width_of(sample_with("GPOS", rule("mark", outer, 0, join([words(start), words(b)]))), "B", ShapeOptions {}) for b in [body.clone(), unknown.clone(), cut.clone()]]
+            assert "$kind $is_far $answers" == "$kind $is_far [400, GPOS Problem.BadValue, GPOS Problem.Truncated]"
+        }
+    }
+}
+
+test "moves that overflow in Chromium are refused in sum" {
+    // Two lookups that move glyph 1 before glyph 2 to the side or up, at 1,000 px with 1,000 units in the em.
+    for (way, first, second, expected) in [(1i64, 20000i64, 12767i64, "32767 0"), (1, 20000, 12768, "position"), (2, -20000, -12767, "0 32767"), (2, -20000, -12768, "position"), (1, 20000, -20000, "0 0")] {
+        let lookups = [TestLookup { kind: 2, flags: 0, body: words([1, 18, way, 0, 1, 12, 1, 2, v, 1, 1, 1]) } for v in [first, second]]
+        let gpos = rules([TestFeature { tag: "kern", lookups: [0, 1] }], lookups, NO_FEATURE)
+        for is_bold in [false, true] {
+            let parts = if is_bold { replace(sample_parts(), "fvar", fvar(["wght"])) } else { sample_parts() }
+            let f = read_font(assemble(replace(parts, "GPOS", gpos.clone())))?
+            let weight = if is_bold { f.weight_at(900, 1, 1000)? } else { Weight.fixed() }
+            assert "$way $first $second $is_bold ${spot_of(f, "AB", 0, weight)?}" == "$way $first $second $is_bold $expected"
+        }
+    }
+    // Glyph 2 goes on glyph 1, which is 600 wide, and glyph 3 on glyph 2. All moves of glyph 3 count, from the end of glyph 1.
+    let gdef = words([1, 0, 12, 0, 0, 0, 1, 1, 3, 1, 3, 3])
+    for (is_up, first, second, expected) in [
+        (false, 20000i64, 13367i64, "33367 0"), (false, 20000, 13368, "position"), (false, 20000, -20000, "0 0")
+        (true, 20000, 12767, "0 -32767"), (true, 20000, 12768, "position"), (true, -20000, -12768, "position"), (true, 20000, -20000, "0 0")
+    ] {
+        let on_letter = words([1, 12, 18, 1, 24, 36, 1, 1, 2, 1, 1, 1, 1, 0, 6, 1, 0, 0, 1, 4, 1, if is_up { 0 } else { first }, if is_up { first } else { 0 }])
+        let on_mark = words([1, 12, 18, 1, 24, 36, 1, 1, 3, 1, 1, 2, 1, 0, 6, 1, 0, 0, 1, 4, 1, if is_up { 0 } else { second }, if is_up { second } else { 0 }])
+        let gpos = rules([TestFeature { tag: "mark", lookups: [0] }, TestFeature { tag: "mkmk", lookups: [1] }], [TestLookup { kind: 4, flags: 0, body: move on_letter }, TestLookup { kind: 6, flags: 0, body: move on_mark }], NO_FEATURE)
+        let f = read_font(assemble(replace(replace(sample_parts(), "GDEF", gdef.clone()), "GPOS", move gpos)))?
+        assert "$is_up $first $second ${spot_of(f, "ABC", 2, Weight.fixed())?}" == "$is_up $first $second $expected"
+    }
+}
+
+/// A font in which "AB" becomes glyph 4, glyph `mark` is a mark, and glyph 3 goes on glyph 1.
+priv fn joining_font(mark: i64) -> Vec<u8> {
+    let gpos = rule("mark", 4, 0, words([1, 12, 18, 1, 24, 36, 1, 1, 3, 1, 1, 1, 1, 0, 6, 1, 0, 0, 1, 4, 1, 100, 50]))
+    let gsub = rule("liga", 4, 0, words([1, 18, 1, 8, 1, 4, 4, 2, 2, 1, 1, 1]))
+    let parts = replace(replace(sample_parts(), "GPOS", move gpos), "GSUB", move gsub)
+    assemble(replace(parts, "GDEF", words([1, 0, 12, 0, 0, 0, 1, mark, 1, 3])))
+}
+
+test "a mark in a new ligature or right after one is refused" {
+    // Chromium was not measured for these.
+    for (text, mark, expected) in [("ABC", 3i64, "Feature.Substitution 2 "), ("AB", 2, "Feature.Substitution 1 ")] {
+        assert "$text ${width_of(joining_font(mark), text, ShapeOptions {})}" == "$text $expected"
+    }
+    let f = parse(joining_font(3))?
+    for (text, glyphs) in [("AB", 1u64), ("ACB", 3), ("ABAC", 3), ("ACAB", 3)] {
+        assert "$text ${f.shape(text, ONE, ShapeOptions {})?.glyphs.len()}" == "$text $glyphs"
+    }
+    // After a ligature the marks still find their letter.
+    let run = f.shape("ABAC", 1000 * ONE, ShapeOptions {})?
+    assert run.glyphs[2].x == run.glyphs[1].x + 100 * ONE && run.glyphs[2].y == -50 * ONE
+}
+
+/// Where a glyph is at 1,000 px, in whole pixels, or why there is no line.
+priv fn spot_of(f: Font, text: str, glyph: u64, weight: Weight) -> str fails { Malformed, Unsupported, OutOfRange } {
+    try {
+        let g = f.shape(text, 1000 * ONE, ShapeOptions { weight })?.glyphs[glyph]
+        "${g.x / ONE} ${g.y / ONE}"
+    } catch {
+        OutOfRange.Position => "position",
+        _ => ?
+    }
+}
+
+test "rules for marks that share their bytes are paid for" {
+    // 3,000 lookups are one lookup, which has one table 30,000 times: 90 million in 66 KB.
+    let far: Vec<i64> = [9, 0, 30000]
+    for _ in 0..30000 { far.push(60006) }
+    for v in [1i64, 2, 0, 8, 1, 6, 0, 0, 1, 1, 0] { far.push(v) }
+    // 200 times 2,000 tables for ligatures are one, with 2,000 ligatures that are one without anchors.
+    let near: Vec<i64> = [5, 0, 2000]
+    for _ in 0..2000 { near.push(4006) }
+    for v in [1i64, 0, 0, 0, 12, 14, 0, 2000] { near.push(v) }
+    for _ in 0..2000 { near.push(4002) }
+    near.push(0)
+    for (lookups, lookup) in [(3000i64, far), (200, near)] {
+        let list: Vec<i64> = [lookups]
+        for _ in 0..lookups { list.push(2 + 2 * lookups) }
+        let gpos = join([words([1, 0, 10, 12, 14, 0, 0]), words(list), words(lookup)])
+        assert width_of(sample_with("GPOS", move gpos), "A", ShapeOptions {}) == "GPOS Problem.TooComplex"
+    }
+}

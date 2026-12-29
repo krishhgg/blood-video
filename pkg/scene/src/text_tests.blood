@@ -571,3 +571,30 @@ test "of two files for the same font the later one wins, as in Chromium" {
         }
     }
 }
+
+test "letter spacing goes once after a letter with all of its marks" {
+    provide { std.sys.Host } {
+        // The font has no letters with marks, so it draws each of these with two or three glyphs.
+        let fonts: Vec<Face> = []
+        fonts.push(Face { family: "T", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/marks_plain.ttf")?)? })
+        for (text, letters) in [("ba", 2i64), ("b\u{101}", 2), ("\u{101}b", 2), ("b\u{1DF}a", 3), ("\u{1DF}", 1)] {
+            let widths: Vec<i64> = []
+            let safe: Vec<Vec<bool>> = []
+            for spacing in ["0", "3px", "-1px"] {
+                let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: T; font-size: 20px; letter-spacing: $spacing\">$text</div>", 640, 360)?
+                assert [d.feature.clone() for d in laid.found.list if d.feature != "text"] == []
+                for b in laid.boxes {
+                    if b.paragraph.text != text { continue }
+                    widths.push(b.paragraph.pen[text.len()])
+                    safe.push(b.paragraph.is_safe.clone())
+                }
+            }
+            assert widths.len() == 3
+            assert widths[0] > 0
+            assert widths[1] - widths[0] == letters * 3 * 65536
+            assert widths[2] - widths[0] == letters * -65536
+            // Each letter alone is measured by other code, which has to agree.
+            assert safe[1] == safe[0] && safe[2] == safe[0]
+        }
+    }
+}

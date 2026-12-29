@@ -219,7 +219,7 @@ test "absurd distances are refused" {
 
 /// A line of one run. Only the glyph ids count.
 priv fn one_run(ids: [u64]) -> Runs {
-    Runs { ids: ids.to_vec(), places: Vec.filled(ids.len(), 0u64), slots: Vec.filled(ids.len(), 0u64), joined: Vec.filled(ids.len(), false), spans: [(0u64, ids.len())] }
+    Runs { ids: ids.to_vec(), places: Vec.filled(ids.len(), 0u64), slots: Vec.filled(ids.len(), 0u64), joined: Vec.filled(ids.len(), false), marks: Vec.filled(ids.len(), false), rows: Vec.filled(ids.len(), 0u64), spans: [(0u64, ids.len())] }
 }
 
 /// How much of a large budget the reading took.
@@ -231,7 +231,7 @@ priv fn cost(body: Vec<u8>, ids: [u64], step: u64) -> u64 fails { Malformed } {
         1 => { class_of(body, t, 2, 500, mut work)? },
         2 => { coverage(body, t, 2, 500, mut work)? },
         5 => { read_lookup(body, t, 0, mut work)? },
-        3 => { seen_by(body, t, .Some(t), 2, one_run(ids), mut work)? },
+        3 => { seen_by(body, t, .Some(t), Lookup { at: 0, kind: 1, flags: 2, count: 0, set: 0 }, one_run(ids), mut work)? },
         _ => { pair_row(body, t, 0, 1000, 5, mut work)? },
     }
     1_000_000 - work
@@ -365,22 +365,6 @@ test "cursive rules are reported only between an exit and an entry" {
     assert width_of(format, "A", ShapeOptions {}) == "GPOS Problem.BadValue"
 }
 
-test "marks are reported only after a glyph that takes them" {
-    for kind in [4i64, 5, 6] {
-        // Glyph 2 goes on glyph 1.
-        let body: [i64; 12] = [1, 12, 18, 1, 0, 0, 1, 1, 2, 1, 1, 1]
-        let f = sample_with("GPOS", rule("mark", kind, 0, words(body)))
-        assert width_of(f, "AAB", ShapeOptions {}) == "Feature.Positioning 2 mark"
-        for (text, width) in [("B", "400"), ("BA", "1000"), ("BB", "800"), ("AA", "1200"), ("A B", "1450")] {
-            assert width_of(f, text, ShapeOptions {}) == width
-        }
-        // With flags, any place where a mark could go.
-        assert width_of(sample_with("GPOS", rule("mark", kind, 4, words(body))), "B", ShapeOptions {}) == "Feature.Positioning 0 mark"
-        let format = sample_with("GPOS", rule("mark", kind, 0, words([2, 12, 18, 1, 0, 0, 1, 1, 2, 1, 1, 1])))
-        assert width_of(format, "AB", ShapeOptions {}) == "GPOS Problem.BadValue"
-    }
-}
-
 test "contextual positioning is reported only where all of it matches" {
     // Glyph 1 before, then glyph 2, by coverage tables. No glyphs after and one action.
     let f = sample_with("GPOS", rule("kern", 8, 0, words([3, 1, 18, 1, 24, 0, 1, 0, 0, 1, 1, 1, 1, 1, 2])))
@@ -480,7 +464,7 @@ test "looking for starters takes the shorter way and is paid for" {
     for v in [1i64, 0] { lookup.push(v) }
     let empty = words(lookup)
     let budget = 1000u64
-    find_starters(mut few, empty, Table { tag: GPOS, at: 0, len: empty.len() }, Lookup { at: 0, kind: 2, flags: 0, count: 50 }, 9, 7, mut budget)?
+    find_starters(mut few, empty, Table { tag: GPOS, at: 0, len: empty.len() }, Lookup { at: 0, kind: 2, flags: 0, count: 50, set: 0 }, 9, 7, mut budget)?
     assert few.list.is_empty() && few.heads[0] == NONE && budget <= 800
 }
 

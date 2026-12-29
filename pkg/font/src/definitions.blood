@@ -64,16 +64,19 @@ priv fn check_caret(d: [u8], t: Table, at: u64) fails { Malformed } {
     if at == 0 { return }
     match u16_at(d, t, at)? {
         1 | 2 => need(t, at, 4)?,
-        3 => {
-            let device = follow(d, t, at, at + 4)?
-            if device == 0 { return }
-            let kind = u16_at(d, t, device + 4)?
-            if kind < 1 || kind > 3 { return }
-            // One adjustment of 2, 4 or 8 bits for each size.
-            let first = u16_at(d, t, device)?
-            let last = u16_at(d, t, device + 2)?
-            if last >= first { need(t, device + 6, 2 * (((last - first) >> (4 - kind)) + 1))? }
-        }
+        3 => check_device(d, t, at, at + 4)?,
         _ => {},
     }
+}
+
+/// Checks the device table that the offset at `field` leads to.
+priv fn check_device(d: [u8], t: Table, base: u64, field: u64) fails { Malformed } {
+    let device = follow(d, t, base, field)?
+    if device == 0 { return }
+    let kind = u16_at(d, t, device + 4)?
+    if kind < 1 || kind > 3 { return }
+    // One adjustment of 2, 4 or 8 bits for each size.
+    let first = u16_at(d, t, device)?
+    let last = u16_at(d, t, device + 2)?
+    if last >= first { need(t, device + 6, 2 * (((last - first) >> (4 - kind)) + 1))? }
 }
