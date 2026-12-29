@@ -457,6 +457,62 @@ test "a size in the header is not a size to allocate" {
     assert verdict(woff2(p)) == "the font is larger than 64 MiB when unpacked"
 }
 
+/// A Brotli stream of 64 MiB less 256 bytes, all zero, made with the Python package brotli 1.2.1.
+priv const ZEROS: [u8; 51] = [
+    0xCF, 0xFF, 0xFF, 0x7F, 0x00, 0x24, 0x00, 0xE2, 0xB1, 0x40, 0x72, 0xEF, 0xFF, 0xF9, 0xFF, 0xFF,
+    0x0F, 0x80, 0x04, 0x40, 0x1C, 0x16, 0x80, 0xEE, 0xFD, 0x3F, 0xFF, 0xFF, 0xFF, 0x01, 0x90, 0x00,
+    0x88, 0xC3, 0x02, 0xD0, 0xBD, 0xFF, 0xCF, 0x7F, 0xFF, 0x7F, 0x00, 0x12, 0x00, 0x71, 0x58, 0x00,
+    0xBA, 0xF6, 0xFF,
+]
+priv const ZERO_COUNT: u64 = MAX_BYTES - 256
+
+/// A file of 48 bytes, the directory `rows` and `ZEROS`.
+priv fn zeros_file(tables: u64, rows: Vec<u8>) -> Vec<u8> {
+    let file: Vec<u8> = Vec.filled(48, 0u8)
+    let len = aligned(48 + rows.len() + ZEROS.len()).to_u32()
+    file.put_u32_be(0, 0x774F4632)
+    file.put_u32_be(4, 0x00010000)
+    file.put_u32_be(8, len)
+    file.put_u16_be(12, tables.to_u16())
+    file.put_u32_be(16, len)
+    file.put_u32_be(20, ZEROS.len().to_u32())
+    for b in rows { file.push(b) }
+    for b in ZEROS { file.push(b) }
+    while file.len() % 4 != 0 { file.push(0) }
+    file
+}
+
+/// Why the file is refused, and how many MiB were allocated for that, all added up.
+priv fn cost(move file: Vec<u8>) -> (str, u64) {
+    let before = std.perf.heap_bytes()
+    let reason = verdict(move file)
+    (reason, (std.perf.heap_bytes() - before) / 1048576)
+}
+
+test "a small file cannot make us copy a large table for nothing" {
+    // A second glyf, which is not transformed, is refused before anything is unpacked.
+    let rows: Vec<u8> = [1, 54, 3 << 6 | 10, 4, 3 << 6 | 11, 4, 3 << 6 | 10]
+    push_base128(mut rows, ZERO_COUNT - 62)
+    let twice = zeros_file(4, rows)
+    assert twice.len() < 120
+    assert cost(move twice) == ("a table is there twice", 0)
+
+    // The tables are small enough, but not together with the directory of the font.
+    let many: Vec<u8> = []
+    for i in 0..19u64 {
+        many.push(63)
+        many.push_str("Tst")
+        many.push(65 + i.to_u8())
+        many.push(1)
+    }
+    many.push(1)
+    push_base128(mut many, ZERO_COUNT - 19)
+    let (reason, size) = cost(zeros_file(20, many))
+    assert reason == "the font is larger than 64 MiB when unpacked"
+    // Unpacking the stream takes 112 MiB, and the copy would be another 64 or more.
+    assert size < 150
+}
+
 /// The tables of an unpacked font as a WOFF 1.0 file. Those that get shorter are compressed.
 priv fn woff1(font: [u8]) -> Vec<u8> {
     let tables = number(font, 4) >> 16
@@ -507,6 +563,9 @@ test "damaged WOFF 1.0 files are refused" {
         bad.put_u32_be(at, value)
         assert verdict(move bad) == want
     }
+    let twice = good.clone()
+    twice.put_u32_be(64, number(good, 44).to_u32())
+    assert verdict(move twice) == "a table is there twice"
     let huge = good.clone()
     huge.put_u32_be(16, number(good, 16).to_u32() - 4 + 0xFFFFFFC)
     huge.put_u32_be(56, 0xFFFFFFC)
