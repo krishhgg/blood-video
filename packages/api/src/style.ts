@@ -13,7 +13,8 @@ export interface Content {
   /** In the order of the style object. */
   style: Texts;
   attributes: ReadonlyMap<string, string>;
-  problems: Diagnostic[];
+  /** Usually the shared empty list. addProblem() makes a list of its own. */
+  problems: readonly Diagnostic[];
   /** False when no text has anything from useId() in it. */
   mayHaveId: boolean;
   /** What `style` was made from, if there is exactly one text for each key. It belongs to the newest Content of an element. */
@@ -27,6 +28,11 @@ export const hasId = (text: string): boolean => text.includes(ID_START);
 
 const NO_TEXTS: Texts = { names: [], values: [] };
 const NO_ATTRIBUTES: ReadonlyMap<string, string> = new Map();
+/** One for all elements, because an empty list for each takes memory. Frozen, so that a write by mistake is an error. */
+const NO_PROBLEMS: readonly Diagnostic[] = Object.freeze([]);
+function addProblem(content: Content, found: Diagnostic): void {
+  content.problems = [...content.problems, found];
+}
 
 const words = (text: string) => new Set(text.split(/\s+/));
 
@@ -55,18 +61,18 @@ function cssName(key: string): CssName {
   return known;
 }
 
-/** The CSS text for one value, or null if it is left out. */
-function styleText(key: string, value: unknown, problems: Diagnostic[], source: SourcePosition | null): string | null {
+/** The CSS text for one value, or null if it is left out. The reason goes to `content`, if there is one. */
+function styleText(key: string, value: unknown, content: Content | null, source: SourcePosition | null): string | null {
   if (value === null || value === undefined || typeof value === "boolean" || value === "" || key === "") return null;
   if (typeof value === "number") {
     if (Number.isFinite(value)) return value === 0 ? "0" : value + cssName(key).unit;
-    problems.push(problem("styleValue", `${key}: ${value}`, "this is not a number that CSS can use", "Check the calculation that gives this value.", source));
+    if (content !== null) addProblem(content, problem("styleValue", `${key}: ${value}`, "this is not a number that CSS can use", "Check the calculation that gives this value.", source));
     return null;
   }
   const text = String(value).trim();
   if (text === "") return null;
   if (text.includes("!") && /!\s*important$/i.test(text)) {
-    problems.push(problem("styleValue", `${key}: ${text}`, "browsers ignore a style prop with !important, so it is left out", "Remove !important.", source, "warning"));
+    if (content !== null) addProblem(content, problem("styleValue", `${key}: ${text}`, "browsers ignore a style prop with !important, so it is left out", "Remove !important.", source, "warning"));
     return null;
   }
   return text;
@@ -94,7 +100,7 @@ function readStyle(style: unknown, content: Content, source: SourcePosition | nu
   let oneEach = true;
   for (const key in style) {
     const value = (style as Record<string, unknown>)[key];
-    const text = styleText(key, value, content.problems, source);
+    const text = styleText(key, value, content, source);
     if (text === null) {
       oneEach = false;
       continue;
@@ -136,7 +142,7 @@ function readStyleAgain(style: unknown, content: Content, last: Content): boolea
     // An object may give another text each time, so it is only asked once, by readStyle().
     if (typeof value !== "string" && typeof value !== "number") return false;
     if (value !== before[at]) {
-      const text = styleText(key, value, [], null);
+      const text = styleText(key, value, null, null);
       if (text === null) return false;
       before[at] = value;
       if (text !== last.style.values[at]) {
@@ -207,7 +213,7 @@ function kindOf(prop: string): Kind {
 
 /** `last` is what the same element had before, if anything. It only saves work: the result is the same without it. */
 export function contentOf(tag: string, props: Record<string, unknown>, source: SourcePosition | null, last: Content | null = null): Content {
-  const content: Content = { className: "", style: NO_TEXTS, attributes: NO_ATTRIBUTES, problems: [], mayHaveId: false, written: null };
+  const content: Content = { className: "", style: NO_TEXTS, attributes: NO_ATTRIBUTES, problems: NO_PROBLEMS, mayHaveId: false, written: null };
   const className = props["className"] ?? props["class"];
   if (className !== null && className !== undefined && !["boolean", "function", "symbol"].includes(typeof className)) content.className = String(className);
   if (last === null || !readStyleAgain(props["style"], content, last)) readStyle(props["style"], content, source);
@@ -219,7 +225,7 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     const value = props[name];
     if (kind === "event") {
       if (typeof value === "function") {
-        content.problems.push(problem("eventHandler", name, "this event does not happen in Blood Video, so the function never runs", "Remove it. Use delayRender() to wait for something.", source));
+        addProblem(content, problem("eventHandler", name, "this event does not happen in Blood Video, so the function never runs", "Remove it. Use delayRender() to wait for something.", source));
       }
       continue;
     }
@@ -235,7 +241,7 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
   }
   if (attributes !== null) content.attributes = attributes;
   if (props["dangerouslySetInnerHTML"] != null) {
-    content.problems.push(problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
+    addProblem(content, problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
   }
   return content;
 }

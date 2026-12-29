@@ -5,7 +5,7 @@ import { cancelReactWork, doReactWork, handOverToProject, planReactWork } from "
 import { refuse } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { ID_PREFIX } from "./style.ts";
-import { type Container, HostElement, type HostNode, HostText, onlyText, place, type Props, take } from "./tree.ts";
+import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
 
 let commits = 0;
 /** Grows each time React changes the tree. */
@@ -59,18 +59,18 @@ const reconciler = createReconciler({
     return new HostElement(type, props);
   },
   createTextInstance: (text: string) => new HostText(text),
-  appendInitialChild: (parent: Container, child: HostNode) => void parent.children.push(child),
+  appendInitialChild: (parent: Container, child: HostNode) => append(parent, child),
   finalizeInitialChildren: () => false,
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (_type: string, props: Props) => onlyText(props) !== null,
-  resetTextContent: (node: HostElement) => void (node.children = []),
+  resetTextContent: (node: HostElement) => void (node.children = NO_NODES),
   appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
   appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
   insertBefore: place,
   insertInContainerBefore: place,
   removeChild: take,
   removeChildFromContainer: take,
-  clearContainer: (container: Container) => void (container.children = []),
+  clearContainer: (container: Container) => void (container.children = NO_NODES),
   commitUpdate: (node: HostElement, _type: string, _old: Props, props: Props) => node.update(props),
   commitTextUpdate: (node: HostText, _old: string, text: string) => void (node.text = text),
   hideInstance: (node: HostElement) => node.setHidden(true),
@@ -133,7 +133,7 @@ const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
-  readonly container: MountContainer = { children: [], root: null, mayWait: false };
+  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false };
   /** An error boundary of the project has caught an error. It keeps showing that, although a later frame may be fine. */
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;

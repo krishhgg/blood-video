@@ -18,14 +18,17 @@ export const LISTED = "blood-video:composition";
 interface Sent {
   content: Content;
   source: SourcePosition | null;
-  children: HostNode[];
+  children: readonly HostNode[];
 }
+
+/** One for all elements without children, because an empty list for each takes memory. Frozen, so that a write by mistake is an error. */
+export const NO_NODES: readonly HostNode[] = Object.freeze([]);
 
 export class HostElement {
   /** 0 until the node has been sent. */
   id = 0;
   hidden = false;
-  children: HostNode[] = [];
+  children: readonly HostNode[] = NO_NODES;
   sent: Sent | null = null;
   readonly tag: string;
   props: Props;
@@ -49,7 +52,7 @@ export class HostElement {
     const text = onlyText(this.props);
     if (text === null) return;
     const [known] = this.children;
-    if (text === "") this.children = [];
+    if (text === "") this.children = NO_NODES;
     else if (known instanceof HostText) known.text = text;
     else this.children = [new HostText(text)];
   }
@@ -81,17 +84,28 @@ export class HostText {
 
 export type HostNode = HostElement | HostText;
 export interface Container {
-  children: HostNode[];
+  /** Only to read. ownChildren() gives the list to change. */
+  children: readonly HostNode[];
+}
+function ownChildren(parent: Container): HostNode[] {
+  if (parent.children === NO_NODES) parent.children = [];
+  return parent.children as HostNode[];
 }
 
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
-  const at = parent.children.indexOf(child);
-  if (at !== -1) parent.children.splice(at, 1);
-  if (before === null) parent.children.push(child);
-  else parent.children.splice(parent.children.indexOf(before), 0, child);
+  const children = ownChildren(parent);
+  const at = children.indexOf(child);
+  if (at !== -1) children.splice(at, 1);
+  if (before === null) children.push(child);
+  else children.splice(children.indexOf(before), 0, child);
+}
+/** Puts a new child last. */
+export function append(parent: Container, child: HostNode): void {
+  ownChildren(parent).push(child);
 }
 export function take(parent: Container, child: HostNode): void {
-  parent.children.splice(parent.children.indexOf(child), 1);
+  const children = ownChildren(parent);
+  children.splice(children.indexOf(child), 1);
 }
 
 export function find(parent: Container, tag: string): HostElement[] {
@@ -142,7 +156,7 @@ const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;
 /** Turns what is in the stage into messages, one after the other. */
 export class Scene {
   #lastId = 0;
-  #sentChildren: HostNode[] = [];
+  #sentChildren: readonly HostNode[] = NO_NODES;
   #writer = new SceneWriter(0);
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
@@ -155,7 +169,7 @@ export class Scene {
     return { bytes: this.#writer.finish(), problems: this.#problems };
   }
 
-  #children(parent: number, rendered: readonly HostNode[], sent: HostNode[]): HostNode[] {
+  #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
     if (sameNodes(rendered, sent)) {
       for (const child of sent) this.#node(child);
       return sent;
@@ -183,7 +197,7 @@ export class Scene {
         placed.add(child);
       }
     }
-    return wanted;
+    return wanted.length === 0 ? NO_NODES : wanted;
   }
 
   #node(node: HostNode) {
@@ -208,7 +222,7 @@ export class Scene {
       node.id = ++this.#lastId;
       this.#writer.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
-      node.sent = { content, source, children: this.#children(node.id, node.children, []) };
+      node.sent = { content, source, children: this.#children(node.id, node.children, NO_NODES) };
       return;
     }
     if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);

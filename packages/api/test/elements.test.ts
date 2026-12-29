@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Component, type ComponentType, createElement as h, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, type ComponentType, createElement as h, Fragment, memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Diagnostic } from "../src/problem.ts";
 
 const { ask, frame, Replayer } = await import("./engine-host.ts");
@@ -107,6 +107,12 @@ const Held = () => {
   return h("p", { ref }, "a ref that nobody reads is fine");
 };
 
+const Sound = (props: object) => Audio(props);
+const Passes = (props: object) => at("p", { ...props }, 19);
+const Wrong = () => {
+  throw new Error("wrong");
+};
+
 const cases: Record<string, { show: ComponentType; status?: "frame"; text?: string; expected: [code: string, severity: string, feature: string, line?: number][] }> = {
   Audio: { show: () => at(Audio, { src: staticFile("a.wav") }, 5), status: "frame", expected: [["BV7001", "error", "Audio", 5]] },
   AudioLate: { show: () => h(Sequence, { from: 1 }, at(Audio, {}, 5)), status: "frame", expected: [] },
@@ -138,8 +144,25 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   Timers: { show: Timers, status: "frame", text: "iiti", expected: [] },
   TicksForever: { show: () => h(Ticks, { every: 1000 }), expected: [["BV3009", "error", "never"]] },
   TicksFast: { show: () => h(Ticks, { every: 0 }), expected: [["BV3009", "error", "never"]] },
+  // Every other report that names a line, also through components of ours and of the project.
+  FillLoop: { show: () => at(AbsoluteFill as never, { loop: true, children: "x" }, 11), status: "frame", text: "x", expected: [["BV3004", "error", "<AbsoluteFill loop>", 11]] },
+  FillStyle: { show: () => at(AbsoluteFill as never, { style: { width: NaN }, onLoad: () => {} }, 12), status: "frame", expected: [["BV3011", "error", "width: NaN", 12], ["BV3005", "error", "onLoad", 12]] },
+  SequenceStyle: { show: () => at(Sequence as never, { style: { color: "red !important" } }, 13), status: "frame", expected: [["BV3011", "warning", "color: red !important", 13]] },
+  ImgEvent: { show: () => at(Img as never, { src: "/public/a.png", onLoad: () => {} }, 14), status: "frame", expected: [["BV3005", "error", "onLoad", 14]] },
+  NoTag: { show: () => at("", {}, 15), expected: [["BV3004", "error", "an element without a name", 15]] },
+  Memo: { show: () => at(memo(Audio) as never, {}, 16), status: "frame", expected: [["BV7001", "error", "Audio", 16]] },
+  // A component of the project that hands its own props to one of ours: the line is that of <Sound>.
+  Direct: { show: () => at(Sound as never, {}, 17), status: "frame", expected: [["BV7001", "error", "Audio", 17]] },
+  Copied: { show: () => at(Passes as never, { onLoad: () => {} }, 18), status: "frame", expected: [["BV3005", "error", "onLoad", 19]] },
+  // What a component of the project throws has a stack, and never had a line of its own.
+  WrongItself: { show: () => at(Wrong as never, {}, 20), expected: [["BV3001", "error", "component"]] },
   Html: { show: () => at("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }, 8), status: "frame", expected: [["BV3012", "error", "dangerouslySetInnerHTML", 8]] },
   Outputs: { show: using(() => api.interpolate(0.5, [0, 1], ["0px", "10px"] as never)), expected: [["BV3003", "error", "interpolate() to a string"]] },
+};
+const [keptText, keptAudio] = [at("p", { onLoad: () => {} }, 21), at(Sound as never, {}, 22)];
+const Kept = () => {
+  const f = useCurrentFrame();
+  return h(f % 2 === 0 ? "div" : "section", null, keptText, keptAudio);
 };
 const Changing = () => h(AbsoluteFill, null, useCurrentFrame());
 
@@ -153,6 +176,7 @@ api.registerRoot(() =>
     h(Composition, { id: "GoodFont", component: () => h(Fonts, { file: "good (1).ttf" }), ...size }),
     h(Composition, { id: "BrokenFont", component: () => h(Fonts, { file: "broken.ttf" }), ...size }),
     h(Composition, { id: "Leaves", component: Leaves, ...size }),
+    h(Composition, { id: "Kept", component: Kept, ...size }),
     h(Composition, { id: "Changing", component: Changing, ...size }),
     h(Composition, { id: "Twice", component: Changing, ...size }),
     h(Composition, { id: "Twice", component: Changing, ...size }),
@@ -190,6 +214,14 @@ test("Audio in a later Sequence is reported from its first frame", async () => {
     const { bytes, diagnostics } = await frame(host, "AudioLate", at);
     assert.deepEqual(brief(diagnostics), at === 0 ? [] : [["BV7001", "error", "Audio", 5]]);
     replayer.apply(bytes);
+  }
+});
+
+test("an element that is made once keeps its line in later frames and in other places", async () => {
+  for (const f of [0, 1, 2, 1, 0]) {
+    const { bytes, diagnostics } = await frame(host, "Kept", f);
+    assert.deepEqual(brief(diagnostics), [["BV7001", "error", "Audio", 22], ["BV3005", "error", "onLoad", 21]]);
+    assert.match(JSON.stringify(replayer.apply(bytes).tree()), /"source":"src\/Root.tsx:21:5"/);
   }
 });
 
@@ -245,7 +277,7 @@ test("the list has every composition, and its mistakes", async () => {
   const result = await ask(host, { kind: "list" });
   assert.equal(result.status, "compositions");
   if (result.status !== "compositions") return;
-  assert.equal(result.compositions.length, Object.keys(cases).length + 11);
+  assert.equal(result.compositions.length, Object.keys(cases).length + 12);
   const [props, wrong, long, longest, lost] = result.compositions.slice(-5);
   assert.match(long!.diagnostics[0]!.message, /at most 4294967296/);
   assert.deepEqual(longest!.diagnostics, []);

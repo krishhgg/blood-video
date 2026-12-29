@@ -9,6 +9,8 @@ const { ask, frame, Replayer, shuffled } = await import("./engine-host.ts");
 const { AbsoluteFill, Composition, continueRender, delayRender, Img, interpolate, registerRoot, Sequence, spring, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
+const { contentOf } = await import("../src/style.ts");
+const { NO_NODES } = await import("../src/tree.ts");
 
 const host = { engine, runJobs };
 const at = (line: number) => ({ fileName: "src/Scene.tsx", lineNumber: line, columnNumber: 3 });
@@ -95,6 +97,12 @@ const OnlyText = () => {
   return h("div", null, h("p", null, kinds[f % 8]), h("p", null, kinds[(f * 5 + 1) % 8]), h("p", null, kinds[Math.floor(f / 3)]));
 };
 
+// Elements that get their first child later, lose it and get one again, beside one that never has any.
+const ComesAndGoes = () => {
+  const f = useCurrentFrame();
+  return h(Fragment, null, h("div", null, f % 3 === 1 && h("b", null, f % 2 === 0 && h("i"))), h("div"), h("div", null, f % 4 > 1 ? [h("u", { key: "u" }, f), "text"] : null));
+};
+
 // The project changes one style object and passes it again.
 const reused: Record<string, unknown> = {};
 const ChangedObject = () => {
@@ -104,7 +112,7 @@ const ChangedObject = () => {
   return h("div", null, h("p", { style: reused }), h("p", { style: reused, title: "b" }));
 };
 
-const scenes: Record<string, ComponentType> = { StyleOrder, Children, Reused, Attributes, Ids, Moving, Loading, OnlyText, ChangedObject };
+const scenes: Record<string, ComponentType> = { StyleOrder, Children, Reused, Attributes, Ids, Moving, Loading, OnlyText, ComesAndGoes, ChangedObject };
 registerRoot(() => h(Fragment, null, Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 100, height: 50, fps: 30, durationInFrames: 24 }))));
 
 type Trees = Map<number, ReplayedNode[]>;
@@ -138,6 +146,11 @@ for (const id of Object.keys(scenes)) {
     for (const f of all) assert.deepEqual((await trees(id, [f], starts++)).get(f), forward.get(f), `frame ${f} from a fresh start`);
   });
 }
+
+test("the shared empty lists are still empty after all these frames", () => {
+  assert.deepEqual(NO_NODES, []);
+  assert.deepEqual(contentOf("p", {}, null).problems, []);
+});
 
 test("a fixed value after a changing shorthand keeps its place without being sent again", async () => {
   await trees("StyleOrder", [0, 1], starts++);
