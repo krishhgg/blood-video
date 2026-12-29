@@ -71,7 +71,7 @@ test "the cache, the order of frames and the number of threads change no byte" {
             }
         }
         // The same on every machine. BLOOD_THREADS sets the number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "b7f194484b6834cca66055360bc5c6defedc295bd9c501747ea6a2505b2de8ed"
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "80beeaf3beb8bd59221277d4b977d5815820fc28344211d2a8000d89193c3743"
     }
 }
 
@@ -191,5 +191,75 @@ test "glyphs under a transform are placed and drawn as in Chromium" {
             assert gap.to_f64() <= ink.to_f64() * limit
         }
         assert cases == 46
+    }
+}
+
+/// A page of large letters, each with one glyph.
+priv fn letters(size: f64, places: [(str, f32, f32)]) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    for (letter, x, y) in places { write(mut s, .PoppinsBold, size, hex(0x2f6f7a, 1.0), x.to_f64(), y.to_f64(), letter)? }
+    s
+}
+
+/// The bytes that the glyphs of a page take, or its error.
+priv fn ink_of(move s: Sheet, limit: u64) -> u64 fails { Error } {
+    let page = move s
+    prepare(mut page.drawer, page.list, limit)?.ink.bytes.len()
+}
+
+test "equal glyphs of a picture share their coverage" {
+    provide { std.sys.Host } {
+        let one = ink_of(letters(200.0, [("I", 10.0, 200.0)])?, MAX_INK_BYTES)?
+        assert one > 4000
+        // Also in other commands and other places.
+        assert ink_of(letters(200.0, [("I", 10.0, 200.0), ("I", 10.0, 200.0), ("I", 300.0, 250.0)])?, MAX_INK_BYTES)? == one
+        // Another letter, another part of a pixel, and one that is cut off have their own.
+        let two = ink_of(letters(200.0, [("I", 10.0, 200.0), ("I", 300.5, 200.0)])?, MAX_INK_BYTES)?
+        assert two > one + 4000
+        assert ink_of(letters(200.0, [("I", 10.0, 200.0), ("l", 300.0, 200.0)])?, MAX_INK_BYTES)? > one + 4000
+        for (x, y) in [(-30.0f32, 200.0f32), (10.0, 100.0), (610.0, 200.0), (10.0, 400.0)] {
+            let cut = ink_of(letters(200.0, [("I", 10.0, 200.0), ("I", x, y)])?, MAX_INK_BYTES)?
+            assert cut > one && cut < 2 * one
+        }
+        // The limit counts all of them together.
+        for (limit, want) in [(two, true), (two - 1, false), (one, false)] {
+            let s = letters(200.0, [("I", 10.0, 200.0), ("I", 300.5, 200.0), ("I", 10.0, 200.0)])?
+            let got = try ink_of(move s, limit)
+            // Command 0 is the page's own fill.
+            if want { assert got is .Ok(_) } else { assert got.err() == .Some(Error.TooMuchText { command: 2 }) }
+        }
+    }
+}
+
+test "glyphs that share coverage are drawn like single ones" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Two parts of one letter, cut off at different borders, and the whole letter twice.
+        let places = [("R", -40.0f32, 190.0f32), ("R", 200.0, 60.0), ("R", 330.0, 200.0), ("R", 100.0, 340.0)]
+        let s = letters(200.0, places)?
+        let all = s.drawer.draw(s.list, [])?.bytes.clone()
+        // Each on its own, copied together: they do not touch each other.
+        let joined = Vec.filled<u8>(all.len(), 255)
+        for p in places {
+            let s = letters(200.0, [p.clone()])?
+            let f = s.drawer.draw(s.list, [])?
+            for i in 0..all.len() { joined[i] = std.num.min(joined[i], f.bytes[i]) }
+        }
+        assert joined == all
+    }
+}
+
+test "text under a transform that flattens draws nothing" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let blank = sheet()
+        let want = blank.drawer.draw(blank.list, [])?.bytes.clone()
+        // Flat by itself, and flat only together.
+        let cases: Vec<Vec<bvideo.contract.Command>> = [[turn(1.0, 0.75, 2.0, 1.5, 10.125, 10.1875, 0.0, 0.0)], vanishing()]
+        for before in cases {
+            let s = sheet()
+            for c in before { add(mut s, c.clone()) }
+            write(mut s, .PoppinsBold, 100.0, hex(0, 1.0), 10.0, 60.0, "Flat")?
+            for _ in 0..before.len() { add(mut s, .PopTransform) }
+            assert s.drawer.draw(s.list, [])?.bytes == want
+        }
     }
 }

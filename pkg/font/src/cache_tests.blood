@@ -39,7 +39,7 @@ test "colours share masks where they look the same" {
     assert c.mask(0, f, 2, 20 * ONE, 0, 0, Tone.of(0, 0, 0))?.coverage != light
     assert c.len() == 2
     // Above 256 px the colour does not matter.
-    for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 3, 0, 0, Tone.of(v, v, v))? }
+    for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 1, 0, 0, Tone.of(v, v, v))? }
     assert c.len() == 3
 }
 
@@ -54,4 +54,11 @@ test "an em of 256 px is small at every angle, and a longer one is not" {
         assert turned(256.0, degrees).is_small()
         assert !turned(256.001, degrees).is_small()
     }
+    // Upright text needs no allowance.
+    assert Turn.upright(MAX_MASK_SIZE).is_small() && !Turn.upright(MAX_MASK_SIZE + 1).is_small()
+    // Both directions count, also when only their length is too much.
+    let (short, long) = (100 * ONE, 200 * ONE)
+    assert !Turn { a: short, b: 0, c: long, d: long }.is_small()
+    assert !Turn { a: long, b: long, c: 0, d: short }.is_small()
+    assert Turn { a: short, b: short, c: short, d: short }.is_small()
 }

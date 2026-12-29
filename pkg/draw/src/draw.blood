@@ -19,6 +19,8 @@ pub enum Error {
     Missing { resource: u64 },
     /// A glyph cannot be drawn: the font is damaged, or the text is too large.
     Glyph { command: u64, why: str },
+    /// The glyphs up to here would take more than `MAX_INK_BYTES`.
+    TooMuchText { command: u64 },
 }
 
 /// Draws lists with the fonts it was given. Keep one for a whole video, so that glyphs are drawn once.
@@ -49,18 +51,22 @@ priv enum Step {
     PopClip,
 }
 
-/// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to the result, so one buffer can serve every frame.
+/// A list that is ready to be drawn.
+priv struct Plan { steps: Vec<Step>, ink: Ink }
+
+/// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
+/// the result, so one buffer can serve every frame.
 ///
 /// The frame has no padding. Its alpha is `Opaque` if every pixel is, else `Premultiplied`. Bands run
 /// on the caller's `Tasks`.
 pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
     let bytes = move into
-    let steps = prepare(mut d, list)?
+    let plan = prepare(mut d, list, MAX_INK_BYTES)?
     let stride = list.width.to_u64() * 4
     let size = stride * list.height.to_u64()
     if bytes.len() != size { bytes = Vec.filled<u8>(size, 0) }
     let width = list.width.to_u64()
-    std.tasks.par_for_chunks_mut(mut bytes, stride * BAND) { band, mut rows => draw_band(steps, width, band * BAND, mut rows) }
+    std.tasks.par_for_chunks_mut(mut bytes, stride * BAND) { band, mut rows => draw_band(plan, width, band * BAND, mut rows) }
     let opaque = is_opaque(bytes)
     bvideo.contract.CpuFrame {
         picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: if opaque { .Opaque } else { .Premultiplied }, width: list.width, height: list.height }
@@ -76,10 +82,11 @@ priv fn is_opaque(bytes: [u8]) -> bool {
     true
 }
 
-priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList) -> Vec<Step> fails { Error } {
+priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64) -> Plan fails { Error } {
     let (w, h) = (list.width, list.height)
     if w == 0 || h == 0 || w > bvideo.contract.MAX_SIDE || h > bvideo.contract.MAX_SIDE { fail Error.Size { width: w, height: h } }
     let steps: Vec<Step> = []
+    let ink = Ink { bytes: [], places: Map.new(), limit: ink_limit }
     let matrix = IDENTITY
     let outer: Vec<Matrix> = []
     let clips = 0u64
@@ -114,7 +121,8 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList) -> Vec<Step> f
             .DrawImage { .. } => fail Error.Unsupported { feature: "images", command: i },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
-                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, size, color, glyphs, matrix, w, h)? } catch {
+                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, size, color, glyphs, matrix, w, h)? } catch {
+                    InkFull { .. } => fail Error.TooMuchText { command: i },
                     font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
@@ -122,7 +130,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList) -> Vec<Step> f
             },
         }
     }
-    steps
+    Plan { steps, ink }
 }
 
 priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
@@ -144,14 +152,14 @@ priv struct Mask {
 }
 
 /// Draws all steps on the rows that start at `top`. `rows` are the bytes of the band.
-priv fn draw_band(steps: Vec<Step>, width: u64, top: u64, mut rows: [u8]) {
+priv fn draw_band(plan: Plan, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
     let cells = Vec.filled(width + 2, 0i64)
     let coverage = Vec.filled<u8>(width, 0)
     let colors = Vec.filled<u8>(width * 4, 0)
     let clips: Vec<Mask> = []
-    for step in steps {
+    for step in plan.steps {
         match step {
             .PushClip { shape } => {
                 let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
@@ -181,7 +189,7 @@ priv fn draw_band(steps: Vec<Step>, width: u64, top: u64, mut rows: [u8]) {
                 for s in text.stamps {
                     for y in std.num.max(s.top, top)..std.num.min(s.top + s.height, top + count) {
                         let from = s.from + (y - s.top) * s.width
-                        for x in 0..s.width { coverage[s.left + x] = text.ink[from + x] }
+                        for x in 0..s.width { coverage[s.left + x] = plan.ink.bytes[from + x] }
                         let end = s.left + s.width
                         let span = clipped(Span { from: s.left, to: end, full_from: end, full_to: end }, clips, y - top, width, mut coverage)
                         blend_solid(mut rows, (y - top) * width * 4, text.color, coverage, span)

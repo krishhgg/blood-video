@@ -65,7 +65,7 @@ pub fn Turn.upright(size: i64) -> Turn { Turn { a: size, b: 0, c: 0, d: size } }
 pub fn Turn.is_small(t: Turn) -> bool {
     // The four numbers are rounded, so a turned em of 256 px can come out a little longer. Without the
     // allowance slowly turning text of that size would switch from frame to frame.
-    let longest = MAX_MASK_SIZE + 2
+    let longest = if t.b == 0 && t.c == 0 { MAX_MASK_SIZE } else { MAX_MASK_SIZE + 2 }
     for v in [t.a, t.b, t.c, t.d] {
         // Also keeps the squares inside 64 bits.
         if v < -longest || v > longest { return false }
