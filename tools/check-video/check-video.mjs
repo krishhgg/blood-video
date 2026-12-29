@@ -161,7 +161,7 @@ async function main() {
     const gaps = detailGaps(results);
     if (gaps) console.log(gaps);
     const ordered = results.filter((r) => r.order !== null).length;
-    console.log(`Order: checked in ${ordered} pictures. The others look like both frames beside them.${order ? ` In ${order.name} the wrong frame comes closest, with ${order.order.toFixed(2)} times the squared error of the right one.` : ""}`);
+    console.log(`Order: checked in ${ordered} pictures.${ordered < results.length ? " The others look like both frames beside them." : ""}${order ? ` In ${order.name} the wrong frame comes closest, with ${order.order.toFixed(2)} times the squared error of the right one.` : ""}`);
     console.log("Not checked: whether every small object is right. One under about 33 px can be missing without a failure.");
     problems.push(...resultProblems(results, LIMITS));
   }

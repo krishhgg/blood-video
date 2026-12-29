@@ -74,13 +74,23 @@ const divide = (text) => {
   return a / b;
 };
 
+/** Whether two fractions such as "60/2" and "30/1" are the same number. "0/0", which means unknown, equals nothing. */
+function isSameFraction(a, b) {
+  const parts = [a, b].map((text) => /^([1-9]\d*)[/:]([1-9]\d*)$/.exec(text)?.slice(1).map(BigInt));
+  return parts.every(Boolean) && parts[0][0] * parts[1][1] === parts[1][0] * parts[0][1];
+}
+
 /** What is wrong with a stream, from what ffprobe says about it and its pictures. */
 export function streamProblems(stream, shown, { frames, rate, width, height }) {
   const wanted = {
-    codec_name: "h264", pix_fmt: "yuv420p", width, height, r_frame_rate: rate, avg_frame_rate: rate,
+    codec_name: "h264", pix_fmt: "yuv420p", width, height,
     color_range: "tv", color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", nb_read_frames: String(frames),
   };
   const problems = Object.entries(wanted).filter(([key, value]) => stream[key] !== value).map(([key, value]) => `${key} is ${stream[key]}, not ${value}`);
+  for (const key of ["r_frame_rate", "avg_frame_rate"]) if (!isSameFraction(stream[key], rate)) problems.push(`${key} is ${stream[key]}, not ${rate}`);
+  // Players take pixels for square when nothing is said about them. ffprobe then leaves this out, or gives 0:1 or N/A.
+  const shape = stream.sample_aspect_ratio;
+  if (![undefined, "N/A", "0:1"].includes(shape) && !isSameFraction(shape, "1:1")) problems.push(`the pixels are not square: sample_aspect_ratio is ${shape}, not 1:1`);
   // Written so that a missing time, which gives NaN, is wrong too.
   const wrong = shown.findIndex(({ pts }, i) => !(Math.abs(pts * divide(stream.time_base) * divide(rate) - i) <= 1e-6));
   if (wrong >= 0) problems.push(`picture ${wrong} has the wrong time`);
@@ -104,7 +114,7 @@ export function luma(rgba) {
   return out;
 }
 
-/** The difference in luma, of 255, that a window needs to count as detail: an edge or text, not a gradient. */
+/** The difference in luma, in video range (219 steps from black to white), that a window needs to count as detail: an edge or text, not a gradient. */
 export const CONTRAST = 32;
 
 /**

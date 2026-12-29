@@ -69,6 +69,19 @@ test("every property of the stream counts", () => {
   }
 });
 
+test("rates are compared as numbers", () => {
+  for (const rate of ["30/1", "60/2", "90/3"]) assert.deepEqual(streamProblems(STREAM, TIMES, { ...WANTED, rate }), []);
+  const ntsc = { ...STREAM, r_frame_rate: "30000/1001", avg_frame_rate: "30000/1001", time_base: "1/30000" };
+  assert.deepEqual(streamProblems(ntsc, [{ pts: 0 }, { pts: 1001 }, { pts: 2002 }], { ...WANTED, rate: "60000/2002" }), []);
+  // The time of three pictures does not show this difference.
+  for (const wrong of ["0/0", "2997/100"]) assert.deepEqual(streamProblems({ ...STREAM, avg_frame_rate: wrong }, TIMES, WANTED), [`avg_frame_rate is ${wrong}, not 30/1`]);
+});
+
+test("the pixels are square", () => {
+  for (const shape of [undefined, "N/A", "0:1", "1:1"]) assert.deepEqual(streamProblems({ ...STREAM, sample_aspect_ratio: shape }, TIMES, WANTED), []);
+  for (const shape of ["2:1", "1:2", "nonsense"]) assert.deepEqual(streamProblems({ ...STREAM, sample_aspect_ratio: shape }, TIMES, WANTED), [`the pixels are not square: sample_aspect_ratio is ${shape}, not 1:1`]);
+});
+
 test("a picture with a wrong time or without one is found", () => {
   for (const pts of [511, undefined, "N/A"]) assert.deepEqual(streamProblems(STREAM, [{ pts: 0 }, { pts }, { pts: 1024 }], WANTED), ["picture 1 has the wrong time"]);
 });
@@ -170,6 +183,7 @@ test("each wrong video fails for its own reason", { skip }, () => {
     // One colour of one picture, by 7 of 255. The SSIM hardly changes.
     colour: [{ change: "format=gbrp,lutrgb=b='if(between(val,180,200),val+7,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures, the first is 000005\.png$/m],
     short: [{ change: "trim=end_frame=11" }, /nb_read_frames is 11, not 12/],
+    wide: [{ change: "setsar=2" }, /^FAIL: the pixels are not square: sample_aspect_ratio is 2:1, not 1:1$/m],
     tags: [{ tags: "null" }, /color_primaries is (undefined|unknown), not bt709/],
     rate: [{ rate: "25" }, /r_frame_rate is 25\/1, not 30\/1/],
   };
