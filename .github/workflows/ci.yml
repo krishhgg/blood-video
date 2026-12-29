@@ -87,8 +87,14 @@ jobs:
       - name: Run and count the OpenH264 tests
         if: runner.os == 'Linux'
         run: bash pkg/openh264/tools/count_tests.sh
+      - name: Say that complete videos are not checked
+        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED != 'true'
+        run: |
+          text="The check of complete videos with ffmpeg did NOT run, because it needs the OpenH264 library too."
+          echo "::warning title=Complete videos were not checked::$text"
+          echo "$text" >> "$GITHUB_STEP_SUMMARY"
       - name: Check complete videos with ffmpeg
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED == 'true'
         run: |
           blood build bvideo.encode_frames.main --release -o "$RUNNER_TEMP/encode_frames"
           python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames"
