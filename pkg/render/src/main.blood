@@ -133,7 +133,7 @@ priv fn find_composition(p: Project, props: str, id: str) -> Composition needs {
 }
 
 priv fn compositions(p: Project, props: str) -> str needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    let rt = bvideo.js.Runtime.open(ENGINE)?
     defer bvideo.js.Runtime.close(move rt)
     rt.load("bundle.js", p.script)?
     rt.compositions(props)?

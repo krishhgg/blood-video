@@ -75,7 +75,7 @@ All problems are [diagnostics](contracts/diagnostics.md) with a code, a file, a 
 | 2 | Wrong arguments |
 | 130 | Stopped with Ctrl-C |
 
-After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached the time limit, because every such frame can take a minute, when the engine has no memory left, and after 20 different problems. The command does not set a memory limit of its own yet. The report then says with BV3032 that some frames were not checked. As text it has at most 20 problems and the number of the others, with `--json` all of them. During the render everything stops.
+After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached the time limit, because every such frame can take a minute, when the engine has no memory left, and after 20 different problems. The JavaScript of each worker may use 1 GiB. That is a first choice and not measured. Code that asks for more normally gets an ordinary exception, and then the check goes on. The report then says with BV3032 that some frames were not checked. As text it has at most 20 problems and the number of the others, with `--json` all of them. During the render everything stops.
 
 **Nothing with the final name exists after an error.** A video is written to temporary files beside it, and `rename` is the last step. PNG files go to a temporary folder beside the final one, which is renamed in the same way. A file that was there before stays as it was.
 
@@ -105,6 +105,8 @@ One type, `Sink`, holds the encoder, and the system decides which: Apple's on ma
 A rate such as 29.97 becomes 30000/1001. A rate that has no exact fraction with a small denominator is an error.
 
 A picture that is not opaque goes into H.264 on black. Remotion 4.0.550 does the same: in a video that it wrote, 50% white over nothing was grey (128 of 255), and an empty area was black. Its PNG still kept the alpha.
+
+**The colours are BT.709, and the file says so.** The default MP4 of Remotion 4.0.550 uses the matrix of BT.601 instead, and its file does not name a matrix. We saw this in a video of flat boxes: decoded as BT.601, `rgba(255, 0, 0, 0.5)` on black was 128, 0, 0 as expected, and decoded as BT.709 it was 139, 13, 0. `ffprobe` shows `color_space=unknown`. To compare the two videos, decode each with its own matrix.
 
 ## Checking a video
 

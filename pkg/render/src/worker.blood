@@ -4,6 +4,11 @@ namespace bvideo.render
 /// Glyph masks that one worker keeps, in bytes.
 priv const GLYPH_CACHE: u64 = 32_000_000
 
+/// Memory that the JavaScript of one worker may use, in bytes: 1 GiB. A first choice, not measured.
+priv const MEMORY_LIMIT: u64 = 1_073_741_824
+
+priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: MEMORY_LIMIT }
+
 /// Different problems after which one worker stops its check.
 priv const MOST_CHECKED: u64 = 20
 
@@ -40,7 +45,7 @@ priv struct Job {
     /// The folder for PNG files. Without one, the pixels go to the writer.
     pngs: Option<str>
     hashes: bool
-    engine: bvideo.js.Config = bvideo.js.Config {}
+    engine: bvideo.js.Config = ENGINE
 }
 
 priv enum Message {
