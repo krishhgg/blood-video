@@ -30,7 +30,7 @@ node measure.mjs summarize out/jsc.jsonl      # only this line needs Node
 Math results against the V8 inside your Node:
 
 ```sh
-out/bench frames ../../pkg/js/fixtures/math-sweep.js 35 out/math.bin
+out/bench frames ../../pkg/js/fixtures/math-sweep.js 37 out/math.bin
 node compare-math.mjs
 ```
 
