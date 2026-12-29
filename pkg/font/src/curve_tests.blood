@@ -98,6 +98,6 @@ test "curves become the points of the written rule" {
             }
             checked += 1
         }
-        assert checked == 51
+        assert checked == 52
     }
 }
