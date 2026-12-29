@@ -35,6 +35,10 @@ priv struct TrackState {
     priv last_duration: u32
     priv start: i64
     priv end: i64
+    /// Where packets start and no other packet ends, and the other way round. Only for the packets
+    /// that later ones may still join, so both stay short.
+    priv lone_starts: Vec<i64>
+    priv lone_ends: Vec<i64>
     priv sizes: Vec<u32>
     /// Decode time from each packet to the next.
     priv deltas: Vec<Run>
@@ -73,7 +77,7 @@ impl bvideo.contract.Muxer for Muxer {
         let number = m.rules.add_track(track)?
         m.grow_index(TRACK_INDEX + check_config(track)?)?
         m.tracks.push(TrackState {
-            track, first_dts: 0, last_dts: 0, last_duration: 0, start: 0, end: 0, sizes: [], deltas: [], offsets: [],
+            track, first_dts: 0, last_dts: 0, last_duration: 0, start: 0, end: 0, lone_starts: [], lone_ends: [], sizes: [], deltas: [], offsets: [],
             keys: [], chunks: [], open: [], open_start: 0, open_samples: 0,
         })
         number
@@ -85,6 +89,9 @@ impl bvideo.contract.Muxer for Muxer {
         m.grow_index(PACKET_INDEX)?
         let i = track.to_u64()
         m.tracks[i].add(packet, mut m.media_len, mut media)?
+        // Later packets are decoded later, and none is shown before it is decoded. So up to this
+        // time nothing can change any more.
+        m.tracks[i].check_joints(track, packet.dts)?
     }
 
     fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
@@ -94,6 +101,7 @@ impl bvideo.contract.Muxer for Muxer {
             if t.sizes.is_empty() { fail bad("track has no packets") }
             if t.end <= 0 { fail bad("track ends before time zero") }
         }
+        for i in 0..m.tracks.len() { m.tracks[i].check_joints(i.to_u32(), std.i64.MAX)? }
         for t in mut m.tracks { t.close_chunk(mut m.media_len, mut media) }
 
         let order = m.chunk_order()
@@ -173,6 +181,8 @@ priv fn TrackState.add(mut t: TrackState, p: bvideo.contract.Packet, mut media_l
         t.start = std.num.min(t.start, p.pts)
         t.end = std.num.max(t.end, end)
     }
+    join_up(mut t.lone_ends, mut t.lone_starts, p.pts)
+    join_up(mut t.lone_starts, mut t.lone_ends, end)
     t.last_dts = p.dts
     t.last_duration = p.duration.to_u32()
 
@@ -186,6 +196,26 @@ priv fn TrackState.add(mut t: TrackState, p: bvideo.contract.Packet, mut media_l
     t.sizes.push(p.data.len().to_u32())
     push_run(mut t.offsets, (p.pts - p.dts).to_u32())
     if p.key { t.keys.push(t.sizes.len().to_u32()) }
+}
+
+/// Pairs a time with the same time on the other side, or keeps it until that comes.
+priv fn join_up(mut others: Vec<i64>, mut own: Vec<i64>, time: i64) {
+    if (try others.index_of(time)) is .Ok(i) { let _ = others.swap_remove(i) ?? 0 } else { own.push(time) }
+}
+
+/// The file holds no durations, only the time to the next packet. So the packets, in the order in
+/// which they are shown, have to follow each other without a gap or an overlap. That is so when each
+/// packet but the first starts where another one ends. This looks at the times up to `until`.
+priv fn TrackState.check_joints(t: TrackState, number: u32, until: i64) -> () fails { bvideo.contract.MediaError } {
+    let first: Option<(i64, str)> = .None
+    for (times, open, name) in [(t.lone_starts.view_of(), t.start, "an overlap"), (t.lone_ends.view_of(), t.end, "a gap")] {
+        for time in times {
+            if time == open || time > until { continue }
+            if first is .Some((earlier, _)) && earlier < time { continue }
+            first = .Some((time, name.clone()))
+        }
+    }
+    if first is .Some((time, name)) { fail too_much("track $number has $name at tick $time, with ${t.track.timescale} ticks in a second") }
 }
 
 priv fn TrackState.close_chunk(mut t: TrackState, mut media_len: u64, mut media: std.bytes.Bytes) {

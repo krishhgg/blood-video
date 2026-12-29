@@ -8,7 +8,7 @@
 |---|---|
 | Tracks | Any number of H.264 (`avc1`) and AAC (`mp4a`) tracks |
 | B-frames | `ctts` holds the time from decoding to showing. Left out when it is always zero. |
-| Start times | An edit list, when a track starts late, starts before zero, or decodes before it shows. What lies before zero is decoded and not shown, such as the start-up samples of AAC. |
+| Start times | An edit list, when a track starts late, starts before zero, or decodes before it shows, or when the packet that is shown last is not the last to be decoded. What lies before zero is decoded and not shown, such as the start-up samples of AAC. |
 | Colour | `colr` says BT.709 primaries, transfer and matrix, in limited range |
 | Key frames | `stss`. Left out when every packet is a key packet. |
 | Large files | 64-bit positions (`co64`) and media size, only when 32 bits are too few. Durations and edit times do the same. |
@@ -20,6 +20,14 @@ The film's timescale is one in which every track's times are exact: 240000 for 3
 The same packets always give the same bytes. Creation times are zero.
 
 `ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as VideoToolbox, shifts its decode times first.
+
+## No gaps and no overlaps
+
+The file has no field for a packet's duration. `stts` holds the time from one decoding to the next, and a player shows each picture until the next one starts. So the packets of a track, in the order in which they are shown, must each end where the next one starts. Otherwise the muxer stops with `Unsupported`, the track and the tick of the first gap or overlap. This is about packets, so B-frames and pictures of different lengths are fine. Tracks may start and end at different times.
+
+The error comes as soon as it is certain and not only at the end of a long render. No packet is shown before it is decoded, so once a packet with a later `dts` arrives, nothing can fill the gap any more. The muxer therefore only remembers the starts and ends that still wait for their other half.
+
+To leave a pause, make the packet before it longer.
 
 ## What needs a second pass
 
