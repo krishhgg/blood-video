@@ -1,9 +1,5 @@
 namespace font
 
-/// Positioning features browsers turn on for all horizontal text, apart from the two that only
-/// move combining marks.
-priv const DEFAULT_POSITIONS: [u32; 3] = [KERN_FEATURE, 0x64697374, 0x63757273]
-
 /// How far glyph `i` is drawn from its pen position, and what is added to its advance.
 /// All in font units.
 @derive(Copy)
@@ -38,9 +34,10 @@ priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Ru
     .None
 }
 
-/// Applies the pairs of one lookup. Returns the first place where another kind of rule could start.
+/// Applies the pairs of one lookup. Returns the first place where another kind of rule applies.
 priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
     for (start, end) in line.spans {
+        let ids = line.ids.view_of()[start..end]
         spend(mut work, 1 + end - start, t, l.at)?
         let i = start
         while i < end {
@@ -51,7 +48,13 @@ priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut s
                 next = starter.next
                 let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 9)?
                 spend(mut work, 4, t, sub.at)?
-                if sub.kind != 2 { return .Some(line.places[i]) }
+                if sub.kind != 2 {
+                    match other_rule(d, t, sub, l.flags, ids, i - start, mut work)? {
+                        .Differs => continue,
+                        .Keeps => break,
+                        .Replaces => { return .Some(line.places[i]) },
+                    }
+                }
                 if i + 1 == end { break }
                 if pair_rule(d, t, sub.at, line.ids[i], line.ids[i + 1], mut work)? is .Some(p) {
                     add_shift(mut shifts[line.places[i]], p.first)
@@ -64,6 +67,36 @@ priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut s
         }
     }
     .None
+}
+
+/// Whether a rule that this package does not apply would act at glyph `i`, which it can start at.
+priv fn other_rule(d: [u8], t: Table, sub: Subtable, flags: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+    let at = sub.at
+    let format = u16_at(d, t, at)?
+    let acts = match sub.kind {
+        // Cursive: this glyph has a place to leave from and the next one a place to enter.
+        3 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            i + 1 < ids.len() && anchor(d, t, at, ids[i], 2, mut work)? && anchor(d, t, at, ids[i + 1], 0, mut work)?
+        }
+        // Marks, attached to a glyph before them. Which one that is depends on the flags in ways
+        // that were not measured.
+        4 | 5 | 6 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            flags & 6 != 0 || (i > 0 && coverage(d, t, follow(d, t, at, at + 4)?, ids[i - 1], mut work)?.is_some())
+        }
+        // GSUB has the same contextual rules, as kinds 5 and 6.
+        7 | 8 => { return in_context(d, t, Subtable { at, kind: sub.kind - 2 }, format, ids, i, mut work)? }
+        _ => true,
+    }
+    if acts { .Replaces } else { .Differs }
+}
+
+/// Whether a cursive rule has an anchor for the glyph: the entry at `field` 0, the exit at 2.
+priv fn anchor(d: [u8], t: Table, at: u64, glyph: u64, field: u64, mut work: u64) -> bool fails { Malformed } {
+    let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, glyph, mut work)? else { return false }
+    if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
+    u16_at(d, t, at + 6 + index * 4 + field)? != 0
 }
 
 priv fn add_shift(mut to: Shift, by: Shift) {

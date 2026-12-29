@@ -5,7 +5,9 @@ namespace font
 pub struct ShapeOptions {
     /// `font-kerning`. Browsers kern by default.
     pub kerning: bool = true
-    /// Off for `font-variant-ligatures: none`, and when `letter-spacing` is not 0.
+    /// Off for `font-variant-ligatures: none`, and when `letter-spacing` is not 0. Also turns off
+    /// contextual alternates, as browsers do in both cases. `no-common-ligatures` leaves those on,
+    /// so it needs an option that is not here yet.
     pub ligatures: bool = true
 }
 
@@ -27,7 +29,7 @@ pub struct Run {
     pub width: i64
 }
 
-/// Work allowed for a line and for each of its characters, in reads of a few bytes. The worst of 23
+/// Work allowed for a line and for each of its characters, in reads of a few bytes. The worst of 24
 /// real fonts needs about 1,500 for each character, in a line of nothing but `<`. So only a font
 /// made to waste time runs into it.
 priv const LINE_WORK: u64 = 2_000_000
@@ -154,14 +156,14 @@ priv struct Plan {
 priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let d = f.data.view_of()
     let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some() }
+    // Features can share lookups, so switched off ones must go before the lookups are collected.
+    let wanted = [w for w in DEFAULT_FEATURES if (options.ligatures || !lists(LIGATURES, w)) && (options.kerning || w != KERN_FEATURE)]
     if f.gsub is .Some(t) {
-        plan.fractions = !active_rules(d, t, script, FRACTIONS, mut work)?.is_empty()
-        // Features can share lookups, so switched off ones must go before the lookups are collected.
-        let wanted = [w for w in DEFAULT_SUBSTITUTIONS if options.ligatures || (w != LIGA && w != CLIG)]
+        plan.fractions = sets_fractions(d, t, script, mut work)?
         plan.substitutions = active_rules(d, t, script, wanted, mut work)?
     }
     if f.gpos is .Some(t) {
-        let wanted = [w for w in DEFAULT_POSITIONS if options.kerning || w != KERN_FEATURE]
+        if sets_fractions(d, t, script, mut work)? { plan.fractions = true }
         plan.positions = active_rules(d, t, script, wanted, mut work)?
         // Browsers use the old table only if GPOS does not name kerning for this script.
         if has_feature(d, t, script, KERN_FEATURE, mut work)? { plan.old_kerning = false }
@@ -169,8 +171,12 @@ priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) ->
     plan
 }
 
+/// Whether the table has rules for fractions. A required feature of another kind does not count.
+priv fn sets_fractions(d: [u8], t: Table, script: u32, mut work: u64) -> bool fails { Malformed } {
+    active_rules(d, t, script, FRACTIONS, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
+}
+
 priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
-    let .Some(t) = f.gsub else { return .None }
     for (start, end) in line.spans {
         let run = chars[line.places[start]..line.places[start] + end - start]
         for i in 0..run.len() {
@@ -180,6 +186,7 @@ priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: St
             }
         }
     }
+    let .Some(t) = f.gsub else { return .None }
     find_substitution(f.data, t, f.gdef, plan.substitutions, line, mut starters, mut work)?
 }
 

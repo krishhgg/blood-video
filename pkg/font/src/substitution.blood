@@ -4,13 +4,6 @@ namespace font
 // whether the font would, so that such text is reported and never drawn with the wrong glyphs.
 // Since any replacement stops the run, every rule can be tested against the original glyphs.
 
-/// Features browsers turn on for all horizontal text.
-priv const DEFAULT_SUBSTITUTIONS: [u32; 11] = [
-    0x7276726E, 0x63636D70, 0x6C6F636C, 0x726C6967, 0x63616C74, 0x636C6967, 0x6C696761, 0x72636C74, 0x72616E64, 0x6C747261, 0x6C74726D
-]
-
-priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
-
 /// Place in the text of the first glyph a rule changes, and the rule's feature.
 @derive(Copy)
 priv struct Hit {

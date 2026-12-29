@@ -40,9 +40,13 @@ In text:
 - Characters the font lacks. A browser would try the next font.
 - Any glyph substitution that browsers apply by default, such as fi in PT Serif. The check follows the font's own rules, so "fan" in PT Serif is fine and "fin" is reported.
 - Digits next to U+2044, if the font can set fractions.
-- Default positioning rules other than pair kerning, where a glyph in the text can start one.
+- Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
 
 A font can have rules for one language, such as Romanian. `shape` does not know the language of the text and uses the script's default rules.
+
+Both checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
+
+Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
 
 ## What layout must do
 
@@ -59,7 +63,8 @@ Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scal
 - Page text uses a slightly lower size if `font-size` is not a whole number: 13.3px is set at 13.297px, a multiple of 1/64. Canvas text uses the exact size.
 - A closing bracket has the script of its opening bracket, which matters for fonts with rules for each script. Chromium remembers the last 32 open brackets, and so does `shape`.
 - Kerning applies across spaces in page text. Canvas `measureText` leaves it out in PT Serif.
-- A `letter-spacing` other than 0 turns the fi and fl ligatures off. Pass `ligatures: false`.
+- A `letter-spacing` other than 0 turns off liga, clig and calt, in GSUB and in GPOS. So does `font-variant-ligatures: none`. Pass `ligatures: false` for both.
+- `font-variant-ligatures: no-common-ligatures` turns off liga and clig but not calt. `shape` has no option for that yet, so layout must report it.
 
 ## Untrusted files
 
@@ -67,6 +72,6 @@ Every read is checked against the length of its table. Composite glyphs may nest
 
 `shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`.
 
-Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 23 real fonts, 17 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,532 for each character in a line of nothing but `<` in JetBrains Mono. All 23 can set lines of 20,000 characters.
+Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 24 real fonts, 18 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,544 for each character in a line of nothing but `<` in JetBrains Mono. All 24 can set lines of 20,000 characters.
 
-Fonts of up to 1 MB that were made to waste time took 27 ms at most for 1,000 characters, on one core of an Arm Neoverse-V2.
+Fonts of up to 1 MB that were made to waste time took about 30 ms at most for 1,000 characters, on one core of an Arm Neoverse-V2.

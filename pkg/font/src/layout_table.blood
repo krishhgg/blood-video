@@ -10,8 +10,24 @@ priv struct Rule {
 }
 
 priv const KERN_FEATURE: u32 = 0x6B65726E
-priv const LIGA: u32 = 0x6C696761
-priv const CLIG: u32 = 0x636C6967
+
+/// Features that browsers turn on for all horizontal text from left to right, in both tables. A
+/// font may put any of them in GSUB or in GPOS, whatever they are meant for.
+///
+/// Measured: testdata/feature_fonts.py builds a font for each registered feature and each table, and
+/// testdata/capture_features.mjs asks Chromium 161 which of them change the text. HarfBuzz 15 gives
+/// the same list, except that `chws` is only on in Chromium.
+priv const DEFAULT_FEATURES: [u32; 23] = [
+    0x6162766D, 0x626C776D, 0x63616C74, 0x63636D70, 0x63687773, 0x636C6967, 0x63757273, 0x64697374 // abvm blwm calt ccmp chws clig curs dist
+    0x6B65726E, 0x6C696761, 0x6C6F636C, 0x6C747261, 0x6C74726D, 0x6D61726B, 0x6D6B6D6B, 0x72616E64 // kern liga locl ltra ltrm mark mkmk rand
+    0x72636C74, 0x726C6967, 0x7276726E, 0x48617266, 0x48415246, 0x42757A7A, 0x42555A5A // rclt rlig rvrn Harf HARF Buzz BUZZ
+]
+
+/// Those that `ShapeOptions.ligatures` turns off: liga, clig and calt.
+priv const LIGATURES: [u32; 3] = [0x6C696761, 0x636C6967, 0x63616C74]
+
+/// Features that browsers turn on for digits around a fraction slash: frac, numr and dnom.
+priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
 
 /// Offset of the rules for the script's default language, or 0 without any.
 priv fn default_language(d: [u8], t: Table, script: u32, mut work: u64) -> u64 fails { Malformed } {
