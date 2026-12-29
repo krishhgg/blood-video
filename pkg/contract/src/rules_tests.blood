@@ -238,6 +238,73 @@ test "the inside of a ring does not reach out of it" {
     }
 }
 
+test "a position far away does not hide that the inside is wider" {
+    let outer = shape(1.0e17, -1.0e17, 30.0, 40.0, 0.0)
+    assert list_verdict([], [ring(outer, outer)])? == "ok"
+    for (width, height) in [(31.0f32, 40.0f32), (30.0, 41.0)] {
+        assert list_verdict([], [ring(outer, shape(1.0e17, -1.0e17, width, height, 0.0))])? == "the inside of a ring reaches out of it"
+    }
+}
+
+test "the inside of a border has the radii of CSS" {
+    let outer = RoundedRect { rect: Rect { x: 10.0, y: 20.0, width: 100.0, height: 80.0 }, radii: corners([20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 3.0, 27.0]) }
+    let inner = outer.inside(1.0, 2.0, 3.0, 4.0)
+    assert inner == RoundedRect { rect: Rect { x: 14.0, y: 21.0, width: 94.0, height: 76.0 }, radii: corners([16.0, 20.0, 20.0, 22.0, 22.0, 22.0, 0.0, 24.0]) }
+    assert outer.inside(0.0, 0.0, 0.0, 0.0) == outer
+    // Radii that no longer fit next to each other shrink together.
+    let one_side = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 }, radii: corners([0.0, 0.0, 20.0, 20.0, 0.0, 0.0, 0.0, 0.0]) }.inside(0.0, 0.0, 0.0, 10.0)
+    assert one_side.radii == corners([0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0])
+}
+
+test "a border that fills its box leaves nothing inside" {
+    let outer = shape(10.0, 20.0, 30.0, 40.0, 8.0)
+    for (left, right, x) in [(15.0f32, 15.0f32, 25.0f32), (20.0, 15.0, 30.0), (0.0, 50.0, 10.0), (50.0, 0.0, 40.0), (3.0e38, 3.0e38, 40.0)] {
+        let inner = outer.inside(1.0, right, 1.0, left)
+        assert inner.rect == Rect { x, y: 21.0, width: 0.0, height: 38.0 }
+        assert list_verdict([], [ring(outer, inner)])? == "ok"
+    }
+    let flat = outer.inside(25.0, 1.0, 25.0, 1.0)
+    assert flat.rect == Rect { x: 11.0, y: 45.0, width: 28.0, height: 0.0 }
+}
+
+/// A position near a power of two, where the steps of `f32` change, of either sign.
+priv fn near_power(mut r: std.rand.Rng) -> f32 {
+    let power = std.f64.exp2(r.below(40).to_f64() - 12.0)
+    let nudge = (r.below(2001).to_f64() - 1000.0) / 1000.0
+    ((power + nudge * (if r.below(2) == 0 { 1.0 } else { power / 1000.0 })) * (if r.below(2) == 0 { 1.0 } else { -1.0 })).to_f32()
+}
+
+test "the reader accepts the inside of every border, and it is as exact as f32 allows" (seed: u64) {
+    let r = std.rand.seeded(seed)
+    for _ in 0..200 {
+        let size = { let v = near_power(mut r); std.f32.max(v, -v) }
+        let high = { let v = near_power(mut r); std.f32.max(v, -v) }
+        let radius = r.below(1000).to_f32() / 7.0
+        let outer = RoundedRect.reduced(Rect { x: near_power(mut r), y: near_power(mut r), width: size, height: high }, shape(0.0, 0.0, 0.0, 0.0, radius).radii)
+        let w = [if r.below(4) == 0 { 0.0f32 } else { r.below(100000).to_f32() / 997.0 } for _ in 0..4]
+        let inner = outer.inside(w[0], w[1], w[2], w[3])
+        assert list_verdict([], [ring(outer, inner)])? == "ok"
+        // One step of `f32` at most, below the exact place.
+        let wanted = outer.rect.x.to_f64() + std.f32.min(w[3], size).to_f64()
+        let off = wanted - inner.rect.x.to_f64()
+        assert off >= 0.0 && off <= wanted.abs() / 8388608.0
+        // The far edge depends on the step of the width only, not on that of the position.
+        if inner.rect.width > 0.0 {
+            let gap = size.to_f64() - w[1].to_f64() - (inner.rect.x.to_f64() - outer.rect.x.to_f64()) - inner.rect.width.to_f64()
+            assert gap >= 0.0 && gap <= inner.rect.width.to_f64() / 8388608.0
+        }
+    }
+}
+
+test "an inner edge that f32 cannot hold stays inside" {
+    // 256.7 has a coarser step than 255.7, and the nearest one is too far right.
+    let outer = shape(255.7, 0.0, 100.0, 10.0, 0.0)
+    assert list_verdict([], [ring(outer, shape(256.7, 0.0, 99.0, 10.0, 0.0))])? == "the inside of a ring reaches out of it"
+    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 1.0))])? == "ok"
+    // The far edge of a box whose border is wider than it.
+    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 200.0))])? == "ok"
+}
+
 priv fn stop(offset: f32) -> Stop { Stop { offset, color: black() } }
 
 priv fn gradient(shape: RoundedRect, move stops: Vec<Stop>) -> Command {

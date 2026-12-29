@@ -235,10 +235,12 @@ priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { 
 
 priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
 
-/// Whether no edge of `a` lies outside `b`. The far edges are added as `f64`.
-priv fn is_inside(a: Rect, b: Rect) -> bool {
-    a.x >= b.x && a.y >= b.y && a.x.to_f64() + a.width.to_f64() <= b.x.to_f64() + b.width.to_f64()
-        && a.y.to_f64() + a.height.to_f64() <= b.y.to_f64() + b.height.to_f64()
+/// Whether no edge of `a` lies outside `b`.
+priv fn is_inside(a: Rect, b: Rect) -> bool { lies_within(a.x, a.width, b.x, b.width) && lies_within(a.y, a.height, b.y, b.height) }
+
+/// The distance between the near edges comes first. Adding a length to a large position would lose it.
+priv fn lies_within(from: f32, length: f32, outer_from: f32, outer_length: f32) -> bool {
+    from >= outer_from && (from.to_f64() - outer_from.to_f64()) + length.to_f64() <= outer_length.to_f64()
 }
 
 priv fn shape_is_valid(s: RoundedRect) -> bool {
@@ -288,6 +290,38 @@ pub fn RoundedRect.reduced(rect: Rect, radii: Radii) -> RoundedRect {
     make_fit(mut out.top_left.y, mut out.bottom_left.y, rect.height)
     make_fit(mut out.top_right.y, mut out.bottom_right.y, rect.height)
     RoundedRect { rect, radii: out }
+}
+
+/// The inside of a border around `outer`, whose sides have these widths. Its radii are those of
+/// `outer` less the border, as in CSS. If the border fills the box, the inside has no width or no
+/// height. Every writer must use this for a ring: the result never reaches out of `outer`, also
+/// where `f32` cannot hold the exact edge.
+pub fn RoundedRect.inside(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> RoundedRect {
+    let (x, width) = inner_side(outer.rect.x, outer.rect.width, left, right)
+    let (y, height) = inner_side(outer.rect.y, outer.rect.height, top, bottom)
+    let less: fn(Point, f32, f32) -> Point = { p, x, y => Point { x: std.f32.max(p.x - x, 0.0), y: std.f32.max(p.y - y, 0.0) } }
+    let r = outer.radii
+    RoundedRect.reduced(Rect { x, y, width, height }, Radii {
+        top_left: less(r.top_left, left, top)
+        top_right: less(r.top_right, right, top)
+        bottom_right: less(r.bottom_right, right, bottom)
+        bottom_left: less(r.bottom_left, left, bottom)
+    })
+}
+
+/// Where a side starts and how long it is, without `before` and `after`. Both are rounded down, so
+/// the far edge stays inside.
+priv fn inner_side(from: f32, length: f32, before: f32, after: f32) -> (f32, f32) {
+    let start = round_down(from.to_f64() + std.f32.min(before, length).to_f64())
+    let left = length.to_f64() - (start.to_f64() - from.to_f64()) - after.to_f64()
+    (start, if left > 0.0 { round_down(left) } else { 0.0 })
+}
+
+/// The largest `f32` that is not above `x`.
+priv fn round_down(x: f64) -> f32 {
+    let near = x.to_f32()
+    if near.to_f64() <= x { return near }
+    if near > 0.0 { next_down(near) } else { std.f32.from_bits(near.to_bits() + 1) }
 }
 
 priv fn shrink(p: Point, side: f64, sum: f64) -> Point { Point { x: scale(p.x, side, sum), y: scale(p.y, side, sum) } }
