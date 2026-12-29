@@ -4,6 +4,8 @@ namespace font
 priv const LATN: u32 = 0x6C61746E
 priv const GREK: u32 = 0x6772656B
 priv const CYRL: u32 = 0x6379726C
+priv const DFLT: u32 = 0x44464C54
+priv const MONG: u32 = 0x6D6F6E67
 priv const COMMON: u32 = 0
 
 /// The script of a character, or the reason text with it cannot be set yet.
@@ -20,6 +22,10 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
     if (c >= 0x300 && c <= 0x36F) || (c >= 0x483 && c <= 0x489) { return .Err(.CombiningMark) }
     if (c >= 0x1AB0 && c <= 0x1AFF) || (c >= 0x1DC0 && c <= 0x1DFF) { return .Err(.CombiningMark) }
     if (c >= 0x20D0 && c <= 0x20FF) || (c >= 0xFE20 && c <= 0xFE2F) { return .Err(.CombiningMark) }
+
+    // Characters that belong to scripts we cannot set, and places in Unicode without a character.
+    if c == 0x204F || c == 0x205A || c == 0x2072 || c == 0x2073 || c == 0x208F { return .Err(.Script) }
+    if (c >= 0x209D && c <= 0x209F) || (c >= 0x20C2 && c <= 0x20CF) || (c >= 0x218C && c <= 0x218F) { return .Err(.Script) }
 
     if c < 0x80 {
         let letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
@@ -52,6 +58,27 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
     if c >= 0x25A0 && c < 0x2600 && c != 0x25FD && c != 0x25FE { return .Ok(COMMON) }
     .Err(.Script)
 }
+
+/// Whether a character that takes the script of the text around it can take this one. A few belong to some
+/// scripts only. Next to letters of another one, or without any letter, Chromium sets them and the digits
+/// after them by the rules of a script that we do not know. Measured for all 867 shared characters.
+priv fn fits(c: u32, script: u32) -> bool {
+    match c {
+        0xB7 => script != CYRL,
+        0x2BC => script == LATN || script == CYRL,
+        0x2C7 | 0x2C9 | 0x2CA | 0x2CB | 0x2D7 | 0x2D9 => script == LATN,
+        0x2CD => script == LATN || script == COMMON,
+        0x374 | 0x205D => script == GREK,
+        NARROW_SPACE => script == LATN || script == COMMON,
+        _ => true,
+    }
+}
+
+/// The narrow space in "1 000". Without letters, Chromium counts it and the text around it as Mongolian.
+priv const NARROW_SPACE: u32 = 0x202F
+
+/// Whether text of nothing but such characters counts as Latin in Chromium.
+priv fn is_plain(c: u32) -> bool { c <= 0xFF || (c >= 0x2010 && c <= 0x2027) }
 
 /// Index of a bracket pair times 2, plus 1 for the closing one.
 priv fn bracket(c: u32) -> Option<u64> {

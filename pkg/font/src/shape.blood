@@ -64,6 +64,9 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         at += utf8_len(c)
     }
     resolve_scripts(mut chars)
+    for c in chars {
+        if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+    }
 
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0 })
     let done: Vec<u32> = []
@@ -71,8 +74,7 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         if lists(done, c.script) { continue }
         done.push(c.script)
         let (line, starters) = line_of(chars, c.script)
-        // Text without any letter, such as "11", counts as Latin in every language.
-        let plan = make_plan(f, if c.script == COMMON { LATN } else { c.script }, options, mut work)?
+        let plan = make_plan(f, if c.script == COMMON { script_without_letters(f, chars, mut work)? } else { c.script }, options, mut work)?
         if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
@@ -188,6 +190,20 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
         }
         if c.script == COMMON { c.script = current } else { current = c.script }
     }
+}
+
+/// The script that text without any letter counts as, such as "11" or "€11". The language does not matter.
+priv fn script_without_letters(f: Font, chars: [Char], mut work: u64) -> u32 fails { Malformed, Unsupported } {
+    if chars.all({ c => is_plain(c.code) }) { return LATN }
+    for c in chars {
+        if c.code != NARROW_SPACE { continue }
+        for table in [f.gsub, f.gpos] {
+            let .Some(t) = table else { continue }
+            if has_script(f.data, t, MONG, mut work)? { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+        }
+        break
+    }
+    DFLT
 }
 
 /// The rules for one script and language under the given options.
