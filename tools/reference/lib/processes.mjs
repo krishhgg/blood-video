@@ -38,12 +38,19 @@ export function tree(root, all = list()) {
   return found;
 }
 
-/** Memory with shared pages split between the processes that use them. Linux only; null if not readable. */
+/**
+ * Memory with shared pages split between the processes that use them. Linux only.
+ * A process that has just ended holds none, so it counts as 0. null means that it is alive and we may not read it.
+ */
 function proportional(pid) {
   try {
     return readFileSync(`/proc/${pid}/smaps_rollup`, "utf8").match(/^Pss:\s+(\d+)/m)[1] * 1024;
   } catch {
-    return null;
+    try {
+      return /^VmRSS:\s+[1-9]/m.test(readFileSync(`/proc/${pid}/status`, "utf8")) ? null : 0;
+    } catch {
+      return 0;
+    }
   }
 }
 

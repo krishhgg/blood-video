@@ -36,6 +36,10 @@ test("watchMemory counts memory held by a grandchild", async () => {
     const peak = watchMemory(child.pid)();
     assert.ok(peak.rss > 2e8 && peak.rss < 6e8, `${peak.rss}`);
     assert.equal(peak.processes, 2);
+    if (process.platform === "linux") {
+      assert.ok(peak.pss > 2e8 && peak.pss <= peak.rss, `${peak.pss}`);
+      assert.equal(peak.pssUnreadable, 0);
+    }
   } finally {
     child.kill();
   }

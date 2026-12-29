@@ -20,7 +20,7 @@ Each refusal project has an `expected.json` with the feature, its first frame, a
 
 The river picture and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
 
-You need Node 22 or newer. From the repository root:
+You need Node 22.18 or newer. From the repository root:
 
 ```sh
 npm --prefix fixtures ci
@@ -119,7 +119,7 @@ Judge a render of ours with the crops, so that missing text cannot hide in the w
 node tools/reference/compare.mjs out/remotion/run-1/frames OUR_FRAMES --boxes fixtures/title-card/crops.json --min-ssim N
 ```
 
-**The two reference browsers differ.** Remotion 4.0.550 downloads its own Chrome Headless Shell. The layout references use the one from Playwright 1.66.1. Each `environment.json` has its version and flags. Compare the title card with the Remotion frames only.
+**The two reference browsers differ.** Remotion 4.0.550 downloads its own Chrome Headless Shell, version 158.0.8127.2. The layout references use 161.0.8219.4 from Playwright 1.66.1. Each `environment.json` has its version and flags. Compare the title card with the Remotion frames only.
 
 Remotion sets `--video-threads` anew for each launch, and the value can change between two runs on one machine. `environment.json` names that flag without its value, so that two runs can have the same bytes. Every other flag is recorded as it was.
 
@@ -129,7 +129,7 @@ Remotion sets `--video-threads` anew for each launch, and the value can change b
 
 In `sequence.json` each case has 60 entries, one per composition frame. `null` means that the child was not mounted.
 
-The browser computes these values. Another JavaScript engine can differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+The values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
 
 ## Baseline
 

@@ -19,12 +19,12 @@ test("every font and licence file matches SHA256SUMS", () => {
   for (const [hash, path] of sums) assert.equal(sha256(read("fonts", path)), hash, path);
 });
 
-test("the title card carries the same font files", () => {
-  const fonts = sums.filter(([, path]) => path.endsWith(".ttf"));
-  assert.deepEqual(readdirSync(join(root, "title-card/public/fonts")).filter((f) => f.endsWith(".ttf")).sort(), fonts.map(([, p]) => basename(p)).sort());
-  for (const [hash, path] of fonts) {
-    assert.equal(sha256(read("title-card/public/fonts", basename(path))), hash, path);
-  }
+test("the title card carries the same font and licence files", () => {
+  const copied = new Map(
+    sums.map(([hash, path]) => [{ "poppins/OFL.txt": "OFL-Poppins.txt", "ptserif/OFL.txt": "OFL-PTSerif.txt" }[path] ?? basename(path), hash]),
+  );
+  assert.deepEqual(readdirSync(join(root, "title-card/public/fonts")).sort(), [...copied.keys()].sort());
+  for (const [file, hash] of copied) assert.equal(sha256(read("title-card/public/fonts", file)), hash, file);
 });
 
 test("title card copy avoids the PT Serif ligature pairs", () => {
