@@ -1,0 +1,155 @@
+/// Byte helpers shared by the binary contracts. The rules are in `docs/contracts/README.md`.
+namespace bvideo.contract
+
+/// Contract version written and accepted by this package.
+pub const VERSION: u16 = 0
+/// Largest binary message, header included.
+pub const MAX_MESSAGE: u64 = 67108864
+/// Most operations, commands, resources or audio records in one message. A decoded record is larger
+/// than its smallest encoding, so the count is limited as well as the byte length.
+pub const MAX_RECORDS: u64 = 1048576
+
+/// Why a message was refused. `at` is a byte offset into the message.
+@derive(Eq, Show)
+pub enum Error {
+    /// The first four bytes name a different format.
+    WrongFormat,
+    UnsupportedVersion { found: u16 },
+    /// Over `MAX_MESSAGE` or `MAX_RECORDS`.
+    TooLarge,
+    Truncated { at: u64 },
+    /// Bytes remain after the last record.
+    TrailingBytes { at: u64 },
+    Invalid { at: u64, why: str },
+}
+
+/// Position in the user's project. `file` is relative to the project root and uses `/`.
+/// `line` and `column` start at 1. Columns count UTF-16 units, as JavaScript tools do.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct SourcePos {
+    pub file: str
+    pub line: u32
+    pub column: u32
+}
+
+pub fn SourcePos.is_valid(p: SourcePos) -> bool { !p.file.is_empty() && p.line > 0 && p.column > 0 }
+
+// Header: magic (4 bytes), version u16, reserved u16 = 0, total byte length u32.
+priv const HEADER_LEN: u64 = 12
+
+priv fn start_message(magic: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_bytes(magic)
+    out.push_u16_le(VERSION)
+    out.push_u16_le(0)
+    out.push_u32_le(0)
+    out
+}
+
+priv fn finish_message(move out: std.bytes.Bytes) -> Vec<u8> fails { Error } {
+    if out.len() > MAX_MESSAGE { fail Error.TooLarge }
+    out.put_u32_le(8, out.len().to_u32())
+    out.into_vec()
+}
+
+priv fn open_message(bytes: [u8], magic: [u8]) -> std.bytes.Reader fails { Error } {
+    if bytes.len() > MAX_MESSAGE { fail Error.TooLarge }
+    let r = std.bytes.Reader.new(bytes)
+    let .Some(found_magic) = r.take(4) else { fail Error.Truncated { at: 0 } }
+    if found_magic != magic { fail Error.WrongFormat }
+    let found = get_u16(mut r)?
+    if found != VERSION { fail Error.UnsupportedVersion { found } }
+    if get_u16(mut r)? != 0 { fail invalid(6, "reserved field is not zero") }
+    let length = get_u32(mut r)?.to_u64()
+    if length < HEADER_LEN { fail invalid(8, "length is shorter than the header") }
+    if length > bytes.len() { fail Error.Truncated { at: bytes.len() } }
+    if length < bytes.len() { fail Error.TrailingBytes { at: length } }
+    r
+}
+
+priv fn close_message(r: std.bytes.Reader) -> () fails { Error } {
+    if !r.is_empty() { fail Error.TrailingBytes { at: r.pos() } }
+}
+
+priv fn invalid(at: u64, why: str) -> Error { Error.Invalid { at, why: why.clone() } }
+
+priv fn get_u8(mut r: std.bytes.Reader) -> u8 fails { Error } {
+    let at = r.pos()
+    let .Some(x) = r.u8() else { fail Error.Truncated { at } }
+    x
+}
+
+priv fn get_u16(mut r: std.bytes.Reader) -> u16 fails { Error } {
+    let at = r.pos()
+    let .Some(x) = r.u16_le() else { fail Error.Truncated { at } }
+    x
+}
+
+priv fn get_u32(mut r: std.bytes.Reader) -> u32 fails { Error } {
+    let at = r.pos()
+    let .Some(x) = r.u32_le() else { fail Error.Truncated { at } }
+    x
+}
+
+priv fn get_f32(mut r: std.bytes.Reader) -> f32 fails { Error } {
+    let at = r.pos()
+    let bits = get_u32(mut r)?
+    let x = std.f32.from_bits(bits)
+    if !x.is_finite() || bits == 0x8000_0000 { fail invalid(at, "number is not finite, or is negative zero") }
+    x
+}
+
+priv fn get_f64(mut r: std.bytes.Reader) -> f64 fails { Error } {
+    let at = r.pos()
+    let .Some(bits) = r.u64_le() else { fail Error.Truncated { at } }
+    let x = std.f64.from_bits(bits)
+    if !x.is_finite() || bits == 0x8000_0000_0000_0000 { fail invalid(at, "number is not finite, or is negative zero") }
+    x
+}
+
+priv fn get_bool(mut r: std.bytes.Reader) -> bool fails { Error } {
+    let at = r.pos()
+    let x = get_u8(mut r)?
+    if x > 1 { fail invalid(at, "flag is not 0 or 1") }
+    x == 1
+}
+
+priv fn get_str(mut r: std.bytes.Reader) -> str fails { Error } {
+    let size = get_u32(mut r)?.to_u64()
+    let at = r.pos()
+    let .Some(bytes) = r.take(size) else { fail Error.Truncated { at } }
+    try { std.bytes.to_str(bytes)? } catch { std.Malformed { .. } => fail invalid(at, "string is not UTF-8") }
+}
+
+/// Reads a record count and refuses one that cannot fit in the bytes left.
+priv fn get_count(mut r: std.bytes.Reader, min_size: u64) -> u64 fails { Error } {
+    let at = r.pos()
+    let count = get_u32(mut r)?.to_u64()
+    if count > MAX_RECORDS { fail Error.TooLarge }
+    if count * min_size > r.remaining() { fail Error.Truncated { at } }
+    count
+}
+
+priv fn put_f32(mut out: std.bytes.Bytes, x: f32) -> () fails { Error } {
+    if !x.is_finite() { fail invalid(out.len(), "number is not finite") }
+    out.push_u32_le(if x == 0.0 { 0 } else { x.to_bits() })
+}
+
+priv fn put_f64(mut out: std.bytes.Bytes, x: f64) -> () fails { Error } {
+    if !x.is_finite() { fail invalid(out.len(), "number is not finite") }
+    out.push_u64_le(if x == 0.0 { 0 } else { x.to_bits() })
+}
+
+priv fn put_bool(mut out: std.bytes.Bytes, x: bool) { out.push_byte(if x { 1 } else { 0 }) }
+
+priv fn put_str(mut out: std.bytes.Bytes, s: str) -> () fails { Error } {
+    if s.len() > MAX_MESSAGE { fail Error.TooLarge }
+    out.push_u32_le(s.len().to_u32())
+    out.push_str(s)
+}
+
+priv fn put_count(mut out: std.bytes.Bytes, count: u64) -> () fails { Error } {
+    if count > MAX_RECORDS { fail Error.TooLarge }
+    out.push_u32_le(count.to_u32())
+}

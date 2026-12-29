@@ -1,0 +1,3 @@
+src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supported
+  fix: Remove it, or blend the layers in an image.
+warning[BV2001]: cursor: this CSS property is not supported

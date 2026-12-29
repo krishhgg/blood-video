@@ -1,0 +1,69 @@
+# SceneOps, version 0
+
+One message holds one frame's changes to the element tree, and the audio heard in that frame. Read [the shared rules](README.md) first. Format name: `BVSO`.
+
+| Field | Type |
+|---|---|
+| header | 12 bytes |
+| `frame` | `u32` |
+| `ops` | `Op[]` |
+| `audio` | `AudioClip[]` |
+
+The tree lasts from one message to the next. The first message builds it, and later ones change it.
+
+## Operations
+
+An operation is a `u16` number, the `u32` id of the node it changes, then its fields in this order.
+
+| Number | Name | Fields | Meaning |
+|---|---|---|---|
+| 1 | Create | `tag: str`, `source: Source?` | New element, not yet in the tree |
+| 2 | CreateText | `text: str` | New text node, not yet in the tree |
+| 3 | Insert | `parent: u32`, `before: u32` | Put the node in `parent` before the child `before`, or last if `before` is 0. A node that already has a parent moves. This is how children are reordered. |
+| 4 | Remove | | Remove the node and everything under it for good |
+| 32 | SetText | `text: str` | Replace the text of a text node |
+| 33 | SetClass | `class: str` | The whole `className`. Empty means none. |
+| 34 | SetStyle | `name: str`, `value: str` | Set one inline declaration and make it the last on the element |
+| 35 | RemoveStyle | `name: str` | |
+| 36 | SetAttribute | `name: str`, `value: str` | Any other attribute, such as `src` |
+| 37 | RemoveAttribute | `name: str` | |
+
+`Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root and uses `/`. Lines and columns start at 1.
+
+Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are unassigned.
+
+## Rules
+
+- The sender chooses node ids and never reuses one. Id 0 is the root, which always exists and is only ever a `parent`.
+- `tag` and `name` are never empty.
+- Style names are CSS names, such as `background-color` or `--accent`. Values are CSS text with units, such as `12px`. The JavaScript side does the conversion from React's names and numbers.
+- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes and that an insert makes no cycle, and report an error if not.
+
+## Audio record
+
+Provisional: the audio design is not settled. A clip that is heard in a frame has one record in that frame's message, including when it is muted.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `clip` | `str` | The same for the same clip in every frame, whichever frame is evaluated first |
+| `asset` | `str` | Asset URL, as listed in the bundle |
+| `local_frame` | `u32` | Frames since the clip began |
+| `volume` | `f64` | Linear gain, 0 or more. 1 is unchanged. |
+| `playback_rate` | `f64` | More than 0 |
+| `muted` | `bool` | |
+| `looped` | `bool` | |
+| `trim_start` | `u32` | Frames cut from the start of the asset |
+| `trim_end` | `u32?` | Asset frame to stop before. More than `trim_start`. |
+
+## Example
+
+`Remove` of node 4 in frame 30, 30 bytes:
+
+```text
+42 56 53 4f  00 00  00 00  1e 00 00 00   BVSO, version 0, reserved, 30 bytes
+1e 00 00 00                              frame 30
+01 00 00 00  04 00  04 00 00 00          1 operation: number 4, node 4
+00 00 00 00                              no audio
+```
+
+The golden file is `scene.bin`. It uses every operation.

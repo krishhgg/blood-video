@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Blood standard packages
 
-- **Packages:** `timeline`, fetched at build time and pinned in `package.lock`
+- **Packages:** `timeline`, and `verify` for tests, fetched at build time and pinned in `package.lock`
 - **Source:** https://github.com/anomalyco/blood at tag `v0.0.23`
 - **Licence:** MIT
 

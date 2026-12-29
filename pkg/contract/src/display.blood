@@ -1,0 +1,443 @@
+/// DisplayList: everything a drawing backend needs for one picture.
+/// The bytes are specified in `docs/contracts/display-list.md`.
+namespace bvideo.contract
+
+/// One picture. `encode` turns it into bytes that never change; hash and store those.
+@derive(Eq, Show)
+pub struct DisplayList {
+    /// Size of the drawing surface in pixels.
+    pub width: u32
+    pub height: u32
+    /// Images and fonts, in the order the commands first use them.
+    pub resources: Vec<Resource>
+    pub commands: Vec<Command>
+}
+
+@derive(Copy, Eq, Show)
+pub enum ResourceKind { Image, Font }
+
+@derive(Copy, Eq, Show)
+pub struct Resource {
+    pub kind: ResourceKind
+    /// Which face of a font collection. 0 for images and single fonts.
+    pub face: u32
+    /// SHA-256 of the asset file, as listed in the bundle.
+    pub sha256: [u8; 32]
+}
+
+@derive(Copy, Eq, Show)
+pub struct Point { pub x: f32, pub y: f32 }
+
+@derive(Copy, Eq, Show)
+pub struct Rect { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+
+/// Horizontal (`x`) and vertical (`y`) corner radii.
+@derive(Copy, Eq, Show)
+pub struct Radii {
+    pub top_left: Point
+    pub top_right: Point
+    pub bottom_right: Point
+    pub bottom_left: Point
+}
+
+@derive(Copy, Eq, Show)
+pub struct RoundedRect { pub rect: Rect, pub radii: Radii }
+
+/// sRGB-encoded channels already multiplied by alpha. Each is in `0..=alpha`, and alpha in `0..=1`.
+@derive(Copy, Eq, Show)
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+@derive(Copy, Eq, Show)
+pub struct Stop { pub offset: f32, pub color: Color }
+
+/// Maps `(x, y)` to `(a*x + c*y + e, b*x + d*y + f)`, as CSS `matrix(a, b, c, d, e, f)` does.
+@derive(Copy, Eq, Show)
+pub struct Transform { pub a: f32, pub b: f32, pub c: f32, pub d: f32, pub e: f32, pub f: f32 }
+
+@derive(Copy, Eq, Show)
+pub struct Glyph {
+    pub id: u32
+    /// Baseline origin.
+    pub x: f32
+    pub y: f32
+}
+
+/// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
+@derive(Eq, Show)
+pub enum Command {
+    /// Applied to coordinates before the transforms already on the stack.
+    PushTransform { matrix: Transform },
+    PopTransform,
+    PushClip { shape: RoundedRect },
+    PopClip,
+    /// Draws the contents to a clear surface, then composites it once with `opacity`.
+    PushLayer { opacity: f32 },
+    PopLayer,
+    FillRect { rect: Rect, color: Color },
+    FillRoundedRect { shape: RoundedRect, color: Color },
+    /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
+    FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
+    /// A CSS outer shadow of `shape`. Nothing is drawn inside `shape` itself.
+    BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color },
+    /// Scales the part `from` of the image, in image pixels, to `to`.
+    DrawImage { image: u32, from: Rect, to: Rect },
+    DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
+}
+
+/// Deepest nesting of pushes.
+pub const MAX_DEPTH: u64 = 1024
+
+priv const DISPLAY_MAGIC: [u8; 4] = b"BVDL"
+
+/// Multiplies ordinary 8-bit sRGB channels by `alpha`.
+pub fn Color.from_srgb8(r: u8, g: u8, b: u8, alpha: f32) -> Color {
+    Color { r: r.to_f32() / 255.0 * alpha, g: g.to_f32() / 255.0 * alpha, b: b.to_f32() / 255.0 * alpha, a: alpha }
+}
+
+/// The identity of an encoded list: SHA-256 of all its bytes.
+pub fn display_hash(encoded: [u8]) -> [u8; 32] { std.crypto.sha256(encoded) }
+
+pub fn DisplayList.encode(list: DisplayList) -> Vec<u8> fails { Error } {
+    let out = start_message(DISPLAY_MAGIC)
+    if list.width == 0 || list.height == 0 { fail invalid(out.len(), "surface is empty") }
+    out.push_u32_le(list.width)
+    out.push_u32_le(list.height)
+    out.push_byte(1) // sRGB
+    out.push_byte(1) // premultiplied alpha
+    out.push_u16_le(0)
+    put_count(mut out, list.resources.len())?
+    for res in list.resources {
+        if res.kind is .Image && res.face != 0 { fail invalid(out.len(), "image has a font face") }
+        out.push_byte(match res.kind { .Image => 1, .Font => 2 })
+        out.push_u32_le(res.face)
+        out.push_bytes(res.sha256)
+    }
+    put_count(mut out, list.commands.len())?
+    let rules = Rules { open: [], used: 0 }
+    for command in list.commands {
+        rules.check(command, list.resources, out.len())?
+        put_command(mut out, command)?
+        if out.len() > MAX_MESSAGE { fail Error.TooLarge }
+    }
+    rules.finish(list.resources, out.len())?
+    finish_message(move out)?
+}
+
+pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
+    let r = open_message(bytes, DISPLAY_MAGIC)?
+    let at = r.pos()
+    let width = get_u32(mut r)?
+    let height = get_u32(mut r)?
+    if width == 0 || height == 0 { fail invalid(at, "surface is empty") }
+    if get_u8(mut r)? != 1 { fail invalid(at + 8, "unknown colour space") }
+    if get_u8(mut r)? != 1 { fail invalid(at + 9, "unknown alpha mode") }
+    if get_u16(mut r)? != 0 { fail invalid(at + 10, "reserved field is not zero") }
+    let resources: Vec<Resource> = []
+    for _ in 0..get_count(mut r, 37)? { resources.push(get_resource(mut r)?) }
+    let commands: Vec<Command> = []
+    let rules = Rules { open: [], used: 0 }
+    for _ in 0..get_count(mut r, 2)? {
+        let command_at = r.pos()
+        let command = get_command(mut r)?
+        rules.check(command, resources, command_at)?
+        commands.push(move command)
+    }
+    rules.finish(resources, r.pos())?
+    close_message(r)?
+    DisplayList { width, height, resources, commands }
+}
+
+@derive(Copy, Eq)
+priv enum Scope { Transform, Clip, Layer }
+
+/// Rules that both directions check, so nothing can be written that cannot be read.
+priv struct Rules { open: Vec<Scope>, used: u64 }
+
+priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at: u64) -> () fails { Error } {
+    match command {
+        .PushTransform { .. } => s.push(.Transform, at)?,
+        .PushClip { shape } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            s.push(.Clip, at)?
+        },
+        .PushLayer { opacity } => {
+            if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
+            s.push(.Layer, at)?
+        },
+        .PopTransform => s.pop(.Transform, at)?,
+        .PopClip => s.pop(.Clip, at)?,
+        .PopLayer => s.pop(.Layer, at)?,
+        .FillRect { rect, color } => {
+            if !rect_is_valid(rect) { fail invalid(at, "size or radius is negative") }
+            check_color(color, at)?
+        },
+        .FillRoundedRect { shape, color } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            check_color(color, at)?
+        },
+        .FillLinearGradient { shape, stops, .. } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            if stops.len() < 2 { fail invalid(at, "gradient has fewer than two stops") }
+            for i in 0..stops.len() {
+                check_color(stops[i].color, at)?
+                if i > 0 && !(stops[i].offset >= stops[i - 1].offset) { fail invalid(at, "gradient stops are out of order") }
+            }
+        },
+        .BoxShadow { shape, blur, color, .. } => {
+            if !shape_is_valid(shape) || !(blur >= 0.0) { fail invalid(at, "size, radius or blur is negative") }
+            check_color(color, at)?
+        },
+        .DrawImage { image, from, to } => {
+            if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size or radius is negative") }
+            s.use_resource(image, .Image, resources, at)?
+        },
+        .DrawGlyphs { font, size, color, .. } => {
+            if !(size >= 0.0) { fail invalid(at, "font size is negative") }
+            check_color(color, at)?
+            s.use_resource(font, .Font, resources, at)?
+        },
+    }
+}
+
+priv fn Rules.push(mut s: Rules, scope: Scope, at: u64) -> () fails { Error } {
+    if s.open.len() == MAX_DEPTH { fail invalid(at, "pushes nest too deeply") }
+    s.open.push(scope)
+}
+
+priv fn Rules.pop(mut s: Rules, scope: Scope, at: u64) -> () fails { Error } {
+    let depth = s.open.len()
+    if depth == 0 || s.open[depth - 1] != scope { fail invalid(at, "pop does not match the last push") }
+    s.open.truncate(depth - 1)
+}
+
+/// First uses must come in table order. That gives one table for a given list of commands.
+priv fn Rules.use_resource(mut s: Rules, index: u32, kind: ResourceKind, resources: Vec<Resource>, at: u64) -> () fails { Error } {
+    let i = index.to_u64()
+    if i >= resources.len() || resources[i].kind != kind { fail invalid(at, "no such image or font") }
+    if i > s.used { fail invalid(at, "resources are not in order of first use") }
+    if i == s.used { s.used = i + 1 }
+}
+
+priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { Error } {
+    if s.open.len() > 0 { fail invalid(at, "a push has no pop") }
+    if s.used != resources.len() { fail invalid(at, "a resource is never used") }
+}
+
+priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
+
+priv fn shape_is_valid(s: RoundedRect) -> bool {
+    let c = s.radii
+    let corners = [c.top_left, c.top_right, c.bottom_right, c.bottom_left]
+    for p in corners {
+        if !(p.x >= 0.0 && p.y >= 0.0) { return false }
+    }
+    rect_is_valid(s.rect)
+}
+
+priv fn check_color(c: Color, at: u64) -> () fails { Error } {
+    let within = c.r >= 0.0 && c.r <= c.a && c.g >= 0.0 && c.g <= c.a && c.b >= 0.0 && c.b <= c.a
+    if !(within && c.a <= 1.0) { fail invalid(at, "colour is not premultiplied, or is outside 0 to 1") }
+}
+
+priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Error } {
+    match command {
+        .PushTransform { matrix } => {
+            out.push_u16_le(1)
+            for x in [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f] { put_f32(mut out, x)? }
+        },
+        .PopTransform => out.push_u16_le(2),
+        .PushClip { shape } => {
+            out.push_u16_le(3)
+            put_shape(mut out, shape)?
+        },
+        .PopClip => out.push_u16_le(4),
+        .PushLayer { opacity } => {
+            out.push_u16_le(5)
+            put_f32(mut out, opacity)?
+        },
+        .PopLayer => out.push_u16_le(6),
+        .FillRect { rect, color } => {
+            out.push_u16_le(32)
+            put_rect(mut out, rect)?
+            put_color(mut out, color)?
+        },
+        .FillRoundedRect { shape, color } => {
+            out.push_u16_le(33)
+            put_shape(mut out, shape)?
+            put_color(mut out, color)?
+        },
+        .FillLinearGradient { shape, start, end, stops } => {
+            out.push_u16_le(34)
+            put_shape(mut out, shape)?
+            put_point(mut out, start)?
+            put_point(mut out, end)?
+            put_count(mut out, stops.len())?
+            for stop in stops {
+                put_f32(mut out, stop.offset)?
+                put_color(mut out, stop.color)?
+            }
+        },
+        .BoxShadow { shape, offset, blur, spread, color } => {
+            out.push_u16_le(35)
+            put_shape(mut out, shape)?
+            put_point(mut out, offset)?
+            put_f32(mut out, blur)?
+            put_f32(mut out, spread)?
+            put_color(mut out, color)?
+        },
+        .DrawImage { image, from, to } => {
+            out.push_u16_le(64)
+            out.push_u32_le(image)
+            put_rect(mut out, from)?
+            put_rect(mut out, to)?
+        },
+        .DrawGlyphs { font, size, color, glyphs } => {
+            out.push_u16_le(96)
+            out.push_u32_le(font)
+            put_f32(mut out, size)?
+            put_color(mut out, color)?
+            put_count(mut out, glyphs.len())?
+            for g in glyphs {
+                out.push_u32_le(g.id)
+                put_f32(mut out, g.x)?
+                put_f32(mut out, g.y)?
+            }
+        },
+    }
+}
+
+priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
+    let at = r.pos()
+    match get_u16(mut r)? {
+        1 => {
+            let a = get_f32(mut r)?
+            let b = get_f32(mut r)?
+            let c = get_f32(mut r)?
+            let d = get_f32(mut r)?
+            let e = get_f32(mut r)?
+            let f = get_f32(mut r)?
+            Command.PushTransform { matrix: Transform { a, b, c, d, e, f } }
+        },
+        2 => Command.PopTransform,
+        3 => Command.PushClip { shape: get_shape(mut r)? },
+        4 => Command.PopClip,
+        5 => Command.PushLayer { opacity: get_f32(mut r)? },
+        6 => Command.PopLayer,
+        32 => {
+            let rect = get_rect(mut r)?
+            let color = get_color(mut r)?
+            Command.FillRect { rect, color }
+        },
+        33 => {
+            let shape = get_shape(mut r)?
+            let color = get_color(mut r)?
+            Command.FillRoundedRect { shape, color }
+        },
+        34 => {
+            let shape = get_shape(mut r)?
+            let start = get_point(mut r)?
+            let end = get_point(mut r)?
+            let stops: Vec<Stop> = []
+            for _ in 0..get_count(mut r, 20)? {
+                let offset = get_f32(mut r)?
+                let color = get_color(mut r)?
+                stops.push(Stop { offset, color })
+            }
+            Command.FillLinearGradient { shape, start, end, stops }
+        },
+        35 => {
+            let shape = get_shape(mut r)?
+            let offset = get_point(mut r)?
+            let blur = get_f32(mut r)?
+            let spread = get_f32(mut r)?
+            let color = get_color(mut r)?
+            Command.BoxShadow { shape, offset, blur, spread, color }
+        },
+        64 => {
+            let image = get_u32(mut r)?
+            let from = get_rect(mut r)?
+            let to = get_rect(mut r)?
+            Command.DrawImage { image, from, to }
+        },
+        96 => {
+            let font = get_u32(mut r)?
+            let size = get_f32(mut r)?
+            let color = get_color(mut r)?
+            let glyphs: Vec<Glyph> = []
+            for _ in 0..get_count(mut r, 12)? {
+                let id = get_u32(mut r)?
+                let x = get_f32(mut r)?
+                let y = get_f32(mut r)?
+                glyphs.push(Glyph { id, x, y })
+            }
+            Command.DrawGlyphs { font, size, color, glyphs }
+        },
+        _ => fail invalid(at, "unknown command number"),
+    }
+}
+
+priv fn get_resource(mut r: std.bytes.Reader) -> Resource fails { Error } {
+    let at = r.pos()
+    let kind = match get_u8(mut r)? {
+        1 => ResourceKind.Image,
+        2 => ResourceKind.Font,
+        _ => fail invalid(at, "unknown resource kind"),
+    }
+    let face = get_u32(mut r)?
+    if kind is .Image && face != 0 { fail invalid(at, "image has a font face") }
+    let hash_at = r.pos()
+    let .Some(hash) = r.take(32) else { fail Error.Truncated { at: hash_at } }
+    let sha256: [u8; 32] = [0; 32]
+    for i in 0..32u64 { sha256[i] = hash[i] }
+    Resource { kind, face, sha256 }
+}
+
+priv fn put_point(mut out: std.bytes.Bytes, p: Point) -> () fails { Error } {
+    put_f32(mut out, p.x)?
+    put_f32(mut out, p.y)?
+}
+
+priv fn get_point(mut r: std.bytes.Reader) -> Point fails { Error } {
+    let x = get_f32(mut r)?
+    let y = get_f32(mut r)?
+    Point { x, y }
+}
+
+priv fn put_rect(mut out: std.bytes.Bytes, a: Rect) -> () fails { Error } {
+    for x in [a.x, a.y, a.width, a.height] { put_f32(mut out, x)? }
+}
+
+priv fn get_rect(mut r: std.bytes.Reader) -> Rect fails { Error } {
+    let x = get_f32(mut r)?
+    let y = get_f32(mut r)?
+    let width = get_f32(mut r)?
+    let height = get_f32(mut r)?
+    Rect { x, y, width, height }
+}
+
+priv fn put_shape(mut out: std.bytes.Bytes, s: RoundedRect) -> () fails { Error } {
+    put_rect(mut out, s.rect)?
+    let c = s.radii
+    for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left] { put_point(mut out, p)? }
+}
+
+priv fn get_shape(mut r: std.bytes.Reader) -> RoundedRect fails { Error } {
+    let rect = get_rect(mut r)?
+    let top_left = get_point(mut r)?
+    let top_right = get_point(mut r)?
+    let bottom_right = get_point(mut r)?
+    let bottom_left = get_point(mut r)?
+    RoundedRect { rect, radii: Radii { top_left, top_right, bottom_right, bottom_left } }
+}
+
+priv fn put_color(mut out: std.bytes.Bytes, c: Color) -> () fails { Error } {
+    for x in [c.r, c.g, c.b, c.a] { put_f32(mut out, x)? }
+}
+
+priv fn get_color(mut r: std.bytes.Reader) -> Color fails { Error } {
+    let red = get_f32(mut r)?
+    let g = get_f32(mut r)?
+    let b = get_f32(mut r)?
+    let a = get_f32(mut r)?
+    Color { r: red, g, b, a }
+}

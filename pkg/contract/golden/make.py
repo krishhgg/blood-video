@@ -1,0 +1,128 @@
+"""Writes the golden files from the documents in docs/contracts, without using the Blood code.
+
+Run it from any folder: python3 make.py. It needs only the Python standard library.
+The Blood tests build the same values and compare the bytes.
+"""
+
+import hashlib
+import json
+import pathlib
+import struct
+
+HERE = pathlib.Path(__file__).parent
+
+
+def u8(x): return struct.pack("<B", x)
+def u16(x): return struct.pack("<H", x)
+def u32(x): return struct.pack("<I", x)
+def f32(*xs): return b"".join(struct.pack("<f", x) for x in xs)
+def f64(x): return struct.pack("<d", x)
+def text(s): return u32(len(s.encode())) + s.encode()
+def records(items): return u32(len(items)) + b"".join(items)
+
+
+def message(magic, body):
+    return magic + u16(0) + u16(0) + u32(12 + len(body)) + body
+
+
+def scene():
+    def create(node, tag, line, column):
+        return u16(1) + u32(node) + text(tag) + u8(1) + text("src/Title.tsx") + u32(line) + u32(column)
+
+    def insert(node, parent, before): return u16(3) + u32(node) + u32(parent) + u32(before)
+    def style(node, name, value): return u16(34) + u32(node) + text(name) + text(value)
+
+    ops = [
+        create(1, "div", 8, 5),
+        u16(33) + u32(1) + text("card"),
+        style(1, "opacity", "0.5"),
+        style(1, "transform", "translateY(12px)"),
+        create(2, "h1", 9, 7),
+        u16(2) + u32(3) + text("Héllo 👋"),
+        insert(3, 2, 0),
+        insert(2, 1, 0),
+        u16(1) + u32(4) + text("img") + u8(0),
+        u16(36) + u32(4) + text("src") + text("public/logo.png"),
+        u16(36) + u32(4) + text("alt") + text(""),
+        insert(4, 1, 2),
+        insert(1, 0, 0),
+        u16(32) + u32(3) + text("Hello"),
+        u16(35) + u32(1) + text("transform"),
+        u16(37) + u32(4) + text("alt"),
+        insert(2, 1, 4),
+        u16(4) + u32(4),
+    ]
+    audio = [
+        text("music") + text("public/music.wav") + u32(30) + f64(0.8) + f64(1.0) + u8(0) + u8(1) + u32(15) + u8(1) + u32(315),
+        text("click") + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.5) + u8(1) + u8(0) + u32(0) + u8(0),
+    ]
+    return message(b"BVSO", u32(30) + records(ops) + records(audio))
+
+
+def color(r, g, b, a=1.0):
+    return f32(r / 255 * a, g / 255 * a, b / 255 * a, a)
+
+
+def display():
+    def shape(x, y, w, h, radius): return f32(x, y, w, h) + f32(*[radius] * 8)
+    resources = [
+        u8(1) + u32(0) + hashlib.sha256(b"logo").digest(),
+        u8(2) + u32(0) + hashlib.sha256(b"font").digest(),
+    ]
+    stops = [f32(0) + color(30, 41, 59), f32(1) + color(15, 23, 42)]
+    glyphs = [u32(43) + f32(0, 0), u32(72) + f32(46.25, 0)]
+    card = shape(320, 180, 640, 360, 24)
+    commands = [
+        u16(32) + f32(0, 0, 1280, 720) + color(15, 23, 42),
+        u16(5) + f32(0.5),
+        u16(1) + f32(1, 0, 0, 1, 0, 12),
+        u16(35) + card + f32(0, 20) + f32(60) + f32(-4) + color(0, 0, 0, 0.5),
+        u16(34) + card + f32(320, 180) + f32(320, 540) + records(stops),
+        u16(3) + card,
+        u16(64) + u32(0) + f32(0, 0, 256, 256) + f32(352, 212, 64, 64),
+        u16(4),
+        u16(33) + shape(352, 500, 576, 8, 4) + color(56, 189, 248),
+        u16(1) + f32(1, 0, 0, 1, 352, 400),
+        u16(96) + u32(1) + f32(64) + color(255, 255, 255) + records(glyphs),
+        u16(2),
+        u16(2),
+        u16(6),
+    ]
+    head = u32(1280) + u32(720) + u8(1) + u8(1) + u16(0)
+    return message(b"BVDL", head + records(resources) + records(commands))
+
+
+DIAGNOSTICS = [
+    {
+        "code": "BV2001",
+        "severity": "error",
+        "feature": "mix-blend-mode",
+        "message": "this CSS property is not supported",
+        "source": {"file": "src/Title.tsx", "line": 12, "column": 5},
+        "fix": "Remove it, or blend the layers in an image.",
+    },
+    {
+        "code": "BV2001",
+        "severity": "warning",
+        "feature": "cursor",
+        "message": "this CSS property is not supported",
+        "source": None,
+        "fix": "",
+    },
+]
+
+
+def main():
+    (HERE / "scene.bin").write_bytes(scene())
+    (HERE / "display.bin").write_bytes(display())
+    report = json.dumps({"version": 0, "diagnostics": DIAGNOSTICS}, separators=(",", ":"))
+    (HERE / "diagnostics.json").write_text(report)
+    (HERE / "diagnostics.txt").write_text(
+        "src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supported\n"
+        "  fix: Remove it, or blend the layers in an image.\n"
+        "warning[BV2001]: cursor: this CSS property is not supported\n"
+    )
+
+
+if __name__ == "__main__":
+    main()
