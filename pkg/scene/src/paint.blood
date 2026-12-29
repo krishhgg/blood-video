@@ -744,17 +744,18 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
-        // Glyphs can reach out of their line, so for text the place does not count.
-        if item.color.a > 0.0 { p.seen += 1 }
         if !item.is_text {
             let fragment = p.lines[at].fragments[item.i]
             let (left, top) = (snap(x + fragment.x), snap(y + fragment.y))
             let (w, h) = (extent(x + fragment.x, fragment.width), extent(y + fragment.y, fragment.height))
             let raw = p.place_of(at, fragment)
             if !p.is_seen(at, outward(raw)) || !p.is_seen(at, Extent { left: left.to_f64(), top: top.to_f64(), right: (left + w).to_f64(), bottom: (top + h).to_f64() }) { continue }
+            if p.is_on_page(raw) { p.seen += 1 }
             p.fill(left.to_f64(), top.to_f64(), w.to_f64(), h.to_f64(), item.color)
             continue
         }
+        // Glyphs can reach out of their line, so for text the place does not count.
+        if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
