@@ -63,6 +63,17 @@ The parser cannot be interrupted either. Its time grows with the square of the n
 
 **A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
 
+## Projects from strangers
+
+**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. The limits of this package stop mistakes, not attacks.
+
+QuickJS-ng has open reports of memory faults that JavaScript can cause:
+
+- [#1902](https://github.com/quickjs-ng/quickjs/issues/1902) and [#1917](https://github.com/quickjs-ng/quickjs/issues/1917) list many. Both come from reading the code, and #1917 says that nothing in it was reproduced on QuickJS-ng. **We have not checked either list.**
+- [#2000](https://github.com/quickjs-ng/quickjs/issues/2000) describes faults in the compiler after a failed allocation. **We have reproduced these** in 0.19.0. [#2007](https://github.com/quickjs-ng/quickjs/pull/2007) is an open fix, which we have not tried. The host avoids them by lifting the memory limit while the parser runs. That does not help if the system itself has no memory left.
+
+The project takes security reports only as public issues.
+
 ## Threads
 
 A `Runtime` starts no threads and takes no locks. Any thread may use it, one at a time. For parallel rendering, open one per thread and give each a contiguous range of frames.
