@@ -1,0 +1,218 @@
+namespace font
+
+/// Outline coordinates per font unit. Parts of composite glyphs can be scaled, which puts their
+/// points between whole units.
+pub const UNIT: i64 = 1024
+
+/// One point of an outline, in 1/1024 font unit, with y pointing up.
+///
+/// Points off the curve are the control points of quadratic curves. Between two of them in a row
+/// lies an implied point on the curve, halfway.
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: i64
+    pub y: i64
+    pub on_curve: bool
+}
+
+/// A glyph's closed contours. `ends[i]` is the index one past the last point of contour `i`.
+pub struct Outline {
+    pub points: Vec<Point>
+    pub ends: Vec<u64>
+}
+
+priv const MAX_POINTS: u64 = 65536
+priv const MAX_PARTS: u64 = 512
+priv const MAX_DEPTH: u64 = 8
+/// About a million font units, 32 times the largest coordinate a simple glyph can have.
+priv const MAX_COORDINATE: i64 = 1073741824
+
+/// The glyph's outline, empty for a space. Composite glyphs come back as one outline.
+pub fn Font.outline(f: Font, glyph: u64) -> Outline fails { Malformed } {
+    if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
+    let out = Outline { points: [], ends: [] }
+    let parts = MAX_PARTS
+    let origin = add_glyph(f, glyph, 0, mut parts, mut out)?
+    if origin != 0 {
+        for p in mut out.points { p.x -= origin }
+    }
+    out
+}
+
+/// Appends a glyph and returns the x of its origin: where its left side bearing says zero is.
+priv fn add_glyph(f: Font, glyph: u64, depth: u64, mut parts: u64, mut out: Outline) -> i64 fails { Malformed } {
+    let d = f.data.view_of()
+    if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
+    let start = if f.long_loca { u32_at(d, f.loca, glyph * 4)? } else { u16_at(d, f.loca, glyph * 2)? * 2 }
+    let end = if f.long_loca { u32_at(d, f.loca, glyph * 4 + 4)? } else { u16_at(d, f.loca, glyph * 2 + 2)? * 2 }
+    if end < start || end > f.glyf.len { fail malformed(f.loca, glyph, .BadValue) }
+    spend(mut parts, 1, f.glyf, start)?
+    if start == end { return 0 }
+    let t = Table { tag: GLYF, at: f.glyf.at + start, len: end - start }
+    let contours = i16_at(d, t, 0)?
+    let origin = (i16_at(d, t, 2)? - bearing_units(f, glyph)?) * UNIT
+    if contours >= 0 {
+        add_simple(d, t, contours.to_u64(), mut out)?
+        return origin
+    }
+    if depth == MAX_DEPTH { fail malformed(t, 0, .TooComplex) }
+    add_composite(f, t, depth, origin, mut parts, mut out)?
+}
+
+priv fn add_simple(d: [u8], t: Table, contours: u64, mut out: Outline) fails { Malformed } {
+    let first = out.points.len()
+    let count = 0u64
+    for i in 0..contours {
+        let at = 10 + i * 2
+        let end = u16_at(d, t, at)? + 1
+        if end <= count { fail malformed(t, at, .BadValue) }
+        count = end
+        out.ends.push(first + end)
+    }
+    if first + count > MAX_POINTS { fail malformed(t, 10, .TooComplex) }
+    let at = 10 + contours * 2
+    at += 2 + u16_at(d, t, at)?
+
+    let flags: Vec<u8> = []
+    while flags.len() < count {
+        let flag = u8_at(d, t, at)?
+        at += 1
+        let times = 1u64
+        if flag & 8 != 0 {
+            times += u8_at(d, t, at)?
+            at += 1
+        }
+        if times > count - flags.len() { fail malformed(t, at, .BadValue) }
+        for _ in 0..times { flags.push(flag.to_u8()) }
+    }
+    let x = 0i64
+    for i in 0..count {
+        x += delta(d, t, mut at, flags[i].to_u64(), 2, 16)?
+        out.points.push(Point { x: x * UNIT, y: 0, on_curve: flags[i] & 1 != 0 })
+    }
+    let y = 0i64
+    for i in 0..count {
+        y += delta(d, t, mut at, flags[i].to_u64(), 4, 32)?
+        out.points[first + i].y = y * UNIT
+    }
+    if count > 0 { check_range(t, out, first)? }
+}
+
+/// One packed coordinate step. `short` marks a one-byte step whose sign is in `same`. Without
+/// `short`, `same` means no step.
+priv fn delta(d: [u8], t: Table, mut at: u64, flag: u64, short: u64, same: u64) -> i64 fails { Malformed } {
+    if flag & short != 0 {
+        let v = u8_at(d, t, at)?.to_i64()
+        at += 1
+        return if flag & same != 0 { v } else { -v }
+    }
+    if flag & same != 0 { return 0 }
+    let v = i16_at(d, t, at)?
+    at += 2
+    v
+}
+
+/// Later arithmetic relies on this bound to stay inside 64 bits.
+priv fn check_range(t: Table, out: Outline, first: u64) fails { Malformed } {
+    for i in first..out.points.len() {
+        let p = out.points[i]
+        if p.x > MAX_COORDINATE || p.x < -MAX_COORDINATE || p.y > MAX_COORDINATE || p.y < -MAX_COORDINATE {
+            fail malformed(t, 0, .BadValue)
+        }
+    }
+}
+
+priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64, mut out: Outline) -> i64 fails { Malformed } {
+    let d = f.data.view_of()
+    let base = out.points.len()
+    let at = 10u64
+    let found_origin = origin
+    let more = true
+    while more {
+        let flags = u16_at(d, t, at)?
+        let child = u16_at(d, t, at + 2)?
+        more = flags & 0x20 != 0
+        let args_at = at + 4
+        let words = flags & 1 != 0
+        let offsets = flags & 2 != 0
+        at = args_at + (if words { 4 } else { 2 })
+        let step: u64 = if words { 2 } else { 1 }
+
+        // 2.14 fixed point: x' = a x + c y, y' = b x + e y.
+        let a = 16384i64
+        let b = 0i64
+        let c = 0i64
+        let e = 16384i64
+        if flags & 0x08 != 0 {
+            a = i16_at(d, t, at)?
+            e = a
+            at += 2
+        } else if flags & 0x40 != 0 {
+            a = i16_at(d, t, at)?
+            e = i16_at(d, t, at + 2)?
+            at += 4
+        } else if flags & 0x80 != 0 {
+            a = i16_at(d, t, at)?
+            b = i16_at(d, t, at + 2)?
+            c = i16_at(d, t, at + 4)?
+            e = i16_at(d, t, at + 6)?
+            at += 8
+        }
+
+        let first = out.points.len()
+        let child_origin = add_glyph(f, child, depth + 1, mut parts, mut out)?
+        if flags & 0x200 != 0 { found_origin = child_origin }
+        if a != 16384 || b != 0 || c != 0 || e != 16384 {
+            for i in first..out.points.len() {
+                let p = out.points[i]
+                let x = floor_div(p.x * a + p.y * c + 8192, 16384)
+                let y = floor_div(p.x * b + p.y * e + 8192, 16384)
+                out.points[i].x = x
+                out.points[i].y = y
+            }
+        }
+
+        let dx = 0i64
+        let dy = 0i64
+        if offsets {
+            dx = argument(d, t, args_at, words)? * UNIT
+            dy = argument(d, t, args_at + step, words)? * UNIT
+            // Offsets are scaled with the part only when the font says so.
+            if flags & 0x1800 == 0x800 {
+                dx = floor_div(dx * length(a, b) + 8192, 16384)
+                dy = floor_div(dy * length(c, e) + 8192, 16384)
+            }
+        } else {
+            // The arguments name a point already placed and a point of this part to put on it.
+            let placed = base + (if words { u16_at(d, t, args_at)? } else { u8_at(d, t, args_at)? })
+            let own = first + (if words { u16_at(d, t, args_at + step)? } else { u8_at(d, t, args_at + step)? })
+            if placed >= first || own >= out.points.len() { fail malformed(t, args_at, .BadValue) }
+            dx = out.points[placed].x - out.points[own].x
+            dy = out.points[placed].y - out.points[own].y
+        }
+        for i in first..out.points.len() {
+            out.points[i].x += dx
+            out.points[i].y += dy
+        }
+        check_range(t, out, first)?
+    }
+    found_origin
+}
+
+priv fn argument(d: [u8], t: Table, at: u64, words: bool) -> i64 fails { Malformed } {
+    if words { i16_at(d, t, at)? } else { u8_at(d, t, at)?.to_i8().to_i64() }
+}
+
+/// Length of the vector (a, b), rounded down.
+priv fn length(a: i64, b: i64) -> i64 {
+    if b == 0 { return if a < 0 { -a } else { a } }
+    let square = a * a + b * b
+    let root = 0i64
+    let bit = 32768i64
+    while bit > 0 {
+        let next = root + bit
+        if next * next <= square { root = next }
+        bit /= 2
+    }
+    root
+}

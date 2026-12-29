@@ -1,0 +1,88 @@
+namespace font
+
+test "reads names, style and size of the glyph set" {
+    let f = parse(sample())?
+    assert f.family() == "Demo"
+    assert f.style() == "Thin"
+    assert f.weight() == 400
+    assert !f.is_italic()
+    assert f.glyph_count() == 5
+}
+
+test "maps characters to glyphs" {
+    let f = parse(sample())?
+    assert f.glyph_id('A')? == 1
+    assert f.glyph_id('C')? == 3
+    assert f.glyph_id(' ')? == 4
+    assert f.glyph_id('D')? == 0
+    assert f.glyph_id('@')? == 0
+    assert f.glyph_id(0x1F600)? == 0
+}
+
+test "prefers the 32-bit character map" {
+    let wide = words([0, 2, 0, 3, 0, 20, 0, 4, 0, 60, 4, 40, 0, 2, 0, 0, 0, 0xFFFF, 0, 0xFFFF, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 28, 0, 0, 0, 1, 1, 0xF600, 1, 0xF602, 0, 1])
+    let f = parse(sample_with("cmap", move wide))?
+    assert f.glyph_id(0x1F601)? == 2
+    assert f.glyph_id(0x1F603)? == 0
+    assert f.glyph_id('A')? == 0
+}
+
+test "simple outlines keep control points" {
+    let o = parse(sample())?.outline(2)?
+    assert o.ends.len() == 1 && o.ends[0] == 3
+    assert o.points[0] == Point { x: 0, y: 0, on_curve: true }
+    assert o.points[1] == Point { x: 200 * UNIT, y: 400 * UNIT, on_curve: false }
+    assert o.points[2] == Point { x: 400 * UNIT, y: 0, on_curve: true }
+}
+
+test "composite outlines are scaled and moved" {
+    let o = parse(sample())?.outline(3)?
+    assert o.points.len() == 4
+    assert o.points[0] == Point { x: 150 * UNIT, y: 50 * UNIT, on_curve: true }
+    assert o.points[2] == Point { x: 350 * UNIT, y: 400 * UNIT, on_curve: true }
+}
+
+test "a space has no outline" {
+    assert parse(sample())?.outline(4)?.points.is_empty()
+}
+
+test "a composite that contains itself fails" {
+    let glyf = words([-1, 0, 0, 0, 0, 0x0003, 0, 0, 0])
+    let parts = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != "glyf" && p.tag != "loca"]
+    parts.push(Part { tag: "glyf", body: move glyf })
+    parts.push(Part { tag: "loca", body: words([0, 0, 0, 18, 0, 18, 0, 18, 0, 18, 0, 18]) })
+    let f = parse(assemble(parts))?
+    let problem = try { let o = f.outline(0)?; o.points.len(); "drawn" } catch { Malformed { problem, .. } => "$problem" }
+    assert problem == "Problem.TooComplex"
+}
+
+priv fn verdict(move data: Vec<u8>) -> str {
+    try {
+        let f = parse(move data)?
+        "ok ${f.glyph_count()}"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+    }
+}
+
+test "fonts that need more than this package names the feature" {
+    assert verdict(b"OTTO\x00\x00\x00\x00") == "Feature.CffOutlines"
+    assert verdict(b"ttcf\x00\x00\x00\x00") == "Feature.FontCollection"
+    assert verdict(b"wOF2\x00\x00\x00\x00") == "Feature.CompressedFont"
+    assert verdict(sample_with("fvar", words([0]))) == "Feature.VariableFont"
+    assert verdict(sample_with("COLR", words([0]))) == "Feature.ColorGlyphs"
+    assert verdict(sample_with("morx", words([0]))) == "Feature.AppleLayout"
+    assert verdict(sample_with("cmap", words([0, 1, 1, 0, 0, 12, 0, 262]))) == "Feature.CharacterMap"
+}
+
+test "missing tables are named" {
+    assert verdict(sample_without("glyf")) == "glyf Problem.Truncated"
+    assert verdict(sample_without("cmap")) == "cmap Problem.Truncated"
+    assert verdict([]) == "file Problem.Truncated"
+}
+
+test "messages say what is unsupported and where" {
+    let u = Unsupported { feature: .MissingGlyph, at: 3, codepoint: 0x20AC }
+    assert u.message() == "unsupported: characters missing from the font at byte 3, U+20AC"
+}

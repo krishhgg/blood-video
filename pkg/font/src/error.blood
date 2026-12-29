@@ -1,0 +1,110 @@
+namespace font
+
+/// What is wrong with the bytes at `Malformed.at`.
+@derive(Copy, Eq, Show)
+pub enum Problem {
+    /// The data ends before a value it promises.
+    Truncated
+    /// A value is outside the range the format allows, or contradicts another table.
+    BadValue
+    /// Reading on would cost more work than any real font needs.
+    TooComplex
+}
+
+/// The font file is damaged. `at` is a byte offset inside `table`.
+pub struct Malformed {
+    pub table: str
+    pub at: u64
+    pub problem: Problem
+}
+
+/// A size, offset or mask that this package refuses to compute.
+@derive(Copy, Eq, Show)
+pub enum OutOfRange {
+    /// Sizes run from 0 to `MAX_SIZE`.
+    Size
+    /// Offsets run from 0 up to, but not including, `ONE`.
+    Offset
+    /// The glyph would cover more pixels, or take more work to fill, than the limit.
+    Mask
+}
+
+/// Something browsers handle and this package does not yet.
+@derive(Copy, Eq, Show)
+pub enum Feature {
+    CffOutlines
+    VariableFont
+    FontCollection
+    CompressedFont
+    ColorGlyphs
+    BitmapGlyphs
+    /// Apple's morx, mort or kerx tables, in a font without the OpenType equivalent.
+    AppleLayout
+    /// The font only has a character map this package cannot read.
+    CharacterMap
+    /// The font has no glyph for the character, so a browser would try the next font.
+    MissingGlyph
+    ControlCharacter
+    CombiningMark
+    /// Zero-width joiners, variation selectors, soft hyphens and similar.
+    InvisibleCharacter
+    BidirectionalText
+    /// The character is outside the scripts tested so far: Latin, Greek, Cyrillic and common symbols.
+    Script
+    /// The font replaces these glyphs by default, for example an fi ligature.
+    Substitution
+    /// Digits around U+2044, which browsers set as a fraction when the font can.
+    AutomaticFraction
+    /// The font moves these glyphs with a rule other than pair kerning.
+    Positioning
+}
+
+/// Browsers would draw this text differently from what this package can do, so nothing is drawn.
+///
+/// `at` is the byte offset in the text and `codepoint` the character there. Both are 0 when the
+/// whole font is unsupported. `tag` is the OpenType feature or table responsible, or empty.
+pub struct Unsupported {
+    pub feature: Feature
+    pub at: u64 = 0
+    pub codepoint: u32 = 0
+    pub tag: str = ""
+}
+
+pub fn Unsupported.message(u: Unsupported) -> str {
+    let what = match u.feature {
+        .CffOutlines => "CFF outlines",
+        .VariableFont => "variable fonts",
+        .FontCollection => "font collections",
+        .CompressedFont => "WOFF and WOFF2 files",
+        .ColorGlyphs => "colour glyphs",
+        .BitmapGlyphs => "bitmap glyphs",
+        .AppleLayout => "Apple layout tables",
+        .CharacterMap => "this font's character map",
+        .MissingGlyph => "characters missing from the font",
+        .ControlCharacter => "control characters",
+        .CombiningMark => "combining marks",
+        .InvisibleCharacter => "invisible formatting characters",
+        .BidirectionalText => "right-to-left text",
+        .Script => "this script",
+        .Substitution => "glyph substitution such as ligatures",
+        .AutomaticFraction => "automatic fractions",
+        .Positioning => "glyph positioning other than pair kerning",
+    }
+    let out = "unsupported: $what"
+    if !u.tag.is_empty() { out.push(" (${u.tag})") }
+    if u.codepoint != 0 { out.push(" at byte ${u.at}, U+${hex(u.codepoint)}") }
+    out
+}
+
+priv fn hex(n: u32) -> str {
+    let digits: [u8] = b"0123456789ABCDEF"
+    let out = std.bytes.Bytes.new()
+    let shift: u32 = 24
+    while shift > 0 {
+        shift -= 4
+        if shift < 16 || (n >> shift) != 0 {
+            out.push_byte(digits[((n >> shift) & 15).to_u64()])
+        }
+    }
+    out.to_str() ?? ""
+}
