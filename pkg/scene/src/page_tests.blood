@@ -1,0 +1,266 @@
+namespace bvideo.scene
+
+/// Turns a piece of HTML with quoted attributes into the operations that build it.
+priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
+    let ops: Vec<bvideo.contract.Op> = []
+    let open: Vec<u32> = [0]
+    let id = 0u32
+    let rest = html[0..]
+    while !rest.is_empty() {
+        let end = rest.find("<") ?? rest.len()
+        if end > 0 {
+            id += 1
+            ops.push(.CreateText { id, text: rest[0..end].clone() })
+            ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
+            rest = rest[end..]
+            continue
+        }
+        let close = rest.find(">") ?? break
+        let tag = rest[1..close].trim()
+        rest = rest[close + 1..]
+        if tag.starts_with("/") {
+            let _ = open.pop() ?? 0
+            continue
+        }
+        let name = tag[0..tag.find(" ") ?? tag.len()].clone()
+        id += 1
+        ops.push(.Create { id, tag: name.clone(), source: .None })
+        // These pages have the default of the browser.
+        ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" })
+        // Names and values take turns between the quotes.
+        let parts: Vec<str> = []
+        let attributes = tag[name.len()..].clone()
+        for p in attributes.split("\"") { parts.push(p.trim()) }
+        for i in 1..parts.len() {
+            if parts[i - 1] == "style=" {
+                for d in declarations(parts[i]) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
+            } else if parts[i - 1] == "src=" {
+                ops.push(.SetAttribute { id, name: "src", value: parts[i].clone() })
+            }
+        }
+        ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
+        if name != "img" && name != "br" { open.push(id) }
+    }
+    ops
+}
+
+/// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
+/// document. None for an element without a box.
+priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
+    let found: Vec<Option<(i64, i64, i64, i64)>> = Vec.filled(t.nodes.len(), .None)
+    let left: Vec<(u64, i64, i64)> = [(0u64, 0i64, 0i64)]
+    while (try left.pop()).ok() is .Some((at, x, y)) {
+        let p = laid.placed[at]
+        if !laid.boxes[at].is_anonymous { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
+        for child in laid.boxes[at].children { left.push((child, x + p.x, y + p.y)) }
+    }
+    let out: Vec<Option<(i64, i64, i64, i64)>> = []
+    let next: Vec<u64> = [ROOT]
+    while (try next.pop()).ok() is .Some(place) {
+        if place != ROOT && t.node(place).kind != .Text && t.node(place).text != "br" { out.push(found[place]) }
+        let children = t.children(place)
+        for i in 0..children.len() { next.push(children[children.len() - 1 - i]) }
+    }
+    out
+}
+
+priv fn page(html: str, width: u32, height: u32) -> (Vec<Option<(i64, i64, i64, i64)>>, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let river = ImageFacts { url: "../title-card/public/river.png", width: 960, height: 1200 }
+    let laid = lay_out(t, [move river], width, height)
+    (boxes_of(t, laid), [d.code.clone() for d in laid.found.list])
+}
+
+@derive(Copy, std.Json)
+priv struct Bounds { x: f64, y: f64, width: f64, height: f64 }
+
+@derive(std.Json)
+priv struct Element { path: str, box: Bounds }
+
+@derive(std.Json)
+priv struct Reference { width: u32, height: u32, elements: Vec<Element> }
+
+/// How many units the box is off at its worst side, or none if only one of the two exists.
+priv fn miss(got: Option<(i64, i64, i64, i64)>, wanted: Option<(f64, f64, f64, f64)>) -> Option<f64> {
+    if got.is_none() && wanted.is_none() { return .Some(0.0) }
+    let .Some((x, y, w, h)) = got else { return .None }
+    let .Some((a, b, c, d)) = wanted else { return .None }
+    let worst = 0.0f64
+    for (one, other) in [(x, a), (y, b), (w, c), (h, d)] { worst = std.f64.max(worst, (one.to_f64() - other).abs()) }
+    .Some(worst)
+}
+
+test "boxes of the layout pages are where Chromium puts them" {
+    provide { std.sys.Host } {
+        let refused: Vec<str> = []
+        for name in PAGES {
+            let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
+            let wanted = std.json.decode<Reference>(std.sys.Fs.read_text("fixtures/layout/reference/linux-x64/$name.json")?)?
+            let (got, codes) = page(html[html.find("<div id=\"root\"")?..html.find("</body>")?].trim(), wanted.width, wanted.height)?
+            if !codes.is_empty() {
+                for c in codes { assert c == "BV5001" }
+                refused.push(name.clone())
+                continue
+            }
+            assert got.len() == wanted.elements.len()
+            for i in 0..got.len() {
+                let b = wanted.elements[i].box
+                // Not only within half a pixel, but exact.
+                assert miss(got[i], .Some((b.x * 64.0, b.y * 64.0, b.width * 64.0, b.height * 64.0))) == .Some(0.0)
+            }
+        }
+        assert refused == [n.clone() for n in REFUSED]
+    }
+}
+
+/// Compares recorded layouts, and returns how many of them are refused, and how many are not exact.
+priv fn compare(file: str) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let refused = 0u64
+    let inexact = 0u64
+    for i in 0..lines.len() / 2 {
+        let (got, codes) = page(lines[2 * i], 640, 360)?
+        if !codes.is_empty() {
+            refused += 1
+            continue
+        }
+        let boxes = [b.clone() for b in lines[2 * i + 1].split(" ")]
+        assert got.len() == boxes.len()
+        let worst = 0.0f64
+        for k in 0..got.len() {
+            let wanted: Option<(f64, f64, f64, f64)> = .None
+            if boxes[k] != "-" {
+                let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
+                wanted = .Some((n[0], n[1], n[2], n[3]))
+            }
+            // Chromium rounds some shares the other way, so 1/32 px is allowed.
+            let off = miss(got[k], wanted) ?? 1000000.0
+            if off > 2.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
+            worst = std.f64.max(worst, off)
+        }
+        if worst > 0.0 { inexact += 1 }
+    }
+    (refused, inexact)
+}
+
+test "random blocks are as in Chromium" {
+    // The 51 have `align-content` on a block, or `align-self` on an absolute box that is too long.
+    provide { std.sys.Host } { assert compare("blocks.txt")? == (51, 0) }
+}
+
+test "random flex boxes are as in Chromium" {
+    // Refused are `align-content` and `align-self` as above, and kinds that docs/css.md lists.
+    provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
+}
+
+test "layouts with every other word are as in Chromium" {
+    provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
+}
+
+test "layouts that once differed are as in Chromium or refused" {
+    provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
+}
+
+priv fn repeated(text: str, times: u64) -> str {
+    let out = ""
+    for _ in 0..times { out.push(text) }
+    out
+}
+
+test "deep and wide trees are laid out or refused" {
+    for style in ["", "display: flex", "display: flex; flex-direction: column", "display: flex; flex-wrap: wrap; height: 50%", "position: absolute", "padding: 9e6px; margin: -9e6px"] {
+        let open = "<div style=\"$style\">"
+        let reaches_far = style.contains("9e6px")
+        for (depth, limited) in [(100u64, false), (512, style.contains("flex"))] {
+            let (boxes, codes) = page("${repeated(open, depth)}${repeated("</div>", depth)}", 1920, 1080)?
+            assert boxes.len() == depth
+            assert codes == if reaches_far { ["BV5001"] } else { [] } || (limited && codes.contains("BV5002"))
+        }
+        let (boxes, codes) = page("$open${repeated("$open</div>", 5000)}</div>", 1920, 1080)?
+        assert boxes.len() == 5001 && codes == if reaches_far { ["BV5001"] } else { [] }
+    }
+}
+
+test "images that are missing are reported" {
+    assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
+    assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
+}
+
+/// Pages with text.
+priv const REFUSED: [str; 15] = [
+    "flex-align-baseline", "opacity", "rounded-clip", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
+    "text-wrap", "transform-text",
+]
+
+priv const PAGES: [str; 47] = [
+    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
+    "block-min-max", "box-sizing", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
+    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "gradients", "image-fixed",
+    "image-scaled", "opacity", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
+    "rounded-corners", "shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
+    "text-wrap", "transform-nested", "transform-text", "transforms",
+]
+
+test "the largest images and margins stay within the limits" {
+    let t = Tree.new()
+    t.apply(operations("<img src=\"big\" style=\"display: block\"/><div style=\"margin: -9e6px\"><div style=\"margin: -9e6px\"><div style=\"margin: -9e6px\"></div></div></div>"))?
+    let laid = lay_out(t, [ImageFacts { url: "big", width: 0xFFFF_FFFF, height: 0xFFFF_FFFF }], 640, 360)
+    for i in 1..laid.placed.len() { assert laid.placed[i].width <= MAX_UNITS && laid.placed[i].height <= MAX_UNITS }
+    assert laid.placed[1].width == MAX_UNITS && laid.placed[4].width == MAX_UNITS
+}
+
+test "boxes that reach further than Chromium can add up are refused" {
+    for (own, item, count, fits) in [
+        ("display: flex", "width: 9000000px; flex-shrink: 0", 3u64, true), ("display: flex", "width: 9000000px; flex-shrink: 0", 4, false),
+        ("display: flex; flex-direction: column", "height: 9000000px; flex-shrink: 0", 3, true), ("display: flex; flex-direction: column", "height: 9000000px; flex-shrink: 0", 4, false),
+        ("display: flex; flex-direction: column; flex-wrap: wrap; height: 9px", "width: 9000000px; height: 9px", 3, true), ("display: flex; flex-direction: column; flex-wrap: wrap; height: 9px", "width: 9000000px; height: 9px", 4, false),
+        ("", "height: 9000000px", 3, true), ("", "height: 9000000px", 4, false),
+    ] {
+        assert page("<div style=\"$own\">${repeated("<div style=\"$item\"></div>", count)}</div>", 640, 360)?.1 == if fits { [] } else { ["BV5001"] }
+    }
+    // Sums that only the way to the result passes through.
+    let row = "<div style=\"display: flex\">"
+    let column = "<div style=\"display: flex; flex-direction: column\">"
+    for html in [
+        // Sizes before they are shared out.
+        "$row${repeated("<div style=\"width: 9000000px\"></div>", 4)}</div>",
+        "$column${repeated("<div style=\"height: 9000000px; min-height: 0\"></div>", 4)}</div>",
+        "$row${repeated("<div style=\"margin: 0 -4500000px; flex-grow: 1\"></div>", 4)}</div>",
+        "$column${repeated("<div style=\"margin: -4500000px 0; flex-grow: 1\"></div>", 4)}</div>",
+        // Large margins that others take back.
+        "$row${repeated("<div style=\"width: 9000000px; flex-shrink: 0; margin-right: 9000000px\"></div>", 2)}${repeated("<div style=\"margin-left: -10000000px\"></div>", 2)}</div>",
+        "$column${repeated("<div style=\"height: 9000000px; flex-shrink: 0; margin-bottom: 9000000px\"></div>", 2)}${repeated("<div style=\"margin-top: -10000000px\"></div>", 2)}</div>",
+        "${repeated("<div style=\"height: 9000000px; margin-bottom: 9000000px\"></div>", 2)}${repeated("<div style=\"height: 1px; margin-top: -10000000px\"></div>", 2)}",
+        "<div style=\"display: flex; flex-wrap: wrap; width: 9px\">${repeated("<div style=\"width: 9px; height: 9000000px; margin-bottom: -9000000px\"></div>", 2)}</div>",
+        // One box alone.
+        "<div style=\"box-sizing: border-box; padding: 0 10000000px; border: 10000000px solid\"></div>",
+        "<div style=\"box-sizing: border-box; padding: 10000000px 0; border-style: solid; border-width: 10000000px 0\"></div>",
+        "<div style=\"position: absolute; left: 10000000px; right: -10000000px; margin: 0 -7000000px 0 7000000px\"></div>",
+        "<div style=\"position: absolute; top: 10000000px; bottom: -10000000px; margin: 7000000px 0 -7000000px\"></div>",
+        "<div style=\"position: absolute; left: -10000000px; right: -10000000px; margin: 0 -10000000px\"></div>",
+        "<div style=\"position: absolute; top: -10000000px; bottom: -10000000px; margin: -10000000px 0\"></div>",
+        "<div style=\"margin: 0 -9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"></div></div></div>",
+        // A relative box that goes back to where it would have been.
+        "<div style=\"position: relative; width: 640px; height: 360px\">${repeated("<div style=\"padding-left: 8500000px\">", 3)}<div style=\"margin-left: 10000000px; position: relative; left: -10000000px; width: 10px; height: 10px\"></div>${repeated("</div>", 4)}",
+        "<div style=\"position: relative; width: 640px; height: 360px\">${repeated("<div style=\"padding-top: 8500000px\">", 3)}<div style=\"margin-top: 10000000px; position: relative; top: -10000000px; width: 10px; height: 10px\"></div>${repeated("</div>", 4)}",
+    ] {
+        assert page(html, 640, 360)?.1 == ["BV5001"]
+    }
+    for side in ["left", "top"] {
+        let far = "<div style=\"position: relative; $side: 9000000px\">"
+        assert page("${repeated(far, 3)}${repeated("</div>", 3)}", 640, 360)?.1 == []
+        assert page("${repeated(far, 4)}${repeated("</div>", 4)}", 640, 360)?.1 == ["BV5001"]
+        assert page("${repeated(far, 5)}${repeated("</div>", 5)}", 640, 360)?.1 == ["BV5001"]
+    }
+}
+
+test "many boxes with huge margins and gaps do not overflow" {
+    for (own, item) in [("justify-content: space-between", "margin: 0 -1000000000%"), ("", "margin: 0 auto; width: 0; padding: 0; flex-basis: 0; margin-left: -1e6px"), ("justify-content: space-evenly; flex-wrap: wrap; column-gap: 9e6px", "margin: 0 -9e6px"), ("flex-direction: column; justify-content: space-around", "margin: -1000000000% 0")] {
+        let (boxes, codes) = page("<div style=\"display: flex; $own\">${repeated("<div style=\"$item\"></div>", 40000)}</div>", 640, 360)?
+        assert boxes.len() == 40001 && codes == ["BV5001"]
+    }
+}

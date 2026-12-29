@@ -1,0 +1,2009 @@
+color	rebeccapurple	1	rgb(102, 51, 153)
+color	rgb(120% 120% 100% / 1.5)	1	rgb(255, 255, 255)
+color	#aa14A	0	
+color	tan	1	rgb(210, 180, 140)
+color	#6dde4F0	0	
+color	#01b2d4	1	rgb(1, 178, 212)
+color	RGB(1, 127.49, 1)	1	rgb(1, 127, 1)
+color	transparent	1	rgba(0, 0, 0, 0)
+color	RGB(1, 128, 12.5)	1	rgb(1, 128, 13)
+color	rgb(10%, 100%, 100%)	1	rgb(26, 255, 255)
+color	rgb(128, 127.49, 1, 55%)	1	rgba(128, 127, 1, 0.55)
+color	rgb(128 255 0 / 0.25)	1	rgba(128, 255, 0, 0.25)
+color	hsla(359 0% 10%)	1	rgb(26, 26, 26)
+color	hsl(0.3turn, -4, 0%, 0.25)	0	
+color	rgb(0%, 33.3%, 120%, .5)	1	rgba(0, 85, 255, 0.5)
+color	hsl(0.3turn 100% 120%)	1	rgb(255, 255, 255)
+color	hsl(90 255 0% / 0)	1	rgba(0, 0, 0, 0)
+color	#a1F3	1	rgba(170, 17, 255, 0.2)
+color	#4ddbFb2	0	
+color	rgb(-5% 100% 300 / .5)	1	rgba(0, 255, 255, 0.5)
+color	rgb(-4 127.49 77 / 0)	1	rgba(0, 127, 77, 0)
+color	rgb(120% 33.3% 10% / 1)	1	rgb(255, 85, 26)
+color	#c4cA	1	rgba(204, 68, 204, 0.667)
+color	grayish	0	
+color	hsl(0 255 120% / 0)	1	rgba(176, 255, 255, 0)
+color	darkslategrey	1	rgb(47, 79, 79)
+color	hsla(-40, -5%, 50%)	1	rgb(128, 128, 128)
+color	hsl(120deg 0 50% / 0.25)	1	rgba(128, 128, 128, 0.25)
+color	hsla(-40 -5% 87.5% / 0.25)	1	rgba(223, 223, 223, 0.25)
+color	hsl(2rad 77 50% / 0)	1	rgba(47, 226, 29, 0)
+color	rgb(127.49 1 255)	1	rgb(127, 1, 255)
+color	rgb(50%, 0%, -5%, 1)	1	rgb(128, 0, 0)
+color	hsl(90 120% 0%)	1	rgb(0, 0, 0)
+color	hsl(359, -4, 10%, 1.5)	0	
+color	hsl(2rad, 128, 33.3%)	0	
+color	rgba(0, 1, 300)	1	rgb(0, 1, 255)
+color	hsl(17, 120%, 100%, 55%)	1	rgba(255, 255, 255, 0.55)
+color	hsl(-40 77 87.5% / 1)	1	rgb(248, 199, 231)
+color	#89e3	1	rgba(136, 153, 238, 0.2)
+color	rgb(-5%, 87.5%, 12.5)	0	
+color	#aabb3452	1	rgba(170, 187, 52, 0.32)
+color	rgb(0% 120% 300)	1	rgb(0, 255, 255)
+color	hsl(359 10% 50% / .5)	1	rgba(140, 115, 115, 0.5)
+color	hsla(17, 0%, 100%, 1.5)	1	rgb(255, 255, 255)
+color	hsl(359, 254.5, 0%, 55%)	0	
+color	#20cf	1	rgb(34, 0, 204)
+color	currentcolor	1	rgb(1, 2, 3)
+color	RGB(0 255 128 / .5)	1	rgba(0, 255, 128, 0.5)
+color	red	1	rgb(255, 0, 0)
+color	rgba(128 -4 0)	1	rgb(128, 0, 0)
+color	rgb(120% 50% 0% / 0.25)	1	rgba(255, 128, 0, 0.25)
+color	rgb(120% 100% 120% / 1.5)	1	rgb(255, 255, 255)
+color	hsl(400 50% -5% / .5)	1	rgba(0, 0, 0, 0.5)
+color	hsl(120deg, 12.5, 120%, 1.5)	0	
+color	hsla(17, 33.3%, -5%)	1	rgb(0, 0, 0)
+color	#4FAF9	0	
+color	rgba(300, 127.49, 0)	1	rgb(255, 127, 0)
+color	hsl(2rad, 128, 10%)	0	
+color	hsl(17, 128, 33.3%, 0)	0	
+color	rgba(0, 254.5, 255)	1	rgb(0, 255, 255)
+color	rgb(-5% 100% 128)	1	rgb(0, 255, 128)
+color	#040621	1	rgb(4, 6, 33)
+color	#1fd6A1	1	rgb(31, 214, 161)
+color	hsl(-40, 127.49, 120%)	0	
+color	#9c20	1	rgba(153, 204, 34, 0)
+color	rgb(12.5 127.49 77)	1	rgb(13, 127, 77)
+color	hsl(90, 0, 50%, 0.25)	0	
+color	rgb(50%, 50%, 33.3%)	1	rgb(128, 128, 85)
+color	hsl(90, 0, -5%)	0	
+color	hsl(17 12.5 50%)	1	rgb(143, 121, 112)
+color	hsl(359, 33.3%, 33.3%, 0)	1	rgba(113, 57, 58, 0)
+color	hsla(2rad, 50%, 10%)	1	rgb(15, 38, 13)
+color	hsl(-40, -4, 33.3%, 55%)	0	
+color	#1052	1	rgba(17, 0, 85, 0.133)
+color	rgb(0 300 128 / 55%)	1	rgba(0, 255, 128, 0.55)
+color	rgb(50% 100% 77 / .5)	1	rgba(128, 255, 77, 0.5)
+color	hsl(-40 -4 33.3% / 1.5)	1	rgb(85, 85, 85)
+color	#74bb04c	0	
+color	hsl(0.3turn 10% 87.5% / 55%)	1	rgba(221, 226, 220, 0.55)
+color	hsl(120deg 12.5 87.5% / 1)	1	rgb(219, 227, 219)
+color	hsla(120deg, 33.3%, -5%, .5)	1	rgba(0, 0, 0, 0.5)
+color	rgb(10%, -5%, 87.5%)	1	rgb(26, 0, 223)
+color	hsla(17, 0%, 87.5%)	1	rgb(223, 223, 223)
+color	#35ca5	0	
+color	hsla(200.5, 0%, -5%)	1	rgb(0, 0, 0)
+color	hsl(-40, -4, 33.3%, 1)	0	
+color	rgb(0% 100% 33.3%)	1	rgb(0, 255, 85)
+color	#9c9464b	0	
+color	#7051c5	1	rgb(112, 81, 197)
+color	hsl(-40 -4 10%)	1	rgb(26, 26, 26)
+color	hsl(359 77 10%)	1	rgb(45, 6, 7)
+color	hsl(359 128 0%)	1	rgb(0, 0, 0)
+color	hsl(2rad 127.49 10% / 1.5)	1	rgb(0, 58, 0)
+color	hsl(90 127.49 10% / 55%)	1	rgba(26, 58, 0, 0.55)
+color	hsl(0.3turn 77 10%)	1	rgb(14, 45, 6)
+color	rgb(87.5% -5% 1 / 1)	1	rgb(223, 0, 1)
+color	rgb(-4, 0, 77)	1	rgb(0, 0, 77)
+color	rgba(254.5 254.5 254.5)	1	rgb(255, 255, 255)
+color	rgb(120%, 10%, 87.5%, 1)	1	rgb(255, 26, 223)
+color	RGB(-4 255 12.5)	1	rgb(0, 255, 13)
+color	Tomato	1	rgb(255, 99, 71)
+color	hsl(2rad, 0%, -5%)	1	rgb(0, 0, 0)
+color	rgba(12.5, 1, 300, 0.25)	1	rgba(13, 1, 255, 0.25)
+color	rgb(50% 33.3% -5%)	1	rgb(128, 85, 0)
+color	hsl(17, -5%, 87.5%, 55%)	1	rgba(223, 223, 223, 0.55)
+color	#282032bb	1	rgba(40, 32, 50, 0.733)
+color	hsl(0.3turn 254.5 33.3%)	1	rgb(0, 255, 0)
+color	rgb(100% 87.5% 12.5 / 55%)	1	rgba(255, 223, 13, 0.55)
+color	#510A20e	0	
+color	hsl(120deg, 12.5, -5%, 1)	0	
+color	hsla(-40 87.5% 50%)	1	rgb(239, 16, 165)
+color	#8ab39	0	
+color	rgb(87.5%, 120%, 10%)	1	rgb(223, 255, 26)
+color	rgb(50% 0% 1)	1	rgb(128, 0, 1)
+color	#2f632f32	1	rgba(47, 99, 47, 0.196)
+color	#90d	1	rgb(153, 0, 221)
+color	#6935a2	1	rgb(105, 53, 162)
+color	hsl(0.3turn, 10%, 33.3%)	1	rgb(80, 93, 76)
+color	rgb(100%, 87.5%, 254.5)	0	
+color	rgb(300, 127.49, 128)	1	rgb(255, 127, 128)
+color	#36Fb9	0	
+color	#0Aa157A8	1	rgba(10, 161, 87, 0.66)
+color	hsl(0.3turn 12.5 87.5%)	1	rgb(221, 227, 219)
+color	hsl(200.5, 87.5%, 100%)	1	rgb(255, 255, 255)
+color	hsl(400, 0, 100%, 0)	0	
+color	rgb(100%, 87.5%, -5%)	1	rgb(255, 223, 0)
+color	hsl(200.5 254.5 -5% / 0.25)	1	rgba(0, 0, 0, 0.25)
+color	rgb(127.49 300 77 / 1.5)	1	rgb(127, 255, 77)
+color	hsl(17, 100%, 87.5%)	1	rgb(255, 209, 191)
+color	rgb(12.5, 127.49, 0, 1.5)	1	rgb(13, 127, 0)
+color	rgb(-5% 0% 10% / .5)	1	rgba(0, 0, 26, 0.5)
+color	RGB(255 -4 1 / 1.5)	1	rgb(255, 0, 1)
+color	rgba(255, -4, -4)	1	rgb(255, 0, 0)
+color	hsl(2rad 128 50%)	1	rgb(0, 255, 0)
+color	#7c2d75e7	1	rgba(124, 45, 117, 0.906)
+color	rgb(77, 300, 255, 1.5)	1	rgb(77, 255, 255)
+color	RGB(-4, 128, 300)	1	rgb(0, 128, 255)
+color	hsl(400, 77, 0%)	0	
+color	rgb(10%, -5%, 33.3%, 0)	1	rgba(26, 0, 85, 0)
+color	RGB(12.5 12.5 127.49 / 1)	1	rgb(13, 13, 127)
+color	hsl(0.3turn, 77, 0%, 55%)	0	
+color	rgb(33.3%, 50%, 77, 0)	0	
+color	hsl(2rad, 254.5, 87.5%, 55%)	0	
+color	hsl(90 -4 50% / .5)	1	rgba(128, 128, 128, 0.5)
+color	hsl(2rad -5% 33.3%)	1	rgb(85, 85, 85)
+color	hsla(0.3turn 50% 120%)	1	rgb(255, 255, 255)
+color	hsla(90 33.3% 33.3% / 0)	1	rgba(85, 113, 57, 0)
+color	rgb(50% -5% -5% / 1.5)	1	rgb(128, 0, 0)
+color	rgb(127.49, 77, 128)	1	rgb(127, 77, 128)
+color	RGB(255 128 1)	1	rgb(255, 128, 1)
+color	rgb(77, -4, 12.5)	1	rgb(77, 0, 13)
+color	hsl(2rad 77 50%)	1	rgb(47, 226, 29)
+color	rgba(-4, 12.5, 1, 1.5)	1	rgb(0, 13, 1)
+color	rgb(100% -5% 120%)	1	rgb(255, 0, 255)
+color	hsla(200.5, 10%, 87.5%, 55%)	1	rgba(220, 224, 226, 0.55)
+color	#fe0b1F	1	rgb(254, 11, 31)
+color	rgb(0%, 100%, -5%, 1.5)	1	rgb(0, 255, 0)
+color	hsl(120deg, -5%, 87.5%)	1	rgb(223, 223, 223)
+color	hsl(0.3turn, 127.49, 87.5%)	0	
+color	#0b2	1	rgb(0, 187, 34)
+color	hsla(90, 100%, 120%, 0)	1	rgba(255, 255, 255, 0)
+color	#f04Acce	0	
+color	RGB(300, 300, 255, 1.5)	1	rgb(255, 255, 255)
+color	rgb(50%, 87.5%, -4, 1)	0	
+color	hsla(0.3turn 100% 10%)	1	rgb(10, 51, 0)
+color	hsl(0, 255, 10%)	0	
+color	rgb(0, 12.5, 254.5)	1	rgb(0, 13, 255)
+color	rgb(33.3% 120% 120% / 0.25)	1	rgba(85, 255, 255, 0.25)
+color	rgb(0%, 100%, 120%, 55%)	1	rgba(0, 255, 255, 0.55)
+color	hsl(0, 12.5, 87.5%, .5)	0	
+color	#ceF	1	rgb(204, 238, 255)
+color	rgb(120%, 10%, 50%, 55%)	1	rgba(255, 26, 128, 0.55)
+color	hsl(2rad 120% 120%)	1	rgb(255, 255, 255)
+color	rgb(33.3%, 0%, 255, 1)	0	
+color	hsl(-40 12.5 120% / 55%)	1	rgba(255, 255, 255, 0.55)
+color	rgb(50% 0% 10% / 0)	1	rgba(128, 0, 26, 0)
+color	rgba(300 -4 1)	1	rgb(255, 0, 1)
+color	RGB(0 255 -4)	1	rgb(0, 255, 0)
+color	rgba(1, 255, 0, 1.5)	1	rgb(1, 255, 0)
+color	#f73Ae1	1	rgb(247, 58, 225)
+color	rgb(33.3%, 10%, 1)	0	
+color	hsl(0.3turn 12.5 120% / 0.25)	1	rgba(255, 255, 255, 0.25)
+color	RGB(300, 128, 300)	1	rgb(255, 128, 255)
+color	hsl(400 300 -5% / .5)	1	rgba(0, 0, 0, 0.5)
+color	rgb(1, 300, 0, 0.25)	1	rgba(1, 255, 0, 0.25)
+color	hsl(359 1 33.3%)	1	rgb(86, 84, 84)
+color	rgb(0, 255, 12.5, 0)	1	rgba(0, 255, 13, 0)
+color	hsl(120deg 254.5 0% / 55%)	1	rgba(0, 0, 0, 0.55)
+color	hsl(0.3turn, 120%, 87.5%)	1	rgb(204, 255, 191)
+color	hsl(200.5 0 120% / 0.25)	1	rgba(255, 255, 255, 0.25)
+color	hsl(0.3turn, 100%, 50%)	1	rgb(51, 255, 0)
+color	rgb(0%, -5%, 300)	0	
+color	rgb(0% 0% 120% / 0)	1	rgba(0, 0, 255, 0)
+color	rgb(-5%, 87.5%, 128)	0	
+color	rgb(-5% 100% 77)	1	rgb(0, 255, 77)
+color	hsl(359 77 50%)	1	rgb(226, 29, 33)
+color	rgb(100% -5% 128)	1	rgb(255, 0, 128)
+color	#390	1	rgb(51, 153, 0)
+color	hsl(120deg, 0, 100%, 0.25)	0	
+color	rgb(77 12.5 77)	1	rgb(77, 13, 77)
+color	hsl(90, 77, 100%)	0	
+color	hsl(0 -4 87.5%)	1	rgb(223, 223, 223)
+color	rgb(100%, 10%, 128)	0	
+color	hsl(200.5 127.49 100%)	1	rgb(255, 255, 255)
+color	rgb(0% 100% 12.5 / 0.25)	1	rgba(0, 255, 13, 0.25)
+color	rgb(254.5 -4 0 / 0)	1	rgba(255, 0, 0, 0)
+color	hsla(120deg 100% -5%)	1	rgb(0, 0, 0)
+color	#0c1171	1	rgb(12, 17, 113)
+color	hsl(0 0% 50%)	1	rgb(128, 128, 128)
+color	rgba(255 -4 300)	1	rgb(255, 0, 255)
+color	hsla(0.3turn, -5%, 87.5%, 0.25)	1	rgba(223, 223, 223, 0.25)
+color	hsl(200.5, 50%, 87.5%, 1)	1	rgb(207, 228, 239)
+color	hsl(90, 255, 50%)	0	
+color	rgba(255, 77, 127.49, 1)	1	rgb(255, 77, 127)
+color	#67f0	1	rgba(102, 119, 255, 0)
+color	rgb(100% 50% -5%)	1	rgb(255, 128, 0)
+color	hsl(400, 100%, 100%, .5)	1	rgba(255, 255, 255, 0.5)
+color	hsl(2rad 1 33.3% / 55%)	1	rgba(84, 86, 84, 0.55)
+color	#2a6b0ea	0	
+color	rgb(12.5 1 -4 / 1)	1	rgb(13, 1, 0)
+color	rgba(127.49, 0, 0, 55%)	1	rgba(127, 0, 0, 0.55)
+color	rgb(87.5% -5% 300)	1	rgb(223, 0, 255)
+color	rgb(100% 10% 300 / 0.25)	1	rgba(255, 26, 255, 0.25)
+color	hsl(0.3turn, 87.5%, -5%, 0.25)	1	rgba(0, 0, 0, 0.25)
+color	RGB(128, 300, 255, 1)	1	rgb(128, 255, 255)
+color	#F34dc	0	
+color	hsl(90 12.5 87.5%)	1	rgb(223, 227, 219)
+color	rgb(120%, 87.5%, 33.3%, 55%)	1	rgba(255, 223, 85, 0.55)
+color	rgb(255 127.49 12.5 / 0)	1	rgba(255, 127, 13, 0)
+color	hsl(0, 12.5, 0%, 1)	0	
+color	hsl(-40 100% 33.3%)	1	rgb(170, 0, 113)
+color	RGB(255, -4, 254.5, .5)	1	rgba(255, 0, 255, 0.5)
+color	#2fa7	1	rgba(34, 255, 170, 0.467)
+color	hsla(17 87.5% 33.3% / 1)	1	rgb(159, 53, 11)
+color	hsl(200.5, 255, 100%, 55%)	0	
+color	hsla(2rad, 0%, 33.3%, 0.25)	1	rgba(85, 85, 85, 0.25)
+color	hsla(0.3turn, 50%, 50%, .5)	1	rgba(89, 191, 64, 0.5)
+color	hsl(400 33.3% 0% / 1.5)	1	rgb(0, 0, 0)
+color	hsl(0, 87.5%, 10%)	1	rgb(48, 3, 3)
+color	hsl(359, 77, 50%)	0	
+color	hsla(0.3turn 87.5% 50%)	1	rgb(61, 239, 16)
+color	#3587	1	rgba(51, 85, 136, 0.467)
+color	#c0fa0Fb1	1	rgba(192, 250, 15, 0.694)
+color	rgb(0%, 87.5%, 87.5%)	1	rgb(0, 223, 223)
+color	#573a80A	0	
+color	#cf00	1	rgba(204, 255, 0, 0)
+color	#da6aA4da	1	rgba(218, 106, 164, 0.855)
+color	hsl(90 33.3% 87.5% / 1.5)	1	rgb(223, 234, 213)
+color	hsl(120deg, 77, 100%)	0	
+color	rgb(0%, 0%, 0)	0	
+color	hsl(-40, 1, 50%)	0	
+background-color	rgb(-5% 87.5% 127.49)	1	
+background-color	hsl(90, 254.5, 33.3%)	0	
+background-color	#78eb8450	1	
+background-color	RGB(12.5, 128, 0)	1	
+background-color	hsl(200.5 0% -5%)	1	
+background-color	darkslategrey	1	
+background-color	hsl(17, 12.5, 10%, 0.25)	0	
+background-color	#e6b0	1	
+background-color	Tomato	1	
+background-color	hsl(2rad 127.49 87.5%)	1	
+background-color	rgba(255, 77, 127.49, 0)	1	
+background-color	hsla(90, 50%, -5%)	1	
+background-color	#0d4F	1	
+background-color	rgb(50%, 100%, 1)	0	
+background-color	hsl(17 50% 120%)	1	
+background-color	rgb(87.5% 120% 0% / 1.5)	1	
+background-color	#8dAe	1	
+background-color	red	1	
+background-color	grayish	0	
+background-color	hsla(17, 120%, 87.5%)	1	
+background-color	#513ac530	1	
+background-color	RGB(127.49 -4 128 / 0)	1	
+background-color	tan	1	
+background-color	#F96b3fd3	1	
+background-color	hsl(400, -5%, 10%)	1	
+background-color	#31f	1	
+background-color	hsl(17 -4 -5%)	1	
+background-color	hsla(0, 87.5%, 33.3%)	1	
+background-color	rgb(87.5% 33.3% 10%)	1	
+background-color	hsl(200.5, 10%, 50%)	1	
+background-color	transparent	1	
+background-color	hsl(200.5, 128, 120%, .5)	0	
+background-color	rebeccapurple	1	
+background-color	#aebf4ad	0	
+background-color	rgb(255, 77, 77, .5)	1	
+background-color	#7F4d	1	
+background-color	rgb(128 255 255 / 0)	1	
+background	#74f55	0	
+background	RGB(128 254.5 0 / 1.5)	1	
+background	none	1	
+background	linear-gradient(#dAF 0%, hsl(-40, -5%, 87.5%, .5) 50%, Tomato , #33a6b )	0	
+background	linear-gradient(0, rgb(50% -5% 87.5%) -5% 120%)	1	
+background	rgba(-4, 127.49, 254.5)	1	
+background	hsl(0 254.5 100%)	1	
+background	#933	1	
+background	rgb(120% 100% 12.5 / 1.5)	1	
+background	linear-gradient(#0F1fa9f8 -5% 120%, red -5% 0%, hsl(120deg 50% 87.5%) 10%)	1	
+background	hsla(0 120% 120% / 0)	1	
+background	hsl(400 120% 87.5%)	1	
+background	transparent	1	
+background	linear-gradient(#eA3f0e 10%)	1	
+background	linear-gradient(#f62ba1 -0.75rem, rgb(255, 1, 128) 12, hsl(90 87.5% 100%) 50%, darkslategrey )	0	
+background	hsla(0.3turn 100% 33.3%)	1	
+background	hsl(0 254.5 10% / 1.5)	1	
+background	linear-gradient(to left, rgba(255 1 254.5 / 55%) 2%, #c0d8AF4 )	0	
+background	linear-gradient(to bottom, red .5px, rebeccapurple 0% 100%)	1	
+background	hsl(200.5, 33.3%, 120%)	1	
+background	hsla(17 10% 0% / 0)	1	
+background	#f5a60bF	0	
+background	linear-gradient(#F0A , hsl(2rad, 127.49, 100%) , hsl(200.5 10% 0%) -5% 100%, hsl(17 0% 120%) 50%)	0	
+background	linear-gradient(0.0grad, rgb(10% 50% 254.5) , rgb(50%, 10%, 300, .5) )	0	
+background	linear-gradient(hsl(0.3turn, 12.5, 50%) )	0	
+background	linear-gradient(to right, #2bFAf07 none, #9b2 , rgb(-5%, 10%, 128) , rebeccapurple auto)	0	
+background	linear-gradient(-1deg, rgb(77, 77, 77) , #52f , transparent -1)	0	
+background	darkslategrey	1	
+background	hsl(2rad 10% 10% / .5)	1	
+background	linear-gradient(to right, #F6AF7 50% 0%, rgb(120%, 120%, 12.5, 55%) )	0	
+background-image	linear-gradient(transparent , grayish , hsla(17 50% 50% / 1) auto)	0	
+background-image	linear-gradient(0, rgb(33.3%, 50%, 87.5%, 1.5) none, hsl(359 254.5 10%) 120%)	0	
+background-image	linear-gradient(to top, hsl(400 1 10% / 0.25) 87.5%, hsla(90 100% 10% / 55%) 87.5%)	1	
+background-image	linear-gradient(rgba(255 12.5 127.49) 12px, #Fdf .5em, rgb(100%, 50%, 100%) 50%, hsl(17, -5%, 10%, 55%) )	1	
+background-image	linear-gradient(grayish 0, Tomato )	0	
+background-image	linear-gradient(RGB(12.5 77 300 / 1) 0.0deg, hsl(400, 87.5%, 10%) , hsla(400, 100%, 100%) , rgb(-5% 10% 0 / 55%) )	0	
+background-image	linear-gradient(-1deg, RGB(128, 300, 254.5, .5) .5deg, rgb(-4 -4 255 / 0.25) 33.3% 100%)	0	
+background-image	linear-gradient(hsla(17 33.3% -5% / 55%) 12px, hsla(-40, 120%, 0%) )	1	
+background-image	linear-gradient(to bottom, rgb(0% 50% 87.5%) 120% 0%)	1	
+background-image	linear-gradient(0rad, hsl(0.3turn 255 -5%) , hsl(0.3turn, 128, 50%, 1) auto)	0	
+background-image	linear-gradient(rgb(10% 50% -5%) 100%, rgba(255, 77, 1) 1.25deg, hsl(17 12.5 120%) 0%, grayish -5%)	0	
+background-image	linear-gradient(rgb(100%, 120%, 1) 100%, RGB(1, 0, 77) , hsl(120deg, 100%, 120%) 0)	0	
+background-image	linear-gradient(rgb(0% 10% 254.5 / 0.25) 100%)	1	
+background-image	linear-gradient(to right top, tan 0% 100%)	1	
+background-image	linear-gradient(to top, rgb(0% 87.5% 1) 10%, Tomato 7e1rem)	1	
+background-image	linear-gradient(darkslategrey 100%, RGB(300, 255, 254.5) 2)	0	
+background-image	linear-gradient(to top bottom, hsl(400, 300, 87.5%, 0.25) 10%, rgb(100% -5% -4) , rgb(-5% 87.5% 300 / 55%) )	0	
+background-image	linear-gradient(transparent 120% 50%, #c6925 , #0865 , rgb(0%, 0%, 254.5) )	0	
+background-image	linear-gradient(rgb(120% -5% 100%) )	1	
+background-image	linear-gradient(hsl(90, -4, 87.5%) 10% 10%)	0	
+background-image	linear-gradient(.5, hsl(0.3turn, 87.5%, 100%, 0.25) normal, rgb(10%, 0%, 127.49, 1) , #dAfFFFc 87.5%, #2a046 1.25px)	0	
+background-image	linear-gradient(rgb(87.5%, 50%, 87.5%) , hsl(0.3turn, 128, 87.5%) , rgb(0, 300, 12.5) , #A01FfFce -0.75%)	0	
+background-image	linear-gradient(to right, hsla(17 -5% 87.5% / 0.25) +3, hsl(120deg 12.5 -5%) , hsl(-40 128 0%) )	0	
+background-image	linear-gradient(to left right, #41d3 50%, #Fa409b , hsl(17 1 33.3% / 0) 120% 0%)	0	
+background-image	linear-gradient(rgb(100%, 33.3%, 77) 0em, rebeccapurple 120%)	0	
+background-image	linear-gradient(hsl(120deg 255 0% / 1.5) , #a18b5bfA 10%, #3c64d3e )	0	
+background-image	linear-gradient(rgb(0% 87.5% 255 / 0.25) -5% 33.3%)	1	
+background-image	linear-gradient(hsl(359 50% 50%) )	1	
+background-image	linear-gradient(#69A4cb7 , Tomato , rgb(33.3% 120% 300) 10%)	0	
+background-image	linear-gradient(7e1, grayish 50% 87.5%)	0	
+background-image	linear-gradient(0rad, hsl(2rad 87.5% 10% / 0) -5% -5%, hsla(359 120% 87.5%) )	1	
+background-image	linear-gradient(to bottom top, rgba(77 254.5 12.5 / 1) )	0	
+background-image	linear-gradient(hsla(17 33.3% 33.3% / .5) , rgb(77, 300, 12.5) 33.3% 50%, rgb(100%, 33.3%, 1, 1.5) 120% 50%)	0	
+background-image	linear-gradient(#cde0F94 , rebeccapurple )	0	
+background-image	linear-gradient(tan 33.3%, #ebac58 )	1	
+background-image	linear-gradient(rgba(77, 77, -4, 0.25) 120%, rgb(0% 10% 50%) )	1	
+background-image	linear-gradient(rgb(33.3% 120% 77) , RGB(254.5, 12.5, 254.5) 50%, hsla(2rad, 50%, 50%, .5) 100%)	1	
+background-image	linear-gradient(to top bottom, rgb(100% 100% 254.5 / 0) 0% -5%, rgb(87.5%, 10%, 300, 0.25) 7e1%, rgb(100% 50% 77 / 55%) -1px, rgba(255 77 -4) )	0	
+background-image	linear-gradient(to right, hsl(0 12.5 100% / 0.25) 120% 33.3%, hsla(120deg 33.3% 87.5%) , rgba(128 255 300) -5%, hsla(0.3turn 33.3% 0%) )	1	
+background-image	linear-gradient(#200b 87.5%)	1	
+font-size	7e1em	1	
+font-size	-1deg	0	
+font-size	.5rem	1	
+font-size	12deg	0	
+font-size	.5%	1	
+font-size	0	1	
+font-size	0.0em	1	
+font-size	100	0	
+font-size	-1	0	
+font-size	.5px	1	
+font-size	1.25px	1	
+font-size	1px	1	
+font-size	2	0	
+font-size	12em	1	
+font-size	none	0	
+font-size	12	0	
+font-size	auto	0	
+font-size	-0.75em	0	
+font-size	-0.75	0	
+font-size	1%	1	
+font-size	0.0%	1	
+font-size	1.25deg	0	
+font-size	0rem	1	
+font-size	0deg	0	
+font-size	250rem	1	
+font-size	+3rem	1	
+font-size	12%	1	
+font-size	100px	1	
+font-size	-0.75rem	0	
+font-size	2em	1	
+font-size	.5deg	0	
+font-family	'PT Serif'	1	
+font-family	PT Serif, PT Serif, sans-serif	1	
+font-family	sans-serif, 7up	0	
+font-family	Poppins, 'PT Serif'	1	
+font-family	sans-serif	1	
+font-family	7up, "A b", PT Serif	0	
+font-family	"A b", "A b", 7up	0	
+font-family	7up, "A b", 'PT Serif'	0	
+font-family	"A b", 7up, PT Serif	0	
+font-family	sans-serif, Poppins	1	
+font-family	PT Serif, Poppins	1	
+font-family	sans-serif, PT Serif	1	
+font-family	7up, 7up	0	
+font-family	7up	0	
+font-family	7up, "A b"	0	
+font-family	Poppins	1	
+font-family	sans-serif, 7up, sans-serif	0	
+font-family	"A b", PT Serif, "A b"	1	
+font-family	PT Serif, sans-serif, 'PT Serif'	1	
+font-family	PT Serif, 'PT Serif', Poppins	1	
+font-family	sans-serif, Poppins, PT Serif	1	
+font-family	PT Serif, 'PT Serif'	1	
+font-family	sans-serif, Poppins, 'PT Serif'	1	
+font-family	7up, PT Serif	0	
+font-family	'PT Serif', 'PT Serif', sans-serif	1	
+font-family	Poppins, PT Serif	1	
+font-family	Poppins, 7up	0	
+font-family	PT Serif	1	
+font-family	sans-serif, 'PT Serif', "A b"	1	
+font-family	PT Serif, 7up, Poppins	0	
+font-family	"A b", 7up, "A b"	0	
+font-family	7up, sans-serif	0	
+font-family	"A b"	1	
+font-weight	normal	1	
+font-weight	bold	1	
+font-weight	1001	0	
+font-weight	400	1	
+font-weight	-1	0	
+font-weight	1	1	
+font-weight	+3	1	
+font-weight	1000	1	
+font-weight	0.0	0	
+font-weight	0	0	
+font-weight	-0.75	0	
+font-weight	1.25	1	
+font-weight	2	1	
+font-kerning	nonsense	0	
+font-kerning	AUTO	1	
+font-kerning	normal	1	
+font-kerning	none	1	
+font-kerning	auto	1	
+line-height	0	1	
+line-height	1rem	1	
+line-height	1.25rem	1	
+line-height	0.0em	1	
+line-height	-0.75%	0	
+line-height	-0.75deg	0	
+line-height	7e1em	1	
+line-height	.5px	1	
+line-height	normal	1	
+line-height	12rem	1	
+line-height	7e1deg	0	
+line-height	.5deg	0	
+line-height	none	0	
+line-height	0rem	1	
+line-height	+3em	1	
+line-height	0px	1	
+line-height	7e1	1	
+line-height	+3	1	
+line-height	100	1	
+line-height	100px	1	
+line-height	-1px	0	
+line-height	1.25deg	0	
+line-height	auto	0	
+line-height	100deg	0	
+letter-spacing	1.25rem	1	
+letter-spacing	-1px	1	
+letter-spacing	250%	1	
+letter-spacing	0	1	
+letter-spacing	auto	0	
+letter-spacing	1.25em	1	
+letter-spacing	1px	1	
+letter-spacing	+3	0	
+letter-spacing	1deg	0	
+letter-spacing	+3em	1	
+letter-spacing	-1%	1	
+letter-spacing	12px	1	
+letter-spacing	none	0	
+letter-spacing	normal	1	
+letter-spacing	0.0px	1	
+letter-spacing	-0.75%	1	
+letter-spacing	7e1px	1	
+letter-spacing	-0.75rem	1	
+letter-spacing	+3px	1	
+letter-spacing	-1	0	
+letter-spacing	1.25%	1	
+letter-spacing	2px	1	
+letter-spacing	.5em	1	
+letter-spacing	.5rem	1	
+letter-spacing	-1em	1	
+text-align	left	1	
+text-align	start	1	
+text-align	right	1	
+text-align	nonsense	0	
+text-align	end	1	
+text-align	LEFT	1	
+text-align	center	1	
+white-space	nonsense	0	
+white-space	normal	1	
+white-space	nowrap	1	
+white-space	NORMAL	1	
+display	none	1	
+display	NONE	1	
+display	flex	1	
+display	nonsense	0	
+display	inline	1	
+display	block	1	
+position	absolute	1	
+position	relative	1	
+position	static	1	
+position	STATIC	1	
+position	nonsense	0	
+z-index	-0.75	0	
+z-index	auto	1	
+z-index	2147483647	1	
+z-index	0.0	0	
+z-index	-1	1	
+z-index	.5	0	
+z-index	1.25	0	
+z-index	12	1	
+z-index	7e1	0	
+z-index	0	1	
+z-index	+3	1	
+z-index	100	1	
+box-sizing	border-box	1	
+box-sizing	content-box	1	
+box-sizing	CONTENT-BOX	1	
+box-sizing	nonsense	0	
+flex-direction	column	1	
+flex-direction	row	1	
+flex-direction	ROW	1	
+flex-direction	column-reverse	1	
+flex-direction	nonsense	0	
+flex-direction	row-reverse	1	
+flex-wrap	wrap-reverse	1	
+flex-wrap	wrap	1	
+flex-wrap	nowrap	1	
+flex-wrap	nonsense	0	
+flex-wrap	NOWRAP	1	
+justify-content	baseline	0	
+justify-content	space-evenly	1	
+justify-content	flex-start	1	
+justify-content	nonsense	0	
+justify-content	stretch	1	
+justify-content	NORMAL	1	
+justify-content	normal	1	
+justify-content	space-around	1	
+justify-content	space-between	1	
+justify-content	flex-end	1	
+justify-content	center	1	
+align-content	normal	1	
+align-content	space-evenly	1	
+align-content	space-between	1	
+align-content	center	1	
+align-content	flex-end	1	
+align-content	NORMAL	1	
+align-content	flex-start	1	
+align-content	space-around	1	
+align-content	nonsense	0	
+align-content	stretch	1	
+align-items	normal	1	
+align-items	baseline	1	
+align-items	auto	0	
+align-items	NORMAL	1	
+align-items	nonsense	0	
+align-items	flex-end	1	
+align-items	flex-start	1	
+align-items	stretch	1	
+align-items	center	1	
+align-self	nonsense	0	
+align-self	normal	1	
+align-self	center	1	
+align-self	flex-end	1	
+align-self	stretch	1	
+align-self	AUTO	1	
+align-self	flex-start	1	
+align-self	baseline	1	
+align-self	auto	1	
+flex-grow	1	1	
+flex-grow	0.0	1	
+flex-grow	100	1	
+flex-grow	0	1	
+flex-grow	+3	1	
+flex-grow	250	1	
+flex-grow	-0.75	0	
+flex-grow	7e1	1	
+flex-grow	-1	0	
+flex-grow	2	1	
+flex-grow	12	1	
+flex-grow	1.25	1	
+flex-grow	.5	1	
+flex-shrink	1	1	
+flex-shrink	.5	1	
+flex-shrink	250	1	
+flex-shrink	2	1	
+flex-shrink	-1	0	
+flex-shrink	0	1	
+flex-shrink	100	1	
+flex-shrink	12	1	
+flex-shrink	0.0	1	
+flex-shrink	7e1	1	
+flex-shrink	-0.75	0	
+flex-shrink	+3	1	
+flex-basis	0px	1	
+flex-basis	100em	1	
+flex-basis	250	0	
+flex-basis	-0.75deg	0	
+flex-basis	12%	1	
+flex-basis	2em	1	
+flex-basis	1.25px	1	
+flex-basis	auto	1	
+flex-basis	normal	0	
+flex-basis	none	0	
+flex-basis	+3px	1	
+flex-basis	250%	1	
+flex-basis	-1px	0	
+flex-basis	0	1	
+flex-basis	100px	1	
+flex-basis	250rem	1	
+flex-basis	1rem	1	
+flex-basis	7e1	0	
+flex-basis	-1	0	
+flex-basis	1.25%	1	
+flex-basis	0.0	1	
+flex-basis	100rem	1	
+flex-basis	2rem	1	
+flex	none	1	
+flex	auto	1	
+flex	-0.75em 2 -0.75 1	0	
+flex	250% normal	0	
+flex	1 +3 0	1	
+flex	12 normal 250	0	
+flex	.5deg	0	
+flex	normal	0	
+flex	100 1 none 7e1	0	
+flex	-0.75 1em	0	
+flex	+3px 250	1	
+flex	100 12 0	1	
+flex	2	1	
+overflow	nonsense	0	
+overflow	hidden	1	
+overflow	visible	1	
+overflow	VISIBLE	1	
+opacity	0%	1	
+opacity	-0.75	1	
+opacity	120%	1	
+opacity	0	1	
+opacity	33.3%	1	
+opacity	100	1	
+opacity	-5%	1	
+opacity	1.25	1	
+opacity	50%	1	
+opacity	12	1	
+opacity	100%	1	
+opacity	1	1	
+opacity	2	1	
+opacity	+3	1	
+opacity	87.5%	1	
+opacity	250	1	
+opacity	-1	1	
+opacity	10%	1	
+opacity	7e1	1	
+box-shadow	auto 2px -1px -1deg .5deg, 1.25px .5	0	
+box-shadow	2px, normal 0.0deg 7e1px, hsl(90, 300, 50%, .5) -0.75rem 12 normal auto	0	
+box-shadow	Tomato 0 auto 2px, +3deg, hsl(120deg, 120%, 10%) -0.75%	0	
+box-shadow	7e1deg none 0 auto 1%	0	
+box-shadow	7e1px 0 -1% normal, hsl(2rad 0% 120% / 0.25) -0.75px	0	
+box-shadow	+3rem .5deg, +3px 1.25px -1em 12em	0	
+box-shadow	-0.75px normal, -0.75rem normal 1.25px hsl(0.3turn, 127.49, 0%, 1), .5deg 1px 0.0deg +3% #AA1F	0	
+box-shadow	auto -1rem 0rem 0, 12rem auto normal hsla(0 120% 120%), 7e1px -1px 0px	0	
+box-shadow	none 0 0.0%	0	
+box-shadow	-1% -0.75rem hsl(2rad 77 0% / 0)	0	
+box-shadow	hsla(17, 50%, 120%) 1deg, hsl(400, 254.5, 0%, .5) -1deg	0	
+box-shadow	-1em auto 0 12em	0	
+box-shadow	0rem	0	
+box-shadow	.5px, rgb(87.5% 0% -4 / 0) 12em 1.25 none 2em, 100deg 1.25px 0em hsl(400 -4 33.3%)	0	
+box-shadow	1% .5 auto -1px grayish, 7e1px 0, +3rem 1.25px	0	
+box-shadow	1em -1px 250em -1deg hsla(2rad 120% 10% / 1), -0.75deg 1.25rem .5rem	0	
+box-shadow	auto -1em 0 RGB(300, 12.5, -4, 1.5), -0.75px #64af70, 2rem 0.0% auto .5 #e643F157	0	
+box-shadow	none 0rem, .5rem 1em 0 normal 2rem, +3px 12px 100% 7e1 +3	0	
+box-shadow	#12b none 0px 0em, normal none #e3f3F5a3, none 100% 0	0	
+box-shadow	0 250em +3px +3em hsla(120deg 100% 100%), rgba(12.5 1 255) 0.0 -1% 12px	0	
+box-shadow	0, -0.75deg none normal auto red	0	
+box-shadow	auto 2px rebeccapurple, #Aa3c87 -0.75deg .5em normal	0	
+box-shadow	0	0	
+box-shadow	normal, 250px 100px	0	
+box-shadow	100 0 250rem 12em 1em, rgba(300, 127.49, 300) +3% 1em, 0 none none 1.25px	0	
+box-shadow	1rem 1.25% 7e1, hsl(0 254.5 10% / 0.25) 7e1em	0	
+box-shadow	0 -0.75deg auto 1, normal -1em -1rem, 2rem 1px 12px darkslategrey	0	
+box-shadow	normal 0	0	
+box-shadow	normal, 7e1 1.25px, #7dd3e 7e1px -0.75rem .5% 0 1.25deg	0	
+box-shadow	0.0px 0, .5em +3px, none	0	
+box-shadow	auto 1deg auto 0px 0deg, none 2 0px, none normal rebeccapurple	0	
+box-shadow	hsl(359 127.49 87.5%) normal, -0.75px 250% .5	0	
+box-shadow	#5c2a .5% auto .5px, darkslategrey 0 0 -0.75em, 0 -1px	0	
+box-shadow	rgb(100%, 50%, 87.5%) normal, hsla(17, 10%, 100%, 55%) 2px auto normal	0	
+box-shadow	-0.75em 250rem .5% normal tan	0	
+box-shadow	#af11071 250px 0.0deg	0	
+box-shadow	red -1 12 0.0px 0%	0	
+box-shadow	12% 0em normal 0 Tomato, normal	0	
+box-shadow	1px, 0 0px none -1deg 1.25, 100em 12px normal 1.25px +3rem	0	
+box-shadow	250px 1% -1 0, normal auto, #cdd8 100px auto	0	
+transform	skewY(-1, -1deg)	0	
+transform	skewX(2, 0.0deg) scaleY(-1, 33.3%) skew(1, +3turn)	0	
+transform	translateY(0, normal) scale(0%)	0	
+transform	scaleY(+3) skew(0)	1	
+transform	skewX(+3deg) skew(250grad)	1	
+transform	rotateZ(0) scaleY(250) scaleY(250, 2)	0	
+transform	scale(.5, 120%) scaleY(87.5%, 33.3%)	0	
+transform	skew(-1rad) matrix(250, -0.75, 7e1, 1.25, 12, 250)	1	
+transform	translate(normal)	0	
+transform	rotate(7e1rad, .5grad)	0	
+transform	matrix(250, 2, 2, 7e1, +3, 2) rotateZ(2grad, 250rad)	0	
+transform	skewY(1turn, +3) matrix(-1, +3, 1, -1, 0, 12)	0	
+transform	skewX(1.25turn, 1.25turn)	0	
+transform	translateY(none, -1em) scaleY(0)	0	
+transform	translateY(.5px, 12) rotateZ(1rad) matrix(-0.75, 100, 1.25, 12, 12, 1.25)	0	
+transform	skewY(1rad, +3rad)	0	
+transform	rotateZ(+3deg, 1deg) matrix(2, 1.25, -1, 12, 250, 250) skew(1turn)	0	
+transform	skew(-1grad, 1.25grad) matrix(7e1, 7e1, 250, 0.0, -1, 100) translate(.5px, 0.0px)	1	
+transform	rotateZ(2) translateY(1.25) translateY(+3deg, 0px)	0	
+transform	scaleY(100, 87.5%) matrix(0.0, .5, 2, 1.25, 250, 0) scale(7e1)	0	
+transform	skewY(1.25deg, 0) scaleY(100) skew(0, 0.0grad)	0	
+transform	skewX(-0.75grad, 7e1grad) translateY(-0.75px, normal) translateX(auto, 250px)	0	
+transform	scaleX(-1, +3) matrix(-0.75, .5, 1, 1.25, 1, 0.0) skewX(0deg, 0)	0	
+transform	skewX(+3deg, -1grad)	0	
+transform	skew(7e1turn, 7e1grad) scaleX(0.0, 10%)	0	
+transform	rotate(+3deg, 0) skewY(7e1grad, 0.0rad)	0	
+transform	translate(none)	0	
+transform	scaleX(100%)	1	
+transform	matrix(-1, 0.0, 1, 1.25, 7e1, 2) matrix(12, 250, 100, 0.0, 1.25, -0.75)	1	
+transform	scaleX(0.0)	1	
+transform	translateY(none, 7e1)	0	
+transform	translateX(1)	0	
+transform	translate(0, auto) scale(12, 1.25) translate(0, none)	0	
+transform	scaleX(2) scaleX(7e1)	1	
+transform	scaleX(120%) matrix(7e1, 12, 1, +3, 12, 250) translate(-1rem)	1	
+transform	skew(0, 2deg) matrix(250, .5, 0.0, 2, 2, 250) skew(0turn, -0.75)	0	
+transform	skew(.5, 1) scale(120%, +3) translate(-1rem)	0	
+transform	skew(-0.75) rotate(1deg) skew(0, 0)	0	
+transform	translateY(1.25px, 0) matrix(250, 1, +3, 7e1, -0.75, 250)	0	
+transform	matrix(0, 0, 7e1, 250, .5, 0.0) scaleX(-1, -0.75) skewY(-1rad, +3turn)	0	
+transform-origin	top	1	
+transform-origin	right	1	
+transform-origin	0.0px top	1	
+transform-origin	left	1	
+transform-origin	bottom top	0	
+transform-origin	top center	1	
+transform-origin	right left	0	
+transform-origin	.5rem	1	
+transform-origin	bottom bottom	0	
+transform-origin	bottom	1	
+transform-origin	center bottom	1	
+transform-origin	right top	1	
+transform-origin	right right	0	
+transform-origin	center top	1	
+transform-origin	left 1rem	1	
+transform-origin	center	1	
+transform-origin	-1% center	1	
+transform-origin	top top	0	
+transform-origin	-1rem	1	
+transform-origin	left left	0	
+transform-origin	center center	1	
+transform-origin	12px	1	
+transform-origin	left center	1	
+transform-origin	center 100px	1	
+transform-origin	right center	1	
+transform-origin	.5px center	1	
+transform-origin	top bottom	0	
+transform-origin	top 0.0rem	0	
+width	7e1em	1	
+width	none	0	
+width	normal	0	
+width	+3deg	0	
+width	0.0px	1	
+width	auto	1	
+width	0	1	
+width	-0.75px	0	
+width	100deg	0	
+width	250em	1	
+width	2	0	
+width	0px	1	
+width	1	0	
+width	1.25px	1	
+width	0em	1	
+width	12em	1	
+width	-1	0	
+width	1deg	0	
+width	12	0	
+width	1px	1	
+width	2deg	0	
+width	7e1%	1	
+height	auto	1	
+height	0	1	
+height	none	0	
+height	.5px	1	
+height	0.0px	1	
+height	normal	0	
+height	.5em	1	
+height	+3px	1	
+height	7e1px	1	
+height	+3%	1	
+height	-1	0	
+height	2%	1	
+height	-0.75px	0	
+height	12rem	1	
+height	0.0%	1	
+height	100deg	0	
+height	-0.75	0	
+height	250em	1	
+height	-1rem	0	
+height	0px	1	
+height	0.0	1	
+height	-0.75deg	0	
+height	2	0	
+height	100	0	
+height	-0.75rem	0	
+min-width	auto	1	
+min-width	0	1	
+min-width	.5deg	0	
+min-width	0.0em	1	
+min-width	250em	1	
+min-width	1.25em	1	
+min-width	none	0	
+min-width	7e1em	1	
+min-width	normal	0	
+min-width	-0.75rem	0	
+min-width	.5px	1	
+min-width	0.0	1	
+min-width	7e1rem	1	
+min-width	0px	1	
+min-width	2em	1	
+min-width	2deg	0	
+min-width	+3%	1	
+min-width	7e1px	1	
+min-width	7e1	0	
+min-width	2px	1	
+min-width	.5em	1	
+min-width	1em	1	
+min-width	1.25%	1	
+min-width	0em	1	
+min-width	250%	1	
+min-width	250px	1	
+min-height	0	1	
+min-height	12px	1	
+min-height	auto	1	
+min-height	12em	1	
+min-height	none	0	
+min-height	250deg	0	
+min-height	250%	1	
+min-height	+3px	1	
+min-height	-0.75px	0	
+min-height	+3%	1	
+min-height	normal	0	
+min-height	0.0%	1	
+min-height	+3em	1	
+min-height	100px	1	
+min-height	0.0em	1	
+min-height	0rem	1	
+min-height	0deg	0	
+min-height	.5em	1	
+min-height	.5%	1	
+min-height	2	0	
+min-height	+3deg	0	
+min-height	-0.75deg	0	
+min-height	7e1rem	1	
+min-height	100deg	0	
+max-width	.5rem	1	
+max-width	-1px	0	
+max-width	.5em	1	
+max-width	normal	0	
+max-width	12	0	
+max-width	-0.75px	0	
+max-width	100deg	0	
+max-width	0rem	1	
+max-width	7e1px	1	
+max-width	1%	1	
+max-width	0.0deg	0	
+max-width	0	1	
+max-width	1	0	
+max-width	auto	0	
+max-width	-1rem	0	
+max-width	0.0em	1	
+max-width	-0.75rem	0	
+max-width	250px	1	
+max-width	0px	1	
+max-width	+3%	1	
+max-width	-1	0	
+max-width	-1%	0	
+max-width	+3	0	
+max-width	+3px	1	
+max-width	12px	1	
+max-width	1em	1	
+max-width	100rem	1	
+max-width	1px	1	
+max-width	+3em	1	
+max-width	1.25deg	0	
+max-height	2px	1	
+max-height	100	0	
+max-height	normal	0	
+max-height	none	1	
+max-height	0px	1	
+max-height	auto	0	
+max-height	.5	0	
+max-height	-0.75rem	0	
+max-height	+3deg	0	
+max-height	-1	0	
+max-height	+3px	1	
+max-height	0	1	
+max-height	2deg	0	
+max-height	2	0	
+max-height	-0.75px	0	
+max-height	0.0rem	1	
+max-height	0.0px	1	
+max-height	1.25px	1	
+max-height	+3%	1	
+max-height	250	0	
+max-height	0deg	0	
+max-height	+3em	1	
+max-height	7e1em	1	
+max-height	0.0em	1	
+max-height	1px	1	
+margin-top	7e1%	1	
+margin-top	1.25deg	0	
+margin-top	250px	1	
+margin-top	0deg	0	
+margin-top	0.0	1	
+margin-top	none	0	
+margin-top	2%	1	
+margin-top	250em	1	
+margin-top	normal	0	
+margin-top	7e1em	1	
+margin-top	0px	1	
+margin-top	0.0%	1	
+margin-top	100%	1	
+margin-top	7e1px	1	
+margin-top	2rem	1	
+margin-top	0	1	
+margin-top	0%	1	
+margin-top	1.25rem	1	
+margin-top	auto	1	
+margin-top	250rem	1	
+margin-top	+3	0	
+margin-top	250	0	
+margin-top	1rem	1	
+margin-top	-0.75em	1	
+margin-top	.5px	1	
+margin-top	2em	1	
+margin-top	250deg	0	
+margin-top	+3em	1	
+margin-top	1%	1	
+padding-left	1	0	
+padding-left	0%	1	
+padding-left	normal	0	
+padding-left	0.0px	1	
+padding-left	auto	0	
+padding-left	2px	1	
+padding-left	100px	1	
+padding-left	none	0	
+padding-left	0.0em	1	
+padding-left	250rem	1	
+padding-left	7e1%	1	
+padding-left	12px	1	
+padding-left	0	1	
+padding-left	2rem	1	
+padding-left	100rem	1	
+padding-left	-0.75px	0	
+padding-left	1px	1	
+padding-left	0em	1	
+padding-left	.5px	1	
+padding-left	-0.75rem	0	
+padding-left	2em	1	
+padding-left	12em	1	
+padding-left	0.0rem	1	
+padding-left	7e1deg	0	
+top	0px	1	
+top	+3px	1	
+top	12rem	1	
+top	7e1rem	1	
+top	auto	1	
+top	-1px	1	
+top	none	0	
+top	.5px	1	
+top	-0.75%	1	
+top	.5em	1	
+top	0	1	
+top	.5deg	0	
+top	2px	1	
+top	12px	1	
+top	1%	1	
+top	1.25px	1	
+top	7e1px	1	
+top	-0.75rem	1	
+top	0.0deg	0	
+top	-0.75deg	0	
+top	100px	1	
+top	2rem	1	
+top	+3	0	
+top	7e1	0	
+top	0em	1	
+top	normal	0	
+top	250em	1	
+top	-1%	1	
+left	0	1	
+left	normal	0	
+left	100	0	
+left	-1rem	1	
+left	100px	1	
+left	2px	1	
+left	auto	1	
+left	-0.75%	1	
+left	250rem	1	
+left	250px	1	
+left	2%	1	
+left	2em	1	
+left	none	0	
+left	-1px	1	
+left	.5rem	1	
+left	0.0%	1	
+left	250%	1	
+left	7e1px	1	
+left	1px	1	
+left	+3px	1	
+left	1rem	1	
+left	0rem	1	
+left	2	0	
+left	-1%	1	
+left	1%	1	
+left	0deg	0	
+row-gap	250em	1	
+row-gap	none	0	
+row-gap	0px	1	
+row-gap	0	1	
+row-gap	0.0px	1	
+row-gap	7e1em	1	
+row-gap	-0.75em	0	
+row-gap	auto	0	
+row-gap	12px	1	
+row-gap	1deg	0	
+row-gap	normal	1	
+row-gap	12deg	0	
+row-gap	2%	1	
+row-gap	250px	1	
+row-gap	7e1rem	1	
+row-gap	1.25%	1	
+row-gap	1px	1	
+row-gap	100rem	1	
+row-gap	100	0	
+row-gap	0.0deg	0	
+row-gap	-0.75%	0	
+row-gap	2px	1	
+column-gap	auto	0	
+column-gap	-0.75deg	0	
+column-gap	-1%	0	
+column-gap	0.0px	1	
+column-gap	normal	1	
+column-gap	1px	1	
+column-gap	0	1	
+column-gap	none	0	
+column-gap	2	0	
+column-gap	2rem	1	
+column-gap	-0.75rem	0	
+column-gap	100deg	0	
+column-gap	-0.75%	0	
+column-gap	1.25deg	0	
+column-gap	1%	1	
+column-gap	2%	1	
+column-gap	0deg	0	
+column-gap	1.25rem	1	
+column-gap	+3px	1	
+column-gap	-1px	0	
+column-gap	250%	1	
+column-gap	-0.75px	0	
+margin	auto 250 250rem auto normal	0	
+margin	1	0	
+margin	100rem -0.75	0	
+margin	0 1.25px none 0.0rem auto	0	
+margin	12px 12 auto 0 250rem	0	
+margin	-0.75 100% 2rem auto 0deg	0	
+margin	-0.75rem auto	1	
+margin	+3em 0 100em 7e1px 1px	0	
+margin	1.25em .5rem 250%	1	
+margin	auto 12deg 0.0rem 100px normal	0	
+margin	+3em .5rem 100px 100deg none	0	
+margin	100px +3 0.0 none 1deg	0	
+margin	none	0	
+margin	.5em none auto 0 250px	0	
+margin	+3deg 0 7e1% 0em none	0	
+margin	-0.75em	1	
+margin	12px .5deg 0.0px 0 250%	0	
+margin	.5rem	1	
+margin	normal none 0 0 100px	0	
+margin	2	0	
+margin	7e1em +3 normal	0	
+margin	-0.75 0 2px none none	0	
+margin	normal 0	0	
+margin	250px -0.75px 0	1	
+margin	auto normal auto auto auto	0	
+margin	normal none auto .5deg	0	
+margin	normal -1em +3em 250px	0	
+margin	1px 250em .5px 250em 1px	0	
+margin	1.25deg auto 100rem 2em -1	0	
+margin	1.25% 0 2rem 100px 0	0	
+margin	0.0px 7e1 0.0rem 7e1px	0	
+margin	-1 250%	0	
+margin	normal 12px 100rem auto	0	
+margin	1.25px	1	
+margin	0 0.0px 0 1px	1	
+margin	0px	1	
+margin	-1px	1	
+margin	-0.75% none 1% 250em -0.75deg	0	
+margin	0.0% 100deg normal 0	0	
+margin	0 normal normal	0	
+padding	-1 0 .5%	0	
+padding	0 normal normal auto none	0	
+padding	+3px -0.75em 7e1rem 0	0	
+padding	normal 0deg 1.25 12px	0	
+padding	0 0 auto -1em normal	0	
+padding	12 auto 0	0	
+padding	auto 0	0	
+padding	normal 250rem auto none auto	0	
+padding	100deg .5px	0	
+padding	1.25rem 0	1	
+padding	auto	0	
+padding	100rem	1	
+padding	0	1	
+padding	normal none +3rem 0 0.0	0	
+padding	250px +3rem -0.75	0	
+padding	0.0rem	1	
+padding	0 0px -1px auto 2	0	
+padding	0.0rem 250px 2 normal 7e1%	0	
+padding	normal +3deg	0	
+padding	250% 1 0	0	
+padding	1.25%	1	
+padding	normal auto 7e1px	0	
+padding	none 250deg 250rem 0 none	0	
+padding	normal	0	
+padding	none 250em	0	
+padding	-1 2 12px 0	0	
+padding	auto 2rem	0	
+padding	0.0rem 1.25rem 1.25rem 12% none	0	
+padding	0 normal	0	
+padding	0.0deg 12deg 2	0	
+padding	12px 1.25px	1	
+padding	12deg 0	0	
+padding	0 7e1% 0em 100px	1	
+padding	normal 2deg 1px 0	0	
+padding	7e1px 0.0deg none 0.0rem	0	
+padding	+3% 2px	1	
+padding	1rem none	0	
+inset	normal 7e1px 2deg 0 none	0	
+inset	0 .5px 2 0	0	
+inset	0 -1px .5%	1	
+inset	7e1rem .5px 12 normal -0.75px	0	
+inset	1.25px	1	
+inset	7e1em	1	
+inset	auto 2deg normal 2em	0	
+inset	-0.75rem auto 0	1	
+inset	0rem +3rem 1.25	0	
+inset	0% 0 0 0	1	
+inset	0 auto 1.25deg -0.75deg	0	
+inset	normal 0 2deg	0	
+inset	.5% -0.75deg 1em none	0	
+inset	12% none	0	
+inset	0.0deg	0	
+inset	12deg none	0	
+inset	normal	0	
+inset	none	0	
+inset	0px auto auto none 0em	0	
+inset	-0.75% 0 2px 12deg 250%	0	
+inset	-0.75% 0%	1	
+inset	100px 0 .5deg	0	
+inset	auto 12px 100rem auto 0em	0	
+inset	normal +3% 1px	0	
+inset	normal 0 0	0	
+inset	0 none 7e1em -1rem 0.0rem	0	
+inset	normal normal +3px 0px normal	0	
+inset	0	1	
+inset	.5rem	1	
+inset	0em 0em 0px normal 7e1	0	
+inset	+3rem	1	
+inset	12px	1	
+inset	auto auto	1	
+inset	1.25px 100px	1	
+inset	7e1rem 0em 7e1em 2px none	0	
+inset	1.25px normal 1rem 250	0	
+inset	1.25deg	0	
+inset	.5rem auto normal 0 0.0px	0	
+inset	normal -1%	0	
+inset	0 0.0px .5rem 0	1	
+gap	normal	1	
+gap	-1px normal	0	
+gap	0	1	
+gap	7e1 0.0deg	0	
+gap	1px 0 normal	0	
+gap	1.25deg none none	0	
+gap	100em	1	
+gap	none normal	0	
+gap	2deg .5px none	0	
+gap	1px 0.0 +3em	0	
+gap	none +3% 1em	0	
+gap	1deg	0	
+gap	none 7e1px	0	
+gap	.5	0	
+gap	auto auto auto	0	
+gap	none .5rem	0	
+gap	.5px normal +3em	0	
+gap	1% normal +3px	0	
+gap	7e1rem none	0	
+gap	1rem 2deg 0	0	
+gap	none +3 7e1	0	
+gap	-1px	0	
+gap	0.0deg none	0	
+gap	12rem -0.75 -0.75em	0	
+gap	1.25	0	
+gap	none	0	
+gap	0.0px 2deg	0	
+gap	.5% 100px 250px	0	
+gap	0.0px	1	
+gap	auto	0	
+gap	.5em .5	0	
+gap	-1% none 7e1rem	0	
+gap	.5deg	0	
+gap	auto normal	0	
+gap	100rem 0.0% none	0	
+gap	0.0 auto	0	
+gap	250px -1	0	
+border-radius	0 12em / +3em .5rem 1.25px	1	
+border-radius	250px -1em -1	0	
+border-radius	0 1.25rem	1	
+border-radius	250deg 0 100% 0 / -1deg +3deg auto	0	
+border-radius	1.25em	1	
+border-radius	+3rem 0 normal	0	
+border-radius	.5deg normal normal 250deg	0	
+border-radius	0deg / 0 1em 1px	0	
+border-radius	250px 250deg normal / 0 -1rem 0.0rem	0	
+border-radius	.5rem	1	
+border-radius	normal normal normal	0	
+border-radius	250 -0.75px 0deg 250em	0	
+border-radius	+3% 7e1 none	0	
+border-radius	2em normal	0	
+border-radius	7e1% auto 12% 0	0	
+border-radius	100%	1	
+border-radius	.5px 12% 0	1	
+border-radius	0 none	0	
+border-radius	7e1% 12px 1px	1	
+border-radius	7e1px 12px 0.0em	1	
+border-radius	none / normal +3px auto 100deg	0	
+border-radius	100em normal 2em normal	0	
+border-radius	-0.75deg normal 12% 1em / 0.0rem -0.75deg normal	0	
+border-radius	none none 12px	0	
+border-radius	auto -1px / 0 none 250	0	
+border-radius	+3px	1	
+border-radius	auto 250deg normal 250rem / -1deg	0	
+border-radius	0px	1	
+border-radius	-0.75deg -1 +3 0rem	0	
+border-radius	1.25px 100 auto / normal auto 2em 1	0	
+border-radius	normal -1 2px 1.25px	0	
+border-radius	250rem -0.75em / 1em .5deg 0 auto	0	
+border-radius	250deg 0 normal	0	
+border-radius	1.25px 2px	1	
+border-radius	2% 12% 1.25%	1	
+border-radius	0.0deg 7e1px 0 1.25deg	0	
+border-radius	-1 7e1px	0	
+border-radius	1.25px .5px	1	
+border-radius	-0.75rem 100deg / none 0deg	0	
+border-radius	+3	0	
+border-top-left-radius	auto	0	
+border-top-left-radius	-0.75% 2px 100px	0	
+border-top-left-radius	0 .5px 1.25deg	0	
+border-top-left-radius	none normal	0	
+border-top-left-radius	none 1.25rem	0	
+border-top-left-radius	0 12em 0	0	
+border-top-left-radius	none 100 normal	0	
+border-top-left-radius	none +3px	0	
+border-top-left-radius	100% 0.0px	1	
+border-top-left-radius	100 0 0rem	0	
+border-top-left-radius	-1em 1em	0	
+border-top-left-radius	7e1px .5em	1	
+border-top-left-radius	auto 0 0.0%	0	
+border-top-left-radius	12% -0.75 1.25rem	0	
+border-top-left-radius	2rem	1	
+border-top-left-radius	2	0	
+border-top-left-radius	2 normal auto	0	
+border-top-left-radius	auto 100%	0	
+border-top-left-radius	1rem 7e1rem -1	0	
+border-top-left-radius	none	0	
+border-top-left-radius	250% 0	1	
+border-top-left-radius	2px 0	1	
+border-top-left-radius	0	1	
+border-top-left-radius	1rem 2%	1	
+border-top-left-radius	normal	0	
+border-top-left-radius	auto 0em 0px	0	
+border-top-left-radius	normal .5px 7e1px	0	
+border-top-left-radius	250em	1	
+border-top-left-radius	+3deg 0% -1px	0	
+border-top-left-radius	0em -1px	0	
+border-top-left-radius	250px 250em 0.0rem	0	
+border-top-left-radius	+3deg	0	
+border-top-left-radius	normal 250px 12px	0	
+border-top-left-radius	250px -1em 0px	0	
+border-top-left-radius	-0.75% 0.0px	0	
+border	thin #c40 hidden	1	
+border	2% hsl(200.5, 1, 120%, 55%)	0	
+border	2% #1b2 hidden -1px	0	
+border	hsl(120deg, 50%, -5%) thin none	1	
+border	thick hsl(90 254.5 120% / .5) 2% none	0	
+border	0 hidden 7e1px #37b	0	
+border	rgb(50% 87.5% 87.5% / 1) 0	1	
+border	rgb(50% 33.3% 0 / 1.5) thick	1	
+border	rgb(100%, -5%, 50%) none thick 0px	0	
+border	rgb(300, 128, 1) 2% SOLID thin	0	
+border	rgb(-4 300 1) thick nonsense	0	
+border	SOLID red medium	1	
+border	nonsense hsla(120deg, 50%, 120%, 1) 2% thin	0	
+border	0 darkslategrey	1	
+border	solid #d52 0	1	
+border	thin hidden #4Fbea	0	
+border	#39e80F thin thin nonsense	0	
+border	rgb(50%, 100%, 33.3%, 0) 0	1	
+border	hidden thick hsl(0.3turn, 254.5, 87.5%)	0	
+border	Tomato 0	1	
+border	2% #A92	0	
+border	medium hsla(17 10% 100% / 55%)	1	
+border	0 hsl(0, 120%, 100%)	1	
+border	medium -0.75px hsla(90 100% 10%) solid	0	
+border	0px hidden medium #9acF86cF	0	
+border	hsl(-40, 33.3%, 87.5%, 0) thin solid 0	0	
+border	1px SOLID darkslategrey thin	0	
+border	.5px hsla(359, 10%, 50%)	1	
+border	thick hsl(0.3turn 0 87.5%) none 2%	0	
+border	#6c921 0	0	
+border	SOLID 250px hsl(2rad 10% -5% / 1) 2%	0	
+border	1px currentcolor medium nonsense	0	
+border	rebeccapurple thin	1	
+border	none thin rgba(128, 0, 255)	1	
+border	hsl(0 12.5 120% / 55%) 12px nonsense	0	
+border	red 2%	0	
+border	thin hsla(359 33.3% 120%)	1	
+border	2% rgba(300 -4 0)	0	
+border	#9750c45F hidden medium	1	
+border	RGB(0, -4, 255) medium	1	
+border-top	0 hsl(-40, 100%, 10%, 0.25)	1	
+border-top	nonsense 1px currentcolor	0	
+border-top	solid grayish thick .5px	0	
+border-top	thick rgb(-5% 0% 87.5% / 1) none	1	
+border-top	thick RGB(12.5, 128, 12.5, 0)	1	
+border-top	#730e 0.0px	1	
+border-top	medium medium SOLID rgba(300 128 77 / 55%)	0	
+border-top	RGB(300, 0, 254.5, 0) medium	1	
+border-top	medium 0 hidden red	0	
+border-top	rgb(77 77 254.5) 0.0px 0.0px solid	0	
+border-top	nonsense Tomato 2%	0	
+border-top	solid 2% rgba(12.5 12.5 -4)	0	
+border-top	Tomato hidden 0	1	
+border-top	RGB(128, 0, 12.5) SOLID thick	1	
+border-top	nonsense thin rgb(300, 300, -4)	0	
+border-top	SOLID medium #316efca	0	
+border-top	2% SOLID hsl(90 77 -5%) thick	0	
+border-top	rgb(120% 100% 255 / 1) nonsense thin	0	
+border-top	#4059Ab 2% thick none	0	
+border-top	250px SOLID 0 hsl(2rad 128 0% / 1)	0	
+border-top	Tomato 0	1	
+border-top	currentcolor medium thin nonsense	0	
+border-top	2px medium SOLID rgb(77 77 127.49)	0	
+border-top	thick thick #0e3F SOLID	0	
+border-top	2% #5A0413	0	
+border-top	rgb(0% 120% 1) 2% SOLID	0	
+border-top	0px rgba(1 -4 12.5 / 55%)	1	
+border-top	rgb(254.5, 12.5, 128) 0px	1	
+border-top	hidden rgb(-5% -5% 0 / 55%) 0 0	0	
+border-top	#b5c128ec thick hidden	1	
+border-top	thin none rgb(33.3% 100% 300 / 0) thick	0	
+border-top	rgba(254.5 12.5 0 / 1.5) thick	1	
+border-top	thin thick hidden grayish	0	
+border-top	transparent 0	1	
+border-top	rgb(0, 12.5, 128, 1) none 2%	0	
+border-top	solid hsl(359, 77, 50%) 2%	0	
+border-top	rgb(50% 33.3% 120%) medium	1	
+border-top	2% thick #0d4fFd9 nonsense	0	
+border-top	none currentcolor 2%	0	
+border-top	#AFF8 SOLID 2% 0	0	
+border-left	medium hidden hsla(200.5, 120%, -5%)	1	
+border-left	.5px hsl(120deg 128 0% / 1.5)	1	
+border-left	2% hsla(17, 50%, 33.3%, 1.5)	0	
+border-left	red 0 250px nonsense	0	
+border-left	thick solid medium rgba(0, 255, 1, 1.5)	0	
+border-left	nonsense red thin	0	
+border-left	hsl(359, -4, 50%) 0 SOLID	0	
+border-left	7e1px hsl(0 12.5 -5%) none	1	
+border-left	100px hsla(120deg -5% 87.5%)	1	
+border-left	hidden thin hsl(359 255 33.3% / .5)	1	
+border-left	medium tan solid	1	
+border-left	thin #21356 SOLID 0px	0	
+border-left	hidden thin rgb(10%, 0%, 0, 55%)	0	
+border-left	0 thick #6f2 hidden	0	
+border-left	rgb(50%, 120%, 0%) thick	1	
+border-left	hsl(2rad 77 87.5%) thin	1	
+border-left	hsla(200.5 87.5% 100%) medium	1	
+border-left	250px rgb(77, 128, 1, .5)	1	
+border-left	RGB(254.5 0 0 / 55%) thick solid	1	
+border-left	medium rgb(254.5, 300, 12.5, 1.5) SOLID	1	
+border-left	rgb(10%, 33.3%, 50%) medium	1	
+border-left	#20a85 thin	0	
+border-left	SOLID hsl(0.3turn -5% 0%) thin	1	
+border-left	+3px RGB(77, -4, 255)	1	
+border-left	thin medium hsla(0.3turn, 10%, -5%, 1.5) hidden	0	
+border-left	#fFa medium 2% solid	0	
+border-left	0 hsl(200.5, 1, 87.5%) hidden	0	
+border-left	none rgba(254.5 12.5 12.5) 2%	0	
+border-left	7e1px hsla(17 100% 50% / 0)	1	
+border-left	red thin	1	
+border-left	0 RGB(254.5, 1, 255)	1	
+border-left	thick solid hsl(0.3turn 12.5 87.5% / 55%)	1	
+border-left	hidden 1px 0 hsl(400, 1, 33.3%)	0	
+border-left	2% #Fb6b8F9	0	
+border-left	medium rgb(87.5% 87.5% 0 / 1) thin hidden	0	
+border-left	thin nonsense hsla(2rad 100% 0% / .5) 250px	0	
+border-left	rgba(12.5, 128, 254.5) thick	1	
+border-left	12px 250px solid hsl(90 33.3% 33.3% / 1)	0	
+border-left	medium solid hsl(400, 87.5%, 100%)	1	
+border-left	2px SOLID hsl(359 87.5% 10%)	1	
+border-width	thick	1	
+border-width	2% thick 2% 2%	0	
+border-width	thick 0	1	
+border-width	2%	0	
+border-width	7e1px 1.25px	1	
+border-width	0 thin 250px thick	1	
+border-width	thin -0.75px 0	0	
+border-width	thin .5px thin	1	
+border-width	thin medium	1	
+border-width	medium thick	1	
+border-width	thin 2%	0	
+border-width	2px 0 0	1	
+border-width	0 2% 0	0	
+border-width	0	1	
+border-width	medium medium	1	
+border-width	2% thin	0	
+border-width	0 thin 0px	1	
+border-width	2px 250px 2%	0	
+border-width	medium 12px 2% 2%	0	
+border-width	0 +3px	1	
+border-width	medium 100px thin -1px	0	
+border-width	0 2% 1.25px medium	0	
+border-width	thick thin medium thin	1	
+border-width	medium thin 2% .5px	0	
+border-width	0 medium 2% thin	0	
+border-width	medium 0.0px	1	
+border-width	thin thin medium	1	
+border-width	250px 2% thick	0	
+border-width	.5px 2% medium 2%	0	
+border-width	thin	1	
+border-style	solid hidden	1	
+border-style	none SOLID	1	
+border-style	hidden nonsense nonsense SOLID	0	
+border-style	solid SOLID solid nonsense	0	
+border-style	solid solid	1	
+border-style	SOLID hidden hidden	1	
+border-style	SOLID	1	
+border-style	none solid SOLID nonsense	0	
+border-style	SOLID SOLID	1	
+border-style	SOLID none	1	
+border-style	SOLID none solid none	1	
+border-style	hidden	1	
+border-style	solid solid nonsense SOLID	0	
+border-style	nonsense SOLID hidden solid	0	
+border-style	nonsense hidden SOLID solid	0	
+border-style	solid	1	
+border-style	hidden hidden none	1	
+border-style	solid nonsense nonsense none	0	
+border-style	nonsense solid	0	
+border-style	nonsense hidden solid	0	
+border-style	nonsense solid SOLID none	0	
+border-style	none solid	1	
+border-style	nonsense hidden SOLID	0	
+border-style	none nonsense	0	
+border-style	hidden none	1	
+border-style	SOLID nonsense SOLID solid	0	
+border-style	none nonsense SOLID	0	
+border-style	hidden nonsense solid nonsense	0	
+border-style	nonsense	0	
+border-style	solid hidden none nonsense	0	
+border-color	rgb(-4 1 12.5) RGB(254.5, 0, 77, .5)	1	
+border-color	#eeF69	0	
+border-color	rgb(0% 33.3% 10%) rgb(100%, -5%, 254.5, 0) hsl(-40, -4, 100%)	0	
+border-color	#bfc121F hsla(-40 -5% 50%) rgb(1 1 254.5)	0	
+border-color	#f50 RGB(300 77 300 / 0) hsl(400 77 120% / 55%) rgba(254.5 300 -4 / 1)	1	
+border-color	rgb(0%, 33.3%, 255) hsl(0 12.5 0% / 1.5)	0	
+border-color	hsl(90 87.5% 10%) RGB(300 255 254.5 / 55%)	1	
+border-color	hsl(0.3turn 12.5 10%) rgb(120% 120% 77 / 0.25)	1	
+border-color	rgb(33.3% -5% 77 / 0) rgb(120%, 10%, -5%, 0.25)	1	
+border-color	#301Aa hsl(359 77 87.5% / 0.25) hsl(2rad 12.5 100% / 0.25) hsl(359 300 0% / 0)	0	
+border-color	RGB(-4, -4, 0)	1	
+border-color	hsl(-40 -4 33.3%) rgb(10% 100% 77) hsl(2rad, 100%, 100%)	1	
+border-color	hsl(400, 10%, 100%) rgb(12.5, 77, 0, 0.25) transparent	1	
+border-color	rgb(87.5%, 33.3%, 0) Tomato rgb(87.5%, 33.3%, 50%, 55%)	0	
+border-color	#77F rgb(87.5%, 100%, 254.5, 55%) hsl(120deg, 12.5, -5%, .5)	0	
+border-color	#51100 hsla(2rad 87.5% 0%)	0	
+border-color	#0dA7A7	1	
+border-color	#aa3	1	
+border-color	rgb(10% 0% 120% / 1.5)	1	
+border-color	#ee1aFe2F transparent	1	
+border-color	hsl(0.3turn 12.5 50%) hsl(200.5, 128, 10%)	0	
+border-color	hsl(359, 255, 0%)	0	
+border-color	rgb(33.3%, 10%, 255) hsl(90 128 -5% / .5)	0	
+border-color	rgb(50% -5% 1) rgb(300, 1, 128, 0.25)	1	
+border-color	rgb(100% 0% 0) #2Af2d9a3 rgb(120%, 87.5%, 100%) rgb(50%, 0%, 33.3%, 0.25)	1	
+border-color	#c7f89	0	
+border-color	rgba(127.49, 1, 77, 1.5)	1	
+border-color	rebeccapurple hsla(400, 120%, 100%) rgb(128 1 12.5) rgb(0%, 33.3%, 0%)	1	
+border-color	grayish rgba(128, 255, 128)	0	
+border-color	hsl(17, 300, -5%, .5) rgb(100% 0% 50% / 1) rgb(33.3%, 50%, 120%, 0.25)	0	
+border-color	hsl(0, 255, 120%) rgb(100%, 87.5%, 12.5)	0	
+border-color	transparent	1	
+border-color	hsla(-40, 100%, -5%, 0) hsl(17, 33.3%, -5%) transparent	1	
+border-color	rgb(-4 127.49 0 / 1) #4dF4b #80929	0	
+border-color	hsl(400 100% 120% / 55%) hsl(2rad 12.5 50% / 1.5) hsl(120deg, -5%, 10%, 0) currentcolor	1	
+border-color	rgb(100%, 10%, 254.5, 1.5) #57a hsl(0.3turn, 300, 10%) rebeccapurple	0	
+border-color	#f5405 #7ff hsl(-40 127.49 10%)	0	
+border-color	Tomato hsl(120deg, 128, 120%, 0.25) hsl(0 254.5 -5%)	0	
+border-color	#301Acd rgb(87.5% -5% 77)	1	
+border-color	rgb(12.5, 128, 300, 1) hsla(120deg, 50%, 10%, 1.5) red hsl(17, 128, 87.5%)	0	
+border-right-width	0px	1	
+border-right-width	medium	1	
+border-right-width	thin	1	
+border-right-width	thick	1	
+border-right-width	1px	1	
+border-right-width	0	1	
+border-right-width	250px	1	
+border-right-width	.5px	1	
+border-right-width	2%	0	
+border-right-width	-0.75px	0	
+border-right-width	12px	1	
+border-right-width	0.0px	1	
+border-right-style	solid	1	
+border-right-style	nonsense	0	
+border-right-style	hidden	1	
+border-right-style	SOLID	1	
+border-right-style	none	1	
+border-right-color	grayish	0	
+border-right-color	rgba(77, 128, 254.5, .5)	1	
+border-right-color	rgba(128 128 -4)	1	
+border-right-color	hsl(90, -4, 87.5%)	0	
+border-right-color	#342eF	0	
+border-right-color	rgb(-5%, 120%, 33.3%, 1)	1	
+border-right-color	RGB(127.49, 300, 1, 55%)	1	
+border-right-color	rgb(-5% 120% -4 / 1)	1	
+border-right-color	hsl(2rad, -5%, 0%, 1.5)	1	
+border-right-color	hsl(2rad, 100%, 87.5%)	1	
+border-right-color	#1da	1	
+border-right-color	#29565A31	1	
+border-right-color	hsl(0 1 100% / 0)	1	
+border-right-color	hsl(0 0 0%)	1	
+border-right-color	hsl(90 254.5 100% / 0)	1	
+border-right-color	rebeccapurple	1	
+border-right-color	red	1	
+border-right-color	rgb(300 127.49 254.5)	1	
+border-right-color	hsl(120deg 1 87.5% / 1.5)	1	
+border-right-color	hsl(0.3turn, 50%, 50%, 1)	1	
+border-right-color	tan	1	
+border-right-color	darkslategrey	1	
+border-right-color	transparent	1	
+border-right-color	rgb(100% -5% 50% / .5)	1	
+border-right-color	rgb(0 77 128)	1	
+border-right-color	rgb(10%, 100%, 10%)	1	
+border-right-color	hsl(120deg, 87.5%, 33.3%, 55%)	1	
+border-right-color	rgb(120% 120% -5% / 0.25)	1	
+border-right-color	hsla(359, 33.3%, -5%, 0.25)	1	
+border-right-color	rgb(1, 0, 255, 1.5)	1	
+border-right-color	currentcolor	1	
+border-right-color	rgb(120% 120% 77)	1	
+border-right-color	hsl(2rad 87.5% 0% / 0.25)	1	
+border-right-color	rgba(-4 300 255)	1	
+border-right-color	hsl(0 10% 10% / 1.5)	1	
+border-right-color	rgb(0%, 0%, 87.5%)	1	
+border-right-color	hsl(90 77 100%)	1	
+color	rgb(0.5)	0	
+flex	+.5-2-2	0	
+color	hsl(.5e-1.5.25)	1	rgb(1, 1, 1)
+flex	.51.5.25	0	
+color	hsl(-.5.5)	0	
+flex	.5.5	1	
+color	hsl(0.51e-10.51e-1)	0	
+flex	0.5.25	1	
+color	rgb(-2)	0	
+flex	-.5	0	
+color	hsl(-20.51e-1)	0	
+flex	.5e-1	1	
+color	hsl(-2-.5)	0	
+flex	1e-1.25.5e-1	0	
+color	hsl(10.5)	0	
+color	hsl(1e-1-.5)	0	
+flex	1e-1-.51.5	0	
+color	hsl(0.5.5e-1.5)	1	rgb(1, 1, 1)
+flex	.25+.5	1	
+color	hsl(.5.5.5e-1)	1	rgb(0, 0, 0)
+flex	0.5+.5.25	0	
+color	hsl(+.5.250.5)	1	rgb(1, 1, 1)
+flex	1	1	
+color	hsl(0.5)	0	
+flex	+.50.5	1	
+color	hsl(+.5.5.5e-1)	1	rgb(0, 0, 0)
+flex	+.5.25	1	
+color	hsl(.5e-1.25-.5+.5)	0	
+flex	11e-1	1	
+color	hsl(0.51.5)	0	
+flex	+.51	1	
+color	rgb(-211.50.5)	0	
+flex	-2	0	
+color	rgb(1e-11.5)	0	
+flex	0.5.250.5	0	
+color	rgb(1.5.5)	0	
+flex	-.51.51.5	0	
+color	rgb(1.5)	0	
+flex	+.5	1	
+color	rgb(.51)	0	
+flex	.51.5	1	
+color	hsl(.5e-1)	0	
+flex	+.5.251	1	
+color	rgb(.5e-1)	0	
+flex	1e-10.50.5	0	
+color	rgb(+.5+.5)	0	
+flex	.5e-1-.5	0	
+color	rgb(.5.5)	0	
+flex	1.5e-11	1	
+color	rgb(1e-1.5e-1.25)	1	rgb(0, 0, 0)
+flex	.25	1	
+color	hsl(1.51+.5+.5)	1	rgb(1, 1, 1)
+flex	1e-1	1	
+color	hsl(.25-2)	0	
+color	rgb(.25)	0	
+flex	-2.5e-1+.5	0	
+color	hsl(-.5)	0	
+color	rgb(.251.5)	0	
+flex	1-2	0	
+color	hsl(1-2+.5.5)	0	
+flex	.25-2	0	
+color	hsl(11.50.5)	0	
+flex	.5e-1.51.5	0	
+color	rgb(1e-11.5+.5)	1	rgb(0, 1, 1)
+flex	+.5-2	0	
+color	rgb(.5e-1+.5-2)	1	rgb(0, 1, 0)
+color	hsl(0.51.5+.5)	1	rgb(1, 1, 1)
+flex	.5	1	
+color	hsl(.5+.5.5e-1)	1	rgb(0, 0, 0)
+flex	10.5-2	0	
+color	rgb(.5e-11)	0	
+flex	+.5.5	1	
+color	hsl(.25.5e-11e-11.5)	0	
+color	hsl(-21e-1)	0	
+color	hsl(.250.5.5e-1)	1	rgb(0, 0, 0)
+flex	+.51e-1	1	
+color	rgb(1e-1.5e-1)	0	
+flex	0.5.5e-1	1	
+color	hsl(10.5.5e-1)	0	
+flex	1.50.51.5	0	
+color	rgb(1)	0	
+color	rgb(110.5.25)	0	
+color	hsl(.51e-11-.5)	0	
+flex	-.5.25	0	
+flex	1.51e-1.25	1	
+color	rgb(.50.5.5e-1)	1	rgb(1, 1, 0)
+color	hsl(-.50.51e-10.5)	1	rgb(1, 1, 1)
+flex	1.5	1	
+color	hsl(-.50.5-.5)	1	rgb(0, 0, 0)
+flex	-2+.5+.5	0	
+color	rgb(1-2)	0	
+flex	.51e-1.25	1	
+color	hsl(.5)	0	
+flex	.5e-11e-11e-1	0	
+flex	.5+.5.5e-1	0	
+color	rgb(.5e-1-2)	0	
+flex	0.5	1	
+flex	1e-11.5	1	
+color	rgb(-.50.5)	0	
+flex	.5-.5	0	
+font-family	serif	1	
+font-family	SERIF	1	
+font-family	serif Foo	0	
+font-family	Foo serif	1	
+font-family	serif, Arial	1	
+font-family	Arial, serif	1	
+font-family	Arial, serif Foo	0	
+font-family	"serif"	1	
+font-family	"serif" Foo	0	
+font-family	SANS-SERIF	1	
+font-family	sans-serif Foo	0	
+font-family	Foo sans-serif	1	
+font-family	sans-serif, Arial	1	
+font-family	Arial, sans-serif	1	
+font-family	Arial, sans-serif Foo	0	
+font-family	"sans-serif"	1	
+font-family	"sans-serif" Foo	0	
+font-family	monospace	1	
+font-family	MONOSPACE	1	
+font-family	monospace Foo	0	
+font-family	Foo monospace	1	
+font-family	monospace, Arial	1	
+font-family	Arial, monospace	1	
+font-family	Arial, monospace Foo	0	
+font-family	"monospace"	1	
+font-family	"monospace" Foo	0	
+font-family	cursive	1	
+font-family	CURSIVE	1	
+font-family	cursive Foo	0	
+font-family	Foo cursive	1	
+font-family	cursive, Arial	1	
+font-family	Arial, cursive	1	
+font-family	Arial, cursive Foo	0	
+font-family	"cursive"	1	
+font-family	"cursive" Foo	0	
+font-family	fantasy	1	
+font-family	FANTASY	1	
+font-family	fantasy Foo	0	
+font-family	Foo fantasy	1	
+font-family	fantasy, Arial	1	
+font-family	Arial, fantasy	1	
+font-family	Arial, fantasy Foo	0	
+font-family	"fantasy"	1	
+font-family	"fantasy" Foo	0	
+font-family	system-ui	1	
+font-family	SYSTEM-UI	1	
+font-family	system-ui Foo	0	
+font-family	Foo system-ui	1	
+font-family	system-ui, Arial	1	
+font-family	Arial, system-ui	1	
+font-family	Arial, system-ui Foo	0	
+font-family	"system-ui"	1	
+font-family	"system-ui" Foo	0	
+font-family	math	1	
+font-family	MATH	1	
+font-family	math Foo	0	
+font-family	Foo math	1	
+font-family	math, Arial	1	
+font-family	Arial, math	1	
+font-family	Arial, math Foo	0	
+font-family	"math"	1	
+font-family	"math" Foo	0	
+font-family	-webkit-body	1	
+font-family	-WEBKIT-BODY	1	
+font-family	-webkit-body Foo	0	
+font-family	Foo -webkit-body	1	
+font-family	-webkit-body, Arial	1	
+font-family	Arial, -webkit-body	1	
+font-family	Arial, -webkit-body Foo	0	
+font-family	"-webkit-body"	1	
+font-family	"-webkit-body" Foo	0	
+font-family	ui-serif	1	
+font-family	UI-SERIF	1	
+font-family	ui-serif Foo	1	
+font-family	Foo ui-serif	1	
+font-family	ui-serif, Arial	1	
+font-family	Arial, ui-serif	1	
+font-family	Arial, ui-serif Foo	1	
+font-family	"ui-serif"	1	
+font-family	"ui-serif" Foo	0	
+font-family	emoji	1	
+font-family	EMOJI	1	
+font-family	emoji Foo	1	
+font-family	Foo emoji	1	
+font-family	emoji, Arial	1	
+font-family	Arial, emoji	1	
+font-family	Arial, emoji Foo	1	
+font-family	"emoji"	1	
+font-family	"emoji" Foo	0	
+font-family	generic	1	
+font-family	GENERIC	1	
+font-family	generic Foo	1	
+font-family	Foo generic	1	
+font-family	generic, Arial	1	
+font-family	Arial, generic	1	
+font-family	Arial, generic Foo	1	
+font-family	"generic"	1	
+font-family	"generic" Foo	0	
+font-family	none	1	
+font-family	NONE	1	
+font-family	none Foo	1	
+font-family	Foo none	1	
+font-family	none, Arial	1	
+font-family	Arial, none	1	
+font-family	Arial, none Foo	1	
+font-family	"none"	1	
+font-family	"none" Foo	0	
+font-family	auto	1	
+font-family	AUTO	1	
+font-family	auto Foo	1	
+font-family	Foo auto	1	
+font-family	auto, Arial	1	
+font-family	Arial, auto	1	
+font-family	Arial, auto Foo	1	
+font-family	"auto"	1	
+font-family	"auto" Foo	0	
+font-family	normal	1	
+font-family	NORMAL	1	
+font-family	normal Foo	1	
+font-family	Foo normal	1	
+font-family	normal, Arial	1	
+font-family	Arial, normal	1	
+font-family	Arial, normal Foo	1	
+font-family	"normal"	1	
+font-family	"normal" Foo	0	
+font-family	default	0	
+font-family	DEFAULT	0	
+font-family	default Foo	1	
+font-family	Foo default	1	
+font-family	default, Arial	0	
+font-family	Arial, default	0	
+font-family	Arial, default Foo	1	
+font-family	"default"	1	
+font-family	"default" Foo	0	
+font-family	inherit	1	
+font-family	INHERIT	1	
+font-family	inherit Foo	1	
+font-family	Foo inherit	1	
+font-family	inherit, Arial	0	
+font-family	Arial, inherit	0	
+font-family	Arial, inherit Foo	1	
+font-family	"inherit"	1	
+font-family	"inherit" Foo	0	
+font-family	initial	1	
+font-family	INITIAL	1	
+font-family	initial Foo	1	
+font-family	Foo initial	1	
+font-family	initial, Arial	0	
+font-family	Arial, initial	0	
+font-family	Arial, initial Foo	1	
+font-family	"initial"	1	
+font-family	"initial" Foo	0	
+font-family	unset	1	
+font-family	UNSET	1	
+font-family	unset Foo	1	
+font-family	Foo unset	1	
+font-family	unset, Arial	0	
+font-family	Arial, unset	0	
+font-family	Arial, unset Foo	1	
+font-family	"unset"	1	
+font-family	"unset" Foo	0	
+font-family	revert	1	
+font-family	REVERT	1	
+font-family	revert Foo	1	
+font-family	Foo revert	1	
+font-family	revert, Arial	0	
+font-family	Arial, revert	0	
+font-family	Arial, revert Foo	1	
+font-family	"revert"	1	
+font-family	"revert" Foo	0	
+font-family	revert-layer	1	
+font-family	REVERT-LAYER	1	
+font-family	revert-layer Foo	1	
+font-family	Foo revert-layer	1	
+font-family	revert-layer, Arial	0	
+font-family	Arial, revert-layer	0	
+font-family	Arial, revert-layer Foo	1	
+font-family	"revert-layer"	1	
+font-family	"revert-layer" Foo	0	
+font-family	revert-rule	1	
+font-family	REVERT-RULE	1	
+font-family	revert-rule Foo	1	
+font-family	Foo revert-rule	1	
+font-family	revert-rule, Arial	0	
+font-family	Arial, revert-rule	0	
+font-family	Arial, revert-rule Foo	1	
+font-family	"revert-rule"	1	
+font-family	"revert-rule" Foo	0	
+line-height	-1	0	
+box-shadow	0 0 -1px red	0	
+color	aliceblue	1	rgb(240, 248, 255)
+color	antiquewhite	1	rgb(250, 235, 215)
+color	aqua	1	rgb(0, 255, 255)
+color	aquamarine	1	rgb(127, 255, 212)
+color	azure	1	rgb(240, 255, 255)
+color	beige	1	rgb(245, 245, 220)
+color	bisque	1	rgb(255, 228, 196)
+color	black	1	rgb(0, 0, 0)
+color	blanchedalmond	1	rgb(255, 235, 205)
+color	blue	1	rgb(0, 0, 255)
+color	blueviolet	1	rgb(138, 43, 226)
+color	brown	1	rgb(165, 42, 42)
+color	burlywood	1	rgb(222, 184, 135)
+color	cadetblue	1	rgb(95, 158, 160)
+color	chartreuse	1	rgb(127, 255, 0)
+color	chocolate	1	rgb(210, 105, 30)
+color	coral	1	rgb(255, 127, 80)
+color	cornflowerblue	1	rgb(100, 149, 237)
+color	cornsilk	1	rgb(255, 248, 220)
+color	crimson	1	rgb(220, 20, 60)
+color	cyan	1	rgb(0, 255, 255)
+color	darkblue	1	rgb(0, 0, 139)
+color	darkcyan	1	rgb(0, 139, 139)
+color	darkgoldenrod	1	rgb(184, 134, 11)
+color	darkgray	1	rgb(169, 169, 169)
+color	darkgreen	1	rgb(0, 100, 0)
+color	darkgrey	1	rgb(169, 169, 169)
+color	darkkhaki	1	rgb(189, 183, 107)
+color	darkmagenta	1	rgb(139, 0, 139)
+color	darkolivegreen	1	rgb(85, 107, 47)
+color	darkorange	1	rgb(255, 140, 0)
+color	darkorchid	1	rgb(153, 50, 204)
+color	darkred	1	rgb(139, 0, 0)
+color	darksalmon	1	rgb(233, 150, 122)
+color	darkseagreen	1	rgb(143, 188, 143)
+color	darkslateblue	1	rgb(72, 61, 139)
+color	darkslategray	1	rgb(47, 79, 79)
+color	darkturquoise	1	rgb(0, 206, 209)
+color	darkviolet	1	rgb(148, 0, 211)
+color	deeppink	1	rgb(255, 20, 147)
+color	deepskyblue	1	rgb(0, 191, 255)
+color	dimgray	1	rgb(105, 105, 105)
+color	dimgrey	1	rgb(105, 105, 105)
+color	dodgerblue	1	rgb(30, 144, 255)
+color	firebrick	1	rgb(178, 34, 34)
+color	floralwhite	1	rgb(255, 250, 240)
+color	forestgreen	1	rgb(34, 139, 34)
+color	fuchsia	1	rgb(255, 0, 255)
+color	gainsboro	1	rgb(220, 220, 220)
+color	ghostwhite	1	rgb(248, 248, 255)
+color	gold	1	rgb(255, 215, 0)
+color	goldenrod	1	rgb(218, 165, 32)
+color	gray	1	rgb(128, 128, 128)
+color	green	1	rgb(0, 128, 0)
+color	greenyellow	1	rgb(173, 255, 47)
+color	grey	1	rgb(128, 128, 128)
+color	honeydew	1	rgb(240, 255, 240)
+color	hotpink	1	rgb(255, 105, 180)
+color	indianred	1	rgb(205, 92, 92)
+color	indigo	1	rgb(75, 0, 130)
+color	ivory	1	rgb(255, 255, 240)
+color	khaki	1	rgb(240, 230, 140)
+color	lavender	1	rgb(230, 230, 250)
+color	lavenderblush	1	rgb(255, 240, 245)
+color	lawngreen	1	rgb(124, 252, 0)
+color	lemonchiffon	1	rgb(255, 250, 205)
+color	lightblue	1	rgb(173, 216, 230)
+color	lightcoral	1	rgb(240, 128, 128)
+color	lightcyan	1	rgb(224, 255, 255)
+color	lightgoldenrodyellow	1	rgb(250, 250, 210)
+color	lightgray	1	rgb(211, 211, 211)
+color	lightgreen	1	rgb(144, 238, 144)
+color	lightgrey	1	rgb(211, 211, 211)
+color	lightpink	1	rgb(255, 182, 193)
+color	lightsalmon	1	rgb(255, 160, 122)
+color	lightseagreen	1	rgb(32, 178, 170)
+color	lightskyblue	1	rgb(135, 206, 250)
+color	lightslategray	1	rgb(119, 136, 153)
+color	lightslategrey	1	rgb(119, 136, 153)
+color	lightsteelblue	1	rgb(176, 196, 222)
+color	lightyellow	1	rgb(255, 255, 224)
+color	lime	1	rgb(0, 255, 0)
+color	limegreen	1	rgb(50, 205, 50)
+color	linen	1	rgb(250, 240, 230)
+color	magenta	1	rgb(255, 0, 255)
+color	maroon	1	rgb(128, 0, 0)
+color	mediumaquamarine	1	rgb(102, 205, 170)
+color	mediumblue	1	rgb(0, 0, 205)
+color	mediumorchid	1	rgb(186, 85, 211)
+color	mediumpurple	1	rgb(147, 112, 219)
+color	mediumseagreen	1	rgb(60, 179, 113)
+color	mediumslateblue	1	rgb(123, 104, 238)
+color	mediumspringgreen	1	rgb(0, 250, 154)
+color	mediumturquoise	1	rgb(72, 209, 204)
+color	mediumvioletred	1	rgb(199, 21, 133)
+color	midnightblue	1	rgb(25, 25, 112)
+color	mintcream	1	rgb(245, 255, 250)
+color	mistyrose	1	rgb(255, 228, 225)
+color	moccasin	1	rgb(255, 228, 181)
+color	navajowhite	1	rgb(255, 222, 173)
+color	navy	1	rgb(0, 0, 128)
+color	oldlace	1	rgb(253, 245, 230)
+color	olive	1	rgb(128, 128, 0)
+color	olivedrab	1	rgb(107, 142, 35)
+color	orange	1	rgb(255, 165, 0)
+color	orangered	1	rgb(255, 69, 0)
+color	orchid	1	rgb(218, 112, 214)
+color	palegoldenrod	1	rgb(238, 232, 170)
+color	palegreen	1	rgb(152, 251, 152)
+color	paleturquoise	1	rgb(175, 238, 238)
+color	palevioletred	1	rgb(219, 112, 147)
+color	papayawhip	1	rgb(255, 239, 213)
+color	peachpuff	1	rgb(255, 218, 185)
+color	peru	1	rgb(205, 133, 63)
+color	pink	1	rgb(255, 192, 203)
+color	plum	1	rgb(221, 160, 221)
+color	powderblue	1	rgb(176, 224, 230)
+color	purple	1	rgb(128, 0, 128)
+color	rosybrown	1	rgb(188, 143, 143)
+color	royalblue	1	rgb(65, 105, 225)
+color	saddlebrown	1	rgb(139, 69, 19)
+color	salmon	1	rgb(250, 128, 114)
+color	sandybrown	1	rgb(244, 164, 96)
+color	seagreen	1	rgb(46, 139, 87)
+color	seashell	1	rgb(255, 245, 238)
+color	sienna	1	rgb(160, 82, 45)
+color	silver	1	rgb(192, 192, 192)
+color	skyblue	1	rgb(135, 206, 235)
+color	slateblue	1	rgb(106, 90, 205)
+color	slategray	1	rgb(112, 128, 144)
+color	slategrey	1	rgb(112, 128, 144)
+color	snow	1	rgb(255, 250, 250)
+color	springgreen	1	rgb(0, 255, 127)
+color	steelblue	1	rgb(70, 130, 180)
+color	teal	1	rgb(0, 128, 128)
+color	thistle	1	rgb(216, 191, 216)
+color	tomato	1	rgb(255, 99, 71)
+color	turquoise	1	rgb(64, 224, 208)
+color	violet	1	rgb(238, 130, 238)
+color	wheat	1	rgb(245, 222, 179)
+color	white	1	rgb(255, 255, 255)
+color	whitesmoke	1	rgb(245, 245, 245)
+color	yellow	1	rgb(255, 255, 0)
+color	yellowgreen	1	rgb(154, 205, 50)

@@ -14,10 +14,12 @@ priv struct Rgba { r: u8, g: u8, b: u8, a: u8 }
 @inline
 priv fn to_byte(v: f64) -> u8 { std.f64.clamp(v + 0.5, 0.0, 255.0).to_u8() }
 
-/// Alpha becomes a byte first, and then the colour is multiplied by that byte, as in Chromium.
-priv fn rgba(c: bvideo.contract.Color) -> Rgba {
+/// Alpha becomes a byte first, and then the colour is multiplied by that byte, as in Chromium. The
+/// opacity of a group that shows only this colour counts between the two, and gives another byte.
+priv fn rgba(c: bvideo.contract.Color, opacity: f32) -> Rgba {
     // In f32: 0.7 and 0.9 lie so close to a half that the exact product would round down.
-    let a = to_byte((c.a * 255.0).to_f64())
+    let own = to_byte((c.a * 255.0).to_f64())
+    let a = to_byte((own.to_f32() / 255.0 * opacity * 255.0).to_f64())
     // Else 0 / 0 for a clear colour.
     if a == 0 { return Rgba { r: 0, g: 0, b: 0, a } }
     let scale = a.to_f64() / c.a.to_f64()
@@ -35,8 +37,9 @@ priv struct Gradient { x: f64, y: f64, c: f64, parts: Vec<Part> }
 /// From offset `from` to the next part, the colour is `start + slope * (offset - from)`, in 1/255.
 priv struct Part { from: f64, start: [f64; 4], slope: [f64; 4] }
 
-priv fn channels(c: bvideo.contract.Color) -> [f64; 4] {
-    [c.r.to_f64() * 255.0, c.g.to_f64() * 255.0, c.b.to_f64() * 255.0, c.a.to_f64() * 255.0]
+priv fn channels(c: bvideo.contract.Color, opacity: f32) -> [f64; 4] {
+    let scale = opacity.to_f64() * 255.0
+    [c.r.to_f64() * scale, c.g.to_f64() * scale, c.b.to_f64() * scale, c.a.to_f64() * scale]
 }
 
 priv const FLAT: [f64; 4] = [0.0; 4]
@@ -45,9 +48,9 @@ priv const FLAT: [f64; 4] = [0.0; 4]
 priv const STEEPEST: f64 = 1.0e200
 
 /// The paint for a gradient from `start` to `end` in the coordinates that `m` maps to the surface.
-priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, stops: Vec<bvideo.contract.Stop>, m: Matrix) -> Paint {
+priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, stops: Vec<bvideo.contract.Stop>, m: Matrix, opacity: f32) -> Paint {
     let last = stops[stops.len() - 1]
-    if start == end { return Paint.Solid { color: rgba(last.color) } }
+    if start == end { return Paint.Solid { color: rgba(last.color, opacity) } }
     let back = inverse(m)
     let dx = end.x.to_f64() - start.x.to_f64()
     let dy = end.y.to_f64() - start.y.to_f64()
@@ -58,19 +61,19 @@ priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, s
     let y = gx * back.c + gy * back.d
     let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
     // So steep that offsets on the surface could overflow: like no length at all.
-    if !(x.abs() <= STEEPEST && y.abs() <= STEEPEST && c.abs() <= STEEPEST) { return Paint.Solid { color: rgba(last.color) } }
-    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: channels(stops[0].color), slope: FLAT }]
+    if !(x.abs() <= STEEPEST && y.abs() <= STEEPEST && c.abs() <= STEEPEST) { return Paint.Solid { color: rgba(last.color, opacity) } }
+    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: channels(stops[0].color, opacity), slope: FLAT }]
     for i in 1..stops.len() {
         let from = stops[i - 1].offset.to_f64()
         let length = stops[i].offset.to_f64() - from
         // Two stops at one offset make a hard edge. No pixel falls between them, so the slope is not used.
-        let a = channels(stops[i - 1].color)
-        let b = channels(stops[i].color)
+        let a = channels(stops[i - 1].color, opacity)
+        let b = channels(stops[i].color, opacity)
         let slope = FLAT
         for k in 0..4u64 { slope[k] = (b[k] - a[k]) / length }
         parts.push(Part { from, start: a, slope })
     }
-    parts.push(Part { from: last.offset.to_f64(), start: channels(last.color), slope: FLAT })
+    parts.push(Part { from: last.offset.to_f64(), start: channels(last.color, opacity), slope: FLAT })
     Paint.Linear { gradient: Gradient { x, y, c, parts } }
 }
 

@@ -1,0 +1,158 @@
+/// The values that a style can have. `declaration.blood` reads them from CSS text.
+namespace bvideo.scene
+
+/// A distance in pixels, or a share of a length that only layout knows.
+@derive(Copy, Eq, Show)
+pub enum Length { Px(f64), Percent(f64) }
+
+@derive(Copy, Eq, Show)
+pub enum Size { Auto, Set(Length) }
+
+/// One value for each side or each corner, clockwise from the top or the top left.
+@derive(Copy, Eq, Show)
+pub struct Four<T> { pub a: T, pub b: T, pub c: T, pub d: T }
+
+@derive(Copy, Eq, Show)
+pub enum Display { None, Block, Inline, Flex }
+
+@derive(Copy, Eq, Show)
+pub enum Position { Static, Relative, Absolute }
+
+/// `flex-direction`. The two flags are independent.
+@derive(Copy, Eq, Show)
+pub struct Direction { pub column: bool = false, pub reverse: bool = false }
+
+@derive(Copy, Eq, Show)
+pub enum Wrap { NoWrap, Wrap, Reverse }
+
+/// `justify-content`, and `align-content` with `Stretch` as its initial value.
+@derive(Copy, Eq, Show)
+pub enum Spread { Start, End, Center, Between, Around, Evenly, Stretch }
+
+@derive(Copy, Eq, Show)
+pub enum Align { Stretch, Start, End, Center, Baseline }
+
+@derive(Copy, Eq, Show)
+pub enum TextAlign { Left, Right, Center }
+
+@derive(Copy, Eq, Show)
+pub enum LineHeight { Normal, Times(f64), Px(f64) }
+
+@derive(Copy, Eq, Show)
+pub struct Border { pub width: u32 = 0, pub color: bvideo.contract.Color = BLACK }
+
+@derive(Copy, Eq, Show)
+pub struct Corner { pub x: Length, pub y: Length }
+
+@derive(Copy, Eq, Show)
+pub struct Shadow { pub x: f64, pub y: f64, pub blur: f64, pub spread: f64, pub color: bvideo.contract.Color }
+
+/// Where the colours of a linear gradient go.
+@derive(Copy, Eq, Show)
+pub enum Towards {
+    /// Clockwise from the top, in degrees.
+    Angle(f64),
+    /// Towards a corner, so that the other two corners have the middle colour.
+    Corner { right: bool, bottom: bool },
+}
+
+@derive(Copy, Eq, Show)
+pub struct GradientStop { pub color: bvideo.contract.Color, pub at: Option<Length> }
+
+@derive(Eq, Show)
+pub struct Gradient { pub towards: Towards, pub stops: Vec<GradientStop> }
+
+/// Angles are in degrees.
+@derive(Copy, Eq, Show)
+pub enum Transform {
+    Translate { x: Length, y: Length },
+    Scale { x: f64, y: f64 },
+    Rotate(f64),
+    Skew { x: f64, y: f64 },
+    Matrix(bvideo.contract.Transform),
+}
+
+/// What children take over from their parent.
+@derive(Eq, Show)
+pub struct TextStyle {
+    pub color: bvideo.contract.Color = BLACK
+    /// In order of preference. Empty means the browser's own choice.
+    pub families: Vec<str> = []
+    pub size: f64 = 16.0
+    pub weight: u32 = 400
+    pub line_height: LineHeight = .Normal
+    pub letter_spacing: f64 = 0.0
+    pub align: TextAlign = .Left
+    pub wraps: bool = true
+    pub kerning: bool = true
+    /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
+    /// `fixtures/title-card/reference/linux-x64/values/page.json`.
+    pub language: Option<str> = .Some("en")
+}
+
+pub struct Style {
+    pub text: TextStyle = TextStyle {}
+
+    pub display: Display = .Inline
+    pub position: Position = .Static
+    /// `z-index`, or none for `auto`.
+    pub layer: Option<i64> = .None
+    /// `box-sizing: border-box`
+    /// The pages of a Remotion project have this for every element, unlike a browser's own default, as
+    /// recorded in `fixtures/title-card/reference/linux-x64/values/page.json`.
+    pub border_box: bool = true
+    pub width: Size = .Auto
+    pub height: Size = .Auto
+    /// `auto` counts as 0.
+    pub min_width: Size = .Auto
+    pub min_height: Size = .Auto
+    /// `Auto` stands for `none`.
+    pub max_width: Size = .Auto
+    pub max_height: Size = .Auto
+    pub margin: Four<Size> = ZERO_SIZES
+    pub padding: Four<Length> = ZERO_LENGTHS
+    pub inset: Four<Size> = AUTO_SIZES
+
+    pub direction: Direction = Direction {}
+    pub wrap: Wrap = .NoWrap
+    pub justify: Spread = .Start
+    /// None for `normal`, which is `stretch` in a flex box.
+    pub align_content: Option<Spread> = .None
+    pub align_items: Align = .Stretch
+    pub align_self: Option<Align> = .None
+    /// Whether `align-self` is the word `normal`. That is `stretch`, except for absolute images.
+    pub self_is_normal: bool = false
+    pub grow: f64 = 0.0
+    pub shrink: f64 = 1.0
+    /// `Auto` takes the width or height.
+    pub basis: Size = .Auto
+    pub row_gap: Length = ZERO
+    pub column_gap: Length = ZERO
+
+    /// `overflow: hidden`
+    pub clips: bool = false
+    pub background: bvideo.contract.Color = CLEAR
+    pub gradient: Option<Gradient> = .None
+    pub border: Four<Border> = NO_BORDERS
+    pub corners: Four<Corner> = SQUARE
+    /// The first one is on top.
+    pub shadows: Vec<Shadow> = []
+    pub opacity: f64 = 1.0
+    /// Empty for `none`.
+    pub transform: Vec<Transform> = []
+    pub origin_x: Length = HALF
+    pub origin_y: Length = HALF
+}
+
+priv const ZERO: Length = Length.Px(0.0)
+priv const HALF: Length = Length.Percent(50.0)
+priv const ZERO_SIZE: Size = Size.Set(Length.Px(0.0))
+priv const ZERO_LENGTHS: Four<Length> = Four { a: ZERO, b: ZERO, c: ZERO, d: ZERO }
+priv const ZERO_SIZES: Four<Size> = Four { a: ZERO_SIZE, b: ZERO_SIZE, c: ZERO_SIZE, d: ZERO_SIZE }
+priv const AUTO_SIZES: Four<Size> = Four { a: Size.Auto, b: Size.Auto, c: Size.Auto, d: Size.Auto }
+priv const NO_BORDER: Border = Border { width: 0, color: BLACK }
+priv const NO_BORDERS: Four<Border> = Four { a: NO_BORDER, b: NO_BORDER, c: NO_BORDER, d: NO_BORDER }
+priv const SHARP: Corner = Corner { x: ZERO, y: ZERO }
+priv const SQUARE: Four<Corner> = Four { a: SHARP, b: SHARP, c: SHARP, d: SHARP }
+
+pub fn Four.all<T: std.Copy>(x: T) -> Four<T> { Four { a: x, b: x, c: x, d: x } }
