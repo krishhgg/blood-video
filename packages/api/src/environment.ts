@@ -1,5 +1,6 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { utcDates } from "./dates.ts";
+import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { addNew, type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 
@@ -431,11 +432,25 @@ function only(name: string, known: object, message: string, fix: string): object
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
+    ownKeys: () => refuse("browserGlobal", `the list of what is in ${name}`, message, fix),
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
+
+const NO_BROWSER = "there is no browser page";
+const USE_ELEMENTS = "Return the elements from the component instead.";
+/**
+ * Many packages look at `document` while they load, to find out where they are, and use nothing of it. A look gives what it gives in a
+ * browser, and a real use is reported. Only what a package was seen to look at is here; anything else is reported at once.
+ */
+const LOOKS = {
+  /** katex. https://dom.spec.whatwg.org/#dom-document-compatmode: "CSS1Compat" for a page that is not in quirks mode. */
+  compatMode: "CSS1Compat",
+  /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
+  childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
+};
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
 /** For a host that runs promise jobs first and timers after them. */
@@ -491,7 +506,6 @@ function ownConsole(): object {
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
-  const NO_BROWSER = "there is no browser page";
   // It only passes the call on, so the one of the host will do.
   globals["queueMicrotask"] ??= (run: () => void) => void Promise.resolve().then(run);
 
@@ -508,9 +522,10 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
+    document: only("document", { fonts: pageFonts, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
-    Intl: only("Intl", {}, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    structuredClone,
+    Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.
