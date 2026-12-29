@@ -81,5 +81,6 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root |
 | BV2001 | CSS property not supported |
+| BV9002 | Scene message does not fit the element tree |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

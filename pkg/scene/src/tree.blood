@@ -1,0 +1,336 @@
+/// The element tree that SceneOps messages build and change. The rules are in
+/// `docs/contracts/scene-ops.md`.
+namespace bvideo.scene
+
+/// Deepest nesting of elements. The root is at depth 0.
+pub const MAX_DEPTH: u64 = 512
+/// Most declarations or attributes of one element. Finding one is a search through all of them.
+pub const MAX_NAMES: u64 = 512
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Root, Element, Text }
+
+@derive(Eq, Show)
+pub struct Named { pub name: str, pub value: str }
+
+priv const NONE: u64 = 0xFFFF_FFFF
+/// The place of the root, whose id is 0.
+pub const ROOT: u64 = 0
+
+pub struct Node {
+    pub id: u32
+    pub kind: Kind
+    /// The tag of an element, or the characters of a text node.
+    pub text: str
+    pub class: str
+    /// Inline declarations, in the order that CSS applies them.
+    pub style: Vec<Named>
+    pub attributes: Vec<Named>
+    pub source: Option<bvideo.contract.SourcePos>
+    priv parent: u64
+    priv first: u64
+    priv last: u64
+    priv before: u64
+    priv after: u64
+}
+
+/// One tree for all messages of a project. A message changes it into the tree of its frame.
+pub struct Tree {
+    priv nodes: Vec<Node>
+    /// Places in `nodes` that a removed node has left.
+    priv free: Vec<u64>
+    /// Sorted by id. The place is `NONE` until the node is created and after it is removed.
+    priv ids: Vec<Entry>
+    /// Nodes other than the root without a parent.
+    priv loose: u64
+    priv broken: bool
+}
+
+@derive(Copy)
+priv struct Entry { id: u32, place: u64 }
+
+/// Why a message does not fit the tree.
+@derive(Copy, Eq, Show)
+pub enum Problem {
+    /// The node was never created, or has been removed.
+    NoSuchNode
+    IdUsedTwice
+    /// Such as new text for an element, or a child for a text node.
+    WrongKind
+    /// `before` is not a child of `parent`.
+    NotAChild
+    /// The node would be inside itself.
+    Cycle
+    TooDeep
+    TooManyNames
+    /// A node was still outside the tree after the last operation.
+    LeftOutside
+    /// An earlier message failed, so the tree is not that of any frame.
+    Broken
+}
+
+/// `op` is the position of the operation in the message, or the number of operations if the message
+/// as a whole is wrong.
+@derive(Copy, Eq, Show)
+pub struct BadScene { pub op: u64, pub problem: Problem }
+
+pub fn BadScene.to_diagnostic(bad: BadScene) -> bvideo.contract.Diagnostic {
+    let what = match bad.problem {
+        .NoSuchNode => "the node does not exist",
+        .IdUsedTwice => "the id is already used",
+        .WrongKind => "this kind of node cannot have this change",
+        .NotAChild => "the node to insert before is not in the parent",
+        .Cycle => "the node would be inside itself",
+        .TooDeep => "elements are nested more than $MAX_DEPTH deep",
+        .TooManyNames => "an element has more than $MAX_NAMES style properties or attributes",
+        .LeftOutside => "a node was left outside the tree",
+        .Broken => "an earlier message failed",
+    }
+    bvideo.contract.Diagnostic {
+        code: "BV9002"
+        severity: .Error
+        feature: "scene operation ${bad.op}"
+        message: what
+        source: .None
+        fix: ""
+    }
+}
+
+pub fn Tree.new() -> Tree {
+    Tree { nodes: [new_node(0, .Root, "", .None)], free: [], ids: [Entry { id: 0, place: ROOT }], loose: 0, broken: false }
+}
+
+priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
+    Node {
+        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone()
+        parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE
+    }
+}
+
+/// The node at a place that `ROOT` or `children` gave. Places change when a message is applied.
+pub fn Tree.node(t: Tree, place: u64) -> view Node { t.nodes[place] }
+
+/// How many nodes there are, the root included.
+pub fn Tree.len(t: Tree) -> u64 { t.nodes.len() - t.free.len() }
+
+/// The places of the children, in order.
+pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let at = t.nodes[place].first
+    while at != NONE {
+        out.push(at)
+        at = t.nodes[at].after
+    }
+    out
+}
+
+/// Applies one message. After a failure the tree refuses every other message.
+pub fn Tree.apply(mut t: Tree, ops: Vec<bvideo.contract.Op>) -> () fails { BadScene } {
+    if t.broken { fail BadScene { op: 0, problem: .Broken } }
+    t.broken = true
+    add_ids(mut t, ops)?
+    let moved = false
+    for i in 0..ops.len() {
+        let done = try apply_op(mut t, ops[i])
+        if done is .Err(problem) { fail BadScene { op: i, problem } }
+        if ops[i] is .Insert { .. } { moved = true }
+    }
+    if t.loose > 0 { fail BadScene { op: ops.len(), problem: .LeftOutside } }
+    if moved && depth_of(t) > MAX_DEPTH { fail BadScene { op: ops.len(), problem: .TooDeep } }
+    t.broken = false
+}
+
+/// Makes room for the ids that this message creates. Sorting them once keeps every later search
+/// short, whatever the ids are.
+priv fn add_ids(mut t: Tree, ops: Vec<bvideo.contract.Op>) -> () fails { BadScene } {
+    let added: Vec<(u32, u64)> = []
+    for i in 0..ops.len() {
+        match ops[i] {
+            .Create { id, .. } | .CreateText { id, .. } => added.push((id, i)),
+            _ => {},
+        }
+    }
+    if added.is_empty() { return }
+    added.sort()
+    let merged: Vec<Entry> = Vec.with_capacity(t.ids.len() + added.len())
+    let old = 0u64
+    for (id, op) in added {
+        while old < t.ids.len() && t.ids[old].id <= id {
+            if t.ids[old].place != NONE { merged.push(t.ids[old]) }
+            old += 1
+        }
+        if merged[merged.len() - 1].id == id { fail BadScene { op, problem: .IdUsedTwice } }
+        merged.push(Entry { id, place: NONE })
+    }
+    for i in old..t.ids.len() {
+        if t.ids[i].place != NONE { merged.push(t.ids[i]) }
+    }
+    t.ids = move merged
+}
+
+/// Where the id is in `ids`.
+priv fn entry_of(t: Tree, id: u32) -> u64 fails { Problem } {
+    let low = 0u64
+    let high = t.ids.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if t.ids[middle].id < id { low = middle + 1 } else { high = middle }
+    }
+    if low == t.ids.len() || t.ids[low].id != id { fail Problem.NoSuchNode }
+    low
+}
+
+priv fn place_of(t: Tree, id: u32) -> u64 fails { Problem } {
+    let place = t.ids[entry_of(t, id)?].place
+    if place == NONE { fail Problem.NoSuchNode }
+    place
+}
+
+priv fn place_of_kind(t: Tree, id: u32, kind: Kind) -> u64 fails { Problem } {
+    let place = place_of(t, id)?
+    if t.nodes[place].kind != kind { fail Problem.WrongKind }
+    place
+}
+
+priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
+    match op {
+        .Create { id, tag, source } => create(mut t, new_node(id, .Element, tag, source))?,
+        .CreateText { id, text } => create(mut t, new_node(id, .Text, text, .None))?,
+        .Insert { parent, id, before } => insert(mut t, parent, id, before)?,
+        .Remove { id } => remove(mut t, id)?,
+        .SetText { id, text } => {
+            let at = place_of_kind(t, id, .Text)?
+            t.nodes[at].text = text.clone()
+        },
+        .SetClass { id, class } => {
+            let at = place_of_kind(t, id, .Element)?
+            t.nodes[at].class = class.clone()
+        },
+        .SetSource { id, source } => {
+            let at = place_of_kind(t, id, .Element)?
+            t.nodes[at].source = source.clone()
+        },
+        .SetStyle { id, name, value } => {
+            let at = place_of_kind(t, id, .Element)?
+            set_name(mut t.nodes[at].style, name, value)?
+        },
+        .RemoveStyle { id, name } => {
+            let at = place_of_kind(t, id, .Element)?
+            t.nodes[at].style.retain({ d => d.name != name })
+        },
+        .SetAttribute { id, name, value } => {
+            let at = place_of_kind(t, id, .Element)?
+            set_name(mut t.nodes[at].attributes, name, value)?
+        },
+        .RemoveAttribute { id, name } => {
+            let at = place_of_kind(t, id, .Element)?
+            t.nodes[at].attributes.retain({ a => a.name != name })
+        },
+    }
+}
+
+priv fn create(mut t: Tree, move node: Node) -> () fails { Problem } {
+    let entry = entry_of(t, node.id)?
+    let place = t.nodes.len()
+    if t.free.try_pop() is .Some(reused) {
+        place = reused
+        t.nodes[place] = move node
+    } else {
+        t.nodes.push(move node)
+    }
+    t.ids[entry].place = place
+    t.loose += 1
+}
+
+/// A name that is already there keeps its place.
+priv fn set_name(mut list: Vec<Named>, name: str, value: str) -> () fails { Problem } {
+    for d in mut list {
+        if d.name == name {
+            d.value = value.clone()
+            return
+        }
+    }
+    if list.len() == MAX_NAMES { fail Problem.TooManyNames }
+    list.push(Named { name: name.clone(), value: value.clone() })
+}
+
+priv fn insert(mut t: Tree, parent_id: u32, id: u32, before_id: u32) -> () fails { Problem } {
+    let node = place_of(t, id)?
+    let parent = place_of(t, parent_id)?
+    if node == ROOT || t.nodes[parent].kind == .Text { fail Problem.WrongKind }
+    let after = NONE
+    if before_id != 0 {
+        after = place_of(t, before_id)?
+        if after == node || t.nodes[after].parent != parent { fail Problem.NotAChild }
+    }
+    // A node without children cannot contain its new parent.
+    if t.nodes[node].first != NONE {
+        let above = parent
+        let steps = 0u64
+        while above != NONE {
+            if above == node { fail Problem.Cycle }
+            if steps == MAX_DEPTH { fail Problem.TooDeep }
+            steps += 1
+            above = t.nodes[above].parent
+        }
+    }
+    if t.nodes[node].parent == NONE { t.loose -= 1 } else { unlink(mut t, node) }
+    let before = if after == NONE { t.nodes[parent].last } else { t.nodes[after].before }
+    t.nodes[node].parent = parent
+    t.nodes[node].before = before
+    t.nodes[node].after = after
+    if before == NONE { t.nodes[parent].first = node } else { t.nodes[before].after = node }
+    if after == NONE { t.nodes[parent].last = node } else { t.nodes[after].before = node }
+}
+
+priv fn unlink(mut t: Tree, node: u64) {
+    let parent = t.nodes[node].parent
+    let before = t.nodes[node].before
+    let after = t.nodes[node].after
+    if before == NONE { t.nodes[parent].first = after } else { t.nodes[before].after = after }
+    if after == NONE { t.nodes[parent].last = before } else { t.nodes[after].before = before }
+    t.nodes[node].parent = NONE
+    t.nodes[node].before = NONE
+    t.nodes[node].after = NONE
+}
+
+priv fn remove(mut t: Tree, id: u32) -> () fails { Problem } {
+    let node = place_of(t, id)?
+    if node == ROOT { fail Problem.WrongKind }
+    if t.nodes[node].parent == NONE { t.loose -= 1 } else { unlink(mut t, node) }
+    let open: Vec<u64> = [node]
+    while open.try_pop() is .Some(at) {
+        let child = t.nodes[at].first
+        while child != NONE {
+            open.push(child)
+            child = t.nodes[child].after
+        }
+        let entry = entry_of(t, t.nodes[at].id)?
+        t.ids[entry].place = NONE
+        t.nodes[at] = new_node(0, .Text, "", .None)
+        t.free.push(at)
+    }
+}
+
+/// The depth of the deepest node, or one more than `MAX_DEPTH` as soon as that is passed.
+priv fn depth_of(t: Tree) -> u64 {
+    let deepest = 0u64
+    let depth = 0u64
+    let at = ROOT
+    while true {
+        if t.nodes[at].first != NONE {
+            at = t.nodes[at].first
+            depth += 1
+            deepest = std.num.max(deepest, depth)
+            if deepest > MAX_DEPTH { return deepest }
+            continue
+        }
+        while at != ROOT && t.nodes[at].after == NONE {
+            at = t.nodes[at].parent
+            depth -= 1
+        }
+        if at == ROOT { return deepest }
+        at = t.nodes[at].after
+    }
+    deepest
+}
