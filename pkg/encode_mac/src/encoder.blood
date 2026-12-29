@@ -51,8 +51,8 @@ priv const CTX_LOCK: u64 = 1
 priv const CTX_COUNT: u64 = 2
 priv const CTX_CAPACITY: u64 = 3
 priv const CTX_RECORDS: u64 = 4
-/// Sample, status.
-priv const RECORD_WORDS: u64 = 2
+/// Sample, status, and the picture's number plus one.
+priv const RECORD_WORDS: u64 = 3
 
 /// What `open_with` connects. Only `Hardware` is for real use.
 @derive(Copy, Eq)
@@ -308,7 +308,7 @@ priv fn open_with(config: Config, kind: Kind) -> Encoder needs { Apple, std.Unsa
 /// overflow.
 @target(os: "macos")
 @c_fn("bvideo_encode_mac_output")
-priv fn output_callback(context: Option<std.ffi.Ptr<u8>>, _tag: Option<std.ffi.Ptr<u8>>, status: i32, _flags: u32, sample: Option<Ref>) {
+priv fn output_callback(context: Option<std.ffi.Ptr<u8>>, tag: Option<std.ffi.Ptr<u8>>, status: i32, _flags: u32, sample: Option<Ref>) {
     provide { System, Foundation, std.Unsafe } {
         let .Some(raw) = context else { return }
         let c = std.ffi.MutPtr.from_raw<u64>(raw.raw())
@@ -318,6 +318,7 @@ priv fn output_callback(context: Option<std.ffi.Ptr<u8>>, _tag: Option<std.ffi.P
         let at = CTX_RECORDS + count % c.read_at(CTX_CAPACITY) * RECORD_WORDS
         c.write_at(at, if sample is .Some(s) { Foundation.retain(s).raw } else { 0 })
         c.write_at(at + 1, std.i32.to_u32(status).to_u64())
+        c.write_at(at + 2, if tag is .Some(t) { t.raw() } else { 0 })
         c.write_at(CTX_COUNT, count + 1)
         System.unlock(lock)
         let _ = System.semaphore_signal(Ref { raw: c.read_at(CTX_SEMAPHORE) })
@@ -404,8 +405,10 @@ priv fn take_output(mut e: Encoder, wait_ms: u64) -> bool needs { Apple, std.Uns
     let raw = e.context.read_at(at)
     e.received += 1
     defer { if raw != 0 { Foundation.release(Ref { raw }) } }
-    check("encode picture", std.u32.to_i32(e.context.read_at(at + 1).to_u32()))?
-    if raw == 0 { fail failed("the encoder dropped a picture") }
+    let tag = e.context.read_at(at + 2)
+    let picture = if tag == 0 { "a picture" } else { "picture ${tag - 1}" }
+    check("encode $picture", std.u32.to_i32(e.context.read_at(at + 1).to_u32()))?
+    if raw == 0 { fail failed("the encoder dropped $picture") }
     let packet = read_packet(Ref { raw }, e.config)?
     if packet.key {
         let sets = parameter_sets(some(Video.format(Ref { raw }), "sample format")?)?
@@ -550,6 +553,11 @@ pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) needs 
 /// With CPU frames, this waits while the encoder holds `surfaces` pictures, until its next packet. It
 /// fails after 5 seconds without one. With surfaces, `acquire` does that waiting. A surface or an RGB
 /// frame also waits for the GPU to convert it to NV12, and fails if that takes 5 seconds.
+///
+/// Those limits do not cover Apple's own call that takes the picture. It can block, and has no time
+/// limit: a stuck encoder has held an encode for 120 seconds.
+///
+/// An error names the picture it is about, if the encoder says which. The first picture is number 0.
 pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     if frame is .Gpu { frame: g } {
         e.rules.take_back(g)?
@@ -591,12 +599,14 @@ priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration:
     let timescale = e.config.timescale.to_i32()
     let time = MediaTime { value: pts, timescale, flags: 1, epoch: 0 }
     let length = MediaTime { value: duration.to_i64(), timescale, flags: 1, epoch: 0 }
-    check("submit picture", Video.encode(session, surface, move time, move length, .None, .None, .None))?
+    check("submit picture", Video.encode(session, surface, move time, move length, .None, .Some(std.ffi.Ptr.from_raw<u8>(e.sent + 1)), .None))?
     e.sent += 1
     while take_output(mut e, 0)? {}
 }
 
 /// Wait for the last packet. Fails if a picture gave none.
+///
+/// This waits inside Apple's encoder without a time limit. If the encoder is stuck, so is this call.
 pub fn Encoder.finish(mut e: Encoder, mut out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     defer out.append_move(std.mem.take(mut e.ready))
     check_open(e)?
@@ -641,6 +651,8 @@ priv fn track_of(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.Me
 
 /// Stop the encoder and release everything, also after an error. First `release` every surface that
 /// you still hold: afterwards nothing can, and its memory leaks.
+///
+/// With pictures still inside, this waits for Apple's encoder without a time limit, as `finish` does.
 pub fn Encoder.close(move e: Encoder) needs { Apple, std.Unsafe } {
     let Encoder { owned, session, context, received, .. } = e
     let pool = Foundation.pool_push()
