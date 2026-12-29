@@ -7,8 +7,6 @@ namespace bvideo.draw
 
 @derive(Eq, Show)
 pub enum Error {
-    /// The list uses something that this backend cannot draw yet. Nothing was drawn.
-    Unsupported { feature: str, command: u64 },
     /// Transforms multiply to a number above 1e12.
     TooLarge { command: u64 },
     /// The surface is empty or a side is over 32,768 pixels.
@@ -27,6 +25,8 @@ pub enum Error {
     TooManyCopies { command: u64 },
     /// The layers inside each other from here on would take more than `MAX_LAYER_BYTES`.
     TooManyLayers { command: u64 },
+    /// The shadows up to here would take more than `MAX_SHADOW_BYTES`.
+    TooManyShadows { command: u64 },
 }
 
 /// Draws lists with the fonts and pictures it was given. Keep one for a whole video, so that glyphs
@@ -35,6 +35,8 @@ pub struct Drawer {
     priv fonts: Vec<LoadedFont>
     priv masks: font.MaskCache
     priv album: Album
+    /// Those of the last list.
+    priv shadows: Vec<Shadow>
 }
 
 priv struct LoadedFont { sha256: [u8; 32], face: u32, font: font.Font }
@@ -42,7 +44,7 @@ priv struct LoadedFont { sha256: [u8; 32], face: u32, font: font.Font }
 /// Limits for the memory that is kept from frame to frame, in bytes. They never change a pixel.
 /// `glyphs` counts glyph masks. `pictures` counts the pictures and their smaller copies: when these
 /// are too many, the copies that were not used for the longest time go first. The pictures stay.
-pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], masks: font.MaskCache.new(glyphs), album: new_album(pictures) } }
+pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], masks: font.MaskCache.new(glyphs), album: new_album(pictures), shadows: [] } }
 
 /// Adds the font that a list names by the SHA-256 of its file.
 pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: font.Font) { d.fonts.push(LoadedFont { sha256, face, font }) }
@@ -65,6 +67,8 @@ priv enum Step {
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
     /// `plain` says whether the picture itself allows that.
     Image { shape: Shape, view: View, weight: u32, plain: bool },
+    /// `shadow` is its number in the list, and `hole` the box that it belongs to.
+    Shadow { shadow: u64, area: Area, hole: Hole, color: Rgba },
     PushClip { shape: Shape },
     PopClip,
     /// The steps from here to `end` draw on a layer.
@@ -73,7 +77,7 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn.
-priv struct Plan { steps: Vec<Step>, ink: Ink }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch> }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -84,11 +88,12 @@ pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: 
     let bytes = move into
     trim(mut d.album)
     let plan = prepare(mut d, list, MAX_INK_BYTES)?
+    make_all(mut d.shadows, plan.shadows)
     let stride = list.width.to_u64() * 4
     let size = stride * list.height.to_u64()
     if bytes.len() != size { bytes = Vec.filled<u8>(size, 0) }
     let width = list.width.to_u64()
-    std.tasks.par_for_chunks_mut(mut bytes, stride * BAND) { band, mut rows => draw_band(plan, d.album, width, band * BAND, mut rows) }
+    std.tasks.par_for_chunks_mut(mut bytes, stride * BAND) { band, mut rows => draw_band(plan, d.album, d.shadows, width, band * BAND, mut rows) }
     let opaque = is_opaque(bytes)
     bvideo.contract.CpuFrame {
         picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: if opaque { .Opaque } else { .Premultiplied }, width: list.width, height: list.height }
@@ -112,6 +117,8 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     let matrix = IDENTITY
     let outer: Vec<Matrix> = []
     let fences: Vec<Fence> = []
+    let shadows: Vec<Sketch> = []
+    let shadow_bytes = 0u64
     let groups: Vec<Group> = []
     // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
@@ -170,7 +177,22 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                     }
                 }
             },
-            .BoxShadow { .. } => fail Error.Unsupported { feature: "box shadows", command: i },
+            .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
+                // It would be under the box.
+                if blur == 0.0 && spread == 0.0 && offset.x == 0.0 && offset.y == 0.0 { continue }
+                let .Ok(cast) = (try shape.outside(spread, offset)) else { fail Error.TooLarge { command: i } }
+                let .Ok(found) = (try sketch(cast, blur, matrix, w, h)) else { fail Error.TooLarge { command: i } }
+                let .Some(next) = found else { continue }
+                let number = shadows.find_index { s => s.key == next.key }
+                let (seen, count) = (next.seen, shadows.len())
+                if number is .None {
+                    shadow_bytes += bytes_for(next)
+                    if shadow_bytes > MAX_SHADOW_BYTES { fail Error.TooManyShadows { command: i } }
+                    shadows.push(move next)
+                }
+                let area = Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() }
+                steps.push(Step.Shadow { shadow: number ?? count, area, hole: hole_of(shape, opaque_box, matrix, w, h), color: rgba(color, 1.0) })
+            },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
@@ -192,7 +214,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         }
         if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, w) }
     }
-    Plan { steps, ink }
+    Plan { steps, ink, shadows }
 }
 
 /// What the open clips leave of the surface.
@@ -213,7 +235,8 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, width: u32) {
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
         .Image { shape, .. } => (area_of(shape, width), true),
-        // Clear letters count, unlike everything else that is clear.
+        // Clear shadows and letters count, unlike everything else that is clear.
+        .Shadow { area, .. } => (area, false),
         .Glyphs { text } => (area_of_text(text), false),
         _ => return
     }
@@ -274,7 +297,7 @@ priv struct Mask {
 priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8> }
 
 /// Draws all steps on the rows that start at `top`. `rows` are the bytes of the band.
-priv fn draw_band(plan: Plan, album: Album, width: u64, top: u64, mut rows: [u8]) {
+priv fn draw_band(plan: Plan, album: Album, shadows: Vec<Shadow>, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
     let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0) }
@@ -295,7 +318,7 @@ priv fn draw_band(plan: Plan, album: Album, width: u64, top: u64, mut rows: [u8]
             },
             step => {
                 let n = layers.len()
-                if n > 0 { draw_step(plan, step, album, width, top, mut clips, layers[n - 1].clips, mut layers[n - 1].bytes, mut scratch) } else { draw_step(plan, step, album, width, top, mut clips, 0, mut rows, mut scratch) }
+                if n > 0 { draw_step(plan, step, album, shadows, width, top, mut clips, layers[n - 1].clips, mut layers[n - 1].bytes, mut scratch) } else { draw_step(plan, step, album, shadows, width, top, mut clips, 0, mut rows, mut scratch) }
             },
         }
         at += 1
@@ -316,7 +339,7 @@ priv fn end_layer(mut rows: [u8], layer: Open, clips: Vec<Mask>, base: u64, widt
 }
 
 /// Draws a step that is not a layer. Only the clips from `base` on hold.
-priv fn draw_step(plan: Plan, step: Step, album: Album, width: u64, top: u64, mut clips: Vec<Mask>, base: u64, mut rows: [u8], mut s: Scratch) {
+priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, width: u64, top: u64, mut clips: Vec<Mask>, base: u64, mut rows: [u8], mut s: Scratch) {
     let count = rows.len() / (width * 4)
     match step {
         .PushClip { shape } => {
@@ -344,6 +367,20 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, width: u64, top: u64, mu
                     let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, base, i, width, mut s.coverage)
                     blend_solid(mut rows, i * width * 4, color, s.coverage, span)
                 }
+            }
+        },
+        .Shadow { shadow, area, hole, color } => {
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                shadow_row(shadows[shadow], y, mut s.coverage)
+                if hole.corners is .Some(corners) {
+                    let (from, to) = centres(corners, y, width)
+                    for x in std.num.max(from, area.left)..std.num.min(to, area.right) { s.coverage[x] = 0 }
+                } else {
+                    let box = cover(hole.shape, y, mut s.cells, mut s.hole)
+                    for x in std.num.max(box.from, area.left)..std.num.min(box.to, area.right) { s.coverage[x] = mul255(s.coverage[x].to_u32(), 255 - s.hole[x].to_u32()).to_u8() }
+                }
+                let span = clipped(Span { from: area.left, to: area.right, full_from: area.right, full_to: area.right }, clips, base, y - top, width, mut s.coverage)
+                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
             }
         },
         .Fill { shape, paint } => {

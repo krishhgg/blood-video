@@ -221,17 +221,22 @@ priv fn mixed() -> bvideo.contract.DisplayList {
 
 test "every band height gives the same bytes" {
     let list = mixed()
+    // One of each kind of shadow: large and square, round, and under an opaque box.
+    for (x, radius, opaque_box) in [(20.0f32, 0.0f32, false), (80.0, 14.0, false), (130.0, 6.0, true)] {
+        list.commands.push(.BoxShadow { shape: rounded(box(x, 45.3, 50.0, 60.0), radius, radius, radius, radius), offset: at(3.0, 5.0), blur: 9.0, spread: 2.0, color: hex(0x12282e, 0.6), opaque_box })
+    }
     let drawer = Drawer.new(0, 0)
     let plan = prepare(mut drawer, list, 0)?
+    provide { std.tasks.PoolTasks } { make_all(mut drawer.shadows, plan.shadows) }
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
-    draw_band(plan, drawer.album, 200, 0, mut whole)
+    draw_band(plan, drawer.album, drawer.shadows, 200, 0, mut whole)
     for rows in [1u64, 7, 32, 149] {
         let bytes: Vec<u8> = []
         let top = 0u64
         while top < 150 {
             let count = std.num.min(rows, 150 - top)
             let band = Vec.filled<u8>(200 * count * 4, 99)
-            draw_band(plan, drawer.album, 200, top, mut band)
+            draw_band(plan, drawer.album, drawer.shadows, 200, top, mut band)
             bytes.push_bytes(band)
             top += count
         }
@@ -282,17 +287,6 @@ test "wild shapes and transforms neither crash nor leave a colour stronger than 
 /// The error of a list, or none.
 priv fn problem(list: bvideo.contract.DisplayList) -> Option<Error> needs { std.tasks.Tasks } {
     match try draw_once(list, []) { .Ok(_) => .None, .Err(e) => .Some(e) }
-}
-
-test "what cannot be drawn yet is reported" {
-    provide { std.tasks.PoolTasks } {
-        let black = hex(0, 1.0)
-        let nothing = box(0.0, 0.0, 0.0, 0.0)
-        let shape = rounded(nothing, 0.0, 0.0, 0.0, 0.0)
-        let first = fill(nothing, 0)
-        let shadow = bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }
-        assert problem(small(1, 1, [first, shadow])) == .Some(Error.Unsupported { feature: "box shadows", command: 1 })
-    }
 }
 
 test "sizes and transforms that are too large are refused" {

@@ -77,8 +77,9 @@ pub enum Command {
     FillRoundedRect { shape: RoundedRect, color: Color },
     /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
-    /// A CSS outer shadow of `shape`. Nothing is drawn inside `shape` itself.
-    BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color },
+    /// A CSS outer shadow of the box `shape`. Nothing is drawn inside of it. `opaque_box` says that the box is
+    /// filled with one opaque colour right after its shadows. Then the shadow goes on for 1 px under its edge.
+    BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color, opaque_box: bool },
     /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
     /// `outer`, and may be empty.
     FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
@@ -310,6 +311,40 @@ pub fn RoundedRect.inside(outer: RoundedRect, top: f32, right: f32, bottom: f32,
     RoundedRect.reduced(Rect { x, y, width, height }, inner_radii(outer.radii, top, right, bottom, left))
 }
 
+/// The shape whose blur is the shadow of `box`: moved by `offset` and larger by `spread` on each side, or
+/// smaller if that is negative. A sharp corner stays sharp, and a radius below the spread grows by less than the
+/// spread, unless it takes half of the box, as in a circle. This is the "outset-adjusted border radius" of the
+/// draft of CSS Borders and Box Decorations 4: https://drafts.csswg.org/css-borders-4/#outset-adjusted-border-radius.
+/// Radii that no longer fit shrink together. If nothing is left, it has no width or no height.
+pub fn RoundedRect.outside(box: RoundedRect, spread: f32, offset: Point) -> RoundedRect fails { TooFar } {
+    let grow: fn(f32, f64) -> f64 = { length, spread => std.f64.max(length.to_f64() + 2.0 * spread, 0.0) }
+    let s = spread.to_f64()
+    let (x, y) = (box.rect.x.to_f64() + offset.x.to_f64() - s, box.rect.y.to_f64() + offset.y.to_f64() - s)
+    let rect = Rect { x: x.to_f32(), y: y.to_f32(), width: grow(box.rect.width, s).to_f32(), height: grow(box.rect.height, s).to_f32() }
+    for v in [rect.x, rect.y, rect.width, rect.height] {
+        if !(v.abs() < std.f32.INFINITY) { fail TooFar {} }
+    }
+    let (c, size) = (box.radii, box.rect)
+    RoundedRect.reduced(rect, Radii { top_left: spread_radius(c.top_left, size, s), top_right: spread_radius(c.top_right, size, s), bottom_right: spread_radius(c.bottom_right, size, s), bottom_left: spread_radius(c.bottom_left, size, s) })
+}
+
+/// A shadow whose numbers do not fit an `f32`.
+@derive(Copy, Eq, Show)
+pub struct TooFar {}
+
+priv fn spread_radius(p: Point, box: Rect, spread: f64) -> Point {
+    if p.x == 0.0 || p.y == 0.0 { return Point { x: 0.0, y: 0.0 } }
+    // How much of the box the corner takes: 1 is half of it.
+    let coverage = std.f64.min(2.0 * std.f64.min(p.x.to_f64() / box.width.to_f64(), p.y.to_f64() / box.height.to_f64()), 1.0)
+    let one: fn(f64, f64, f64) -> f64 = { r, spread, coverage =>
+        if spread <= 0.0 { std.f64.max(r + spread, 0.0) } else if r >= spread { r + spread } else {
+            let rest = 1.0 - r / spread
+            r + spread * (1.0 - rest * rest * rest * (1.0 - coverage * coverage * coverage))
+        }
+    }
+    Point { x: one(p.x.to_f64(), spread, coverage).to_f32(), y: one(p.y.to_f64(), spread, coverage).to_f32() }
+}
+
 /// Whether a ring up to `inside` is what CSS paints for this border. Browsers do not shrink radii for
 /// painting a border. Where they no longer fit, because a curve runs into the border on the side
 /// opposite, no `RoundedRect` has the right shape. Report such a border as unsupported.
@@ -429,13 +464,14 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
                 put_color(mut out, stop.color)?
             }
         },
-        .BoxShadow { shape, offset, blur, spread, color } => {
+        .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
             out.push_u16_le(35)
             put_shape(mut out, shape)?
             put_point(mut out, offset)?
             put_f32(mut out, blur)?
             put_f32(mut out, spread)?
             put_color(mut out, color)?
+            put_bool(mut out, opaque_box)
         },
         .FillRing { outer, inner, color } => {
             out.push_u16_le(36)
@@ -509,7 +545,8 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let blur = get_f32(mut r)?
             let spread = get_f32(mut r)?
             let color = get_color(mut r)?
-            Command.BoxShadow { shape, offset, blur, spread, color }
+            let opaque_box = get_bool(mut r)?
+            Command.BoxShadow { shape, offset, blur, spread, color, opaque_box }
         },
         36 => {
             let outer = get_shape(mut r)?

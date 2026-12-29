@@ -470,7 +470,7 @@ priv fn gradient(shape: RoundedRect, move stops: Vec<Stop>) -> Command {
 }
 
 priv fn shadow(shape: RoundedRect, blur: f32) -> Command {
-    Command.BoxShadow { shape, offset: Point { x: 0.0, y: 0.0 }, blur, spread: 0.0, color: black() }
+    Command.BoxShadow { shape, offset: Point { x: 0.0, y: 0.0 }, blur, spread: 0.0, color: black(), opaque_box: false }
 }
 
 priv fn clip_shape_verdict(shape: RoundedRect) -> str fails { Error } { list_verdict([], [.PushClip { shape }, .PopClip])? }
@@ -566,7 +566,7 @@ priv fn color_verdicts(color: Color) -> str fails { Error } {
     let commands: Vec<Command> = [
         .FillRoundedRect { shape: square, color },
         gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
-        .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color },
+        .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color, opaque_box: false },
         .FillRing { outer: square, inner: square, color },
     ]
     for c in commands {
@@ -777,4 +777,42 @@ test "a JSON document stops at the size limit" {
     let written = try Report.new([d.clone()]).to_json()
     assert (move written).err() == .Some(.TooLarge)
     assert json_error(std.json.encode(Report.new([d.clone()]))) == .Some(.TooLarge)
+}
+
+test "a shadow is moved, and its corners follow the spread" {
+    let card = shape(10.0, 20.0, 100.0, 60.0, 8.0)
+    let none = Point { x: 0.0, y: 0.0 }
+    assert card.outside(0.0, none)? == card
+    let moved = card.outside(0.0, Point { x: -3.0, y: 5.5 })?
+    assert moved.rect == Rect { x: 7.0, y: 25.5, width: 100.0, height: 60.0 } && moved.radii == card.radii
+    // As large as the spread, or larger: it is added.
+    assert card.outside(8.0, none)? == shape(2.0, 12.0, 116.0, 76.0, 16.0)
+    assert card.outside(5.0, none)? == shape(5.0, 15.0, 110.0, 70.0, 13.0)
+    // Smaller than the spread, in a box where the corner takes 1/2 of a side: 8 + 16 (1 - (1 - 8/16)^3 (1 - (1/2)^3)).
+    assert shape(10.0, 20.0, 32.0, 32.0, 8.0).outside(16.0, none)? == shape(-6.0, 4.0, 64.0, 64.0, 22.25)
+    // The longer side counts, here with 1/4.
+    for (w, h) in [(64.0f32, 32.0f32), (32.0, 64.0)] { assert shape(10.0, 20.0, w, h, 8.0).outside(16.0, none)?.radii.top_left == Point { x: 22.03125, y: 22.03125 } }
+    // A circle stays one, whatever the spread. A corner that takes more than half counts like half.
+    assert shape(10.0, 20.0, 24.0, 24.0, 12.0).outside(60.0, none)? == shape(-50.0, -40.0, 144.0, 144.0, 72.0)
+    let leaf = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 16.0, height: 16.0 }, radii: corners([16.0, 16.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) }
+    assert leaf.outside(28.0, none)?.radii == corners([44.0, 44.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    // A sharp corner stays sharp.
+    assert shape(10.0, 20.0, 100.0, 60.0, 0.0).outside(4.0, none)? == shape(6.0, 16.0, 108.0, 68.0, 0.0)
+    // Smaller by a negative spread, but no radius and no side is ever negative.
+    assert card.outside(-3.0, none)? == shape(13.0, 23.0, 94.0, 54.0, 5.0)
+    assert card.outside(-9.0, none)? == shape(19.0, 29.0, 82.0, 42.0, 0.0)
+    assert card.outside(-35.0, none)?.rect.height == 0.0
+    // Both radii of a corner follow the rule on their own, with what the corner takes of the box in common.
+    let flat = RoundedRect { rect: card.rect, radii: corners([10.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) }
+    assert flat.outside(4.0, none)?.radii == corners([14.0, 5.5001481481481481, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+}
+
+test "a shadow that f32 cannot place is refused" {
+    let card = shape(10.0, 20.0, 100.0, 60.0, 8.0)
+    let most = 340000000000000000000000000000000000000.0f32
+    assert (try card.outside(most, Point { x: 0.0, y: 0.0 })) is .Err(_)
+    assert (try shape(most, 0.0, 1.0, 1.0, 0.0).outside(0.0, Point { x: most, y: 0.0 })) is .Err(_)
+    // Radii that no longer fit are made smaller together.
+    let round = card.outside(1000000000.0, Point { x: 0.0, y: 0.0 })?
+    assert list_verdict([], [.FillRoundedRect { shape: round, color: black() }])? == "ok"
 }

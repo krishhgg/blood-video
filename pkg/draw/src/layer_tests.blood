@@ -6,6 +6,17 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
     bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
 }
 
+/// A box with one radius, or with four, or with `x/y` for corners that are ellipses.
+priv fn corners(rect: bvideo.contract.Rect, field: str) -> bvideo.contract.RoundedRect {
+    if field.contains("/") {
+        let r = [v.to_f32() for v in numbers(field.replace("/", ","))]
+        let p = at(r[0], r[1])
+        return bvideo.contract.RoundedRect { rect, radii: bvideo.contract.Radii { top_left: p, top_right: p, bottom_right: p, bottom_left: p } }
+    }
+    let r = [v.to_f32() for v in numbers(field)]
+    if r.len() == 4 { rounded(rect, r[0], r[1], r[2], r[3]) } else { rounded(rect, r[0], r[0], r[0], r[0]) }
+}
+
 /// Adds one part of a drawing as testdata/capture_layers.mjs writes it. `open` has what `end` closes.
 priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
     let word = part.split(" ")
@@ -24,6 +35,14 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             open.push(.PopClip)
         },
         "end" => if (try open.pop()) is .Ok(end) { add(mut s, end) },
+        "shadow" => {
+            let shape = corners(box(v[0], v[1], v[2], v[3]), word[6])
+            // The colour of the box, or `text` for an opaque one that is not drawn.
+            let ground: Option<bvideo.contract.Color> = if word.len() < 12 || word[11] == "text" { .None } else { .Some(rgba_of(word[11])) }
+            let opaque_box = word.len() == 12 && (if ground is .Some(c) { rgba(c, 1.0).a == 255 } else { true })
+            add(mut s, .BoxShadow { shape, offset: at(v[6], v[7]), blur: v[8], spread: v[9], color: rgba_of(word[5]), opaque_box })
+            if ground is .Some(color) { add(mut s, .FillRoundedRect { shape, color }) }
+        },
         "text" => write(mut s, .Poppins, v[2].to_f64(), rgba_of(word[4]), v[0].to_f64(), v[1].to_f64(), word[5])?,
         "image" => {
             let (number, w, h) = if word[5] == "alpha" { (1u32, 37.0f32, 24.0f32) } else { (0u32, 48.0f32, 36.0f32) }

@@ -39,7 +39,10 @@ priv struct Span { from: u64, to: u64, full_from: u64, full_to: u64 }
 priv const NOTHING: Span = Span { from: 0, to: 0, full_from: 0, full_to: 0 }
 
 /// The outline of `r` on a surface of `width` by `height` pixels.
-priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape {
+priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape { trace(r, m, width, height, true) }
+
+/// Without `fine`, an upright box has its corners on quarters of rows, as all others have.
+priv fn trace(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32, fine: bool) -> Shape {
     let x0 = r.rect.x.to_f64()
     let y0 = r.rect.y.to_f64()
     let x1 = x0 + r.rect.width.to_f64()
@@ -47,7 +50,7 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
     let c = r.radii
     // A box with upright sides keeps its place, to 1/256 px.
     let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
-    let exact = !square.contains(false) && is_axial(m)
+    let exact = fine && !square.contains(false) && is_axial(m)
     let spots: Vec<Spot> = []
     let size = Spot { x: width.to_f64(), y: height.to_f64() }
     // Clockwise from the left end of the top left corner. A corner goes from one side to the next.

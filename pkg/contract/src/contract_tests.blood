@@ -52,7 +52,7 @@ priv fn golden_display() -> DisplayList {
             .FillRect { rect: Rect { x: 0.0, y: 0.0, width: 1280.0, height: 720.0 }, color: navy },
             .PushLayer { opacity: 0.5 },
             .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 12.0 } },
-            .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5) },
+            .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5), opaque_box: true },
             .FillLinearGradient {
                 shape: card
                 start: Point { x: 320.0, y: 180.0 }
@@ -113,7 +113,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "5be6f03e9a7eddbe5ecf1f8932b021fb98e41d4c35380fd6a0a77f402df90b69"
+        assert std.enc.hex_str(display_hash(want)) == "33ce8ca44480abab86409b9d2f0349e6658f853dcf1de9bce9c4532056b2d0b0"
     }
 }
 
@@ -216,7 +216,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             for i in 0..t.uint_span(2, 5) { stops.push(Stop { offset: i.to_f32() / 4.0, color: draw_color(mut t) }) }
             Command.FillLinearGradient { shape: draw_shape(mut t), start: draw_point(mut t), end: draw_point(mut t), stops }
         },
-        3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t) },
+        3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t), opaque_box: t.bool() },
         4 => {
             // The same shape, moved to one corner and made smaller, so that it always lies inside.
             let outer = draw_shape(mut t)
