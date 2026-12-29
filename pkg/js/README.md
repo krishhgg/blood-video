@@ -127,6 +127,10 @@ ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `proces
 
 It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
 
+**A regular expression can have at most 254 groups.** With more, it is a `SyntaxError: too many captures`. The specification allows more, and browsers accept them.
+
+**To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** The whole `shiki` package is larger than the 8 MiB that a bundle may have, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`.
+
 ## Cache
 
 ```blood
