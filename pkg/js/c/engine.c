@@ -90,7 +90,60 @@ static inline void *bv_copy(void *to, const void *from, size_t len) {
 #undef memcpy
 #define memcpy(to, from, len) bv_copy(to, from, len)
 
+/*
+ * QuickJS-ng ignores some failed allocations. It then drops a promise job, for example, and the frame
+ * looks complete without it. So note every one, and let the host fail the call.
+ *
+ * All its memory comes from three functions. These macros redirect the calls, which start with
+ * (rt, (ctx->rt or (s->ctx->rt. They leave the functions themselves alone, which start with
+ * (JSRuntime *rt. Any other form does not compile.
+ */
+static void *bv_checked(JSRuntime *rt, void *memory, size_t size) {
+    if (!memory && size > 0) {
+        bv_note_out_of_memory(rt);
+    }
+    return memory;
+}
+static void *bv_malloc_rt(JSRuntime *rt, size_t size) {
+    return bv_checked(rt, js_malloc_rt(rt, size), size);
+}
+static void *bv_calloc_rt(JSRuntime *rt, size_t count, size_t size) {
+    return bv_checked(rt, js_calloc_rt(rt, count, size), count && size);
+}
+static void *bv_realloc_rt(JSRuntime *rt, void *old, size_t size) {
+    void *memory = js_realloc_rt(rt, old, size);
+    /* js_array_constructor makes the block of `length` smaller and does not expect that to fail.
+     * The old block is still valid and large enough. */
+    if (!memory && size > 0 && old && size <= js_malloc_usable_size_rt(rt, old)) {
+        return old;
+    }
+    return bv_checked(rt, memory, size);
+}
+#define js_malloc_rt(first, ...) BV_MALLOC_##first, __VA_ARGS__)
+#define BV_MALLOC_JSRuntime js_malloc_rt(JSRuntime
+#define BV_MALLOC_rt bv_malloc_rt(rt
+#define BV_MALLOC_ctx bv_malloc_rt(ctx
+#define js_calloc_rt(first, ...) BV_CALLOC_##first, __VA_ARGS__)
+#define BV_CALLOC_JSRuntime js_calloc_rt(JSRuntime
+#define BV_CALLOC_rt bv_calloc_rt(rt
+#define BV_CALLOC_ctx bv_calloc_rt(ctx
+#define js_realloc_rt(first, ...) BV_REALLOC_##first, __VA_ARGS__)
+#define BV_REALLOC_JSRuntime js_realloc_rt(JSRuntime
+#define BV_REALLOC_rt bv_realloc_rt(rt
+#define BV_REALLOC_ctx bv_realloc_rt(ctx
+#define BV_REALLOC_s bv_realloc_rt(s
+
+/* JS_NewContext adds our WeakRef and FinalizationRegistry instead of the engine's. */
+static int bv_add_weak_classes(JSContext *ctx);
+#define JS_AddIntrinsicWeakRef(first) BV_WEAK_##first)
+#define BV_WEAK_JSContext JS_AddIntrinsicWeakRef(JSContext
+#define BV_WEAK_ctx bv_add_weak_classes(ctx
+
 #include "../vendor/quickjs-ng/quickjs.c"
+#undef JS_AddIntrinsicWeakRef
+#undef js_malloc_rt
+#undef js_calloc_rt
+#undef js_realloc_rt
 
 /* QuickJS seeds Math.random() once per context and has no call to seed it again. */
 void bv_set_random_state(JSContext *ctx, uint64_t state) {
@@ -118,6 +171,7 @@ static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input,
                                      flags | JS_EVAL_FLAG_COMPILE_ONLY, scope_idx);
     if (limits->memory > 0 && memory->malloc_size > limits->memory) {
         limits->passed = true;
+        limits->ran_out = true;
         JS_FreeValue(ctx, code);
         code = JS_ThrowOutOfMemory(ctx); /* JavaScript cannot catch this error */
     }
@@ -149,4 +203,130 @@ static JSValue bv_compile_regexp(JSContext *ctx, JSValueConst pattern, JSValueCo
 void bv_protect_parser(JSContext *ctx) {
     ctx->eval_internal = bv_eval;
     ctx->compile_regexp = bv_compile_regexp;
+}
+
+/*
+ * When the engine frees an object can depend on earlier frames, and a frame must not. The language
+ * does not require an engine to free anything or to call a FinalizationRegistry back. So these never
+ * show it: a WeakRef keeps its target, and a registry only remembers its unregister tokens.
+ */
+
+/* An object of `class_id` that owns `value`. Consumes `value`. */
+static JSValue bv_new_owner(JSContext *ctx, JSValueConst new_target, JSClassID class_id, JSValue value) {
+    if (JS_IsException(value)) {
+        return value;
+    }
+    JSValue object = js_create_from_ctor(ctx, new_target, class_id);
+    JSValue *owned = JS_IsException(object) ? NULL : js_malloc(ctx, sizeof *owned);
+    if (!owned) {
+        JS_FreeValue(ctx, value);
+        JS_FreeValue(ctx, object);
+        return JS_EXCEPTION;
+    }
+    *owned = value;
+    JS_SetOpaqueInternal(object, owned);
+    return object;
+}
+
+static void bv_free_owned(JSRuntime *rt, JSValueConst object) {
+    JSClassID any;
+    JSValue *owned = JS_GetAnyOpaque(object, &any);
+    if (owned) {
+        JS_FreeValueRT(rt, *owned);
+        js_free_rt(rt, owned);
+    }
+}
+
+static void bv_mark_owned(JSRuntime *rt, JSValueConst object, JS_MarkFunc *mark) {
+    JSClassID any;
+    JSValue *owned = JS_GetAnyOpaque(object, &any);
+    if (owned) {
+        JS_MarkValue(rt, *owned, mark);
+    }
+}
+
+static JSValue bv_new_weak_ref(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv) {
+    if (!is_valid_weakref_target(argv[0])) {
+        return JS_ThrowTypeError(ctx, "invalid target");
+    }
+    return bv_new_owner(ctx, new_target, JS_CLASS_WEAK_REF, js_dup(argv[0]));
+}
+
+static JSValue bv_deref(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    JSValue *target = JS_GetOpaque2(ctx, this_val, JS_CLASS_WEAK_REF);
+    return target ? js_dup(*target) : JS_EXCEPTION;
+}
+
+/* The tokens are in a WeakSet, so they can be freed: nobody can ask for one that is gone. */
+#define BV_WEAK_SET (MAGIC_WEAK | MAGIC_SET)
+
+static JSValue bv_new_registry(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv) {
+    if (check_function(ctx, argv[0])) {
+        return JS_EXCEPTION;
+    }
+    JSValue tokens = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, BV_WEAK_SET);
+    return bv_new_owner(ctx, new_target, JS_CLASS_FINALIZATION_REGISTRY, tokens);
+}
+
+static JSValue bv_register(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    JSValue *tokens = JS_GetOpaque2(ctx, this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    if (!tokens) {
+        return JS_EXCEPTION;
+    }
+    JSValueConst token = argc > 2 ? argv[2] : JS_UNDEFINED; /* `length` is 2, so it can be missing */
+    if (!is_valid_weakref_target(argv[0])) {
+        return JS_ThrowTypeError(ctx, "invalid target");
+    }
+    if (js_same_value(ctx, argv[0], argv[1])) {
+        return JS_ThrowTypeError(ctx, "held value cannot be the target");
+    }
+    if (JS_IsUndefined(token)) {
+        return JS_UNDEFINED;
+    }
+    if (!is_valid_weakref_target(token)) {
+        return JS_ThrowTypeError(ctx, "invalid unregister token");
+    }
+    JSValue added = js_map_set(ctx, *tokens, 1, &token, BV_WEAK_SET);
+    JS_FreeValue(ctx, added);
+    return JS_IsException(added) ? JS_EXCEPTION : JS_UNDEFINED;
+}
+
+static JSValue bv_unregister(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    JSValue *tokens = JS_GetOpaque2(ctx, this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    if (!tokens) {
+        return JS_EXCEPTION;
+    }
+    if (!is_valid_weakref_target(argv[0])) {
+        return JS_ThrowTypeError(ctx, "invalid unregister token");
+    }
+    return js_map_delete(ctx, *tokens, 1, argv, BV_WEAK_SET);
+}
+
+static int bv_add_weak_class(JSContext *ctx, JSClassID class_id, const char *name, JSCFunction *constructor,
+                             const JSCFunctionListEntry *methods, int method_count) {
+    const JSClassDef definition = {name, .finalizer = bv_free_owned, .gc_mark = bv_mark_owned};
+    if (JS_NewClass(ctx->rt, class_id, &definition) < 0) {
+        return -1;
+    }
+    JSValue made = JS_NewCConstructor(ctx, (int)class_id, name, constructor, 1, JS_CFUNC_constructor, 0,
+                                      JS_UNDEFINED, NULL, 0, methods, method_count, 0);
+    JS_FreeValue(ctx, made);
+    return JS_IsException(made) ? -1 : 0;
+}
+
+static int bv_add_weak_classes(JSContext *ctx) {
+    static const JSCFunctionListEntry weak_ref[] = {
+        JS_CFUNC_DEF("deref", 0, bv_deref),
+        JS_PROP_STRING_DEF("[Symbol.toStringTag]", "WeakRef", JS_PROP_CONFIGURABLE),
+    };
+    static const JSCFunctionListEntry registry[] = {
+        JS_CFUNC_DEF("register", 2, bv_register),
+        JS_CFUNC_DEF("unregister", 1, bv_unregister),
+        JS_PROP_STRING_DEF("[Symbol.toStringTag]", "FinalizationRegistry", JS_PROP_CONFIGURABLE),
+    };
+    if (bv_add_weak_class(ctx, JS_CLASS_WEAK_REF, "WeakRef", bv_new_weak_ref, weak_ref, countof(weak_ref)) < 0) {
+        return -1;
+    }
+    return bv_add_weak_class(ctx, JS_CLASS_FINALIZATION_REGISTRY, "FinalizationRegistry", bv_new_registry, registry,
+                             countof(registry));
 }

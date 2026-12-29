@@ -7,7 +7,7 @@ let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
 rt.load("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
-let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics
+let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
@@ -18,16 +18,18 @@ A bundled project connects once, while it loads:
 bloodVideo.connect({
   // The list that Runtime.compositions returns as JSON, or a promise of it
   compositions({ props }) {},
-  // { ops: Uint8Array, diagnostics: [] }, or a promise of it while still waiting
+  // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
   waitingFor() {},
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
+
+`fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. A later frame can list more than an earlier one. **Whoever draws a frame must check the list of that frame, load every new file first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 
@@ -55,9 +57,22 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 | Functions in functions, `_=>_=>…` | 245 |
 | Empty templates in a row, <code>f\`\`\`\`\`\`…</code> | 263 |
 
-There may be worse code that we did not find. To run projects from strangers, choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
+There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
 The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+
+**A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
+
+## Projects from strangers
+
+**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. The limits of this package stop mistakes, not attacks.
+
+QuickJS-ng has open reports of memory faults that JavaScript can cause:
+
+- [#1902](https://github.com/quickjs-ng/quickjs/issues/1902) and [#1917](https://github.com/quickjs-ng/quickjs/issues/1917) list many. Both come from reading the code, and #1917 says that nothing in it was reproduced on QuickJS-ng. **We have not checked either list.**
+- [#2000](https://github.com/quickjs-ng/quickjs/issues/2000) describes faults in the compiler after a failed allocation. **We have reproduced these** in 0.19.0. [#2007](https://github.com/quickjs-ng/quickjs/pull/2007) is an open fix, which we have not tried. The host avoids them by lifting the memory limit while the parser runs. That does not help if the system itself has no memory left.
+
+The project takes security reports only as public issues.
 
 ## Threads
 
@@ -100,7 +115,7 @@ While a frame's promise is pending, the host runs promise jobs, then the next ti
 - Large BigInts: `(2n ** 1048500n).toString()` takes about 4 seconds.
 - The parser, also for `eval` and `new Function`. [Memory](#memory) says how long it can take.
 
-There may be others. **Whoever renders projects from strangers needs a time limit on the whole process, from outside.**
+There may be others. **[Projects from strangers](#projects-from-strangers) need a time limit on the whole process, from outside.**
 
 Timers that are left when a frame is done are dropped, so that they cannot change a later frame. `stats().left_timers()` says that it happened. Timers set while the bundle loads run before `load` returns, also in virtual time. Intervals that are left then are dropped in the same way.
 

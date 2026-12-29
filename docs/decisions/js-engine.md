@@ -206,10 +206,12 @@ QuickJS turns numbers into text and back with its own code, except that `JSON.pa
 
 `blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with every allocation failing in turn, and again with a little more memory each time. A call may then fail, but a call that says OK must return the right bytes. It checks compiling in the same way, from the moment the parser is done, and with a memory limit that grows by 16 bytes. CI runs it and `blood test --ubsan` on Linux.
 
-These checks and a review found three faults:
+These checks and a review found five faults:
 
 - **The parser of QuickJS-ng does not check every allocation.** After a failed one it can read past the end of a buffer. We made single allocations fail to see this. About 3,600 loads with real memory limits never showed it. The memory limit is now off while the parser runs, except for regular expressions, and counts again right after. A limit on the size of the source bounds what the parser can take. [The README](../../pkg/js/README.md#memory) has the numbers. If the system itself has no memory left while a source is parsed, the process can still crash.
 - **QuickJS-ng can return bytecode that lacks names** when memory runs out while it writes the bytecode. It leaves an error behind but does not report it. The host now looks for that error, so this never becomes a cache.
+- **QuickJS-ng drops a promise job** when memory runs out while it queues one, and does not say so. A frame then looked complete with parts missing. `engine.c` now notes every failed allocation in QuickJS-ng, and the host fails the call. This also covers other places that ignore one.
+- **`new Array` and `map` could crash** when the system refuses memory for making a block smaller. A memory limit never refuses that. `engine.c` now keeps the old block, which is large enough.
 - **On a thread with a stack of 256 KiB or less, endless recursion crashed** instead of throwing. The JavaScript limit now always stays below the stack that is really left. The check covers threads from 192 KiB up and a call with 48 KiB left. Threads other than the first have 512 KiB on macOS.
 
 ### Compared with V8
@@ -250,6 +252,20 @@ Share of the 60,000 results that differ from Node 22's V8, and the largest diffe
 ## Random numbers and dates
 
 `Math.random()` is seeded, and `Date` and `performance` follow the frame's time in UTC. Nothing reads the machine's clock, time zone or entropy. [The package page](../../pkg/js/README.md) has the rules.
+
+## Security
+
+The engine is not a security border. It suits a user's own projects. A project from a stranger needs its own process, with no access to files, network or secrets that it must not see, and with limits on time and memory from outside. [The README](../../pkg/js/README.md#projects-from-strangers) lists the open reports, and says which of them we checked.
+
+This does not favour another engine: V8 would need the same separate process.
+
+**No patches of our own for now.** The vendored files stay as released.
+
+**Next version to look at:** the first release after 0.19.0 that contains [#2007](https://github.com/quickjs-ng/quickjs/pull/2007), which was still open on 29 December 2026. Before an update:
+
+1. Run `pkg/js/check-memory.sh`. It makes every allocation after parsing fail in turn, so it is the test that counts most. If #2007 is in, extend it to the parser. If that passes, the memory limit can stay on while the parser runs.
+2. Run `check-determinism.sh` and the bit tests, on Linux and macOS.
+3. Check which reports in #1902 and #1917 the release fixes.
 
 ## Reused code
 

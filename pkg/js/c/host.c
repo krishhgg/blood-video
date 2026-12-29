@@ -54,6 +54,8 @@ typedef struct Host {
     char text[128]; /* an error that must not need memory */
     char *diagnostics; /* JSON from the last evaluate */
     size_t diagnostics_len;
+    char *details; /* JSON { fonts, stack } from the last evaluate */
+    size_t details_len;
     uint64_t max_stack;
     uint64_t stack_limit;
     uint64_t random_state;
@@ -65,7 +67,6 @@ typedef struct Host {
     int timers_in_a_row; /* run since virtual time last moved */
     int64_t next_timer_id;
     Rejection *rejections; /* rejected promises nobody handles yet, oldest first */
-    bool lost_rejection;   /* no memory to keep one */
     double wait_limit_ms;
     double run_limit_ms;
     int64_t run_deadline_ns; /* 0 = none */
@@ -91,6 +92,13 @@ static Host *host_of(uint64_t handle) {
 
 BvLimits *bv_limits(JSContext *ctx) {
     return &((Host *)JS_GetContextOpaque(ctx))->limits;
+}
+
+void bv_note_out_of_memory(JSRuntime *rt) {
+    Host *h = JS_GetRuntimeOpaque(rt);
+    if (h) { /* not while the runtime is made */
+        h->limits.ran_out = true;
+    }
 }
 
 /* ---- deterministic inputs ---- */
@@ -165,6 +173,9 @@ static void clear_output(Host *h) {
     free(h->diagnostics);
     h->diagnostics = NULL;
     h->diagnostics_len = 0;
+    free(h->details);
+    h->details = NULL;
+    h->details_len = 0;
 }
 
 /* Fails with a text that stays valid. Needs no memory, so no error is lost for lack of it. */
@@ -757,8 +768,7 @@ static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reas
     }
     Rejection *r = js_malloc(ctx, sizeof *r);
     if (!r) {
-        JS_FreeValue(ctx, JS_GetException(ctx));
-        h->lost_rejection = true;
+        JS_FreeValue(ctx, JS_GetException(ctx)); /* limits.ran_out fails the call */
     } else {
         r->next = NULL;
         r->promise = JS_DupValue(ctx, promise);
@@ -772,9 +782,6 @@ static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reas
 /* Reports the pending exception if `rc` is negative, else anything that went wrong without one. */
 static int32_t finish(Host *h, int rc) {
     JSContext *ctx = h->ctx;
-    if (h->limits.passed) {
-        rc = -1; /* without memory for the error itself, JavaScript can catch what is thrown instead */
-    }
     if (rc >= 0 && h->ran_too_long) {
         JS_ThrowInternalError(ctx, "interrupted");
         rc = -1;
@@ -783,7 +790,7 @@ static int32_t finish(Host *h, int rc) {
         JS_Throw(ctx, JS_DupValue(ctx, h->rejections->reason));
         rc = -1;
     }
-    if (rc >= 0 && h->lost_rejection) {
+    if (rc >= 0 && h->limits.ran_out) { /* QuickJS-ng ignored it, or JavaScript caught what came of it */
         JS_ThrowOutOfMemory(ctx);
         rc = -1;
     }
@@ -798,6 +805,7 @@ static int32_t finish(Host *h, int rc) {
 static int32_t begin_call(Host *h) {
     enter(h);
     clear_output(h);
+    h->limits.ran_out = false;
     return h->failed || h->limits.passed ? set_error(h, BVJS_FAILED, "an earlier call failed") : BVJS_OK;
 }
 
@@ -873,6 +881,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         free(h);
         return 0;
     }
+    JS_SetRuntimeOpaque(h->rt, h);
     enter(h);
     if (config->memory_limit_bytes > 0) {
         JS_SetMemoryLimit(h->rt, (size_t)config->memory_limit_bytes);
@@ -882,7 +891,8 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         JS_SetContextOpaque(h->ctx, h);
         bv_protect_parser(h->ctx);
     }
-    if (!h->ctx || install_globals(h) != 0) {
+    /* QuickJS-ng ignores some failures here, and a built-in such as Array.prototype.with is then missing. */
+    if (!h->ctx || install_globals(h) != 0 || h->limits.ran_out) {
         if (h->ctx) {
             JS_FreeContext(h->ctx);
         }
@@ -1041,8 +1051,11 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
     uint8_t *code = JS_WriteObject(ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
     JS_FreeValue(ctx, compiled);
     /* JS_WriteObject also returns code that lacks what it had no memory for. */
-    if (!code || JS_HasException(ctx)) {
+    if (!code || JS_HasException(ctx) || h->limits.ran_out) {
         js_free(ctx, code);
+        if (!JS_HasException(ctx)) {
+            JS_ThrowOutOfMemory(ctx);
+        }
         return take_exception(h);
     }
     rc = BVJS_OUT_OF_MEMORY;
@@ -1105,11 +1118,11 @@ static int32_t wait_for(Host *h, JSValueConst promise) {
     while (rc >= 0 && JS_PromiseState(h->ctx, promise) == JS_PROMISE_PENDING) {
         /* An unhandled rejection explains a wait that can never end. */
         if (!h->timers) {
-            return h->rejections || h->lost_rejection ? finish(h, 0)
+            return h->rejections || h->limits.ran_out ? finish(h, 0)
                                                       : set_waiting_error(h, BVJS_STALLED, "no timer or promise job is left");
         }
         if (h->timers->due_ms > h->wait_limit_ms) {
-            return h->rejections || h->lost_rejection ? finish(h, 0)
+            return h->rejections || h->limits.ran_out ? finish(h, 0)
                                                       : set_waiting_error(h, BVJS_WAIT_LIMIT, "the wait limit passed");
         }
         rc = run_first_timer(h);
@@ -1249,14 +1262,9 @@ static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
     return request;
 }
 
-/* JSON text of an array, in malloc memory. Consumes `value`. Fails with `otherwise` if it is not an
- * array or has no JSON. */
-static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
+/* JSON text in malloc memory. Consumes `value`. Fails with `otherwise` if it has no JSON. */
+static int32_t json_text(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
     JSContext *ctx = h->ctx;
-    if (!JS_IsArray(value)) {
-        JS_FreeValue(ctx, value);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
-    }
     JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
     JS_FreeValue(ctx, value);
     if (JS_IsUndefined(json)) {
@@ -1273,6 +1281,15 @@ static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **
     }
     JS_FreeCString(ctx, text);
     return *out ? BVJS_OK : BVJS_OUT_OF_MEMORY;
+}
+
+/* The same, but it must be an array. */
+static int32_t array_json(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
+    if (!JS_IsArray(value)) {
+        JS_FreeValue(h->ctx, value);
+        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise);
+    }
+    return json_text(h, value, otherwise, out, len);
 }
 
 static int32_t compositions(Host *h, const uint8_t *props, size_t props_len) {
@@ -1325,6 +1342,17 @@ static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t com
     return request;
 }
 
+/* { fonts, stack } of an evaluation. */
+static JSValue read_details(JSContext *ctx, JSValueConst result) {
+    JSValue details = JS_NewObject(ctx);
+    if (set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
+        set_property(ctx, details, "stack", JS_GetPropertyStr(ctx, result, "stack")) < 0) {
+        JS_FreeValue(ctx, details);
+        return JS_EXCEPTION;
+    }
+    return details;
+}
+
 /* `request` is consumed. */
 static int32_t evaluate(Host *h, JSValue request) {
     JSContext *ctx = h->ctx;
@@ -1335,34 +1363,47 @@ static int32_t evaluate(Host *h, JSValue request) {
     }
     if (!JS_IsObject(result)) {
         JS_FreeValue(ctx, result);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics }");
+        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics, fonts, stack }");
     }
     JSValue diagnostics = JS_GetPropertyStr(ctx, result, "diagnostics");
-    JSValue ops = JS_IsException(diagnostics) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
+    JSValue details = JS_IsException(diagnostics) ? JS_EXCEPTION : read_details(ctx, result);
+    JSValue ops = JS_IsException(details) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
     JS_FreeValue(ctx, result);
     if (JS_IsException(ops)) {
         JS_FreeValue(ctx, diagnostics);
+        JS_FreeValue(ctx, details);
         return finish(h, -1);
     }
     char *json = NULL;
+    char *details_json = NULL;
     size_t len = 0;
+    size_t details_len = 0;
     rc = array_json(h, diagnostics, "evaluate() must return diagnostics as an array that JSON can hold", &json, &len);
+    if (rc == BVJS_OK) {
+        rc = json_text(h, details, "evaluate() must return fonts and stack that JSON can hold", &details_json, &details_len);
+    } else {
+        JS_FreeValue(ctx, details);
+    }
     if (rc == BVJS_OK) {
         rc = settle_reading(h);
     }
     if (rc != BVJS_OK) {
         JS_FreeValue(ctx, ops);
         free(json);
+        free(details_json);
         return rc;
     }
     /* Last, because everything before could run code that changes the bytes. */
     rc = output_bytes(h, ops, "evaluate() must return ops as a Uint8Array");
     if (rc != BVJS_OK) {
         free(json);
+        free(details_json);
         return rc;
     }
     h->diagnostics = json;
     h->diagnostics_len = len;
+    h->details = details_json;
+    h->details_len = details_len;
     return BVJS_OK;
 }
 
@@ -1394,6 +1435,23 @@ uint64_t bvjs_diagnostics_read(uint64_t handle, uint8_t *out, size_t out_len) {
         memcpy(out, h->diagnostics, n);
     }
     return n;
+}
+
+uint64_t bvjs_details_len(uint64_t handle) {
+    return host_of(handle)->details_len;
+}
+
+uint64_t bvjs_details_read(uint64_t handle, uint8_t *out, size_t out_len) {
+    Host *h = host_of(handle);
+    size_t n = out_len < h->details_len ? out_len : h->details_len;
+    if (n > 0) {
+        memcpy(out, h->details, n);
+    }
+    return n;
+}
+
+void bvjs_mark_failed(uint64_t handle) {
+    host_of(handle)->failed = true;
 }
 
 uint64_t bvjs_output_len(uint64_t handle) {

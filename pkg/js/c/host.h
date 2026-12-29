@@ -71,13 +71,18 @@ int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
 /* JSON list of compositions in the output. */
 int32_t bvjs_compositions(uint64_t host, const uint8_t *props_json, size_t props_len);
-/* SceneOps bytes in the output, and a JSON list in the diagnostics. */
+/* SceneOps bytes in the output, a JSON list in the diagnostics, and { fonts, stack } as JSON in the details. */
 int32_t bvjs_evaluate(uint64_t host, const uint8_t *composition, size_t composition_len,
                       const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms);
 uint64_t bvjs_diagnostics_len(uint64_t host);
 uint64_t bvjs_diagnostics_read(uint64_t host, uint8_t *out, size_t out_len);
+uint64_t bvjs_details_len(uint64_t host);
+uint64_t bvjs_details_read(uint64_t host, uint8_t *out, size_t out_len);
 
 /* Bytes of the last call: the frame, list or cache if it returned BVJS_OK, else the error text. */
+/* For a caller that finds the result of a call wrong. Every later call then returns BVJS_FAILED. */
+void bvjs_mark_failed(uint64_t host);
+
 uint64_t bvjs_output_len(uint64_t host);
 uint64_t bvjs_output_read(uint64_t host, uint8_t *out, size_t out_len);
 
