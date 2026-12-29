@@ -1,19 +1,28 @@
 namespace bvideo.draw
 
-test "a group is unsure if something reaches out of its box and it is not only moved" {
+test "an element leaves its group if it reaches out of the box and does not cover a whole frame" {
     let own = box(10.0, 20.0, 100.0, 50.0)
-    let steps: fn(bvideo.contract.Rect) -> u32 = { inside => unsure_group_steps(box(10.0, 20.0, 100.0, 50.0), inside, false, 1.0) }
-    // The same box, a smaller one, and one that reaches out only by rounding.
-    assert steps(own) == 0 && steps(box(30.0, 30.0, 10.0, 10.0)) == 0 && steps(box(9.995, 20.0, 100.0, 50.0)) == 0
-    // One unit of layout on each side.
     let unit = 0.015625f32
-    assert steps(box(10.0 - unit, 20.0, 50.0, 50.0)) == 255
-    assert steps(box(10.0, 20.0 - unit, 50.0, 50.0)) == 255
-    assert steps(box(10.0, 20.0, 100.0 + unit, 50.0)) == 255
-    assert steps(box(10.0, 20.0, 100.0, 50.0 + unit)) == 255
-    // An empty box counts with its place.
-    assert steps(box(10.0, 90.0, 0.0, 0.0)) == 255
-    // Moves by whole pixels change nothing, and a faint group can only differ by as much as it shows.
-    let far = box(10.0, 20.0, 100.0, 90.0)
-    assert unsure_group_steps(own, far, true, 0.5) == 0 && unsure_group_steps(own, far, false, 0.5) == 128
+    // The same box, a smaller one, and one that reaches out only by rounding.
+    for inside in [own, box(30.0, 30.0, 10.0, 10.0), box(9.995, 20.0, 50.0, 50.0)] {
+        assert !leaves_group(own, inside, .Other) && !leaves_group(own, inside, .WholeFrame)
+    }
+    // One unit of layout on each side, and an empty box that counts with its place.
+    for inside in [box(10.0 - unit, 20.0, 50.0, 50.0), box(10.0, 20.0 - unit, 50.0, 50.0), box(60.0, 20.0, 50.0 + unit, 50.0), box(10.0, 40.0, 50.0, 30.0 + unit), box(10.0, 90.0, 0.0, 0.0)] {
+        assert leaves_group(own, inside, .Other) && leaves_group(own, inside, .WholeFrame)
+        assert !leaves_group(own, inside, .WholeMoves)
+    }
+    // One that covers the group on all sides, also if a side is the same or off by rounding.
+    for inside in [box(0.0, 0.0, 200.0, 200.0), box(10.0, 20.0, 150.0, 50.0), box(10.005, 0.0, 150.0, 90.0)] {
+        assert leaves_group(own, inside, .Other) && !leaves_group(own, inside, .WholeFrame)
+    }
+    // One unit is missing on each side.
+    for inside in [box(10.0 + unit, 0.0, 150.0, 90.0), box(0.0, 20.0 + unit, 150.0, 90.0), box(0.0, 0.0, 110.0 - unit, 90.0), box(0.0, 0.0, 150.0, 70.0 - unit)] {
+        assert leaves_group(own, inside, .WholeFrame)
+    }
+}
+
+test "a group is unsure if an element leaves it, by as much as it shows" {
+    assert unsure_group_steps(true, 1.0) == 255 && unsure_group_steps(true, 0.5) == 128
+    assert unsure_group_steps(false, 1.0) == 0
 }
