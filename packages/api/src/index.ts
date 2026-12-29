@@ -2,6 +2,7 @@
 import { projectFor } from "./connect.ts";
 import { engine } from "./engine.ts";
 import { afterHostJobs } from "./environment.ts";
+import { connect } from "./host.ts";
 
 export { AbsoluteFill, Audio, Img, Sequence } from "./components.ts";
 export type { AbsoluteFillProps, ImgProps, SequenceProps } from "./components.ts";
@@ -19,6 +20,5 @@ export { useCurrentFrame, useVideoConfig } from "./timeline.ts";
 export type { VideoConfig } from "./timeline.ts";
 
 // How the host reaches the bundle: through its own bloodVideo.connect(), or else through this global.
-const host = (globalThis as { bloodVideo?: { connect?: (project: object) => void } }).bloodVideo;
-if (typeof host?.connect === "function") host.connect(projectFor(afterHostJobs));
+if (connect) connect(projectFor(afterHostJobs));
 else Object.defineProperty(globalThis, "bloodVideo", { value: engine, configurable: true });

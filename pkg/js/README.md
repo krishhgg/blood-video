@@ -12,6 +12,8 @@ let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
 
+**Load only one project bundle into each `Runtime`.** With the writing API, a second one stops with a `TypeError`. After an error, open a new `Runtime` too.
+
 A bundled project connects once, while it loads:
 
 ```js
@@ -27,9 +29,30 @@ bloodVideo.connect({
 
 `ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
+**With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
+
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 
+**A failed frame gives an `ops` too.** From the writing API this is a message of 24 bytes with the frame number, no operations and no audio. By the contract it is right: `ops` is always one whole SceneOps message, and this one changes nothing. So the tree is still the one of the last good message, and the next message builds on it. It is not the tree of the failed frame. **If `diagnostics` has an error, do not draw the frame.** A host that calls the API's `start()` and `poll()` itself gets no message for a failed frame, and must keep its tree. That leads to the same tree. An empty `ops` of 0 bytes is not a SceneOps message.
+
 `fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. A later frame can list more than an earlier one. **Whoever draws a frame must check the list of that frame, load every new file first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
+
+`bloodVideo.SceneWriter` writes a SceneOps message in C, because writing bytes one by one is slow in an interpreter:
+
+```js
+const writer = new bloodVideo.SceneWriter(frame);
+writer.create(1, "div", { file: "src/Title.tsx", line: 8, column: 5 }); // or null without a source
+writer.setStyle(1, "opacity", "0.5");
+writer.insert(1, 0, 0); // id, parent, before
+const ops = writer.finish(); // a new Uint8Array
+```
+
+The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
+
+- A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
+- `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.
+- Half of a surrogate pair becomes U+FFFD.
+- The class and its methods cannot be changed, because a changed writer would give a wrong picture without an error. This holds for every bundle.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 
@@ -130,6 +153,8 @@ ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `proces
 **To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** The whole `shiki` package is larger than the 8 MiB that a bundle may have, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`, and languages that contain them, such as `vue` and `svelte`.
 
 It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
+
+**A known fault in QuickJS-ng 0.19.0:** on a `Proxy`, which `process.env` is in the writing API, `Object.defineProperty(process.env, "K", { value: "k", writable: true })` stops with `TypeError: proxy: inconsistent defineProperty`. Write `process.env.K = "k"` or add `configurable: true` instead.
 
 ## Cache
 

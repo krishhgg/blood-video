@@ -1,10 +1,11 @@
 // Writes SceneOps, version 0: docs/contracts/scene-ops.md. A plain engine has no TextEncoder, so UTF-8 is written here.
+import { NativeWriter } from "./host.ts";
 import type { SourcePosition } from "./problem.ts";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ITEMS = 1_048_576;
 
-export class SceneWriter {
+export class ScriptWriter {
   #bytes = new Uint8Array(4096);
   #at = 20;
   #ops = 0;
@@ -72,8 +73,11 @@ export class SceneWriter {
   }
 
   #room(count: number) {
-    if (this.#at + count <= this.#bytes.length) return;
-    const larger = new Uint8Array(Math.max(this.#bytes.length * 2, this.#at + count));
+    const needed = this.#at + count;
+    if (needed <= this.#bytes.length) return;
+    const twice = this.#bytes.length * 2;
+    // Above the limit it must keep doubling. Otherwise every operation would copy the whole buffer until finish() refuses.
+    const larger = new Uint8Array(Math.max(needed > MAX_BYTES ? twice : Math.min(twice, MAX_BYTES), needed));
     larger.set(this.#bytes);
     this.#bytes = larger;
   }
@@ -137,3 +141,6 @@ export class SceneWriter {
     this.#at = at;
   }
 }
+
+export type SceneWriter = ScriptWriter;
+export const SceneWriter: typeof ScriptWriter = NativeWriter ?? ScriptWriter;

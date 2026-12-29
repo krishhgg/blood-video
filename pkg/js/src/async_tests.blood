@@ -407,3 +407,12 @@ test "a memory limit fails the frame instead of the process" {
         assert failure_text(mut rt, 0).contains("out of memory")
     }
 }
+
+test "the engine does not look like Node" {
+    provide { Engine } {
+        // The writing API leaves the `process` of Node alone, so changes to it would stay for later frames.
+        let rt = open_with("bloodVideo.onFrame(() => new Uint8Array([\"versions\" in process ? 1 : 0]))")?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [0u8]
+    }
+}

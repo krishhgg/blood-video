@@ -2,7 +2,7 @@
 namespace bvideo.bench.js
 
 /// Length of the scene. Longer runs start it again.
-const FRAMES: u32 = 150
+pub const FRAMES: u64 = 150
 
 /// How one runtime spent its time. `frame_ns[i]` covers the JavaScript call and the copy into Blood.
 @derive(std.Json)
@@ -31,11 +31,12 @@ pub struct Report {
     lanes: Vec<Lane>
 }
 
-@derive(Copy)
 pub struct Bundle {
     pub name: view str
     pub source: view str
     pub cache: Option<view bvideo.js.Cache>
+    /// For a project with our writing API. Without it, the bundle uses `bloodVideo.onFrame`.
+    pub composition: Option<view str> = .None
 }
 
 priv fn operation_count(bytes: [u8]) -> u64 {
@@ -52,7 +53,18 @@ priv fn fill_lane(mut lane: Lane, bundle: Bundle, frames: [u32]) needs { bvideo.
     lane.load_ns = std.perf.now_ns() - t1
     for frame in frames {
         let start = std.perf.now_ns()
-        let bytes = rt.render(frame, frame.to_f64() * 1000.0 / 30.0)?
+        let time_ms = frame.to_f64() * 1000.0 / 30.0
+        let bytes = match bundle.composition {
+            .Some(composition) => {
+                let result = rt.evaluate(composition, "{}", frame, time_ms)?
+                if result.diagnostics != "[]" {
+                    lane.error = "frame $frame: ${result.diagnostics}"
+                    return
+                }
+                result.ops
+            },
+            .None => rt.render(frame, time_ms)?,
+        }
         lane.frame_ns.push(std.perf.now_ns() - start)
         lane.output_bytes = lane.output_bytes + bytes.len()
         lane.operations = lane.operations + operation_count(bytes)
@@ -79,13 +91,13 @@ priv fn report(runtimes: u64, threads: u64, wall_ns: u64, move lanes: Vec<Lane>)
     Report { engine: "quickjs-ng 0.19.0", runtimes, threads, wall_ns, peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0, lanes }
 }
 
-/// Splits `total` frames into contiguous ranges, one per runtime, and runs them at once.
-pub fn run_split(bundle: Bundle, runtimes: u64, total: u64) -> Report needs { bvideo.js.Engine, std.tasks.Tasks } {
+/// Splits `total` frames of a scene with `length` frames into contiguous ranges, one per runtime, and runs them at once.
+pub fn run_split(bundle: Bundle, runtimes: u64, total: u64, length: u64) -> Report needs { bvideo.js.Engine, std.tasks.Tasks } {
     let start = std.perf.now_ns()
     let lanes = std.tasks.for_n_bounded(runtimes, runtimes) { lane =>
         let frames = Vec.new<u32>()
         for f in (total * lane / runtimes)..(total * (lane + 1) / runtimes) {
-            frames.push(f.to_u32() % FRAMES)
+            frames.push((f % length).to_u32())
         }
         run_lane(bundle, frames)
     }
@@ -93,13 +105,13 @@ pub fn run_split(bundle: Bundle, runtimes: u64, total: u64) -> Report needs { bv
 }
 
 /// One runtime: the first `count` frames in an order where every step is a random jump.
-pub fn run_jumps(bundle: Bundle, count: u64) -> Report needs { bvideo.js.Engine } {
+pub fn run_jumps(bundle: Bundle, count: u64, length: u64) -> Report needs { bvideo.js.Engine } {
     let frames = Vec.with_capacity<u32>(count)
     let state = 1u32
     for _ in 0..count {
         // Park-Miller generator, so every engine jumps through the same frames.
         state = (state.to_u64() * 48271 % 2147483647).to_u32()
-        frames.push(state % FRAMES)
+        frames.push((state.to_u64() % length).to_u32())
     }
     let start = std.perf.now_ns()
     let lanes = Vec.new<Lane>()

@@ -16,6 +16,7 @@
 
 #include "../vendor/quickjs-ng/quickjs.h"
 #include "bv_limits.h"
+#include "scene_writer.h"
 
 /* Stack kept free below the JS limit for the C frames that run when it is hit. */
 #define STACK_RESERVE (128u * 1024u)
@@ -46,6 +47,7 @@ typedef struct Host {
     JSContext *ctx;
     JSValue on_frame;
     JSValue project; /* the object given to bloodVideo.connect */
+    JSClassID scene_writer;
     JSValue frame_result; /* keeps `view` alive until the next call */
     const uint8_t *view;
     uint8_t *owned;
@@ -99,6 +101,10 @@ void bv_note_out_of_memory(JSRuntime *rt) {
     if (h) { /* not while the runtime is made */
         h->limits.ran_out = true;
     }
+}
+
+JSClassID bv_scene_writer_class(JSContext *ctx) {
+    return ((Host *)JS_GetContextOpaque(ctx))->scene_writer;
 }
 
 /* ---- deterministic inputs ---- */
@@ -613,7 +619,8 @@ static int install_console(JSContext *ctx, JSValueConst global) {
     return set_property(ctx, global, "console", console);
 }
 
-/* Many packages read process.env.NODE_ENV while they load. */
+/* Many packages read process.env.NODE_ENV while they load. Without `versions`, because the writing
+ * API would take the engine for Node. */
 static int install_process(JSContext *ctx, JSValueConst global) {
     JSValue process = JS_NewObject(ctx);
     JSValue env = JS_NewObject(ctx);
@@ -639,6 +646,7 @@ static int install_globals(Host *h) {
     int failed = 0;
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
     failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
+    failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
     failed |= set_property(ctx, global, "setTimeout",
         JS_NewCFunctionMagic(ctx, js_set_timer, "setTimeout", 2, JS_CFUNC_generic_magic, 0)) < 0;

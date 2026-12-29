@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { rememberSource, sourceOf } from "../src/sources.ts";
-import { SceneWriter } from "../src/wire.ts";
+import { SceneWriter, ScriptWriter } from "../src/wire.ts";
 import { Replayer } from "./engine-host.ts";
 
 const file = "src/Title.tsx";
@@ -71,4 +71,28 @@ test("a source position that the contract forbids is left out", () => {
   };
   assert.deepEqual(props("src/A.tsx"), { file: "src/A.tsx", line: 1, column: 1 });
   for (const wrong of [props("/src/A.tsx"), props("src\\A.tsx"), props(""), props("a", 0), props("a", 4294967296)]) assert.equal(wrong, null);
+});
+
+test("a message above the limit does not copy the buffer for each operation", () => {
+  const Plain = globalThis.Uint8Array;
+  const sizes: number[] = [];
+  const w = new ScriptWriter(0);
+  globalThis.Uint8Array = class extends Plain {
+    constructor(size: number) {
+      super(size);
+      sizes.push(size);
+    }
+  } as typeof Plain;
+  try {
+    const value = "a".repeat(981);
+    // An operation takes 1000 bytes here: 6, 4 + 5 and 4 + 981. While it is written, a text needs room for three times its length.
+    for (let i = 0; i < 67_100; i++) w.setStyle(1, "color", value);
+    assert.ok(Math.max(...sizes) <= 64 * 1024 * 1024, "below the limit the buffer is no larger than the limit");
+    sizes.length = 0;
+    for (let i = 0; i < 50; i++) w.setStyle(1, "color", value);
+  } finally {
+    globalThis.Uint8Array = Plain;
+  }
+  assert.ok(sizes.length <= 1, `${sizes.length} copies`);
+  assert.equal(w.finish(), null);
 });
