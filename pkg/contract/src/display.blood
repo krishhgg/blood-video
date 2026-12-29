@@ -292,51 +292,66 @@ pub fn RoundedRect.reduced(rect: Rect, radii: Radii) -> RoundedRect {
     RoundedRect { rect, radii: out }
 }
 
+/// A border width that is negative or not finite.
+@derive(Copy, Eq, Show)
+pub struct BadBorder { pub width: f32 }
+
 /// The inside of a border around `outer`, whose sides have these widths: the shape that clips its
 /// content. Its radii are those of `outer` less the border. As in CSS, a corner with one radius of 0
 /// is sharp, and radii that no longer fit shrink together. If the border fills the box, the inside
-/// has no width or no height. A width that is negative or not a number counts as 0.
+/// has no width or no height.
 ///
 /// Every writer must use this for a ring: the result never reaches out of `outer`, also where `f32`
 /// cannot hold the exact edge. First ask `has_ring`.
-pub fn RoundedRect.inside(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> RoundedRect {
-    let inner = unreduced_inside(outer, top, right, bottom, left)
-    RoundedRect.reduced(inner.rect, inner.radii)
+pub fn RoundedRect.inside(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> RoundedRect fails { BadBorder } {
+    check_border([top, right, bottom, left])?
+    let (x, width) = inner_side(outer.rect.x, outer.rect.width, left, right)
+    let (y, height) = inner_side(outer.rect.y, outer.rect.height, top, bottom)
+    RoundedRect.reduced(Rect { x, y, width, height }, inner_radii(outer.radii, top, right, bottom, left))
 }
 
 /// Whether a ring up to `inside` is what CSS paints for this border. Browsers do not shrink radii for
 /// painting a border. Where they no longer fit, because a curve runs into the border on the side
 /// opposite, no `RoundedRect` has the right shape. Report such a border as unsupported.
-pub fn RoundedRect.has_ring(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> bool {
-    let RoundedRect { rect, radii } = unreduced_inside(outer, top, right, bottom, left)
-    if rect.width == 0.0 || rect.height == 0.0 { return true }
-    // Less than 1/64 px is only rounding.
-    let fits: fn(f32, f32, f32) -> bool = { a, b, side => a.to_f64() + b.to_f64() <= side.to_f64() + 0.015625 }
-    fits(radii.top_left.x, radii.top_right.x, rect.width) && fits(radii.bottom_left.x, radii.bottom_right.x, rect.width)
-        && fits(radii.top_left.y, radii.bottom_left.y, rect.height) && fits(radii.top_right.y, radii.bottom_right.y, rect.height)
+pub fn RoundedRect.has_ring(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> bool fails { BadBorder } {
+    check_border([top, right, bottom, left])?
+    let (w, h) = (outer.rect.width, outer.rect.height)
+    if fills(w, left, right) || fills(h, top, bottom) { return true }
+    let r = inner_radii(outer.radii, top, right, bottom, left)
+    // The numbers are rounded to `f32`, which moves a sum by less than this part of the box.
+    let fits: fn(f32, f32, f32, f32, f32) -> bool = { a, b, length, before, after =>
+        a.to_f64() + b.to_f64() + before.to_f64() + after.to_f64() <= length.to_f64() * (1.0 + 1.0 / 4194304.0)
+    }
+    fits(r.top_left.x, r.top_right.x, w, left, right) && fits(r.bottom_left.x, r.bottom_right.x, w, left, right)
+        && fits(r.top_left.y, r.bottom_left.y, h, top, bottom) && fits(r.top_right.y, r.bottom_right.y, h, top, bottom)
 }
 
-priv fn unreduced_inside(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> RoundedRect {
-    let width_of: fn(f32) -> f32 = { v => if v > 0.0 { v } else { 0.0 } }
-    let (t, r, b, l) = (width_of(top), width_of(right), width_of(bottom), width_of(left))
-    let (x, width) = inner_side(outer.rect.x, outer.rect.width, l, r)
-    let (y, height) = inner_side(outer.rect.y, outer.rect.height, t, b)
-    let less: fn(Point, f32, f32) -> Point = { p, x, y => if p.x > x && p.y > y { Point { x: p.x - x, y: p.y - y } } else { Point { x: 0.0, y: 0.0 } } }
-    let c = outer.radii
-    RoundedRect { rect: Rect { x, y, width, height }, radii: Radii {
-        top_left: less(c.top_left, l, t)
-        top_right: less(c.top_right, r, t)
-        bottom_right: less(c.bottom_right, r, b)
-        bottom_left: less(c.bottom_left, l, b)
-    } }
+priv fn check_border(widths: [f32; 4]) -> () fails { BadBorder } {
+    for width in widths {
+        if !(width >= 0.0 && width < std.f32.INFINITY) { fail BadBorder { width } }
+    }
 }
+
+/// The radii of `outer` less the border, before they shrink to fit.
+priv fn inner_radii(outer: Radii, top: f32, right: f32, bottom: f32, left: f32) -> Radii {
+    let less: fn(Point, f32, f32) -> Point = { p, x, y => if p.x > x && p.y > y { Point { x: p.x - x, y: p.y - y } } else { Point { x: 0.0, y: 0.0 } } }
+    Radii {
+        top_left: less(outer.top_left, left, top)
+        top_right: less(outer.top_right, right, top)
+        bottom_right: less(outer.bottom_right, right, bottom)
+        bottom_left: less(outer.bottom_left, left, bottom)
+    }
+}
+
+/// Whether the borders at both ends use up a side.
+priv fn fills(length: f32, before: f32, after: f32) -> bool { before.to_f64() + after.to_f64() >= length.to_f64() }
 
 /// Where a side starts and how long it is, without `before` and `after`. Both are rounded down, so
-/// the far edge stays inside.
+/// the far edge stays inside. A side that is used up has no length, even if its start is rounded.
 priv fn inner_side(from: f32, length: f32, before: f32, after: f32) -> (f32, f32) {
     let start = round_down(from.to_f64() + std.f32.min(before, length).to_f64())
-    let left = length.to_f64() - (start.to_f64() - from.to_f64()) - after.to_f64()
-    (start, if left > 0.0 { round_down(left) } else { 0.0 })
+    if fills(length, before, after) { return (start, 0.0) }
+    (start, round_down(length.to_f64() - (start.to_f64() - from.to_f64()) - after.to_f64()))
 }
 
 /// The largest `f32` that is not above `x`.

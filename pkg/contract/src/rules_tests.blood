@@ -248,11 +248,11 @@ test "a position far away does not hide that the inside is wider" {
 
 test "the inside of a border has the radii of CSS" {
     let outer = RoundedRect { rect: Rect { x: 10.0, y: 20.0, width: 100.0, height: 80.0 }, radii: corners([20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 3.0, 27.0]) }
-    let inner = outer.inside(1.0, 2.0, 3.0, 4.0)
+    let inner = outer.inside(1.0, 2.0, 3.0, 4.0)?
     assert inner == RoundedRect { rect: Rect { x: 14.0, y: 21.0, width: 94.0, height: 76.0 }, radii: corners([16.0, 20.0, 20.0, 22.0, 22.0, 22.0, 0.0, 0.0]) }
-    assert outer.inside(0.0, 0.0, 0.0, 0.0) == outer
+    assert outer.inside(0.0, 0.0, 0.0, 0.0)? == outer
     // Radii that no longer fit next to each other shrink together.
-    let one_side = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 }, radii: corners([0.0, 0.0, 20.0, 20.0, 0.0, 0.0, 0.0, 0.0]) }.inside(0.0, 0.0, 0.0, 10.0)
+    let one_side = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 }, radii: corners([0.0, 0.0, 20.0, 20.0, 0.0, 0.0, 0.0, 0.0]) }.inside(0.0, 0.0, 0.0, 10.0)?
     assert one_side.radii == corners([0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0])
 }
 
@@ -273,7 +273,7 @@ test "a corner that loses one radius is sharp and does not shrink the others" {
             w[if gone == 0 { across } else { along }] = 12.0
             let outer = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: if gone == 0 { 100.0 } else { 30.0 }, height: if gone == 0 { 30.0 } else { 100.0 } }, radii: corners(r) }
             assert outer == RoundedRect.reduced(outer.rect, outer.radii)
-            let inner = outer.inside(w[0], w[1], w[2], w[3])
+            let inner = outer.inside(w[0], w[1], w[2], w[3])?
             let want: [f32; 8] = [10.0; 8]
             want[same_side * 2 + 1 - gone] = 5.0
             // The border takes 12 from both corners on its side.
@@ -286,14 +286,14 @@ test "a corner that loses one radius is sharp and does not shrink the others" {
     }
     // The whole case from the review, with a shorter inside: the top right corner keeps its 10.
     let outer = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 100.0, height: 30.0 }, radii: corners([10.0, 25.0, 10.0, 10.0, 10.0, 10.0, 10.0, 5.0]) }
-    assert outer.inside(0.0, 0.0, 10.0, 12.0).radii == corners([0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0])
+    assert outer.inside(0.0, 0.0, 10.0, 12.0)?.radii == corners([0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0])
 }
 
 test "a border has no ring where its inner radii do not fit" {
     let outer = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 100.0, height: 60.0 }, radii: corners([0.0, 0.0, 80.0, 30.0, 0.0, 0.0, 0.0, 0.0]) }
     // 76 px of radius in 56 px, and in 76 px.
-    assert !outer.has_ring(0.0, 4.0, 0.0, 40.0)
-    assert outer.has_ring(0.0, 4.0, 0.0, 20.0)
+    assert !outer.has_ring(0.0, 4.0, 0.0, 40.0)?
+    assert outer.has_ring(0.0, 4.0, 0.0, 20.0)?
     // The same for each pair of radii.
     for i in 0..8u64 {
         let r: [f32; 8] = [0.0; 8]
@@ -304,20 +304,44 @@ test "a border has no ring where its inner radii do not fit" {
         let thick: [f32; 4] = [0.0; 4]
         thick[[1u64, 3, 3, 1][i / 2]] = if i % 2 == 0 { 9.0 } else { 0.0 }
         thick[[2u64, 2, 0, 0][i / 2]] = if i % 2 == 0 { 0.0 } else { 9.0 }
-        assert square.has_ring(0.0, 0.0, 0.0, 0.0)
-        assert !square.has_ring(thick[0], thick[1], thick[2], thick[3])
+        assert square.has_ring(0.0, 0.0, 0.0, 0.0)?
+        assert !square.has_ring(thick[0], thick[1], thick[2], thick[3])?
     }
     // A border that fills its box has one, and so have pills whose numbers f32 rounds.
-    assert outer.has_ring(0.0, 60.0, 0.0, 60.0)
+    assert outer.has_ring(0.0, 60.0, 0.0, 60.0)?
     for i in 1..200u32 {
         let height = 10.0 + i.to_f32() / 7.0
-        assert shape(0.0, 0.0, 300.7, height, height / 2.0).has_ring(0.7, 0.7, 0.7, 0.7)
+        assert shape(0.0, 0.0, 300.7, height, height / 2.0).has_ring(0.7, 0.7, 0.7, 0.7)?
     }
 }
 
-test "a border width that is no length counts as 0" {
+test "a ring depends on the shape of the box, not on its size" {
+    // The border on the side opposite takes a tenth. A quarter circle has no ring then, and neither has a
+    // radius just above nine tenths. One just below has a ring.
+    for i in -30..31i64 {
+        let size = std.f64.exp2(i.to_f64()).to_f32()
+        for (radius, has) in [(size, false), (size * 0.90001, false), (size * 0.89999, true)] {
+            let r: [f32; 8] = [0.0; 8]
+            r[0] = radius
+            r[1] = radius
+            let outer = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: size, height: size }, radii: corners(r) }
+            assert outer.has_ring(0.0, size / 10.0, 0.0, 0.0)? == has
+            assert outer.has_ring(0.0, 0.0, size / 10.0, 0.0)? == has
+        }
+    }
+}
+
+test "a border width must be a length" {
     let outer = shape(10.0, 20.0, 30.0, 40.0, 8.0)
-    for v in [-1.0f32, std.f32.NAN] { assert outer.inside(v, v, v, v) == outer }
+    for i in 0..4u64 {
+        for v in [-1.0f32, std.f32.NAN, std.f32.INFINITY, -std.f32.INFINITY] {
+            let w: [f32; 4] = [1.0; 4]
+            w[i] = v
+            assert (try outer.inside(w[0], w[1], w[2], w[3])) is .Err(_)
+            assert (try outer.has_ring(w[0], w[1], w[2], w[3])) is .Err(_)
+        }
+    }
+    assert (try outer.inside(0.0, -1.0, 0.0, 0.0)).err() == .Some(BadBorder { width: -1.0 })
 }
 
 /// The radii that CSS gives the inside of a border, straight from its rules.
@@ -344,12 +368,30 @@ priv fn css_radii(outer: RoundedRect, w: Vec<f32>, width: f64, height: f64) -> [
 test "a border that fills its box leaves nothing inside" {
     let outer = shape(10.0, 20.0, 30.0, 40.0, 8.0)
     for (left, right, x) in [(15.0f32, 15.0f32, 25.0f32), (20.0, 15.0, 30.0), (0.0, 50.0, 10.0), (50.0, 0.0, 40.0), (3.0e38, 3.0e38, 40.0)] {
-        let inner = outer.inside(1.0, right, 1.0, left)
+        let inner = outer.inside(1.0, right, 1.0, left)?
         assert inner.rect == Rect { x, y: 21.0, width: 0.0, height: 38.0 }
         assert list_verdict([], [ring(outer, inner)])? == "ok"
     }
-    let flat = outer.inside(25.0, 1.0, 25.0, 1.0)
+    let flat = outer.inside(25.0, 1.0, 25.0, 1.0)?
     assert flat.rect == Rect { x: 11.0, y: 45.0, width: 28.0, height: 0.0 }
+}
+
+test "a border that fills its box does so at every position" {
+    // Next to 33554432, `f32` has only every fourth number, and the start is rounded back.
+    for at in [0.0f32, 10.3, 255.7, 33554432.0, -33554430.0, 1.0e17] {
+        for (length, before, after) in [(1.0f32, 1.0f32, 0.0f32), (1.0, 0.0, 1.0), (3.0, 1.0, 2.0), (0.3, 0.1, 0.25)] {
+            let wide = shape(at, 20.0, length, 40.0, 0.0)
+            let inner = wide.inside(1.0, after, 1.0, before)?
+            assert inner.rect.width == 0.0 && inner.rect.height == 38.0
+            assert wide.has_ring(1.0, after, 1.0, before)?
+            assert list_verdict([], [ring(wide, inner)])? == "ok"
+            let high = shape(20.0, at, 40.0, length, 0.0)
+            let flat = high.inside(before, 1.0, after, 1.0)?
+            assert flat.rect.height == 0.0 && flat.rect.width == 38.0
+            assert high.has_ring(before, 1.0, after, 1.0)?
+            assert list_verdict([], [ring(high, flat)])? == "ok"
+        }
+    }
 }
 
 priv fn random_radii(mut r: std.rand.Rng) -> [f32; 8] {
@@ -372,8 +414,11 @@ test "the reader accepts the inside of every border, and it is as exact as f32 a
         let high = { let v = near_power(mut r); std.f32.max(v, -v) }
         let outer = RoundedRect.reduced(Rect { x: near_power(mut r), y: near_power(mut r), width: size, height: high }, corners(random_radii(mut r)))
         let w = [if r.below(4) == 0 { 0.0f32 } else { r.below(100000).to_f32() / 997.0 } for _ in 0..4]
-        let inner = outer.inside(w[0], w[1], w[2], w[3])
+        // Sometimes the two borders fill the box, exactly or but for a little.
+        if w[3] < size && r.below(3) == 0 { w[1] = (size - w[3]) * (1.0 + (r.below(3).to_f32() - 1.0) / 1000000.0) }
+        let inner = outer.inside(w[0], w[1], w[2], w[3])?
         assert list_verdict([], [ring(outer, inner)])? == "ok"
+        assert (inner.rect.width == 0.0) == (w[3].to_f64() + w[1].to_f64() >= size.to_f64())
         let want = css_radii(outer, w, inner.rect.width.to_f64(), inner.rect.height.to_f64())
         let i = inner.radii
         let got = [i.top_left.x, i.top_left.y, i.top_right.x, i.top_right.y, i.bottom_right.x, i.bottom_right.y, i.bottom_left.x, i.bottom_left.y]
@@ -394,9 +439,9 @@ test "an inner edge that f32 cannot hold stays inside" {
     // 256.7 has a coarser step than 255.7, and the nearest one is too far right.
     let outer = shape(255.7, 0.0, 100.0, 10.0, 0.0)
     assert list_verdict([], [ring(outer, shape(256.7, 0.0, 99.0, 10.0, 0.0))])? == "the inside of a ring reaches out of it"
-    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 1.0))])? == "ok"
+    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 1.0)?)])? == "ok"
     // The far edge of a box whose border is wider than it.
-    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 200.0))])? == "ok"
+    assert list_verdict([], [ring(outer, outer.inside(0.0, 0.0, 0.0, 200.0)?)])? == "ok"
 }
 
 priv fn stop(offset: f32) -> Stop { Stop { offset, color: black() } }
