@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bareRealm, bundled, load, quickJsRealm, withPackageLines } from "./bundle-host.ts";
+import { bareRealm, bundled, load, quickJsRealm, withoutPackageLines } from "./bundle-host.ts";
 import { ask, Replayer, shuffled } from "./engine-host.ts";
 
-const plain = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
-const script = withPackageLines(plain);
+const script = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
+const plain = withoutPackageLines(script);
 const MOVES = "If the package animates by itself, this picture is wrong";
 
 interface Seen {
@@ -94,6 +94,12 @@ test("the project's own calls stay an error, also inside a function that a packa
     for (const [scene, feature] of Object.entries(calls)) for (const at of [0, 4]) assert.deepEqual((await show(scene, at)).said, [`error BV3008 ${feature}`], scene);
   }));
 
+test("code from eval() and new Function() is the project's, also when lodash or React calls it", () =>
+  inBoth(async (show) => {
+    const scenes = ["EvalArrow", "EvalDirect", "EvalFunction", "EvalGetter", "EvalField", "EvalState"];
+    for (const scene of scenes) for (const [at, feature] of [[0, "Math.random()"], [1, "Date.now()"]] as const) assert.deepEqual((await show(scene, at)).said, [`error BV3008 ${feature}`], scene);
+  }));
+
 test("a function that React calls for the project is a call of the project", () =>
   inBoth(async (show) => {
     const calls = { OwnState: "Math.random()", OwnMemo: "Date.now()", OwnReducer: "Math.random()", OwnReducerTime: "Date.now()", OwnEffect: "Math.random()" };
@@ -159,7 +165,7 @@ test("the project never sees the table, also not while it loads, and cannot put 
     for (const realm of [bareRealm(), quickjs]) {
       const show = await viewer(script, realm);
       assert.equal(realm.run('String("__bloodVideoLines" in globalThis)'), "false");
-      assert.equal((await show("Saw", 0)).text, "job: false,timer: false");
+      assert.equal((await show("Saw", 0)).text, "loose script: false,script: false,loose job: false,job: false,loose timer: false,timer: false");
       assert.deepEqual((await show("OwnCaught", 0)).said, ["error BV3008 performance.now()"]);
     }
   } finally {

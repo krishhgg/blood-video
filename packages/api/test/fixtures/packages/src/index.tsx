@@ -1,4 +1,6 @@
 // npm packages that ask for the time or for random numbers, and the same calls in the project's own code. One composition for each.
+// This comes first, so that it runs before "remotion" and every package.
+import { reach, saw } from "./loose.cjs";
 import dayjs from "dayjs";
 import _ from "lodash";
 import { animate, motion, useMotionValue, useSpring, useTime } from "motion/react";
@@ -19,17 +21,13 @@ const later = (run: (done: (text: unknown) => void) => void) => () => {
 };
 const box = () => ({ x: 0 });
 
-/** Whether code that runs while the project loads can reach the bundler's table. If so, it gives every line to a package. */
-const saw: string[] = [];
-const reach = (from: string) => {
-  const { __bloodVideoLines: table } = globalThis as { __bloodVideoLines?: unknown[] };
-  saw.push(`${from}: ${table !== undefined}`);
-  table?.unshift([1, 1e9, "mine"]);
-};
+// While the project loads, nothing here may see the bundler's table.
+reach("script");
 void Promise.resolve().then(() => reach("job"));
 setTimeout(() => reach("timer"), 0);
 
 const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
+const asks = (frame: number) => (frame === 0 ? "Math.random()" : "Date.now()");
 const cases: Record<string, ComponentType> = {
   // Of a package.
   TweenSeek: () => {
@@ -65,6 +63,13 @@ const cases: Record<string, ComponentType> = {
   OwnInLodash: gives(() => _.times(3, () => Math.random())),
   OwnInArray: gives(() => [1].map(Math.random)),
   OwnFunction: gives(() => _.times(1, new Function("return Math.random()") as () => number)),
+  // Written as text, and called by lodash or React. In frame 0 it asks for a random number, and then for the time.
+  EvalArrow: gives((frame) => _.times(1, (0, eval)(`() => ${asks(frame)}`) as () => number)),
+  EvalDirect: gives((frame) => _.times(1, eval(`() => ${asks(frame)}`) as () => number)),
+  EvalFunction: gives((frame) => _.times(1, new Function(`return ${asks(frame)}`) as () => number)),
+  EvalGetter: gives((frame) => _.get((0, eval)(`({ get value() { return ${asks(frame)}; } })`), "value")),
+  EvalField: gives((frame) => _.attempt(Reflect.construct, (0, eval)(`(class { value = ${asks(frame)}; })`), [])),
+  EvalState: () => <Text>{useState((0, eval)(`() => ${asks(useCurrentFrame())}`) as () => number)[0]}</Text>,
   // React makes the call, but it is the project that asks.
   OwnState: () => <Text>{useState(Math.random)[0]}</Text>,
   OwnMemo: () => <Text>{useMemo(Date.now, [])}</Text>,
