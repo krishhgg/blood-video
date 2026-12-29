@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 41 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
@@ -36,7 +36,7 @@ The PT Serif copy avoids the letter pairs `fi` and `fl`, because that font repla
 
 ## Layout references
 
-Each page has one `#root` element with a fixed size. `fonts.css` only makes the page work when you open it in a browser. The capture fails if any text used a font other than ours.
+Each page has one `#root` element with a fixed size. `fonts.css` only makes the page work when you open it in a browser. The capture fails if any text was not drawn with the font file that its style asks for. That includes bold faked from the Regular file. It also fails if an image cannot be decoded.
 
 ```sh
 npm --prefix tools/reference ci
@@ -44,9 +44,17 @@ npm --prefix tools/reference ci
 node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
 ```
 
-`verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also compares them with the committed files. `--with-deps` installs Linux system packages. Leave it out on macOS.
+`verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
+
+### Other machines
+
+- **Layout JSON must match exactly on Linux x64 and arm64.** A reviewer's arm64 capture of the first 41 pages gave the same JSON files byte for byte.
+- **Pictures may differ by 1 step of 255 where text is drawn under a scale transform.** In that capture, 40 of 41 pictures were identical. In `transform-text.png`, 766 pixels in the `scale(2)` text differed by 1 step.
+- The references are from x64. `verify-layout.mjs --against` needs every byte to match, so it reports that picture on arm64. Compare it there with a largest difference of 1.
+
+The six pages added after that capture have not been drawn on arm64 yet.
 
 ### What the JSON holds
 

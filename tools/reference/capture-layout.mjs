@@ -9,6 +9,7 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { environment, launch } from "./lib/browser.mjs";
+import { checkFonts } from "./lib/fonts.mjs";
 import { hashList, listFiles, REPO, save, sha256 } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
 
@@ -22,26 +23,6 @@ const names = readdirSync(source)
   .sort();
 if (names.length === 0) throw new Error(`No layout page named ${args.only}`);
 
-const FAMILIES = ["Poppins", "PT Serif"];
-
-/** Fails unless every piece of text on the page used one of our font files. */
-async function checkFonts(page, name) {
-  const session = await page.context().newCDPSession(page);
-  await session.send("DOM.enable");
-  await session.send("CSS.enable");
-  const { root } = await session.send("DOM.getDocument", { depth: -1 });
-  const { nodeIds } = await session.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "#root, #root *" });
-  for (const nodeId of nodeIds) {
-    const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
-    for (const font of fonts) {
-      if (!font.isCustomFont || !FAMILIES.includes(font.familyName)) {
-        throw new Error(`${name}: text was drawn with ${font.familyName}, which is not one of our font files`);
-      }
-    }
-  }
-  await session.detach();
-}
-
 const browser = await launch();
 try {
   save(join(out, "environment.json"), {
@@ -53,6 +34,7 @@ try {
     await page.goto(pathToFileURL(join(source, `${name}.html`)).href);
     const size = await page.evaluate(async () => {
       await Promise.all([...document.fonts].map((face) => face.load()));
+      await Promise.all([...document.images].map((image) => image.decode())); // Rejects a broken picture.
       const { width, height } = document.getElementById("root").getBoundingClientRect();
       return { width, height };
     });

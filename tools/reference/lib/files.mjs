@@ -49,3 +49,21 @@ export function differences(left, right, ignore = []) {
     return readFileSync(join(left, file)).equals(readFileSync(join(right, file))) ? [] : [`${file}: different bytes`];
   });
 }
+
+/** Checks a folder against its own SHA256SUMS. Lists wrong hashes, and files that only one side has. */
+export function hashListProblems(dir) {
+  const listed = new Map();
+  for (const line of readFileSync(join(dir, "SHA256SUMS"), "utf8").split("\n").slice(0, -1)) {
+    const match = line.match(/^([0-9a-f]{64}) {2}(.+)$/);
+    if (!match) return [`SHA256SUMS: cannot read the line "${line}"`];
+    if (listed.has(match[2])) return [`SHA256SUMS: ${match[2]} is listed twice`];
+    listed.set(match[2], match[1]);
+  }
+  const present = new Set(listFiles(dir).filter((file) => file !== "SHA256SUMS"));
+  if (listed.size === 0) return ["SHA256SUMS: lists no files"];
+  return [...new Set([...listed.keys(), ...present])].sort().flatMap((file) => {
+    if (!present.has(file)) return [`${file}: listed but missing`];
+    if (!listed.has(file)) return [`${file}: not listed`];
+    return sha256(readFileSync(join(dir, file))) === listed.get(file) ? [] : [`${file}: hash does not match`];
+  });
+}

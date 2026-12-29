@@ -18,3 +18,35 @@ test("layout pages use inline styles, our two families, and no PT Serif ligature
     assert.doesNotMatch(text, /f[il]/, page);
   }
 });
+
+const reference = (name) => JSON.parse(readFileSync(join(dir, "reference/linux-x64", `${name}.json`), "utf8"));
+const linesOf = ({ elements }) => elements.flatMap((el) => (el.text ?? []).flatMap((run) => run.lines));
+
+test("every page has a reference, and there are no others", () => {
+  const names = (extension) => readdirSync(join(dir, "reference/linux-x64")).filter((f) => f.endsWith(extension) && f !== "environment.json");
+  for (const extension of [".json", ".png"]) {
+    assert.deepEqual(names(extension).sort(), pages.map((page) => page.replace(".html", extension)).sort());
+  }
+});
+
+test("no text runs past the edge of a page, apart from the page about clipping", () => {
+  for (const name of pages.map((page) => page.replace(".html", "")).filter((page) => page !== "rounded-clip")) {
+    const page = reference(name);
+    for (const { x, y, width, height, text } of linesOf(page)) {
+      assert.ok(x >= 0 && y >= 0 && x + width <= page.width && y + height <= page.height, `${name}: "${text}"`);
+    }
+  }
+});
+
+test("text-breaks breaks at hyphens, and its long word meets no other box", () => {
+  const page = reference("text-breaks");
+  const lines = linesOf(page);
+  assert.deepEqual(lines.map((line) => line.text), [
+    "A long-", "awaited,", "well-", "known", "unbreakablelongwordhere", "ends.",
+    "Two spaces and", "a source line", "then a break", "No wrapping here",
+  ]);
+  const word = lines[4];
+  const [first, second, third] = page.elements.slice(1).map((el) => el.box);
+  assert.ok(word.width > first.width, "the long word does not overflow");
+  for (const box of [second, third]) assert.ok(word.x + word.width < box.x);
+});

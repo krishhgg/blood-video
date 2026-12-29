@@ -2,13 +2,14 @@
 //
 //   node tools/reference/verify-layout.mjs [--out DIR] [--against DIR]
 //
-// --against also compares the first run with committed references. environment.json is left out of
-// that comparison, because it names the machine's OS and Node versions.
+// --against also checks committed references against their own SHA256SUMS, and compares the first run
+// with them. environment.json is left out of the second step, because it names the OS and Node versions.
+// SHA256SUMS is left out too, because it holds the hash of environment.json.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { differences } from "./lib/files.mjs";
+import { differences, hashListProblems } from "./lib/files.mjs";
 
 const { values: args } = parseArgs({ options: { out: { type: "string" }, against: { type: "string" } } });
 const out = resolve(args.out ?? "out/layout-verify");
@@ -19,7 +20,7 @@ for (const run of runs) {
 }
 
 const report = (title, found) => {
-  console.log(`${title}: ${found.length === 0 ? "identical" : `${found.length} files differ`}`);
+  console.log(`${title}: ${found.length === 0 ? "identical" : `${found.length} problems`}`);
   for (const line of found) console.log(`  ${line}`);
   if (found.length > 0) process.exitCode = 1;
 };
@@ -28,5 +29,6 @@ console.log(`${files} files per run`);
 report("Run 1 and run 2", differences(...runs));
 if (args.against) {
   if (!existsSync(args.against)) throw new Error(`No references at ${args.against}`);
+  report(`${args.against} and its SHA256SUMS`, hashListProblems(resolve(args.against)));
   report(`Run 1 and ${args.against}`, differences(runs[0], resolve(args.against), ["environment.json", "SHA256SUMS"]));
 }
