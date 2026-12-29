@@ -1,5 +1,5 @@
-// Draws the river picture and writes the chime. Both are original work for this
-// repository, computed here from plain arithmetic, with no input files.
+// Draws the river picture and the lantern, and writes the chime. All are original work for
+// this repository, computed here from plain arithmetic, with no input files.
 //
 //   node fixtures/scripts/make-media.mjs [output directory, default: fixtures]
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -14,7 +14,8 @@ const save = (path, bytes) => {
   console.log(`${path}  ${bytes.length} bytes`);
 };
 
-function encodePng(width, height, rgb) {
+/** channels: 3 for RGB, 4 for RGB and straight alpha. */
+function encodePng(width, height, pixels, channels = 3) {
   const chunk = (type, data) => {
     const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
     const head = Buffer.alloc(4);
@@ -26,14 +27,14 @@ function encodePng(width, height, rgb) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr.set([8, 2, 0, 0, 0], 8); // 8 bits per channel, RGB, no interlace
-  const stride = width * 3;
+  ihdr.set([8, channels === 4 ? 6 : 2, 0, 0, 0], 8); // 8 bits per channel, RGBA or RGB, no interlace
+  const stride = width * channels;
   const raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     raw[y * (stride + 1)] = 2; // "up" filter
     for (let i = 0; i < stride; i++) {
-      const above = y > 0 ? rgb[(y - 1) * stride + i] : 0;
-      raw[y * (stride + 1) + 1 + i] = rgb[y * stride + i] - above;
+      const above = y > 0 ? pixels[(y - 1) * stride + i] : 0;
+      raw[y * (stride + 1) + 1 + i] = pixels[y * stride + i] - above;
     }
   }
   return Buffer.concat([
@@ -113,6 +114,24 @@ for (let py = 0; py < H; py++) {
   }
 }
 save("title-card/public/river.png", encodePng(W, H, rgb));
+
+// A lantern with alpha, 160 x 120. Its flat areas have an alpha of 0, 26, 128, 217 and 255. The frame, the
+// panes and the table end hard between two pixels, the table also at the picture's own edge. The glow ends
+// softly. Clear pixels are green, so that a filter that forgets to multiply by alpha shows a green fringe.
+function lanternAt(x, y) {
+  const within = (left, top, right, bottom) => x >= left && x < right && y >= top && y < bottom;
+  if (within(0, 96, 160, 120)) return [...hex("#2f6f7a"), 128];
+  if (within(16, 16, 72, 88)) {
+    if (!within(24, 24, 64, 80)) return [...hex("#0b1f24"), 255];
+    return [...hex("#e8a35c"), y < 52 ? 128 : 26];
+  }
+  const distance = Math.hypot(x + 0.5 - 116, y + 0.5 - 52);
+  if (distance < 36) return [...hex("#c0566a"), Math.round(217 * clamp01((36 - distance) / 20))];
+  return [0, 255, 0, 0];
+}
+const lantern = new Uint8Array(160 * 120 * 4);
+for (let i = 0; i < 160 * 120; i++) lantern.set(lanternAt(i % 160, Math.floor(i / 160)), i * 4);
+save("layout/lantern.png", encodePng(160, 120, lantern, 4));
 
 // One second of a struck bell: three decaying partials, 48 kHz, 16-bit, mono.
 const RATE = 48000;
