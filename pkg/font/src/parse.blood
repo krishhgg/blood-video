@@ -132,13 +132,11 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let hvar: Option<Widths> = .None
     // A font without an axis has no use for it.
     if axis.is_some() && dir.find(HVAR) is .Some(t) {
-        if t.len == 0 { fail malformed(t, 0, .Truncated) }
         // Chromium takes a table without room for its header as missing.
         if t.len >= 20 { hvar = .Some(read_widths(d, t)) }
     }
     let gvar: Option<Table> = if axis.is_some() { dir.find(GVAR) } else { .None }
     if gvar is .Some(t) {
-        if t.len == 0 { fail malformed(t, 0, .Truncated) }
         if !moves_usable(d, t) { gvar = .None }
     }
 
@@ -199,11 +197,13 @@ priv struct Directory {
     tables: Vec<Table>
 }
 
+/// The last one, if the same table is there twice.
 priv fn Directory.find(dir: Directory, tag: u32) -> Option<Table> {
+    let found: Option<Table> = .None
     for t in dir.tables {
-        if t.tag == tag { return .Some(t) }
+        if t.tag == tag { found = .Some(t) }
     }
-    .None
+    found
 }
 
 priv fn Directory.require(dir: Directory, tag: u32) -> Table fails { Malformed } {
@@ -227,7 +227,18 @@ priv fn directory(d: [u8]) -> Directory fails { Malformed, Unsupported } {
         let start = u32_at(d, file, at + 8)?
         let len = u32_at(d, file, at + 12)?
         need(file, start, len)?
-        tables.push(Table { tag, at: start, len })
+        let t = Table { tag, at: start, len }
+        if len == 0 { fail malformed(t, 0, .Truncated) }
+        if start % 4 != 0 { fail malformed(file, at + 8, .BadValue) }
+        tables.push(t)
+    }
+    // Chromium takes tables in any order, but none may share bytes with another one or with this list.
+    let places = tables.clone()
+    places.sort_by { a, b => a.at.cmp(b.at) }
+    let free = 12 + 16 * tables.len()
+    for t in places {
+        if t.at < free { fail malformed(file, t.at, .BadValue) }
+        free = t.at + t.len
     }
     Directory { tables: move tables }
 }

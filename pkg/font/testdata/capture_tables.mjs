@@ -9,6 +9,10 @@
 //
 // Writes bodies.tsv: `curves` or `look`, whole tables that replace those of the font as `tag=hex`, and the same
 // answers. If the font has no U+E000, the width is that of the other font: 1600 for curves.ttf, 400 for look.ttf.
+//
+// Writes directory.tsv: the list of tables at the start of a font as `tag:offset:length`, and the same answers. The
+// files have this list, the tables of curves.ttf in their order from byte 400 on, then `hhea` again with an ascent
+// of 2048 and 12 zeros.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -182,6 +186,65 @@ for (const count of [1, 2, 257, 258, 259, 260]) {
   for (const glyph of [-1, 0, 1]) add('look', { ...small, cmap: maps([3, 10, groups([[0xe000, 0xe000 + count + glyph, 0]])]) });
   for (const glyph of [-1, 0]) add('look', { ...small, cmap: maps([3, 1, segments([[0xe000, 0xe000 + count + glyph, 0x2000, 0], last])]) });
 }
+// Names without a list of records, or with one, that is cut or whose text starts too early.
+for (const format of [0, 1]) for (const count of [0, 1]) for (const start of [5, 6, 7, 8, 9, 18, 19, 20, 21]) for (const n of [6, 7, 8, 9, 18, 19, 20, 21]) {
+  const body = join(words(format, count, start), Buffer.alloc(40));
+  if (count) words(3, 1, 0x409, 1, 0, 0).copy(body, 6);
+  add('curves', { name: body.subarray(0, n) });
+}
+// Numbers of glyph names that no list has, and bytes after the last name.
+for (const index of [257, 258, 32767, 32768, 65535]) {
+  const body = post(254, [65]);
+  body.writeUInt16BE(index, 34);
+  add('curves', { post: body });
+}
+for (const n of [1, 2, 3, 4]) add('curves', { post: join(post(254, [65]), Buffer.alloc(n)) });
+for (const value of [1, 5, 0xffff]) {
+  const head = Buffer.from(table('curves', 'head'));
+  head.writeUInt16BE(value, 2);
+  add('curves', { head });
+}
+
+// Lists of tables.
+let end = 400;
+const usual = tables.map(([tag, body]) => {
+  const row = [tag, end, body.length];
+  end += (body.length + 3) & ~3;
+  return row;
+});
+const second = Buffer.from(table('curves', 'hhea'));
+second.writeInt16BE(2048, 4);
+const rest = join(...tables.map(([, body]) => join(body, Buffer.alloc(-body.length & 3))), second, Buffer.alloc(12));
+const lists = [usual, [...usual].reverse()];
+const other = (change) => {
+  const list = usual.map((row) => [...row]);
+  change(list);
+  lists.push(list);
+};
+usual.forEach(([tag, at, n], i) => {
+  other((l) => l.push([tag, at, n]));
+  other((l) => l.push([tag, at, 0]));
+  for (const [place, len] of [[at, 0], [at, n + 1], [at, n + 4], [at, 0x7fffffff], [at + 1, n], [at + 4, n], [at - 1, n], [0, n], [168, n], [end + 40, n]]) other((l) => { l[i] = [tag, place, len]; });
+});
+const hhea = usual.findIndex(([tag]) => tag === 'hhea');
+other((l) => { l[hhea][1] = end; });
+other((l) => l.push(['hhea', end, 36]));
+other((l) => l.splice(hhea, 0, ['hhea', end, 36]));
+for (const [place, n] of [[end, 0], [end, 4], [end + 1, 4], [end + 2, 4], [end + 3, 4], [end + 44, 4], [end + 45, 3], [end + 45, 4], [end + 48, 0], [end + 48, 1], [400, 4], [184, 4], [188, 4], [187, 1], [12, 4]]) other((l) => l.push(['zzzz', place, n]));
+other((l) => l.push(['zzzz', end, 4], ['zzzz', end + 4, 4]));
+other((l) => l.push(['yyyy', end, 8], ['zzzz', end + 4, 8]));
+other((l) => l.push(['yyyy', end, 8], ['zzzz', end, 8]));
+const listed_font = (list) => {
+  const head = Buffer.alloc(400);
+  head.writeUInt32BE(0x10000, 0);
+  head.writeUInt16BE(list.length, 4);
+  list.forEach(([tag, at, n], i) => {
+    head.write(tag, 12 + 16 * i, 'latin1');
+    head.writeUInt32BE(at, 20 + 16 * i);
+    head.writeUInt32BE(n, 24 + 16 * i);
+  });
+  return join(head, rest);
+};
 
 const browser = await chromium.launch({ args: ['--font-render-hinting=none'] });
 const page = await browser.newPage();
@@ -222,4 +285,5 @@ const save = async (name, rows, list) => {
 };
 await save('tables.tsv', jobs.map((job) => job.slice(0, 3).join('\t')), jobs.map((job) => [whole.look, job[3]]));
 await save('bodies.tsv', bodies.map(([font, c]) => `${font}\t${Object.entries(c).map(([tag, body]) => `${tag}=${body.toString('hex')}`).join(';')}`), bodies.map(([font, c]) => [whole[font === 'curves' ? 'look' : 'curves'], build(fonts[font].map(([tag, body]) => [tag, c[tag] ?? body]))]));
+await save('directory.tsv', lists.map((list) => list.map((row) => row.join(':')).join(' ')), lists.map((list) => [whole.look, listed_font(list)]));
 await browser.close();
