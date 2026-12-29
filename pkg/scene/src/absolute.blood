@@ -7,7 +7,7 @@ priv struct Area { x: i64, y: i64, width: i64, height: i64 }
 
 /// Lays out the absolute boxes in a box whose own size is final, and shifts the relative ones.
 /// (`x`, `y`) is where the box is in the frame.
-priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
+priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let p = l.placed[at].clone()
     let own = Area {
         x: x + p.border.left, y: y + p.border.top, width: p.width - p.border.across(), height: p.height - p.border.down()
@@ -24,13 +24,13 @@ priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l
                 let width = p.width - p.border.across() - p.padding.across()
                 shift = (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0))
             },
-            .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
+            .Absolute => place_absolute(boxes, faces, at, child, x, y, inner, mut l)?,
         }
         check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
         check_reach(boxes, child, y.abs() + l.placed[child].y.abs() + shift.1.abs(), mut l)
         l.placed[child].x += shift.0
         l.placed[child].y += shift.1
-        finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
+        finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
 }
 
@@ -51,7 +51,7 @@ priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, mar
     after.map({ move a => room - a - margin.1 - size })
 }
 
-priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
+priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
     let border = borders(s)
     let padding = paddings(s, area.width)
@@ -78,7 +78,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
         .Some(fit_width(s, free, .Some(area.width), across))
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
-        let widths = child_widths(boxes, at, inner, .Some(area.height), .Some(area.width), mut l)?
+        let widths = child_widths(boxes, faces, at, inner, .Some(area.height), .Some(area.width), mut l)?
         if left.is_none() && right.is_none() {
             // The space starts where the box would be in the flow.
             let start = x + l.placed[at].x
@@ -88,7 +88,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i
         }
         .Some(fit_width(s, shrink_to_fit(widths, free), .Some(area.width), across))
     }
-    let done = flow(boxes, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
+    let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 
     let in_flow = if boxes[parent].content == .Flex {
         alone(boxes[parent].style, l.placed[parent], s.align_self, done, margin)

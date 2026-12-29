@@ -33,7 +33,7 @@ priv struct Item {
 @derive(Copy)
 priv struct Line { from: u64, to: u64, cross: i64 = 0, at: i64 = 0, ascent: i64 = 0 }
 
-priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
     let s = boxes[at].style
     let column = s.direction.column
     let items: Vec<Item> = []
@@ -45,7 +45,7 @@ priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l:
             }
             continue
         }
-        items.push(start_item(boxes, at, child, inside, mut l)?)
+        items.push(start_item(boxes, faces, at, child, inside, mut l)?)
     }
     let main_gap = resolve_in(if column { s.row_gap } else { s.column_gap }, if column { base_height(inside) } else { .Some(inside.width) }) ?? 0
     let cross_gap = resolve_in(if column { s.column_gap } else { s.row_gap }, if column { .Some(inside.width) } else { base_height(inside) }) ?? 0
@@ -56,9 +56,9 @@ priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l:
     let longest = 0i64
     for line in rows { longest = std.num.max(longest, length_of(items, line, main_gap)) }
     let main = if column { inside.height ?? between(longest, .Some(inside.least), inside.most) } else { inside.width }
-    for line in rows { share(boxes, mut items, line, main, main_gap, mut l)? }
+    for line in rows { share(boxes, faces, mut items, line, main, main_gap, mut l)? }
 
-    for item in mut items { measure_cross(boxes, at, inside, column, mut item, mut l)? }
+    for item in mut items { measure_cross(boxes, faces, at, inside, column, mut item, mut l)? }
 
     // The size of each line, and of all of them.
     for line in mut rows { measure_line(items, s, mut line) }
@@ -98,21 +98,21 @@ priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l:
     }
     for line in rows {
         place_along(mut items, line, s, main, main_gap)
-        for i in line.from..line.to { place_across(boxes, line, at, inside, mut items[i], mut l)? }
+        for i in line.from..line.to { place_across(boxes, faces, line, at, inside, mut items[i], mut l)? }
     }
     if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !(s.width is .Set(.Px(_))) && !has_plain_columns(boxes, at, rows.len(), mut l)? {
         l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width in px, or remove flex-wrap.")
     }
-    if write { write_items(boxes, items, inside, s, main, cross, mut l)? }
+    if write { write_items(boxes, faces, items, inside, s, main, cross, mut l)? }
 
     let baseline: Option<i64> = .None
-    if !rows.is_empty() { baseline = .Some(first_baseline(boxes, at, items, rows[if s.wrap == .Reverse { rows.len() - 1 } else { 0 }], inside, main, cross, mut l)?) }
+    if !rows.is_empty() { baseline = .Some(first_baseline(boxes, faces, at, items, rows[if s.wrap == .Reverse { rows.len() - 1 } else { 0 }], inside, main, cross, mut l)?) }
     Filled { height: if column { main } else { cross }, across: used, lines: rows, baseline }
 }
 
 priv fn swapped<T: Copy>(pair: (T, T), swaps: bool) -> (T, T) { if swaps { (pair.1, pair.0) } else { pair } }
 
-priv fn start_item(boxes: Vec<LayoutBox>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> Item fails { TooComplex } {
+priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> Item fails { TooComplex } {
     let column = boxes[parent].style.direction.column
     let s = boxes[at].style
     let border = borders(s)
@@ -152,12 +152,12 @@ priv fn start_item(boxes: Vec<LayoutBox>, parent: u64, at: u64, inside: Inside, 
     if column && (from_basis.is_none() || is_loose) {
         // The height that the contents have in the width that the item will get. Its own `height` does
         // not count, not even for a share of it that an image in it takes.
-        let width = column_width(boxes, parent, item, inside, inside.width, .None, mut l)?
+        let width = column_width(boxes, faces, parent, item, inside, inside.width, .None, mut l)?
         item.first = width
-        narrow = flow(boxes, at, Space { width, is_natural: true, base: inside.width, base_height: base_height(inside) }, false, mut l)?.height
+        narrow = flow(boxes, faces, at, Space { width, is_natural: true, base: inside.width, base_height: base_height(inside) }, false, mut l)?.height
         wide = narrow
     } else if !column {
-        let (a, b) = child_widths(boxes, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
+        let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
         narrow = a
         wide = b
     }
@@ -174,14 +174,14 @@ priv fn start_item(boxes: Vec<LayoutBox>, parent: u64, at: u64, inside: Inside, 
 
 /// The width of an item in a column, or none for an image that decides it itself. `height` is the
 /// height of its content box, if that is known, and `room` the space that it can take.
-priv fn column_width(boxes: Vec<LayoutBox>, parent: u64, item: Item, inside: Inside, room: i64, height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
+priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item: Item, inside: Inside, room: i64, height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
     let s = boxes[item.at].style
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
     if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
     if boxes[item.at].content is .Image { .. } { return .None }
-    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
@@ -209,7 +209,7 @@ priv fn length_of(items: Vec<Item>, line: Line, gap: i64) -> i64 {
 }
 
 /// Section 9.7: makes the items of a line longer or shorter so that they fill it.
-priv fn share(boxes: Vec<LayoutBox>, mut items: Vec<Item>, line: Line, main: i64, gap: i64, mut l: Layout) -> () fails { TooComplex } {
+priv fn share(boxes: Vec<LayoutBox>, faces: Vec<Face>, mut items: Vec<Item>, line: Line, main: i64, gap: i64, mut l: Layout) -> () fails { TooComplex } {
     let grows = length_of(items, line, gap) < main
     let room = main - gap * (line.to - line.from - 1).to_i64()
     for i in line.from..line.to { room -= items[i].main_margin.0 + items[i].main_margin.1 }
@@ -272,17 +272,17 @@ priv fn share(boxes: Vec<LayoutBox>, mut items: Vec<Item>, line: Line, main: i64
 }
 
 /// The size across the line that an item has by itself.
-priv fn measure_cross(boxes: Vec<LayoutBox>, parent: u64, inside: Inside, column: bool, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
+priv fn measure_cross(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, inside: Inside, column: bool, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
     if column {
         // The contents can refer to the final height, and that can change the width.
         let is_definite = base_height(inside).is_some() || item.is_set
         let height: Option<i64> = if is_definite { .Some(item.main - item.frame) } else { .None }
-        let width = column_width(boxes, parent, item, inside, inside.width, height, mut l)?
+        let width = column_width(boxes, faces, parent, item, inside, inside.width, height, mut l)?
         let space = Space { width, height: .Some(item.main), is_definite, base: inside.width, base_height: base_height(inside) }
-        item.cross = width ?? flow(boxes, item.at, space, false, mut l)?.width
+        item.cross = width ?? flow(boxes, faces, item.at, space, false, mut l)?.width
         return
     }
-    let done = flow(boxes, item.at, Space { width: .Some(item.main), base: inside.width, base_height: base_height(inside) }, false, mut l)?
+    let done = flow(boxes, faces, item.at, Space { width: .Some(item.main), base: inside.width, base_height: base_height(inside) }, false, mut l)?
     item.cross = done.height
     item.baseline = done.baseline
 }
@@ -361,7 +361,7 @@ priv fn place_along(mut items: Vec<Item>, line: Line, s: Style, main: i64, gap: 
     }
 }
 
-priv fn place_across(boxes: Vec<LayoutBox>, line: Line, at: u64, inside: Inside, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
+priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u64, inside: Inside, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
     let parent = boxes[at].style
     let s = boxes[item.at].style
     let column = parent.direction.column
@@ -381,7 +381,7 @@ priv fn place_across(boxes: Vec<LayoutBox>, line: Line, at: u64, inside: Inside,
     if column && line.cross > inside.width && !item.is_stretched {
         // In a line that is wider than the container, the item has more space than it was given.
         let height: Option<i64> = if base_height(inside).is_some() || item.is_set { .Some(item.main - item.frame) } else { .None }
-        item.cross = column_width(boxes, at, item, inside, line.cross, height, mut l)? ?? item.cross
+        item.cross = column_width(boxes, faces, at, item, inside, line.cross, height, mut l)? ?? item.cross
     }
     let free = line.cross - item.cross_margin.0 - item.cross - item.cross_margin.1
     let shift = if is_auto {
@@ -471,14 +471,14 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
     false
 }
 
-priv fn write_items(boxes: Vec<LayoutBox>, items: Vec<Item>, inside: Inside, s: Style, main: i64, cross: i64, mut l: Layout) -> () fails { TooComplex } {
+priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, items: Vec<Item>, inside: Inside, s: Style, main: i64, cross: i64, mut l: Layout) -> () fails { TooComplex } {
     let column = s.direction.column
     for item in items {
         if column && !boxes[item.at].knows_width && has_share_down(boxes, item.at, mut l)? {
             // The width of the box was not known at first, and the margin follows it.
             l.found.error("BV5001", "margin in %", "a margin or an image's padding in % above or below something in this box changes a size, and the width that it is a share of is not certain", boxes[item.at].source, "Give the margin or padding in px, or give the box a `width` in px, without `min-width`, `max-width` or side padding in %.")
         }
-        let _ = flow(boxes, item.at, item_space(item, s, inside), true, mut l)?
+        let _ = flow(boxes, faces, item.at, item_space(item, s, inside), true, mut l)?
         let along = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
         let across = if s.wrap == .Reverse { cross - item.cross_at - item.cross } else { item.cross_at }
         l.placed[item.at].x = inside.x + if column { across } else { along }
@@ -487,18 +487,18 @@ priv fn write_items(boxes: Vec<LayoutBox>, items: Vec<Item>, inside: Inside, s: 
 }
 
 /// The baseline of the container is that of an item on it, or else of the first item.
-priv fn first_baseline(boxes: Vec<LayoutBox>, at: u64, items: Vec<Item>, line: Line, inside: Inside, main: i64, cross: i64, mut l: Layout) -> i64 fails { TooComplex } {
+priv fn first_baseline(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, items: Vec<Item>, line: Line, inside: Inside, main: i64, cross: i64, mut l: Layout) -> i64 fails { TooComplex } {
     let s = boxes[at].style
     if s.direction.column {
         // The one at the top.
         let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
-        let done = flow(boxes, item.at, item_space(item, s, inside), false, mut l)?
+        let done = flow(boxes, faces, item.at, item_space(item, s, inside), false, mut l)?
         let top = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
         return inside.y + top + (done.baseline ?? item.main)
     }
     // The first one at the left, as it ends up.
     let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
-    let done = flow(boxes, item.at, item_space(item, s, inside), false, mut l)?
+    let done = flow(boxes, faces, item.at, item_space(item, s, inside), false, mut l)?
     let baseline = done.baseline ?? item.cross
     let along = item.cross_at + if s.wrap == .Reverse { item.cross - baseline } else { baseline }
     for i in line.from..line.to {
@@ -511,7 +511,7 @@ priv fn first_baseline(boxes: Vec<LayoutBox>, at: u64, items: Vec<Item>, line: L
 }
 
 /// Widths of the contents of a container, from section 9.9.
-priv fn flex_widths(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+priv fn flex_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
     let s = boxes[at].style
     let least = 0i64
     let most = 0i64
@@ -520,7 +520,7 @@ priv fn flex_widths(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: 
     let count = 0u64
     for child in boxes[at].children {
         if boxes[child].style.position == .Absolute { continue }
-        let (a, b) = outer_widths(boxes, at, child, height, mut l)?
+        let (a, b) = outer_widths(boxes, faces, at, child, height, mut l)?
         let between = if count > 0 { gap } else { 0 }
         count += 1
         wanted.push(b)
@@ -532,7 +532,7 @@ priv fn flex_widths(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: 
         let shares = shares_width(boxes, at)
         let room = if height.is_some() { height } else { wrap_height(s, Space { base: 0, base_height: .None }, borders(s).down() + paddings(s, 0).down()) }
         let inside = Inside { x: 0, y: 0, width: if shares { most } else { MAX_UNITS }, height, is_definite: height.is_some(), least: 0, most: .None, room }
-        let done = flex(boxes, at, inside, false, mut l)?
+        let done = flex(boxes, faces, at, inside, false, mut l)?
         l.columns[at] = done.lines.len()
         most = if shares { gap * (done.lines.len().to_i64() - 1) } else { done.across }
         if shares {

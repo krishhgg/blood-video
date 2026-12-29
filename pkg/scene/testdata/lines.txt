@@ -1,0 +1,894 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 220.0px">x-y A “A” A</div></div>
+0,0,40960,23040 0,0,14080,34048
+0,2,0,0,8960,8512+4,4,0,8512,4372,8512+6,8,0,17024,8839,8512+10,10,0,25536,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 225.5px">x-y A “A” A</div></div>
+0,0,40960,23040 0,0,14432,25536
+0,2,0,0,8960,8512+4,8,0,8512,14388,8512+10,10,0,17024,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 207.0px">“A” AV— T</div></div>
+0,0,40960,23040 0,0,13248,25536
+0,2,0,0,8583,8512+4,6,0,8512,13408,8512+8,8,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 143.5px">it AV. WAVE</div></div>
+0,0,40960,23040 0,0,9184,25536
+0,1,0,0,4301,8512+3,5,0,8512,9364,8512+7,10,0,17024,17210,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 142.0px">it AV.WAVE</div></div>
+0,0,40960,23040 0,0,9088,17024
+0,1,0,0,4301,8512+3,9,0,8512,26157,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 220.0px">x-y A “A” A</div></div>
+0,0,40960,23040 0,0,14080,34048
+0,2,2560,0,8960,8512+4,4,4854,8512,4372,8512+6,8,2620,17024,8839,8512+10,10,4854,25536,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 225.5px">x-y A “A” A</div></div>
+0,0,40960,23040 0,0,14432,25536
+0,2,2736,0,8960,8512+4,8,22,8512,14388,8512+10,10,5030,17024,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 207.0px">“A” AV— T</div></div>
+0,0,40960,23040 0,0,13248,25536
+0,2,2204,0,8839,8512+4,6,0,8512,13408,8512+8,8,4643,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 143.5px">it AV. WAVE</div></div>
+0,0,40960,23040 0,0,9184,25536
+0,1,2441,0,4301,8512+3,5,0,8512,9364,8512+7,10,0,17024,17210,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 142.0px">it AV.WAVE</div></div>
+0,0,40960,23040 0,0,9088,17024
+0,1,2393,0,4301,8512+3,9,0,8512,26157,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,25536 0,0,30978,25536 0,17664,30978,7680
+0,1,0,0,4301,8512+3,6,0,8512,12903,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 290px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,18560,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,89,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 300px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,409,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 305px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19520,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,569,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 310px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19840,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,729,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 312px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19968,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,665,0,18637,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 314px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,20096,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,729,0,18637,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 320px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,20480,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,921,0,18637,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 600px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,38400,17024 3711,0,30978,17024 3711,9152,30978,7680
+0,6,9881,0,18637,8512 0,7,3711,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 60px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,25536 0,0,30978,25536 0,17664,30978,7680
+0,1,0,0,4301,8512+3,6,0,8512,12647,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 290px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,18560,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 300px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 305px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19520,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 310px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19840,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 312px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19968,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 314px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,20096,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 320px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,20480,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 600px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,38400,17024 0,0,30978,17024 0,9152,30978,7680
+0,6,0,0,18381,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,1,0,0,4557,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,3,0,0,12903,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>LT <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,1,0,0,6861,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 300px"><span>en. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,2,5196,0,8807,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 300px"><span>What? it P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,25536 0,0,30978,25536 0,17664,30978,7680
+0,4,416,0,18368,8512+6,10,4265,8512,10669,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 60px"><span>P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,1,0,0,4557,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 60px"><span>AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,3,0,0,12903,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 60px"><span>LT <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,1,0,0,6861,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 300px"><span>en. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,2,10393,0,8807,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 300px"><span>What? it P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,25536 0,0,30978,25536 0,17664,30978,7680
+0,4,832,0,18368,8512+6,10,8531,8512,10669,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 300px"><span>L <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,0,15686,0,3514,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 300px"><span>it AVP. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,34420,17024
+0,6,281,0,18637,8512+8,15,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 305px"><span>What? AV. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19520,25536 0,0,30978,25536 0,17664,30978,7680
+0,4,576,0,18368,8512+6,8,5206,8512,9108,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 310px"><span>What? AV. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,19840,25536 0,0,34420,25536
+0,4,736,0,18368,8512+6,8,5238,8512,9364,8512+10,17,0,17024,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 312px"><span>it AV. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19968,17024 0,0,30978,17024 0,9152,30978,7680
+0,5,2435,0,15098,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 314px"><span>it AV. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,20096,17024 0,0,34420,17024
+0,5,2499,0,15098,8512+7,14,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 320px"><span>What? P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,20480,25536 0,0,30978,25536 0,17664,30978,7680
+0,4,1056,0,18368,8512+6,7,7961,8512,4557,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 600px"><span>What? P. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,38400,17024 1990,0,34420,17024
+0,7,6832,0,24736,8512+9,16,1990,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 60px"><span>it P. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,25536 0,0,30978,25536 0,17664,30978,7680
+0,1,0,0,4301,8512+3,4,0,8512,4557,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 290px"><span>it P. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,18560,17024 0,0,34420,17024
+0,4,0,0,10413,8512+6,13,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 300px"><span>AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,3,0,0,12647,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 305px"><span>AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19520,17024 0,0,30978,17024 0,9152,30978,7680
+0,3,0,0,12647,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 310px"><span>AVP. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,19840,17024 0,0,34420,17024
+0,3,0,0,12647,8512+5,12,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 320px"><span>it AVP. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,20480,17024 0,0,34420,17024
+0,6,0,0,18381,8512+8,15,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 600px"><span>What? AV. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,38400,17024 0,0,30978,17024 0,9152,30978,7680
+0,8,0,0,28909,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>en. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,2,0,0,8807,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 60px"><span>L <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,17024 0,0,30978,17024 0,9152,30978,7680
+0,0,163,0,3514,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 300px"><span>What? en. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,25536 0,0,30978,25536 0,17664,30978,7680
+0,4,416,0,18368,8512+6,8,5196,8512,8807,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 60px"><span>it AVP. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,3840,25536 0,0,30978,25536 0,17664,30978,7680
+0,1,0,0,4301,8512+3,6,0,8512,12903,8512 0,7,0,17664,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 300px"><span>PA. <span style="font-size: 90px">WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,19200,17024 0,0,30978,17024 0,9152,30978,7680
+0,2,9696,0,9504,8512 0,7,0,9152,30978,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">F. </span>WAVEWAVE</div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,5460,8512
+0,1,0,0,5460,8512 0,7,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">n <span>WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,35956,17024 0,8512,35956,8512
+0,0,0,0,3994,8512 0,7,0,8512,35956,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">en. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,35956,17024
+0,2,0,0,9383,8512+4,11,0,8512,35956,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">it F. </span>WAVEWAVE</div></div>
+0,0,40960,23040 0,0,1280,25536 0,0,5460,17024
+0,1,0,0,4685,8512+3,4,0,8512,5460,8512 0,7,0,17024,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">“A” <span>WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,35956,17024 0,8512,35956,8512
+0,2,0,0,9159,8512 0,7,0,8512,35956,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">AV WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,35956,17024
+0,1,0,0,8474,8512+3,10,0,8512,35956,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">F. </span>WAVEWAVE</div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,5908,8512
+0,1,0,0,5908,8512 0,7,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">n <span>WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,39540,17024 0,8512,39540,8512
+0,0,0,0,4442,8512 0,7,0,8512,39540,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">en. WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,39540,17024
+0,2,0,0,10727,8512+4,11,0,8512,39540,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">it F. </span>WAVEWAVE</div></div>
+0,0,40960,23040 0,0,1280,25536 0,0,5908,17024
+0,1,0,0,5581,8512+3,4,0,8512,5908,8512 0,7,0,17024,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">“A” <span>WAVEWAVE</span></span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,39540,17024 0,8512,39540,8512
+0,2,0,0,10503,8512 0,7,0,8512,39540,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 10px">AV WAVEWAVE</span></div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,39540,17024
+0,1,0,0,9370,8512+3,10,0,8512,39540,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0">it V T -</div></div>
+0,0,40960,23040 0,0,0,34048
+0,1,0,0,4301,8512+3,3,0,8512,4378,8512+5,5,0,17024,3962,8512+7,7,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">it</span> V </div></div>
+0,0,40960,23040 0,0,0,17024 0,0,4679,8512
+0,1,0,0,4679,8512 1,1,0,8512,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">it</span> AV T</div></div>
+0,0,40960,23040 0,0,0,25536 0,0,4679,8512
+0,1,0,0,4679,8512 1,2,0,8512,8090,8512+4,4,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0">it AV<span> P</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,17024,3815,8512
+0,1,0,0,4301,8512+3,4,0,8512,8090,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0">it V T -</div></div>
+0,0,40960,23040 0,0,0,34048
+0,1,0,0,4301,8512+3,3,0,8512,4378,8512+5,5,0,17024,3962,8512+7,7,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0"><span style="font-weight: 700">it</span> V </div></div>
+0,0,40960,23040 0,0,0,17024 0,0,4679,8512
+0,1,0,0,4679,8512 1,1,0,8512,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0"><span style="font-weight: 700">it</span> AV T</div></div>
+0,0,40960,23040 0,0,0,25536 0,0,4679,8512
+0,1,0,0,4679,8512 1,2,0,8512,8090,8512+4,4,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0">it AV<span> P</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,17024,3815,8512
+0,1,0,0,4301,8512+3,4,0,8512,8090,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 638.0px">end. <span> A —P. </span> “A”<span style="font-weight: 700"> —<span><span> P<br />P</span></span> x-yTe</span></div></div>
+0,0,40960,23040 0,0,40832,25536 13536,0,17076,8512 0,8512,22452,17024 0,8512,11495,17024 0,8512,11495,17024
+0,4,0,0,13536,8512 1,6,13536,0,17076,8512 1,3,30612,0,8839,8512 1,1,0,8512,5671,8512 0,1,5671,8512,5824,8512 0,0,0,17024,4096,8512 0,5,4096,17024,18356,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 642.0px">end. <span> A —P. </span> “A”<span style="font-weight: 700"> —<span><span> P<br />P</span></span> x-yTe</span></div></div>
+0,0,40960,23040 0,0,41088,25536 13536,0,17076,8512 0,8512,22452,17024 0,8512,11495,17024 0,8512,11495,17024
+0,4,0,0,13536,8512 1,6,13536,0,17076,8512 1,3,30612,0,8839,8512 1,1,0,8512,5671,8512 0,1,5671,8512,5824,8512 0,0,0,17024,4096,8512 0,5,4096,17024,18356,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 641.0px">end. <span> A —P. </span> “A”<span style="font-weight: 700"> —<span><span> P<br />P</span></span> x-yTe</span></div></div>
+0,0,40960,23040 0,0,41024,25536 19264,0,16032,8512 9286,8512,22452,17024 9286,8512,22033,17024 9286,8512,22033,17024
+0,4,5728,0,13536,8512 1,5,19264,0,16032,8512 1,3,9705,8512,8839,8512 0,1,18544,8512,6951,8512 0,1,25495,8512,5824,8512 0,0,9286,17024,4096,8512 0,5,13382,17024,18356,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 640.0px">end. A —P. “A” — P</div></div>
+0,0,40960,23040 0,0,40960,17024
+0,13,0,0,39194,8512+15,17,0,8512,10784,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 639.0px">end. A —P. “A” — P</div></div>
+0,0,40960,23040 0,0,40896,17024
+0,13,723,0,39450,8512+15,17,15056,8512,10784,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 638.0px">end. A —P. “A” <span style="font-weight: 700">— P</span></div></div>
+0,0,40960,23040 0,0,40832,17024 0,8512,11271,8512
+0,13,0,0,39194,8512 0,2,0,8512,11271,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 642.0px">end. A —P. “A” <span style="font-weight: 700">— P</span></div></div>
+0,0,40960,23040 0,0,41088,17024 0,8512,11271,8512
+0,13,0,0,39194,8512 0,2,0,8512,11271,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 641.0px">end. A —P. “A” <span style="font-weight: 700">— P</span></div></div>
+0,0,40960,23040 0,0,41024,17024 14876,8512,11271,8512
+0,13,787,0,39450,8512 0,2,14876,8512,11271,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 640.0px">end. A —P. “A”<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,40960,17024 0,8512,11271,8512
+0,13,0,0,39450,8512 1,3,0,8512,11271,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 639.0px">end. A —P. “A”<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,40896,17024 14812,8512,11271,8512
+0,13,723,0,39450,8512 1,3,14812,8512,11271,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 151.40625px">x x<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,9690,25536 2009,8512,5671,17024
+0,2,745,0,8199,8512 1,1,2009,8512,5671,8512+3,3,2797,17024,4096,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 154.65625px">x x<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,9898,34048 2113,17024,5671,17024
+0,0,3288,0,3322,8512+2,2,3288,8512,3322,8512 1,1,2113,17024,5671,8512+3,3,2901,25536,4096,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 154.03125px">x x<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,9858,34048 4187,17024,5671,17024
+0,0,6536,0,3322,8512+2,2,6536,8512,3322,8512 1,1,4187,17024,5671,8512+3,3,5762,25536,4096,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 153.28125px">x x<span style="font-weight: 700"> — P</span></div></div>
+0,0,40960,23040 0,0,9810,25536 0,8512,5671,17024
+0,2,0,0,8199,8512 1,1,0,8512,5671,8512+3,3,0,17024,4096,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 160.953125px">x A<span style="color: red"> — P</span></div></div>
+0,0,40960,23040 0,0,10301,25536 2315,8512,5671,17024
+0,2,648,0,9005,8512 1,1,2315,8512,5671,8512+3,3,3243,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 138.28125px">x x<span style="font-weight: 700"> </span>— P</div></div>
+0,0,40960,23040 0,0,8850,25536 8524,0,0,8512
+0,2,325,0,8199,8512 - 0,0,1589,8512,5671,8512+2,2,2517,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 128.90625px">x x<span style="font-weight: 700"> </span>A P</div></div>
+0,0,40960,23040 0,0,8250,25536 8224,0,0,8512
+0,2,25,0,8199,8512 - 0,0,1939,8512,4372,8512+2,2,2217,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 154.21875px">x x<span style="font-weight: 700"> </span>A P</div></div>
+0,0,40960,23040 0,0,9870,17024 9034,0,0,8512
+0,2,835,0,8199,8512 - 0,2,125,8512,9620,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 191.25px">x AV<span style="font-weight: 700"> A P</span></div></div>
+0,0,40960,23040 0,0,12240,25536 907,17024,10426,8512
+0,0,4459,0,3322,8512+2,3,2075,8512,8090,8512 1,3,907,17024,10426,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 216.5625px">x AV<span style="font-weight: 700"> A P</span></div></div>
+0,0,40960,23040 0,0,13860,17024 1717,8512,10426,8512
+0,3,507,0,12845,8512 1,3,1717,8512,10426,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 240.9375px">x AV<span style="font-weight: 700"> A P</span></div></div>
+0,0,40960,23040 0,0,15420,17024 2497,8512,10426,8512
+0,3,1287,0,12845,8512 1,3,2497,8512,10426,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 269.375px">x “A” <span style="font-weight: 700">T</span><span style="color: red"> A P</span></div></div>
+0,0,40960,23040 0,0,17240,17024 959,8512,4269,8512 5228,8512,11053,8512
+0,4,1890,0,13460,8512 0,0,959,8512,4269,8512 0,3,5228,8512,11053,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 293.75px">x “A” <span style="font-weight: 700">T</span><span style="color: red"> A P</span></div></div>
+0,0,40960,23040 0,0,18800,17024 1739,8512,4269,8512 6008,8512,11053,8512
+0,4,2670,0,13460,8512 0,0,1739,8512,4269,8512 0,3,6008,8512,11053,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 319.0625px">x “A” <span style="font-weight: 700">T</span><span style="color: red"> A P</span></div></div>
+0,0,40960,23040 0,0,20420,17024 15455,0,4269,8512 5400,8512,9620,8512
+0,5,696,0,14759,8512 0,0,15455,0,4269,8512 1,3,5400,8512,9620,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700"> it V A — a—b V T “A”</span><span> V  T -</span></div></div>
+0,0,40960,23040 0,0,0,110656 0,0,9632,85120 0,85120,4378,25536
+1,2,0,0,4679,8512+4,4,0,8512,4698,8512+6,6,0,17024,4666,8512+8,8,0,25536,5671,8512+10,10,0,34048,3565,8512+11,11,0,42560,5671,8512+12,12,0,51072,3764,8512+14,14,0,59584,4698,8512+16,16,0,68096,4269,8512+18,20,0,76608,9632,8512 1,1,0,85120,4378,8512+4,4,0,93632,3962,8512+6,6,0,102144,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">T “A”</span><span> V  T -</span></div></div>
+0,0,40960,23040 0,0,0,42560 0,0,9632,17024 0,17024,4378,25536
+0,0,0,0,4269,8512+2,4,0,8512,9632,8512 1,1,0,17024,4378,8512+4,4,0,25536,3962,8512+6,6,0,34048,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">a b</span><span> V T</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,3764,17024 0,17024,4378,17024
+0,0,0,0,3565,8512+2,2,0,8512,3764,8512 1,1,0,17024,4378,8512+3,3,0,25536,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">ab<br />c d</span><span> V T</span></div></div>
+0,0,40960,23040 0,0,0,42560 0,0,7328,25536 0,25536,4378,17024
+0,1,0,0,7328,8512 0,0,0,8512,3098,8512+2,2,0,17024,3834,8512 1,1,0,25536,4378,8512+3,3,0,34048,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0">a b<span> V T</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,17024,4378,17024
+0,0,0,0,3232,8512+2,2,0,8512,3488,8512 1,1,0,17024,4378,8512+3,3,0,25536,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span style="font-weight: 700">a</span> <span style="font-weight: 700">b</span> V T</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,3565,8512 0,8512,3764,8512
+0,0,0,0,3565,8512 - 0,0,0,8512,3764,8512 1,1,0,17024,4378,8512+3,3,0,25536,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0">-<span style="font-size: 90px"> AV</span><span style="font-size: 90px"> P x</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,9152,7281,7680 0,17664,3433,16192
+0,0,0,0,2720,8512 1,2,0,9152,7281,7680 1,1,0,17664,3433,7680+3,3,0,26176,2990,7680
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0"><span style="font-weight: 700">to -</span> AV<span> P x</span></div></div>
+0,0,40960,23040 0,0,0,42560 0,0,6356,17024 0,25536,3815,17024
+0,1,0,0,6356,8512+3,3,0,8512,2650,8512 1,2,0,17024,8090,8512 1,1,0,25536,3815,8512+3,3,0,34048,3322,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0.0px"><span style="font-weight: 700">ab</span><span> V -</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,7328,8512 0,8512,4378,17024
+0,1,0,0,7328,8512 1,1,0,8512,4378,8512+3,3,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 31.25px"><span style="font-weight: 700"><span>ab</span></span> V -</div></div>
+0,0,40960,23040 0,0,2000,25536 0,0,7328,8512 0,0,7328,8512
+0,1,0,0,7328,8512 1,1,0,8512,4378,8512+3,3,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 625.0px"><span>ab</span><span> V -</span></div></div>
+0,0,40960,23040 0,0,40000,8512 0,0,6720,8512 6720,0,9581,8512
+0,1,0,0,6720,8512 0,3,6720,0,9581,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0.0px"><span style="font-weight: 700"><span>ab</span></span><span> AV T</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,7328,8512 0,0,7328,8512 0,8512,7904,17024
+0,1,0,0,7328,8512 1,2,0,8512,7904,8512+4,4,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 31.25px"><span style="font-weight: 700"><span>ab</span></span><span> V</span><span> P</span></div></div>
+0,0,40960,23040 0,0,2000,25536 0,0,7328,8512 0,0,7328,8512 0,8512,4192,8512 0,17024,3815,8512
+0,1,0,0,7328,8512 1,1,0,8512,4192,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 625.0px"><span style="font-weight: 700"><span><span>ab</span></span></span><span> V -</span></div></div>
+0,0,40960,23040 0,0,40000,8512 23091,0,7328,8512 23091,0,7328,8512 23091,0,7328,8512 30419,0,9581,8512
+0,1,23091,0,7328,8512 0,3,30419,0,9581,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 0.0px"><span>ab</span><span> V -</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,6720,8512 0,8512,4378,17024
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 31.25px"><span><span>ab</span></span><span> ab</span></div></div>
+0,0,40960,23040 0,0,2000,17024 0,0,6720,8512 0,0,6720,8512 0,8512,6720,8512
+0,1,0,0,6720,8512 1,2,0,8512,6720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 625.0px"><span style="font-weight: 700">a b</span><span><span> V -</span></span></div></div>
+0,0,40960,23040 0,0,40000,8512 21363,0,9056,8512 30419,0,9581,8512 30419,0,9581,8512
+0,2,21363,0,9056,8512 0,3,30419,0,9581,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span>ab</span><span><span><span> V V -</span></span></span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,8512,4378,25536 0,8512,4378,25536 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span><span><span>ab</span></span></span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 0,0,6720,8512 0,0,6720,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4192,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0.0px">ab <span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,42560 0,8512,6720,8512 0,8512,6720,8512 0,17024,4378,25536
+0,1,0,0,6720,8512 0,1,0,8512,6720,8512 1,1,0,17024,4192,8512+3,3,0,25536,4378,8512+5,5,0,34048,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4192,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0.0px"><span style="font-weight: 700">ab</span><span> V -</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,7328,8512 0,8512,4378,17024
+0,1,0,0,7328,8512 1,1,0,8512,4378,8512+3,3,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 31.25px"><span style="font-weight: 700"><span>ab</span></span> V -</div></div>
+0,0,40960,23040 0,0,2000,25536 0,0,7328,8512 0,0,7328,8512
+0,1,0,0,7328,8512 1,1,0,8512,4378,8512+3,3,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 625.0px"><span>ab</span><span> V -</span></div></div>
+0,0,40960,23040 0,0,40000,8512 11849,0,6720,8512 18569,0,9581,8512
+0,1,11849,0,6720,8512 0,3,18569,0,9581,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0.0px"><span style="font-weight: 700"><span>ab</span></span><span> AV T</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,7328,8512 0,0,7328,8512 0,8512,8090,17024
+0,1,0,0,7328,8512 1,2,0,8512,8090,8512+4,4,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 31.25px"><span style="font-weight: 700"><span>ab</span></span><span> V</span><span> P</span></div></div>
+0,0,40960,23040 0,0,2000,25536 0,0,7328,8512 0,0,7328,8512 0,8512,4192,8512 0,17024,3815,8512
+0,1,0,0,7328,8512 1,1,0,8512,4192,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span>ab</span><span><span><span> V V -</span></span></span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,8512,4378,25536 0,8512,4378,25536 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span><span><span>ab</span></span></span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 0,0,6720,8512 0,0,6720,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0.0px">ab <span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,42560 0,8512,6720,8512 0,8512,6720,8512 0,17024,4378,25536
+0,1,0,0,6720,8512 0,1,0,8512,6720,8512 1,1,0,17024,4378,8512+3,3,0,25536,4378,8512+5,5,0,34048,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span>ab</span><span> </span><span></span><span></span><span>V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 6720,0,0,8512 6720,0,0,8512 6720,0,0,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 - 0,0,0,8512,4378,8512+2,2,0,17024,4378,8512+4,4,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span><span></span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span><span></span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 0,8512,4378,25536 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span></span><span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span></span> V<span> P</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 0,17024,3815,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span><span></span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span><span></span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 0,8512,4378,25536 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span></span><span></span> V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 6720,0,0,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0"><span><span>ab</span></span><span></span> V<span> P</span></div></div>
+0,0,40960,23040 0,0,0,25536 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512 0,17024,3815,8512
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512 1,1,0,17024,3815,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 104.84375px"><span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,6710,34048 0,0,6720,8512 0,0,6720,8512 1166,8512,4378,25536
+0,1,0,0,6720,8512 1,1,1166,8512,4378,8512+3,3,1166,17024,4378,8512+5,5,1995,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 118.203125px"><span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,7565,34048 422,0,6720,8512 422,0,6720,8512 1593,8512,4378,25536
+0,1,422,0,6720,8512 1,1,1593,8512,4378,8512+3,3,1593,17024,4378,8512+5,5,2422,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 176.96875px">x <span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,11326,34048 2303,8512,6720,8512 2303,8512,6720,8512 693,17024,9940,17024
+0,0,4002,0,3322,8512 0,1,2303,8512,6720,8512 1,3,693,17024,9940,8512+5,5,4303,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 190.328125px">x <span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,12181,25536 5169,0,6720,8512 5169,0,6720,8512 1120,8512,9940,17024
+0,1,292,0,4877,8512 0,1,5169,0,6720,8512 1,3,1120,8512,9940,8512+5,5,4730,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 176.96875px">x <span><span>ab</span></span><span> V</span><span> P</span></div></div>
+0,0,40960,23040 0,0,11326,25536 2303,8512,6720,8512 2303,8512,6720,8512 789,17024,4378,8512 5167,17024,5370,8512
+0,0,4002,0,3322,8512 0,1,2303,8512,6720,8512 1,1,789,17024,4378,8512 0,1,5167,17024,5370,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 190.328125px">x <span><span>ab</span></span><span> V</span><span> P</span></div></div>
+0,0,40960,23040 0,0,12181,17024 5169,0,6720,8512 5169,0,6720,8512 1216,8512,4378,8512 5594,8512,5370,8512
+0,1,292,0,4877,8512 0,1,5169,0,6720,8512 1,1,1216,8512,4378,8512 0,1,5594,8512,5370,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 176.96875px">x <span>ab</span> V V -</div></div>
+0,0,40960,23040 0,0,11326,34048 2303,8512,6720,8512
+0,0,4002,0,3322,8512 0,1,2303,8512,6720,8512 1,3,693,17024,9940,8512+5,5,4303,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 190.328125px">x <span>ab</span> V V -</div></div>
+0,0,40960,23040 0,0,12181,25536 5169,0,6720,8512
+0,1,292,0,4877,8512 0,1,5169,0,6720,8512 1,3,1120,8512,9940,8512+5,5,4730,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 176.96875px">x ab<span> V V -</span></div></div>
+0,0,40960,23040 0,0,11326,34048 693,17024,9940,17024
+0,0,4002,0,3322,8512+2,3,2303,8512,6720,8512 1,3,693,17024,9940,8512+5,5,4303,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 190.328125px">x ab<span> V V -</span></div></div>
+0,0,40960,23040 0,0,12181,25536 1120,8512,9940,17024
+0,3,292,0,11597,8512 1,3,1120,8512,9940,8512+5,5,4730,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 176.96875px">x <span><span>ab</span></span> V V -</div></div>
+0,0,40960,23040 0,0,11326,34048 2303,8512,6720,8512 2303,8512,6720,8512
+0,0,4002,0,3322,8512 0,1,2303,8512,6720,8512 1,3,693,17024,9940,8512+5,5,4303,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 190.328125px">x <span><span>ab</span></span> V V -</div></div>
+0,0,40960,23040 0,0,12181,25536 5169,0,6720,8512 5169,0,6720,8512
+0,1,292,0,4877,8512 0,1,5169,0,6720,8512 1,3,1120,8512,9940,8512+5,5,4730,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 188.4375px">end. <span> “A”</span> it</div></div>
+0,0,40960,23040 0,0,12060,25536 3221,8512,8839,8512
+0,3,0,0,12359,8512 1,3,3221,8512,8839,8512 1,2,7759,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 209.6875px">end. <span> “A”</span> it</div></div>
+0,0,40960,23040 0,0,13420,25536 4581,8512,8839,8512
+0,3,1061,0,12359,8512 1,3,4581,8512,8839,8512 1,2,9119,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 202.8125px">end. <span> “A”</span> it</div></div>
+0,0,40960,23040 0,0,12980,25536 0,8512,8839,8512
+0,3,0,0,12103,8512 1,3,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 195.9375px">end. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,12540,25536 3701,8512,8839,8512
+0,3,437,0,12103,8512 0,2,3701,8512,8839,8512 1,2,8239,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 188.4375px">end. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,12060,25536 0,8512,8839,8512
+0,3,0,0,12103,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 210.3125px">end. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,13460,25536 0,8512,8839,8512
+0,3,0,0,12103,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 202.8125px">end. <span style="font-weight: 700">“A”</span> it</div></div>
+0,0,40960,23040 0,0,12980,25536 3348,8512,9632,8512
+0,3,877,0,12103,8512 0,2,3348,8512,9632,8512 1,2,8679,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 195.9375px">end. <span style="font-weight: 700">“A”</span> it</div></div>
+0,0,40960,23040 0,0,12540,25536 0,8512,9632,8512
+0,3,0,0,12103,8512 0,2,0,8512,9632,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 119.375px">xP. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,7640,25536 0,8512,8839,8512
+0,2,0,0,8135,8512 0,2,0,8512,8839,8512 1,2,3339,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 141.25px">xP. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,9040,25536 201,8512,8839,8512
+0,2,1161,0,7879,8512 0,2,201,8512,8839,8512 1,2,4739,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 126.25px">xP. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,8080,25536 0,8512,8839,8512
+0,2,0,0,7879,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 148.125px">xP. <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,9480,25536 0,8512,8839,8512
+0,2,0,0,7879,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 211.875px">x AV <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,13560,25536 4721,8512,8839,8512
+0,3,900,0,12660,8512 0,2,4721,8512,8839,8512 1,2,9259,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 200.0px">x AV <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,12800,25536 0,8512,8839,8512
+0,3,0,0,12660,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 221.875px">x AV <span>“A”</span> it</div></div>
+0,0,40960,23040 0,0,14200,25536 0,8512,8839,8512
+0,3,0,0,12660,8512 0,2,0,8512,8839,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 154.375px">x P. <span>AV</span> it</div></div>
+0,0,40960,23040 0,0,9880,25536 1790,8512,8090,8512
+0,3,446,0,9434,8512 0,1,1790,8512,8090,8512 1,2,5579,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 175.625px">x P. <span>AV</span> it</div></div>
+0,0,40960,23040 0,0,11240,25536 3150,8512,8090,8512
+0,3,1550,0,9690,8512 0,1,3150,8512,8090,8512 1,2,6939,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 158.125px">x P. <span>AV</span> it</div></div>
+0,0,40960,23040 0,0,10120,25536 0,8512,8090,8512
+0,3,0,0,9434,8512 0,1,0,8512,8090,8512 1,2,0,17024,4301,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 132.8125px">to “A” <span>ALT</span></div></div>
+0,0,40960,23040 0,0,8500,25536 0,17024,11232,8512
+0,1,2586,0,5914,8512+3,5,0,8512,8583,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 136.3125px">to “A” <span>ALT</span></div></div>
+0,0,40960,23040 0,0,8724,25536 0,17024,11232,8512
+0,1,0,0,5914,8512+3,5,0,8512,8839,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 133.8125px">“A” <span>ALT</span></div></div>
+0,0,40960,23040 0,0,8564,17024 0,8512,11232,8512
+0,2,0,0,8583,8512 0,2,0,8512,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 137.8125px">to “A” <span style="font-weight: 700">ALT</span></div></div>
+0,0,40960,23040 0,0,8820,25536 0,17024,12052,8512
+0,1,2906,0,5914,8512+3,5,0,8512,8839,8512 0,2,0,17024,12052,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 135.3125px">to “A”<span> ALT</span></div></div>
+0,0,40960,23040 0,0,8660,25536 0,17024,11232,8512
+0,1,2746,0,5914,8512+3,5,0,8512,8839,8512 1,3,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 132.8125px">to “A” ALT</div></div>
+0,0,40960,23040 0,0,8500,25536
+0,1,2586,0,5914,8512+3,5,0,8512,8839,8512+7,9,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 136.3125px">to “A” ALT</div></div>
+0,0,40960,23040 0,0,8724,25536
+0,1,0,0,5914,8512+3,5,0,8512,8839,8512+7,9,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 133.8125px">“A” ALT</div></div>
+0,0,40960,23040 0,0,8564,17024
+0,2,0,0,8583,8512+4,6,0,8512,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 137.8125px">to “A” <span>to</span></div></div>
+0,0,40960,23040 0,0,8820,25536 2906,17024,5914,8512
+0,1,2906,0,5914,8512+3,5,0,8512,8839,8512 0,1,2906,17024,5914,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 135.3125px">to “A” <span style="font-weight: 700">to</span></div></div>
+0,0,40960,23040 0,0,8660,25536 2304,17024,6356,8512
+0,1,2746,0,5914,8512+3,5,0,8512,8839,8512 0,1,2304,17024,6356,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 133.75px">to “A” <span>ALT</span></div></div>
+0,0,40960,23040 0,0,8560,25536 0,17024,11232,8512
+0,1,2646,0,5914,8512+3,5,0,8512,8583,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 124.90625px">to xP. <span>ALT</span></div></div>
+0,0,40960,23040 0,0,7994,25536 0,17024,11232,8512
+0,1,2080,0,5914,8512+3,5,115,8512,7879,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 130.15625px">to xP. <span>ALT</span></div></div>
+0,0,40960,23040 0,0,8330,25536 0,17024,11232,8512
+0,1,0,0,5914,8512+3,5,0,8512,7879,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 134.875px">to “A” <span>V</span></div></div>
+0,0,40960,23040 0,0,8632,25536 4254,17024,4378,8512
+0,1,2718,0,5914,8512+3,5,49,8512,8583,8512 0,0,4254,17024,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 126.40625px">to xP. <span>V</span></div></div>
+0,0,40960,23040 0,0,8090,25536 3712,17024,4378,8512
+0,1,2176,0,5914,8512+3,5,211,8512,7879,8512 0,0,3712,17024,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 134.125px">to x “A” <span>V</span></div></div>
+0,0,40960,23040 0,0,8584,34048 4206,25536,4378,8512
+0,1,2670,0,5914,8512+3,3,5262,8512,3322,8512+5,7,1,17024,8583,8512 0,0,4206,25536,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 136.375px">to “A” <span>“</span></div></div>
+0,0,40960,23040 0,0,8728,25536 5694,17024,3034,8512
+0,1,2814,0,5914,8512+3,5,145,8512,8583,8512 0,0,5694,17024,3034,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 127.90625px">to xP. <span>“</span></div></div>
+0,0,40960,23040 0,0,8186,25536 5152,17024,3034,8512
+0,1,2272,0,5914,8512+3,5,307,8512,7879,8512 0,0,5152,17024,3034,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 135.625px">to x “A” <span>“</span></div></div>
+0,0,40960,23040 0,0,8680,34048 5646,25536,3034,8512
+0,1,2766,0,5914,8512+3,3,5358,8512,3322,8512+5,7,97,17024,8583,8512 0,0,5646,25536,3034,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 137.875px">to “A” <span>—</span></div></div>
+0,0,40960,23040 0,0,8824,25536 3153,17024,5671,8512
+0,1,2910,0,5914,8512+3,5,241,8512,8583,8512 0,0,3153,17024,5671,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 129.40625px">to xP. <span>—</span></div></div>
+0,0,40960,23040 0,0,8282,25536 2611,17024,5671,8512
+0,1,2368,0,5914,8512+3,5,403,8512,7879,8512 0,0,2611,17024,5671,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 136.75px">to x “A” <span>—</span></div></div>
+0,0,40960,23040 0,0,8752,34048 3081,25536,5671,8512
+0,1,2838,0,5914,8512+3,3,5430,8512,3322,8512+5,7,169,17024,8583,8512 0,0,3081,25536,5671,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 133.75px">to “A” <span>to</span></div></div>
+0,0,40960,23040 0,0,8560,25536 0,17024,5914,8512
+0,1,0,0,5914,8512+3,5,0,8512,8583,8512 0,1,0,17024,5914,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 130.90625px">to xP. <span>to</span></div></div>
+0,0,40960,23040 0,0,8378,25536 2464,17024,5914,8512
+0,1,2464,0,5914,8512+3,5,499,8512,7879,8512 0,1,2464,17024,5914,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 138.25px">to x “A” <span>to</span></div></div>
+0,0,40960,23040 0,0,8848,34048 2934,25536,5914,8512
+0,1,2934,0,5914,8512+3,3,5526,8512,3322,8512+5,7,9,17024,8839,8512 0,1,2934,25536,5914,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 183.5px">x VAV <span>ALT</span></div></div>
+0,0,40960,23040 0,0,11744,25536 0,17024,11232,8512
+0,0,0,0,3322,8512+2,4,0,8512,11808,8512 0,2,0,17024,11232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0.0px"><span><span>ab</span></span><span style="line-height: 2"> V V</span></div></div>
+0,0,40960,23040 0,0,0,34112 0,0,6720,8512 0,0,6720,8512 0,10624,4378,21312
+0,1,0,0,6720,8512 1,1,0,10624,4192,8512+3,3,0,23424,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 126.5625px"><span><span>ab</span></span><span style="line-height: 2"> V V</span></div></div>
+0,0,40960,23040 0,0,8100,34112 690,0,6720,8512 690,0,6720,8512 1861,10624,4378,21312
+0,1,690,0,6720,8512 1,1,1861,10624,4378,8512+3,3,1861,23424,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 625.0px"><span><span>ab</span></span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,40000,12800 0,2112,6720,8512 0,2112,6720,8512 6720,2112,0,8512 6720,2112,11309,8512
+0,1,0,2112,6720,8512 0,3,6720,2112,11309,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 123.4375px"><span style="line-height: 2"><span><span>ab</span></span></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,7900,29824 0,2112,6720,8512 0,2112,6720,8512 0,2112,6720,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 140.625px"><span style="line-height: 2"><span><span>ab</span></span></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,9000,29824 1140,2112,6720,8512 1140,2112,6720,8512 1140,2112,6720,8512 2311,12800,4378,17024
+0,1,1140,2112,6720,8512 1,1,2311,12800,4378,8512+3,3,2311,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 123.4375px"><span style="line-height: 2"><span><span>ab</span></span></span> V V</div></div>
+0,0,40960,23040 0,0,7900,29824 590,2112,6720,8512 590,2112,6720,8512 590,2112,6720,8512
+0,1,590,2112,6720,8512 1,1,1761,12800,4378,8512+3,3,1761,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 131.25px"><span><span style="line-height: 2"><span>ab</span></span></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8400,29824 0,2112,6720,8512 0,2112,6720,8512 0,2112,6720,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 104.6875px"><span style="line-height: 2"><span><span>ab</span></span></span><span style="line-height: 3"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,6700,36224 0,5312,6720,8512 0,5312,6720,8512 0,5312,6720,8512 6720,5312,0,8512 0,19200,4378,17024
+0,1,0,5312,6720,8512 1,1,0,19200,4192,8512+3,3,0,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 131.25px"><span style="line-height: 2"><span><span>ab</span></span></span><span style="line-height: 3"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8400,36224 840,5312,6720,8512 840,5312,6720,8512 840,5312,6720,8512 7560,5312,0,8512 2011,19200,4378,17024
+0,1,840,5312,6720,8512 1,1,2011,19200,4378,8512+3,3,2011,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0.0px"><span style="line-height: 2"><span><span><span>ab</span></span></span></span><span style="line-height: 3"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,0,36224 0,5312,6720,8512 0,5312,6720,8512 0,5312,6720,8512 0,5312,6720,8512 6720,5312,0,8512 0,19200,4378,17024
+0,1,0,5312,6720,8512 1,1,0,19200,4378,8512+3,3,0,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 128.125px"><span><span>ab</span></span><span><span style="line-height: 2"></span></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8200,29824 0,2112,6720,8512 0,2112,6720,8512 6720,2112,0,8512 6720,2112,0,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0.0px"><span><span>ab</span></span><span><span style="line-height: 2"></span> V V</span></div></div>
+0,0,40960,23040 0,0,0,29824 0,2112,6720,8512 0,2112,6720,8512 0,12800,4378,17024 6720,2112,0,8512
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 126.5625px"><span><span>ab</span></span><span><span style="line-height: 2"></span> V V</span></div></div>
+0,0,40960,23040 0,0,8100,29824 690,2112,6720,8512 690,2112,6720,8512 1861,12800,4378,17024 7410,2112,0,8512
+0,1,690,2112,6720,8512 1,1,1861,12800,4378,8512+3,3,1861,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 625.0px"><span>ab</span><span style="line-height: 2"> V V</span></div></div>
+0,0,40960,23040 0,0,40000,12800 0,2112,6720,8512 6720,2112,11309,8512
+0,1,0,2112,6720,8512 0,3,6720,2112,11309,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 123.4375px"><span>ab</span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,7900,29824 0,2112,6720,8512 6720,2112,0,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 140.625px"><span>ab</span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,9000,29824 1140,2112,6720,8512 7860,2112,0,8512 2311,12800,4378,17024
+0,1,1140,2112,6720,8512 1,1,2311,12800,4378,8512+3,3,2311,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 123.4375px"><span><span>ab</span></span><span style="line-height: 2"></span> V V</div></div>
+0,0,40960,23040 0,0,7900,29824 590,2112,6720,8512 590,2112,6720,8512 7310,2112,0,8512
+0,1,590,2112,6720,8512 1,1,1761,12800,4378,8512+3,3,1761,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 131.25px"><span style="line-height: 2">ab<span></span><span></span></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8400,29824 0,2112,6720,8512 6720,2112,0,8512 6720,2112,0,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 104.6875px"><span><span>ab</span></span><span style="line-height: 2"></span><span style="line-height: 3"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,6700,36224 0,5312,6720,8512 0,5312,6720,8512 6720,5312,0,8512 6720,5312,0,8512 0,19200,4378,17024
+0,1,0,5312,6720,8512 1,1,0,19200,4192,8512+3,3,0,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 131.25px"><span><span>ab</span></span><span style="line-height: 2"></span><span style="line-height: 3"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8400,36224 840,5312,6720,8512 840,5312,6720,8512 7560,5312,0,8512 7560,5312,0,8512 2011,19200,4378,17024
+0,1,840,5312,6720,8512 1,1,2011,19200,4378,8512+3,3,2011,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 0.0px"><span><span>ab</span></span><span></span><span><span></span></span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,0,29824 0,2112,6720,8512 0,2112,6720,8512 6720,2112,0,8512 6720,2112,0,8512 6720,2112,0,8512 6720,2112,0,8512 0,12800,4378,17024
+0,1,0,2112,6720,8512 1,1,0,12800,4378,8512+3,3,0,21312,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 128.125px"><span><span>ab</span></span><span style="line-height: 3"><span><span></span></span></span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,8200,36224 0,5312,6720,8512 0,5312,6720,8512 6720,5312,0,8512 6720,5312,0,8512 6720,5312,0,8512 6720,5312,0,8512 0,19200,4378,17024
+0,1,0,5312,6720,8512 1,1,0,19200,4378,8512+3,3,0,27712,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 625.0px"><span><span>ab</span></span><span style="line-height: 3"><span><span></span></span></span><span style="line-height: 2"></span><span> V V</span></div></div>
+0,0,40960,23040 0,0,40000,19200 10985,5312,6720,8512 10985,5312,6720,8512 17705,5312,0,8512 17705,5312,0,8512 17705,5312,0,8512 17705,5312,0,8512 17705,5312,11309,8512
+0,1,10985,5312,6720,8512 0,3,17705,5312,11309,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 209.375px">x WAVE A AV A</div></div>
+0,0,40960,23040 0,0,13400,42560
+0,0,5039,0,3322,8512+2,5,0,8512,17210,8512+7,7,4514,17024,4372,8512+9,10,2655,25536,8090,8512+12,12,4514,34048,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 210.125px">x WAVE A AV A</div></div>
+0,0,40960,23040 0,0,13448,42560
+0,0,0,0,3322,8512+2,5,0,8512,17210,8512+7,7,0,17024,4372,8512+9,10,0,25536,8090,8512+12,12,0,34048,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 143.9375px">“A” - —Yo</div></div>
+0,0,40960,23040 0,0,9212,25536
+0,2,186,0,8839,8512+4,6,0,8512,9434,8512+7,8,1066,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 154.4375px">“A” - —Yo</div></div>
+0,0,40960,23040 0,0,9884,25536
+0,2,522,0,8839,8512+4,6,225,8512,9434,8512+7,8,1402,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 152.4375px">“A” - —Yo</div></div>
+0,0,40960,23040 0,0,9756,25536
+0,2,0,0,8583,8512+4,6,0,8512,9434,8512+7,8,0,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 150.4375px">x <span>- —Yo</span></div></div>
+0,0,40960,23040 0,0,9628,25536 1274,0,7210,25536
+0,1,1143,0,4621,8512 0,0,5764,0,2720,8512+2,2,1978,8512,5671,8512+3,4,1274,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 148.4375px">x <span>- —Yo</span></div></div>
+0,0,40960,23040 0,0,9500,25536 0,0,7085,25536
+0,1,0,0,4621,8512 0,0,4621,0,2464,8512+2,2,0,8512,5671,8512+3,4,0,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 146.1875px">x - —Yo</div></div>
+0,0,40960,23040 0,0,9356,25536
+0,2,1007,0,7341,8512+4,4,1842,8512,5671,8512+5,6,1138,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 144.1875px">x - —Yo</div></div>
+0,0,40960,23040 0,0,9228,25536
+0,2,0,0,7085,8512+4,4,0,8512,5671,8512+5,6,0,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 78.125px">x —T</div></div>
+0,0,40960,23040 0,0,5000,25536
+0,0,839,0,3322,8512+2,2,0,8512,5671,8512+3,3,519,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 88.625px">x —T</div></div>
+0,0,40960,23040 0,0,5672,25536
+0,0,1175,0,3322,8512+2,2,0,8512,5671,8512+3,3,855,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 83.375px">x —T</div></div>
+0,0,40960,23040 0,0,5336,25536
+0,0,0,0,3322,8512+2,2,0,8512,5671,8512+3,3,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 93.625px">x —T</div></div>
+0,0,40960,23040 0,0,5992,25536
+0,0,0,0,3322,8512+2,2,0,8512,5671,8512+3,3,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 211.875px"><span>A AV A “A”</span>a—b</div></div>
+0,0,40960,23040 0,0,13560,42560 744,0,10081,34048
+0,0,4594,0,4372,8512+2,3,2735,8512,8090,8512+5,5,4594,17024,4372,8512+7,9,744,25536,8839,8512 0,0,9583,25536,3232,8512+1,2,2200,34048,9159,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 214.875px"><span>A AV A “A”</span>a—b</div></div>
+0,0,40960,23040 0,0,13752,42560 840,0,10081,34048
+0,0,4690,0,4372,8512+2,3,2831,8512,8090,8512+5,5,4690,17024,4372,8512+7,9,840,25536,8839,8512 0,0,9679,25536,3232,8512+1,2,2296,34048,9159,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 214.125px">A AV A “A”</div></div>
+0,0,40960,23040 0,0,13704,25536
+0,0,4666,0,4372,8512+2,5,0,8512,13709,8512+7,9,2432,17024,8839,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 213.75px">A AV A</div></div>
+0,0,40960,23040 0,0,13680,25536
+0,0,4654,0,4372,8512+2,3,2795,8512,8090,8512+5,5,4654,17024,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 213.0px">A AV “A”</div></div>
+0,0,40960,23040 0,0,13632,25536
+0,0,4630,0,4372,8512+2,3,2771,8512,8090,8512+5,7,2396,17024,8839,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 212.25px">x WAVE A AV A “A”</div></div>
+0,0,40960,23040 0,0,13584,51072
+0,0,5131,0,3322,8512+2,5,0,8512,17210,8512+7,7,4606,17024,4372,8512+9,10,2747,25536,8090,8512+12,12,4606,34048,4372,8512+14,16,2372,42560,8839,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; text-align: left; width: 5px">P-<span><span></span>AV</span></div></div>
+0,0,40960,23040 0,0,320,5120 0,2560,2427,2560 1882,0,0,2560
+0,1,0,0,1882,2560 0,1,0,2560,2427,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="text-align: left; font-family: 'PT Serif'; width: 5px">T <span style="font-size: 40px"> <span style="font-size: 60px"> A</span></span></div></div>
+0,0,40960,23040 0,0,320,8448 0,4672,2623,3392 0,3392,2623,5056
+0,0,0,1600,634,1408 - 1,1,0,3392,2623,5056
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 144.0px">- —A</div></div>
+0,0,40960,23040 0,0,9216,25536
+0,0,0,0,2720,8512+2,2,0,8512,5671,8512+3,3,0,17024,4372,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">A<span><br style="display: none" /></span>B</div></div>
+0,0,40960,23040 0,0,19200,2560 1312,0,0,2560
+0,0,0,0,1312,2560 0,0,1312,0,1181,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 4px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: right">—x-y</div></div></div>
+0,0,40960,23040 0,0,256,8640 0,0,1929,8640
+0,0,18,0,1911,2880+1,2,0,2880,1969,2880+3,3,840,5760,1089,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">A<div style="position: absolute; left: 3px; top: 4px">x</div> B</div></div>
+0,0,40960,23040 0,0,19200,2560 192,256,997,2560
+0,0,0,0,1312,2560 0,0,192,256,997,2560 1,1,1312,0,1181,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="text-align: left; font-family: 'PT Serif'; font-size: 30px; width: 60px"><div>B</div>A<div style="position: absolute; left: 3px; top: 4px">x</div>V</div></div>
+0,0,40960,23040 0,0,3840,5120 0,0,3840,2560 192,256,997,2560
+0,0,0,0,1181,2560 0,0,0,2560,1312,2560 0,0,192,256,997,2560 0,0,1312,2560,1314,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Nothing', 'PT Serif'; font-size: 33.7px; text-align: center; width: 79px"><span><span>— “A”</span></span> <span>V<span style="font-weight: 500"> AW</span> Ty</span> A-V <span>” <span>— … “</span> </span></div></div>
+0,0,40960,23040 0,0,5056,20160 70,0,3413,5760 70,0,3413,5760 883,2880,4102,8640 883,5760,3290,2880 444,11520,4613,8640 444,14400,4168,5760
+0,0,1572,0,1911,2880+2,4,70,2880,2978,2880 0,0,3048,2880,462,2880 0,0,3510,2880,1475,2880 1,2,883,5760,3290,2880 1,2,1316,8640,2424,2880 1,4,0,11520,4121,2880 0,0,4121,11520,936,2880 0,2,444,14400,4168,2880+4,4,2017,17280,1022,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; letter-spacing: 1px; width: 90px">fi AV</div></div>
+0,0,40960,23040 0,0,5760,2560
+0,4,0,0,4412,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="display: block" /></div></div>
+0,0,40960,23040 0,0,19200,2560
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; font-size: 45px; line-height: 0.7; width: 90px">T</div></div>
+0,0,40960,23040 0,0,5760,2016
+0,0,0,-960,1783,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: absolute" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; font-size: 19.97px; line-height: 0.35; width: 90px">T</div></div>
+0,0,40960,23040 0,0,5760,447
+0,0,0,-640,791,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex"><div style="font-family: 'PT Serif'; font-size: 45px">T<span lang="de">o</span></div></div></div>
+0,0,40960,23040 0,0,40960,3840 0,0,3376,3840 1783,0,1593,3840
+0,0,0,0,1783,3840 0,0,1783,0,1593,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; text-align: left; width: 55px">PAV <span><span></span>A</span></div></div>
+0,0,40960,23040 0,0,3520,5120 0,2560,1312,2560 3376,0,0,2560
+0,2,0,0,3376,2560 0,0,0,2560,1312,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 6px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center">… ff</div></div></div>
+0,0,40960,23040 0,0,384,5760 0,0,1820,5760
+0,0,0,0,1906,2880+2,3,172,2880,1475,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex"><div style="font-family: 'PT Serif'; font-size: 45px">T<span style="font-weight: 300">o</span></div></div></div>
+0,0,40960,23040 0,0,40960,3840 0,0,3376,3840 1783,0,1593,3840
+0,0,0,0,1783,3840 0,0,1783,0,1593,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab</span></span><span> </span>V V -</div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 6720,0,0,8512
+0,1,0,0,6720,8512 - 0,0,0,8512,4378,8512+2,2,0,17024,4378,8512+4,4,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span><span>ab </span></span><span>V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 0,0,6720,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 0,0,0,8512,4378,8512+2,2,0,17024,4378,8512+4,4,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: left; width: 0"><span>ab</span><span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,0,34048 0,0,6720,8512 6720,0,0,8512 0,8512,4378,25536
+0,1,0,0,6720,8512 1,1,0,8512,4378,8512+3,3,0,17024,4378,8512+5,5,0,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex"><div style="font-family: 'PT Serif'; font-size: 45px">T<span style="font-family: 'pt serif'">o</span></div></div></div>
+0,0,40960,23040 0,0,40960,3840 0,0,3376,3840 1783,0,1593,3840
+0,0,0,0,1783,3840 0,0,1783,0,1593,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 20px"><span style="letter-spacing: 3px">nn </span>WAVEWAVE</div></div>
+0,0,40960,23040 0,0,1280,17024 0,0,7988,8512
+0,1,0,0,7988,8512 0,7,0,8512,34420,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 202.984375px">x <span><span>ab</span></span><span> V V -</span></div></div>
+0,0,40960,23040 0,0,12991,25536 5574,0,6720,8512 5574,0,6720,8512 1525,8512,9940,17024
+0,1,697,0,4877,8512 0,1,5574,0,6720,8512 1,3,1525,8512,9940,8512+5,5,5135,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="text-align: left; font-family: 'PT Serif'; font-size: 30px; width: 1px"> <div style="position: absolute; left: 3px; top: 4px">x</div> <div>B</div></div></div>
+0,0,40960,23040 0,0,64,2560 192,256,997,2560 0,0,64,2560
+- 0,0,192,256,997,2560 - 0,0,0,0,1181,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 0.35; text-align: center; width: 107.13px"><span>”<span style="letter-spacing: 0.07em">Ty Yo… </span></span>“W,P. —</div></div>
+0,0,40960,23040 0,0,6856,896 752,-640,5352,1728 1359,-640,4745,1728
+0,0,752,-640,607,1728 0,5,1359,-640,4745,1728 0,6,1234,-192,4388,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 19.97px; letter-spacing: 2.33px; width: 50%; text-align: right; padding: 3.3px 12px">P. the  long-awaited a—b  Tyre<span style="">  — unbreakablewords<br />&#10; and/or</span></div></div>
+0,0,40960,23040 0,0,22016,6182 4613,2195,16635,3712
+0,23,2134,275,19114,1792+26,29,1338,2195,3275,1792 0,19,4613,2195,16635,1792 2,7,15908,4115,5340,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 85.67px"><span style=""> —</span> P<span> <span style="letter-spacing: 0.07em"> <span>— </span></span><span>”</span><span> —x-y A-V</span> </span></div></div>
+0,0,40960,23040 0,0,5482,19200 628,0,2437,3840 594,3840,4888,15360 2843,3840,2639,3840 2843,3840,2639,3840 1095,7680,1250,3840 594,7680,4888,11520
+1,1,628,0,2437,3840 0,1,3065,0,2417,3840 - - 0,0,2843,3840,2639,3840 0,0,1095,7680,1250,3840 0,1,2345,7680,3137,3840+2,4,1449,11520,4033,3840+6,8,594,15360,4888,3840 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; line-height: 30px; letter-spacing: 0.07em; width: 100px; padding: 3.3px 12px"> WAVE What? unbreakablewords <span style="font-family: 'PT Serif'"><span style="font-family: 'PT Serif'; font-size: 1.13em"><span style="font-family: 'Poppins'"></span> x(yes)  Va Te  50%   AV</span>&#10; Tyre To<span style="font-family: 'PT Serif'; line-height: 30px">&#10; unbreakablewords  “Hi”  and/or … What? €9 end. end.<!----></span></span><span style=""></span></div></div>
+0,0,40960,23040 0,0,7936,20390 768,6419,9457,13440 768,6291,5882,5632 11530,4243,0,1600 768,12499,9457,7360 5576,18451,0,1472
+1,4,768,403,3194,1472+6,10,768,2323,3615,1472+12,27,768,4371,10762,1472 1,6,768,6291,3471,1536+9,18,768,8339,5882,1536+22,23,768,10387,1606,1536 0,8,2374,10515,4266,1408 2,17,768,12499,9457,1408+20,31,768,14483,6027,1408+33,42,768,16467,6110,1408+44,52,768,18451,4808,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; text-align: left; width: 31px">F. <span> x-y11</span></div></div>
+0,0,40960,23040 0,0,1984,4224 0,1408,1609,2816
+0,1,0,0,802,1408 1,2,0,1408,935,1408+3,5,0,2816,1609,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 90px">T<span style="font-kerning: auto">o</span></div></div>
+0,0,40960,23040 0,0,5760,2560 1068,0,1062,2560
+0,0,0,0,1068,2560 0,0,1068,0,1062,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 90px">T<span style="font-kerning: normal">o</span></div></div>
+0,0,40960,23040 0,0,5760,2560 1189,0,1062,2560
+0,0,0,0,1189,2560 0,0,1189,0,1062,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 90px"><span style="font-kerning: normal">T<span style="font-kerning: auto">o</span></span></div></div>
+0,0,40960,23040 0,0,5760,2560 0,0,2251,2560 1189,0,1062,2560
+0,0,0,0,1189,2560 0,0,1189,0,1062,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Nothing', 'PT Serif'; font-size: 33.7px; line-height: 1.15; text-align: left; width: 37px">theA-V AV <span style="font-family: 'Poppins'"><span style="font-size: 13.3px"><span><span></span>” V.</span> office<span></span></span> <span>To</span> </span></div></div>
+0,0,40960,23040 0,0,2368,15136 0,7248,2547,8096 0,8592,2359,3760 0,8592,1305,1216 2663,6048,0,1216 2359,11136,0,1216 0,12336,2547,3008
+0,4,0,-256,5453,2880+5,5,0,2224,1475,2880+7,8,0,4704,2663,2880 0,3,0,8592,1305,1216 1,6,0,11136,2359,1216 - 0,1,0,12336,2547,3008 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: none" />o B</div></div>
+0,0,40960,23040 0,0,19200,2560
+0,2,0,0,2861,2560 0,2,2861,0,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: none" />o B</div></div>
+0,0,40960,23040 0,0,19200,2560
+0,2,0,0,2861,2560 0,2,2861,0,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: absolute; left: 0; top: 0" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: absolute; left: 0; top: 0" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: absolute" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: block" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: block" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: flex" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="display: flex" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: relative; left: 5px" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="position: relative; left: 5px" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="margin: 5px; padding: 3px; border: 1px solid" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="margin: 5px; padding: 3px; border: 1px solid" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="font-size: 60px; line-height: 90px" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="font-size: 60px; line-height: 90px" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="white-space: nowrap" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br style="white-space: nowrap" />o B</div></div>
+0,0,40960,23040 0,0,19200,5120
+0,2,0,0,2930,2560 0,2,0,2560,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br /><br style="font-size: 60px" />o B</div></div>
+0,0,40960,23040 0,0,19200,7680
+0,2,0,0,2930,2560 0,2,0,5120,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px">T A<br /><br style="font-size: 60px" />o B</div></div>
+0,0,40960,23040 0,0,19200,7680
+0,2,0,0,2930,2560 0,2,0,5120,2710,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="font-size: 60px" /></div></div>
+0,0,40960,23040 0,0,19200,2560
+
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="font-size: 60px" /></div></div>
+0,0,40960,23040 0,0,19200,2560
+
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="display: block" /></div></div>
+0,0,40960,23040 0,0,19200,2560
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="display: none" /></div></div>
+0,0,40960,23040 0,0,19200,0
+
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; font-family: 'PT Serif'; font-size: 30px; width: 300px"><br style="display: none" /></div></div>
+0,0,40960,23040 0,0,19200,0
+

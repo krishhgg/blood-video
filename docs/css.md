@@ -58,8 +58,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 `lay_out` gives every box a place, by the rules of CSS 2.2 chapters 8 to 10 and CSS Flexible Box Layout. Lengths are whole numbers of 1/64 px, as in Chromium. It reports:
 
-- **BV5001:** a kind of layout that is not supported: for now text, and what the table below lists.
-- **BV5002:** flex boxes inside each other, so deep that measuring them takes too long. 100 levels are fine.
+- **BV5001:** a kind of layout that is not supported, as the table below and the part about text list.
+- **BV5002:** flex boxes inside each other, so deep that measuring them takes too long, or far too much text. 100 levels are fine.
 - **BV5003:** an image that is missing.
 
 These layouts are refused with BV5001, because Chromium's result depends on the order in which it measures things:
@@ -82,7 +82,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 
 ## Text
 
-Text is read and its font is chosen, but there are no lines yet, so every text is still refused with BV5001. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
+Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
 - **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
@@ -95,8 +95,18 @@ These are refused with BV5001:
 | Images, blocks and flex boxes in a line of text | Put the text next to them into an element of its own, for example as flex items. |
 | Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
+| An absolute box between two pieces of text or inside an inline element, if the text needs more than one line | Put the box before or after the text, and not into an inline element. |
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
+
+Known differences from Chromium:
+
+- **1/64 px:** Chromium adds up the widths of a long text in 32 bits, in an order that we have not found. About one of 10,000 random layouts has a text that is 1/64 px wider or narrower for that.
+- **Letter spacing in a line that just fits:** if the room ends within 2/64 px of the last glyph, that glyph can have the distance it has in the middle of a text instead of the one at an end. We saw this in one of 50,000 random layouts. It moved the glyph by 0.8 px.
+
+The place of a break was the same in all of them.
+
+Chromium itself does not always give the same answer. It remembers how it set the first text in a font, and a later one can differ from the same text on a fresh page. We compare with a fresh page. For some kerned glyphs before a space, `Range.getClientRects()` gives other places than the picture has, or leaves the glyph out. We follow the picture and the boxes.
 
 ## What elements start with
 
@@ -106,9 +116,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. The pages in `fixtures/layout` that have no text must match exactly.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 47 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones.
+`record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them, and `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 

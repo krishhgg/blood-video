@@ -250,7 +250,8 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
 /// Units of `font` in one of layout.
 priv const UNIT: i64 = 1024
 
-/// A length of `font` in units of layout. Chromium adds up widths in 32 bits and rounds them up.
+/// A length of `font` in units of layout. Chromium adds up widths in 32 bits and rounds them up, as
+/// recorded in `testdata/text.txt`.
 priv fn round_up(length: i64) -> i64 { (font.to_px(length).to_f32().to_f64() * 64.0).ceil().to_i64() }
 
 /// How far a weight is from the wanted one, in the order that CSS Fonts looks for them.

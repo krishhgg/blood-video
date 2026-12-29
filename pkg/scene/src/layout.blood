@@ -64,6 +64,8 @@ priv struct Layout {
     work: u64
     /// How many lines a column with flex-wrap had when its contents were measured.
     columns: Vec<u64>
+    /// What is in the boxes that hold text.
+    lines: Vec<Lines>
     found: Findings
 }
 
@@ -131,7 +133,7 @@ priv fn fit_height(s: Style, height: i64, base: Option<i64>, frame: i64) -> i64 
 
 /// Lays out one box. With `write` it also records where the box and everything in it goes, which
 /// happens once for each box. Without, it only measures.
-priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: Layout) -> Outcome fails { TooComplex } {
+priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, write: bool, mut l: Layout) -> Outcome fails { TooComplex } {
     spend(mut l, 1 + l.measured[at].len() / 16)?
     if !write {
         for (known, outcome) in l.measured[at] {
@@ -147,7 +149,7 @@ priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: L
     let set_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, frame.down()) }
     let width = 0i64
     let known_height = if space.height.is_some() { space.height } else { set_height.map({ move h => fit_height(s, h, space.base_height, frame.down()) }) }
-    if boxes[at].content is .Image { width: natural_width, height: natural_height } {
+    if boxes[at].content is .Image { width: natural_width, height: natural_height, .. } {
         let (w, h) = image_size(s, true, natural_width, natural_height, space, .Some(space.base), border, padding)
         width = w
         known_height = .Some(h)
@@ -179,14 +181,14 @@ priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: L
     }
 
     let filled = match boxes[at].content {
-        .Blocks => stack(boxes, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
-        .Flex => flex(boxes, at, inside, write, mut l)?,
-        .Lines => lines(boxes, at, write, mut l),
+        .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
+        .Flex => flex(boxes, faces, at, inside, write, mut l)?,
+        .Lines => lines(boxes, faces, at, inside, write, mut l)?,
         .Image { .. } => Filled {},
     }
 
     // Margins of the first and last child move out through a side without border or padding.
-    let holds = boxes[at].isolated || boxes[at].content != .Blocks
+    let holds = boxes[at].isolated || (boxes[at].content != .Blocks && boxes[at].content != .Lines)
     let open_top = !holds && frame.top == 0
     let open_bottom = !holds && frame.bottom == 0 && known_height.is_none()
     let is_flat = open_top && frame.bottom == 0 && filled.is_through && (known_height ?? 0) == 0 && inside.least == 0
@@ -305,7 +307,7 @@ priv fn fit_image(s: Style, is_limited: bool, width: i64, base: Option<i64>, fra
 }
 
 /// Puts the children below each other. With `holds` the margin above the first one stays inside.
-priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, holds: bool, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
     let y = 0i64
     let reach = 0i64
     let top = Strut {}
@@ -323,7 +325,7 @@ priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write
             }
             continue
         }
-        let done = flow(boxes, child, Space { base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
+        let done = flow(boxes, faces, child, Space { base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
         reach += done.top.reach() + done.height + done.bottom.reach()
         strut = strut.join(done.top)
         let place = y + if pending { 0 } else { strut.sum() }
@@ -350,22 +352,24 @@ priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write
 }
 
 /// The boxes of a frame and where they are.
-pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub found: Findings }
+pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings }
 
 /// Lays out a tree in a frame of this size, in pixels.
 pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid {
     let Builder { boxes, found } = build(t, images, faces, Findings { list: [] })
     let n = boxes.len()
+    let letters = 0u64
+    for b in boxes { letters += b.paragraph.text.len() }
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0)
-        work: std.num.max(n * WORK_PER_BOX, LEAST_WORK), found: move found
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        work: std.num.max((n + letters / STEP) * WORK_PER_BOX, LEAST_WORK), found: move found
     }
     let w = limited(width.to_i64() * PX)
     let h = limited(height.to_i64() * PX)
     let done = try {
-        let _ = flow(boxes, 0, Space { width: .Some(w), height: .Some(h), base: w, base_height: .Some(h) }, true, mut l)?
-        finish(boxes, 0, 0, 0, Area { x: 0, y: 0, width: w, height: h }, mut l)?
+        let _ = flow(boxes, faces, 0, Space { width: .Some(w), height: .Some(h), base: w, base_height: .Some(h) }, true, mut l)?
+        finish(boxes, faces, 0, 0, 0, Area { x: 0, y: 0, width: w, height: h }, mut l)?
         true
     } catch {
         TooComplex { .. } => false,
@@ -373,8 +377,8 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, found, .. } = move l
-    Laid { boxes, placed, found }
+    let Layout { placed, lines, found, .. } = move l
+    Laid { boxes, placed, lines, found }
 }
 
 /// Where a line starts that leaves `free` empty.
