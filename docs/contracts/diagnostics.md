@@ -69,6 +69,5 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6006 | Cannot use the folder or file of the OpenH264 library |
 | BV6007 | The OpenH264 download failed or was not the pinned file |
 | BV6008 | The H.264 encoder does not take this picture size or setting |
-| BV6009 | Other users could change the OpenH264 library or a folder above it, or it is a symbolic link |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

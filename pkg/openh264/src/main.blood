@@ -3,13 +3,13 @@ namespace bvideo.openh264
 
 priv const USAGE: str = r#"Controls the OpenH264 library, which makes H.264 video on Linux.
 
-  openh264 status             say whether it is installed and turned on
-  openh264 notice             show Cisco's licence and patent terms
-  openh264 install            show the terms, ask, then download it from Cisco
-  openh264 install --accept   the same without the question, if you agree already
-  openh264 disable            stop using it, and keep the file
-  openh264 enable             use it again
-  openh264 remove             delete it
+  blood-video openh264 status             say whether it is installed and turned on
+  blood-video openh264 notice             show Cisco's licence and patent terms
+  blood-video openh264 install            show the terms, ask, then download it from Cisco
+  blood-video openh264 install --accept   the same without the question, if you agree already
+  blood-video openh264 disable            stop using it, and keep the file
+  blood-video openh264 enable             use it again
+  blood-video openh264 remove             delete it
 
 The file goes to $BLOOD_VIDEO_DATA, or else to blood-video in your data folder.
 "#
@@ -30,7 +30,7 @@ pub fn data_folder() -> str needs { std.sys.Env } fails { bvideo.contract.Diagno
 }
 
 /// Runs one command and returns the program's exit status.
-priv fn command(args: Vec<str>) -> u8 needs { Places, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { bvideo.contract.Diagnostic, std.sys.IoError } {
+priv fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { bvideo.contract.Diagnostic, std.sys.IoError } {
     let accepted = args.len() == 2 && args[0] == "install" && args[1] == "--accept"
     if args.len() != 1 && !accepted {
         std.sys.Stdio.write_err_bytes(USAGE)?
@@ -63,7 +63,7 @@ priv fn command(args: Vec<str>) -> u8 needs { Places, std.sys.Env, std.sys.Fs, s
             }
         }
         install(folder)?
-        std.sys.Stdio.write_out("Installed. Turn it off with `openh264 disable`.\n")?
+        std.sys.Stdio.write_out("Installed. Turn it off with `blood-video openh264 disable`.\n")?
         return 0
     }
     if args[0] == "enable" || args[0] == "disable" {
@@ -80,17 +80,19 @@ priv fn command(args: Vec<str>) -> u8 needs { Places, std.sys.Env, std.sys.Fs, s
     2
 }
 
-pub fn main() -> u8 {
-    provide { std.sys.Host, std.Unsafe } { provide { Native } {
-        try { command(std.os.args())? } catch {
-            bvideo.contract.Diagnostic { code, severity, feature, message, source, fix } => {
-                std.sys.Stdio.eprintln(bvideo.contract.Diagnostic { code, severity, feature, message, source, fix }.to_text().trim())
-                1
-            }
-            std.sys.IoError { path, kind } => {
-                std.sys.Stdio.eprintln("$path: ${kind.message()}")
-                1
-            }
+/// Runs a command, prints what goes wrong, and returns the exit status. For a program that has this
+/// command as a part.
+pub fn run_program(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    try { command(args)? } catch {
+        bvideo.contract.Diagnostic { code, severity, feature, message, source, fix } => {
+            std.sys.Stdio.eprintln(bvideo.contract.Diagnostic { code, severity, feature, message, source, fix }.to_text().trim())
+            1
         }
-    } }
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+    }
 }
+
+pub fn main() -> u8 { provide { std.sys.Host } { run_program(std.os.args()) } }

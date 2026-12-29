@@ -11,7 +11,6 @@ priv extern service System {
     fn find_symbol(library: Address, name: std.ffi.CStr) -> Option<Address> = "dlsym"
     fn last_error() -> Option<std.ffi.CStr> = "dlerror"
     fn copy_out(@ptr mut to: [u8], from: Address, count: std.ffi.CSize) -> Address = "memcpy"
-    fn look(folder: i32, path: std.ffi.CStr, flags: i32, wanted: u32, @ptr mut out: [u8]) -> i32 fails { std.os.Errno } = "statx"
     fn close_library(library: Address) -> i32 = "dlclose"
     fn memory_file(name: std.ffi.CStr, flags: u32) -> i32 fails { std.os.Errno } = "memfd_create"
     fn write(file: i32, bytes: [u8]) -> i64 fails { std.os.Errno } = "write"
@@ -34,7 +33,7 @@ priv extern service Codec {
 }
 
 /// The services that an encoder needs.
-pub bundle Native = { System, Codec, SystemPlaces }
+pub bundle Native = { System, Codec }
 
 // Positions of functions in the encoder's table, from `ISVCEncoderVtbl` in codec_api.h.
 priv const F_INITIALIZE: u64 = 1
@@ -432,7 +431,7 @@ priv fn refused(what: str, status: i32) -> bvideo.contract.Diagnostic {
 }
 
 priv fn broken(why: str) -> bvideo.contract.Diagnostic {
-    report("BV6004", "the OpenH264 library does not work as expected: $why", "Run `openh264 install` to replace it.")
+    report("BV6004", "the OpenH264 library does not work as expected: $why", "Run `blood-video openh264 install` to replace it.")
 }
 
 priv fn cannot_load(why: str) -> bvideo.contract.Diagnostic {

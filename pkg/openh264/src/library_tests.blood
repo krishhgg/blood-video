@@ -8,13 +8,11 @@ priv fn pretend(machine: u8) -> () needs { std.sys.Fs } fails { std.sys.IoError 
     head[5] = 1
     head[18] = machine
     std.sys.Fs.write("/proc/self/exe", head)?
+    std.sys.Fs.make_dir_all("/tmp")?
     std.sys.Fs.make_dir_all("/data")?
 }
 
-/// Folders and files that belong to root, which no one else may change.
-layer SafePlaces: Places { fn look(_path: str) -> Info { Info { mode: 0x41ed, owner: 0 } } }
-
-priv fn find_code() -> str needs { Places, std.sys.Fs } { try { let _ = find("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code } }
+priv fn find_code() -> str needs { std.sys.Fs } { try { let _ = find("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code } }
 
 @target(os: "linux")
 test "each processor has its own file, and others have none" {
@@ -29,7 +27,7 @@ test "each processor has its own file, and others have none" {
 
 @target(os: "linux")
 test "a library is missing, off, wrong or ready, and each has its own answer" {
-    provide { std.sys.MemFs, SafePlaces } {
+    provide { std.sys.MemFs } {
         pretend(183)?
         assert find_code() == "BV6001"
         std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1, 2, 3])?
@@ -89,12 +87,12 @@ test "the terms are complete and are in the notices file" {
 }
 
 test "every diagnostic of this package is valid" {
-    for d in [no_encoder(), missing(), wrong_file("/data"), disk(std.sys.io(.Denied, "/data")), wrong_download(), unsafe_place("/data", .Link), unsafe_place("/data", .Owner), unsafe_place("/data", .Writable), broken("a"), settings("a", "b"), refused("a", 1), cannot_load("a")] { assert d.is_valid() && !d.fix.is_empty() }
+    for d in [no_encoder(), missing(), wrong_file("/data"), disk(std.sys.io(.Denied, "/data")), wrong_download(), broken("a"), settings("a", "b"), refused("a", 1), cannot_load("a")] { assert d.is_valid() && !d.fix.is_empty() }
 }
 
 /// Runs a command as a user would, with a system that has no `curl` and may start nothing.
 priv fn run_command(args: Vec<str>, answer: str) -> (u8, str) {
-    provide { std.sys.MemFs, SafePlaces, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
         pretend(183) ?? ()
         std.sys.Env.TestControl.set("BLOOD_VIDEO_DATA", "/data")
         std.sys.Stdio.CaptureControl.feed_text(answer)
@@ -141,7 +139,7 @@ test "a 32-bit program, or one with the high byte first, has no library" {
 }
 
 test "the terms need no folder" {
-    provide { std.sys.MemFs, SafePlaces, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
         assert command(["notice"])? == 0 && std.sys.Stdio.CaptureControl.stdout_text()? == NOTICE
     }
 }
@@ -154,76 +152,74 @@ test "the download comes from Cisco and only over https" {
     }
 }
 
-/// Everyone may put files into the data folder, as in /tmp.
-layer OpenPlaces: Places { fn look(path: str) -> Info { Info { mode: if path == "/data" { 0x43ff } else { 0x41ed }, owner: 0 } } }
-
-/// The library file belongs to another user.
-layer StrangeFile: Places { fn look(path: str) -> Info { Info { mode: 0x41ed, owner: if path.ends_with(".so") { 4294967294 } else { 0 } } } }
-
 @target(os: "linux")
-test "an unsafe folder or file stops the use of the library, and an unsafe folder stops the download" {
-    provide { std.sys.MemFs, OpenPlaces, std.sys.Process.Test } {
-        pretend(183)?
-        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1])?
-        assert find_code() == "BV6009"
-        let code = try { install("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
-        assert code == "BV6009"
-    }
-    provide { std.sys.MemFs, StrangeFile } {
-        pretend(183)?
-        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1])?
-        assert find_code() == "BV6009"
-    }
-}
-
-test "a file or folder is safe if only we and root can change it" {
-    let (dir, file, link) = (0x4000u32, 0x8000u32, 0xa000u32)
-    for (mode, owner, above, expected) in [
-        (dir | 0x1ed, 1000u32, false, Option<Weakness>.None), (dir | 0x1ed, 0, true, .None), (file | 0x1a4, 1000, false, .None),
-        // The group may write, or everyone.
-        (dir | 0x1fd, 1000, false, .Some(Weakness.Writable)), (dir | 0x1ef, 1000, true, .Some(Weakness.Writable)),
-        (file | 0x1b4, 1000, false, .Some(Weakness.Writable)), (file | 0x1a6, 0, false, .Some(Weakness.Writable)),
-        // As /tmp: fine above our folder, but not as our folder.
-        (dir | 0x3ff, 0, true, .None), (dir | 0x3ff, 0, false, .Some(Weakness.Writable)),
-        (dir | 0x1ed, 1001, true, .Some(Weakness.Owner)), (dir | 0x3ff, 1001, true, .Some(Weakness.Owner)), (file | 0x1a4, 1001, false, .Some(Weakness.Owner)),
-        (link | 0x1ff, 1000, false, .Some(Weakness.Link)), (link | 0x1ff, 0, true, .Some(Weakness.Link)),
-    ] { assert weakness(Info { mode, owner }, 1000, above) == expected }
-}
-
-priv fn problem(path: str) -> str needs { Places } {
-    try { check_place(path)?; "" } catch { bvideo.contract.Diagnostic { code, message, .. } => "$code $message" }
-}
-
-@target(os: "linux")
-test "real folders are checked up to the root, and new ones are safe" {
-    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+test "install, remove and the switch never write through a link" {
+    provide { std.sys.Host } {
         let temp = std.r#test.TempDir.new()?
         defer temp.close()?
-        let base = temp.path().clone()
-        let folder = "$base/a/b/c"
-        make_folder(folder)?
-        make_folder(folder)?
-        assert problem(folder) == ""
+        let folder = temp.path().clone()
+        let precious = "$folder/precious"
+        std.sys.Fs.write(precious, std.bytes.of_str("mine"))?
+        std.sys.Fs.write("$folder/unpacked", std.bytes.of_str("right"))?
         let pin = Pin { name: "lib.so", sha256: sha256_hex("right"), packed_sha256: "" }
-        std.sys.Fs.write("$folder/new", std.bytes.of_str("right"))?
-        place(folder, pin, "$folder/new")?
-        assert problem("$folder/lib.so") == "" && !std.sys.Fs.exists("$folder/new.new")?
 
-        let steps: Vec<(Vec<str>, str, str)> = [
-            (["chmod", "g+w", "$base/a"], "$folder/lib.so", "other users may write to $base/a"),
-            (["chmod", "g-w", "$base/a"], folder.clone(), ""),
-            (["ln", "-s", folder.clone(), "$base/link"], "$base/link", "$base/link is a symbolic link"),
-            (["ln", "-s", "$folder/lib.so", "$folder/link.so"], "$folder/link.so", "$folder/link.so is a symbolic link"),
-            (["chmod", "g+w", "$folder/lib.so"], "$folder/lib.so", "other users may write to $folder/lib.so"),
-            (["chmod", "g-w", "$folder/lib.so"], "$folder/lib.so", ""),
-        ]
-        for (args, path, expected) in steps {
-            let c = std.sys.command(args[0])
-            for a in args.view_of()[1..] { std.sys.arg(mut c, a) }
-            assert std.sys.Process.run_status(c)?.status is .Code { code: 0 }
-            assert problem(path) == (if expected.is_empty() { "" } else { "BV6009 the OpenH264 library is not used, because $expected" })
+        std.sys.Fs.symlink(precious, "$folder/lib.so")?
+        place(folder, pin, "$folder/unpacked")?
+        assert std.sys.Fs.stat("$folder/lib.so")?.kind == .File && std.sys.Fs.read_text("$folder/lib.so")? == "right"
+
+        // A link counts as the switch, also when it leads nowhere.
+        for target in [precious.clone(), "$folder/nothing"] {
+            std.sys.Fs.symlink(target, "$folder/openh264-off")?
+            turn(folder, false)?
+            assert state(folder, pin)? == .Off
+            turn(folder, true)?
+            assert state(folder, pin)? == .Ready && !std.sys.Fs.exists("$folder/nothing")?
         }
-        assert problem("$base/link/lib.so").ends_with("$base/link is a symbolic link")
-        assert problem("$base/none").starts_with("BV6006")
-    } }
+
+        let real = library_path(folder, Pin.here()?)
+        std.sys.Fs.symlink(precious, real)?
+        remove(folder)?
+        assert !std.sys.Fs.exists(real)? && std.sys.Fs.read_text(precious)? == "mine"
+        assert (try write_new(precious, std.bytes.of_str("theirs"))).is_err() && std.sys.Fs.read_text(precious)? == "mine"
+    }
+}
+
+/// A `curl` that fails, and says where it had to write and with which permissions.
+layer Watch: std.sys.Process needs { std.sys.Fs } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        let to = ""
+        for i in 1..cmd.args.len() { if cmd.args[i - 1] == "--output" { to = cmd.args[i].clone() } }
+        let work = std.path.parent_view(to) ?? ""
+        let mode = std.sys.Fs.stat(work)?.mode & 0x1ff
+        std.sys.Output { status: .Code { code: 1 }, stdout: "", stderr: "$work $mode" }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(.NotFound, "") }
+    fn pid() -> u32 { 1 }
+    fn kill(_pid: u64, _sig: i32) {}
+    fn ignore_sigpipe() {}
+    fn exit(_code: u8) {}
+}
+
+@target(os: "linux")
+test "the download goes to a new folder of our own, which is gone afterwards" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close()?
+        provide { Watch } {
+            let message = try { install(temp.path())?; "" } catch { bvideo.contract.Diagnostic { message, .. } => message }
+            let words = message.split(" ")
+            // Mode 700 is 448.
+            assert words.len() == 4 && words[2].starts_with("/tmp/blood-video-") && words[3] == "448"
+            assert !std.sys.Fs.exists(words[2])? && std.sys.Fs.list(temp.path())?.is_empty()
+        }
+    }
+}
+
+test "a failed command prints its diagnostic and has status 1" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+        // No variable names a data folder.
+        assert run_program(["status"]) == 1
+        assert (std.sys.Stdio.CaptureControl.stderr_text() ?? "").starts_with("error[BV6006]")
+        assert run_program(["notice"]) == 0
+    }
 }

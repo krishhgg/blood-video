@@ -71,24 +71,22 @@ pub fn turn(folder: str, on: bool) -> () needs { std.sys.Fs } fails { bvideo.con
     if on {
         remove_if_there(path)?
     } else {
-        make_folder(folder)?
-        std.sys.Fs.write(path, []) catch { e => fail disk(e) }
+        std.sys.Fs.make_dir_all(folder) catch { e => fail disk(e) }
+        // Whatever is already there turns the library off too, and is left as it is.
+        write_new(path, []) catch { std.sys.IoError { kind: .Exists, .. } => return, e => fail disk(e) }
     }
 }
 
 /// The checked library, or a diagnostic that says what to do.
-pub fn find(folder: str) -> Library needs { Places, std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+pub fn find(folder: str) -> Library needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
     let pin = Pin.here()?
     match state(folder, pin)? {
-        .Off => fail report("BV6002", "the OpenH264 library is turned off", "Run `openh264 enable`, or choose an output without H.264."),
+        .Off => fail report("BV6002", "the OpenH264 library is turned off", "Run `blood-video openh264 enable`, or choose an output without H.264."),
         .Missing => fail missing(),
         .Ready => {},
     }
     let path = library_path(folder, pin)
-    // The folder comes first, because its rules are stricter than those for the folders above it.
-    check_place(folder)?
-    check_place(path)?
-    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_BYTES) catch {
+    let bytes = std.sys.Fs.read_regular_bounded(path, MAX_BYTES) catch {
         std.sys.IoError { kind: .NotFound, .. } => fail missing(),
         std.sys.IoError { kind: .Invalid, .. } => fail wrong_file(path),
         e => fail disk(e),
@@ -98,11 +96,11 @@ pub fn find(folder: str) -> Library needs { Places, std.sys.Fs } fails { bvideo.
 }
 
 priv fn missing() -> bvideo.contract.Diagnostic {
-    report("BV6001", "this needs Cisco's OpenH264 library, which is not installed", "Run `openh264 install`. It shows Cisco's terms and asks before it downloads anything.")
+    report("BV6001", "this needs Cisco's OpenH264 library, which is not installed", "Run `blood-video openh264 install`. It shows Cisco's terms and asks before it downloads anything.")
 }
 
 priv fn wrong_file(path: str) -> bvideo.contract.Diagnostic {
-    report("BV6003", "the library file $path is damaged or is not Cisco's version $VERSION", "Run `openh264 install` to replace it.")
+    report("BV6003", "the library file $path is damaged or is not Cisco's version $VERSION", "Run `blood-video openh264 install` to replace it.")
 }
 
 priv fn sha256_hex(data: [u8]) -> str {

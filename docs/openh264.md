@@ -6,24 +6,24 @@ H.264 is covered by patents. Cisco offers a ready-made encoder library, OpenH264
 
 **Cisco's patent licence covers personal use without payment, and nothing else.** In its own words, the licence is "for the personal use of a consumer or other uses in which it does not receive remuneration", and "no license is granted or shall be implied for any other use". If you earn money with the videos, or make them for a business, ask a lawyer or the patent pool whether you need your own licence. This page is not legal advice.
 
-`openh264 notice` prints Cisco's complete terms. They are also in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), and come from https://www.openh264.org/BINARY_LICENSE.txt, read on 29 December 2026.
+`blood-video openh264 notice` prints Cisco's complete terms. They are also in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), and come from https://www.openh264.org/BINARY_LICENSE.txt, read on 29 December 2026.
 
 ## Nothing happens without you
 
 - Blood Video never downloads the library by itself. A render that needs it stops with BV6001 and says what to do.
-- `openh264 install` shows the terms and asks. Only the answer `yes` starts the download. `--accept` answers in advance, for scripts.
+- `blood-video openh264 install` shows the terms and asks. Only the answer `yes` starts the download. `--accept` answers in advance, for scripts.
 - The library is not in this repository or in any release.
 - Everything that does not make H.264 works without it.
 
 ```sh
-openh264 status     # installed? turned on?
-openh264 install    # show the terms, ask, download, check
-openh264 disable    # stop using it, and keep the file
-openh264 enable     # use it again
-openh264 remove     # delete it
+blood-video openh264 status     # installed? turned on?
+blood-video openh264 install    # show the terms, ask, download, check
+blood-video openh264 disable    # stop using it, and keep the file
+blood-video openh264 enable     # use it again
+blood-video openh264 remove     # delete it
 ```
 
-There is no installed command yet. In a checkout, `blood run bvideo.openh264.main -- status` runs it.
+The `blood-video` program comes with a later change. Until then, `blood run bvideo.openh264.main -- status` runs the same command in a checkout.
 
 ## What Cisco requires, and how we do it
 
@@ -42,13 +42,7 @@ Version 2.7.0, for Linux on x86-64 and arm64. `pkg/openh264/src/library.blood` h
 
 Before each use, the file is read once and checked. Exactly those bytes are then loaded, from a file that exists only in memory and is sealed against changes. So a damaged file gives BV6003 and never runs, and nobody can exchange the library between the check and the loading.
 
-As a second protection, BV6009 refuses the library if
-
-- the file, its folder or a folder above them belongs to another user than you or root,
-- the group or everyone may write to one of them. A folder like `/tmp`, where only the owner of a file may rename or delete it, is fine above the library's folder,
-- one of them is a symbolic link.
-
-The message says which one it is and how to fix it. On systems where new folders are writable for the group (umask 002), that can be `~/.local/share`. Then run `chmod go-w` on it, or set `BLOOD_VIDEO_DATA` to another folder. `install` makes new folders and files without that permission.
+`install`, `remove`, `enable` and `disable` never write through a symbolic link, and may run at the same time.
 
 None of this protects against someone who can already run programs as you.
 

@@ -9,7 +9,7 @@ Package {
     caps: [.Env, .Fs, .Process, .Stdio]
     ffi: Ffi {
         // "@indirect" calls the functions that `dlsym` finds in the library.
-        symbols: ["close", "dlclose", "dlerror", "dlopen", "dlsym", "fcntl", "memchr", "memcpy", "memfd_create", "statx", "write", "@indirect"]
+        symbols: ["close", "dlclose", "dlerror", "dlopen", "dlsym", "fcntl", "memchr", "memcpy", "memfd_create", "write", "@indirect"]
         linux: Link { libs: ["dl"] }
     }
 }

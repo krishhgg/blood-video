@@ -2,7 +2,7 @@
 /// names a folder with it, and mark themselves as skipped otherwise.
 namespace bvideo.openh264
 
-priv fn test_library() -> Option<Library> needs { Places, std.sys.Env, std.sys.Fs, std.test.Asserts } fails { bvideo.contract.Diagnostic } {
+priv fn test_library() -> Option<Library> needs { std.sys.Env, std.sys.Fs, std.test.Asserts } fails { bvideo.contract.Diagnostic } {
     let folder = std.sys.Env.var("BLOOD_VIDEO_TEST_OPENH264") ?? ""
     if folder.is_empty() {
         std.test.skip("BLOOD_VIDEO_TEST_OPENH264 is not set")
