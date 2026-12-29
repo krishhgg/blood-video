@@ -155,7 +155,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             if !ends[i].is_last {
                 let (seen, next) = (ends[i].seen, ends[i].next)
                 // The narrowest width is measured without setting anything again.
-                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { char_end(p.text, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
+                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { glyph_end(p, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
             }
             spend(mut l, 1 + (ends[i].next - from) / STEP)?
             let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
@@ -179,14 +179,14 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             // given up. Then a space before it in the same node is taken away with its effect.
             let end = ends[i]
             if is_left && end.seen == end.next && !end.is_last && is_within(p, line.part, ends[i - 1].next, end.next) {
-                is_left = width_of(p, faces, line.part, from, End { past: char_end(p.text, end.next), ..end }, mut l)? > most + 1
+                is_left = width_of(p, faces, line.part, from, End { past: glyph_end(p, end.next), ..end }, mut l)? > most + 1
             }
             i -= 1
         }
         ends[i].is_over = is_too_long
         let end = ends[i]
         if !end.is_last && end.seen < end.next {
-            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: char_end(p.text, end.next), reset: end.next, ..end }, mut l)? <= most + 1
+            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: glyph_end(p, end.next), reset: end.next, ..end }, mut l)? <= most + 1
             ends[i].is_over = !is_room
             if is_room || is_too_long {
                 if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
@@ -262,7 +262,7 @@ priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_le
         }
         if next < b { return if a < seen && !keeps { seen } else { next } }
         // One more character behind a node, which only the space before a <br> does not have.
-        return if next < p.text.len() { char_end(p.text, next) } else { next }
+        return if next < p.text.len() { glyph_end(p, next) } else { next }
     }
     next
 }
