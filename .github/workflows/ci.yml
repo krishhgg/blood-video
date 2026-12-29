@@ -87,6 +87,12 @@ jobs:
       - name: Run and count the OpenH264 tests
         if: runner.os == 'Linux'
         run: bash pkg/openh264/tools/count_tests.sh
+      - name: Check complete videos with ffmpeg
+        if: runner.os == 'Linux'
+        run: |
+          blood build bvideo.encode_frames.main --release -o "$RUNNER_TEMP/encode_frames"
+          python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames"
+          python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames" 640 360 memory
 
   node:
     name: Node
