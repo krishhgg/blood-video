@@ -100,6 +100,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3014 | Timer still running when the frame was complete |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
+| BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
