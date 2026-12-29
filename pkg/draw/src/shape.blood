@@ -2,7 +2,7 @@ namespace bvideo.draw
 
 // Coverage is the exact area of a polygon inside each pixel. Chromium does the same, but its polygon
 // is not quite the shape: corners become a few straight pieces, and heights are rounded to 1/4 px.
-// docs/drawing.md has the measurements that these rules come from.
+// docs/drawing.md has the captures that these rules were checked against.
 
 /// Edge positions are whole numbers of 1/65536 px.
 priv const ONE: i64 = 65536
