@@ -12,6 +12,7 @@ import { environment, launch } from "./lib/browser.mjs";
 import { checkFonts } from "./lib/fonts.mjs";
 import { hashList, listFiles, REPO, save, sha256 } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
+import { settle } from "./lib/settle.mjs";
 
 const { values: args } = parseArgs({ options: { out: { type: "string" }, only: { type: "string" } } });
 const source = join(REPO, "fixtures/layout");
@@ -32,12 +33,7 @@ try {
   for (const name of names) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await page.goto(pathToFileURL(join(source, `${name}.html`)).href);
-    const size = await page.evaluate(async () => {
-      await Promise.all([...document.fonts].map((face) => face.load()));
-      await Promise.all([...document.images].map((image) => image.decode())); // Rejects a broken picture.
-      const { width, height } = document.getElementById("root").getBoundingClientRect();
-      return { width, height };
-    });
+    const size = await settle(page);
     await page.setViewportSize(size);
     await checkFonts(page, name);
 

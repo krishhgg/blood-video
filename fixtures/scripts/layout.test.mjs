@@ -32,8 +32,10 @@ test("every page has a reference, and there are no others", () => {
 test("no text runs past the edge of a page, apart from the page about clipping", () => {
   for (const name of pages.map((page) => page.replace(".html", "")).filter((page) => page !== "rounded-clip")) {
     const page = reference(name);
-    for (const { x, y, width, height, text } of linesOf(page)) {
-      assert.ok(x >= 0 && y >= 0 && x + width <= page.width && y + height <= page.height, `${name}: "${text}"`);
+    // y and height cover the font's ascent and descent. With a tight line height that reaches past the
+    // letters, so this looks at the baseline.
+    for (const { x, width, baseline, text } of linesOf(page)) {
+      assert.ok(x >= 0 && x + width <= page.width && baseline > 0 && baseline < page.height, `${name}: "${text}"`);
     }
   }
 });
@@ -43,7 +45,7 @@ test("text-breaks breaks at hyphens, and its long word meets no other box", () =
   const lines = linesOf(page);
   assert.deepEqual(lines.map((line) => line.text), [
     "A long-", "awaited,", "well-", "known", "unbreakablelongwordhere", "ends.",
-    "Two spaces and", "a source line", "then a break", "No wrapping here",
+    "Two spaces\nand", "a source line", "then a break", "No wrapping here",
   ]);
   const word = lines[4];
   const [first, second, third] = page.elements.slice(1).map((el) => el.box);

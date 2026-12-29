@@ -48,6 +48,10 @@ node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layou
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
+### Backgrounds under images
+
+The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
+
 ### Other machines
 
 - **Layout JSON must match exactly on Linux x64 and arm64.** A reviewer's arm64 capture of the first 41 pages gave the same JSON files byte for byte.
@@ -66,7 +70,7 @@ All numbers are CSS pixels from the top left of `#root`. The browser reports lay
 - `fragments`: one rectangle per line for an inline element.
 - `text[].lines[]`: the pieces of one text node, one entry per line. `y` and `height` cover the font's ascent and descent, not the CSS line height. The browser does not expose the line box itself.
 - `baseline`: computed as `y` plus the ascent that the browser reports for the font. It is not measured directly.
-- `glyphs[]`: one entry per character, from the browser's text range rectangles. Left edges round down and right edges round up to 1/64 px, so neighbours can overlap by one step. Spaces that collapse, or that end a wrapped line, have no entry.
+- `glyphs[]`: one entry per character, from the browser's text range rectangles. Left edges round down and right edges round up to 1/64 px, so neighbours can overlap by one step. Spaces that collapse, or that end a wrapped line, have no entry. `text` holds the characters of the source, so a line break in the source stays `\n`, although it is drawn as a space.
 
 ### Browser and text settings
 
