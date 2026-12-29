@@ -1,0 +1,228 @@
+[
+  {
+    "name": "ES modules of the project",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.ts\";\nimport \"./b.js\";\nimport \"./c.mjs\";\nresults[\"entry\"] = CHECKS();\n",
+      "src/a.ts": "results[\"a.ts\"] = CHECKS();\nexport {};\n",
+      "src/b.js": "results[\"b.js\"] = CHECKS();\nexport {};\n",
+      "src/c.mjs": "results[\"c.mjs\"] = CHECKS();\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "a.ts": "strict",
+      "b.js": "strict",
+      "c.mjs": "strict"
+    }
+  },
+  {
+    "name": "CommonJS files of the project",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.js\";\nimport \"./b.cjs\";\nimport \"./c.js\";\nexport {};\n",
+      "src/a.js": "results[\"a.js\"] = CHECKS();\nexports.a = 1;\n",
+      "src/b.cjs": "results[\"b.cjs\"] = CHECKS();\nexports.b = 1;\n",
+      "src/c.js": "// A comment.\n\"use strict\";\nresults[\"c.js\"] = CHECKS();\nexports.c = 1;\n"
+    },
+    "modes": {
+      "a.js": "loose",
+      "b.cjs": "loose",
+      "c.js": "strict"
+    }
+  },
+  {
+    "name": "scripts of the project, without import or export",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.js\";\nimport \"./b.ts\";\nexport {};\n",
+      "src/a.js": "results[\"a.js\"] = CHECKS();\n",
+      "src/b.ts": "results[\"b.ts\"] = CHECKS();\n"
+    },
+    "modes": {
+      "a.js": "loose",
+      "b.ts": "loose"
+    }
+  },
+  {
+    "name": "packages",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"esm\";\nimport \"cjs\";\nimport \"cjs-strict\";\nimport \"script\";\nimport \"script-module\";\nresults[\"entry\"] = CHECKS();\n",
+      "node_modules/esm/package.json": "{\"name\": \"esm\", \"version\": \"1.0.0\", \"main\": \"index.js\", \"type\": \"module\"}",
+      "node_modules/esm/index.js": "import \"cjs\";\nresults[\"esm\"] = CHECKS();\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "results[\"cjs\"] = CHECKS();\nexports.octal = 010;\nwith ({ a: 1 }) exports.a = a;\n",
+      "node_modules/cjs-strict/package.json": "{\"name\": \"cjs-strict\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs-strict/index.js": "/* Licence */ 'use strict';\nresults[\"cjs-strict\"] = CHECKS();\nexports.a = 1;\n",
+      "node_modules/script/package.json": "{\"name\": \"script\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/script/index.js": "results[\"script\"] = CHECKS();\n",
+      "node_modules/script-module/package.json": "{\"name\": \"script-module\", \"version\": \"1.0.0\", \"main\": \"index.js\", \"type\": \"module\"}",
+      "node_modules/script-module/index.js": "results[\"script-module\"] = CHECKS();\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "esm": "strict",
+      "cjs": "loose",
+      "cjs-strict": "strict",
+      "script": "loose",
+      "script-module": "strict"
+    }
+  },
+  {
+    "name": "an ES module that CommonJS requires or imports",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"cjs\";\nimport { later } from \"cjs/later.js\";\nlater();\nresults[\"entry\"] = CHECKS();\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "require(\"./a.mjs\");\nrequire(\"./strict.js\");\nresults[\"cjs\"] = CHECKS();\n",
+      "node_modules/cjs/a.mjs": "results[\"a.mjs\"] = CHECKS();\nexport const a = 1;\n",
+      "node_modules/cjs/strict.js": "\"use strict\";\nrequire(\"./b.mjs\");\nresults[\"strict.js\"] = CHECKS();\n",
+      "node_modules/cjs/b.mjs": "results[\"b.mjs\"] = CHECKS();\nexport const b = 1;\n",
+      "node_modules/cjs/later.js": "exports.later = () => import(\"./c.mjs\");\nresults[\"later.js\"] = CHECKS();\n",
+      "node_modules/cjs/c.mjs": "results[\"c.mjs\"] = CHECKS();\nexport const c = 1;\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "cjs": "loose",
+      "a.mjs": "strict",
+      "strict.js": "strict",
+      "b.mjs": "strict",
+      "later.js": "loose",
+      "c.mjs": "strict"
+    }
+  },
+  {
+    "name": "an ES module that is loaded later, next to a loose package",
+    "strictTsconfig": false,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"cjs\";\nimport(\"./later.js\");\nresults[\"entry\"] = CHECKS();\n",
+      "src/later.js": "results[\"later.js\"] = CHECKS();\nexport {};\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "results[\"cjs\"] = CHECKS();\nexports.a = 1;\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "later.js": "strict",
+      "cjs": "loose"
+    }
+  },
+  {
+    "name": "ES modules of the project with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.ts\";\nimport \"./b.js\";\nimport \"./c.mjs\";\nresults[\"entry\"] = CHECKS();\n",
+      "src/a.ts": "results[\"a.ts\"] = CHECKS();\nexport {};\n",
+      "src/b.js": "results[\"b.js\"] = CHECKS();\nexport {};\n",
+      "src/c.mjs": "results[\"c.mjs\"] = CHECKS();\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "a.ts": "strict",
+      "b.js": "strict",
+      "c.mjs": "strict"
+    }
+  },
+  {
+    "name": "CommonJS files of the project with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.js\";\nimport \"./b.cjs\";\nimport \"./c.js\";\nexport {};\n",
+      "src/a.js": "results[\"a.js\"] = CHECKS();\nexports.a = 1;\n",
+      "src/b.cjs": "results[\"b.cjs\"] = CHECKS();\nexports.b = 1;\n",
+      "src/c.js": "// A comment.\n\"use strict\";\nresults[\"c.js\"] = CHECKS();\nexports.c = 1;\n"
+    },
+    "modes": {
+      "a.js": "strict through the tsconfig",
+      "b.cjs": "loose",
+      "c.js": "strict"
+    }
+  },
+  {
+    "name": "scripts of the project, without import or export with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"./a.js\";\nimport \"./b.ts\";\nexport {};\n",
+      "src/a.js": "results[\"a.js\"] = CHECKS();\n",
+      "src/b.ts": "results[\"b.ts\"] = CHECKS();\n"
+    },
+    "modes": {
+      "a.js": "strict through the tsconfig",
+      "b.ts": "strict through the tsconfig"
+    }
+  },
+  {
+    "name": "packages with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"esm\";\nimport \"cjs\";\nimport \"cjs-strict\";\nimport \"script\";\nimport \"script-module\";\nresults[\"entry\"] = CHECKS();\n",
+      "node_modules/esm/package.json": "{\"name\": \"esm\", \"version\": \"1.0.0\", \"main\": \"index.js\", \"type\": \"module\"}",
+      "node_modules/esm/index.js": "import \"cjs\";\nresults[\"esm\"] = CHECKS();\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "results[\"cjs\"] = CHECKS();\nexports.octal = 010;\nwith ({ a: 1 }) exports.a = a;\n",
+      "node_modules/cjs-strict/package.json": "{\"name\": \"cjs-strict\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs-strict/index.js": "/* Licence */ 'use strict';\nresults[\"cjs-strict\"] = CHECKS();\nexports.a = 1;\n",
+      "node_modules/script/package.json": "{\"name\": \"script\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/script/index.js": "results[\"script\"] = CHECKS();\n",
+      "node_modules/script-module/package.json": "{\"name\": \"script-module\", \"version\": \"1.0.0\", \"main\": \"index.js\", \"type\": \"module\"}",
+      "node_modules/script-module/index.js": "results[\"script-module\"] = CHECKS();\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "esm": "strict",
+      "cjs": "loose",
+      "cjs-strict": "strict",
+      "script": "loose",
+      "script-module": "strict"
+    }
+  },
+  {
+    "name": "an ES module that CommonJS requires or imports with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"cjs\";\nimport { later } from \"cjs/later.js\";\nlater();\nresults[\"entry\"] = CHECKS();\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "require(\"./a.mjs\");\nrequire(\"./strict.js\");\nresults[\"cjs\"] = CHECKS();\n",
+      "node_modules/cjs/a.mjs": "results[\"a.mjs\"] = CHECKS();\nexport const a = 1;\n",
+      "node_modules/cjs/strict.js": "\"use strict\";\nrequire(\"./b.mjs\");\nresults[\"strict.js\"] = CHECKS();\n",
+      "node_modules/cjs/b.mjs": "results[\"b.mjs\"] = CHECKS();\nexport const b = 1;\n",
+      "node_modules/cjs/later.js": "exports.later = () => import(\"./c.mjs\");\nresults[\"later.js\"] = CHECKS();\n",
+      "node_modules/cjs/c.mjs": "results[\"c.mjs\"] = CHECKS();\nexport const c = 1;\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "cjs": "loose",
+      "a.mjs": "strict",
+      "strict.js": "strict",
+      "b.mjs": "strict",
+      "later.js": "loose",
+      "c.mjs": "strict"
+    }
+  },
+  {
+    "name": "an ES module that is loaded later, next to a loose package with a strict tsconfig",
+    "strictTsconfig": true,
+    "files": {
+      "package.json": "{}",
+      "src/index.js": "import \"cjs\";\nimport(\"./later.js\");\nresults[\"entry\"] = CHECKS();\n",
+      "src/later.js": "results[\"later.js\"] = CHECKS();\nexport {};\n",
+      "node_modules/cjs/package.json": "{\"name\": \"cjs\", \"version\": \"1.0.0\", \"main\": \"index.js\"}",
+      "node_modules/cjs/index.js": "results[\"cjs\"] = CHECKS();\nexports.a = 1;\n"
+    },
+    "modes": {
+      "entry": "strict",
+      "later.js": "strict",
+      "cjs": "loose"
+    }
+  }
+]

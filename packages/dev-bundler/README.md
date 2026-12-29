@@ -61,6 +61,16 @@ The API connects to the host, through `bloodVideo.connect`, when the project cal
 
 The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
 
+## Strict mode
+
+Each file runs in the mode that it would have in Remotion. [fixtures/modes](../../fixtures/modes/README.md) has the rules and one small project for each case.
+
+`bundle.js` starts with the loose files, each in a function of its own. Everything after them is in one strict function. If esbuild's order does not allow that, the bundler builds a second time with an import that only names the loose files, so that they come first. A `require()` of an ES module in a loose file then goes through an object. The files still run in the same order.
+
+The bundler checks the form of esbuild's output and stops if it is not as expected, so esbuild is pinned to an exact version.
+
+One difference from Remotion is known. If the tsconfig is strict, Remotion lets the project's ES modules see a function outside the block that declares it. Here it is not defined there, as in Node.
+
 ## Supported imports
 
 - TypeScript, JavaScript and JSX, as ES modules or CommonJS. `compilerOptions.paths` from `tsconfig.json` works.
@@ -81,6 +91,8 @@ The bundler reports BV1001 to BV1020, listed in the [Diagnostics contract](../..
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
+- A CommonJS file in loose mode cannot load an ES module through a computed path, such as `require("./parts/" + name)`. That is BV1009.
+- If the tsconfig is strict, an octal number such as `010` in a CommonJS file of the project is accepted.
 - The npm package is not recognised behind a `compilerOptions.paths` alias that leads through a link in a `node_modules` folder which is not in or above the root or the importing file's folder, such as `src/sub/node_modules/remotion -> ../../../vendor/rem`. esbuild only reports the real path of the file, `vendor/rem/index.js`.
 - A file or folder with a backslash in its name cannot be imported.
 

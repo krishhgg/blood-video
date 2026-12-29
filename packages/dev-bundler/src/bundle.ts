@@ -2,9 +2,10 @@
 // This file only decides where imports go and what is reported. A Blood bundler replaces it before release.
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
@@ -13,6 +14,7 @@ import { addKeyedPositions, KEYED_JSX } from "./keyed-jsx.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { realPath } from "./real-path.ts";
+import { LOOSE_FIRST, looseFirst, makeStrict, type Mode, modeOf } from "./strict-mode.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -366,6 +368,71 @@ function manifest(script: Uint8Array, map: Uint8Array, styles: Uint8Array, asset
   );
 }
 
+type Built = esbuild.BuildResult<{ write: false; metafile: true }>;
+
+function outputs({ outputFiles }: Built) {
+  const text = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
+  return { script: text("bundle.js").toString(), map: text("bundle.js.map"), styles: text("bundle.css") };
+}
+
+/** Whether the tsconfig asks for strict mode. It may do so through a file that it extends, so esbuild has to say. */
+async function isAlwaysStrict(tsconfig: string): Promise<boolean> {
+  if (!existsSync(tsconfig)) return false;
+  const { outputFiles } = await esbuild.build({ stdin: { contents: "0" }, tsconfig, format: "iife", write: false, logLevel: "silent" });
+  return outputFiles[0]?.text.startsWith('"use strict";') ?? false;
+}
+
+/** The script with every file in the mode that it needs, and what belongs to it. */
+async function strictWhereNeeded({ root, own }: Context, built: Built, strictProject: boolean, build: (first: string[], plugins: esbuild.Plugin[]) => Promise<Built>) {
+  const { inputs, outputs: written } = built.metafile;
+  const modes = new Map<string, Mode>();
+  for (const [input, { format }] of Object.entries(inputs)) {
+    const isUsed = Object.values(written).some((output) => (output.inputs[input]?.bytesInOutput ?? 0) > 0);
+    if (!isUsed || !isOnDisk(input) || !/\.[cm]?[jt]sx?$/.test(input)) continue;
+    const isOwn = input.startsWith(`${OWN}:`);
+    const code = readFileSync(isOwn ? own.file(input.slice(OWN.length + 1)) : resolve(root, input), "utf8");
+    // As in Remotion, the tsconfig is for the project, without its .cjs and .cts files, and never for packages.
+    const followsTsconfig = !isOwn && /\.[jt]sx?$/.test(input) && !/(^|\/)node_modules\//.test(input);
+    modes.set(input, modeOf(format, code, strictProject && followsTsconfig));
+  }
+  const first = outputs(built);
+  const strict = makeStrict(first.script, inputs, modes);
+  if (typeof strict === "string") return { ...first, script: strict, metafile: built.metafile };
+
+  const again = await build([LOOSE_FIRST], [looseFirst(modes, inputs, root)]);
+  const second = outputs(again);
+  const reordered = makeStrict(second.script, again.metafile.inputs, modes);
+  if (typeof reordered !== "string") {
+    if (reordered.pattern === null) throw new Error("The bundler could not put the files in loose mode before the strict ones.");
+    // esbuild finds these files itself, so looseFirst() cannot step in.
+    const [line = "", ...before] = second.script.slice(0, second.script.indexOf(`${reordered.pattern}(`)).split("\n").reverse();
+    return problem("computedImport", reordered.pattern.startsWith("globImport") ? "import()" : "require()", "a CommonJS file cannot load ES modules through a computed path", "Write out the path of each file, or make the file that loads them an ES module.", sourceAt(second.map, before.length, line.length));
+  }
+  // Styles keep the order of the first build. Only the names of CSS modules must be the same in both.
+  const sorted = ({ styles }: { styles: Buffer }) => styles.toString().split("\n").sort(byText).join("\n");
+  if (sorted(first) !== sorted(second)) throw new Error("The two builds gave different styles.");
+  return { ...second, script: reordered, styles: first.styles, metafile: again.metafile };
+}
+
+/** The place in the project for a line and a column of the script, both from 0. */
+function sourceAt(map: Buffer, line: number, column: number): SourcePosition | null {
+  const entry = new SourceMap(JSON.parse(map.toString()) as SourceMapPayload).findEntry(line, column);
+  return "originalSource" in entry ? { file: entry.originalSource, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : null;
+}
+
+/** esbuild accepts some code that no engine does, and code in a file that the tsconfig makes strict may not be valid there. */
+function syntaxProblem(script: string, map: Buffer): Diagnostic | null {
+  try {
+    new Script(script, { filename: "bundle.js" });
+    return null;
+  } catch (error) {
+    const { message, stack = "" } = error as SyntaxError;
+    const [, line, column] = /^bundle\.js:(\d+)\n.*\n( *)\^/.exec(stack) ?? [];
+    const at = line === undefined ? null : sourceAt(map, Number(line) - 1, column?.length ?? 0);
+    return problem("invalidCode", "code", message, "Correct the code at this position. An ES module is always strict, and so is every file of a project whose tsconfig.json has \"strict\" or \"alwaysStrict\".", at);
+  }
+}
+
 const major = (version: string) => version.split(".")[0];
 
 export async function bundle(options: BundleOptions): Promise<BundleResult> {
@@ -417,64 +484,73 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
   const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
-  const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
-  let built: esbuild.BuildResult<{ write: false; metafile: true }>;
-  try {
-    // A project tsconfig may select a JSX mode without source positions, and it wins over build options.
-    writeFileSync(
-      join(temp, "tsconfig.json"),
-      JSON.stringify({ ...(existsSync(tsconfig) && { extends: tsconfig }), compilerOptions: { jsx: "react-jsxdev" } }),
-    );
-    const { setup } = api;
-    built = await esbuild.build({
-      absWorkingDir: root,
-      stdin: {
-        contents: `import ${JSON.stringify(`${OWN}:setup`)};\nimport ${JSON.stringify(`${OWN}:keyed-jsx`)};\nimport ${JSON.stringify(`./${entryPath}`)};\n`,
-        resolveDir: root,
-        sourcefile: `${OWN}:entry`,
-      },
-      // Never written. Source paths in the map are relative to this file.
-      outfile: join(root, "bundle.js"),
-      write: false,
-      bundle: true,
-      metafile: true,
-      sourcemap: "external",
-      format: "iife",
-      platform: "browser",
-      target: "es2023",
-      jsx: "automatic",
-      jsxDev: true,
-      tsconfig: join(temp, "tsconfig.json"),
-      loader: { ".js": "jsx" },
-      define: { "process.env.NODE_ENV": '"production"' },
-      banner: { js: BANNER },
-      logLevel: "silent",
-      logLimit: 0,
-      logOverride: {
-        "unsupported-dynamic-import": "warning",
-        "unsupported-require-call": "warning",
-        "indirect-require": "warning",
-        "empty-import-meta": "error",
-        "css-syntax-error": "error",
-        "unsupported-jsx-comment": "error",
-      },
-      plugins: [
-        {
-          name: "blood-video-setup",
-          setup(build) {
-            build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
-            build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(setup), namespace: OWN }));
-          },
+  /** `first` is imported before anything else. */
+  const build = async (first: string[], plugins: esbuild.Plugin[]): Promise<Built> => {
+    const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
+    try {
+      // A project tsconfig may select a JSX mode without source positions, and it wins over build options.
+      // It may also ask for strict mode, which would reach the packages too. makeStrict() does that for the right files.
+      writeFileSync(
+        join(temp, "tsconfig.json"),
+        JSON.stringify({ ...(existsSync(tsconfig) && { extends: tsconfig }), compilerOptions: { jsx: "react-jsxdev", alwaysStrict: false } }),
+      );
+      const { setup } = api;
+      return await esbuild.build({
+        absWorkingDir: root,
+        stdin: {
+          contents: [...first, `${OWN}:setup`, `${OWN}:keyed-jsx`, `./${entryPath}`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
+          resolveDir: root,
+          sourcefile: `${OWN}:entry`,
         },
-        redirects(context),
-      ],
-    });
+        // Never written. Source paths in the map are relative to this file.
+        outfile: join(root, "bundle.js"),
+        write: false,
+        bundle: true,
+        metafile: true,
+        sourcemap: "external",
+        format: "iife",
+        platform: "browser",
+        target: "es2023",
+        jsx: "automatic",
+        jsxDev: true,
+        tsconfig: join(temp, "tsconfig.json"),
+        loader: { ".js": "jsx" },
+        define: { "process.env.NODE_ENV": '"production"' },
+        banner: { js: BANNER },
+        logLevel: "silent",
+        logLimit: 0,
+        logOverride: {
+          "unsupported-dynamic-import": "warning",
+          "unsupported-require-call": "warning",
+          "indirect-require": "warning",
+          "empty-import-meta": "error",
+          "css-syntax-error": "error",
+          "unsupported-jsx-comment": "error",
+        },
+        plugins: [
+          ...plugins,
+          {
+            name: "blood-video-setup",
+            setup(build) {
+              build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
+              build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(setup), namespace: OWN }));
+            },
+          },
+          redirects(context),
+        ],
+      });
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  };
+
+  let built: Built;
+  try {
+    built = await build([], []);
   } catch (error) {
     const failed = error as Partial<esbuild.BuildFailure>;
     if (!Array.isArray(failed.errors) || failed.errors.length === 0) throw error;
     return fail(...failed.errors.map((message) => fromEsbuild(message, "error")), ...settings);
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
   }
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
@@ -498,20 +574,19 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...settings,
   ];
 
-  const usedIn = (path: string) => Object.values(built.metafile.outputs).reduce((sum, output) => sum + (output.inputs[path]?.bytesInOutput ?? 0), 0);
-  const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: usedIn(path) }));
-
   if (diagnostics.some((d) => d.severity === "error")) return fail(...diagnostics);
 
   for (const file of publicFiles.files) context.assets.set(file, describeAsset(root, publicFolder, file));
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
-  const output = (extension: string) => built.outputFiles.find((file) => file.path.endsWith(extension))?.contents;
-  const code = output("bundle.js");
-  const map = output("bundle.js.map");
-  if (!code || !map) throw new Error("esbuild returned no script or no source map.");
-  const script = Buffer.from(`${addKeyedPositions(Buffer.from(code).toString(), Buffer.from(map).toString())}//# sourceMappingURL=bundle.js.map\n`);
-  const styles = output("bundle.css") ?? new Uint8Array();
+  const strict = await strictWhereNeeded(context, built, await isAlwaysStrict(tsconfig), build);
+  if ("severity" in strict) return fail(...diagnostics, strict);
+  const { script: code, map, styles, metafile } = strict;
+  const usedIn = (path: string) => Object.values(metafile.outputs).reduce((sum, output) => sum + (output.inputs[path]?.bytesInOutput ?? 0), 0);
+  const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: usedIn(path) }));
+  const script = Buffer.from(`${addKeyedPositions(code, map.toString())}//# sourceMappingURL=bundle.js.map\n`);
+  const invalid = syntaxProblem(script.toString(), map);
+  if (invalid) return fail(...diagnostics, invalid);
   return {
     ...report(diagnostics),
     ok: true,

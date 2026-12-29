@@ -1,0 +1,34 @@
+{
+  "loose": {
+    "undeclared name": "global",
+    "frozen object": "ignored",
+    "property with only a getter": "ignored",
+    "property of a text": "ignored",
+    "this in a plain call": "object",
+    "arguments.callee": "function",
+    "arguments and parameters": "linked",
+    "delete a fixed property": "false",
+    "function in a block": "function"
+  },
+  "strict": {
+    "undeclared name": "ReferenceError",
+    "frozen object": "TypeError",
+    "property with only a getter": "TypeError",
+    "property of a text": "TypeError",
+    "this in a plain call": "undefined",
+    "arguments.callee": "TypeError",
+    "arguments and parameters": "separate",
+    "delete a fixed property": "TypeError",
+    "function in a block": "undefined"
+  },
+  "strict through the tsconfig": {
+    "undeclared name": "ReferenceError",
+    "frozen object": "TypeError",
+    "property with only a getter": "TypeError",
+    "property of a text": "TypeError",
+    "this in a plain call": "undefined",
+    "arguments.callee": "TypeError",
+    "arguments and parameters": "separate",
+    "delete a fixed property": "TypeError"
+  }
+}
