@@ -1,0 +1,524 @@
+/// One test case for each rule: a message that breaks only that rule, refused by the writer and by
+/// the reader, and the nearest message that is allowed.
+namespace bvideo.contract
+
+/// "ok" if both directions accept, the shared reason if both refuse, or "differs".
+priv fn verdict(written: Option<Error>, read: Option<Error>) -> str {
+    match (written, read) {
+        (.None, .None) => "ok",
+        (.Some(a), .Some(b)) => match (a, b) {
+            (.Invalid { why: x, .. }, .Invalid { why: y, .. }) if x == y => x.clone(),
+            _ => "differs",
+        },
+        _ => "differs",
+    }
+}
+
+/// Encodes without checking any rule.
+priv fn raw_scene(ops: Vec<Op>, audio: Vec<AudioClip>) -> Vec<u8> fails { Error } {
+    let out = start_message(SCENE_MAGIC)
+    out.push_u32_le(0)
+    put_count(mut out, ops.len())?
+    for op in ops { put_op(mut out, op) }
+    put_count(mut out, audio.len())?
+    for clip in audio { put_clip(mut out, clip)? }
+    finish_message(move out)?
+}
+
+priv fn scene_error(bytes: [u8]) -> Option<Error> {
+    let read = try SceneOps.decode(bytes)
+    (move read).err()
+}
+
+priv fn write_scene_error(ops: Vec<Op>, audio: Vec<AudioClip>) -> Option<Error> {
+    let written = try SceneOps { frame: 0, ops: ops.clone(), audio: audio.clone() }.encode()
+    (move written).err()
+}
+
+priv fn op_verdict(op: Op) -> str fails { Error } {
+    let ops: Vec<Op> = [op.clone()]
+    verdict(write_scene_error(ops, []), scene_error(raw_scene(ops, [])?))
+}
+
+priv fn clip_verdict(clip: AudioClip) -> str fails { Error } {
+    let clips: Vec<AudioClip> = [clip.clone()]
+    verdict(write_scene_error([], clips), scene_error(raw_scene([], clips)?))
+}
+
+test "node 0 is only ever a parent" {
+    for id in [0u32, 1] {
+        let want = if id == 0 { "operation breaks a rule" } else { "ok" }
+        let ops: Vec<Op> = [
+            .Create { id, tag: "div", source: .None },
+            .CreateText { id, text: "" },
+            .Insert { parent: 2, id, before: 0 },
+            .Remove { id },
+            .SetText { id, text: "" },
+            .SetClass { id, class: "" },
+            .SetStyle { id, name: "top", value: "" },
+            .RemoveStyle { id, name: "top" },
+            .SetAttribute { id, name: "alt", value: "" },
+            .RemoveAttribute { id, name: "alt" },
+            .SetSource { id, source: .None },
+        ]
+        for op in ops { assert op_verdict(op)? == want }
+    }
+    assert op_verdict(.Insert { parent: 0, id: 1, before: 0 })? == "ok"
+    assert op_verdict(.Insert { parent: 2, id: 0, before: 3 })? == "operation breaks a rule"
+}
+
+test "tags and names are not empty" {
+    for name in ["", "x"] {
+        let want = if name.is_empty() { "operation breaks a rule" } else { "ok" }
+        assert op_verdict(.Create { id: 1, tag: name.clone(), source: .None })? == want
+        assert op_verdict(.SetStyle { id: 1, name: name.clone(), value: "" })? == want
+        assert op_verdict(.RemoveStyle { id: 1, name: name.clone() })? == want
+        assert op_verdict(.SetAttribute { id: 1, name: name.clone(), value: "" })? == want
+        assert op_verdict(.RemoveAttribute { id: 1, name: name.clone() })? == want
+    }
+}
+
+test "the three ids of an insert differ" {
+    assert op_verdict(.Insert { parent: 2, id: 1, before: 3 })? == "ok"
+    assert op_verdict(.Insert { parent: 1, id: 1, before: 3 })? == "operation breaks a rule"
+    assert op_verdict(.Insert { parent: 2, id: 1, before: 1 })? == "operation breaks a rule"
+    assert op_verdict(.Insert { parent: 2, id: 1, before: 2 })? == "operation breaks a rule"
+}
+
+test "a source position is complete and relative" {
+    let good: Vec<SourcePos> = [
+        SourcePos { file: "a", line: 1, column: 1 },
+        SourcePos { file: "../b/c.tsx", line: 1, column: 1 },
+    ]
+    let bad: Vec<SourcePos> = [
+        SourcePos { file: "", line: 1, column: 1 },
+        SourcePos { file: "/a", line: 1, column: 1 },
+        SourcePos { file: "b\\a", line: 1, column: 1 },
+        SourcePos { file: "a", line: 0, column: 1 },
+        SourcePos { file: "a", line: 1, column: 0 },
+    ]
+    for p in good {
+        assert op_verdict(.Create { id: 1, tag: "p", source: .Some(p.clone()) })? == "ok"
+        assert op_verdict(.SetSource { id: 1, source: .Some(p.clone()) })? == "ok"
+        assert report_verdict(Diagnostic { source: .Some(p.clone()), ..plain() }) == "ok"
+    }
+    for p in bad {
+        assert op_verdict(.Create { id: 1, tag: "p", source: .Some(p.clone()) })? == "operation breaks a rule"
+        assert op_verdict(.SetSource { id: 1, source: .Some(p.clone()) })? == "operation breaks a rule"
+        assert report_verdict(Diagnostic { source: .Some(p.clone()), ..plain() }) == "diagnostic breaks a rule"
+    }
+}
+
+priv fn clip() -> AudioClip {
+    AudioClip { clip: "a", asset: "a", local_frame: 0, volume: 0.0, playback_rate: 0.001, muted: false, looped: false, trim_start: 5, trim_end: .Some(6) }
+}
+
+test "audio records are in range" {
+    assert clip_verdict(clip())? == "ok"
+    let bad: Vec<AudioClip> = [
+        AudioClip { clip: "", ..clip() },
+        AudioClip { asset: "", ..clip() },
+        AudioClip { volume: -0.001, ..clip() },
+        AudioClip { playback_rate: 0.0, ..clip() },
+        AudioClip { trim_end: .Some(5), ..clip() },
+    ]
+    for c in bad { assert clip_verdict(c)? == "audio record breaks a rule" }
+}
+
+/// Encodes a 1 by 1 list without checking any rule.
+priv fn raw_display(resources: Vec<Resource>, commands: Vec<Command>) -> std.bytes.Bytes fails { Error } {
+    let out = start_message(DISPLAY_MAGIC)
+    out.push_u32_le(1)
+    out.push_u32_le(1)
+    out.push_byte(1)
+    out.push_byte(1)
+    out.push_u16_le(0)
+    put_count(mut out, resources.len())?
+    for res in resources {
+        out.push_byte(kind_code(res.kind))
+        out.push_u32_le(res.face)
+        out.push_bytes(res.sha256)
+    }
+    put_count(mut out, commands.len())?
+    for c in commands { put_command(mut out, c)? }
+    out
+}
+
+priv fn display_error(bytes: [u8]) -> Option<Error> {
+    let read = try DisplayList.decode(bytes)
+    (move read).err()
+}
+
+priv fn list_verdict(resources: Vec<Resource>, commands: Vec<Command>) -> str fails { Error } {
+    let list = DisplayList { width: 1, height: 1, resources: resources.clone(), commands: commands.clone() }
+    let written = try list.encode()
+    verdict((move written).err(), display_error(finish_message(raw_display(resources, commands)?)?))
+}
+
+priv fn image(name: str) -> Resource { Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(name) } }
+
+priv fn font(name: str) -> Resource { Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(name) } }
+
+priv fn unit() -> Rect { Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } }
+
+priv fn black() -> Color { Color.from_srgb8(0, 0, 0, 1.0) }
+
+priv fn draw_image(index: u32) -> Command { Command.DrawImage { image: index, from: unit(), to: unit() } }
+
+priv fn draw_text(index: u32) -> Command { Command.DrawGlyphs { font: index, size: 0.0, color: black(), glyphs: [] } }
+
+test "pushes and pops nest" {
+    let clip = Command.PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }
+    assert list_verdict([], [.PushLayer { opacity: 1.0 }, clip.clone(), .PopClip, .PopLayer])? == "ok"
+    assert list_verdict([], [.PushLayer { opacity: 1.0 }, clip.clone(), .PopLayer, .PopClip])? == "pop does not match the last push"
+    assert list_verdict([], [.PopTransform])? == "pop does not match the last push"
+    assert list_verdict([], [clip])? == "a push has no pop"
+    let deep: Vec<Command> = []
+    for _ in 0..MAX_DEPTH { deep.push(.PushLayer { opacity: 1.0 }) }
+    for _ in 0..MAX_DEPTH { deep.push(.PopLayer) }
+    assert list_verdict([], deep)? == "ok"
+    deep.insert(0, .PushLayer { opacity: 1.0 })?
+    deep.push(.PopLayer)
+    assert list_verdict([], deep)? == "pushes nest too deeply"
+}
+
+test "resources are listed once, in order of first use" {
+    let (a, b) = (image("a"), image("b"))
+    assert list_verdict([a, b], [draw_image(0), draw_image(1), draw_image(0)])? == "ok"
+    assert list_verdict([a, b], [draw_image(1), draw_image(0)])? == "resources are not in order of first use"
+    assert list_verdict([a, b], [draw_image(0)])? == "a resource is never used"
+    assert list_verdict([a], [draw_image(0), draw_image(1)])? == "no such image or font"
+    assert list_verdict([a], [draw_text(0)])? == "no such image or font"
+    assert list_verdict([font("a")], [draw_image(0)])? == "no such image or font"
+    assert list_verdict([a, a], [draw_image(0), draw_image(1)])? == "a resource is listed twice"
+    // The same file may be an image and a font, or two faces. A repeat is found with others between.
+    let second = Resource { face: 1, ..font("a") }
+    assert list_verdict([a, font("a"), second], [draw_image(0), draw_text(1), draw_text(2)])? == "ok"
+    assert list_verdict([a, font("a"), a], [draw_image(0), draw_text(1), draw_image(2)])? == "a resource is listed twice"
+    assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
+}
+
+test "sizes are not negative" {
+    let why = "size is negative, or radii are negative or overlap"
+    assert list_verdict([], [.FillRect { rect: Rect { width: 0.0, height: 0.0, ..unit() }, color: black() }])? == "ok"
+    for bad in [Rect { width: -1.0, ..unit() }, Rect { height: -1.0, ..unit() }] {
+        let square = RoundedRect { rect: bad, radii: shape(0.0, 0.0, 0.0, 0.0, 0.0).radii }
+        assert list_verdict([], [.FillRect { rect: bad, color: black() }])? == why
+        assert list_verdict([], [.PushClip { shape: square }, .PopClip])? == why
+        assert list_verdict([], [.FillRoundedRect { shape: square, color: black() }])? == why
+        assert list_verdict([], [gradient(square, [stop(0.0), stop(1.0)])])? == why
+        assert list_verdict([], [shadow(square, 0.0)])? == why
+        assert list_verdict([image("a")], [.DrawImage { image: 0, from: bad, to: unit() }])? == why
+        assert list_verdict([image("a")], [.DrawImage { image: 0, from: unit(), to: bad }])? == why
+    }
+    let square = shape(0.0, 0.0, 1.0, 1.0, 0.0)
+    assert list_verdict([], [shadow(square, 0.0)])? == "ok"
+    assert list_verdict([], [shadow(square, -1.0)])? == "blur is negative"
+    assert list_verdict([font("a")], [draw_text(0)])? == "ok"
+    assert list_verdict([font("a")], [.DrawGlyphs { font: 0, size: -1.0, color: black(), glyphs: [] }])? == "font size is negative"
+}
+
+priv fn stop(offset: f32) -> Stop { Stop { offset, color: black() } }
+
+priv fn gradient(shape: RoundedRect, move stops: Vec<Stop>) -> Command {
+    Command.FillLinearGradient { shape, start: Point { x: 0.0, y: 0.0 }, end: Point { x: 1.0, y: 0.0 }, stops }
+}
+
+priv fn shadow(shape: RoundedRect, blur: f32) -> Command {
+    Command.BoxShadow { shape, offset: Point { x: 0.0, y: 0.0 }, blur, spread: 0.0, color: black() }
+}
+
+priv fn clip_shape_verdict(shape: RoundedRect) -> str fails { Error } { list_verdict([], [.PushClip { shape }, .PopClip])? }
+
+test "each radius is not negative, and no side is shorter than its two radii" {
+    let why = "size is negative, or radii are negative or overlap"
+    assert clip_shape_verdict(shape(0.0, 0.0, 10.0, 10.0, 5.0))? == "ok"
+    let zero = shape(0.0, 0.0, 10.0, 10.0, 0.0)
+    for i in 0..8u64 {
+        let v: [f32; 8] = [0.0; 8]
+        v[i] = -1.0
+        assert clip_shape_verdict(RoundedRect { radii: corners(v), ..zero })? == why
+    }
+    // Pairs of radii that share a side, by position in the message.
+    for (a, b) in [(0u64, 2u64), (6, 4), (1, 7), (3, 5)] {
+        let v: [f32; 8] = [0.0; 8]
+        v[a] = 5.0
+        v[b] = 5.0
+        assert clip_shape_verdict(RoundedRect { radii: corners(v), ..zero })? == "ok"
+        v[b] = 5.0000005
+        assert clip_shape_verdict(RoundedRect { radii: corners(v), ..zero })? == why
+    }
+}
+
+priv fn corners(v: [f32; 8]) -> Radii {
+    let p: fn(f32, f32) -> Point = { x, y => Point { x, y } }
+    Radii { top_left: p(v[0], v[1]), top_right: p(v[2], v[3]), bottom_right: p(v[4], v[5]), bottom_left: p(v[6], v[7]) }
+}
+
+test "radii shrink together, as CSS says" {
+    let square = Rect { width: 10.0, height: 10.0, ..unit() }
+    let round = corners([10.0; 8])
+    assert RoundedRect.reduced(square, round).radii == corners([5.0; 8])
+    // The bottom side needs a factor of 1/3, so every radius takes it.
+    assert RoundedRect.reduced(square, corners([3.0, 3.0, 0.0, 0.0, 15.0, 6.0, 15.0, 6.0])).radii == corners([1.0, 1.0, 0.0, 0.0, 5.0, 2.0, 5.0, 2.0])
+    let fits = corners([5.0, 1.0, 5.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    assert RoundedRect.reduced(square, fits).radii == fits
+    assert RoundedRect.reduced(Rect { width: 0.0, ..square }, round).radii == corners([0.0; 8])
+}
+
+test "reduced radii always pass the check, and reducing again changes nothing" {
+    verify.property(seed: 9, trials: 3000) { mut t =>
+        let rect = draw_rect(mut t)
+        let radii = draw_radii(mut t)
+        if t.bool() {
+            // Sizes near each other, where rounding decides.
+            rect = Rect { x: 0.0, y: 0.0, width: t.uint_span(1, 100000).to_f32() / 7.0, height: t.uint_span(1, 100000).to_f32() / 7.0 }
+            let v: [f32; 8] = [0.0; 8]
+            for i in 0..8u64 { v[i] = t.uint_span(0, 100000).to_f32() / 3.0 }
+            radii = corners(v)
+        }
+        let once = RoundedRect.reduced(rect, radii)
+        shape_is_valid(once) && RoundedRect.reduced(once.rect, once.radii) == once
+    }
+}
+
+test "the last-bit correction is needed and enough" {
+    let (a, b) = (1.0f32, std.f32.from_bits(0x3f80_0001))
+    make_fit(mut a, mut b, 2.0)
+    assert a == 1.0 && b == 1.0
+    let (c, d) = (std.f32.from_bits(0x3f80_0001), 1.0f32)
+    make_fit(mut c, mut d, 2.0)
+    assert c == 1.0 && d == 1.0
+}
+
+test "gradients have ordered stops" {
+    let square = shape(0.0, 0.0, 1.0, 1.0, 0.0)
+    assert list_verdict([], [gradient(square, [stop(0.5), stop(0.5)])])? == "ok"
+    assert list_verdict([], [gradient(square, [stop(0.5)])])? == "gradient has fewer than two stops"
+    assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
+}
+
+test "opacity and colours are in range everywhere" {
+    let why = "colour is not premultiplied, or is outside 0 to 1"
+    assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"
+    for opacity in [-0.1f32, 1.1] {
+        assert list_verdict([], [.PushLayer { opacity }, .PopLayer])? == "opacity is outside 0 to 1"
+    }
+    let half = Color { r: 0.5, g: 0.5, b: 0.5, a: 0.5 }
+    assert color_verdicts(half)? == "ok"
+    let bad = [
+        Color { r: 0.6, ..half }, Color { g: 0.6, ..half }, Color { b: 0.6, ..half }, Color { a: 1.1, ..half },
+        Color { r: -0.1, ..half }, Color { g: -0.1, ..half }, Color { b: -0.1, ..half },
+    ]
+    for c in bad { assert color_verdicts(c)? == why }
+}
+
+/// The verdict on a colour in every command that has one, if they agree.
+priv fn color_verdicts(color: Color) -> str fails { Error } {
+    let square = shape(0.0, 0.0, 1.0, 1.0, 0.0)
+    let first = list_verdict([], [.FillRect { rect: unit(), color }])?
+    let point = Point { x: 0.0, y: 0.0 }
+    let commands: Vec<Command> = [
+        .FillRoundedRect { shape: square, color },
+        gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
+        .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color },
+    ]
+    for c in commands {
+        if list_verdict([], [c.clone()])? != first { return "differs" }
+    }
+    if list_verdict([font("a")], [.DrawGlyphs { font: 0, size: 1.0, color, glyphs: [] }])? != first { return "differs" }
+    first
+}
+
+/// The reason for refusing `bytes`, or "ok". The length field is corrected first.
+priv fn scene_reason(bytes: Vec<u8>) -> str {
+    let b = bytes.clone()
+    b.put_u32_le(8, b.len().to_u32())
+    reason(scene_error(b))
+}
+
+priv fn reason(e: Option<Error>) -> str {
+    match e {
+        .None => "ok",
+        .Some(.Invalid { why, .. }) => why.clone(),
+        .Some(other) => "$other",
+    }
+}
+
+priv fn patched(bytes: Vec<u8>, at: u64, value: u8) -> Vec<u8> {
+    let b = bytes.clone()
+    b[at] = value
+    b
+}
+
+test "the header is checked field by field" {
+    let good = golden_scene().encode()?
+    assert scene_error(patched(good, 3, '?')) == .Some(.WrongFormat)
+    assert scene_error(patched(good, 4, 9)) == .Some(.UnsupportedVersion { found: 9 })
+    assert reason(scene_error(patched(good, 6, 1))) == "reserved field is not zero"
+    assert scene_error(good.view_of()[0..40]) == .Some(.Truncated { at: 40 })
+    let long = good.clone()
+    long.push(0)
+    assert scene_error(long) == .Some(.TrailingBytes { at: good.len() })
+    long.put_u32_le(8, long.len().to_u32())
+    assert scene_error(long) == .Some(.TrailingBytes { at: good.len() })
+    assert scene_error(good) == .None
+}
+
+test "the DisplayList header is checked field by field" {
+    let empty = DisplayList { width: 1, height: 1, resources: [], commands: [] }
+    let good = empty.encode()?
+    assert display_error(good) == .None
+    assert reason(display_error(patched(good, 12, 0))) == "surface is empty"
+    assert reason(display_error(patched(good, 16, 0))) == "surface is empty"
+    assert reason(display_error(patched(good, 20, 2))) == "unknown colour space"
+    assert reason(display_error(patched(good, 21, 2))) == "unknown alpha mode"
+    assert reason(display_error(patched(good, 22, 1))) == "reserved field is not zero"
+    for list in [DisplayList { width: 0, height: 1, resources: [], commands: [] }, DisplayList { width: 1, height: 0, resources: [], commands: [] }] {
+        let written = try list.encode()
+        assert reason((move written).err()) == "surface is empty"
+    }
+    let kind = finish_message(raw_display([image("a")], [draw_image(0)])?)?
+    assert display_error(kind) == .None
+    assert reason(display_error(patched(kind, 28, 3))) == "unknown resource kind"
+}
+
+test "unknown numbers, flags and text are refused" {
+    // The first operation's number is at 20, its id at 22.
+    let remove = raw_scene([.Remove { id: 1 }], [])?
+    assert scene_reason(remove) == "ok"
+    assert scene_reason(patched(remove, 20, 5)) == "unknown operation number"
+    let text = raw_scene([.CreateText { id: 1, text: "a" }], [])?
+    assert scene_reason(text) == "ok"
+    assert scene_reason(patched(text, 30, 0xff)) == "string is not UTF-8"
+    let source = raw_scene([.SetSource { id: 1, source: .None }], [])?
+    assert scene_reason(source) == "ok"
+    assert scene_reason(patched(source, 26, 2)) == "flag is not 0 or 1"
+    let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
+    assert reason(display_error(patched(pop, 32, 7))) == "unknown command number"
+}
+
+test "floats are finite and never negative zero" {
+    // The first f32 of a transform is at 34. The volume's f64 is at 38.
+    let f32s = finish_message(raw_display([], [.PushTransform { matrix: Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 } }, .PopTransform])?)?
+    let f64s = raw_scene([], [clip()])?
+    assert display_error(f32s) == .None && scene_error(f64s) == .None
+    let why = "number is not finite, or is negative zero"
+    for bits in [0x8000_0000u32, 0x7f80_0000, 0xff80_0000, 0x7fc0_0000] {
+        f32s.put_u32_le(34, bits)
+        assert reason(display_error(f32s)) == why
+    }
+    for bits in [0x8000_0000_0000_0000u64, 0x7ff0_0000_0000_0000, 0xfff0_0000_0000_0000, 0x7ff8_0000_0000_0000] {
+        f64s.put_u64_le(38, bits)
+        assert reason(scene_error(f64s)) == why
+    }
+}
+
+test "the writer refuses non-finite numbers and writes negative zero as zero" {
+    let list = DisplayList { width: 1, height: 1, resources: [], commands: [] }
+    list.commands = [.FillRect { rect: Rect { x: 0.0, ..unit() }, color: black() }]
+    let zero = list.encode()?
+    list.commands = [.FillRect { rect: Rect { x: -0.0, ..unit() }, color: black() }]
+    assert list.encode()? == zero
+    list.commands = [.FillRect { rect: Rect { x: std.f32.NAN, ..unit() }, color: black() }]
+    let written = try list.encode()
+    assert reason((move written).err()) == "number is not finite"
+    let scene = SceneOps { frame: 0, ops: [], audio: [clip()] }
+    let quiet = scene.encode()?
+    scene.audio = [AudioClip { volume: -0.0, ..clip() }]
+    assert scene.encode()? == quiet
+    scene.audio = [AudioClip { volume: std.f64.INFINITY, ..clip() }]
+    let loud = try scene.encode()
+    assert reason((move loud).err()) == "number is not finite"
+}
+
+test "a false count or string length is refused before anything is reserved" {
+    let count = raw_scene([], [])?
+    count.put_u32_le(16, 1000000)
+    assert scene_error(count) == .Some(.Truncated { at: 16 })
+    let text = raw_scene([.CreateText { id: 1, text: "" }], [])?
+    text.put_u32_le(26, 4294967295)
+    assert scene_error(text) == .Some(.Truncated { at: 30 })
+}
+
+test "a list stops at the record limit" {
+    let ops = Vec.filled<Op>(MAX_RECORDS, Op.Remove { id: 1 })
+    let bytes = SceneOps { frame: 0, ops: ops.clone(), audio: [] }.encode()?
+    assert SceneOps.decode(bytes)?.ops.len() == MAX_RECORDS
+    ops.push(.Remove { id: 1 })
+    assert write_scene_error(ops, []) == .Some(.TooLarge)
+    bytes.put_u32_le(16, (MAX_RECORDS + 1).to_u32())
+    assert scene_error(bytes) == .Some(.TooLarge)
+}
+
+test "a message stops at the size limit" {
+    // A message with one text node has 34 bytes besides the text.
+    let text = Vec.filled<u8>(MAX_MESSAGE - 34, 'a').to_str()?
+    let bytes = SceneOps { frame: 0, ops: [.CreateText { id: 1, text: text.clone() }], audio: [] }.encode()?
+    assert bytes.len() == MAX_MESSAGE && scene_error(bytes) == .None
+    text.push("a")
+    assert write_scene_error([.CreateText { id: 1, text }], []) == .Some(.TooLarge)
+    bytes.push(0)
+    assert scene_error(bytes) == .Some(.TooLarge)
+}
+
+priv fn plain() -> Diagnostic { Diagnostic { code: "BV1000", severity: .Error, feature: "a", message: "a", source: .None, fix: "" } }
+
+priv fn report_verdict(d: Diagnostic) -> str {
+    let report = Report.new([d.clone()])
+    let written = try report.to_json()
+    verdict((move written).err(), json_error(std.json.encode(report)))
+}
+
+priv fn json_error(text: str) -> Option<Error> {
+    let read = try Report.from_json(text)
+    (move read).err()
+}
+
+test "diagnostic fields are checked" {
+    for code in ["BV1000", "BV9999"] { assert report_verdict(Diagnostic { code: code.clone(), ..plain() }) == "ok" }
+    for code in ["BV0999", "BV0000", "BV100", "BV10000", "BX1000", "BV10a0", "BV100/", "BV100:"] {
+        assert report_verdict(Diagnostic { code: code.clone(), ..plain() }) == "diagnostic breaks a rule"
+    }
+    assert report_verdict(Diagnostic { feature: "", ..plain() }) == "diagnostic breaks a rule"
+    assert report_verdict(Diagnostic { message: "", ..plain() }) == "diagnostic breaks a rule"
+    let old = Report { version: 1, diagnostics: [] }
+    let written = try old.to_json()
+    assert (move written).err() == .Some(.UnsupportedVersion { found: 1 })
+    assert json_error(std.json.encode(old)) == .Some(.UnsupportedVersion { found: 1 })
+}
+
+test "JSON has one form" {
+    let good = golden_report().to_json()?
+    assert json_error(good) == .None
+    let other: Vec<str> = [
+        " $good",
+        "$good\n",
+        good.replace("\"source\":null,", ""),
+        good.replace("\"version\":0,", "").replace("}]}", "}],\"version\":0}"),
+        good.replace("cursor", "\\u0063ursor"),
+        good.replace("é", "\\u00e9"),
+        good.replace("cursor", "\\ud800"),
+        good.replace("\\u001f", "\\u001F"),
+        good.replace(" / ", " \\/ "),
+        good.replace("\"line\":12", "\"line\":12.0"),
+    ]
+    for text in other {
+        assert text != good
+        assert json_error(text).is_some()
+    }
+    let shape: Vec<str> = ["", "{}", "[]", good.replace("\"line\":12", "\"line\":12,\"extra\":1"), good.replace("\"error\"", "\"fatal\"")]
+    for text in shape { assert reason(json_error(text)) == "JSON does not match the report form" }
+}
+
+test "a JSON document stops at the size limit" {
+    let d = plain()
+    let frame = Report.new([d.clone()]).to_json()?.len() - 1
+    d.message = Vec.filled<u8>(MAX_JSON - frame, 'a').to_str()?
+    let json = Report.new([d.clone()]).to_json()?
+    assert json.len() == MAX_JSON && json_error(json) == .None
+    d.message.push("a")
+    let written = try Report.new([d.clone()]).to_json()
+    assert (move written).err() == .Some(.TooLarge)
+    assert json_error(std.json.encode(Report.new([d.clone()]))) == .Some(.TooLarge)
+}

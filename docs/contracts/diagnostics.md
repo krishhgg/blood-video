@@ -1,0 +1,65 @@
+# Diagnostics, version 0
+
+A diagnostic says what cannot be rendered as written, where it is and how to fix it. Every part reports problems this way.
+
+| Field | Meaning |
+|---|---|
+| `code` | `BV1000` to `BV9999` |
+| `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: the output is right. |
+| `feature` | What the user wrote, such as `mix-blend-mode`. Not empty. |
+| `message` | What is wrong with it. Not empty. |
+| `source` | `file`, `line`, `column` as in [SceneOps](scene-ops.md), or none |
+| `fix` | What to change. Empty when no fix is known. |
+
+## Text
+
+```text
+src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supported
+  fix: Remove it, or blend the layers in an image.
+```
+
+The position is left out when there is none, and so is the fix line. Control characters are printed as spaces. The text form is for people. Tools should read the JSON.
+
+## JSON
+
+A report follows [the JSON rules](README.md#rules-for-json). It is shown here with line breaks:
+
+```json
+{
+  "version": 0,
+  "diagnostics": [
+    {
+      "code": "BV2001",
+      "severity": "error",
+      "feature": "mix-blend-mode",
+      "message": "this CSS property is not supported",
+      "source": { "file": "src/Title.tsx", "line": 12, "column": 5 },
+      "fix": "Remove it, or blend the layers in an image."
+    }
+  ]
+}
+```
+
+`source` is `null` when there is no position.
+
+## Codes
+
+| Range | Area |
+|---|---|
+| BV1000–1999 | bundling and modules |
+| BV2000–2999 | CSS |
+| BV3000–3999 | elements and components |
+| BV4000–4999 | text and fonts |
+| BV5000–5999 | layout and drawing |
+| BV6000–6999 | encoding and files |
+| BV7000–7999 | audio |
+| BV8000–8999 | not assigned |
+| BV9000–9999 | internal errors |
+
+A code keeps its meaning forever. Add yours here in the pull request that first reports it.
+
+| Code | Meaning |
+|---|---|
+| BV2001 | CSS property not supported |
+
+The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

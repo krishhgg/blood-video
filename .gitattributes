@@ -1,0 +1,2 @@
+pkg/contract/golden/*.bin binary
+pkg/contract/golden/diagnostics.* -text

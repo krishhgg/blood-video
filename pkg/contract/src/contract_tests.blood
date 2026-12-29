@@ -1,0 +1,355 @@
+namespace bvideo.contract
+
+priv fn at(line: u32, column: u32) -> Option<SourcePos> { .Some(SourcePos { file: "src/Title.tsx", line, column }) }
+
+priv fn golden_scene() -> SceneOps {
+    SceneOps {
+        frame: 30
+        ops: [
+            .Create { id: 1, tag: "div", source: at(8, 5) },
+            .SetClass { id: 1, class: "card" },
+            .SetStyle { id: 1, name: "opacity", value: "0.5" },
+            .SetStyle { id: 1, name: "transform", value: "translateY(12px)" },
+            .Create { id: 2, tag: "h1", source: at(9, 7) },
+            .CreateText { id: 3, text: "Héllo 👋" },
+            .Insert { parent: 2, id: 3, before: 0 },
+            .Insert { parent: 1, id: 2, before: 0 },
+            .Create { id: 4, tag: "img", source: .None },
+            .SetAttribute { id: 4, name: "src", value: "public/logo.png" },
+            .SetAttribute { id: 4, name: "alt", value: "" },
+            .Insert { parent: 1, id: 4, before: 2 },
+            .Insert { parent: 0, id: 1, before: 0 },
+            .SetText { id: 3, text: "Hello" },
+            .RemoveStyle { id: 1, name: "transform" },
+            .RemoveAttribute { id: 4, name: "alt" },
+            .Insert { parent: 1, id: 2, before: 4 },
+            .SetSource { id: 2, source: at(11, 7) },
+            .Remove { id: 4 },
+        ]
+        audio: [
+            AudioClip { clip: "music", asset: "public/music.wav", local_frame: 30, volume: 0.8, playback_rate: 1.0, muted: false, looped: true, trim_start: 15, trim_end: .Some(315) },
+            AudioClip { clip: "click", asset: "public/click.wav", local_frame: 0, volume: 1.0, playback_rate: 1.5, muted: true, looped: false, trim_start: 0, trim_end: .None },
+        ]
+    }
+}
+
+priv fn shape(x: f32, y: f32, width: f32, height: f32, radius: f32) -> RoundedRect {
+    let p = Point { x: radius, y: radius }
+    RoundedRect { rect: Rect { x, y, width, height }, radii: Radii { top_left: p, top_right: p, bottom_right: p, bottom_left: p } }
+}
+
+priv fn golden_display() -> DisplayList {
+    let card = shape(320.0, 180.0, 640.0, 360.0, 24.0)
+    let navy = Color.from_srgb8(15, 23, 42, 1.0)
+    DisplayList {
+        width: 1280
+        height: 720
+        resources: [
+            Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(b"logo") },
+            Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(b"font") },
+        ]
+        commands: [
+            .FillRect { rect: Rect { x: 0.0, y: 0.0, width: 1280.0, height: 720.0 }, color: navy },
+            .PushLayer { opacity: 0.5 },
+            .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 12.0 } },
+            .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5) },
+            .FillLinearGradient {
+                shape: card
+                start: Point { x: 320.0, y: 180.0 }
+                end: Point { x: 320.0, y: 540.0 }
+                stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
+            },
+            .PushClip { shape: card },
+            .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
+            .PopClip,
+            .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
+            .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 352.0, f: 400.0 } },
+            .DrawGlyphs {
+                font: 1
+                size: 64.0
+                color: Color.from_srgb8(255, 255, 255, 1.0)
+                glyphs: [Glyph { id: 43, x: 0.0, y: 0.0 }, Glyph { id: 72, x: 46.25, y: 0.0 }]
+            },
+            .PopTransform,
+            .PopTransform,
+            .PopLayer,
+        ]
+    }
+}
+
+priv fn golden_report() -> Report {
+    Report.new([
+        Diagnostic {
+            code: "BV2001"
+            severity: .Error
+            feature: "mix-blend-mode"
+            message: "this CSS property is not supported"
+            source: at(12, 5)
+            fix: "Remove it, or blend the layers in an image."
+        },
+        Diagnostic { code: "BV2001", severity: .Warning, feature: "cursor", message: "this CSS property is not supported", source: .None, fix: "" },
+        Diagnostic {
+            code: "BV9000"
+            severity: .Error
+            feature: "hé 👋"
+            message: "\"quotes\" \\ / \u{8}\t\n\u{c}\r\u{0}\u{1f}\u{7f}\u{2028}"
+            source: .None
+            fix: ""
+        },
+    ])
+}
+
+test "SceneOps matches its golden bytes both ways" {
+    provide { std.sys.Host } {
+        let want = std.sys.Fs.read("pkg/contract/golden/scene.bin")?
+        assert golden_scene().encode()? == want
+        assert SceneOps.decode(want)? == golden_scene()
+    }
+}
+
+test "DisplayList matches its golden bytes and hash both ways" {
+    provide { std.sys.Host } {
+        let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
+        assert golden_display().encode()? == want
+        assert DisplayList.decode(want)? == golden_display()
+        assert std.enc.hex_str(display_hash(want)) == "5b8bf570e1f074794380621737ac4e66e6f2fc3208ba42830eb12f0a757f0d94"
+    }
+}
+
+test "Diagnostics match their golden text and JSON" {
+    provide { std.sys.Host } {
+        let json = std.sys.Fs.read_text("pkg/contract/golden/diagnostics.json")?
+        assert golden_report().to_json()? == json
+        assert Report.from_json(json)? == golden_report()
+        let text = ""
+        for d in golden_report().diagnostics { text.push(d.to_text()) }
+        assert text == std.sys.Fs.read_text("pkg/contract/golden/diagnostics.txt")?
+    }
+}
+
+// Generators. Every value they make obeys the rules.
+
+priv fn draw_id(mut t: std.Tape) -> u32 { t.uint_span(1, std.u32.MAX.to_u64()).to_u32() }
+
+priv fn draw_name(mut t: std.Tape) -> str { "n${t.utf8(8)}" }
+
+priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
+    if t.bool() { .Some(SourcePos { file: draw_name(mut t).replace("\\", "/"), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
+}
+
+priv fn draw_op(mut t: std.Tape) -> Op {
+    let id = draw_id(mut t)
+    match t.pick(11) {
+        0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
+        1 => Op.CreateText { id, text: t.utf8(40) },
+        2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
+        3 => Op.Remove { id },
+        4 => Op.SetText { id, text: t.utf8(40) },
+        5 => Op.SetClass { id, class: t.utf8(12) },
+        6 => Op.SetStyle { id, name: draw_name(mut t), value: t.utf8(12) },
+        7 => Op.RemoveStyle { id, name: draw_name(mut t) },
+        9 => Op.SetSource { id, source: draw_source(mut t) },
+        8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
+        _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
+    }
+}
+
+priv fn draw_clip(mut t: std.Tape) -> AudioClip {
+    let trim_start = t.pick(1000).to_u32()
+    AudioClip {
+        clip: draw_name(mut t)
+        asset: draw_name(mut t)
+        local_frame: draw_id(mut t)
+        volume: t.pick(3000).to_f64() / 1000.0
+        playback_rate: t.uint_span(1, 4000).to_f64() / 1000.0
+        muted: t.bool()
+        looped: t.bool()
+        trim_start
+        trim_end: if t.bool() { .Some(trim_start + 1 + t.pick(1000).to_u32()) } else { .None }
+    }
+}
+
+priv fn draw_scene(mut t: std.Tape) -> SceneOps {
+    let frame = draw_id(mut t)
+    let ops: Vec<Op> = []
+    for _ in 0..t.pick(12) { ops.push(draw_op(mut t)) }
+    let audio: Vec<AudioClip> = []
+    for _ in 0..t.pick(4) { audio.push(draw_clip(mut t)) }
+    SceneOps { frame, ops, audio }
+}
+
+/// Any finite number, across the whole range of exponents.
+priv fn draw_number(mut t: std.Tape) -> f32 {
+    let x = std.f32.from_bits(t.pick(4294967296).to_u32())
+    if x.is_finite() { x } else { 0.0 }
+}
+
+priv fn draw_size(mut t: std.Tape) -> f32 { draw_number(mut t).abs() }
+
+priv fn draw_unit(mut t: std.Tape) -> f32 { t.pick(65536).to_f32() / 65535.0 }
+
+priv fn draw_color(mut t: std.Tape) -> Color {
+    Color.from_srgb8(t.pick(256).to_u8(), t.pick(256).to_u8(), t.pick(256).to_u8(), draw_unit(mut t))
+}
+
+priv fn draw_point(mut t: std.Tape) -> Point { Point { x: draw_number(mut t), y: draw_number(mut t) } }
+
+priv fn draw_rect(mut t: std.Tape) -> Rect {
+    Rect { x: draw_number(mut t), y: draw_number(mut t), width: draw_size(mut t), height: draw_size(mut t) }
+}
+
+priv fn draw_radius(mut t: std.Tape) -> Point { Point { x: draw_size(mut t), y: draw_size(mut t) } }
+
+priv fn draw_radii(mut t: std.Tape) -> Radii {
+    Radii { top_left: draw_radius(mut t), top_right: draw_radius(mut t), bottom_right: draw_radius(mut t), bottom_left: draw_radius(mut t) }
+}
+
+priv fn draw_shape(mut t: std.Tape) -> RoundedRect { RoundedRect.reduced(draw_rect(mut t), draw_radii(mut t)) }
+
+priv fn draw_paint(mut t: std.Tape) -> Command {
+    match t.pick(6) {
+        0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
+        1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
+        2 => {
+            let stops: Vec<Stop> = []
+            for i in 0..t.uint_span(2, 5) { stops.push(Stop { offset: i.to_f32() / 4.0, color: draw_color(mut t) }) }
+            Command.FillLinearGradient { shape: draw_shape(mut t), start: draw_point(mut t), end: draw_point(mut t), stops }
+        },
+        3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t) },
+        4 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        _ => {
+            let glyphs: Vec<Glyph> = []
+            for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
+            Command.DrawGlyphs { font: 1, size: draw_size(mut t), color: draw_color(mut t), glyphs }
+        },
+    }
+}
+
+/// The first two commands use the two resources in order. The rest may use either.
+priv fn draw_display(mut t: std.Tape) -> DisplayList {
+    let list = golden_display()
+    list.commands = [
+        .DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        .DrawGlyphs { font: 1, size: 1.0, color: draw_color(mut t), glyphs: [] },
+    ]
+    list.width = draw_id(mut t)
+    for _ in 0..t.pick(5) {
+        let scope = t.pick(4)
+        if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) } }) }
+        if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
+        if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
+        list.commands.push(draw_paint(mut t))
+        if scope == 0 { list.commands.push(.PopTransform) }
+        if scope == 1 { list.commands.push(.PopClip) }
+        if scope == 2 { list.commands.push(.PopLayer) }
+    }
+    list
+}
+
+test "SceneOps survives write then read" {
+    verify.property(seed: 1, trials: 300) { mut t =>
+        let scene = draw_scene(mut t)
+        let .Ok(bytes) = try scene.encode() else { return false }
+        let .Ok(back) = try SceneOps.decode(bytes) else { return false }
+        back == scene && scene_is_safe(bytes)
+    }
+}
+
+test "DisplayList survives write then read" {
+    verify.property(seed: 2, trials: 300) { mut t =>
+        let list = draw_display(mut t)
+        let .Ok(bytes) = try list.encode() else { return false }
+        let .Ok(back) = try DisplayList.decode(bytes) else { return false }
+        back == list && display_is_safe(bytes)
+    }
+}
+
+test "Diagnostics survive write then read" {
+    verify.property(seed: 3, trials: 300) { mut t =>
+        let list: Vec<Diagnostic> = []
+        for _ in 0..t.pick(5) {
+            let severity = if t.bool() { Severity.Error } else { Severity.Warning }
+            list.push(Diagnostic { code: "BV${t.uint_span(1000, 9999)}", severity, feature: draw_name(mut t), message: draw_name(mut t), source: draw_source(mut t), fix: t.utf8(12) })
+        }
+        let report = Report.new(move list)
+        let .Ok(json) = try report.to_json() else { return false }
+        let .Ok(back) = try Report.from_json(json) else { return false }
+        back == report
+    }
+}
+
+/// True when the bytes are refused, or are exactly what the writer makes for the value read.
+priv fn scene_is_safe(bytes: [u8]) -> bool {
+    let .Ok(read) = try SceneOps.decode(bytes) else { return true }
+    let .Ok(again) = try read.encode() else { return false }
+    again == bytes
+}
+
+priv fn display_is_safe(bytes: [u8]) -> bool {
+    let .Ok(read) = try DisplayList.decode(bytes) else { return true }
+    let .Ok(again) = try read.encode() else { return false }
+    again == bytes
+}
+
+priv fn scene_is_refused(bytes: [u8]) -> bool {
+    let read = try SceneOps.decode(bytes)
+    read.is_err()
+}
+
+priv fn display_is_refused(bytes: [u8]) -> bool {
+    let read = try DisplayList.decode(bytes)
+    read.is_err()
+}
+
+test "damaged messages are refused or read canonically, and never crash" {
+    let scene = golden_scene().encode()?
+    let display = golden_display().encode()?
+    verify.property(seed: 4, trials: 2000) { mut t =>
+        let a = scene.clone()
+        let b = display.clone()
+        for _ in 0..t.uint_span(1, 4) {
+            let value = t.pick(256).to_u8()
+            a[t.pick(a.len())] = value
+            b[t.pick(b.len())] = value
+        }
+        scene_is_safe(a) && display_is_safe(b)
+    }
+}
+
+test "random bodies behind a good header are refused or read canonically" {
+    verify.property(seed: 5, trials: 2000) { mut t =>
+        let body = t.bytes(200)
+        let safe = true
+        for magic in ["BVSO", "BVDL"] {
+            let out = start_message(std.bytes.of_str(magic))
+            out.push_bytes(body)
+            let bytes = finish_message(move out) ?? []
+            safe = safe && scene_is_safe(bytes) && display_is_safe(bytes)
+        }
+        safe
+    }
+}
+
+test "every truncation or extra byte is refused, even when the length field agrees" {
+    for scene in [true, false] {
+        let whole = if scene { golden_scene().encode()? } else { golden_display().encode()? }
+        for size in 0..whole.len() {
+            let cut = std.bytes.Bytes.new()
+            cut.push_bytes(whole.view_of()[0..size])
+            assert if scene { scene_is_refused(cut) } else { display_is_refused(cut) }
+            if size >= 12 {
+                cut.put_u32_le(8, size.to_u32())
+                assert if scene { scene_is_refused(cut) } else { display_is_refused(cut) }
+            }
+        }
+        whole.push(0)
+        assert if scene { scene_is_refused(whole) } else { display_is_refused(whole) }
+        whole.put_u32_le(8, whole.len().to_u32())
+        assert if scene { scene_is_refused(whole) } else { display_is_refused(whole) }
+    }
+}
+
+test "text output cannot be split or coloured by project text" {
+    let d = Diagnostic { code: "BV2001", severity: .Error, feature: "a\nb", message: "\u{1b}[31mred", source: .None, fix: "" }
+    assert d.to_text() == "error[BV2001]: a b:  [31mred\n"
+}
