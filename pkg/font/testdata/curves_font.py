@@ -5,7 +5,7 @@
 #
 # Each glyph is one random curve that never turns up or down, closed by a straight line. Drawn at
 # 64 px, 64 units are one pixel. 60 curves bend by 3.75 px, 40 by 15.75 and 10 by 63.75, all
-# within 7%. How far a curve from a over c to b bends is |a - 2c + b|, the longer of x and y plus half
+# within 7%. The last one bends by 63.8 to 63.95, which tells a limit of 63.75 from one of 64. How far a curve from a over c to b bends is |a - 2c + b|, the longer of x and y plus half
 # of the shorter.
 import math
 import random
@@ -17,9 +17,9 @@ glyphs, cmap = {".notdef": TTGlyphPen(None).glyph()}, {}
 random.seed(4)
 
 
-def curve(limit):
+def curve(limit, low=0.93, high=1.07):
     while True:
-        bend = 64 * limit * random.uniform(0.93, 1.07)
+        bend = 64 * limit * random.uniform(low, high)
         turn, start = random.uniform(0, 2 * math.pi), random.uniform(0, 2 * math.pi)
         x, y = math.cos(turn), math.sin(turn)
         length = max(abs(x), abs(y)) + min(abs(x), abs(y)) / 2
@@ -36,8 +36,9 @@ def curve(limit):
         return moved if area < 0 else moved[::-1]
 
 
-for i, limit in enumerate([3.75] * 60 + [15.75] * 40 + [63.75] * 10):
-    a, c, b = curve(limit)
+curves = [curve(limit) for limit in [3.75] * 60 + [15.75] * 40 + [63.75] * 10]
+curves.append(curve(1, 63.8, 63.95))
+for i, (a, c, b) in enumerate(curves):
     pen = TTGlyphPen(None)
     pen.moveTo(a)
     pen.qCurveTo(c, b)

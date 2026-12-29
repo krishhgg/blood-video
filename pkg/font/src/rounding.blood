@@ -62,8 +62,7 @@ priv fn between(a: Spot, b: Spot, t: i64) -> Spot {
 }
 
 /// Two pieces for a bend below 3.75 px, 4 below 15.75, 8 below 63.75 and so on: always 1/4 px below a
-/// power of four. Measured for these three limits. Curves around 256 px fit too, but not one of them
-/// lies in the last quarter.
+/// power of four. Measured up to 255.75 px.
 priv fn pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     let x = distance(a.x - c.x, c.x - b.x)
     let y = distance(a.y - c.y, c.y - b.y)

@@ -149,7 +149,7 @@ The limits for curves come from 600 random curves that bend by about 3.75, 15 or
 | Around 64 px | 144 | 7 | 38 | **5** |
 | Around 256 px | 136 | 1 | 34 | **1** |
 
-Around 256 px the captures do not show whether the 1/4 px is there. Larger bends were not measured. Why a few curves do not follow the rule is not known. `curve_tests.blood` checks 110 more curves around the first three limits, which `testdata/curves_font.py` builds and `testdata/capture_curves.mjs` records on Linux x86-64.
+None of the curves around 256 px in this table lies between 255.75 and 256 px. So 60 more were drawn, with bends of 255.3 to 256.3 px. 39 of them tell, and the number changes between 255.73 and 255.75 px, with one curve that does not follow. Larger bends were not measured. Why a few curves do not follow the rule is not known. `curve_tests.blood` checks 111 more curves around the first three limits, which `testdata/curves_font.py` builds and `testdata/capture_curves.mjs` records on Linux x86-64.
 
 ### What a renderer does
 

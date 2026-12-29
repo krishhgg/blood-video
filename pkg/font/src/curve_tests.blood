@@ -29,9 +29,10 @@ test "curves near the limits look as in Chromium" {
         let f = parse(testdata("curves.ttf")?)?
         let at = 0u64
         let glyph = 0xE000u32
-        // Curves around 3.75, 15.75 and 63.75 px, and the sum of all differences. Limits of 4, 16 and
-        // 64 px give 6035, 17334 and 15986. Limits of 3.75, 15 and 60 px give 3519, 18683 and 16778.
-        let sets: [(u64, i64); 3] = [(60, 3519), (40, 14908), (10, 15986)]
+        // Curves around 3.75, 15.75 and 63.75 px and one of 63.84 px, and the sum of all differences.
+        // Limits of 4, 16 and 64 px give 6035, 17334, 15986 and 2320. Limits of 3.75, 15 and 60 px give
+        // 3519, 18683, 16778 and 715.
+        let sets: [(u64, i64); 4] = [(60, 3519), (40, 14908), (10, 15986), (1, 715)]
         for (count, most) in sets {
             let off = 0i64
             for _ in 0..count {

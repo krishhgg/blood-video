@@ -12,7 +12,7 @@ const require = createRequire(process.cwd() + '/');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
 
-const COUNT = 110;
+const COUNT = 111;
 const CELL = 200;
 // The origin in each picture.
 const [LEFT, BASE] = [8, 192];
