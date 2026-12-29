@@ -60,7 +60,7 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 
 ## How Chromium lays out a line
 
-Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
+Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
 
 - Ascent, descent and line gap come from hhea, or from the typographic values in OS/2 if the font sets that flag. Each is scaled and then rounded to a whole pixel. `line-height: normal` is their sum.
 - Half of the line gap goes above the text, rounded down.
@@ -101,6 +101,8 @@ The first and last rows are this package. The two in the middle are experiments 
 
 - SSIM: the hyphen and em dash in Poppins Regular at 96 px, 0.88 to 0.89, and at 12 px the equals sign and em dash in PT Serif Regular, 0.94, and the equals sign in PT Serif Bold, 0.70 to 0.77.
 - Ink: 164 at 12 px, 67 at 16 px, 32 at 24 px, none at 48 px, 2 at 96 px and none at 160 px. The worst is 14.6% too little. About half are the characters `. : ; = + "`.
+
+`reference_tests.blood` checks a stored sample of 424 of these drawings on every platform. 42 miss a pass line, and `testdata/known_misses.txt` lists them. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both, with Chrome Headless Shell 161.0.8219.4.
 
 Fractional y offsets have no reference, because Chromium does not draw them.
 
