@@ -29,6 +29,15 @@ test "the cache stays inside its limit" {
     }
 }
 
+test "the cache refuses a negative size, as a font does" {
+    let f = parse(sample())?
+    let c = MaskCache.new(1_000_000)
+    let black = Tone.of(0, 0, 0)
+    let by_font = try { f.mask(2, -20 * ONE, 0, 0, black)?.width } catch { OutOfRange.Size => 1000, _ => ? }
+    let by_cache = try { c.mask(0, f, 2, -20 * ONE, 0, 0, black)?.width } catch { OutOfRange.Size => 1000, _ => ? }
+    assert by_font == 1000 && by_cache == 1000 && c.len() == 0
+}
+
 test "colours share masks where they look the same" {
     let f = parse(sample())?
     let c = MaskCache.new(1_000_000)
