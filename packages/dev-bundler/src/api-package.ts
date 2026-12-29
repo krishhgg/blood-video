@@ -13,6 +13,8 @@ export interface ApiManifest {
   jsxRuntime: string;
   /** Exact import name to file, such as {"remotion": "./src/index.ts"}. */
   provides: Record<string, string>;
+  /** Exports `flushSync` and `unstable_batchedUpdates`, for code that imports them from react-dom. */
+  reactDom: string;
 }
 
 export interface ApiPackage extends ApiManifest {
@@ -25,8 +27,8 @@ export function readApiPackage(path: string): ApiPackage {
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
   const folder = realPath(path);
   const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
-  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.provides?.["remotion"]) {
-    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime" and "provides" with an entry for "remotion".`);
+  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.provides?.["remotion"]) {
+    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom" and "provides" with an entry for "remotion".`);
   }
   const absolute = (file: string) => {
     const target = join(folder, file);
@@ -37,6 +39,7 @@ export function readApiPackage(path: string): ApiPackage {
     folder,
     setup: absolute(manifest.setup),
     jsxRuntime: absolute(manifest.jsxRuntime),
+    reactDom: absolute(manifest.reactDom),
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }

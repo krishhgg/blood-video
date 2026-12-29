@@ -46,6 +46,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
   "bloodVideo": {
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
+    "reactDom": "./src/react-dom.ts",
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -53,11 +54,16 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
+- `reactDom` exports `flushSync` and `unstable_batchedUpdates`, as `react-dom` does.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
+
+A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
+
+`import { flushSync, unstable_batchedUpdates } from "react-dom"` works, also as `ReactDOM.flushSync` after `import * as ReactDOM`. Any other name, the default import, the module as an object, `require("react-dom")`, `import("react-dom")` and `react-dom/client` are BV1006, in dependencies too.
 
 The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
 

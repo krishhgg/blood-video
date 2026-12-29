@@ -1,6 +1,7 @@
 // Diagnostics, version 0: docs/contracts/diagnostics.md. It also lists the codes below.
 import { builtinModules } from "node:module";
 import type { Message } from "esbuild";
+import { ONLY_THESE } from "./react-dom.ts";
 
 export interface SourcePosition {
   /** Relative to the project root, with forward slashes. */
@@ -60,6 +61,8 @@ export interface Explanation {
   fix: string;
 }
 
+export const BROWSER_FIX = "Return the elements from the component instead of rendering them yourself. If a dependency imports it, use one that does not need a browser.";
+
 const isExplanation = (detail: unknown): detail is Explanation => typeof detail === "object" && detail !== null && "code" in detail && "fix" in detail;
 
 const builtins = new Set(builtinModules);
@@ -92,6 +95,9 @@ function explain(message: Message): Explanation {
     };
   }
   const missing = (/^No matching export in "blood-video:.*" for import "(.*)"/.exec(text) ?? /^Import "(.*)" will always be undefined .* in "blood-video:/.exec(text))?.[1];
+  if (missing !== undefined && text.includes('in "blood-video:react-dom"')) {
+    return { code: "needsBrowser", feature: `react-dom: ${missing}`, message: ONLY_THESE, fix: BROWSER_FIX };
+  }
   if (missing !== undefined) {
     return { code: "remotionExport", feature: missing, message: "this part of the API is not supported yet", fix: "Remove it or replace what it does." };
   }

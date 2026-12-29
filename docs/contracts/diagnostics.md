@@ -65,7 +65,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1003 | File of the npm package reached through an alias, a link or a file path |
 | BV1004 | Import not found |
 | BV1005 | Node built-in module |
-| BV1006 | `react-dom`, which needs a browser |
+| BV1006 | `react-dom`, which needs a browser. Only an `import` of `flushSync` or `unstable_batchedUpdates` works. |
 | BV1007 | File type that cannot be imported |
 | BV1008 | Import suffix, such as `?raw` |
 | BV1009 | `import()` or `require()` with a computed path. If the bundler cannot tell which files it loads, this is a warning in a dependency, where it may never run. If it finds an ES module that a CommonJS file cannot load this way, it is always an error. |

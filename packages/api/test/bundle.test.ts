@@ -252,6 +252,50 @@ registerRoot(() => <Composition id="Common" component={Video} width={6} height={
   }
 });
 
+// Both kinds of update are in one promise, so only flushSync() can make the difference.
+const FLUSH = `
+  import { createElement, useEffect, useRef, useState } from "react";
+  import { flushSync, unstable_batchedUpdates } from "react-dom";
+  import { Composition, registerRoot, useCurrentFrame } from "remotion";
+  const Video = () => {
+    const f = useCurrentFrame();
+    const [value, setValue] = useState(0);
+    const [seen, setSeen] = useState([]);
+    const drawn = useRef(0);
+    drawn.current = value;
+    useEffect(() => {
+      let current = true;
+      Promise.resolve().then(() => {
+        if (!current) return;
+        const batched = unstable_batchedUpdates((by) => (setValue(f + by), drawn.current === f + by), 1);
+        const flushed = flushSync(() => (setValue(f + 2), "result"));
+        setSeen([batched, flushed, drawn.current - f]);
+      });
+      return () => void (current = false);
+    }, [f]);
+    return createElement("p", null, JSON.stringify([value - f, ...seen]));
+  };
+  registerRoot(() => createElement(Composition, { id: "Flush", component: Video, width: 6, height: 4, fps: 30, durationInFrames: 9 }));
+`;
+test("flushSync() of react-dom renders before it returns", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "index.ts"), FLUSH);
+  const script = await bundled(join(folder, "index.ts"));
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const host = await load(realm, script);
+    const replayer = new Replayer();
+    for (const at of [3, 7, 0]) {
+      const { bytes, diagnostics } = await frame(host, "Flush", at);
+      assert.deepEqual(diagnostics, []);
+      assert.equal(replayer.apply(bytes).tree()[0]?.children?.[0]?.text, '[2,false,"result",2]', `frame ${at}`);
+    }
+  }
+});
+
 // Last, because the bundle replaces the clock of this process.
 test("Node and a context without Node's globals send the same bytes", async () => {
   assert.deepEqual(await messages(await load(nodeRealm(), titleCard), all), inOrder);
