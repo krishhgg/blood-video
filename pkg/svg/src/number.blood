@@ -1,0 +1,70 @@
+namespace bvideo.svg
+
+/// Where reading is. The bytes are passed to each function.
+@derive(Copy)
+priv struct Reader { at: u64 }
+
+priv fn is_space(b: u8) -> bool { b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 12 }
+
+priv fn skip_space(mut r: Reader, bytes: [u8]) { while r.at < bytes.len() && is_space(bytes[r.at]) { r.at += 1 } }
+
+/// Skips space with at most one comma in it.
+priv fn skip_separator(mut r: Reader, bytes: [u8]) {
+    skip_space(mut r, bytes)
+    if r.at < bytes.len() && bytes[r.at] == ',' {
+        r.at += 1
+        skip_space(mut r, bytes)
+    }
+}
+
+/// 0 or 1, one character.
+priv fn read_flag(mut r: Reader, bytes: [u8]) -> Option<f32> {
+    if r.at == bytes.len() || (bytes[r.at] != '0' && bytes[r.at] != '1') { return .None }
+    r.at += 1
+    .Some(if bytes[r.at - 1] == '1' { 1.0 } else { 0.0 })
+}
+
+priv fn skip_digits(mut r: Reader, bytes: [u8]) -> u64 {
+    let from = r.at
+    while r.at < bytes.len() && bytes[r.at] >= '0' && bytes[r.at] <= '9' { r.at += 1 }
+    r.at - from
+}
+
+/// The next number, as the `f32` that is nearest to it. If there is none, or it is too large, `at` stays. As in
+/// Chromium, digits have to follow a point, and an exponent above 38 is too large whatever stands before it.
+priv fn read_number(mut r: Reader, bytes: [u8]) -> Option<f32> {
+    let end = Reader { at: r.at }
+    if end.at < bytes.len() && (bytes[end.at] == '+' || bytes[end.at] == '-') { end.at += 1 }
+    let whole = skip_digits(mut end, bytes)
+    if end.at < bytes.len() && bytes[end.at] == '.' {
+        end.at += 1
+        if skip_digits(mut end, bytes) == 0 { return .None }
+    } else if whole == 0 { return .None }
+    let digits = end.at
+    if end.at < bytes.len() && (bytes[end.at] | 32) == 'e' && !is_unit(bytes, end.at) {
+        end.at += 1
+        let minus = end.at < bytes.len() && bytes[end.at] == '-'
+        if end.at < bytes.len() && (bytes[end.at] == '+' || bytes[end.at] == '-') { end.at += 1 }
+        let from = end.at
+        if skip_digits(mut end, bytes) == 0 { return .None }
+        let power = 0u64
+        for i in from..end.at { power = std.num.min(power * 10 + (bytes[i] - '0').to_u64(), 1000) }
+        if power > 38 && !minus { return .None }
+    }
+    // Without its exponent it has to fit too.
+    if to_f32(bytes[r.at..digits]) is .None { return .None }
+    let .Some(v) = to_f32(bytes[r.at..end.at]) else { return .None }
+    r.at = end.at
+    .Some(v)
+}
+
+/// Whether an `e` after the digits is no exponent: at the end of the data, and in `em` and `ex`. Then the number is
+/// read, and the letter is the mistake.
+priv fn is_unit(bytes: [u8], at: u64) -> bool { at + 1 == bytes.len() || bytes[at + 1] == 'm' || bytes[at + 1] == 'x' }
+
+priv fn to_f32(text: [u8]) -> Option<f32> {
+    let unsigned = if text[0] == '+' { text[1..] } else { text }
+    let .Ok(v) = (try std.num.parse_f64_bytes(unsigned)) else { return .None }
+    let near = v.to_f32()
+    if near.abs() < std.f32.INFINITY { .Some(near) } else { .None }
+}

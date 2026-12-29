@@ -1,0 +1,205 @@
+/// Reads the shapes of SVG: path data, lists of points and the basic shapes.
+///
+/// All of them become the same few segments. Arcs become conics, which are exact. A mistake in the data is never
+/// silent: what comes before it is still a shape, as SVG 2 says, and `problem` tells where it is.
+namespace bvideo.svg
+
+@derive(Copy, Eq, Show)
+pub enum Segment {
+    Move { to: bvideo.contract.Point },
+    Line { to: bvideo.contract.Point },
+    Quad { control: bvideo.contract.Point, to: bvideo.contract.Point },
+    Cubic { first: bvideo.contract.Point, second: bvideo.contract.Point, to: bvideo.contract.Point },
+    /// A part of an ellipse of at most 120 degrees. `weight` is the cosine of half of its angle, at least 0.5 and
+    /// below 1.
+    Conic { control: bvideo.contract.Point, to: bvideo.contract.Point, weight: f32 },
+    Close,
+}
+
+/// The first segment is `Move`. After `Close` comes `Move` or the end, and after `Move` another segment. All numbers
+/// are finite.
+@derive(Eq, Show)
+pub struct Path {
+    pub segments: Vec<Segment>
+    /// Where the first mistake is, in bytes from the start. A number that is too large for an `f32` is one too.
+    pub problem: Option<u64>
+}
+
+/// Most segments of one path.
+pub const MAX_SEGMENTS: u64 = 65536
+
+/// Most bytes of path data or of a list of points: enough for `MAX_SEGMENTS` arcs with 7 numbers of 8 characters.
+pub const MAX_BYTES: u64 = 4194304
+
+/// The data has more than `MAX_BYTES` bytes, or the path more than `MAX_SEGMENTS` segments.
+@derive(Copy, Eq, Show)
+pub struct TooLong {}
+
+priv const ORIGIN: bvideo.contract.Point = bvideo.contract.Point { x: 0.0, y: 0.0 }
+
+priv fn is_finite(p: bvideo.contract.Point) -> bool { p.x.abs() < std.f32.INFINITY && p.y.abs() < std.f32.INFINITY }
+
+/// Collects segments, and leaves out a `Move` that draws nothing.
+priv struct Pen {
+    out: Vec<Segment>
+    at: bvideo.contract.Point
+    /// Where the current subpath starts.
+    start: bvideo.contract.Point
+    /// Whether the last segment belongs to a subpath that can go on.
+    open: bool
+}
+
+priv fn new_pen() -> Pen { Pen { out: [], at: ORIGIN, start: ORIGIN, open: false } }
+
+priv fn move_to(mut pen: Pen, to: bvideo.contract.Point) {
+    pen.at = to
+    pen.start = to
+    pen.open = false
+}
+
+/// Adds a segment that ends at `to`. The first one of a subpath brings its `Move`.
+priv fn add_segment(mut pen: Pen, segment: Segment, to: bvideo.contract.Point) -> () fails { TooLong } {
+    if !pen.open { pen.out.push(Segment.Move { to: pen.start }) }
+    if pen.out.len() >= MAX_SEGMENTS { fail TooLong {} }
+    pen.out.push(segment)
+    pen.open = true
+    pen.at = to
+}
+
+priv fn add_line(mut pen: Pen, to: bvideo.contract.Point) -> () fails { TooLong } { add_segment(mut pen, Segment.Line { to }, to)? }
+
+/// The next subpath starts where this one does.
+priv fn close_path(mut pen: Pen) -> () fails { TooLong } {
+    add_segment(mut pen, Segment.Close, pen.start)?
+    pen.open = false
+}
+
+/// What the numbers of a command were read for: its letter in lower case, and whether its points are relative.
+@derive(Copy)
+priv struct Verb { letter: u8, relative: bool }
+
+/// The path of a `d` attribute. Up to the first mistake it is what Chromium draws. It also takes a comma before a
+/// command, as Chromium does, which the grammar does not have.
+pub fn parse_path(d: str) -> Path fails { TooLong } {
+    if d.len() > MAX_BYTES { fail TooLong {} }
+    let bytes = std.bytes.of_str(d)
+    let r = Reader { at: 0 }
+    let pen = new_pen()
+    skip_space(mut r, bytes)
+    if bytes[r.at..].starts_with(b"none") {
+        let rest = Reader { at: r.at + 4 }
+        skip_space(mut rest, bytes)
+        if rest.at == bytes.len() { return Path { segments: [], problem: .None } }
+    }
+    let verb: Option<Verb> = .None
+    // The last control point, for `s` and `t`.
+    let (cubic, quad): (Option<bvideo.contract.Point>, Option<bvideo.contract.Point>) = (.None, .None)
+    let begun = false
+    let shut = false
+    while r.at < bytes.len() {
+        let from = r.at
+        if verb_of(bytes[from]) is .Some(next) {
+            if !begun && next.letter != 'm' { return Path { segments: [], problem: .Some(from) } }
+            begun = true
+            r.at += 1
+            skip_space(mut r, bytes)
+            if next.letter == 'z' {
+                // A second one in a row does nothing.
+                if !shut { close_path(mut pen)? }
+                verb = .None
+                cubic = .None
+                quad = .None
+                shut = true
+                continue
+            }
+            verb = .Some(next)
+        }
+        let .Some(now) = verb else { return Path { segments: move pen.out, problem: .Some(from) } }
+        let count = match now.letter { 'h' | 'v' => 1u64, 'c' => 6, 's' | 'q' => 4, 'a' => 7, _ => 2 }
+        let n: [f32; 7] = [0.0; 7]
+        for i in 0..count {
+            if i > 0 { skip_separator(mut r, bytes) }
+            // The flags of an arc may stand without anything between them.
+            let next = if now.letter == 'a' && (i == 3 || i == 4) { read_flag(mut r, bytes) } else { read_number(mut r, bytes) }
+            let .Some(v) = next else { return Path { segments: move pen.out, problem: .Some(r.at) } }
+            n[i] = v
+        }
+        // Chromium adds in `f32` too.
+        let base = if now.relative { pen.at } else { ORIGIN }
+        let spot: fn(f32, f32, bvideo.contract.Point) -> bvideo.contract.Point = { x, y, base => bvideo.contract.Point { x: base.x + x, y: base.y + y } }
+        let to = match now.letter {
+            'h' => bvideo.contract.Point { x: base.x + n[0], y: pen.at.y },
+            'v' => bvideo.contract.Point { x: pen.at.x, y: base.y + n[0] },
+            'a' => spot(n[5], n[6], base),
+            _ => spot(n[count - 2], n[count - 1], base),
+        }
+        let (a, b) = (spot(n[0], n[1], base), spot(n[2], n[3], base))
+        let (next_cubic, next_quad): (Option<bvideo.contract.Point>, Option<bvideo.contract.Point>) = match now.letter {
+            'c' => (.Some(b), .None),
+            's' => (.Some(a), .None),
+            'q' => (.None, .Some(a)),
+            't' => (.None, .Some(mirrored(quad, pen.at))),
+            _ => (.None, .None),
+        }
+        let fits = is_finite(to) && match now.letter {
+            'c' => is_finite(a) && is_finite(b),
+            's' => is_finite(a) && is_finite(mirrored(cubic, pen.at)),
+            'q' => is_finite(a),
+            't' => is_finite(mirrored(quad, pen.at)),
+            _ => true,
+        }
+        if !fits { return Path { segments: move pen.out, problem: .Some(from) } }
+        match now.letter {
+            'm' => {
+                move_to(mut pen, to)
+                // More pairs of numbers are lines.
+                verb = .Some(Verb { letter: 'l', relative: now.relative })
+            },
+            'c' => add_segment(mut pen, Segment.Cubic { first: a, second: b, to }, to)?,
+            's' => add_segment(mut pen, Segment.Cubic { first: mirrored(cubic, pen.at), second: a, to }, to)?,
+            'q' => add_segment(mut pen, Segment.Quad { control: a, to }, to)?,
+            't' => add_segment(mut pen, Segment.Quad { control: mirrored(quad, pen.at), to }, to)?,
+            'a' => if !add_arc(mut pen, n[0], n[1], n[2], n[3] == 1.0, n[4] == 1.0, to)? { return Path { segments: move pen.out, problem: .Some(from) } },
+            _ => add_line(mut pen, to)?,
+        }
+        cubic = next_cubic
+        quad = next_quad
+        shut = false
+        skip_separator(mut r, bytes)
+    }
+    Path { segments: move pen.out, problem: .None }
+}
+
+/// The control point of a curve that goes on smoothly after one with `last`.
+priv fn mirrored(last: Option<bvideo.contract.Point>, at: bvideo.contract.Point) -> bvideo.contract.Point {
+    if last is .Some(p) { bvideo.contract.Point { x: 2.0 * at.x - p.x, y: 2.0 * at.y - p.y } } else { at }
+}
+
+priv fn verb_of(b: u8) -> Option<Verb> {
+    let letter = b | 32
+    match letter {
+        'm' | 'l' | 'h' | 'v' | 'c' | 's' | 'q' | 't' | 'a' | 'z' if b >= 'A' => .Some(Verb { letter, relative: b == letter }),
+        _ => .None,
+    }
+}
+
+/// The points of `points`, or none at all if something in it is not a number, as in Chromium. A number without a
+/// partner at the end is left out. Both are a problem.
+priv fn read_points(points: str) -> (Vec<bvideo.contract.Point>, Option<u64>) fails { TooLong } {
+    if points.len() > MAX_BYTES { fail TooLong {} }
+    let bytes = std.bytes.of_str(points)
+    let r = Reader { at: 0 }
+    let out: Vec<bvideo.contract.Point> = []
+    skip_space(mut r, bytes)
+    while r.at < bytes.len() {
+        let from = r.at
+        let .Some(x) = read_number(mut r, bytes) else { return ([], .Some(r.at)) }
+        skip_separator(mut r, bytes)
+        if r.at == bytes.len() { return (out, .Some(from)) }
+        let .Some(y) = read_number(mut r, bytes) else { return ([], .Some(r.at)) }
+        skip_separator(mut r, bytes)
+        if out.len() >= MAX_SEGMENTS { fail TooLong {} }
+        out.push(bvideo.contract.Point { x, y })
+    }
+    (out, .None)
+}
