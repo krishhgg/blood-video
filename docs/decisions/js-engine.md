@@ -76,7 +76,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
-At commit 45679f4, the native writer and the one in JavaScript wrote the same bytes in 15,090 frames: the title card and the moving elements in order and shuffled, 300 random projects, and projects whose frames fail or add fonts.
+At commit 7e4da76, the native writer and the one in JavaScript wrote the same bytes in 15,090 frames: the title card and the moving elements in order and shuffled, 300 random projects, and projects whose frames fail or add fonts.
 
 These are processor times on a busy, shared 16-core arm64 machine. The third line is processor time divided by 8, so it assumes 8 free processors.
 
