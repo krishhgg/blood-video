@@ -29,7 +29,11 @@ let request: Request | null = null;
 let mounted: Mounted | null = null;
 /** Lives longer than a mount, so that a new mount removes what the old one sent. */
 const scene = new Scene();
-let messageLost = false;
+/** Set when no later frame can be right any more. Every call then throws it. */
+let broken: Error | null = null;
+function check(): void {
+  if (broken !== null) throw broken;
+}
 let selected: { id: string; props: Record<string, unknown> } | null = null;
 let rootElement: ReactElement | null = null;
 let thrown: { error: unknown } | null = null;
@@ -49,14 +53,18 @@ function unmount() {
   mounted.mount.render(null);
   finishReactWork();
   mounted = null;
-  leaving = true; // Before forget(), so that a change that cannot be undone stops the next request too.
   forget();
+  leaving = true;
 }
 /** Puts everything that the environment owns back to where loading has left it. */
 function forget() {
   resetHolds();
   dropTimers();
-  undoChanges();
+  try {
+    undoChanges();
+  } catch (error) {
+    throw (broken = error as Error);
+  }
   takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
 }
 
@@ -69,7 +77,7 @@ function collect() {
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
 function start(next: Request): void {
-  if (messageLost) throw new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
+  check();
   request = next;
   diagnostics = [];
   thrown = null;
@@ -128,12 +136,14 @@ function waiting(on: string[], fonts: FontRequest[]): Result {
   return { status: "waiting", on, fonts };
 }
 function settle(id: number, error: string | null): void {
+  check();
   // A late answer for a font that nobody waits for any more is not the one that poll() needs.
   if (settleFont(id, error)) unanswered = false;
 }
 
 /** To be called when the host has run all promise jobs and, if the last answer listed fonts, has settled at least one of them. */
 function poll(): Result {
+  check();
   if (!finished && request && leaving) {
     // The host has run the promise jobs that were left.
     leaving = false;
@@ -194,14 +204,14 @@ function poll(): Result {
 
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {
-    messageLost = true;
+    broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));
   }
   finished = true;
   const fontsToUse = addedFonts();
   for (const { font, added, by, failed } of missingFonts()) {
     if (!couldUse(stage, [font.family])) continue;
-const what = failed ? `this font could not be read in ${by}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
+    const what = failed ? `this font could not be read in ${by}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
     diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failed ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
   diagnostics.push(...dropTimers());
@@ -212,5 +222,5 @@ const what = failed ? `this font could not be read in ${by}, and no component as
 const repeated = (compositions: CompositionInfo[]) =>
   [...new Set(compositions.map(({ id }) => id).filter((id, index, ids) => ids.indexOf(id) !== index))].map((id) => problem("badComposition", `composition "${id}"`, "more than one composition has this id", "Give each one its own id."));
 
-export const engine = { version: 0, fireLoadTimer, start, poll, settleFont: settle } as const;
+export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoadTimer()), start, poll, settleFont: settle } as const;
 export type Engine = typeof engine;

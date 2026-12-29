@@ -29,6 +29,8 @@ export function undoChanges(): void {
   askedNow.clear();
 }
 
+/** They all arrive here as the same request. */
+const FREEZING = "Object.freeze(), Object.seal() or Object.preventExtensions()";
 /** An object that a frame may write to, but only for itself. What could not be undone is refused. */
 export function untilFrameEnds(name: string, target: object): object {
   const refuseToStay = (what: string) => refuse("browserGlobal", `${what} on ${name}`, "a frame cannot make a change here that stays, because later frames would see it", "Do it at the top of a module, or keep the value in the component.");
@@ -53,7 +55,7 @@ export function untilFrameEnds(name: string, target: object): object {
       return Reflect.deleteProperty(target, part);
     },
     setPrototypeOf: (_, prototype) => (evaluating ? refuseToStay("Object.setPrototypeOf()") : Reflect.setPrototypeOf(target, prototype)),
-    preventExtensions: () => (evaluating ? refuseToStay("Object.freeze()") : Reflect.preventExtensions(target)),
+    preventExtensions: () => (evaluating ? refuseToStay(FREEZING) : Reflect.preventExtensions(target)),
   });
 }
 const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
@@ -255,7 +257,9 @@ export const setCurrentFrame = (name: string): void => void (currentFrame = name
 function rememberFont(font: FontRequest, added: boolean): void {
   if (!evaluating) return;
   askedNow.set(font.id, added || (askedNow.get(font.id) ?? false));
-  if (!frameFonts.has(font.id) || (added && !frameFonts.get(font.id)!.added)) frameFonts.set(font.id, { font, added, by: currentFrame, failed: false });
+  const known = frameFonts.get(font.id);
+  if (known === undefined) frameFonts.set(font.id, { font, added, by: currentFrame, failed: false });
+  else if (added && !known.added) Object.assign(known, { added, by: known.failed ? known.by : currentFrame });
 }
 /**
  * Fonts from earlier frames that this one, which is complete, does not have. There are two reasons, and they cannot be told apart here:
@@ -345,7 +349,7 @@ class FontFace {
       const settle = (error: string | null) => {
         const known = frameFonts.get(request.id);
         if (known && error !== null) Object.assign(known, { failed: true, by: currentFrame });
-        else if (known) known.failed = false;
+        else if (known?.failed) Object.assign(known, { failed: false, by: currentFrame });
         finish(error);
       };
       const job = { request, settle };
@@ -402,7 +406,7 @@ function only(name: string, known: object, message: string, fix: string): object
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
-    preventExtensions: () => refuse("browserGlobal", `Object.freeze() on ${name}`, message, fix),
+    preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");

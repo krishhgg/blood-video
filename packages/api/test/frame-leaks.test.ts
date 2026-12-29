@@ -284,15 +284,18 @@ test("a late answer for a font of an earlier frame is not the answer that the ne
 
 // What a frame does, whether it is refused, and what every frame shows.
 const LOOKS = '[process.env.K, process.env.OLD, process.env.INHERITED, process.mine, Object.isFrozen(process.env), Object.isExtensible(process)]';
+const FREEZING = "Object.freeze(), Object.seal() or Object.preventExtensions()";
 const STAYS: [name: string, loading: string, change: string, refused: string | null][] = [
   ["Getter", "", 'Object.defineProperty(process.env, "K", { get: () => "x" })', "Object.defineProperty() without configurable: true on process.env"],
   ["FixedValue", "", 'Object.defineProperty(process.env, "OLD", { value: "x", configurable: false })', "Object.defineProperty() without configurable: true on process.env"],
   ["Prototype", "", 'Object.setPrototypeOf(process.env, { INHERITED: "x" })', "Object.setPrototypeOf() on process.env"],
-  ["Freeze", "", "Object.freeze(process.env)", "Object.freeze() on process.env"],
+  ["Freeze", "", "Object.freeze(process.env)", `${FREEZING} on process.env`],
+  ["Seal", "", "Object.seal(process.env)", `${FREEZING} on process.env`],
+  ["PreventExtensions", "", "Object.preventExtensions(process.env)", `${FREEZING} on process.env`],
   ["GetterOnProcess", "", 'Object.defineProperty(process, "mine", { get: () => "x" })', "Object.defineProperty() without configurable: true on process"],
   ["PrototypeOfProcess", "", 'Object.setPrototypeOf(process, { mine: "x" })', "Object.setPrototypeOf() on process"],
-  ["FreezeProcess", "", "Object.freeze(process)", "Object.freeze() on process"],
-  ["AfterReplacing", 'process.env = { ...process.env, SET: "1" };', 'process.env.K = "x"; Object.freeze(process.env)', "Object.freeze() on process.env"],
+  ["FreezeProcess", "", "Object.freeze(process)", `${FREEZING} on process`],
+  ["AfterReplacing", 'process.env = { ...process.env, SET: "1" };', 'process.env.K = "x"; Object.freeze(process.env)', `${FREEZING} on process.env`],
   ["ChangeableGetter", "", 'Object.defineProperty(process.env, "K", { get: () => "x", configurable: true })', null],
   ["Assignment", "", 'process.env.K = "x"; process.env.OLD = "y"; delete process.env.OLD; process.mine = 1; process.env = { K: "z" }', null],
   ["FixedWhileLoading", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'process.env.K = "x"', null],
@@ -328,7 +331,7 @@ test("the objects of the page cannot get another prototype or be frozen", async 
   for (const object of ["document", "document.fonts", "crypto", "Intl"]) {
     const change = (what: string) => `(() => { try { ${what}; } catch {} })()`;
     const project = FONT_PROJECT(`Changes: () => { useEffect(() => { ${change(`Object.setPrototypeOf(${object}, { title: "x" })`)}; ${change(`Object.freeze(${object})`)}; }, []); return null; }`);
-    assert.deepEqual(await codesOf(project, "Changes", [0, 1]), [0, 1].map(() => [`BV3007 Object.setPrototypeOf() on ${object}`, `BV3007 Object.freeze() on ${object}`]), object);
+    assert.deepEqual(await codesOf(project, "Changes", [0, 1]), [0, 1].map(() => [`BV3007 Object.setPrototypeOf() on ${object}`, `BV3007 ${FREEZING} on ${object}`]), object);
   }
 });
 
@@ -336,6 +339,7 @@ test("a font that could not be read in one composition is an error in another on
   // Alone, Other asks for the font itself. After Bad, the loader remembers that it has run.
   const loaders = {
     beforeLoading: 'let loaded = false; const load = async () => { if (loaded) return; loaded = true; const font = new FontFace("Bad", "url(/bad.ttf)"); try { await font.load(); document.fonts.add(font); } catch {} };',
+    addingAnyway: 'let loaded = false; const load = async () => { if (loaded) return; loaded = true; const font = new FontFace("Bad", "url(/bad.ttf)"); await font.load().catch(() => {}); document.fonts.add(font); };',
     withoutWaiting: 'let loaded = false; const load = async () => { if (loaded) return; loaded = true; document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")); };',
   };
   for (const [name, loader] of Object.entries(loaders)) {
@@ -357,6 +361,50 @@ test("a font that could not be read in one composition is an error in another on
     } finally {
       quickjs.dispose();
     }
+  }
+});
+
+test("after a change that cannot be undone, nothing is rendered any more", async () => {
+  // The project keeps the object behind process.env and changes it there, which goes around every check.
+  const project = await scriptOf(`// @ts-nocheck
+    import { createElement as h, useEffect, useState } from "react";
+    import { Composition, delayRender, registerRoot, useCurrentFrame } from "remotion";
+    const raw = { a: 1 };
+    process.env = raw;
+    globalThis.rendered = 0;
+    const Scene = () => {
+      const f = useCurrentFrame();
+      globalThis.rendered++;
+      useEffect(() => {
+        if (f === 0) { process.env.b = 2; Object.defineProperty(raw, "b", { configurable: false }); }
+        if (f === 2) { delayRender("late"); new FontFace("Late", "url(/late.ttf)").load(); }
+      }, [f]);
+      return h("p", null, String(process.env.b));
+    };
+    registerRoot(() => { globalThis.rendered++; return h(Composition, { id: "A", component: Scene, width: 6, height: 4, fps: 30, durationInFrames: 9 }); });
+  `);
+  const quickjs = await quickJsRealm();
+  try {
+    for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+      const host = await load(realm, project);
+      const failure = /What a frame did to process\.env\.b cannot be undone/;
+      const rendered = () => realm.run("rendered");
+      await assert.rejects(ask(host, { kind: "frame", composition: "A", props: "{}", frame: 0 }), failure, engine);
+      const before = rendered();
+      assert.notEqual(before, "0");
+      for (const frame of [1, 2, 3, 2, 1]) {
+        await assert.rejects(ask(host, { kind: "frame", composition: "A", props: "{}", frame }), failure, `${engine}, frame ${frame}`);
+        // Also a host that goes on after start() has thrown.
+        await host.runJobs();
+        assert.throws(() => host.engine.poll(), failure, engine);
+      }
+      await assert.rejects(ask(host, { kind: "list" }), failure, engine);
+      assert.throws(() => host.engine.settleFont(1, null), failure, engine);
+      assert.throws(() => realm.run("bloodVideo.fireLoadTimer()"), failure, engine);
+      assert.equal(rendered(), before, `${engine}: no component runs again`);
+    }
+  } finally {
+    quickjs.dispose();
   }
 });
 
