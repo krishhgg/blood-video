@@ -7,7 +7,12 @@ The bundler writes a folder. Everything after it reads that folder and nothing e
   "version": 0,
   "script": { "path": "bundle.js", "bytes": 6, "sha256": "…" },
   "source_map": { "path": "bundle.js.map", "bytes": 3, "sha256": "…" },
-  "stylesheets": [{ "path": "styles/0.css", "bytes": 3, "sha256": "…" }],
+  "stylesheets": [
+    {
+      "file": { "path": "styles/0.css", "bytes": 3, "sha256": "…" },
+      "source_map": { "path": "styles/0.css.map", "bytes": 7, "sha256": "…" }
+    }
+  ],
   "assets": [
     {
       "url": "public/logo.png",
@@ -21,7 +26,7 @@ The file follows [the JSON rules](README.md#rules-for-json), so a bundle has exa
 
 - **script** is one UTF-8 script with no `import` or `export`. It holds the project, React and our writing API.
 - **source_map** is a version 3 source map for the script. Its source paths are relative to the project root and use `/`. Some characters in them, such as `é`, `#` and `%`, are percent-encoded, as in a URL. They name the files that were bundled: for a package the installed file, and for generated code the generated file, even if these come with source maps of their own. `sourcesContent` has the text of each of them, but not the source map that a file carries in itself. That is cut out, up to 100 times in one file and in `data:` URLs with up to 7 others inside each other. Beyond that, or if the two cannot be told apart, the text is `null` and the bundler gives the warning BV1023 with the file and the reason. A source is `null`, without a text, if the bundler cannot show that its name and text are from a file of the bundle. Diagnostics use it to name the user's file and line.
-- **stylesheets** are in cascade order.
+- **stylesheets** are in cascade order. Each has a source map of its own, with the same kind of paths, so that a diagnostic can name the file and line of a rule. It has no `sourcesContent`, and a source is `null` as in the script's map, and also if it is not a file but a `data:` URL. For compiled CSS, such as the output of Tailwind, it names the compiled file, even if that comes with a source map. Two things are known about `@import` with a condition, such as `@import "a.css" print`: the `@media` rule that the bundler makes from the condition has the position of the start of the imported file, not of the `@import`, and a file that is imported under two conditions is in the sheet twice, with the same positions.
 - **assets** holds every image, font, video and sound. For each font in the bundle whose content is that of a file in the [font lock file](font-lock.md), the assets also hold the licence of its family. The licences of other fonts are up to the project. `url` is the exact string the script uses, such as an image's `src` or an audio record's `asset`. Assets are sorted by the UTF-8 bytes of `url`, and each URL appears once. Two URLs may share a file.
 - **path** is relative to the folder that holds `bundle.json` and uses `/`. It cannot contain `..`, `.`, empty parts, `:`, `\` or control characters (U+0000 to U+001F and U+007F to U+009F).
 - **bytes** is the file size, at most 2^53 − 1.

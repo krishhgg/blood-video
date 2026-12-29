@@ -16,7 +16,7 @@ import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
-import { loaderOf, readable } from "./loader.ts";
+import { cssLoaderOf, loaderOf, readable, readableCss } from "./loader.ts";
 import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
@@ -81,6 +81,7 @@ const RESOLVING = Symbol("already in our resolver");
 const BANNER = "/* Blood Video development bundle, made with esbuild. A Blood bundler replaces this step before release. */";
 
 const CODE = /\.[cm]?[jt]sx?$/;
+const CSS = /\.css$/;
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 
@@ -457,7 +458,7 @@ const listed = (path: string, contents: Uint8Array) => ({ path, bytes: contents.
 const copyPath = ({ path, sha256 }: Asset) => `assets/${sha256}${(/\.[a-z0-9]+$/i.exec(path)?.[0] ?? "").toLowerCase()}`;
 
 /** bundle.json, version 0: docs/contracts/bundle.md. The key order is part of the format. */
-function manifest(script: Uint8Array, map: Uint8Array, styles: Uint8Array, assets: readonly Asset[]): Uint8Array {
+function manifest(script: Uint8Array, map: Uint8Array, styles: Uint8Array, stylesMap: Uint8Array, assets: readonly Asset[]): Uint8Array {
   // Equal files with the same name share one URL.
   const byUrl = new Map(assets.map((asset) => [asset.url, { url: asset.url, file: { path: copyPath(asset), bytes: asset.size, sha256: asset.sha256 } }]));
   return Buffer.from(
@@ -465,7 +466,7 @@ function manifest(script: Uint8Array, map: Uint8Array, styles: Uint8Array, asset
       version: 0,
       script: listed("bundle.js", script),
       source_map: listed("bundle.js.map", map),
-      stylesheets: [listed("styles.css", styles)],
+      stylesheets: [{ file: listed("styles.css", styles), source_map: listed("styles.css.map", stylesMap) }],
       // URLs are ASCII, so this is also their byte order.
       assets: [...byUrl.values()].sort((a, b) => byText(a.url, b.url)),
     }),
@@ -479,6 +480,7 @@ interface Output {
   script: string;
   map: string;
   styles: Buffer;
+  stylesMap: string;
   /** The lines of the script, from 0, where the output of a build starts. */
   starts: number[];
   /** By input, how many bytes of the script or the styles come from it. */
@@ -486,6 +488,9 @@ interface Output {
   /** The addresses that the script still imports from. */
   addresses: Set<string>;
 }
+
+/** The map of a project without style sheets. */
+const NO_STYLES = '{"version":3,"sources":[],"names":[],"mappings":""}';
 
 function outputOf({ outputFiles, metafile }: Built): Output {
   const contents = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
@@ -497,7 +502,7 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   // In the script, an `import` has become a require().
   const imports = Object.values(metafile.outputs).flatMap((output) => output.imports);
   const addresses = new Set(imports.filter(({ external, kind, path }) => external && kind === "require-call" && ADDRESS.test(path)).map(({ path }) => path));
-  return { script, map, styles: contents("bundle.css"), starts: [0], sizes, addresses };
+  return { script, map, styles: contents("bundle.css"), stylesMap: contents("bundle.css.map").toString() || NO_STYLES, starts: [0], sizes, addresses };
 }
 
 const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
@@ -632,18 +637,18 @@ async function looseFiles({ root, own }: Context, inputs: esbuild.Metafile["inpu
 function readableFiles(root: string, inputs: esbuild.Metafile["inputs"]): esbuild.Plugin | null {
   const files = new Map<string, string>();
   for (const input of Object.keys(inputs)) {
-    if (input.startsWith(`${OWN}:`) || !isOnDisk(input) || !CODE.test(input) || Object.hasOwn(inputs, `(disabled):${input}`)) continue;
+    if (input.startsWith(`${OWN}:`) || !isOnDisk(input) || !(CODE.test(input) || CSS.test(input)) || Object.hasOwn(inputs, `(disabled):${input}`)) continue;
     const code = readFileSync(resolve(root, input), "utf8");
-    const text = readable(code);
+    const text = CSS.test(input) ? readableCss(code) : readable(code);
     if (text !== code) files.set(resolve(root, input), text);
   }
   if (files.size === 0) return null;
   return {
     name: "blood-video-readable",
     setup(build) {
-      build.onLoad({ filter: CODE, namespace: "file" }, ({ path }) => {
+      build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|css)$/, namespace: "file" }, ({ path }) => {
         const contents = files.get(path);
-        return contents === undefined ? undefined : { contents, loader: loaderOf(path) };
+        return contents === undefined ? undefined : { contents, loader: CSS.test(path) ? cssLoaderOf(path) : loaderOf(path) };
       });
     },
   };
@@ -692,7 +697,7 @@ async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"],
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, stylesMap: strictSide.stylesMap, starts: [0, looseSide.script.split("\n").length - 1], sizes, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
   } catch (error) {
     return failures(context, error);
   }
@@ -737,7 +742,7 @@ function inputPath(source: string, inputs: esbuild.Metafile["inputs"]): string |
  */
 function withoutForeignSources({ root, assets }: Context, map: string, inputs: esbuild.Metafile["inputs"]): string {
   const payload = JSON.parse(map) as SourceMapPayload;
-  const { sources, sourcesContent, names } = payload;
+  const { sources, sourcesContent = [], names } = payload;
   // Programs count the bytes that are not UTF-8 in different ways.
   const plain = (text: string) => text.replace(/^\uFEFF/, "").replace(/\uFFFD+/g, "\uFFFD");
   const isOwn = (source: string | null, index: number) => {
@@ -754,13 +759,19 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
     const file = resolve(root, path);
     if (isImportableAsset(path)) return text === assets.get(file)?.url;
     const code = readFileSync(file, "utf8");
-    return [code, readable(code)].some((own) => plain(own) === plain(text));
+    return [code, readable(code), readableCss(code)].some((own) => plain(own) === plain(text));
   };
   const own = sources.map(isOwn);
   if (own.every(Boolean)) return map;
   const kept = <T>(list: readonly T[]) => list.map((one, index) => (own[index] ? one : null));
   // The list does not say which source a name is from.
   return JSON.stringify({ ...payload, sources: kept(sources), sourcesContent: kept(sourcesContent), names: names.map(() => "") });
+}
+
+/** The map of the style sheet has no texts. The name of a data: URL is its whole text, so it is left out. */
+function withoutTexts(map: string): string {
+  const { version, sources, names, mappings } = JSON.parse(map) as SourceMapPayload;
+  return JSON.stringify({ version, sources: sources.map((source) => (source?.startsWith("dataurl:") ? null : source)), names, mappings });
 }
 
 const major = (version: string) => version.split(".")[0];
@@ -971,6 +982,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, styles, starts, sizes } = output;
+  const stylesMap = withoutTexts(withoutForeignSources(context, output.stylesMap, built.metafile.inputs));
   const map = withoutForeignSources(context, output.map, built.metafile.inputs);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
   // Each build may keep or drop other files, so only the last one can say what the script imports.
@@ -996,10 +1008,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...report(diagnostics),
     ok: true,
     files: {
-      "bundle.json": manifest(script, Buffer.from(cleanMap), styles, assets),
+      "bundle.json": manifest(script, Buffer.from(cleanMap), styles, Buffer.from(stylesMap), assets),
       "bundle.js": script,
       "bundle.js.map": Buffer.from(cleanMap),
       "styles.css": styles,
+      "styles.css.map": Buffer.from(stylesMap),
     },
     copies: new Map(assets.map((asset) => [copyPath(asset), join(root, asset.path)])),
     inputs,

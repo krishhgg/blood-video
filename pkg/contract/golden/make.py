@@ -146,7 +146,7 @@ def bundle():
         "version": 0,
         "script": file("bundle.js", b"script"),
         "source_map": file("bundle.js.map", b"map"),
-        "stylesheets": [file("styles/0.css", b"css")],
+        "stylesheets": [{"file": file("styles/0.css", b"css"), "source_map": file("styles/0.css.map", b"css map")}],
         "assets": [
             {"url": "public/logo.png", "file": file("assets/logo.png", b"logo")},
             {"url": "public/t\u00eftle.woff2", "file": file("assets/title.woff2", b"font")},
