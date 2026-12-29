@@ -1,0 +1,154 @@
+/// The `blood-video` program.
+namespace bvideo.render
+
+@derive(std.Json)
+priv struct Timings {
+    workers: u64
+    width: u32
+    height: u32
+    frames: u32
+    /// Wall time in nanoseconds: until the bundle is ready, until the check is done, until the first
+    /// frame is handed over, and until the output has its name.
+    bundled_ns: u64
+    checked_ns: u64
+    first_frame_ns: u64
+    total_ns: u64
+    /// Time in the workers, added up over all frames and workers.
+    work: Times
+    peak_rss_bytes: u64
+}
+
+priv fn disk(path: str, e: std.sys.IoError) -> Stopped { stopped(problem("BV6020", path, "cannot be written: ${e.kind.message()}", "Check that the folder exists, the free space and your rights.")) }
+
+priv fn read_props(text: str) -> str needs { std.sys.Fs } fails { Stopped } {
+    let json = if text.trim().starts_with("{") { text.clone() } else {
+        std.sys.Fs.read_text(text) catch { _ => fail stopped(problem("BV3031", "--props", "the file $text cannot be read", "Give a JSON object, or a file with one.")) }
+    }
+    json
+}
+
+/// A name beside `path` that nothing has yet.
+priv fn beside(path: str, end: str) -> str needs { std.sys.Fs } {
+    let (process, number) = std.sys.Fs.temp_seed(path)
+    "$path.$process-$number.$end"
+}
+
+priv fn remove_all(path: str) needs { std.sys.Fs } { std.sys.Fs.remove_tree(path) catch { std.sys.IoError { .. } => {} } }
+
+priv fn default_workers() -> u64 needs { std.tasks.Tasks } { std.num.clamp(std.tasks.Tasks.width() / 2, 1, 8) }
+
+/// Whether frames can go to `folder`: it does not exist, or is empty.
+priv fn is_free(folder: str) -> bool needs { std.sys.Fs } fails { Stopped } {
+    if !(std.sys.Fs.exists(folder) catch { e => fail disk(folder, e) }) { return true }
+    // A name that cannot be listed belongs to a file, which stays.
+    let names = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return false }
+    names.is_empty()
+}
+
+test "frames never replace a file or a folder with something in it" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w/empty")?
+        std.sys.Fs.make_dir_all("/w/full")?
+        std.sys.Fs.write("/w/full/a", std.bytes.of_str("a"))?
+        assert is_free("/w/new")?
+        assert is_free("/w/empty")?
+        assert !is_free("/w/full")?
+        assert !is_free("/w/full/a")?
+    }
+}
+
+/// PNG files in a new folder. The folder gets its name when all of them are there.
+priv fn pngs(job: Job, signals: std.sys.SignalWatcher, output: str) -> Summary
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+    let .Some(folder) = job.pngs else { fail stopped(problem("BV9003", "render", "there is no folder for the frames", "")) }
+    if !is_free(output)? { fail stopped(problem("BV6020", output, "this is a file, or a folder that is not empty", "Give the name of a new folder.")) }
+    defer remove_all(folder)
+    let sink = Sink.new(.None)
+    defer sink.close()
+    let summary = run_frames(job, signals, mut sink)?
+    // This takes the place of an empty folder, and fails if somebody put a file into it meanwhile.
+    std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
+    summary
+}
+
+priv fn save_text(path: Option<str>, text: str) -> () needs { std.sys.Fs } fails { Stopped } {
+    if path is .Some(p) { std.sys.Fs.write_atomic(p, std.bytes.of_str(text)) catch { e => fail disk(p, e) } }
+}
+
+/// Bundles, opens and chooses. `folder` is where a new bundle goes.
+priv fn prepare(o: Options, folder: str) -> (Job, Vec<Found>) needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.tasks.Tasks } fails { Stopped } {
+    let props = read_props(o.props)?
+    let is_bundle = std.sys.Fs.exists(std.path.join(o.entry, "bundle.json")) catch { std.sys.IoError { .. } => false }
+    let warnings: Vec<Found> = if is_bundle { [] } else { bundle(o.entry, folder)? }
+    let project = open_project(if is_bundle { o.entry } else { folder }) catch { d => fail stopped(d) }
+    let video = find_composition(project, props, o.composition)?
+    let (first, last) = o.frames ?? (0, video.duration - 1)
+    if last >= video.duration { fail stopped(problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", "Give frames that it has.")) }
+    let workers = std.num.min(if o.workers == 0 { default_workers() } else { o.workers }, (last - first).to_u64() + 1)
+    let pngs: Option<str> = if o.kind == .Png { .Some(beside(o.output, "part")) } else { .None }
+    (Job { project, video, props, first, last, workers, pngs, hashes: o.hashes.is_some() }, warnings)
+}
+
+/// Writes the files that `--hashes` and `--timings` ask for.
+priv fn save_extras(o: Options, job: Job, summary: Summary, start: u64, bundled: u64) -> () needs { std.sys.Fs } fails { Stopped } {
+    let lines = ""
+    for i in 0..summary.hashes.len() { lines.push("${job.first.to_u64() + i} ${summary.hashes[i]}\n") }
+    save_text(o.hashes, lines)?
+    let timings = Timings {
+        workers: job.workers, width: job.video.width, height: job.video.height, frames: job.last - job.first + 1
+        bundled_ns: bundled - start, checked_ns: summary.checked - start, first_frame_ns: summary.first_frame - start, total_ns: std.perf.now_ns() - start
+        work: summary.times, peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0
+    }
+    save_text(o.timings, std.json.encode(timings))?
+}
+
+/// Runs the bundle once to ask for its compositions.
+priv fn find_composition(p: Project, props: str, id: str) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
+    let list = try { compositions(p, props)? } catch { e => fail Stopped { list: [explain(e)] } }
+    choose(list, id) catch { d => fail stopped(d) }
+}
+
+priv fn compositions(p: Project, props: str) -> str needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.load("bundle.js", p.script)?
+    rt.compositions(props)?
+}
+
+priv fn run(o: Options) -> Vec<Found> needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+    let start = std.perf.now_ns()
+    let folder = beside(o.output, "bundle")
+    defer remove_all(folder)
+    let (job, warnings) = prepare(o, folder)?
+    let bundled = std.perf.now_ns()
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV9003", "signals", "Ctrl-C cannot be watched: ${kind.message()}", "")) }
+    let done = if o.kind == .Png { try pngs(job, signals, o.output) } else { try save_video(job, signals, o.output) }
+    std.sys.Signals.close(move signals) catch { std.sys.IoError { .. } => {} }
+    let summary = done?
+    save_extras(o, job, summary, start, bundled)?
+    collect(mut warnings, summary.found.clone())
+    warnings
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.Unsafe } { provide { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native } {
+        let args = std.os.args()
+        if args.len() > 0 && args[0] == "openh264" { return bvideo.openh264.run_program(args.slice(1, args.len())) }
+        let options = try {
+            if args.is_empty() || args[0] != "render" { fail BadUsage {} }
+            parse(args.slice(1, args.len()))?
+        } catch {
+            BadUsage {} => { std.sys.Stdio.eprintln(USAGE); return 2 }
+        }
+        try {
+            print(run(options)?, options.json)
+            0
+        } catch {
+            Stopped { list } => {
+                in_order(mut list)
+                print(list, options.json)
+                if list.len() == 1 && list[0].diagnostic.code == "BV6021" { 130 } else { 1 }
+            }
+        }
+    } }
+}

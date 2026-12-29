@@ -1,0 +1,107 @@
+# The render command: design
+
+Status: a proposal. Nothing on this page is promised before the code that does it is merged.
+
+```sh
+blood-video render <entry> <composition> <output> [options]
+blood-video openh264 <command>
+```
+
+The second line is the tool of `pkg/openh264`, which installs or removes the H.264 library on Linux. There is one program.
+
+The kind of output follows from its name:
+
+| Output | Result |
+|---|---|
+| `video.mp4` | H.264 in MP4 |
+| `frames/` (ends with `/`) | One PNG file for each frame, `000000.png` and up. Needs no encoder. The folder must be new or empty. |
+
+Any other name is an error, and says these two.
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--props <JSON or file.json>` | Props over the composition's `defaultProps` |
+| `--frames <first>-<last>` | Only these frames, both included |
+| `--workers <n>` | How many frames are made at the same time. The default follows from the number of processors, once we have measured which number is best. |
+| `--hashes <file>` | Writes the SHA-256 of the raw pixels of each frame. CI compares this file between platforms and worker counts. |
+| `--timings <file>` | Writes the time of each stage as JSON |
+| `--json` | Prints problems as one diagnostics report instead of text |
+
+Nothing else. An option that changes the picture, such as a scale or a quality, comes only when somebody needs it.
+
+## Stages
+
+```text
+1 bundle    entry -> folder            Node, for development only
+2 open      bundle.json, script        checks every file against its SHA-256
+3 choose    composition, props, rate
+4 check     look for problems          no output exists yet
+5 frames    worker 0..n                evaluate -> tree -> layout -> display list -> pixels
+6 write     in frame order             encoder -> muxer -> file, or PNG files
+7 finish    rename to the final name
+```
+
+**Bundling.** Until there is a bundler in Blood, the command starts `node packages/dev-bundler/src/cli.ts` in this repository. An entry that is a folder with a `bundle.json` skips this step, so rendering itself never needs Node.
+
+**The check** evaluates and lays out frames without drawing them, with all workers. This costs a fraction of drawing: in the first run on boxes 0.9 ms against 6 ms for a frame. It looks at every frame, because a component can appear at any of them. A problem at frame 30 is therefore found before anything is written. Its time is a stage of its own in `--timings`.
+
+**The frames** are checked again when they are rendered. The two are equal unless the project depends on something outside the frame number, which is a problem of its own. An error here deletes the partial output.
+
+## Workers and memory
+
+The main thread writes. Each of the `n` workers owns one JavaScript runtime, one tree, one drawer and its caches. Workers share only what never changes: the script, and the bytes of the images and fonts.
+
+- Worker `k` makes the frames `k`, `k + n`, `k + 2n` and so on. Neighbouring frames cost about the same, so the workers stay busy. A fixed pattern also means that a project with a mistake, such as a counter in `useState`, gives the same output in every run with the same `n`.
+- Each worker has one channel with one place to the writer. The writer takes from the channels in turn, which gives the frames in order. A worker waits while its place is full. At most `2n + 1` pictures therefore exist, whatever the length of the video.
+- The writer gives the memory of a written picture back to its worker.
+- `pkg/draw` splits a picture into bands and draws them on the task pool that the workers use too. Whether that helps when several workers run is not measured yet. With one worker it gives the shortest time to the first frame.
+- For a correct project, `n` changes nothing, because a tree depends only on its frame. The hashes are compared for 1, 4 and 8 workers.
+- The encoder decides about its own threads. It gets every frame from the writer, one after another.
+
+## Fonts and images
+
+`evaluate` lists the fonts of a frame. Before a worker lays the frame out, it loads each font that it does not have yet: it looks the URL up in the bundle, checks the SHA-256 and reads the file. This happens for every frame, because a later frame can name more. A font that is not in the bundle, does not load, or asks for something that we cannot do (a range of weights, `stretch`, `unicodeRange`) is an error at that frame. Images are read once, when the bundle is opened, so that layout has their sizes.
+
+## Errors
+
+All problems are [diagnostics](contracts/diagnostics.md) with a code, a file, a line and a fix. A frame with an error is still laid out, so that one run reports what JavaScript found and what CSS found. Each problem is printed once, with the first frame that has it, sorted by that frame and then by file and line.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The output is complete |
+| 1 | The project, the bundle or the system has a problem, and there is no output |
+| 2 | Wrong arguments |
+| 130 | Stopped with Ctrl-C |
+
+After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached a limit of time or memory, because every such frame can take a minute, and after 20 different problems. The report then says with BV3032 that some frames were not checked. During the render everything stops.
+
+**Nothing with the final name exists after an error.** A video is written to temporary files beside it, and `rename` is the last step. PNG files go to a temporary folder beside the final one, which is renamed in the same way. A file that was there before stays as it was.
+
+**Stopping.** The first failure, or Ctrl-C, sets one flag. Workers look at it between frames, the writer stops, and the temporary files are deleted. A worker inside JavaScript normally ends at the latest after the runtime's limit of 60 seconds. If the process is killed, temporary files can stay, but never the final name.
+
+### Projects from strangers
+
+The runtime checks its time limit between steps of JavaScript, so one long built-in call can run past it, and a thread cannot be stopped from inside the process. The command therefore does not promise to end. Whoever renders projects that they do not trust must start `blood-video render` as a process of its own, with a time limit and a memory limit from outside, and kill it when it passes one. That is safe for the output: a killed render never leaves a file with the final name, and its temporary files can be recognised by theirs.
+
+This limit belongs to the service that starts the command. A `--timeout` option could later do the same by starting the render as a child process. Phase 1 does not have it.
+
+## The encoder
+
+Stages 1 to 5 do not know which encoder follows. The workers make PNG files themselves, because that takes longer than drawing. For a video, the writer gives each finished picture to Apple's encoder or to OpenH264. The two encoders have the same functions, so everything before them is the same code on every platform.
+
+One type, `Sink`, holds the encoder, and the system decides which: Apple's on macOS, OpenH264 on Linux. The command never downloads anything. The encoder is opened after the check and before the first frame is drawn, so that a missing library does not hide the problems of the project. If it is missing, the command stops with BV6001 and says how to install it. The encoder checks the size and the rate at the same point.
+
+A rate such as 29.97 becomes 30000/1001. A rate that has no exact fraction with a small denominator is an error.
+
+A picture that is not opaque goes into H.264 on black, as a player shows it, and into PNG as it is.
+
+## Open questions
+
+1. What a video does with a frame that is not opaque has to be compared with the reference before it is fixed.
+2. For phase 2: the check could give the frames to the workers in another order than the render, and compare the hashes of the display lists. That finds projects whose picture depends on the order of the frames.
+
+## A known difference from the reference
+
+On the box project in `fixtures/first`, single pixels at rounded corners differ from the reference by up to 51 of 255. Chromium draws a page in tiles of 256 pixels, and its rounded corners depend on where a tile ends. We drew the same box, 100x100 with a radius of 24, at 24 distances from the edge of a tile: at 17 of them the largest difference was 25 at the top corners and 13 at the bottom ones, and at the distances 5, 9 and 13 pixels it was 25 and 51. The 25 and 13 are the rest that the corner rule in `pkg/draw` leaves. We do not copy the tiles.

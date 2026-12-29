@@ -1,0 +1,113 @@
+/// The end of the chain for a video file: an encoder, the muxer and the file.
+namespace bvideo.render
+
+priv fn media(e: bvideo.contract.MediaError) -> Stopped {
+    let why = match e { .Invalid { why } | .Unsupported { why } | .Failed { why } => why.clone() }
+    stopped(problem("BV6020", "video", why, ""))
+}
+
+priv fn time_of(job: Job, n: u32) -> bvideo.contract.FrameTime fails { Stopped } { bvideo.contract.FrameTime.of(job.video.rate, (n - job.first).to_u64()) catch { e => fail media(e) } }
+
+priv fn to_frame(move frame: Option<bvideo.contract.CpuFrame>) -> bvideo.contract.Frame fails { Stopped } {
+    match move frame {
+        .Some(f) => .Cpu { frame: move f },
+        .None => fail stopped(problem("BV9003", "render", "a frame came without pixels", "")),
+    }
+}
+
+priv fn memory_of(move frame: bvideo.contract.Frame) -> Vec<u8> {
+    match move frame { .Cpu { frame: f } => f.bytes, _ => [] }
+}
+
+/// Where the frames go. The lists have at most one item: `Option` cannot be changed in place.
+linear struct Sink {
+    /// The name of the video. Without one, the workers store PNG files.
+    output: Option<str>
+    /// Linux: Cisco's OpenH264.
+    linux: Vec<bvideo.openh264.Encoder>
+    /// macOS: Apple's hardware encoder.
+    mac: Vec<bvideo.encode_mac.Encoder>
+    file: Vec<bvideo.file.Writer<bvideo.mp4.Muxer>>
+    has_track: bool
+    packets: Vec<bvideo.contract.Packet>
+}
+
+fn Sink.new(move output: Option<str>) -> Sink { Sink { output, linux: [], mac: [], file: [], has_track: false, packets: [] } }
+
+/// Bits for each pixel. This gives 20 Mbit/s for 1920x1080 at 30 fps.
+priv const BITS_PER_PIXEL: f64 = 0.32
+
+priv const MACOS: u8 = 1
+
+/// Opens the encoder of this system, then the file. This comes after the check, so that a missing
+/// encoder does not hide the problems of the project.
+fn Sink.open(mut sink: Sink, job: Job) -> ()
+    needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs } fails { Stopped } {
+    let .Some(output) = sink.output else { return }
+    let video = job.video
+    if std.os.target_os() == MACOS {
+        let time = time_of(job, job.first)?
+        let bits = video.width.to_f64() * video.height.to_f64() * video.fps * BITS_PER_PIXEL
+        sink.mac.push(bvideo.encode_mac.Encoder.open(bvideo.encode_mac.Config {
+            width: video.width, height: video.height, timescale: time.timescale, frame_duration: time.duration, bit_rate: std.f64.clamp(bits, 1_000_000.0, 200_000_000.0).to_i32(), cpu_frames: true
+        }) catch { x => fail media(x) })
+    } else {
+        let library = try { bvideo.openh264.find(bvideo.openh264.data_folder()?)? } catch { d => {
+            let other = "${d.fix} A folder of PNG files works without it: give an output name that ends with `/`."
+            fail stopped(bvideo.contract.Diagnostic { fix: other, ..d })
+        } }
+        sink.linux.push(bvideo.openh264.Encoder.open(library, bvideo.openh264.Config { width: video.width, height: video.height, rate: video.rate }) catch { d => fail stopped(d) })
+    }
+    sink.file.push(bvideo.file.Writer.create(output, bvideo.mp4.Muxer.new()) catch { x => fail media(x) })
+}
+
+/// Gives a frame to the encoder, and returns its memory.
+fn Sink.put(mut sink: Sink, job: Job, n: u32, move frame: Option<bvideo.contract.CpuFrame>) -> Vec<u8>
+    needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
+    if sink.file.is_empty() { return [] }
+    let time = time_of(job, n)?
+    let picture = to_frame(move frame)?
+    if !sink.linux.is_empty() { sink.linux[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+    if !sink.mac.is_empty() { sink.mac[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+    sink.store()?
+    memory_of(move picture)
+}
+
+/// Stores the packets. The encoder knows its track once the first packet exists.
+fn Sink.store(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
+    if sink.packets.is_empty() { return }
+    try {
+        if !sink.has_track {
+            for e in sink.linux { let _ = sink.file[0].add_track(e.track()?)? }
+            for e in sink.mac { let _ = sink.file[0].add_track(e.track()?)? }
+            sink.has_track = true
+        }
+        for p in sink.packets { sink.file[0].write(0, p)? }
+    } catch { e => fail media(e) }
+    sink.packets.clear()
+}
+
+/// Writes the rest. The file gets its name here, and not before.
+fn Sink.finish(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
+    if !sink.linux.is_empty() { let _ = sink.linux[0].finish(mut sink.packets) catch { x => fail media(x) } }
+    if !sink.mac.is_empty() { let _ = sink.mac[0].finish(mut sink.packets) catch { x => fail media(x) } }
+    sink.store()?
+    if !sink.file.is_empty() { sink.file[0].finish() catch { x => fail media(x) } }
+}
+
+/// Deletes the file if it is not finished.
+fn Sink.close(move sink: Sink) needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } {
+    let Sink { linux, mac, file, .. } = move sink
+    for e in move linux { e.close() }
+    for e in move mac { e.close() }
+    for f in move file { f.close() }
+}
+
+priv fn save_video(job: Job, signals: std.sys.SignalWatcher, output: str) -> Summary
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+    let sink = Sink.new(.Some(output.clone()))
+    defer sink.close()
+    let summary = run_frames(job, signals, mut sink)?
+    sink.finish()?
+    summary
+}

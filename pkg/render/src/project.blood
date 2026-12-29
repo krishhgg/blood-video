@@ -1,0 +1,108 @@
+/// Opens a bundle, checks its files, and picks the composition.
+namespace bvideo.render
+
+/// What all workers share. Nothing in it changes during a render.
+pub struct Project {
+    priv folder: str
+    priv script: str
+    priv assets: Vec<bvideo.contract.Asset>
+    priv images: Vec<bvideo.scene.ImageFacts>
+}
+
+@derive(std.Json)
+priv struct Listed {
+    id: str
+    width: u32
+    height: u32
+    fps: f64
+    @std.Json(rename: "durationInFrames") duration: u32
+}
+
+pub struct Composition {
+    pub id: str
+    pub width: u32
+    pub height: u32
+    pub duration: u32
+    pub fps: f64
+    pub rate: timeline.Timebase
+}
+
+priv fn unreadable(path: str, why: str) -> bvideo.contract.Diagnostic { problem("BV1030", path, why, "Bundle the project again.") }
+
+/// A file of the bundle, if it still has the content that the bundle lists.
+priv fn read_listed(folder: str, file: bvideo.contract.BundleFile) -> Vec<u8> needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let bytes = std.sys.Fs.read(std.path.join(folder, file.path)) catch { std.sys.IoError { kind, .. } => fail unreadable(file.path, "this file of the bundle cannot be read: ${kind.message()}") }
+    if !file.matches(bytes) { fail unreadable(file.path, "this file of the bundle has changed since it was made") }
+    bytes
+}
+
+priv fn asset_of(p: Project, url: str) -> Option<bvideo.contract.BundleFile> {
+    for a in p.assets { if a.url == url { return .Some(a.file.clone()) } }
+    .None
+}
+
+priv fn is_picture(url: str) -> bool {
+    for end in [".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"] { if url.ends_with(end) { return true } }
+    false
+}
+
+/// Every listed file is checked here, so that nothing can be missing later.
+priv fn open_project(folder: str) -> Project needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let text = std.sys.Fs.read_text(std.path.join(folder, "bundle.json")) catch { _ => fail unreadable("bundle.json", "the bundle's list of files cannot be read") }
+    let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
+    let source = read_listed(folder, bundle.script)?
+    let script = std.text.from_utf8(source) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    let images: Vec<bvideo.scene.ImageFacts> = []
+    for a in bundle.assets {
+        let bytes = read_listed(folder, a.file)?
+        if !is_picture(a.url) { continue }
+        // A picture that cannot be read matters only if a frame shows it. Layout then reports it as missing.
+        let info = try bvideo.picture.image_info(bytes)
+        if info is .Ok(i) { images.push(bvideo.scene.ImageFacts { url: a.url.clone(), width: i.width, height: i.height }) }
+    }
+    Project { folder: folder.clone(), script, assets: bundle.assets.clone(), images }
+}
+
+/// The exact fraction for a rate. 29.97 and its relatives stand for n * 1000 / 1001.
+priv fn rate_of(fps: f64) -> Option<timeline.Timebase> {
+    if !(fps > 0.0 && fps <= 1000.0) { return .None }
+    let made: fn(f64, u64) -> Option<timeline.Timebase> = { num, den => (try timeline.Timebase.new(num.to_u64(), den)).ok() }
+    if fps == fps.floor() { return made(fps, 1) }
+    let nominal = fps.ceil()
+    if (nominal * 1000.0 / 1001.0 - fps).abs() < 0.005 { return made(nominal * 1000.0, 1001) }
+    for den in 2..1001u64 {
+        let num = fps * den.to_f64()
+        if num == num.floor() { return made(num, den) }
+    }
+    .None
+}
+
+priv fn choose(list: str, id: str) -> Composition fails { bvideo.contract.Diagnostic } {
+    let all = std.json.decode<Vec<Listed>>(list) catch { std.json.Bad { .. } => fail problem("BV9003", "compositions", "the project's list of compositions has a form that is not known", "") }
+    let names: Vec<str> = []
+    for c in all {
+        if c.id != id {
+            names.push(c.id.clone())
+            continue
+        }
+        let .Some(rate) = rate_of(c.fps) else { fail problem("BV3010", "fps={${c.fps}}", "this frame rate is not a fraction that a video can hold", "Use a whole number, or a rate such as 29.97.") }
+        return Composition { id: c.id.clone(), width: c.width, height: c.height, duration: c.duration, fps: c.fps, rate }
+    }
+    fail problem("BV3010", id, "the project has no composition with this id", if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })
+}
+
+test "frame rates become exact fractions" {
+    for (fps, num, den) in [(30.0f64, 30u64, 1u64), (29.97f64, 30000, 1001), (23.976f64, 24000, 1001), (30000.0f64 / 1001.0f64, 30000, 1001), (59.94f64, 60000, 1001), (12.5f64, 25, 2)] {
+        let .Some(rate) = rate_of(fps) else { fail std.NotFound {} }
+        assert rate.num() == num && rate.den() == den
+    }
+    for fps in [0.0f64, -1.0f64, 3.14159265f64, std.f64.NAN, 1001.0f64] { assert rate_of(fps).is_none() }
+}
+
+test "a composition is found by its id" {
+    let list = r#"[{"id":"A","width":8,"height":6,"fps":30,"durationInFrames":5,"defaultProps":{},"diagnostics":[]}]"#
+    let c = choose(list, "A")?
+    assert c.width == 8 && c.height == 6 && c.duration == 5
+    let fix = try { let _ = choose(list, "B")?; "" } catch { bvideo.contract.Diagnostic { fix, .. } => fix }
+    assert fix == "Use one of: A."
+}

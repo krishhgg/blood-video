@@ -116,5 +116,15 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6006 | Cannot use the folder or file of the OpenH264 library |
 | BV6007 | The OpenH264 download failed or was not the pinned file |
 | BV6008 | The H.264 encoder does not take this picture size or setting |
+| BV1030 | File of the bundle missing or changed |
+| BV1031 | The development bundler cannot run |
+| BV3030 | The code of the project failed |
+| BV3031 | `--props` is not valid |
+| BV5010 | Cannot be drawn yet |
+| BV5011 | Frame that cannot be drawn |
+| BV3032 | A part of the frames was not checked |
+| BV6020 | The output cannot be written |
+| BV6021 | Stopped by the user |
+| BV9003 | A message inside the program that does not fit |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

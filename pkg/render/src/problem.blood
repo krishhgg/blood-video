@@ -1,0 +1,77 @@
+/// What stops a render, and how it is printed.
+namespace bvideo.render
+
+/// A diagnostic with the first frame that has it, and the JavaScript stack if there is one.
+@derive(Eq, Show)
+pub struct Found { pub frame: Option<u32>, pub diagnostic: bvideo.contract.Diagnostic, pub stack: str = "" }
+
+/// Several problems at once, as an error.
+@derive(Show)
+pub struct Stopped { pub list: Vec<Found> }
+
+/// Most problems that are printed one by one.
+priv const MOST_SHOWN: u64 = 50
+
+priv fn problem(code: str, feature: str, message: str, fix: str) -> bvideo.contract.Diagnostic {
+    bvideo.contract.Diagnostic { code: code.clone(), severity: .Error, feature: feature.clone(), message: message.clone(), source: .None, fix: fix.clone() }
+}
+
+priv fn stopped(move diagnostic: bvideo.contract.Diagnostic) -> Stopped { Stopped { list: [Found { frame: .None, diagnostic }] } }
+
+priv fn is_error(f: Found) -> bool { f.diagnostic.severity == .Error }
+
+/// Adds what is new. The same problem in a later frame says nothing more.
+priv fn collect(mut all: Vec<Found>, move more: Vec<Found>) {
+    for new in move more {
+        let known = false
+        for old in mut all {
+            if old.diagnostic == new.diagnostic {
+                known = true
+                if (new.frame ?? 0) < (old.frame ?? 0) { old.frame = new.frame }
+            }
+        }
+        if !known { all.push(move new) }
+    }
+}
+
+priv fn order(a: Found, b: Found) -> std.Ordering {
+    let place: fn(Found) -> (str, u32, u32) = { f => if f.diagnostic.source is .Some(p) { (p.file.clone(), p.line, p.column) } else { ("", 0u32, 0u32) } }
+    let (file, line, column) = place(a)
+    let (other_file, other_line, other_column) = place(b)
+    let steps = [
+        (a.frame ?? 0).cmp(b.frame ?? 0), file.cmp(other_file), line.cmp(other_line), column.cmp(other_column),
+        a.diagnostic.code.cmp(b.diagnostic.code), a.diagnostic.feature.cmp(b.diagnostic.feature),
+    ]
+    for step in steps { if step != .Equal { return step } }
+    .Equal
+}
+
+/// By frame, then by file and line, so that the text does not depend on the workers.
+priv fn in_order(mut all: Vec<Found>) {
+    all.sort_by({ (a: Found, b: Found) -> std.Ordering => order(a, b) })
+}
+
+priv fn print(all: Vec<Found>, as_json: bool) needs { std.sys.Stdio } {
+    if as_json {
+        let list = [f.diagnostic.clone() for f in all]
+        let text = try { bvideo.contract.Report.new(move list).to_json()? } catch { _ => "a problem has text that the report cannot hold" }
+        std.sys.Stdio.eprintln(text)
+        return
+    }
+    for i in 0..std.num.min(all.len(), MOST_SHOWN) {
+        std.sys.Stdio.eprintln(all[i].diagnostic.to_text().trim())
+        if (all[i].frame ?? 0) > 0 { std.sys.Stdio.eprintln("  first in frame ${all[i].frame ?? 0}") }
+        if !all[i].stack.is_empty() { std.sys.Stdio.eprintln(all[i].stack) }
+    }
+    if all.len() > MOST_SHOWN { std.sys.Stdio.eprintln("and ${all.len() - MOST_SHOWN} more. --json lists all.") }
+}
+
+test "the same problem is kept once, with its first frame, in a fixed order" {
+    let blur = problem("BV2001", "filter", "no", "")
+    let sound = problem("BV7001", "Audio", "no", "")
+    let all: Vec<Found> = []
+    collect(mut all, [Found { frame: .Some(9), diagnostic: blur.clone() }, Found { frame: .Some(4), diagnostic: sound.clone() }])
+    collect(mut all, [Found { frame: .Some(2), diagnostic: blur.clone() }, Found { frame: .Some(7), diagnostic: sound.clone() }])
+    in_order(mut all)
+    assert all == [Found { frame: .Some(2), diagnostic: blur }, Found { frame: .Some(4), diagnostic: sound }]
+}

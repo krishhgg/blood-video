@@ -1,0 +1,247 @@
+/// One worker: a JavaScript runtime, a tree and a drawer of its own.
+namespace bvideo.render
+
+/// Glyph masks that one worker keeps, in bytes.
+priv const GLYPH_CACHE: u64 = 32_000_000
+
+/// Different problems after which one worker stops its check.
+priv const MOST_CHECKED: u64 = 20
+
+/// Nanoseconds of work, added up over the frames of all workers.
+@derive(Copy, std.Json)
+pub struct Times {
+    pub open: u64 = 0
+    pub check: u64 = 0
+    pub script: u64 = 0
+    pub layout: u64 = 0
+    pub draw: u64 = 0
+    /// Making PNG files or the hash, in the worker.
+    pub store: u64 = 0
+}
+
+fn Times.add(mut t: Times, u: Times) {
+    t.open += u.open
+    t.check += u.check
+    t.script += u.script
+    t.layout += u.layout
+    t.draw += u.draw
+    t.store += u.store
+}
+
+/// What all workers of one render read.
+priv struct Job {
+    project: Project
+    video: Composition
+    /// JSON.
+    props: str
+    first: u32
+    last: u32
+    workers: u64
+    /// The folder for PNG files. Without one, the pixels go to the writer.
+    pngs: Option<str>
+    hashes: bool
+}
+
+priv enum Message {
+    /// The answer to the check of all its frames.
+    Checked { found: Vec<Found> },
+    Frame { number: u32, hash: str, frame: Option<bvideo.contract.CpuFrame> },
+    Failed { found: Vec<Found> },
+    Done { times: Times },
+}
+
+priv struct Worker {
+    tree: bvideo.scene.Tree
+    drawer: bvideo.draw.Drawer
+    /// URLs of the fonts that are loaded.
+    fonts: Vec<str>
+    times: Times
+}
+
+/// The bundle could not be run at all. The runtime refuses more calls after this.
+priv fn explain(e: bvideo.js.Error) -> Found {
+    let (message, stack) = match e {
+        .Exception { message } => (message.clone(), ""),
+        .RunLimit { message } => ("it ran for too long", message.clone()),
+        .Stalled { reason } => ("a frame waits for something that never comes: $reason", ""),
+        .WaitLimit { reason } => ("a frame waited for too long: $reason", ""),
+        .OutOfMemory => ("there is not enough memory", ""),
+        other => ("$other", ""),
+    }
+    if stack.is_empty() && message.contains("\n") {
+        let end = message.find("\n") ?? message.len()
+        stack = message[end + 1..message.len()].clone()
+        message = message[0..end].clone()
+    }
+    Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, "Correct the project's code."), stack }
+}
+
+priv fn at_frame(n: u32, move d: bvideo.contract.Diagnostic) -> Found { Found { frame: .Some(n), diagnostic: d } }
+
+priv fn is_number(text: str) -> bool {
+    let _ = std.num.parse_u32(text) catch { std.Malformed { .. } => return false, std.Overflow { .. } => return false }
+    true
+}
+
+/// Loads the fonts that this worker does not have yet.
+priv fn Worker.load_fonts(mut w: Worker, job: Job, wanted: Vec<bvideo.js.FontRequest>) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    for f in wanted {
+        if w.fonts.contains(f.url) { continue }
+        let name = "font ${f.family}"
+        let .Some(file) = asset_of(job.project, f.url) else { fail problem("BV4002", name, "${f.url} is not in the bundle", "Put the font file in the public folder.") }
+        if f.style != "normal" && f.style != "italic" { fail problem("BV4001", name, "the style ${f.style} is not supported", "Use normal or italic.") }
+        if f.weight != "normal" && f.weight != "bold" && !is_number(f.weight) { fail problem("BV4001", name, "the weight ${f.weight} is not supported", "Use one number for each file.") }
+        if f.stretch != "normal" { fail problem("BV4001", name, "the width ${f.stretch} is not supported", "Remove `stretch`.") }
+        if f.unicode_range != "U+0-10FFFF" && f.unicode_range != "U+0-10ffff" { fail problem("BV4001", name, "a font for a part of the characters is not supported", "Remove `unicodeRange`, and use one file with all characters.") }
+        let bytes = read_listed(job.project.folder, file)?
+        let hash = std.crypto.sha256(bytes)
+        let parsed = font.parse(move bytes) catch {
+            font.Unsupported { feature, .. } => fail problem("BV4001", name, "${f.url} uses $feature, which is not supported", "Use a TrueType file (.ttf) without it."),
+            _ => fail problem("BV4002", name, "${f.url} is damaged", "Replace the file."),
+        }
+        w.drawer.add_font(hash, 0, move parsed)
+        w.fonts.push(f.url.clone())
+    }
+}
+
+/// Everything about a frame but its pixels. Goes on after an error, so that one look finds what
+/// JavaScript, layout and painting have to say.
+priv fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.contract.DisplayList> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
+    let start = std.perf.now_ns()
+    let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
+    let evaluated = std.perf.now_ns()
+    w.times.script += evaluated - start
+    defer w.times.layout += std.perf.now_ns() - evaluated
+    let before = found.len()
+    let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9003", "diagnostics", "the project reported a problem in a form that is not known", "")].to_vec() }
+    for d in move reported {
+        let stack = if d.severity == .Error { (out.stack ?? "").clone() } else { "" }
+        found.push(Found { frame: .Some(n), diagnostic: d, stack })
+    }
+    try { w.load_fonts(job, out.fonts)? } catch { d => found.push(at_frame(n, d)) }
+    let scene = bvideo.contract.SceneOps.decode(out.ops) catch { e => { found.push(at_frame(n, problem("BV9003", "scene message", "$e", ""))); return .None } }
+    if !scene.audio.is_empty() { found.push(at_frame(n, problem("BV7001", "sound", "sound is not supported yet", "Remove it."))) }
+    w.tree.apply(scene.ops) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
+    let laid = bvideo.scene.lay_out(w.tree, job.project.images, job.video.width, job.video.height)
+    let painted = bvideo.scene.paint(move laid, job.video.width, job.video.height)
+    for d in painted.found.list { found.push(at_frame(n, d.clone())) }
+    for i in before..found.len() { if is_error(found[i]) { return .None } }
+    .Some(painted.list)
+}
+
+priv fn png_name(folder: str, n: u32) -> str {
+    let digits = "$n"
+    std.path.join(folder, "${std.text.repeat("0", std.num.max(digits.len(), 6) - digits.len())}$digits.png")
+}
+
+priv fn Worker.draw(mut w: Worker, job: Job, n: u32, list: bvideo.contract.DisplayList, move buffer: Vec<u8>) -> Message needs { std.sys.Fs, std.tasks.Tasks } fails { bvideo.contract.Diagnostic } {
+    let start = std.perf.now_ns()
+    let frame = w.drawer.draw(list, move buffer) catch {
+        bvideo.draw.Error.Unsupported { feature, .. } => fail problem("BV5010", feature, "this cannot be drawn yet", "Remove it."),
+        e => fail problem("BV5011", "frame $n", "it cannot be drawn: $e", ""),
+    }
+    let drawn = std.perf.now_ns()
+    w.times.draw += drawn - start
+    let hash = if job.hashes { std.enc.hex_str(std.crypto.sha256(frame.bytes)) } else { "" }
+    let sent: Option<bvideo.contract.CpuFrame> = .None
+    if job.pngs is .Some(folder) {
+        let path = png_name(folder, n)
+        // PNG stores colours that are not multiplied by alpha.
+        if frame.picture.alpha != .Opaque { fail problem("BV6020", "frame $n", "it is not opaque, and such a PNG file cannot be written yet", "Give the outermost element a background colour.") }
+        let packed = image.png_encode(image.Image { w: frame.picture.width, h: frame.picture.height, pixels: frame.bytes }) catch { e => fail problem("BV6020", path, "the PNG file cannot be made: $e", "") }
+        std.sys.Fs.write(path, packed) catch { std.sys.IoError { kind, .. } => fail problem("BV6020", path, "cannot be written: ${kind.message()}", "Check the free space and your rights in that folder.") }
+    } else {
+        sent = .Some(frame)
+    }
+    w.times.store += std.perf.now_ns() - drawn
+    Message.Frame { number: n, hash, frame: sent }
+}
+
+/// The frames of worker `k`: every `workers`-th one.
+priv fn next_of(job: Job, n: u32) -> Option<u32> {
+    let next = n.to_u64() + job.workers
+    if next > job.last.to_u64() { .None } else { .Some(next.to_u32()) }
+}
+
+/// Checks its frames, waits for the word, and renders them. Ends early when a channel is closed.
+priv fn run_worker(k: u64, job: Job, out: std.sync.Channel<Message>, go: std.sync.Channel<bool>, back: std.sync.Channel<Vec<u8>>) needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
+    let w = Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE), fonts: [], times: Times {} }
+    try { work(mut w, k, job, out, go, back)? } catch {
+        e => { let _ = out.send(.Failed { found: [explain(e)] }) },
+    }
+}
+
+/// Looks at the frames of this worker from `from` on. After an error in JavaScript the runtime is of
+/// no more use. Then this returns the frame to go on with, or none if the check is over.
+priv fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, mut found: Vec<Found>, out: std.sync.Channel<Message>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
+    let at: Option<u32> = .Some(from)
+    while at is .Some(n) {
+        if out.is_closed() { return .None }
+        let new: Vec<Found> = []
+        let failure: Option<bvideo.js.Error> = try { let _ = w.look(mut rt, job, n, mut new)?; .None } catch { e => .Some(e) }
+        at = next_of(job, n)
+        if failure is .Some(e) { new.push(Found { frame: .Some(n), ..explain(e) }) }
+        collect(mut found, move new)
+        if found.len() >= MOST_CHECKED {
+            if at.is_some() { found.push(cut("there are many different problems")) }
+            return .None
+        }
+        if failure is .Some(e) {
+            // Every such frame can take until the limit, which is a minute.
+            if e is .RunLimit { .. } | .WaitLimit { .. } | .OutOfMemory {
+                if at.is_some() { found.push(cut("a frame reached a limit of time or memory")) }
+                return .None
+            }
+            return at
+        }
+    }
+    .None
+}
+
+/// Goes on with a new runtime, and a new tree, because the first message of a runtime builds one.
+priv fn Worker.check_again(mut w: Worker, job: Job, from: u32, mut found: Vec<Found>, out: std.sync.Channel<Message>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
+    w.tree = bvideo.scene.Tree.new()
+    try {
+        let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+        defer bvideo.js.Runtime.close(move rt)
+        rt.load("bundle.js", job.project.script)?
+        w.check(mut rt, job, from, mut found, out)
+    } catch { e => { collect(mut found, [explain(e)]); .None } }
+}
+
+priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem("BV3032", "check", "some frames were not checked, because $why", "Correct the other problems, and start again.") } }
+
+priv fn work(mut w: Worker, k: u64, job: Job, out: std.sync.Channel<Message>, go: std.sync.Channel<bool>, back: std.sync.Channel<Vec<u8>>) -> () needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { bvideo.js.Error } {
+    let start = std.perf.now_ns()
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.load("bundle.js", job.project.script)?
+    w.times.open = std.perf.now_ns() - start
+    let first = (job.first.to_u64() + k).to_u32()
+    let found: Vec<Found> = []
+    let rest = w.check(mut rt, job, first, mut found, out)
+    while rest is .Some(n) { rest = w.check_again(job, n, mut found, out) }
+    // From here on, `script` and `layout` count the render alone.
+    w.times.check = w.times.script + w.times.layout
+    w.times.script = 0
+    w.times.layout = 0
+    let _ = out.send(.Checked { found })
+    let is_wanted = go.recv() catch { std.sync.ChannelClosed { .. } => false }
+    if !is_wanted { return }
+    let at: Option<u32> = .Some(first)
+    while at is .Some(n) {
+        let new: Vec<Found> = []
+        let list = w.look(mut rt, job, n, mut new)?
+        let .Some(commands) = list else {
+            let _ = out.send(.Failed { found: new })
+            return
+        }
+        let buffer = back.try_recv() catch { std.sync.TryRecvError.Empty => Vec.new<u8>(), std.sync.TryRecvError.Closed => Vec.new<u8>() }
+        let message = w.draw(job, n, commands, move buffer) catch { d => Message.Failed { found: [at_frame(n, d)] } }
+        let is_last = message is .Failed { .. }
+        if out.send(move message) is .Err(_) { return }
+        if is_last { return }
+        at = next_of(job, n)
+    }
+    let _ = out.send(.Done { times: w.times })
+}
