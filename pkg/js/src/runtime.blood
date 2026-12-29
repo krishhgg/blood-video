@@ -1,0 +1,140 @@
+/// One JavaScript runtime that turns frame numbers into bytes.
+namespace bvideo.js
+
+/// Everything that JavaScript could otherwise read from the machine is an input here, so two
+/// machines given the same bundle, config and frame produce the same bytes.
+@derive(Copy)
+pub struct Config {
+    /// Upper bound for the JavaScript stack. The thread's own stack can lower it. At
+    /// least 64 KiB.
+    pub max_stack_bytes: u64 = 1048576
+    /// 0 means no limit. While code is parsed, also by `eval` and `new Function`, the engine may
+    /// take more than this. `max_source_bytes` limits how much: the worst code found so far needs 263
+    /// bytes for each byte of source, so 2.2 GB with the default, see README.md. If the parsed code is still over
+    /// the limit, the call fails with `OutOfMemory`, and so does every later one.
+    pub memory_limit_bytes: u64 = 0
+    /// Longer code is refused before it is parsed: a bundle with `BadInput`, and code for `eval`
+    /// or `new Function` with a `RangeError`. 0 means the default of 8 MiB.
+    pub max_source_bytes: u64 = 8388608
+    /// Seeds `Math.random()`.
+    pub random_seed: u64 = 0
+    /// What `Date.now()` returns at time 0, in Unix milliseconds. The time zone is always UTC.
+    /// At most 8e12 from 0, which allows the years 1716 to 2223.
+    pub epoch_ms: f64 = 0.0
+}
+
+@derive(Eq, Show)
+pub enum Error {
+    /// `message` is the exception text followed by its stack, one call per line.
+    Exception { message: str }
+    OutOfMemory
+    /// A config value or a time is out of range or not a number. Nothing ran.
+    BadInput { reason: str }
+    /// The cache is damaged, or made from another source or by another engine version. Nothing ran.
+    BadCache { reason: str }
+    NoFrameHandler
+    BadFrameResult { reason: str }
+    Internal { code: i32 }
+}
+
+/// Owns one QuickJS-ng heap. Any thread may use it, one at a time. End it with [[Runtime.close]].
+pub linear struct Runtime {
+    priv host: u64
+}
+
+priv fn take_output(host: u64) -> Vec<u8> needs { Engine } {
+    let out = Vec.filled<u8>(Engine.output_len(host), 0)
+    let _ = Engine.output_read(host, mut out)
+    out
+}
+
+priv fn output_text(host: u64) -> str needs { Engine } {
+    try {
+        std.text.from_utf8(take_output(host))?
+    } catch {
+        std.Malformed { .. } => "<error text is not UTF-8>"
+    }
+}
+
+priv fn check(host: u64, code: i32) needs { Engine } fails { Error } {
+    match code {
+        OK => (),
+        OUT_OF_MEMORY => fail Error.OutOfMemory,
+        EXCEPTION => fail Error.Exception { message: output_text(host) },
+        BAD_INPUT => fail Error.BadInput { reason: output_text(host) },
+        BAD_CACHE => fail Error.BadCache { reason: output_text(host) },
+        NO_FRAME_HANDLER => fail Error.NoFrameHandler,
+        BAD_FRAME_RESULT => fail Error.BadFrameResult { reason: output_text(host) },
+        _ => fail Error.Internal { code },
+    }
+}
+
+pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+    let raw = RawConfig {
+        max_stack_bytes: config.max_stack_bytes,
+        memory_limit_bytes: config.memory_limit_bytes,
+        max_source_bytes: config.max_source_bytes,
+        random_seed: config.random_seed,
+        epoch_ms: config.epoch_ms,
+    }
+    if Engine.config_problem(raw) != 0 { fail Error.BadInput { reason: "epoch_ms must be within 8e12 of 0" } }
+    let host = Engine.open(raw)
+    if host == 0 { fail Error.OutOfMemory }
+    Runtime { host }
+}
+
+pub fn Runtime.close(move rt: Runtime) needs { Engine } {
+    let Runtime { host } = move rt
+    Engine.close(host)
+}
+
+/// A bundle that is already compiled, for [[Runtime.load]]. The engine trusts it completely: a
+/// forged one can take over the process. Its checksums catch damaged and outdated files, not
+/// tampering.
+pub struct Cache {
+    priv bytes: Vec<u8>
+}
+
+/// For saving a cache in a place that only you can write to.
+pub fn Cache.bytes(cache: Cache) -> Vec<u8> {
+    cache.bytes.clone()
+}
+
+/// Only for bytes from [[Cache.bytes]] that nobody else could change. If in doubt, load from source.
+pub fn Cache.from_trusted_bytes(move bytes: Vec<u8>) -> Cache {
+    Cache { bytes }
+}
+
+/// Runs a bundle as a classic script. It must call `bloodVideo.onFrame(handler)`.
+/// `name` appears in stack traces.
+///
+/// `cache` comes from [[Runtime.compile]] for the same name and source, and makes loading faster.
+pub fn Runtime.load(mut rt: Runtime, name: str, source: str, cache: Option<view Cache> = .None) needs { Engine } fails { Error } {
+    let name_bytes = std.bytes.of_str(name)
+    let code = match cache {
+        .Some(given) => {
+            if given.bytes.is_empty() { fail Error.BadCache { reason: "empty" } }
+            Engine.load(rt.host, name_bytes, std.bytes.of_str(source), given.bytes)
+        },
+        .None => Engine.load(rt.host, name_bytes, std.bytes.of_str(source), std.bytes.of_str("")),
+    }
+    check(rt.host, code)?
+}
+
+/// Compiles a bundle without running it.
+pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Cache needs { Engine } fails { Error } {
+    check(rt.host, Engine.compile(rt.host, std.bytes.of_str(name), std.bytes.of_str(source)))?
+    Cache { bytes: take_output(rt.host) }
+}
+
+/// Calls the bundle's handler with `(frame, time_ms)` and returns the bytes it produced.
+pub fn Runtime.render(mut rt: Runtime, frame: u32, time_ms: f64) -> Vec<u8> needs { Engine } fails { Error } {
+    check(rt.host, Engine.render(rt.host, frame, time_ms))?
+    take_output(rt.host)
+}
+
+pub fn Runtime.stats(rt: Runtime) -> Stats needs { Engine } {
+    let out = Stats {}
+    Engine.stats(rt.host, mut out)
+    out
+}
