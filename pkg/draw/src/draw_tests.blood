@@ -514,6 +514,55 @@ test "a curve from very far away ends where it does" {
     assert pen.spots.len() > 1 && pen.spots[0].y == 20.0 && last == 120.0
 }
 
+test "a curve from very far left or right goes along that side first" {
+    // Its height changes far outside of the clip. It counts there along the side that is nearer to it, and then the curve
+    // is level. Both borders are at 1.0 of it.
+    let room = Bounds { from: Spot { x: 10.0, y: 20.0 }, to: Spot { x: 110.0, y: 120.0 } }
+    for (far, end, border) in [(1.0e20f64, 0.0f64, 110.0f64), (-1.0e20, 120.0, 10.0)] {
+        assert place_of(far, far, end, 10.0) == 1.0 && place_of(far, far, end, 110.0) == 1.0
+        let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+        draw_curve(mut pen, Spot { x: far, y: 40.0 }, Spot { x: far, y: 100.0 }, Spot { x: end, y: 100.0 })
+        assert pen.spots[0].y == 40.0 && pen.spots[pen.spots.len() - 1].y == 100.0
+        for i in 1..pen.spots.len() {
+            let (p, q) = (pen.spots[i - 1], pen.spots[i])
+            assert p.y == q.y || (p.x == border && q.x == border)
+        }
+    }
+}
+
+test "a box with a huge corner is there from all sides" {
+    provide { std.tasks.PoolTasks } {
+        // The picture is 120 by 140 px and the clip leaves 100 by 100 px of it. The round corner is as far away as it is large.
+        for long_down in [true, false] {
+            for far in [1.0e6f32, 1.0e20, 1.0e22, 1.0e25] {
+                let huge = if long_down { bvideo.contract.Point { x: 20.0, y: far } } else { bvideo.contract.Point { x: far, y: 20.0 } }
+                let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
+                // The side beside the round corner is straight here. The box begins or ends 10 px outside of the clip.
+                for corner in 0..4u64 {
+                    let r: [bvideo.contract.Point; 4] = [none; 4]
+                    r[corner] = huge
+                    let radii = bvideo.contract.Radii { top_left: r[0], top_right: r[1], bottom_right: r[2], bottom_left: r[3] }
+                    let back = if long_down { corner < 2 } else { corner == 0 || corner == 3 }
+                    let start = if back { -far } else { 0.0 }
+                    let (e, f) = (if !long_down && back { 120.0f32 } else { 0.0 }, if long_down && back { 140.0f32 } else { 0.0 })
+                    let shape = bvideo.contract.RoundedRect { rect: if long_down { box(50.0, start, 60.0, far) } else { box(start, 50.0, far, 60.0) }, radii }
+                    let frame = draw_once(small(120, 140, [
+                        fill(box(0.0, 0.0, 120.0, 140.0), 0), .PushClip { shape: rounded(box(10.0, 20.0, 100.0, 100.0), 0.0, 0.0, 0.0, 0.0) },
+                        transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e, f }), .FillRoundedRect { shape, color: hex(0xffffff, 1.0) }, .PopTransform, .PopClip,
+                    ]), [])?
+                    for y in 0..140u64 {
+                        for x in 0..120u64 {
+                            let across = if long_down { x } else { y }
+                            let inside = x >= 10 && x < 110 && y >= 20 && y < 120 && across >= 50 && across < 110
+                            assert frame.bytes[(y * 120 + x) * 4] == (if inside { 255 } else { 0 })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A white box with round corners and a ring in a box, upright and turned, in a clip.
 priv fn cut_by(x: f32, y: f32, w: f32, h: f32) -> bvideo.contract.DisplayList {
     let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 120.0, 140.0), 0x0b1f24), .PushClip { shape: rounded(box(x, y, w, h), 0.0, 0.0, 0.0, 0.0) }]
