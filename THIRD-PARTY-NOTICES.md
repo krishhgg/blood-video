@@ -59,3 +59,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## npm packages, development only
+
+These npm packages check and test the TypeScript code. They are not part of any shipped output. Exact versions and hashes are in `package-lock.json`.
+
+| Package | Version | Licence | Source |
+| --- | --- | --- | --- |
+| `typescript` | 7.1.2 | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| `@types/node` | 22.20.8 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
