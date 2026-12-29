@@ -42,7 +42,7 @@ test "colours are those of Chromium" {
             }
         }
         assert wrong == []
-        assert (checked, refused) == (321, 21)
+        assert (checked, refused) == (336, 21)
     }
 }
 
@@ -83,6 +83,9 @@ test "text is cut into tokens" {
         Token.Word { name: "ab-c", source: "Ab-c" }, .Slash, .Word { name: "-d", source: "-d" }, .Comma, .Hash("0af"), .Text("x y"), .Text("'"),
         .Open("f"), .Word { name: "g", source: "G" }, .Close,
     ]
+    assert tokens(".5.25+.5.5e1-1.5.5") == [Token.Number { value: 0.5, whole: false }, .Number { value: 0.25, whole: false }, .Number { value: 0.5, whole: false }, .Number { value: 5.0, whole: false }, .Number { value: -1.5, whole: false }, .Number { value: 0.5, whole: false }]
+    // Chromium 161 does the same.
+    assert tokens("'\u{0}a\u{0}'") == [Token.Text("\u{FFFD}a\u{FFFD}")]
     for bad in ["'a", "'a\\'", "'a\nb'", "a!", "/* a */", "(1)", "a;b", "\\61", "1e99", "10000000001"] { assert tokens(bad) == [.Word { name: "", source: "" }] }
     assert tokens("10000000000").len() == 1
     assert tokens(std.text.repeat(" ", 65536)).is_empty()

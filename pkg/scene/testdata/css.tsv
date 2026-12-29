@@ -1573,6 +1573,106 @@ border-right-color	rgba(-4 300 255)	1
 border-right-color	hsl(0 10% 10% / 1.5)	1	
 border-right-color	rgb(0%, 0%, 87.5%)	1	
 border-right-color	hsl(90 77 100%)	1	
+color	rgb(0.5)	0	
+flex	+.5-2-2	0	
+color	hsl(.5e-1.5.25)	1	rgb(1, 1, 1)
+flex	.51.5.25	0	
+color	hsl(-.5.5)	0	
+flex	.5.5	1	
+color	hsl(0.51e-10.51e-1)	0	
+flex	0.5.25	1	
+color	rgb(-2)	0	
+flex	-.5	0	
+color	hsl(-20.51e-1)	0	
+flex	.5e-1	1	
+color	hsl(-2-.5)	0	
+flex	1e-1.25.5e-1	0	
+color	hsl(10.5)	0	
+color	hsl(1e-1-.5)	0	
+flex	1e-1-.51.5	0	
+color	hsl(0.5.5e-1.5)	1	rgb(1, 1, 1)
+flex	.25+.5	1	
+color	hsl(.5.5.5e-1)	1	rgb(0, 0, 0)
+flex	0.5+.5.25	0	
+color	hsl(+.5.250.5)	1	rgb(1, 1, 1)
+flex	1	1	
+color	hsl(0.5)	0	
+flex	+.50.5	1	
+color	hsl(+.5.5.5e-1)	1	rgb(0, 0, 0)
+flex	+.5.25	1	
+color	hsl(.5e-1.25-.5+.5)	0	
+flex	11e-1	1	
+color	hsl(0.51.5)	0	
+flex	+.51	1	
+color	rgb(-211.50.5)	0	
+flex	-2	0	
+color	rgb(1e-11.5)	0	
+flex	0.5.250.5	0	
+color	rgb(1.5.5)	0	
+flex	-.51.51.5	0	
+color	rgb(1.5)	0	
+flex	+.5	1	
+color	rgb(.51)	0	
+flex	.51.5	1	
+color	hsl(.5e-1)	0	
+flex	+.5.251	1	
+color	rgb(.5e-1)	0	
+flex	1e-10.50.5	0	
+color	rgb(+.5+.5)	0	
+flex	.5e-1-.5	0	
+color	rgb(.5.5)	0	
+flex	1.5e-11	1	
+color	rgb(1e-1.5e-1.25)	1	rgb(0, 0, 0)
+flex	.25	1	
+color	hsl(1.51+.5+.5)	1	rgb(1, 1, 1)
+flex	1e-1	1	
+color	hsl(.25-2)	0	
+color	rgb(.25)	0	
+flex	-2.5e-1+.5	0	
+color	hsl(-.5)	0	
+color	rgb(.251.5)	0	
+flex	1-2	0	
+color	hsl(1-2+.5.5)	0	
+flex	.25-2	0	
+color	hsl(11.50.5)	0	
+flex	.5e-1.51.5	0	
+color	rgb(1e-11.5+.5)	1	rgb(0, 1, 1)
+flex	+.5-2	0	
+color	rgb(.5e-1+.5-2)	1	rgb(0, 1, 0)
+color	hsl(0.51.5+.5)	1	rgb(1, 1, 1)
+flex	.5	1	
+color	hsl(.5+.5.5e-1)	1	rgb(0, 0, 0)
+flex	10.5-2	0	
+color	rgb(.5e-11)	0	
+flex	+.5.5	1	
+color	hsl(.25.5e-11e-11.5)	0	
+color	hsl(-21e-1)	0	
+color	hsl(.250.5.5e-1)	1	rgb(0, 0, 0)
+flex	+.51e-1	1	
+color	rgb(1e-1.5e-1)	0	
+flex	0.5.5e-1	1	
+color	hsl(10.5.5e-1)	0	
+flex	1.50.51.5	0	
+color	rgb(1)	0	
+color	rgb(110.5.25)	0	
+color	hsl(.51e-11-.5)	0	
+flex	-.5.25	0	
+flex	1.51e-1.25	1	
+color	rgb(.50.5.5e-1)	1	rgb(1, 1, 0)
+color	hsl(-.50.51e-10.5)	1	rgb(1, 1, 1)
+flex	1.5	1	
+color	hsl(-.50.5-.5)	1	rgb(0, 0, 0)
+flex	-2+.5+.5	0	
+color	rgb(1-2)	0	
+flex	.51e-1.25	1	
+color	hsl(.5)	0	
+flex	.5e-11e-11e-1	0	
+flex	.5+.5.5e-1	0	
+color	rgb(.5e-1-2)	0	
+flex	0.5	1	
+flex	1e-11.5	1	
+color	rgb(-.50.5)	0	
+flex	.5-.5	0	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)
