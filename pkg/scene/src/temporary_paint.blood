@@ -1,0 +1,77 @@
+/// THROWAWAY, integration branch only: paints boxes without text, images, borders and shadows.
+namespace bvideo.scene
+
+pub struct Painted { pub list: bvideo.contract.DisplayList, pub found: Findings }
+
+priv struct Painter { commands: Vec<bvideo.contract.Command>, found: Findings, raised: bool }
+
+pub fn paint(move laid: Laid, width: u32, height: u32) -> Painted {
+    let Laid { boxes, placed, found } = move laid
+    let p = Painter { commands: [], found: move found, raised: false }
+    paint_box(boxes, placed, 0, 0, 0, false, mut p)
+    let Painter { commands, found, .. } = move p
+    Painted { list: bvideo.contract.DisplayList { width, height, resources: [], commands }, found }
+}
+
+priv fn snap(v: i64) -> i64 { (v + 32) >> 6 }
+
+priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v) => size * v / 100.0 } }
+
+priv fn f(v: f64) -> f32 { (v + 0.0).to_f32() }
+
+priv fn times(m: bvideo.contract.Transform, a: f64, b: f64, c: f64, d: f64, e: f64, g: f64) -> bvideo.contract.Transform {
+    let (ma, mb, mc, md) = (m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64())
+    bvideo.contract.Transform {
+        a: f(ma * a + mc * b), b: f(mb * a + md * b), c: f(ma * c + mc * d), d: f(mb * c + md * d)
+        e: f(ma * e + mc * g + m.e.to_f64()), f: f(mb * e + md * g + m.f.to_f64())
+    }
+}
+
+priv fn matrix_of(s: Style, x: f64, y: f64, w: f64, h: f64) -> bvideo.contract.Transform {
+    let (ox, oy) = (x + part_of(s.origin_x, w), y + part_of(s.origin_y, h))
+    let m = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: f(ox), f: f(oy) }
+    let rad = 3.141592653589793 / 180.0
+    for t in s.transform {
+        m = match t {
+            .Translate { x: tx, y: ty } => times(m, 1.0, 0.0, 0.0, 1.0, part_of(tx, w), part_of(ty, h)),
+            .Scale { x: sx, y: sy } => times(m, sx, 0.0, 0.0, sy, 0.0, 0.0),
+            .Rotate(deg) => { let (si, co) = std.f64.sin_cos(deg * rad); times(m, co, si, -si, co, 0.0, 0.0) },
+            .Skew { x: kx, y: ky } => times(m, 1.0, std.f64.tan(ky * rad), std.f64.tan(kx * rad), 1.0, 0.0, 0.0),
+            .Matrix(n) => times(m, n.a.to_f64(), n.b.to_f64(), n.c.to_f64(), n.d.to_f64(), n.e.to_f64(), n.f.to_f64()),
+        }
+    }
+    times(m, 1.0, 0.0, 0.0, 1.0, -ox, -oy)
+}
+
+priv fn paint_box(boxes: Vec<LayoutBox>, placed: Vec<Placed>, at: u64, from_x: i64, from_y: i64, inside_raised: bool, mut p: Painter) {
+    let b = boxes[at]
+    let s = b.style
+    let (left, top) = (from_x + placed[at].x, from_y + placed[at].y)
+    let (x0, y0) = (snap(left), snap(top))
+    let (x, y) = (x0.to_f64(), y0.to_f64())
+    let (w, h) = ((snap(left + placed[at].width) - x0).to_f64(), (snap(top + placed[at].height) - y0).to_f64())
+    let refuse: fn(str) -> bvideo.contract.Diagnostic = { what =>
+        bvideo.contract.Diagnostic { code: "BV9000", severity: .Error, feature: what.clone(), message: "the temporary painter cannot draw this", source: .None, fix: "" }
+    }
+    if b.content is .Image { .. } { p.found.list.push(refuse("image")) }
+    if s.layer is .Some(_) { p.found.list.push(refuse("z-index")) }
+    if !s.shadows.is_empty() { p.found.list.push(refuse("box-shadow")) }
+    for side in [s.border.a, s.border.b, s.border.c, s.border.d] { if side.width > 0 { p.found.list.push(refuse("border")) } }
+    let raised = at != 0 && (s.position != .Static || s.opacity < 1.0 || !s.transform.is_empty())
+    if raised { p.raised = true } else if p.raised && !inside_raised { p.found.list.push(refuse("a plain box after a positioned one")) }
+
+    if s.opacity < 1.0 { p.commands.push(.PushLayer { opacity: f(s.opacity) }) }
+    if !s.transform.is_empty() { p.commands.push(.PushTransform { matrix: matrix_of(s, x, y, w, h) }) }
+    let rect = bvideo.contract.Rect { x: f(x), y: f(y), width: f(w), height: f(h) }
+    let corner: fn(Corner, f64, f64) -> bvideo.contract.Point = { c, w, h => bvideo.contract.Point { x: f(part_of(c.x, w)), y: f(part_of(c.y, h)) } }
+    let shape = bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii {
+        top_left: corner(s.corners.a, w, h), top_right: corner(s.corners.b, w, h), bottom_right: corner(s.corners.c, w, h), bottom_left: corner(s.corners.d, w, h)
+    })
+    if s.background.a > 0.0 { p.commands.push(.FillRoundedRect { shape, color: s.background }) }
+    if s.gradient is .Some(_) { p.found.list.push(refuse("gradient")) }
+    if s.clips { p.commands.push(.PushClip { shape }) }
+    for child in b.children { paint_box(boxes, placed, child, left, top, inside_raised || raised, mut p) }
+    if s.clips { p.commands.push(.PopClip) }
+    if !s.transform.is_empty() { p.commands.push(.PopTransform) }
+    if s.opacity < 1.0 { p.commands.push(.PopLayer) }
+}
