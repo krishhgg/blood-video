@@ -18,7 +18,7 @@ src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supp
   fix: Remove it, or blend the layers in an image.
 ```
 
-The position is left out when there is none, and so is the fix line. Control characters are printed as spaces. The text form is for people. Tools should read the JSON.
+The position is left out when there is none, and so is the fix line. Control characters (U+0000 to U+001F and U+007F to U+009F) are printed as spaces. The text form is for people. Tools should read the JSON.
 
 ## JSON
 

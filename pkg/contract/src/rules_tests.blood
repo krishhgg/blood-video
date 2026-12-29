@@ -195,6 +195,7 @@ test "resources are listed once, in order of first use" {
     let second = Resource { face: 1, ..font("a") }
     assert list_verdict([a, font("a"), second], [draw_image(0), draw_text(1), draw_text(2)])? == "ok"
     assert list_verdict([a, font("a"), a], [draw_image(0), draw_text(1), draw_image(2)])? == "a resource is listed twice"
+    assert list_verdict([font("a"), second, font("a")], [draw_text(0), draw_text(1), draw_text(2)])? == "a resource is listed twice"
     assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
 }
 
@@ -423,6 +424,9 @@ test "the writer refuses non-finite numbers and writes negative zero as zero" {
     list.commands = [.FillRect { rect: Rect { x: std.f32.NAN, ..unit() }, color: black() }]
     let written = try list.encode()
     assert reason((move written).err()) == "number is not finite"
+    list.commands = [.FillRect { rect: Rect { x: std.f32.INFINITY, ..unit() }, color: black() }]
+    let endless = try list.encode()
+    assert reason((move endless).err()) == "number is not finite"
     let scene = SceneOps { frame: 0, ops: [], audio: [clip()] }
     let quiet = scene.encode()?
     scene.audio = [AudioClip { volume: -0.0, ..clip() }]
@@ -436,6 +440,13 @@ test "a false count or string length is refused before anything is reserved" {
     let count = raw_scene([], [])?
     count.put_u32_le(16, 1000000)
     assert scene_error(count) == .Some(.Truncated { at: 16 })
+    // 4 operations need 24 bytes and 10 are left. 2 audio records need 70.
+    let few = raw_scene([.Remove { id: 1 }], [])?
+    few.put_u32_le(16, 4)
+    assert scene_error(few) == .Some(.Truncated { at: 16 })
+    let clips = raw_scene([], [clip()])?
+    clips.put_u32_le(20, 2)
+    assert scene_error(clips) == .Some(.Truncated { at: 20 })
     let text = raw_scene([.CreateText { id: 1, text: "" }], [])?
     text.put_u32_le(26, 4294967295)
     assert scene_error(text) == .Some(.Truncated { at: 30 })

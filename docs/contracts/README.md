@@ -6,9 +6,13 @@ They are drafts. A v0 format can change in any pull request that also updates it
 
 | Contract | From | To | Form |
 |---|---|---|---|
+| [Bundle](bundle.md) | bundler | JavaScript engine and loaders | folder with JSON |
 | [SceneOps](scene-ops.md) | JavaScript | Blood layout | binary |
 | [DisplayList](display-list.md) | layout and text | drawing | binary |
+| [FrameSink, Encoder and Muxer](media.md) | drawing | video file | Blood types |
 | [Diagnostics](diagnostics.md) | every part | people and tools | text, JSON |
+
+[AudioTimeline](audio-timeline.md) is a provisional note, not a contract.
 
 ## Rules for the binary formats
 
@@ -47,8 +51,8 @@ This is what JavaScript's `JSON.stringify` writes for an object whose keys were 
 
 ## Golden files
 
-`pkg/contract/golden/` holds one file per format. `make.py` in that folder writes them from these pages without using the Blood code, and the Blood tests compare the bytes in both directions. A writer in another language should build the values listed in `make.py` and produce the same bytes. This checks a JSON file with Node:
+`pkg/contract/golden/` holds a file for each format that has bytes or text. `make.py` in that folder writes them from these pages without using the Blood code, and the Blood tests compare the bytes in both directions. A writer in another language should build the values listed in `make.py` and produce the same bytes. This checks a JSON file with Node:
 
 ```sh
-node -e 'const t = require("fs").readFileSync(process.argv[1], "utf8"); process.exit(JSON.stringify(JSON.parse(t)) === t ? 0 : 1)' pkg/contract/golden/diagnostics.json
+node -e 'const t = require("fs").readFileSync(process.argv[1], "utf8"); process.exit(JSON.stringify(JSON.parse(t)) === t ? 0 : 1)' pkg/contract/golden/bundle.json
 ```

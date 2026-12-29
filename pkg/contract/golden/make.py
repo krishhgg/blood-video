@@ -121,11 +121,32 @@ DIAGNOSTICS = [
 ]
 
 
+def write_json(name, value):
+    line = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    (HERE / name).write_bytes(line.encode())
+
+
+def bundle():
+    def file(path, data):
+        return {"path": path, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+    return {
+        "version": 0,
+        "script": file("bundle.js", b"script"),
+        "source_map": file("bundle.js.map", b"map"),
+        "stylesheets": [file("styles/0.css", b"css")],
+        "assets": [
+            {"url": "public/logo.png", "file": file("assets/logo.png", b"logo")},
+            {"url": "public/t\u00eftle.woff2", "file": file("assets/title.woff2", b"font")},
+        ],
+    }
+
+
 def main():
     (HERE / "scene.bin").write_bytes(scene())
     (HERE / "display.bin").write_bytes(display())
-    report = json.dumps({"version": 0, "diagnostics": DIAGNOSTICS}, separators=(",", ":"), ensure_ascii=False)
-    (HERE / "diagnostics.json").write_bytes(report.encode())
+    write_json("bundle.json", bundle())
+    write_json("diagnostics.json", {"version": 0, "diagnostics": DIAGNOSTICS})
     (HERE / "diagnostics.txt").write_bytes((
         "src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supported\n"
         "  fix: Remove it, or blend the layers in an image.\n"

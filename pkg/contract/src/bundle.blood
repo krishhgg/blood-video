@@ -1,0 +1,92 @@
+/// Bundle: the folder the bundler writes, described by its `bundle.json`.
+/// The form is in `docs/contracts/bundle.md`.
+namespace bvideo.contract
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct Bundle {
+    pub version: u16
+    /// One plain script that holds the project, React and our writing API.
+    pub script: BundleFile
+    pub source_map: BundleFile
+    /// In cascade order.
+    pub stylesheets: Vec<BundleFile>
+    /// Sorted by the UTF-8 bytes of `url`, each URL once.
+    pub assets: Vec<Asset>
+}
+
+/// A file inside the bundle folder.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct BundleFile {
+    /// Relative to the folder that holds `bundle.json`.
+    pub path: str
+    pub bytes: u64
+    /// 64 lowercase hex digits.
+    pub sha256: str
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct Asset {
+    /// The exact string the script uses for this asset, such as an image's `src`.
+    pub url: str
+    pub file: BundleFile
+}
+
+/// Largest file size in a bundle. JavaScript numbers are exact up to here.
+pub const MAX_FILE: u64 = 9007199254740991
+
+pub fn BundleFile.describe(path: str, data: [u8]) -> BundleFile {
+    BundleFile { path: path.clone(), bytes: data.len(), sha256: std.enc.hex_str(std.crypto.sha256(data)) }
+}
+
+/// Whether `data` is the content this entry describes.
+pub fn BundleFile.matches(f: BundleFile, data: [u8]) -> bool {
+    f.bytes == data.len() && f.sha256 == std.enc.hex_str(std.crypto.sha256(data))
+}
+
+pub fn BundleFile.is_valid(f: BundleFile) -> bool {
+    path_is_inside(f.path) && f.bytes <= MAX_FILE && f.sha256.len() == 64 && std.enc.is_lower_hex(f.sha256)
+}
+
+/// The bytes follow the canonical JSON rule in `docs/contracts/README.md`, so their hash identifies the bundle.
+pub fn Bundle.to_json(bundle: Bundle) -> str fails { Error } {
+    check_bundle(bundle)?
+    let text = std.json.encode(bundle)
+    if text.len() > MAX_JSON { fail Error.TooLarge }
+    text
+}
+
+pub fn Bundle.from_json(text: str) -> Bundle fails { Error } {
+    if text.len() > MAX_JSON { fail Error.TooLarge }
+    let bundle = try { std.json.decode<Bundle>(text)? } catch {
+        std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the bundle form"),
+    }
+    check_bundle(bundle)?
+    if std.json.encode(bundle) != text { fail invalid(0, "JSON is not in the canonical form") }
+    bundle
+}
+
+priv fn check_bundle(b: Bundle) -> () fails { Error } {
+    if b.version != VERSION { fail Error.UnsupportedVersion { found: b.version } }
+    if !b.script.is_valid() || !b.source_map.is_valid() { fail invalid(0, "script or source map entry breaks a rule") }
+    for sheet in b.stylesheets {
+        if !sheet.is_valid() { fail invalid(0, "stylesheet entry breaks a rule") }
+    }
+    for i in 0..b.assets.len() {
+        if b.assets[i].url.is_empty() || !b.assets[i].file.is_valid() { fail invalid(0, "asset entry breaks a rule") }
+        if i > 0 && !(b.assets[i - 1].url < b.assets[i].url) { fail invalid(0, "assets are not sorted, or one is listed twice") }
+    }
+}
+
+/// True for a relative path with `/` separators that cannot leave the bundle folder on any system.
+priv fn path_is_inside(path: str) -> bool {
+    for c in path.chars() {
+        if c < 32 || (c >= 127 && c < 160) || c == '\\' || c == ':' { return false }
+    }
+    for part in path.split("/") {
+        if part.is_empty() || part == "." || part == ".." { return false }
+    }
+    true
+}

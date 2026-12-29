@@ -1,0 +1,308 @@
+namespace bvideo.contract
+
+priv fn frame_error(f: CpuFrame) -> Option<MediaError> {
+    let checked = try f.check()
+    (move checked).err()
+}
+
+priv fn why(text: str) -> Option<MediaError> { .Some(MediaError.Invalid { why: text.clone() }) }
+
+priv fn nv12() -> CpuFrame {
+    // 4 x 2 pixels with a stride of 8. The last row of each plane has no padding after it.
+    CpuFrame { picture: Picture { format: .Nv12, color: .Bt709Limited, alpha: .Opaque, width: 4, height: 2 }, planes: [Plane { offset: 0, stride: 8 }, Plane { offset: 16, stride: 8 }], bytes: Vec.filled<u8>(20, 0) }
+}
+
+test "each frame rule has a frame that breaks only it" {
+    assert frame_error(nv12()) == .None
+    let f = nv12()
+    f.bytes = Vec.filled<u8>(19, 0)
+    assert frame_error(f) == why("plane ends outside the buffer")
+    f = nv12()
+    f.planes[1].offset = std.u64.MAX
+    assert frame_error(f) == why("plane ends outside the buffer")
+    f = nv12()
+    f.planes[0].stride = 3
+    assert frame_error(f) == why("stride is out of range")
+    f = nv12()
+    f.planes = [Plane { offset: 0, stride: 8 }]
+    assert frame_error(f) == why("wrong number of planes")
+    f = nv12()
+    f.planes.push(Plane { offset: 0, stride: 8 })
+    assert frame_error(f) == why("wrong number of planes")
+}
+
+test "a stride fits in a signed 32-bit integer, even for one row" {
+    // The chroma plane has one row, so its stride never moves the end of the plane.
+    let f = nv12()
+    f.planes[1].stride = 2147483647
+    assert frame_error(f) == .None
+    f.planes[1].stride = 2147483648
+    assert frame_error(f) == why("stride is out of range")
+    f.planes[1].stride = std.u64.MAX
+    assert frame_error(f) == why("stride is out of range")
+}
+
+test "RGB rows have four bytes per pixel" {
+    for format in [PixelFormat.Rgba8, PixelFormat.Bgra8] {
+        for alpha in [Alpha.Opaque, Alpha.Premultiplied] {
+            let picture = Picture { format, color: .Srgb, alpha, width: 3, height: 1 }
+            let f = CpuFrame { picture, planes: [Plane { offset: 0, stride: 12 }], bytes: Vec.filled<u8>(12, 0) }
+            assert frame_error(f) == .None
+            f.planes[0].stride = 11
+            assert frame_error(f) == why("stride is out of range")
+            f.planes[0].stride = 12
+            f.bytes = Vec.filled<u8>(11, 0)
+            assert frame_error(f) == why("plane ends outside the buffer")
+        }
+    }
+}
+
+test "picture rules hold for CPU frames, GPU frames and tracks" {
+    let good = nv12().picture
+    assert gpu_error(1, good) == .None
+    assert gpu_error(0, good) == why("surface handle is null")
+    assert gpu_error(1, Picture { width: MAX_SIDE, height: MAX_SIDE, ..good }) == .None
+    let bad = [
+        (Picture { width: 0, ..good }, "width or height is out of range"),
+        (Picture { height: 0, ..good }, "width or height is out of range"),
+        (Picture { width: MAX_SIDE + 2, ..good }, "width or height is out of range"),
+        (Picture { height: MAX_SIDE + 2, ..good }, "width or height is out of range"),
+        (Picture { width: 3, ..good }, "this pixel format needs an even width and height"),
+        (Picture { height: 3, ..good }, "this pixel format needs an even width and height"),
+        (Picture { color: .Srgb, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .I420, color: .Srgb, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .Bgra8, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .Rgba8, ..good }, "colour space does not fit the pixel format"),
+        (Picture { alpha: .Premultiplied, ..good }, "this pixel format has no alpha"),
+    ]
+    for (picture, reason) in bad {
+        assert gpu_error(1, picture) == why(reason)
+        assert frame_error(CpuFrame { picture, ..nv12() }) == why(reason)
+        let wrapped = try Frame.Cpu { frame: CpuFrame { picture, ..nv12() } }.check()
+        assert (move wrapped).err() == why(reason)
+    }
+}
+
+priv fn gpu_error(handle: u64, picture: Picture) -> Option<MediaError> {
+    let checked = try Frame.Gpu { frame: GpuFrame { handle, picture } }.check()
+    (move checked).err()
+}
+
+/// Every byte a reader would touch, one at a time.
+priv fn rows_fit(f: CpuFrame) -> bool {
+    let w = f.picture.width.to_u64()
+    let h = f.picture.height.to_u64()
+    let sizes = if f.picture.format is .I420 { [(w, h), (w / 2, h / 2), (w / 2, h / 2)] } else { [(w, h), (w, h / 2), (0u64, 0u64)] }
+    for i in 0..f.planes.len() {
+        let (row, rows) = sizes[i]
+        for y in 0..rows {
+            for x in 0..row {
+                if f.planes[i].offset + y * f.planes[i].stride + x >= f.bytes.len() { return false }
+            }
+        }
+    }
+    true
+}
+
+test "the frame check agrees with visiting every byte" {
+    verify.property(seed: 8, trials: 1000) { mut t =>
+        let format = if t.bool() { PixelFormat.I420 } else { PixelFormat.Nv12 }
+        let width = 2 + 2 * t.pick(4).to_u32()
+        let planes: Vec<Plane> = []
+        for _ in 0..if format is .I420 { 3u64 } else { 2u64 } {
+            planes.push(Plane { offset: t.pick(100), stride: width.to_u64() + t.pick(4) })
+        }
+        let f = CpuFrame { picture: Picture { format, color: .Bt709Limited, alpha: .Opaque, width, height: 2 + 2 * t.pick(4).to_u32() }, planes, bytes: Vec.filled<u8>(t.pick(200), 0) }
+        frame_error(f).is_none() == rows_fit(f)
+    }
+}
+
+priv fn video() -> Track {
+    Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Bt709Limited, config: [1] } }
+}
+
+priv fn sound() -> Track { Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [1] } } }
+
+priv fn track_error(t: Track) -> Option<MediaError> {
+    let checked = try t.check()
+    (move checked).err()
+}
+
+test "each track rule has a track that breaks only it" {
+    assert track_error(video()) == .None
+    assert track_error(sound()) == .None
+    assert track_error(Track { timescale: 1, ..video() }) == .None
+    assert track_error(Track { timescale: 2147483647, ..video() }) == .None
+    assert track_error(Track { timescale: 0, ..video() }) == why("timescale is out of range")
+    assert track_error(Track { timescale: 2147483648, ..video() }) == why("timescale is out of range")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Bt709Limited, config: [] } }) == why("track has no decoder configuration")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1279, height: 720, color: .Bt709Limited, config: [1] } }) == why("this pixel format needs an even width and height")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Srgb, config: [1] } }) == why("colour space does not fit the pixel format")
+    assert track_error(Track { timescale: 44100, ..sound() }) == why("audio timescale is not the sample rate")
+    assert track_error(Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 0, config: [1] } }) == why("audio track has no channels")
+    assert track_error(Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [] } }) == why("track has no decoder configuration")
+    let rules = PacketRules.new()
+    let added = try rules.add_track(Track { timescale: 0, ..video() })
+    assert added.is_err()
+}
+
+test "frame times are exact" {
+    let ntsc = timeline.Timebase.NTSC_29_97
+    assert FrameTime.of(ntsc, 0)? == FrameTime { timescale: 30000, pts: 0, duration: 1001 }
+    assert FrameTime.of(ntsc, 107892)? == FrameTime { timescale: 30000, pts: 107999892, duration: 1001 }
+    assert FrameTime.of(timeline.Timebase.new(30, 1)?, 7)? == FrameTime { timescale: 30, pts: 7, duration: 1 }
+    let last = std.i64.MAX.to_u64()
+    let one = timeline.Timebase.new(2147483647, 1)?
+    assert FrameTime.of(one, last)?.pts == std.i64.MAX
+    assert FrameTime.of(timeline.Timebase.new(1, 2147483647)?, 0)?.duration == MAX_INT
+    for (rate, frame, reason) in [
+        (one, last + 1, "frame time is out of range"),
+        (ntsc, std.u64.MAX, "frame time is out of range"),
+        (timeline.Timebase.new(2147483648, 1)?, 0u64, "timescale is out of range"),
+        (timeline.Timebase.new(1, 2147483648)?, 0u64, "duration is out of range"),
+        (timeline.Timebase.new(1, std.u64.MAX)?, 0u64, "duration is out of range"),
+    ] {
+        let time = try FrameTime.of(rate, frame)
+        assert (move time).err() == why(reason)
+    }
+}
+
+priv fn packet(pts: i64, dts: i64, key: bool) -> Packet { Packet { pts, dts, duration: 1, key, data: [0] } }
+
+priv fn packet_error(mut rules: PacketRules, track: u32, p: Packet) -> Option<MediaError> {
+    let checked = try rules.check(track, p)
+    (move checked).err()
+}
+
+test "packets of two tracks keep their own order, with reordered pictures" {
+    let rules = PacketRules.new()
+    assert rules.add_track(video())? == 0
+    assert rules.add_track(sound())? == 1
+    assert packet_error(mut rules, 0, packet(0, -1, true)) == .None
+    assert packet_error(mut rules, 0, packet(2, 0, false)) == .None
+    assert packet_error(mut rules, 1, packet(-1024, -1024, true)) == .None
+    assert packet_error(mut rules, 0, packet(1, 1, false)) == .None
+    assert packet_error(mut rules, 1, packet(0, 0, true)) == .None
+    assert packet_error(mut rules, 0, packet(3, 1, false)) == why("decode times do not increase")
+    assert packet_error(mut rules, 0, packet(1, 2, false)) == why("packet is decoded after it is shown")
+    assert packet_error(mut rules, 2, packet(0, 0, true)) == why("no such track")
+    let late = try rules.add_track(video())
+    assert (move late).err() == why("track added after the first packet")
+}
+
+test "each packet rule has a packet that breaks only it" {
+    let rules = PacketRules.new()
+    let _ = rules.add_track(video())?
+    assert packet_error(mut rules, 0, packet(0, 0, false)) == why("first packet of a track is not a key packet")
+    assert packet_error(mut rules, 0, Packet { data: [], ..packet(0, 0, true) }) == why("packet has no data")
+    for duration in [0u64, MAX_INT + 1, std.u64.MAX] {
+        assert packet_error(mut rules, 0, Packet { duration, ..packet(0, 0, true) }) == why("duration is out of range")
+    }
+    let far = why("decode time is too long before the show time")
+    assert packet_error(mut rules, 0, packet(2147483648, 0, true)) == far
+    assert packet_error(mut rules, 0, packet(std.i64.MAX, std.i64.MIN, true)) == far
+    assert packet_error(mut rules, 0, Packet { duration: MAX_INT, ..packet(2147483647, 0, true) }) == .None
+    let same = why("two packets have one show time")
+    assert packet_error(mut rules, 0, packet(5, 3, false)) == .None
+    assert packet_error(mut rules, 0, packet(5, 4, false)) == same
+    assert packet_error(mut rules, 0, packet(5, 5, false)) == same
+    assert packet_error(mut rules, 0, packet(2147483647, 4, false)) == same
+    assert packet_error(mut rules, 0, packet(4, 4, false)) == .None
+}
+
+priv fn surface(handle: u64) -> GpuFrame { GpuFrame { handle, picture: nv12().picture } }
+
+priv fn failed(text: str) -> Option<MediaError> { .Some(MediaError.Failed { why: text.clone() }) }
+
+test "a surface comes back once, and only if it was handed out" {
+    let rules = FrameRules.new()
+    let refused = why("surface is not handed out")
+    rules.hand_out(surface(1))
+    rules.hand_out(surface(2))
+    let unknown = try rules.take_back(surface(3))
+    assert (move unknown).err() == refused
+    rules.take_back(surface(1))?
+    let twice = try rules.take_back(surface(1))
+    assert (move twice).err() == refused
+    // The refusals changed nothing: 2 is still out, and 1 can go out again.
+    rules.take_back(surface(2))?
+    rules.hand_out(surface(1))
+    rules.take_back(surface(1))?
+}
+
+priv fn push_error(mut rules: FrameRules, frame: Frame, pts: i64, duration: u64) -> Option<MediaError> {
+    let pushed = try rules.push(frame, pts, duration)
+    (move pushed).err()
+}
+
+test "pictures are valid and in show order" {
+    let rules = FrameRules.new()
+    let good = Frame.Cpu { frame: nv12() }
+    assert push_error(mut rules, Frame.Gpu { frame: surface(0) }, 0, 1) == why("surface handle is null")
+    assert push_error(mut rules, good, 0, 0) == why("duration is out of range")
+    assert push_error(mut rules, good, 5, 1) == .None
+    assert push_error(mut rules, good, 5, 1) == why("pictures are not in show order")
+    assert push_error(mut rules, good, 4, 1) == why("pictures are not in show order")
+    assert push_error(mut rules, good, 6, 1) == .None
+}
+
+test "every picture gives one packet, in any order" {
+    let rules = FrameRules.new()
+    for pts in 0i64..3i64 { rules.push(Frame.Cpu { frame: nv12() }, pts, 1)? }
+    rules.packet(packet(0, 0, true))?
+    rules.packet(packet(2, 1, false))?
+    let twice = try rules.packet(packet(2, 2, false))
+    assert (move twice).err() == failed("packet has no picture waiting for it")
+    let early = try rules.finish()
+    assert (move early).err() == failed("a picture gave no packet")
+    rules.packet(packet(1, 2, false))?
+    rules.finish()?
+}
+
+/// Not a real format: the length of each packet, then every packet's bytes.
+priv struct LengthsFirst { rules: PacketRules, lengths: Vec<u8> }
+
+impl Muxer for LengthsFirst {
+    fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError } { m.rules.add_track(track)? }
+    fn write(mut m: Self, track: u32, packet: Packet, mut media: std.bytes.Bytes) -> () fails { MediaError } {
+        m.rules.check(track, packet)?
+        m.lengths.push(packet.data.len().to_u8())
+        media.push_bytes(packet.data.view_of())
+    }
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<Piece>) -> () fails { MediaError } {
+        file.push(Piece.Bytes { bytes: m.lengths.clone() })
+        let at = 0
+        for n in m.lengths {
+            file.push(Piece.Media { at, len: n.to_u64() })
+            at += n.to_u64()
+        }
+    }
+}
+
+/// Does what the owner of the two files does, in memory.
+priv fn mux<M: Muxer>(mut m: M, packets: Vec<Packet>) -> Vec<u8> fails { MediaError } {
+    let stored = std.bytes.Bytes.new()
+    let media = std.bytes.Bytes.new()
+    let track = m.add_track(video())?
+    for p in packets {
+        m.write(track, p, mut media)?
+        stored.push_bytes(media.view_of())
+        media.clear()
+    }
+    let pieces: Vec<Piece> = []
+    m.finish(mut media, mut pieces)?
+    stored.push_bytes(media.view_of())
+    let file = std.bytes.Bytes.new()
+    for piece in pieces {
+        match piece {
+            .Bytes { bytes } => file.push_bytes(bytes.view_of()),
+            .Media { at, len } => file.push_bytes(stored.view_range(at, at + len)),
+        }
+    }
+    file.into_vec()
+}
+
+test "a pure muxer can put an index before media it no longer holds" {
+    let packets: Vec<Packet> = [Packet { data: [7, 8], ..packet(0, 0, true) }, Packet { data: [9], ..packet(1, 1, false) }]
+    assert mux(mut LengthsFirst { rules: PacketRules.new(), lengths: [] }, packets)? == [2, 1, 7, 8, 9]
+}
