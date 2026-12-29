@@ -145,9 +145,7 @@ priv fn push_edits(mut b: Vec<u8>, t: TrackState, scale: u32) {
     let from_time = std.num.max(t.start, 0)
     // Cannot overflow: `end - first_dts` fits, and `from_time` lies between them.
     let skipped = (from_time - t.first_dts).to_u64()
-    // Without an edit, a track ends with the last packet that is decoded. It may be shown earlier.
-    let decoded = (t.last_dts - t.first_dts).to_u64() + t.last_duration.to_u64()
-    if skipped == 0 && from_time == 0 && t.end.to_u64() == decoded { return }
+    if skipped == 0 && from_time == 0 { return }
     let gap = rescale(from_time.to_u64(), t.track.timescale, scale)
     let shown = rescale(t.end.to_u64(), t.track.timescale, scale) - gap
     // In version 0 the media time has a sign, so it has only 31 bits.
@@ -170,7 +168,7 @@ priv fn push_edits(mut b: Vec<u8>, t: TrackState, scale: u32) {
 
 priv fn push_mdia(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool) {
     let mdia = start_box(mut b, "mdia")
-    let duration = (t.last_dts - t.first_dts).to_u64() + t.last_duration.to_u64()
+    let duration = media_length(t)
     let version = version_for(duration)
     let mdhd = start_full(mut b, "mdhd", version, 0)
     push_time(mut b, version, 0)
@@ -235,7 +233,7 @@ priv fn push_stbl(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool
     end_box(mut b, stsd)
 
     let deltas = t.deltas.clone()
-    push_run(mut deltas, t.last_duration)
+    push_run(mut deltas, last_delta(t).to_u32())
     push_runs(mut b, "stts", deltas)
     // Without this table every packet is shown when it is decoded.
     if t.offsets.len() != 1 || t.offsets[0].value != 0 { push_runs(mut b, "ctts", t.offsets) }

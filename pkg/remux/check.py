@@ -43,6 +43,44 @@ def config(data, name, skip):
     return at + 8 + skip, size - 8 - skip
 
 
+def check_last(remux, folder, times, length):
+    """Three pictures get these (pts, dts, duration) in ticks. The one shown last is decoded second.
+    ffprobe has to see the whole length, and pictures and sound have to stay as they were."""
+    source, output, listing = folder / "short.mp4", folder / "output.mp4", folder / "list.txt"
+    if not source.exists():
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30,format=yuv420p",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1", "-frames:v", "3",
+            "-c:v", "libx264", "-bf", "1", "-b_strategy", "0", "-c:a", "aac", source)
+    data = source.read_bytes()
+    avcc_at, avcc_size = config(data, b"avcC", 0)
+    esds_at, esds_size = config(data, b"esds", 4)
+    five = data.index(b"\x05\x80\x80\x80", esds_at, esds_at + esds_size)
+    lines = [f"video 30 320 180 {avcc_at} {avcc_size}", f"sound 48000 1 {five + 5} {data[five + 4]}"]
+    pictures, sounds = packets(source, "v:0"), packets(source, "a:0")
+    assert [p["pts"] > q["pts"] for p, q in zip(pictures, pictures[1:])] == [False, True], "expected I, P, B"
+    for (pts, dts, duration), p in zip(times, pictures, strict=True):
+        lines.append(f"packet 0 {pts} {dts} {duration} {int(p['flags'][0] == 'K')} {p['pos']} {p['size']}")
+    for p in sounds:
+        lines.append(f"packet 1 {p['pts']} {p['dts']} {p['duration']} 1 {p['pos']} {p['size']}")
+    listing.write_text("\n".join(lines) + "\n")
+    run(remux, listing, source, output)
+
+    stream = probe(output, "-select_streams", "v:0", "-show_streams")["streams"][0]
+    assert stream["duration_ts"] == length, f"{times}: ffprobe sees {stream['duration_ts']} ticks, not {length}"
+    made = output.read_bytes()
+    at = made.index(b"mdhd") + 4
+    assert int.from_bytes(made[at + 16 : at + 20], "big") == length, f"{times}: length of the media"
+    got = [(p["pts"], p["dts"]) for p in packets(output, "0")]
+    assert got == [(pts, dts) for pts, dts, _ in times], f"{times}: packet times are {got}"
+    shown = probe(output, "-select_streams", "v:0", "-show_entries", "frame=pts")["frames"]
+    assert [f["pts"] for f in shown] == sorted(pts for pts, _, _ in times), f"{times}: pictures at {shown}"
+    # The last field of a line is the checksum of the picture.
+    sums = [[line.split(",")[-1] for line in decoded(path, 0)] for path in (source, output)]
+    assert len(sums[0]) == 3 and sums[0] == sums[1], f"{times}: decoded pictures differ"
+    assert decoded(output, 1) == decoded(source, 1), f"{times}: decoded sound differs"
+    print(f"ok: the picture shown last is decoded second: {length} ticks")
+
+
 def check(remux, folder, rate, timescale, order):
     source, output, listing = folder / "source.mp4", folder / "output.mp4", folder / "list.txt"
     run("ffmpeg", "-v", "error", "-y",
@@ -100,6 +138,13 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     with tempfile.TemporaryDirectory() as folder:
+        for times, length in (
+            (((0, 0, 10), (20, 5, 7), (10, 10, 10)), 27),
+            (((0, -1, 1), (2, 0, 5), (1, 1, 1)), 7),
+            (((0, -10, 10), (20, 0, 25), (10, 10, 10)), 45),
+            (((0, -1, 1), (2, 0, 1), (1, 1, 1)), 3),
+        ):
+            check_last(Path(sys.argv[1]).resolve(), Path(folder), times, length)
         for rate, timescale in (("30", 30), ("30000/1001", 30000)):
             for order in ("by time", "video first"):
                 check(Path(sys.argv[1]).resolve(), Path(folder), rate, timescale, order)

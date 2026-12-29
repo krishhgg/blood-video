@@ -5,6 +5,9 @@ namespace bvideo.mp4
 /// A chunk is packets of one track that lie side by side in the file. It ends at half a second or
 /// at this many bytes, so each track holds back at most one chunk, or one larger packet.
 priv const CHUNK_BYTES: u64 = 1048576
+/// Starts, and ends, of one track that wait for the packet beside them. H.264 holds back at most 16
+/// pictures, so no real video comes near this.
+priv const MAX_WAITING: u64 = 64
 priv const U32_MAX: u64 = 4294967295
 /// The most that one packet can add to the index: 4 bytes in `stsz` and `stss`, 8 in `stts` and
 /// `ctts`, and a chunk of its own with 12 in `stsc` and 8 in `co64`.
@@ -36,7 +39,7 @@ priv struct TrackState {
     priv start: i64
     priv end: i64
     /// Where packets start and no other packet ends, and the other way round. Only for the packets
-    /// that later ones may still join, so both stay short.
+    /// that later ones may still join. `MAX_WAITING` limits both.
     priv lone_starts: Vec<i64>
     priv lone_ends: Vec<i64>
     priv sizes: Vec<u32>
@@ -101,7 +104,10 @@ impl bvideo.contract.Muxer for Muxer {
             if t.sizes.is_empty() { fail bad("track has no packets") }
             if t.end <= 0 { fail bad("track ends before time zero") }
         }
-        for i in 0..m.tracks.len() { m.tracks[i].check_joints(i.to_u32(), std.i64.MAX)? }
+        for i in 0..m.tracks.len() {
+            m.tracks[i].check_joints(i.to_u32(), std.i64.MAX)?
+            if last_delta(m.tracks[i]) > bvideo.contract.MAX_INT { fail too_much("the picture that is shown last ends too long after the last one is decoded") }
+        }
         for t in mut m.tracks { t.close_chunk(mut m.media_len, mut media) }
 
         let order = m.chunk_order()
@@ -216,6 +222,20 @@ priv fn TrackState.check_joints(t: TrackState, number: u32, until: i64) -> () fa
         }
     }
     if first is .Some((time, name)) { fail too_much("track $number has $name at tick $time, with ${t.track.timescale} ticks in a second") }
+    if std.num.max(t.lone_starts.len(), t.lone_ends.len()) > MAX_WAITING { fail too_much("track $number has more than $MAX_WAITING packets that wait for the one shown before or after them") }
+}
+
+/// The length of the media: the decode steps, which also have to add up to it. It is at least the
+/// time that all packets are shown, because players cut an edit list at the end of the media.
+priv fn media_length(t: TrackState) -> u64 { (t.last_dts - t.first_dts).to_u64() + last_delta(t) }
+
+/// The decode step of the last packet. No packet follows it, so any value keeps every time as it is.
+/// It is longer than the packet if one that is shown later was decoded before it.
+priv fn last_delta(t: TrackState) -> u64 {
+    let shown = (t.end - t.start).to_u64()
+    let steps = (t.last_dts - t.first_dts).to_u64()
+    let own = t.last_duration.to_u64()
+    if shown > steps + own { shown - steps } else { own }
 }
 
 priv fn TrackState.close_chunk(mut t: TrackState, mut media_len: u64, mut media: std.bytes.Bytes) {
