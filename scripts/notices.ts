@@ -28,7 +28,7 @@ function foreignParts(file: string, text: string): string[] {
   if (name === "package.blood") {
     for (const [, dependency] of text.matchAll(/name: "([^"]+)", source: \.Blood\b/g)) parts.add(dependency!);
   }
-  if (/\.[cm]?js$/.test(name) && /tools\/reference\/|from "playwright"/.test(text)) parts.add("Chrome Headless Shell");
+  if (/\.[cm]?js$/.test(name) && /tools\/reference\/|["']playwright(-core)?["']/.test(text)) parts.add("Chrome Headless Shell");
   if (name.endsWith(".py")) {
     for (const [, module] of text.matchAll(/^\s*(?:import|from) (\w+)/gm)) if (!PYTHON_STANDARD.has(module!)) parts.add(PYTHON_NAMES[module!] ?? module!);
   }

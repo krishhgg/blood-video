@@ -43,6 +43,8 @@ test("new third-party parts need a notice that names them", () => {
     ["pkg/yuv/src/table.blood", "// Copyright (c) 2020 Somebody", /does not name pkg\/yuv\/src\/table.blood/],
     ["pkg/yuv/package.blood", 'Dep { name: "other", source: .Blood }', /does not name other/],
     ["pkg/yuv/testdata/capture.mjs", 'import "../../../tools/reference/lib/browser.mjs"', /does not name Chrome Headless Shell/],
+    ["pkg/yuv/testdata/draw.mjs", "const { chromium } = createRequire(process.cwd() + '/')('playwright');", /does not name Chrome Headless Shell/],
+    ["pkg/yuv/testdata/draw.mjs", 'import { chromium } from "playwright-core";', /does not name Chrome Headless Shell/],
     ["pkg/yuv/make.py", "import scipy.signal", /does not name scipy/],
     ["packages/api/package.json", '{ "dependencies": { "left-pad": "1.0.0" } }', /does not name left-pad/],
     ["tools/check-video/package.json", '{ "dependencies": { "react": "1.0.0" } }', /no THIRD-PARTY-NOTICES.md next to it/],

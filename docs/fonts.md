@@ -160,7 +160,7 @@ How inner points are rounded was checked with curves that were not used to find 
 | 400 at 64 and 37 px, and 100 small ones under 7 transforms | 425,994 | 512,290 | **255,549** |
 | 400 bars with a very flat curve, in 4 setups | 169,894 | not measured | **70,730** |
 
-The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. Two more curves have an inner point that jumps from above to below the rounded lower end. Moving it up to that end, as we do, gives a sum of 28, and leaving it out 310.
+The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. Two more curves have an inner point that lies above the lower end before rounding, but already slightly below the rounded one. Moving it up to the rounded end, as we do, gives a sum of 28, and leaving it out 310.
 
 `curve_tests.blood` checks these two and 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 

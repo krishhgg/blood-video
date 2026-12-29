@@ -10,7 +10,8 @@
 #
 # Then 40 random curves of any bend, of which every second one turns up or down. Then 100 bars of 3 px
 # with a very flat curve as upper or lower edge, so that few heights lie between its ends. The last two
-# are bars with an inner point that jumps from above to below the rounded lower end of its curve.
+# are bars with an inner point that lies above the lower end of its curve before rounding, but already
+# slightly below the rounded one.
 import math
 import random
 

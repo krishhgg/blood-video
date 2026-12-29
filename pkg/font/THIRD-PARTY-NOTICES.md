@@ -2,9 +2,9 @@
 
 Paths are from the top of the repository.
 
-Chrome Headless Shell draws and measures the reference data in `pkg/font/testdata/`. See [tools/reference/THIRD-PARTY-NOTICES.md](../../tools/reference/THIRD-PARTY-NOTICES.md).
+Chrome Headless Shell draws and measures the reference data in `pkg/font/testdata/`. It also gave the table in `pkg/font/src/language.blood`. See [tools/reference/THIRD-PARTY-NOTICES.md](../../tools/reference/THIRD-PARTY-NOTICES.md).
 
-`pkg/font/testdata/overlap_letters.ttf` is a changed font under the same licence: 17 letters of Gentium Plus Regular, from `ofl/gentiumplus` at the same commit, with other line metrics. Copyright 2003-2022 SIL International. It is renamed to Overlap Letters, because the licence reserves the names Gentium and SIL. Licence: `pkg/font/testdata/overlap_letters_OFL.txt`.
+`pkg/font/testdata/overlap_letters.ttf` is a changed font under the SIL Open Font License 1.1: 17 letters of Gentium Plus Regular, from `ofl/gentiumplus` in [google/fonts](https://github.com/google/fonts) at commit `d50d12f162efc7bde4ce60f64b03949c56c9f317`, with other line metrics. Copyright 2003-2022 SIL International. It is renamed to Overlap Letters, because the licence reserves the names Gentium and SIL. Licence: `pkg/font/testdata/overlap_letters_OFL.txt`.
 
 The scripts in `pkg/font/testdata/` use these, from PyPI. They are not copied into this repository and are not part of the renderer.
 
