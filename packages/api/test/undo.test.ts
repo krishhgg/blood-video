@@ -24,7 +24,7 @@ test("undoing ends, also if it runs code of the project", () => {
   });
   const outer = untilFrameEnds("outer", between) as { a: number };
   outer.a = 2;
-  assert.throws(undoChanges, /a change while a frame is undone/);
+  assert.throws(undoChanges, /a change to inner\.a while a frame is undone/);
   assert.deepEqual([outer.a, hasChanges()], [1, true]);
 });
 

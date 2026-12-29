@@ -20,8 +20,8 @@ function keep(found: readonly Diagnostic[]): void {
 const changes: (() => void)[] = [];
 let undoing = false;
 /** Records how to undo a change. While the project loads there is nothing to undo. */
-export function undoAfterFrame(undo: () => void): void {
-  if (undoing) refuse("browserGlobal", "a change while a frame is undone", "it would never be undone itself", "Remove the Proxy that makes it.");
+export function undoAfterFrame(undo: () => void, what = "something"): void {
+  if (undoing) refuse("browserGlobal", `a change to ${what} while a frame is undone`, "it would never be undone itself", "Remove the Proxy that makes it.");
   if (evaluating) changes.push(undo);
 }
 export const hasChanges = (): boolean => changes.length > 0;
@@ -53,7 +53,7 @@ export function untilFrameEnds(name: string, target: object): object {
     undoAfterFrame(() => {
       // Staying silent here would let later frames see the change.
       if (!(before ? Reflect.defineProperty(target, part, before) : Reflect.deleteProperty(target, part))) throw new Error(`What a frame did to ${name}.${String(part)} cannot be undone. Load the bundle again.`);
-    });
+    }, `${name}.${String(part)}`);
   const made = new Proxy(target, {
     // Also called for "=".
     defineProperty(_, part, property) {
