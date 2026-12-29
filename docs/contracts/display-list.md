@@ -42,6 +42,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 4 | PopClip | |
 | 5 | PushLayer | `opacity: f32` |
 | 6 | PopLayer | |
+| 7 | UseClips | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -56,6 +57,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing or DrawImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
+- **UseClips** draws nothing. It marks the clips that are open around it as used, like a drawing that reaches into all of them. [Clips inside each other](#clips-inside-each-other) says what that means and when a writer sends it.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means. `unrounded` is the box from before `shape` was moved to whole pixels, in the same space, without the offset and the spread. If nothing was moved, it equals `shape.rect`. It only counts if `blur` is 0, and then only decides where the shadow is cut off in a group, see [Pure scales](#pure-scales). If `blur` is above 0, a backend ignores `unrounded` and takes `shape.rect` there. The writer sends the real box in both cases.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
@@ -104,6 +106,14 @@ The two shapes are intersected in their own space, before any transform and any 
 - If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a group is open between a clip and the drawing, all clips around that group are used.
 
 A clip stays used until it is popped.
+
+**UseClips.** A backend compares boxes that the writer has moved to whole pixels. Chromium compares the boxes from before that, so sometimes it uses a clip that no drawing in the list reaches. Then the writer sends UseClips. Three sentences say what it does:
+
+1. It marks the open clips as used by the same rules as any drawing, also in groups and where clips became one, but without comparing any box. It draws nothing, and does not count for the size of a group or for whether the group needs a surface. In a layer with an opacity below 0.0004 it does nothing.
+2. A GPU backend needs no shader for it. It has to follow the same rule for which clips become one, before it draws anything.
+3. A mark lives as long as its clip is open, and nothing is kept for the next frame. So a wrong or missing UseClips can only change the pixels at the edges of clips in its own frame.
+
+UseClips may stand outside of all clips, where it does nothing.
 
 ## Scaling images
 

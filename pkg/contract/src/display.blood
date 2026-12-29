@@ -74,6 +74,8 @@ pub enum Command {
     /// Draws the contents to a clear surface, then composites it once with `opacity`.
     PushLayer { opacity: f32 },
     PopLayer,
+    /// Draws nothing. The clips that are open count as used, as by a drawing that reaches into all of them.
+    UseClips,
     FillRect { rect: Rect, color: Color },
     FillRoundedRect { shape: RoundedRect, color: Color },
     /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
@@ -176,6 +178,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
+        .UseClips => {},
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -449,6 +452,7 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_f32(mut out, opacity)?
         },
         .PopLayer => out.push_u16_le(6),
+        .UseClips => out.push_u16_le(7),
         .FillRect { rect, color } => {
             out.push_u16_le(32)
             put_rect(mut out, rect)?
@@ -525,6 +529,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         4 => Command.PopClip,
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
+        7 => Command.UseClips,
         32 => {
             let rect = get_rect(mut r)?
             let color = get_color(mut r)?
