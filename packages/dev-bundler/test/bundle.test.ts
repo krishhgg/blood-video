@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -207,7 +207,7 @@ test("bundle.json follows the contract and every listed file is in the folder", 
   const root = installSample(join(temp, "project"), {
     "src/copy/logo (1).svg": readFileSync(join(sample, "src/images/logo (1).svg"), "utf8"),
     "src/Title.tsx": 'import logo from "./copy/logo (1).svg";\nexport const Title = (_: { text: string }) => <img src={logo} />;\n',
-    "public/odd:name\\.PNG": "odd",
+    "public/odd:name\\\u0085.PNG": "odd",
   });
   const result = succeeded(await run(root));
   const out = join(temp, "out");
@@ -222,12 +222,12 @@ test("bundle.json follows the contract and every listed file is in the folder", 
   }
   const json = readFileSync(join(out, "bundle.json"), "utf8");
   const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: Listed[]; assets: { url: string; file: Listed }[] };
-  assert.equal(json, JSON.stringify(manifest), "one line, no space");
+  assert.equal(json, JSON.stringify(manifest), "canonical: no space, no final newline");
   assert.deepEqual(Object.keys(manifest), ["version", "script", "source_map", "stylesheets", "assets"]);
   assert.equal(manifest.version, 0);
   for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets, ...manifest.assets.map((asset) => asset.file)]) {
     assert.deepEqual(Object.keys(file), ["path", "bytes", "sha256"]);
-    assert.doesNotMatch(file.path, /[:\\]|\.\.|^\//);
+    assert.doesNotMatch(file.path, /[:\\\u0000-\u001f\u007f-\u009f]|\.\.|^\//);
     const contents = readFileSync(join(out, file.path));
     assert.equal(contents.length, file.bytes);
     assert.equal(createHash("sha256").update(contents).digest("hex"), file.sha256);
@@ -236,7 +236,7 @@ test("bundle.json follows the contract and every listed file is in the folder", 
     "/imported/2d747ae70dff78da/logo%20%281%29.svg",
     "/public/mark.svg",
     "/public/nested/a%20b.txt",
-    "/public/odd%3Aname%5C.PNG",
+    "/public/odd%3Aname%5C%C2%85.PNG",
   ]);
   assert.equal(manifest.assets[0]?.file.path, manifest.assets[1]?.file.path, "equal files are stored once");
 });
@@ -276,20 +276,78 @@ test("an @remotion package that we do not provide is an error, in user code and 
   assert.match(errors[1]?.fix ?? "", /Supported imports: @remotion\/shapes, remotion\./);
 });
 
-test("the npm package cannot come in through an alias, a file path or tsconfig paths", async (t) => {
-  const viaPath = await errorsFor(t, { "src/Title.tsx": 'import * as r from "../node_modules/remotion/index.js";\nexport const Title = () => String(r);\n' });
-  assert.deepEqual(viaPath.map(place), [{ code: "BV1003", file: "src/Title.tsx", line: 1, column: 20 }]);
+test("the npm package cannot come in by any other way", async (t) => {
+  const named = '{"name":"remotion","main":"dist/index.js"}';
+  const moduleOnly = '{"type":"module"}';
+  const importing = (path: string) => ({ "project/src/Title.tsx": `import * as r from "${path}";\nexport const Title = () => String(r);\n` });
+  const inUserCode = { code: "BV1003", file: "src/Title.tsx", line: 1, column: 20 };
+  const modules = "project/node_modules";
+  const cases: [name: string, files: Files, links: [at: string, to: string][], expected?: ReturnType<typeof place>][] = [
+    ["alias", { ...importing("lib"), [`${modules}/lib/package.json`]: named, [`${modules}/lib/dist/index.js`]: DECOY }, []],
+    ["alias with a nested manifest", { ...importing("lib"), [`${modules}/lib/package.json`]: named, [`${modules}/lib/dist/index.js`]: DECOY, [`${modules}/lib/dist/package.json`]: moduleOnly }, []],
+    ["nested manifest with another name", { ...importing("lib"), [`${modules}/lib/package.json`]: named, [`${modules}/lib/dist/index.js`]: DECOY, [`${modules}/lib/dist/package.json`]: '{"name":"x"}' }, []],
+    ["file path", importing("../node_modules/remotion/index.js"), []],
+    ["file path with a nested manifest", { ...importing("../node_modules/remotion/dist/a.js"), [`${modules}/remotion/dist/a.js`]: DECOY, [`${modules}/remotion/dist/package.json`]: moduleOnly }, []],
+    ["file path when the manifest has another name", { ...importing("../node_modules/@remotion/x/index.js"), [`${modules}/@remotion/x/package.json`]: '{"name":"x"}', [`${modules}/@remotion/x/index.js`]: DECOY }, []],
+    ["link into a package store", { ...importing("lib"), [`${modules}/.store/r/node_modules/remotion/package.json`]: "{}", [`${modules}/.store/r/node_modules/remotion/index.js`]: DECOY }, [[`${modules}/lib`, ".store/r/node_modules/remotion"]]],
+    ["link to a folder outside, with a nested manifest", { ...importing("lib"), "checkout/package.json": named, "checkout/dist/index.js": DECOY, "checkout/dist/package.json": moduleOnly }, [[`${modules}/lib`, "../../checkout"]]],
+    ["remotion linked to a folder with another name", { ...importing("../node_modules/@remotion/x/index.js"), "fork/package.json": '{"name":"fork"}', "fork/index.js": DECOY }, [[`${modules}/@remotion/x`, "../../../fork"]]],
+    ["remotion linked to a package with another name", { ...importing("../node_modules/@remotion/x/index.js"), "store/node_modules/fork/package.json": '{"name":"fork"}', "store/node_modules/fork/index.js": DECOY }, [[`${modules}/@remotion/x`, "../../../store/node_modules/fork"]]],
+    ["package whose file links into remotion", { ...importing("lib"), [`${modules}/lib/package.json`]: '{"name":"lib"}' }, [[`${modules}/lib/index.js`, "../remotion/index.js"]]],
+    [
+      "package that brings its own copy",
+      { ...importing("lib"), [`${modules}/lib/index.js`]: 'export * from "./node_modules/remotion/index.js";', [`${modules}/lib/node_modules/remotion/index.js`]: DECOY },
+      [],
+      { code: "BV1003", file: "node_modules/lib/index.js", line: 1, column: 15 },
+    ],
+    [
+      "require() with a pattern",
+      { "project/src/Title.tsx": "export const Title = ({ text }: { text: string }) => require(`../node_modules/remotion/${text}.js`);\n" },
+      [],
+      { code: "BV1003", file: "node_modules/remotion/index.js", line: 1, column: 1 },
+    ],
+    [
+      "url() in CSS",
+      { "project/src/styles/reset.css": "a { background: url(../../node_modules/remotion/a.png) }", [`${modules}/remotion/a.png`]: "x" },
+      [],
+      { code: "BV1003", file: "src/styles/reset.css", line: 1, column: 17 },
+    ],
+  ];
+  for (const [name, files, links, expected] of cases) {
+    await t.test(name, async (t) => {
+      const temp = tempFolder(t);
+      const root = installSample(join(temp, "project"));
+      write(temp, files);
+      for (const [at, to] of links) symlinkSync(to, join(temp, at));
+      const result = await run(root);
+      assert.equal(result.ok, false, "the bundle must fail");
+      assert.deepEqual(result.diagnostics.map(place), [expected ?? inUserCode]);
+    });
+  }
+});
 
-  const viaAlias = await errorsFor(t, {
-    "src/Title.tsx": 'import * as r from "video-lib";\nexport const Title = () => String(r);\n',
-    "node_modules/video-lib/package.json": '{"name":"remotion","version":"1.0.0","main":"index.js"}',
-    "node_modules/video-lib/index.js": DECOY,
-  });
-  assert.deepEqual(viaAlias.map(place), [{ code: "BV1003", file: "src/Title.tsx", line: 1, column: 20 }]);
-
+test("names that only look like the npm package are fine", async (t) => {
+  const temp = tempFolder(t);
+  // The project and the repository around it may be called remotion, and tsconfig paths do not beat the redirect.
+  write(temp, { "package.json": '{"name":"remotion"}' });
   const paths = { remotion: ["./node_modules/remotion"], react: ["./node_modules/@types/react"], "@/*": ["./src/*"] };
-  const viaTsconfig = await run(installSample(tempFolder(t), { "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }) }));
-  assert.ok(succeeded(viaTsconfig).inputs.every((input) => !input.path.includes("node_modules/remotion")));
+  const root = installSample(join(temp, "project"), { "package.json": '{"name":"remotion"}', "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }) });
+  const result = succeeded(await run(root));
+  assert.ok(result.inputs.every((input) => !input.path.includes("node_modules/remotion")));
+});
+
+test("a package that turns a file off for browsers can be bundled", async (t) => {
+  const files = { "index.js": 'require("./server.js");\nexports.double = (n) => n * 2;\n', "server.js": 'require("node:fs");\n' };
+  succeeded(await run(installSample(tempFolder(t), npmPackage("commonjs-dep", files, { browser: { "./server.js": false } }))));
+});
+
+test("the classic JSX comment in a dependency is an error only if it has JSX", async (t) => {
+  const comment = '/** @jsxRuntime classic */\nimport React from "react";\n';
+  const dependency = (code: string) => npmPackage("esm-dep", { "index.js": comment + code }, { type: "module" });
+  const errors = await errorsFor(t, dependency("export const Badge = () => <b />;\n"));
+  assert.deepEqual(errors.map(place), [{ code: "BV1012", file: "node_modules/esm-dep/index.js", line: 1, column: 5 }]);
+  // Compiled packages keep the comment.
+  succeeded(await run(installSample(tempFolder(t), dependency('export const Badge = () => React.createElement("b");\n'))));
 });
 
 test("unsupported code is an error with file, line and column", async (t) => {
@@ -348,10 +406,17 @@ test("a remote stylesheet stays in styles.css for the renderer to accept or refu
   assert.ok(text(result.files["styles.css"]).includes(url));
 });
 
-test("an output folder inside public/ is refused", async (t) => {
-  const root = installSample(tempFolder(t));
-  const result = await run(root, { outFolder: join(root, "public/out") });
-  assert.deepEqual(result.diagnostics.map((d) => d.code), ["BV1018"]);
+test("an output folder inside public/ is refused, also through a link", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  mkdirSync(join(temp, "media"));
+  symlinkSync("project", join(temp, "linked-project"));
+  symlinkSync("../../media", join(root, "public/media"));
+  for (const outFolder of ["project/public", "project/public/new/out", "linked-project/public/out", "media/out"]) {
+    const result = await run(root, { outFolder: join(temp, outFolder) });
+    assert.deepEqual(result.diagnostics.map((d) => d.code), ["BV1018"], outFolder);
+  }
+  succeeded(await run(root, { outFolder: join(temp, "linked-project/public-out") }));
 });
 
 test("the command line writes the files and reports errors as text and JSON", async (t) => {

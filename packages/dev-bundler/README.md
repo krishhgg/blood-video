@@ -67,7 +67,7 @@ The code is compiled for ES2023 and React runs in production mode.
 | --- | --- |
 | BV1001 | `remotion` or `@remotion/*` import that we do not provide |
 | BV1002 | Name that our API does not export |
-| BV1003 | File of the npm package reached through an alias or a file path |
+| BV1003 | File of the npm package reached through an alias, a link or a file path |
 | BV1004 | Import not found |
 | BV1005 | Node built-in module |
 | BV1006 | `react-dom`, which needs a browser |
@@ -88,6 +88,7 @@ The code is compiled for ES2023 and React runs in production mode.
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.
+- A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - Use of `document` or `window` is not detected. It fails when the code runs.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.

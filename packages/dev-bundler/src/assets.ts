@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
-import { basename, extname, join, relative, sep } from "node:path";
+import { closeSync, existsSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 
 export interface Asset {
   /** Relative to the project root, with forward slashes. */
@@ -20,6 +20,11 @@ const IMPORTABLE = new Set([
 
 export const isImportableAsset = (path: string) => IMPORTABLE.has(extname(path).toLowerCase());
 export const toPosix = (path: string) => (sep === "/" ? path : path.split(sep).join("/"));
+/** Whether `path` is `folder` or below it. */
+export const isInside = (folder: string, path: string) => {
+  const steps = toPosix(relative(folder, path));
+  return steps !== ".." && !steps.startsWith("../") && !isAbsolute(steps);
+};
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Reads in pieces, because a video in public/ can be larger than memory. */
@@ -46,13 +51,12 @@ const encodeSegment = (name: string) =>
 
 /** Describes one file. An imported file that lies in public/ gets the same URL as staticFile() gives it. */
 export function describeAsset(root: string, publicFolder: string, file: string): Asset {
-  const inPublic = toPosix(relative(publicFolder, file));
-  const isPublic = !inPublic.startsWith("../") && !inPublic.startsWith("/") && !/^[a-z]:/i.test(inPublic);
+  const isPublic = isInside(publicFolder, file);
   const { size, sha256 } = hashFile(file);
   return {
     path: toPosix(relative(root, file)),
     url: isPublic
-      ? `/public/${inPublic.split("/").map(encodeSegment).join("/")}`
+      ? `/public/${toPosix(relative(publicFolder, file)).split("/").map(encodeSegment).join("/")}`
       : `/imported/${sha256.slice(0, 16)}/${encodeSegment(basename(file))}`,
     origin: isPublic ? "public" : "import",
     size,
@@ -60,12 +64,23 @@ export function describeAsset(root: string, publicFolder: string, file: string):
   };
 }
 
-/** Every file below `folder`. Links are followed, except back into a folder that contains them. */
-export function filesBelow(folder: string, parents: readonly string[] = []): string[] {
+/** Every file below `folder`, and the real location of every folder read. Links are followed, except back into a folder that contains them. */
+export function walk(folder: string, parents: readonly string[] = []): { files: string[]; folders: string[] } {
   const real = realpathSync(folder);
-  if (parents.includes(real)) return [];
-  return readdirSync(folder).flatMap((name) => {
+  if (parents.includes(real)) return { files: [], folders: [] };
+  const found = { files: [] as string[], folders: [real] };
+  for (const name of readdirSync(folder)) {
     const path = join(folder, name);
-    return statSync(path).isDirectory() ? filesBelow(path, [...parents, real]) : [path];
-  });
+    if (statSync(path).isDirectory()) {
+      const below = walk(path, [...parents, real]);
+      found.files.push(...below.files);
+      found.folders.push(...below.folders);
+    } else {
+      found.files.push(path);
+    }
+  }
+  return found;
 }
+
+/** The real location of a path that may not exist yet. */
+export const realLocation = (path: string): string => (existsSync(path) || path === dirname(path) ? realpathSync(path) : join(realLocation(dirname(path)), basename(path)));

@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
-import { type Asset, byText, describeAsset, filesBelow, isImportableAsset, toPosix } from "./assets.ts";
+import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { type NpmRemotion, NpmRemotionFinder } from "./npm-remotion.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -109,11 +110,19 @@ interface Context {
   publicFolder: string;
   api: ApiPackage;
   own: OwnFiles;
+  npm: NpmRemotionFinder;
   /** By absolute path. */
   assets: Map<string, Asset>;
 }
 
-function redirects({ root, publicFolder, api, own, assets }: Context): esbuild.Plugin {
+const npmRemotion = (feature: string, { name }: NpmRemotion): Explanation => ({
+  code: "remotionNpmPackage",
+  feature,
+  message: `this leads to the npm package "${name}", which must not be bundled`,
+  fix: `Import "${name}" by its name, not through an alias, a link or a file path.`,
+});
+
+function redirects({ root, publicFolder, api, own, npm, assets }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (file: string): Asset => {
     const asset = assets.get(file) ?? describeAsset(root, publicFolder, file);
@@ -190,6 +199,8 @@ function redirects({ root, publicFolder, api, own, assets }: Context): esbuild.P
         }
         const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0) return { errors: found.errors };
+        const remotion = npm.find(found.path);
+        if (remotion) return failure(npmRemotion(`url(${path})`, remotion));
         if (!isImportableAsset(found.path)) {
           return failure({
             code: "fileType",
@@ -221,32 +232,60 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The import statement that brought `path` into the bundle. */
-function importOf(root: string, path: string, inputs: esbuild.Metafile["inputs"]): SourcePosition | null {
-  for (const [importer, { imports }] of Object.entries(inputs)) {
-    const original = imports.find((entry) => entry.path === path)?.original;
-    if (original === undefined || importer.startsWith(`${OWN}:`)) continue;
-    const place = locate(importer, readFileSync(resolve(root, importer), "utf8"), new RegExp(`(["'])${literal(original)}\\1`));
-    if (place) return place.at;
+/** Files that esbuild made up, such as one that a package's "browser" field turns off, are not on disk. */
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<)/.test(input);
+
+/**
+ * The redirect works on import names. This looks at the files that really went in, so it catches every other way.
+ * It reports the imports that lead into the package, not the hundreds inside it.
+ */
+function npmRemotionProblems({ root, own, npm }: Context, inputs: esbuild.Metafile["inputs"]): Diagnostic[] {
+  const found = new Map<string, NpmRemotion>();
+  for (const input of Object.keys(inputs)) {
+    if (!isOnDisk(input) || input === `${OWN}:entry`) continue;
+    const remotion = npm.find(input.startsWith(`${OWN}:`) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input));
+    if (remotion) found.set(input, remotion);
   }
-  return null;
+  const problems: Diagnostic[] = [];
+  const add = (feature: string, remotion: NpmRemotion, at: SourcePosition | null) => {
+    const { code, message, fix } = npmRemotion(feature, remotion);
+    problems.push(problem(code, feature, message, fix, at));
+  };
+  const reported = new Set<string>();
+  for (const importer of Object.keys(inputs).sort(byText)) {
+    if (found.has(importer)) continue;
+    for (const { path, original } of inputs[importer]?.imports ?? []) {
+      const remotion = found.get(path);
+      if (!remotion) continue;
+      const feature = original ?? path;
+      const onDisk = isOnDisk(importer) && !importer.startsWith(`${OWN}:`);
+      add(feature, remotion, onDisk ? (locate(importer, readFileSync(resolve(root, importer), "utf8"), new RegExp(`(["'])${literal(feature)}\\1`))?.at ?? { file: importer, line: 1, column: 1 }) : null);
+      reported.add(remotion.folder);
+    }
+  }
+  // An import with a pattern does not say which files it brought in.
+  for (const [input, remotion] of found) {
+    if (reported.has(remotion.folder)) continue;
+    reported.add(remotion.folder);
+    add(input, remotion, { file: input, line: 1, column: 1 });
+  }
+  return problems;
+}
+
+/** Compiled packages often keep the comment after their JSX is gone. Without JSX it does nothing. */
+async function hasJsx(path: string, code: string): Promise<boolean> {
+  if (/\.[jt]sx$/.test(path)) return true;
+  if (!path.endsWith(".js")) return false;
+  // The file is known to be valid with JSX allowed, so failing without means that it has some.
+  return esbuild.transform(code, { loader: "js", logLevel: "silent" }).then(() => false, () => true);
 }
 
 /** Things esbuild accepts in silence and that would change or break the video. */
-function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Diagnostic[] {
+async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
   const problems: Diagnostic[] = [];
   for (const input of Object.keys(inputs).sort(byText)) {
-    if (input.startsWith(`${OWN}:`)) continue;
+    if (input.startsWith(`${OWN}:`) || !isOnDisk(input)) continue;
     const file = resolve(root, input);
-
-    // The redirect works on import names. This catches every other way in, such as an npm alias or a file path.
-    const folder = nearestPackageFolder(dirname(file));
-    const name = folder === null || folder === root ? undefined : readJson(join(folder, "package.json"))["name"];
-    if (typeof name === "string" && /^(remotion|@remotion\/.*)$/.test(name)) {
-      const at = importOf(root, input, inputs) ?? { file: input, line: 1, column: 1 };
-      problems.push(problem("remotionNpmPackage", input, `this file belongs to the npm package "${name}", which must not be bundled`, `Import it as "${name}", not through an alias or a file path.`, at));
-      continue;
-    }
 
     if (input.endsWith(".css")) {
       const css = readFileSync(file, "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
@@ -254,10 +293,12 @@ function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Diagn
       if (directive) {
         problems.push(problem("cssNeedsCompiler", directive.found, "this is not CSS until Tailwind has compiled it", "Compile the stylesheet with the Tailwind command line tool and import the result.", directive.at));
       }
-    } else if (/\.[jt]sx?$/.test(input) && !/(^|\/)node_modules\//.test(input)) {
-      const classic = locate(input, readFileSync(file, "utf8"), /@jsxRuntime\s+classic\b/);
-      if (classic) {
-        problems.push(problem("customJsx", classic.found, "the classic JSX runtime drops source positions", "Remove this comment.", classic.at));
+    } else if (/\.[jt]sx?$/.test(input)) {
+      const code = readFileSync(file, "utf8");
+      const classic = locate(input, code, /@jsxRuntime\s+classic\b/);
+      if (classic && (await hasJsx(input, code))) {
+        const fix = /(^|\/)node_modules\//.test(input) ? "Use a version of this package that ships compiled code, or one without this comment." : "Remove this comment.";
+        problems.push(problem("customJsx", classic.found, "the classic JSX runtime drops source positions", fix, classic.at));
       }
     }
   }
@@ -331,7 +372,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.entry, "this entry file is outside the project root", "Pass a root that contains the entry file."));
   }
   const publicFolder = join(root, "public");
-  if (options.outFolder !== undefined && `${resolve(options.outFolder)}/`.startsWith(`${publicFolder}/`)) {
+  const publicFiles = existsSync(publicFolder) ? walk(publicFolder) : { files: [], folders: [publicFolder] };
+  const outFolder = options.outFolder === undefined ? null : realLocation(resolve(options.outFolder));
+  if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
     return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
   }
 
@@ -350,7 +393,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const context: Context = { root, publicFolder, api, own: new OwnFiles(api), assets: new Map() };
+  const context: Context = { root, publicFolder, api, own: new OwnFiles(api), npm: new NpmRemotionFinder(root), assets: new Map() };
   const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
   const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
   let built: esbuild.BuildResult<{ write: false; metafile: true }>;
@@ -418,16 +461,14 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
     return breaks && !inDependency ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
-  const diagnostics = [...messages, ...silentProblems(root, built.metafile.inputs), ...settings];
+  const diagnostics = [...messages, ...npmRemotionProblems(context, built.metafile.inputs), ...(await silentProblems(root, built.metafile.inputs)), ...settings];
 
   const usedIn = (path: string) => Object.values(built.metafile.outputs).reduce((sum, output) => sum + (output.inputs[path]?.bytesInOutput ?? 0), 0);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: usedIn(path) }));
 
   if (diagnostics.some((d) => d.severity === "error")) return fail(...diagnostics);
 
-  if (existsSync(publicFolder)) {
-    for (const file of filesBelow(publicFolder)) context.assets.set(file, describeAsset(root, publicFolder, file));
-  }
+  for (const file of publicFiles.files) context.assets.set(file, describeAsset(root, publicFolder, file));
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const output = (extension: string) => built.outputFiles.find((file) => file.path.endsWith(extension))?.contents;
