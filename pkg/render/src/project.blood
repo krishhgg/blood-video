@@ -7,14 +7,20 @@ priv const SCRIPT_NAME: str = "bundle.js"
 /// What one JavaScript runtime may use. A first choice, not a measured one.
 priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
 
-/// What all workers share. Nothing in it changes during a render. End it with [[Project.close]].
+/// An opened bundle. End it with [[Project.close]].
 pub linear struct Project {
-    priv folder: str
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
     priv compiled: bvideo.js.Cache
-    priv assets: Vec<bvideo.contract.Asset>
-    priv images: Vec<bvideo.scene.ImageFacts>
-    priv unreadable: Vec<Unreadable>
+    priv content: Content
+}
+
+/// What each worker has of a project. Nothing in it changes during a render.
+struct Content {
+    folder: str
+    script: bvideo.js.CacheKey
+    assets: Vec<bvideo.contract.Asset>
+    images: Vec<bvideo.scene.ImageFacts>
+    unreadable: Vec<Unreadable>
 }
 
 /// A file that is no picture for us, and what to say if a frame shows it.
@@ -59,6 +65,19 @@ priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
     Unreadable { url: url.clone(), why, fix }
 }
 
+priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", "<img src=\"${u.url}\">", u.why, .Some(u.fix.clone())) }
+
+/// Layout knows only that a picture is missing. This says why, if its file is there.
+priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {
+    if d.code == "BV5003" {
+        for u in p.unreadable {
+            let better = as_problem(u)
+            if better.feature == d.feature { return bvideo.contract.Diagnostic { source: d.source.clone(), ..better } }
+        }
+    }
+    d.clone()
+}
+
 /// What went wrong in JavaScript. The first line is the message, and the others are the stack.
 priv fn explain(e: bvideo.js.Error) -> Found {
     let (message, stack) = match e {
@@ -78,7 +97,8 @@ priv fn explain(e: bvideo.js.Error) -> Found {
         message = message[0..end].clone()
     }
     if message.trim().is_empty() { message = "it threw an error without a text" }
-    Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some("Correct the project's code.")), stack }
+    let fix = if message.starts_with("RangeError: Maximum call stack size exceeded") { "Correct the project's code: components are nested too deep, or one calls itself without end." } else { "Correct the project's code." }
+    Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
 }
 
 /// The script and every asset are checked here, so that nothing can be missing later.
@@ -86,7 +106,8 @@ pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs
     let (script, assets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
-    Project { folder: folder.clone(), compiled, assets, images, unreadable }
+    let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable }
+    Project { compiled, content }
 }
 
 pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
@@ -101,16 +122,16 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
 }
 
 /// A runtime in which the project has been loaded.
-priv fn Project.open_runtime(p: Project) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(ENGINE)?
-    try { rt.load(p.compiled)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = bvideo.js.Runtime.open(engine)?
+    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
     rt
 }
 
 /// The composition with this id. `props` is JSON.
 pub fn Project.composition(p: Project, props: str, id: str) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
     let list = try {
-        let rt = p.open_runtime()?
+        let rt = p.content.open_runtime(ENGINE)?
         defer bvideo.js.Runtime.close(move rt)
         rt.compositions(props)?
     } catch { e => fail Stopped { list: [explain(e)] } }

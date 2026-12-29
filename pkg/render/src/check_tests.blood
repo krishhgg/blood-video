@@ -1,0 +1,140 @@
+namespace bvideo.render
+
+/// A project whose `evaluate` runs `body`, and what the first frame of each runtime builds with `writer`.
+/// `body` can add to `diagnostics` and `fonts`.
+priv fn scripted(build: str, body: str) -> str {
+    "let built = false; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { const diagnostics = [], fonts = [], writer = new bloodVideo.SceneWriter(frame); if (!built) { built = true; $build } $body; return { ops: writer.finish(), diagnostics, fonts, stack: null }; } })"
+}
+
+/// An element with these styles in the root.
+priv fn element(id: u64, tag: str, styles: [(str, str)], attributes: [(str, str)]) -> str {
+    let out = "writer.create($id, '$tag', { file: 'src/a.tsx', line: $id, column: 1 }); "
+    for (name, value) in styles { out.push("writer.setStyle($id, '$name', '$value'); ") }
+    for (name, value) in attributes { out.push("writer.setAttribute($id, '$name', '$value'); ") }
+    out.push("writer.insert($id, 0, 0); ")
+    out
+}
+
+priv fn film(duration: u32) -> Composition fails { std.NotFound } {
+    let .Some(rate) = rate_of(30.0) else { fail std.NotFound {} }
+    Composition { id: "A", width: 64, height: 36, duration, fps: 30.0, rate }
+}
+
+/// `code feature first-frame/frames` for each problem.
+priv fn short(found: Vec<Found>) -> Vec<str> { ["${f.diagnostic.code} ${f.diagnostic.feature} ${if f.frame is .Some(n) { "$n" } else { "-" }}/${f.frames}" for f in found] }
+
+/// What one worker with little memory and time finds in 30 frames.
+priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    write_bundle("/b", std.bytes.of_str(scripted("", body)), [])?
+    let p = open_project("/b")?
+    defer Project.close(move p)
+    let video = film(30)?
+    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
+    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0)]
+}
+
+test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        assert found_alone("")? == []
+        assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 9 || frame === 12) throw new Error('b')")? == ["BV3030 3", "BV3030 9"]
+        assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 5) for (;;) {} if (frame === 9) throw new Error('b')")? == ["BV3030 3", "BV3030 5", "BV3032 0"]
+        // Parsed code over the memory limit. Other memory over the limit is an ordinary exception.
+        assert found_alone("if (frame === 5) new Function('f``;'.repeat(100000)); if (frame === 9) throw new Error('b')")? == ["BV3030 5", "BV3032 0"]
+        // Nothing is left out if the last frame reaches the limit.
+        assert found_alone("if (frame === 29) for (;;) {}")? == ["BV3030 29"]
+        let many = found_alone("if (frame > 1) throw new Error('at ' + frame)")?
+        assert many.len() == 21
+        assert many[19] == "BV3030 21" && many[20] == "BV3032 0"
+        // Warnings do not end the check, however many there are.
+        let warn = "for (let i = 0; i < 8; i++) diagnostics.push({ code: 'BV3001', severity: 'warning', feature: 'style', message: i + ' at ' + frame, source: null, fix: '' })"
+        let warned = found_alone("$warn; if (frame === 29) throw new Error('a')")?
+        assert warned.len() == 202
+        assert warned.contains("BV3001 24") && !warned.contains("BV3001 25") && warned.contains("BV3030 29") && warned.contains("BV3032 0")
+    }
+}
+
+test "every part of a frame is checked, in every frame, with any number of workers" {
+    let whole = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) })?
+    // In the pixels, before their checksum and the 12 bytes of the end.
+    let damaged = whole.clone()
+    let at = damaged.len() - 22
+    damaged[at] = damaged[at] ^ 0xff
+    let build = std.text.join([
+        element(1, "div", [("position", "absolute"), ("width", "10px"), ("height", "10px"), ("filter", "blur(2px)")], [])
+        element(2, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "good.png")])
+        element(3, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "damaged.png")])
+        element(4, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "moving.png")])
+        element(5, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "none.png")])
+    ], "")
+    let body = "if (frame === 7) throw new Error('seven'); if (frame >= 12) diagnostics.push({ code: 'BV3003', severity: 'error', feature: 'late', message: 'no', source: null, fix: '' }); if (frame === 5) fonts.push({ id: 1, family: 'Own', url: 'own.ttf', weight: '400', style: 'normal', stretch: 'normal', unicodeRange: 'U+0-10FFFF' })"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, body)), [("damaged.png", damaged), ("good.png", whole), ("moving.png", std.bytes.of_str("GIF89a"))])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let video = film(20)?
+        let one = p.check(video, "{}", 0, 19, 1)?
+        assert short(one) == [
+            "BV2001 filter: blur(2px) 0/19", "BV5012 <img src=\"damaged.png\"> 0/19", "BV5012 <img src=\"moving.png\"> 0/19", "BV5003 <img src=\"none.png\"> 0/19"
+            "BV4002 font Own 5/1", "BV3030 JavaScript 7/1", "BV3003 late 12/8"
+        ]
+        for workers in [0u64, 2, 3, 7, 20, 500] { assert p.check(video, "{}", 0, 19, workers)? == one }
+        // Only the frames that were asked for.
+        assert short(p.check(video, "{}", 8, 11, 3)?) == ["BV2001 filter: blur(2px) 8/4", "BV5012 <img src=\"damaged.png\"> 8/4", "BV5012 <img src=\"moving.png\"> 8/4", "BV5003 <img src=\"none.png\"> 8/4"]
+        assert short(p.check(video, "{}", 5, 5, 4)?).contains("BV4002 font Own 5/1")
+    }
+}
+
+test "a picture that is damaged after its start is found by the check" {
+    let whole = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) })?
+    let damaged = whole.clone()
+    let at = damaged.len() - 22
+    damaged[at] = damaged[at] ^ 0xff
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        for (bytes, want) in [(whole, Vec.new<str>()), (damaged, ["BV5012 <img src=\"a.png\"> 0/6"].to_vec())] {
+            write_bundle(dir.path(), std.bytes.of_str(scripted(element(1, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "a.png")]), "")), [("a.png", bytes.clone())])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            assert short(p.check(film(6)?, "{}", 0, 5, 2)?) == want
+        }
+    }
+}
+
+/// What four workers find in twelve frames.
+priv fn found_by_four(content: Content) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
+    let video = film(12) catch { std.NotFound {} => return ["no film"].to_vec() }
+    let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4 }
+    short(Job.check(job) catch { Stopped { list } => list })
+}
+
+test "a hundred boxes inside each other fit, whatever stack the caller has" {
+    // `flex` boxes need most, because layout measures each more than once.
+    let build = "for (let i = 1; i <= 100; i++) { writer.create(i, 'div', { file: 'src/a.tsx', line: i, column: 1 }); writer.setStyle(i, 'display', 'flex'); writer.setStyle(i, 'padding', '1px'); writer.insert(i, i - 1, 0) }"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        match std.sys.Thread.spawn(p.content.clone(), std.sys.Thread.Options { stack_bytes: .Some(1_048_576) }, { move content => found_by_four(content) }) {
+            .Ok(t) => assert std.sys.Thread.join(move t).is_empty(),
+            .Err(e) => fail e.error,
+        }
+    }
+}
+
+test "a thread that cannot start is an error with a name" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted("", "")), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        provide { std.sys.Threads.Denied } {
+            match try p.check(film(6)?, "{}", 0, 5, 3) { .Ok(_) => assert false, .Err(s) => assert short(s.list) == ["BV6022 worker 1 of 3 -/0"] }
+        }
+    }
+}
