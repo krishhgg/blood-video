@@ -27,11 +27,10 @@ pub enum PixelFormat {
 pub enum ColorSpace {
     /// RGB formats only. Full range.
     Srgb,
-    /// YCbCr formats only, with BT.709 primaries, transfer and matrix.
-    /// Limited range puts Y in 16 to 235, and Cb and Cr in 16 to 240. Chroma samples sit at the
-    /// left, level with the middle of each pair of rows, which is what H.264 assumes by default.
+    /// YCbCr formats only. Tagged as BT.709 primaries, transfer and matrix, in limited range.
+    /// `docs/contracts/media.md` has the conversion. Chroma samples sit at the left, level with the
+    /// middle of each pair of rows, which is what H.264 assumes by default.
     Bt709Limited,
-    Bt709Full,
 }
 
 @derive(Copy, Eq, Show)
@@ -62,18 +61,10 @@ pub struct CpuFrame {
     pub bytes: Vec<u8>
 }
 
-@derive(Copy, Eq, Show)
-pub enum SurfaceKind {
-    /// `handle` is a `CVPixelBufferRef` backed by an IOSurface.
-    PixelBuffer,
-    /// `handle` is a `VkImage`.
-    VulkanImage,
-}
-
-/// A GPU surface from a sink's pool.
+/// A GPU surface from the pool of a sink or encoder.
 @derive(Copy, Eq, Show)
 pub struct GpuFrame {
-    pub kind: SurfaceKind
+    /// A `CVPixelBufferRef` backed by an IOSurface.
     pub handle: u64
     pub picture: Picture
 }
@@ -83,30 +74,45 @@ pub enum Frame { Cpu { frame: CpuFrame }, Gpu { frame: GpuFrame } }
 
 /// Largest frame width or height.
 pub const MAX_SIDE: u32 = 32768
+/// Largest stride and timescale, and longest time from `dts` to `pts`: what a signed 32-bit integer holds.
+pub const MAX_INT: u64 = 2147483647
 
 /// Where to draw the next picture.
 @derive(Copy, Eq, Show)
 pub enum Target {
     /// Draw into this surface, then give it back with `push` or `release`.
     Surface { frame: GpuFrame },
-    /// This sink takes CPU frames. Use a buffer of your own.
+    /// CPU frames are wanted here. Use a buffer of your own.
     CpuBuffer,
-    /// Every surface is in use. Ask again later.
+    /// The time ran out with every surface in use.
     Busy,
 }
 
-/// Takes finished pictures in presentation order. A sink that uses surfaces owns a fixed pool of
+/// Takes finished pictures in presentation order. A sink that uses surfaces has a fixed pool of
 /// them, so a slow encoder slows the renderer and memory use stays level.
 pub trait FrameSink {
-    fn acquire(mut s: Self) -> Target fails { MediaError }
-    /// `pts` and `duration` count ticks of the timebase the sink was opened with. A surface goes
-    /// back to the sink here, even on failure: its GPU work is complete, and the caller never
-    /// touches it again. A CPU buffer may be reused as soon as this returns.
+    /// Waits up to `timeout_ms` for a free surface. 0 does not wait. If you hold every surface
+    /// yourself, waiting can only end in `Busy`.
+    fn acquire(mut s: Self, timeout_ms: u32) -> Target fails { MediaError }
+    /// `pts` and `duration` count ticks of the timescale the sink was opened with. A surface goes
+    /// back here, even on failure: its GPU work is complete, and the caller never touches it
+    /// again. A CPU buffer may be reused as soon as this returns. Fails with `Invalid`, and changes
+    /// nothing, for a surface that is not handed out at the moment.
     fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError }
-    /// Gives back a surface that will not be pushed.
+    /// Gives back a surface that will not be pushed. Refuses the same surfaces as `push`.
     fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError }
     /// Waits for every picture and reports errors that arrived late. Call once, after the last picture.
-    fn finish(mut s: Self) -> EncodeReport fails { MediaError }
+    fn finish(mut s: Self) -> SinkReport fails { MediaError }
+}
+
+/// What a sink did.
+@derive(Eq, Show)
+pub struct SinkReport {
+    pub frames: u64
+    /// Bytes copied from the GPU to the CPU, by the sink and its encoder together.
+    pub readback_bytes: u64
+    /// None for a sink that encodes nothing, such as a preview.
+    pub encode: Option<EncodeReport>
 }
 
 /// What an encoder did, as read back from the encoder and never assumed.
@@ -124,6 +130,9 @@ pub struct EncodeReport {
 /// Turns pictures into packets. Packets are appended to `out` in decode order, possibly later than
 /// the picture they came from. A picture and its packet have the same `pts`.
 pub trait Encoder {
+    /// The encoder may own the surface pool. The same rules as `FrameSink.acquire` and `release`.
+    fn acquire(mut e: Self, timeout_ms: u32) -> Target fails { MediaError }
+    fn release(mut e: Self, surface: GpuFrame) -> () fails { MediaError }
     /// Takes a frame under the same rules as `FrameSink.push`.
     fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError }
     /// Waits, and appends every packet still held back. Fails if a picture produced no packet.
@@ -135,17 +144,17 @@ pub trait Encoder {
 
 /// Writes packets of one or more tracks to a file.
 pub trait Muxer {
-    /// Returns the number to put in `Packet.track`: 0, 1, 2 and so on. Add every track before the first packet.
+    /// Returns the track's number: 0, 1, 2 and so on. Add every track before the first packet.
     fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError }
     /// Packets of one track arrive in decode order. Tracks may interleave in any way.
-    fn write(mut m: Self, packet: Packet) -> () fails { MediaError }
+    fn write(mut m: Self, track: u32, packet: Packet) -> () fails { MediaError }
     fn finish(mut m: Self) -> () fails { MediaError }
 }
 
 @derive(Eq, Show)
 pub struct Track {
-    /// Ticks per second for every time in this track.
-    pub timebase: timeline.Timebase
+    /// Ticks per second for every time in this track, from 1 to `MAX_INT`. The sample rate, for audio.
+    pub timescale: u32
     pub format: TrackFormat
 }
 
@@ -158,11 +167,22 @@ pub enum TrackFormat {
     Aac { sample_rate: u32, channels: u16, config: Vec<u8> },
 }
 
-/// One coded picture or audio frame. Times are in ticks of the track's timebase.
+/// When a frame is shown and for how long, in ticks of `1 / timescale` seconds.
+@derive(Copy, Eq, Show)
+pub struct FrameTime { pub timescale: u32, pub pts: i64, pub duration: u64 }
+
+/// The exact time of a frame. At 29.97 fps the timescale is 30000 and a frame lasts 1001 ticks.
+pub fn FrameTime.of(rate: timeline.Timebase, frame: u64) -> FrameTime fails { MediaError } {
+    if rate.num() > MAX_INT { fail bad("timescale is out of range") }
+    let pts = std.u64.checked_mul(frame, rate.den()) ?? std.u64.MAX
+    if pts > std.i64.MAX.to_u64() { fail bad("frame time is out of range") }
+    FrameTime { timescale: rate.num().to_u32(), pts: pts.to_i64(), duration: rate.den() }
+}
+
+/// One coded picture or audio frame. Times are in ticks of the track's timescale.
 @derive(Eq, Show)
 pub struct Packet {
-    pub track: u32
-    /// When to show or play it.
+    /// When to show or play it. Unique within its track.
     pub pts: i64
     /// When to decode it. Never later than `pts`. May be negative.
     pub dts: i64
@@ -187,10 +207,9 @@ pub fn CpuFrame.check(f: CpuFrame) -> () fails { MediaError } {
     for i in 0..shape.len() {
         let (row, rows) = shape[i]
         let plane = f.planes[i]
-        if plane.stride < row { fail bad("stride is shorter than a row") }
-        let end = try {
-            std.u64.checked_add(std.u64.checked_add(std.u64.checked_mul(plane.stride, rows - 1)?, row)?, plane.offset)?
-        } catch { std.Overflow => fail bad("plane ends outside the buffer") }
+        if plane.stride < row || plane.stride > MAX_INT { fail bad("stride is out of range") }
+        // Only the offset is unbounded, so only adding it can overflow.
+        let end = std.u64.saturating_add(plane.stride * (rows - 1) + row, plane.offset)
         if end > f.bytes.len() { fail bad("plane ends outside the buffer") }
     }
 }
@@ -215,13 +234,15 @@ pub fn Picture.check(p: Picture) -> () fails { MediaError } {
 }
 
 pub fn Track.check(t: Track) -> () fails { MediaError } {
+    if t.timescale == 0 || t.timescale.to_u64() > MAX_INT { fail bad("timescale is out of range") }
     match t.format {
         .H264 { width, height, color, config } => {
             Picture { format: .Nv12, color, alpha: .Opaque, width, height }.check()?
             if config.is_empty() { fail bad("track has no decoder configuration") }
         },
         .Aac { sample_rate, channels, config } => {
-            if sample_rate == 0 || channels == 0 { fail bad("audio track has no samples") }
+            if sample_rate != t.timescale { fail bad("audio timescale is not the sample rate") }
+            if channels == 0 { fail bad("audio track has no channels") }
             if config.is_empty() { fail bad("track has no decoder configuration") }
         },
     }
@@ -238,16 +259,16 @@ pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { Me
     for last in r.last_dts {
         if last.is_some() { fail bad("track added after the first packet") }
     }
-    if r.last_dts.len() == std.u32.MAX.to_u64() { fail bad("too many tracks") }
     r.last_dts.push(.None)
     (r.last_dts.len() - 1).to_u32()
 }
 
-pub fn PacketRules.check(mut r: PacketRules, p: Packet) -> () fails { MediaError } {
-    let i = p.track.to_u64()
+pub fn PacketRules.check(mut r: PacketRules, track: u32, p: Packet) -> () fails { MediaError } {
+    let i = track.to_u64()
     if i >= r.last_dts.len() { fail bad("no such track") }
     if p.data.is_empty() || p.duration == 0 { fail bad("packet has no data or no duration") }
     if p.dts > p.pts { fail bad("packet is decoded after it is shown") }
+    if p.pts.to_u64().wrapping_sub(p.dts.to_u64()) > MAX_INT { fail bad("decode time is too long before the show time") }
     match r.last_dts[i] {
         .Some(last) => {
             if p.dts <= last { fail bad("decode times do not increase") }

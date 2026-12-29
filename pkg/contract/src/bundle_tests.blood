@@ -54,27 +54,76 @@ test "damaged bundle files are refused or read as a valid bundle, and never cras
 }
 
 test "bundle paths cannot leave the folder" {
-    for path in ["a", "a/b.png", "a/..b", ".hidden", "ü.png"] {
+    for path in ["a", "a/b.png", "a/..b", ".hidden", "ü.png", "a\u{a0}b"] {
         assert BundleFile.describe(path, b"x").is_valid()
     }
-    for path in ["", "/a", "../a", "a/../b", "a/..", "./a", "a//b", "a/", "a\\b", "C:/a", "a\nb"] {
+    for path in ["", "/a", "../a", "a/../b", "a/..", "./a", "a//b", "a/", "a\\b", "C:/a", "a\nb", "a\u{7f}b", "a\u{80}b", "a\u{9f}b"] {
         assert !BundleFile.describe(path, b"x").is_valid()
     }
 }
 
-test "the writer refuses a bad asset table" {
+/// "ok" if both directions accept, the shared reason if both refuse, or "differs".
+priv fn bundle_verdict(b: Bundle) -> str {
+    let written = try b.to_json()
+    let read = try Bundle.from_json(std.json.encode(b))
+    verdict((move written).err(), (move read).err())
+}
+
+test "each bundle rule has a bundle that breaks only it" {
+    let good = BundleFile.describe("a", b"")
+    assert bundle_verdict(golden_bundle()) == "ok"
+    assert bundle_verdict(Bundle { script: BundleFile { bytes: MAX_FILE, ..good.clone() }, ..golden_bundle() }) == "ok"
+    let bad: Vec<BundleFile> = [
+        BundleFile { path: "../a", ..good.clone() },
+        BundleFile { bytes: MAX_FILE + 1, ..good.clone() },
+        BundleFile { sha256: good.sha256[0..63].clone(), ..good.clone() },
+        BundleFile { sha256: "${good.sha256}0", ..good.clone() },
+        BundleFile { sha256: good.sha256.replace("e", "E"), ..good.clone() },
+        BundleFile { sha256: good.sha256.replace("e", "g"), ..good.clone() },
+    ]
+    for f in bad {
+        let main = "script or source map entry breaks a rule"
+        assert bundle_verdict(Bundle { script: f.clone(), ..golden_bundle() }) == main
+        assert bundle_verdict(Bundle { source_map: f.clone(), ..golden_bundle() }) == main
+        assert bundle_verdict(Bundle { stylesheets: [f.clone()], ..golden_bundle() }) == "stylesheet entry breaks a rule"
+        assert bundle_verdict(Bundle { assets: [Asset { url: "a", file: f.clone() }], ..golden_bundle() }) == "asset entry breaks a rule"
+    }
+    assert bundle_verdict(Bundle { assets: [Asset { url: "", file: good.clone() }], ..golden_bundle() }) == "asset entry breaks a rule"
+    let order = "assets are not sorted, or one is listed twice"
     let b = golden_bundle()
     b.assets.reverse()
-    let unsorted = try b.to_json()
-    assert unsorted.is_err()
-    b = golden_bundle()
-    b.assets[1].url = "public/logo.png"
-    let repeated = try b.to_json()
-    assert repeated.is_err()
-    b = golden_bundle()
-    b.script.sha256 = b.script.sha256.replace("a", "A")
-    let upper = try b.to_json()
-    assert upper.is_err()
+    assert bundle_verdict(b) == order
+    b.assets[0].url = b.assets[1].url.clone()
+    assert bundle_verdict(b) == order
+    let old = Bundle { version: 1, ..golden_bundle() }
+    let written = try old.to_json()
+    assert (move written).err() == .Some(.UnsupportedVersion { found: 1 })
+    let read = try Bundle.from_json(std.json.encode(old))
+    assert (move read).err() == .Some(.UnsupportedVersion { found: 1 })
+}
+
+test "bundle.json has one form, because its hash identifies the bundle" {
+    let good = golden_bundle().to_json()?
+    let other: Vec<str> = [" $good", "$good\n", good.replace("ï", "\\u00ef"), good.replace("\"version\":0,", "").replace("}}]}", "}}],\"version\":0}")]
+    for text in other {
+        assert text != good
+        let read = try Bundle.from_json(text)
+        assert reason((move read).err()) == "JSON is not in the canonical form"
+    }
+}
+
+test "bundle.json stops at the size limit" {
+    let b = golden_bundle()
+    b.assets = [Asset { url: "a", file: BundleFile.describe("a", b"") }]
+    let rest = b.to_json()?.len() - 1
+    b.assets[0].url = Vec.filled<u8>(MAX_JSON - rest, 'a').to_str()?
+    let json = b.to_json()?
+    assert json.len() == MAX_JSON && Bundle.from_json(json)? == b
+    b.assets[0].url.push("a")
+    let written = try b.to_json()
+    assert (move written).err() == .Some(.TooLarge)
+    let read = try Bundle.from_json(std.json.encode(b))
+    assert (move read).err() == .Some(.TooLarge)
 }
 
 test "a file matches only its own content" {

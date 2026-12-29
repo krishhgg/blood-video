@@ -12,38 +12,80 @@ priv fn nv12() -> CpuFrame {
     CpuFrame { picture: Picture { format: .Nv12, color: .Bt709Limited, alpha: .Opaque, width: 4, height: 2 }, planes: [Plane { offset: 0, stride: 8 }, Plane { offset: 16, stride: 8 }], bytes: Vec.filled<u8>(20, 0) }
 }
 
-test "a frame must fit its buffer exactly" {
+test "each frame rule has a frame that breaks only it" {
     assert frame_error(nv12()) == .None
     let f = nv12()
     f.bytes = Vec.filled<u8>(19, 0)
     assert frame_error(f) == why("plane ends outside the buffer")
     f = nv12()
+    f.planes[1].offset = std.u64.MAX
+    assert frame_error(f) == why("plane ends outside the buffer")
+    f = nv12()
     f.planes[0].stride = 3
-    assert frame_error(f) == why("stride is shorter than a row")
+    assert frame_error(f) == why("stride is out of range")
     f = nv12()
     f.planes = [Plane { offset: 0, stride: 8 }]
     assert frame_error(f) == why("wrong number of planes")
     f = nv12()
-    f.picture.width = 3
-    assert frame_error(f) == why("this pixel format needs an even width and height")
-    f = nv12()
-    f.picture.color = .Srgb
-    assert frame_error(f) == why("colour space does not fit the pixel format")
-    f = nv12()
-    f.picture.alpha = .Premultiplied
-    assert frame_error(f) == why("this pixel format has no alpha")
-    f = nv12()
-    f.picture.height = 0
-    assert frame_error(f) == why("width or height is out of range")
+    f.planes.push(Plane { offset: 0, stride: 8 })
+    assert frame_error(f) == why("wrong number of planes")
 }
 
-test "huge offsets and strides are refused, not overflowed" {
+test "a stride fits in a signed 32-bit integer, even for one row" {
+    // The chroma plane has one row, so its stride never moves the end of the plane.
     let f = nv12()
-    f.planes[1].offset = std.u64.MAX
-    assert frame_error(f) == why("plane ends outside the buffer")
-    f = nv12()
-    f.planes[0].stride = std.u64.MAX
-    assert frame_error(f) == why("plane ends outside the buffer")
+    f.planes[1].stride = 2147483647
+    assert frame_error(f) == .None
+    f.planes[1].stride = 2147483648
+    assert frame_error(f) == why("stride is out of range")
+    f.planes[1].stride = std.u64.MAX
+    assert frame_error(f) == why("stride is out of range")
+}
+
+test "RGB rows have four bytes per pixel" {
+    for format in [PixelFormat.Rgba8, PixelFormat.Bgra8] {
+        for alpha in [Alpha.Opaque, Alpha.Premultiplied] {
+            let picture = Picture { format, color: .Srgb, alpha, width: 3, height: 1 }
+            let f = CpuFrame { picture, planes: [Plane { offset: 0, stride: 12 }], bytes: Vec.filled<u8>(12, 0) }
+            assert frame_error(f) == .None
+            f.planes[0].stride = 11
+            assert frame_error(f) == why("stride is out of range")
+            f.planes[0].stride = 12
+            f.bytes = Vec.filled<u8>(11, 0)
+            assert frame_error(f) == why("plane ends outside the buffer")
+        }
+    }
+}
+
+test "picture rules hold for CPU frames, GPU frames and tracks" {
+    let good = nv12().picture
+    assert gpu_error(1, good) == .None
+    assert gpu_error(0, good) == why("surface handle is null")
+    assert gpu_error(1, Picture { width: MAX_SIDE, height: MAX_SIDE, ..good }) == .None
+    let bad = [
+        (Picture { width: 0, ..good }, "width or height is out of range"),
+        (Picture { height: 0, ..good }, "width or height is out of range"),
+        (Picture { width: MAX_SIDE + 2, ..good }, "width or height is out of range"),
+        (Picture { height: MAX_SIDE + 2, ..good }, "width or height is out of range"),
+        (Picture { width: 3, ..good }, "this pixel format needs an even width and height"),
+        (Picture { height: 3, ..good }, "this pixel format needs an even width and height"),
+        (Picture { color: .Srgb, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .I420, color: .Srgb, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .Bgra8, ..good }, "colour space does not fit the pixel format"),
+        (Picture { format: .Rgba8, ..good }, "colour space does not fit the pixel format"),
+        (Picture { alpha: .Premultiplied, ..good }, "this pixel format has no alpha"),
+    ]
+    for (picture, reason) in bad {
+        assert gpu_error(1, picture) == why(reason)
+        assert frame_error(CpuFrame { picture, ..nv12() }) == why(reason)
+        let wrapped = try Frame.Cpu { frame: CpuFrame { picture, ..nv12() } }.check()
+        assert (move wrapped).err() == why(reason)
+    }
+}
+
+priv fn gpu_error(handle: u64, picture: Picture) -> Option<MediaError> {
+    let checked = try Frame.Gpu { frame: GpuFrame { handle, picture } }.check()
+    (move checked).err()
 }
 
 /// Every byte a reader would touch, one at a time.
@@ -70,71 +112,275 @@ test "the frame check agrees with visiting every byte" {
         for _ in 0..if format is .I420 { 3u64 } else { 2u64 } {
             planes.push(Plane { offset: t.pick(100), stride: width.to_u64() + t.pick(4) })
         }
-        let f = CpuFrame { picture: Picture { format, color: .Bt709Full, alpha: .Opaque, width, height: 2 + 2 * t.pick(4).to_u32() }, planes, bytes: Vec.filled<u8>(t.pick(200), 0) }
+        let f = CpuFrame { picture: Picture { format, color: .Bt709Limited, alpha: .Opaque, width, height: 2 + 2 * t.pick(4).to_u32() }, planes, bytes: Vec.filled<u8>(t.pick(200), 0) }
         frame_error(f).is_none() == rows_fit(f)
     }
 }
 
 priv fn video() -> Track {
-    Track { timebase: timeline.Timebase.NTSC_29_97, format: .H264 { width: 1280, height: 720, color: .Bt709Limited, config: [1] } }
+    Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Bt709Limited, config: [1] } }
 }
 
-priv fn packet(track: u32, pts: i64, dts: i64, key: bool) -> Packet { Packet { track, pts, dts, duration: 1, key, data: [0] } }
+priv fn sound() -> Track { Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [1] } } }
 
-priv fn packet_error(mut rules: PacketRules, p: Packet) -> Option<MediaError> {
-    let checked = try rules.check(p)
+priv fn track_error(t: Track) -> Option<MediaError> {
+    let checked = try t.check()
+    (move checked).err()
+}
+
+test "each track rule has a track that breaks only it" {
+    assert track_error(video()) == .None
+    assert track_error(sound()) == .None
+    assert track_error(Track { timescale: 1, ..video() }) == .None
+    assert track_error(Track { timescale: 2147483647, ..video() }) == .None
+    assert track_error(Track { timescale: 0, ..video() }) == why("timescale is out of range")
+    assert track_error(Track { timescale: 2147483648, ..video() }) == why("timescale is out of range")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Bt709Limited, config: [] } }) == why("track has no decoder configuration")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1279, height: 720, color: .Bt709Limited, config: [1] } }) == why("this pixel format needs an even width and height")
+    assert track_error(Track { timescale: 30000, format: .H264 { width: 1280, height: 720, color: .Srgb, config: [1] } }) == why("colour space does not fit the pixel format")
+    assert track_error(Track { timescale: 44100, ..sound() }) == why("audio timescale is not the sample rate")
+    assert track_error(Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 0, config: [1] } }) == why("audio track has no channels")
+    assert track_error(Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [] } }) == why("track has no decoder configuration")
+    let rules = PacketRules.new()
+    let added = try rules.add_track(Track { timescale: 0, ..video() })
+    assert added.is_err()
+}
+
+test "frame times are exact" {
+    let ntsc = timeline.Timebase.NTSC_29_97
+    assert FrameTime.of(ntsc, 0)? == FrameTime { timescale: 30000, pts: 0, duration: 1001 }
+    assert FrameTime.of(ntsc, 107892)? == FrameTime { timescale: 30000, pts: 107999892, duration: 1001 }
+    assert FrameTime.of(timeline.Timebase.new(30, 1)?, 7)? == FrameTime { timescale: 30, pts: 7, duration: 1 }
+    let last = std.i64.MAX.to_u64()
+    let one = timeline.Timebase.new(2147483647, 1)?
+    assert FrameTime.of(one, last)?.pts == std.i64.MAX
+    for (rate, frame, reason) in [
+        (one, last + 1, "frame time is out of range"),
+        (ntsc, std.u64.MAX, "frame time is out of range"),
+        (timeline.Timebase.new(2147483648, 1)?, 0u64, "timescale is out of range"),
+    ] {
+        let time = try FrameTime.of(rate, frame)
+        assert (move time).err() == why(reason)
+    }
+}
+
+priv fn packet(pts: i64, dts: i64, key: bool) -> Packet { Packet { pts, dts, duration: 1, key, data: [0] } }
+
+priv fn packet_error(mut rules: PacketRules, track: u32, p: Packet) -> Option<MediaError> {
+    let checked = try rules.check(track, p)
     (move checked).err()
 }
 
 test "packets of two tracks keep their own order, with reordered pictures" {
     let rules = PacketRules.new()
     assert rules.add_track(video())? == 0
-    assert rules.add_track(Track { timebase: timeline.Timebase.new(48000, 1)?, format: .Aac { sample_rate: 48000, channels: 2, config: [1] } })? == 1
-    assert packet_error(mut rules, packet(0, 0, -1, true)) == .None
-    assert packet_error(mut rules, packet(0, 2, 0, false)) == .None
-    assert packet_error(mut rules, packet(1, -1024, -1024, true)) == .None
-    assert packet_error(mut rules, packet(0, 1, 1, false)) == .None
-    assert packet_error(mut rules, packet(1, 0, 0, true)) == .None
-    assert packet_error(mut rules, packet(0, 3, 1, false)) == why("decode times do not increase")
-    assert packet_error(mut rules, packet(0, 1, 2, false)) == why("packet is decoded after it is shown")
-    assert packet_error(mut rules, packet(2, 0, 0, true)) == why("no such track")
+    assert rules.add_track(sound())? == 1
+    assert packet_error(mut rules, 0, packet(0, -1, true)) == .None
+    assert packet_error(mut rules, 0, packet(2, 0, false)) == .None
+    assert packet_error(mut rules, 1, packet(-1024, -1024, true)) == .None
+    assert packet_error(mut rules, 0, packet(1, 1, false)) == .None
+    assert packet_error(mut rules, 1, packet(0, 0, true)) == .None
+    assert packet_error(mut rules, 0, packet(3, 1, false)) == why("decode times do not increase")
+    assert packet_error(mut rules, 0, packet(1, 2, false)) == why("packet is decoded after it is shown")
+    assert packet_error(mut rules, 2, packet(0, 0, true)) == why("no such track")
     let late = try rules.add_track(video())
-    assert late.is_err()
+    assert (move late).err() == why("track added after the first packet")
 }
 
-test "a track starts with a key packet" {
+test "each packet rule has a packet that breaks only it" {
     let rules = PacketRules.new()
     let _ = rules.add_track(video())?
-    assert packet_error(mut rules, packet(0, 0, 0, false)) == why("first packet of a track is not a key packet")
-    assert packet_error(mut rules, packet(0, 0, 0, true)) == .None
+    assert packet_error(mut rules, 0, packet(0, 0, false)) == why("first packet of a track is not a key packet")
+    assert packet_error(mut rules, 0, Packet { data: [], ..packet(0, 0, true) }) == why("packet has no data or no duration")
+    assert packet_error(mut rules, 0, Packet { duration: 0, ..packet(0, 0, true) }) == why("packet has no data or no duration")
+    let far = why("decode time is too long before the show time")
+    assert packet_error(mut rules, 0, packet(2147483648, 0, true)) == far
+    assert packet_error(mut rules, 0, packet(std.i64.MAX, std.i64.MIN, true)) == far
+    assert packet_error(mut rules, 0, packet(2147483647, 0, true)) == .None
 }
 
-/// Shows that the sink trait can be implemented and called. It keeps only the times and encodes nothing.
-priv struct TimeSink { times: Vec<i64> }
+// Test parts that fit together the way real ones must. They compress nothing and write no file.
 
-impl FrameSink for TimeSink {
-    fn acquire(mut s: Self) -> Target fails { MediaError } { Target.CpuBuffer }
-    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError } { fail bad("this sink has no surfaces") }
-    fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
+/// Holds each frame until the next one arrives, as an encoder that looks ahead does. Its packets
+/// hold only the frame's place in the input.
+priv struct TestEncoder { gpu: bool, free: Vec<u64>, taken: Vec<u64>, held: Vec<(u64, FrameTime)>, frames: u64, packets: u64 }
+
+priv fn test_encoder(gpu: bool) -> TestEncoder {
+    TestEncoder { gpu, free: if gpu { [1, 2] } else { [] }, taken: [], held: [], frames: 0, packets: 0 }
+}
+
+/// Moves a surface out of the hands of the caller, or refuses one that the caller does not have.
+priv fn TestEncoder.take_back(mut e: TestEncoder, surface: GpuFrame) -> () fails { MediaError } {
+    let .Some(i) = e.taken.find_index({ x => x == surface.handle }) else { fail bad("surface is not handed out") }
+    let _ = e.taken.remove(i) ?? 0
+}
+
+priv fn TestEncoder.emit(mut e: TestEncoder, mut out: Vec<Packet>) {
+    let (handle, time) = e.held.remove(0) ?? (0u64, FrameTime { timescale: 1, pts: 0, duration: 1 })
+    if handle != 0 { e.free.push(handle) }
+    out.push(Packet { pts: time.pts, dts: time.pts, duration: time.duration, key: e.packets == 0, data: [e.packets.to_u8()] })
+    e.packets += 1
+}
+
+impl Encoder for TestEncoder {
+    fn acquire(mut e: Self, _timeout_ms: u32) -> Target fails { MediaError } {
+        if !e.gpu { return Target.CpuBuffer }
+        // Nothing else runs in this test, so waiting could not free a surface.
+        let handle = e.free.pop() ?? 0
+        if handle == 0 { return Target.Busy }
+        e.taken.push(handle)
+        Target.Surface { frame: GpuFrame { handle, picture: nv12().picture } }
+    }
+    fn release(mut e: Self, surface: GpuFrame) -> () fails { MediaError } {
+        e.take_back(surface)?
+        e.free.push(surface.handle)
+    }
+    fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError } {
+        let handle = match frame {
+            .Cpu { .. } => 0u64,
+            .Gpu { frame: surface } => {
+                e.take_back(surface)?
+                surface.handle
+            },
+        }
+        errdefer { if handle != 0 { e.free.push(handle) } }
         frame.check()?
-        if duration == 0 { fail bad("frame has no duration") }
-        s.times.push(pts)
+        e.held.push((handle, FrameTime { timescale: 30000, pts, duration }))
+        e.frames += 1
+        if e.held.len() > 1 { e.emit(mut out) }
     }
-    fn finish(mut s: Self) -> EncodeReport fails { MediaError } {
-        EncodeReport { encoder: "none", hardware: false, frames: s.times.len(), packets: 0, readback_bytes: 0 }
+    fn finish(mut e: Self, mut out: Vec<Packet>) -> EncodeReport fails { MediaError } {
+        while e.held.len() > 0 { e.emit(mut out) }
+        EncodeReport { encoder: "test", hardware: false, frames: e.frames, packets: e.packets, readback_bytes: 0 }
+    }
+    fn track(e: Self) -> Track fails { MediaError } {
+        if e.packets == 0 { fail bad("no packet yet") }
+        video()
     }
 }
 
-priv fn send_two<S: FrameSink>(mut sink: S) -> EncodeReport fails { MediaError } {
-    if sink.acquire()? != .CpuBuffer { fail bad("this test draws on the CPU") }
-    let frame = Frame.Cpu { frame: nv12() }
-    sink.push(frame, 0, 1)?
-    sink.push(frame, 1, 1)?
+/// Keeps what a file would hold, after applying the packet rules.
+priv struct TestMuxer { rules: PacketRules, packets: Vec<(u32, Packet)>, done: bool }
+
+impl Muxer for TestMuxer {
+    fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError } { m.rules.add_track(track)? }
+    fn write(mut m: Self, track: u32, packet: Packet) -> () fails { MediaError } {
+        m.rules.check(track, packet)?
+        m.packets.push((track, packet.clone()))
+    }
+    fn finish(mut m: Self) -> () fails { MediaError } { m.done = true }
+}
+
+/// A sink over any encoder and any muxer.
+priv struct FileSink<E, M> { encoder: E, muxer: M, track: Option<u32>, frames: u64, pending: Vec<Packet> }
+
+priv fn write_pending<E: Encoder, M: Muxer>(mut s: FileSink<E, M>) -> () fails { MediaError } {
+    if s.pending.is_empty() { return }
+    let track = match s.track {
+        .Some(number) => number,
+        .None => s.muxer.add_track(s.encoder.track()?)?,
+    }
+    s.track = .Some(track)
+    for p in s.pending { s.muxer.write(track, p)? }
+    s.pending.clear()
+}
+
+impl<E: Encoder, M: Muxer> FrameSink for FileSink<E, M> {
+    fn acquire(mut s: Self, timeout_ms: u32) -> Target fails { MediaError } { s.encoder.acquire(timeout_ms)? }
+    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError } { s.encoder.release(surface)? }
+    fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
+        s.encoder.encode(frame, pts, duration, mut s.pending)?
+        s.frames += 1
+        write_pending(mut s)?
+    }
+    fn finish(mut s: Self) -> SinkReport fails { MediaError } {
+        let report = s.encoder.finish(mut s.pending)?
+        write_pending(mut s)?
+        s.muxer.finish()?
+        SinkReport { frames: s.frames, readback_bytes: report.readback_bytes, encode: .Some(report) }
+    }
+}
+
+priv fn file_sink(gpu: bool) -> FileSink<TestEncoder, TestMuxer> {
+    FileSink { encoder: test_encoder(gpu), muxer: TestMuxer { rules: PacketRules.new(), packets: [], done: false }, track: .None, frames: 0, pending: [] }
+}
+
+/// Renders `count` frames to any sink, as the renderer will.
+priv fn render_to<S: FrameSink>(mut sink: S, count: u64) -> SinkReport fails { MediaError } {
+    for i in 0..count {
+        let frame = match sink.acquire(100)? {
+            .Surface { frame } => Frame.Gpu { frame },
+            .CpuBuffer => Frame.Cpu { frame: nv12() },
+            .Busy => fail MediaError.Failed { why: "no surface in time" },
+        }
+        let time = FrameTime.of(timeline.Timebase.NTSC_29_97, i)?
+        sink.push(frame, time.pts, time.duration)?
+    }
     sink.finish()?
 }
 
-test "a sink works behind the trait" {
+test "one sink fits any encoder and muxer, for CPU and GPU frames" {
+    for gpu in [false, true] {
+        let sink = file_sink(gpu)
+        let report = render_to(mut sink, 5)?
+        assert report == SinkReport { frames: 5, readback_bytes: 0, encode: .Some(EncodeReport { encoder: "test", hardware: false, frames: 5, packets: 5, readback_bytes: 0 }) }
+        assert sink.muxer.done && sink.muxer.packets.len() == 5
+        for i in 0..5u64 {
+            let (track, p) = sink.muxer.packets[i]
+            assert track == 0 && p.pts == (i * 1001).to_i64() && p.data == [i.to_u8()]
+        }
+        assert sink.encoder.taken.is_empty() && sink.encoder.free.len() == (if gpu { 2u64 } else { 0u64 })
+    }
+}
+
+priv fn surface_of<S: FrameSink>(mut sink: S) -> GpuFrame fails { MediaError } {
+    match sink.acquire(0)? {
+        .Surface { frame } => frame,
+        .CpuBuffer | .Busy => fail MediaError.Failed { why: "no surface" },
+    }
+}
+
+test "a surface is accepted only while it is handed out" {
+    let sink = file_sink(true)
+    let refused = why("surface is not handed out")
+    let a = surface_of(mut sink)?
+    let b = surface_of(mut sink)?
+    assert sink.acquire(0)? == .Busy
+    sink.release(b)?
+    let twice = try sink.release(b)
+    assert (move twice).err() == refused
+    let after = try sink.push(Frame.Gpu { frame: b }, 0, 1001)
+    assert (move after).err() == refused
+    sink.push(Frame.Gpu { frame: a }, 0, 1001)?
+    let again = try sink.push(Frame.Gpu { frame: a }, 1001, 1001)
+    assert (move again).err() == refused
+    let made_up = try sink.push(Frame.Gpu { frame: GpuFrame { handle: 99, ..a } }, 1001, 1001)
+    assert (move made_up).err() == refused
+    // A frame that breaks a rule is refused too, but its surface still goes back to the pool.
+    let c = surface_of(mut sink)?
+    let bad_frame = Frame.Gpu { frame: GpuFrame { picture: Picture { width: 3, ..c.picture }, ..c } }
+    let broken = try sink.push(bad_frame, 1001, 1001)
+    assert (move broken).err() == why("this pixel format needs an even width and height")
+    assert sink.encoder.taken.is_empty() && sink.encoder.free.contains(c.handle)
+    // None of the refused calls added a frame.
+    assert sink.finish()?.frames == 1 && sink.muxer.packets.len() == 1
+}
+
+/// A sink that encodes nothing, such as a preview. It has nothing to invent in its report.
+priv struct TimeSink { times: Vec<i64> }
+
+impl FrameSink for TimeSink {
+    fn acquire(mut _s: Self, _timeout_ms: u32) -> Target fails { MediaError } { Target.CpuBuffer }
+    fn release(mut _s: Self, _surface: GpuFrame) -> () fails { MediaError } { fail bad("surface is not handed out") }
+    fn push(mut s: Self, frame: Frame, pts: i64, _duration: u64) -> () fails { MediaError } {
+        frame.check()?
+        s.times.push(pts)
+    }
+    fn finish(mut s: Self) -> SinkReport fails { MediaError } { SinkReport { frames: s.times.len(), readback_bytes: 0, encode: .None } }
+}
+
+test "a sink without an encoder reports none" {
     let sink = TimeSink { times: [] }
-    let report = send_two(mut sink)?
-    assert report.frames == 2 && sink.times == [0, 1]
+    assert render_to(mut sink, 2)? == SinkReport { frames: 2, readback_bytes: 0, encode: .None }
+    assert sink.times == [0, 1001]
 }

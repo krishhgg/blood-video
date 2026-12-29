@@ -54,5 +54,5 @@ This is what JavaScript's `JSON.stringify` writes for an object whose keys were 
 `pkg/contract/golden/` holds a file for each format that has bytes or text. `make.py` in that folder writes them from these pages without using the Blood code, and the Blood tests compare the bytes in both directions. A writer in another language should build the values listed in `make.py` and produce the same bytes. This checks a JSON file with Node:
 
 ```sh
-node -e 'const t = require("fs").readFileSync(process.argv[1], "utf8"); process.exit(JSON.stringify(JSON.parse(t)) === t ? 0 : 1)' pkg/contract/golden/diagnostics.json
+node -e 'const t = require("fs").readFileSync(process.argv[1], "utf8"); process.exit(JSON.stringify(JSON.parse(t)) === t ? 0 : 1)' pkg/contract/golden/bundle.json
 ```

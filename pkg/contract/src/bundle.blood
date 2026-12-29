@@ -50,6 +50,7 @@ pub fn BundleFile.is_valid(f: BundleFile) -> bool {
     path_is_inside(f.path) && f.bytes <= MAX_FILE && f.sha256.len() == 64 && std.enc.is_lower_hex(f.sha256)
 }
 
+/// The bytes follow the canonical JSON rule in `docs/contracts/README.md`, so their hash identifies the bundle.
 pub fn Bundle.to_json(bundle: Bundle) -> str fails { Error } {
     check_bundle(bundle)?
     let text = std.json.encode(bundle)
@@ -63,6 +64,7 @@ pub fn Bundle.from_json(text: str) -> Bundle fails { Error } {
         std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the bundle form"),
     }
     check_bundle(bundle)?
+    if std.json.encode(bundle) != text { fail invalid(0, "JSON is not in the canonical form") }
     bundle
 }
 
@@ -80,12 +82,11 @@ priv fn check_bundle(b: Bundle) -> () fails { Error } {
 
 /// True for a relative path with `/` separators that cannot leave the bundle folder on any system.
 priv fn path_is_inside(path: str) -> bool {
-    for i in 0..path.len() {
-        let c = path.byte(i)
-        if c < 32 || c == 127 || c == '\\' || c == ':' { return false }
+    for c in path.chars() {
+        if c < 32 || (c >= 127 && c < 160) || c == '\\' || c == ':' { return false }
     }
     for part in path.split("/") {
         if part.is_empty() || part == "." || part == ".." { return false }
     }
-    !path.is_empty()
+    true
 }
