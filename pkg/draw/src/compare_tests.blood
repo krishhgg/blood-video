@@ -47,6 +47,12 @@ priv fn page(move commands: Vec<bvideo.contract.Command>) -> bvideo.contract.Dis
     bvideo.contract.DisplayList { width: 640, height: 360, resources: [], commands: all }
 }
 
+/// Draws a list without fonts.
+priv fn draw_once(list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
+    let d = Drawer.new(0)
+    d.draw(list, move into)?
+}
+
 priv fn reference(name: str) -> Vec<u8> needs { std.sys.Fs } fails { image.Error, std.sys.IoError } {
     image.decode(std.sys.Fs.read("fixtures/layout/reference/linux-x64/$name.png")?, image.Caps.default())?.pixels
 }
@@ -137,11 +143,59 @@ priv fn ssim(a: [u8], b: [u8], width: u64, height: u64, channel: u64) -> f64 {
     total / (across * (height - 10)).to_f64()
 }
 
+@derive(Copy)
+priv enum Face { Poppins, PoppinsBold, Serif, SerifBold }
+
+/// A page being written, with the fonts it uses.
+priv struct Sheet { list: bvideo.contract.DisplayList, drawer: Drawer }
+
+priv fn sheet() -> Sheet { Sheet { list: page([]), drawer: Drawer.new(1000000) } }
+
+priv fn add(mut s: Sheet, move command: bvideo.contract.Command) { s.list.commands.push(move command) }
+
+/// Shapes a line and places it at `x` on `baseline`, both from the JSON of the page.
+priv fn write(mut s: Sheet, face: Face, size: f64, color: bvideo.contract.Color, x: f64, baseline: f64, text: str) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let name = match face {
+        .Poppins => "poppins/Poppins-Regular",
+        .PoppinsBold => "poppins/Poppins-Bold",
+        .Serif => "ptserif/PT_Serif-Web-Regular",
+        .SerifBold => "ptserif/PT_Serif-Web-Bold",
+    }
+    let bytes = std.sys.Fs.read("fixtures/fonts/$name.ttf")?
+    let resource = bvideo.contract.Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(bytes) }
+    let f = font.parse(move bytes)?
+    let glyphs = [bvideo.contract.Glyph { id: g.id, x: (x + font.to_px(g.x)).to_f32(), y: (baseline + font.to_px(g.y)).to_f32() } for g in f.shape(text, font.px(size), font.ShapeOptions {})?.glyphs]
+    let number = s.list.resources.find_index { r => r == resource }
+    if number is .None {
+        s.list.resources.push(resource)
+        s.drawer.add_font(resource.sha256, 0, move f)
+    }
+    add(mut s, .DrawGlyphs { font: (number ?? s.list.resources.len() - 1).to_u32(), size: size.to_f32(), color, glyphs })
+}
+
 /// Draws a page and checks the pass lines against Chromium's picture.
-priv fn check_page(name: str, list: bvideo.contract.DisplayList) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, image.Error, std.sys.IoError } {
-    let frame = draw(list, [])?
+priv fn check_page(name: str, move list: bvideo.contract.DisplayList) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, image.Error, std.sys.IoError } {
+    check_sheet(name, mut Sheet { list, drawer: Drawer.new(0) }, [])?
+}
+
+/// The same for a page with text. Each crop, as x, y, width and height, has to pass the line for text.
+priv fn check_sheet(name: str, mut s: Sheet, crops: Vec<[u64; 4]>) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, image.Error, std.sys.IoError } {
+    let frame = s.drawer.draw(s.list, [])?
     let want = reference(name)?
     let d = compare(frame.bytes, want, 640, 360)
     assert d.ssim >= 0.985
     assert d.flat <= 2
+    for c in crops {
+        let part = compare(crop(frame.bytes, c), crop(want, c), c[2], c[3])
+        assert part.ssim >= 0.95
+    }
+}
+
+priv fn crop(page: [u8], part: [u64; 4]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for y in part[1]..part[1] + part[3] {
+        let from = (y * 640 + part[0]) * 4
+        out.push_bytes(page[from..from + part[2] * 4])
+    }
+    out
 }

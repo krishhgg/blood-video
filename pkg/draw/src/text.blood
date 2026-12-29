@@ -1,0 +1,92 @@
+namespace bvideo.draw
+
+// The rules are in docs/fonts.md, "What a renderer does".
+
+/// The part of a glyph that is on the surface. Its coverage is in the picture's `Ink`, row by row.
+@derive(Copy)
+priv struct Stamp { left: u64, top: u64, width: u64, height: u64, from: u64 }
+
+/// Glyphs of one colour.
+priv struct Text { stamps: Vec<Stamp>, color: Rgba }
+
+/// Most coverage of glyphs for one picture. Equal glyphs share theirs, so text without overlaps never
+/// needs more than one byte for each pixel: 8 MB at 3840 by 2160.
+pub const MAX_INK_BYTES: u64 = 134217728
+
+/// The coverage of all glyphs of a picture, up to `limit` bytes.
+priv struct Ink { bytes: Vec<u8>, places: Map<InkKey, u64>, limit: u64 }
+
+/// A glyph, and which part of its mask is on the surface.
+@derive(Eq, Hash)
+priv struct InkKey {
+    font: u32
+    glyph: u32
+    turn: font.Turn
+    dx: i64
+    dy: i64
+    tone: font.Tone
+    left: u64
+    top: u64
+    width: u64
+    height: u64
+}
+
+@derive(Copy)
+priv struct InkFull {}
+
+/// Glyphs farther away than this from the surface cannot reach it, because `font` limits an outline
+/// to a million pixels.
+priv const FAR: f64 = 16777216.0
+/// A baseline that rises less than this for each unit counts as level.
+priv const LEVEL: f64 = 0.00048828125
+
+/// Draws the masks of a run of glyphs, or takes them from the cache, and keeps what is on the surface.
+priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.OutOfRange, InkFull } {
+    let tone = font.Tone.from_premultiplied(color.r, color.g, color.b, color.a)
+    let out = Text { stamps: [], color: rgba(color) }
+    let em = size.to_f64()
+    let turn = font.Turn { a: font.px(m.a * em), b: font.px(m.b * em), c: font.px(m.c * em), d: font.px(m.d * em) }
+    // Along the baseline a quarter of a pixel, and across it a whole one if the baseline is level or
+    // upright on the screen.
+    let small = turn.is_small()
+    let shared = turn.shared_tone(tone)
+    let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
+    let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
+    for g in glyphs {
+        let p = place(m, Spot { x: g.x.to_f64(), y: g.y.to_f64() })
+        if !(p.x.abs() < FAR && p.y.abs() < FAR) { continue }
+        let x = to_fixed(p.x)
+        let y = to_fixed(p.y)
+        if small {
+            x = floor_div(x + step_x / 2, step_x) * step_x
+            y = floor_div(y + step_y / 2, step_y) * step_y
+        }
+        let (column, row) = (floor_div(x, ONE), floor_div(y, ONE))
+        let (dx, dy) = (x - column * ONE, y - row * ONE)
+        let mask = masks.mask_turned(number, f, g.id, turn, dx, dy, tone)?
+        let left = column + mask.left
+        let top = row + mask.top
+        let from_x = std.num.max(left, 0)
+        let from_y = std.num.max(top, 0)
+        let to_x = std.num.min(left + mask.width.to_i64(), width.to_i64())
+        let to_y = std.num.min(top + mask.height.to_i64(), height.to_i64())
+        if from_x >= to_x || from_y >= to_y { continue }
+        let (across, down) = ((to_x - from_x).to_u64(), (to_y - from_y).to_u64())
+        let from = ink.keep(InkKey { font: number, glyph: g.id, turn, dx, dy, tone: shared, left: (from_x - left).to_u64(), top: (from_y - top).to_u64(), width: across, height: down }, mask)?
+        out.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: across, height: down, from })
+    }
+    out
+}
+
+/// Where the coverage of this part of the mask is. It is copied the first time only.
+priv fn Ink.keep(mut ink: Ink, move key: InkKey, mask: font.Mask) -> u64 fails { InkFull } {
+    if ink.places.lookup(key) is .Some(from) { return from }
+    let from = ink.bytes.len()
+    if from + key.width * key.height > ink.limit { fail InkFull {} }
+    for y in 0..key.height {
+        let at = (key.top + y) * mask.width + key.left
+        ink.bytes.push_bytes(mask.coverage[at..at + key.width])
+    }
+    ink.places.insert(move key, from)
+    from
+}

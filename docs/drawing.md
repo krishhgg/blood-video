@@ -3,20 +3,25 @@
 `pkg/draw` turns a [display list](contracts/display-list.md) into RGBA pixels.
 
 ```blood
-let frame = provide { std.tasks.PoolTasks } { bvideo.draw.draw(list, move buffer)? }
+let drawer = bvideo.draw.Drawer.new(32_000_000)      // bytes of glyphs to keep
+drawer.add_font(sha256, 0, move font)                // for each font in the list's resources
+let frame = provide { std.tasks.PoolTasks } { drawer.draw(list, move buffer)? }
 ```
+
+Keep one `Drawer` for a video, so that repeated glyphs are drawn once. The cache never changes a pixel, whatever its size and the order of the frames. It always keeps the last mask, also with a limit of 0. A list that names a font that was not added fails with `Missing`.
 
 `frame` is the `CpuFrame` of [media.md](contracts/media.md): 8 bits per channel, multiplied by alpha, without padding. The pixels are drawn in place in `buffer`, so handing them to an encoder needs no copy. Its alpha is marked `Opaque` when every pixel is.
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, transforms and clips. Rings, opacity layers, shadows, images and text are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Solid fills, linear gradients, rounded rectangles, transforms, clips and glyphs. Rings, opacity layers, shadows and images are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
 ## Limits
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
+- **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
 - **Stops.** The time for a pixel of a gradient grows with the logarithm of the number of stops.
 
@@ -26,7 +31,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - Coverage and blending use whole numbers.
 - The picture is drawn in bands of 32 rows, in parallel. A row depends only on the list, so the number of threads and the band height change nothing.
 
-Tests pin the SHA-256 of two pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
+Tests pin the SHA-256 of three pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
 
 ## Drawing like Chromium
 
@@ -62,6 +67,12 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | gradients | 0.99734 | 0 | 2 |
 | transforms | 0.99998 | 0 | 12 |
 | transform-nested | 0.99984 | 0 | 43 |
+| transform-text | 0.99975 | 0 | 63 |
+| text-colours | 0.99937 | 0 | 61 |
+
+Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
+
+For 46 single glyphs under 24 transforms, the sum of all differences is at most 1.2% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.7%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 

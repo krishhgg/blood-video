@@ -25,13 +25,13 @@ test "stacks of translucent layers and their edges have the bytes of Chromium" {
                 // Column n has n + 1 layers.
                 let commands: Vec<bvideo.contract.Command> = [.FillRect { rect: box(0.0, 0.0, 25.0, 1.0), color: under }]
                 for n in 0..25u64 { commands.push(.FillRect { rect: box(n.to_f32(), 0.0, 25.0, 1.0), color: over }) }
-                let f = draw(small(25, 1, commands), [])?
+                let f = draw_once(small(25, 1, commands), [])?
                 let want = field[4].split(" ")
                 for n in 0..25u64 { assert seen(f, n) == want[n] }
                 stacks += 1
             } else {
                 let part = numbers(field[4])[0].to_f32()
-                let f = draw(small(4, 1, [.FillRect { rect: box(0.0, 0.0, 4.0, 1.0), color: under }, .FillRect { rect: box(part, 0.0, 3.0, 1.0), color: over }]), [])?
+                let f = draw_once(small(4, 1, [.FillRect { rect: box(0.0, 0.0, 4.0, 1.0), color: under }, .FillRect { rect: box(part, 0.0, 3.0, 1.0), color: over }]), [])?
                 assert "${seen(f, 0)} ${seen(f, 1)} ${seen(f, 3)}" == field[5]
                 edges += 1
             }
@@ -60,7 +60,7 @@ test "small shapes cover the pixels that they cover in Chromium" {
                     commands.push(fill_rounded(rounded(box(0.0, 0.0, size[0], size[1]), size[2], size[2], size[2], size[2]), WHITE))
                     commands.push(.PopTransform)
                 }
-                let f = draw(small(240, 240, commands), [])?
+                let f = draw_once(small(240, 240, commands), [])?
                 for i in 0..57600u64 {
                     let (a, b) = (f.bytes[i * 4], want.pixels[(page * 57600 + i) * 4])
                     if a == b && (a == 0 || a == 255) { continue }
