@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -21,7 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15]
+        # Drafts leave macOS out of the list instead of skipping its job. GitHub counts a skipped required check as
+        # passed, but a missing one blocks the merge.
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest", "ubuntu-24.04-arm"]' || '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -32,6 +35,10 @@ jobs:
         with:
           path: ~/.cache/blood-ci
           key: blood-archive-${{ runner.os }}-${{ runner.arch }}-v${{ env.BLOOD_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood/v1/pkgs
+          key: blood-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.lock') }}
       - run: clang --version
       - name: Install Blood (SHA-256 verified)
         run: bash scripts/install-blood-ci.sh
