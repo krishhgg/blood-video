@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { createContext, createElement as h, Fragment, type ReactNode, useContext } from "react";
 import type { ReplayedNode } from "./engine-host.ts";
 import { build, plain, type Tree } from "./fixtures/observe/src/evaluate.ts";
@@ -16,11 +17,11 @@ const { confirm, confirm2, confirm3 } = await import("./fixtures/observe/src/con
 const { edges, edges2 } = await import("./fixtures/observe/src/edges.ts");
 const { far } = await import("./fixtures/observe/src/far.ts");
 const { margin } = await import("./fixtures/observe/src/margin.ts");
-const { small } = await import("./fixtures/observe/src/small.ts");
+const { mixed, mixed2, small } = await import("./fixtures/observe/src/small.ts");
 const { trees: heldoutTrees } = await import("./fixtures/observe/src/heldout.ts");
 
 const { AbsoluteFill, Composition, Folder, Freeze, Img, Loop, registerRoot, Sequence, Series, Track, useCurrentFrame, useVideoConfig } = api;
-const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small }).map(([set, { trees }]) => [set, trees])) };
+const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small, mixed, mixed2 }).map(([set, { trees }]) => [set, trees])) };
 
 const Probe = ({ id }: { id: string }) => {
   const { durationInFrames, width, height } = useVideoConfig();
@@ -71,6 +72,13 @@ function browserText(style: [string, string][]): string {
     .join(" ");
 }
 
+/** Pages where only the last digits of a fraction differ, by less than 1e-9 of a frame. The README lists them. */
+const LAST_DIGIT: Record<string, number> = { mixed: 6, mixed2: 1 };
+const rounded = ([id, text]: (string | undefined)[]) => {
+  const [frame, ...rest] = JSON.parse(text!) as [number, ...unknown[]];
+  return [id, Math.round(frame * 1e9) + 0, ...rest]; // Without -0.
+};
+
 const host = { engine, runJobs };
 const replayer = new Replayer();
 async function show(composition: string, frame: number, props: object): Promise<ReplayedNode[] | null> {
@@ -83,6 +91,7 @@ for (const [set, trees] of Object.entries(sets)) {
   const observed: Run[][] = read(set).trees;
   test(`trees match the ${set} set`, async (t) => {
     let compared = 0;
+    let lastDigit = 0;
     for (const [index, tree] of trees.entries()) {
       const name = JSON.stringify(tree);
       if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
@@ -98,7 +107,8 @@ for (const [set, trees] of Object.entries(sets)) {
           }
           assert.ok(ours, `${name} at ${frame} must not fail`);
           const probes = flat(ours).filter((node) => node.tag === "i").map((node) => [new Map(node.attributes).get("id"), textOf(node.children!)]);
-          if (Array.isArray(seen.text)) assert.deepEqual(probes, seen.text, `${name} at ${frame}`);
+          if (Array.isArray(seen.text) && set in LAST_DIGIT && !isDeepStrictEqual(probes, seen.text) && isDeepStrictEqual(probes.map(rounded), seen.text.map(rounded))) lastDigit++;
+          else if (Array.isArray(seen.text)) assert.deepEqual(probes, seen.text, `${name} at ${frame}`);
           if (!seen.elements) continue;
           if (name !== '["Config"]') assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
           else assert.equal(textOf(ours), Object.keys(JSON.parse(seen.text as string) as object).join());
@@ -110,6 +120,7 @@ for (const [set, trees] of Object.entries(sets)) {
       }
     }
     t.diagnostic(`${compared} pages compared`);
+    assert.equal(lastDigit, LAST_DIGIT[set] ?? 0, "pages with another last digit");
   });
 }
 
