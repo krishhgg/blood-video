@@ -176,7 +176,7 @@ test "a track that starts late waits, and one that starts early is cut" {
     let swapped = mux([video(30)], [(0, packet(5, 0, 1, true, 4, 7)), (0, packet(3, 1, 1, false, 4, 7)), (0, packet(4, 2, 1, false, 4, 7))])?
     assert edits(swapped, 0) == [(3, -1), (3, 3)]
     // A media time is signed, so it needs 64 bits from 2^31.
-    let cut = mux([sound(48000)], [(0, packet(-3000000000, -3000000000, 1, true, 4, 7)), (0, packet(0, 0, 9, true, 4, 7))])?
+    let cut = mux([sound(48000)], [(0, packet(-3000000000, -3000000000, 1, true, 4, 7)), (0, packet(-1500000000, -1500000000, 1, true, 4, 7)), (0, packet(0, 0, 9, true, 4, 7))])?
     assert edits(cut, 0) == [(9, 3000000000)]
     // A delay longer than 32 bits needs the long form of the table and of the durations.
     let far = 5000000000i64
@@ -235,8 +235,8 @@ test "each packet rule of the muxer has a packet that breaks only it" {
 
 test "each time rule of the muxer has packets that break only it" {
     let max = std.i64.MAX
-    assert mux_error([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(4294967295, 4294967295, 1, true, 4, 7))]) == .None
-    assert mux_error([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(4294967296, 4294967296, 1, true, 4, 7))]) == limit("time between two packets is too long")
+    assert mux_error([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(2147483647, 2147483647, 1, true, 4, 7))]) == .None
+    assert mux_error([video(30)], [(0, packet(0, 0, 1, true, 4, 7)), (0, packet(2147483648, 2147483648, 1, true, 4, 7))]) == limit("time between two packets is too long")
     assert mux_error([video(30)], [(0, packet(max - 1, max - 1, 1, true, 4, 7))]) == .None
     assert mux_error([video(30)], [(0, packet(max, max, 1, true, 4, 7))]) == why("packet time is out of range")
     assert mux_error([video(30)], [(0, packet(std.i64.MIN, std.i64.MIN, 1, true, 4, 7)), (0, packet(max - 5, max - 5, 1, true, 4, 7))]) == why("packet time is out of range")
@@ -390,14 +390,78 @@ test "positions and sizes grow to 64 bits exactly when 32 are too few" {
     assert be(wide, (table(wide, 0, "co64") ?? 0) + 8, 8) == wide.len()
 }
 
-test "a track longer than 32 bits gets long durations" {
-    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(i * 4000000000, i * 4000000000, 2000000000, true, 4, 7)) for i in 0i64..3i64]
-    let file = mux([video(30)], packets)?
+/// Three packets from `start` on, which last `length` ticks together.
+priv fn lasting(start: i64, length: u64) -> Vec<(u32, bvideo.contract.Packet)> {
+    let step = 2000000000i64
+    [(0, packet(start + i * step, start + i * step, if i == 2 { length - 4000000000 } else { 1 }, i == 0, 4, 7)) for i in 0i64..3i64]
+}
+
+/// The version of a box and the duration in it, which follows two times and `fixed` other bytes.
+priv fn duration_in(b: [u8], at: u64, fixed: u64) -> (u8, u64) {
+    (b[at], if b[at] == 1 { be(b, at + 20 + fixed, 8) } else { be(b, at + 12 + fixed, 4) })
+}
+
+test "a duration of 32 ones means not known, so it and all longer ones take 64 bits" {
+    for (length, version) in [(4294967294u64, 0u8), (4294967295, 1), (4294967296, 1), (6000000000, 1)] {
+        let packets = lasting(0, length)
+        let file = mux([video(1000000)], packets)?
+        assert read_track(file, 0) == want(packets, 0)
+        let (moov, end) = child(file, 0, file.len(), "moov", 0) ?? (0u64, 0u64)
+        let (mvhd, _) = child(file, moov, end, "mvhd", 0) ?? (0u64, 0u64)
+        let (tkhd, _) = in_track(file, 0, "tkhd") ?? (0u64, 0u64)
+        let (mdhd, _) = in_track(file, 0, "mdia/mdhd") ?? (0u64, 0u64)
+        assert duration_in(file, mvhd, 4) == (version, length)
+        assert duration_in(file, tkhd, 8) == (version, length)
+        assert duration_in(file, mdhd, 4) == (version, length)
+    }
+}
+
+/// The version of the edit list, and its edits.
+priv fn edits_of(packets: Vec<(u32, bvideo.contract.Packet)>) -> (u8, Vec<(u64, i64)>) fails { bvideo.contract.MediaError } {
+    let file = mux([video(1000000)], packets)?
     assert read_track(file, 0) == want(packets, 0)
-    let (mdhd, _) = in_track(file, 0, "mdia/mdhd") ?? (0u64, 0u64)
-    assert file[mdhd] == 1 && be(file, mdhd + 24, 8) == 10000000000
-    let (tkhd, _) = in_track(file, 0, "tkhd") ?? (0u64, 0u64)
-    assert file[tkhd] == 1 && be(file, tkhd + 28, 8) == 10000000000
+    let (elst, _) = in_track(file, 0, "edts/elst") ?? (0u64, 0u64)
+    (file[elst], edits(file, 0))
+}
+
+test "each time in an edit list grows to 64 bits when 32 are too few" {
+    for (length, version) in [(4294967294u64, 0u8), (4294967295, 1), (4294967296, 1)] {
+        // First the wait before a track is long, then the part that is shown.
+        assert edits_of([(0, packet(length.to_i64(), length.to_i64(), 5, true, 4, 7))])? == (version, [(length, -1), (5, 0)])
+        assert edits_of(lasting(1, length))? == (version, [(1, -1), (length, 0)])
+    }
+    // The time that is cut off has a sign.
+    for (cut, version) in [(2147483647i64, 0u8), (2147483648, 1)] {
+        let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, packet(-cut, -cut, 1, true, 4, 7)), (0, packet(-1, -1, 10, true, 4, 7))]
+        assert edits_of(packets)? == (version, [(9, cut)])
+    }
+}
+
+test "a sample rate is written if it fits in 16 bits" {
+    for (rate, field) in [(65535u32, 65535u64), (65536, 0)] {
+        let file = mux([sound(rate)], [(0, packet(0, 0, 1024, true, 4, 7))])?
+        let stsd = table(file, 0, "stsd") ?? 0
+        // The entry starts after 8 bytes and its own header of 8. The field is at 24 in it.
+        assert be(file, stsd + 16 + 24, 4) == field << 16
+    }
+}
+
+test "tracks are on, use this file and have square pixels" {
+    let file = mux([video(30), sound(48000)], [(0, packet(0, 0, 1, true, 4, 7)), (1, packet(0, 0, 1024, true, 4, 7))])?
+    for track in 0u64..2u64 {
+        let (tkhd, _) = in_track(file, track, "tkhd") ?? (0u64, 0u64)
+        let (dref, end) = in_track(file, track, "mdia/minf/dinf/dref") ?? (0u64, 0u64)
+        let (url, _) = child(file, dref + 8, end, "url ", 0) ?? (0u64, 0u64)
+        // On and part of the film, and media in the same file.
+        assert be(file, tkhd, 4) == 3 && be(file, dref + 4, 4) == 1 && be(file, url, 4) == 1
+    }
+    let (vmhd, _) = in_track(file, 0, "mdia/minf/vmhd") ?? (0u64, 0u64)
+    assert be(file, vmhd, 4) == 1
+    // The boxes in `avc1` follow 78 bytes of fields.
+    let (stsd, end) = in_track(file, 0, "mdia/minf/stbl/stsd") ?? (0u64, 0u64)
+    let (avc1, avc1_end) = child(file, stsd + 8, end, "avc1", 0) ?? (0u64, 0u64)
+    let (pasp, _) = child(file, avc1 + 78, avc1_end, "pasp", 0) ?? (0u64, 0u64)
+    assert be(file, pasp, 4) == 1 && be(file, pasp + 4, 4) == 1
 }
 
 test "the last packet lasts for its own duration, and equal chunks share an entry" {
@@ -416,13 +480,53 @@ test "a time between two film ticks goes to the nearest" {
     assert rescale(std.i64.MAX.to_u64(), 1, 2) == std.i64.MAX.to_u64()
 }
 
-priv fn amount_error(count: u64, size: u64) -> Option<bvideo.contract.MediaError> {
-    let checked = try check_amount(count, size)
+priv fn size_error(size: u64) -> Option<bvideo.contract.MediaError> {
+    let checked = try check_size(size)
     (move checked).err()
 }
 
-test "no table or packet can outgrow its 32-bit size" {
-    assert amount_error(268435455, 4294967295) == .None
-    assert amount_error(268435456, 1) == limit("track has too many packets")
-    assert amount_error(0, 4294967296) == limit("packet is larger than 4 GiB")
+test "a packet of 4 GiB does not fit its size field" {
+    assert size_error(4294967295) == .None
+    assert size_error(4294967296) == limit("packet is larger than 4 GiB")
+}
+
+test "the index is never larger than the muxer expects" {
+    let media = std.bytes.Bytes.new()
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let _ = m.add_track(sound(48000))?
+    // The worst packets: no table can join two of them.
+    let dts = 100i64
+    for i in 0i64..1000i64 {
+        m.write(0, packet(dts + i % 2, dts, 1, i % 2 == 0, 4, 7), mut media)?
+        m.write(1, packet(dts * 48000 + i % 2, dts * 48000, 1, i % 2 == 0, 4, 7), mut media)?
+        // Two packets share every third chunk, so that chunks differ too.
+        dts += if i % 3 == 0 { 2 } else { 40 + i % 2 }
+    }
+    let expected = m.index_size
+    let file: Vec<bvideo.contract.Piece> = []
+    m.media_len += 4294967296
+    m.finish(mut media, mut file)?
+    let size = match file[0] { .Bytes { bytes } => bytes.len(), .Media { .. } => 0 }
+    assert size <= expected && size > expected * 6 / 10
+}
+
+test "an index over 4 GiB is refused, by a packet and by a track" {
+    let media = std.bytes.Bytes.new()
+    let full = limit("the index would be larger than 4 GiB")
+    for (room, fits) in [(44u64, true), (43, false)] {
+        let m = Muxer.new()
+        let _ = m.add_track(video(30))?
+        m.index_size = 4294967295 - room
+        let written = try m.write(0, packet(0, 0, 1, true, 4, 7), mut media)
+        let error = (move written).err()
+        assert if fits { error.is_none() } else { error == full }
+    }
+    for (room, fits) in [(1024 + avcc().len(), true), (1023 + avcc().len(), false)] {
+        let m = Muxer.new()
+        m.index_size = 4294967295 - room
+        let added = try m.add_track(video(30))
+        let error = (move added).err()
+        assert if fits { error.is_none() } else { error == full }
+    }
 }

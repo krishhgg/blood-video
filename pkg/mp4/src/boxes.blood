@@ -30,7 +30,8 @@ priv fn push_time(mut b: Vec<u8>, version: u32, value: u64) {
     if version == 1 { b.push_u64_be(value) } else { b.push_u32_be(value.to_u32()) }
 }
 
-priv fn version_for(duration: u64) -> u32 { if duration > U32_MAX { 1 } else { 0 } }
+/// 32 bits of ones mean "not known", so that duration needs version 1 too.
+priv fn version_for(duration: u64) -> u32 { if duration >= U32_MAX { 1 } else { 0 } }
 
 /// Where the media starts, if it follows `head` and its own header.
 priv fn head_end(head: Vec<u8>, wide: bool) -> u64 { head.len() + (if wide { 16u64 } else { 8 }) }
@@ -147,6 +148,7 @@ priv fn push_edits(mut b: Vec<u8>, t: TrackState, scale: u32) {
     if skipped == 0 && from_time == 0 { return }
     let gap = rescale(from_time.to_u64(), t.track.timescale, scale)
     let shown = rescale(t.end.to_u64(), t.track.timescale, scale) - gap
+    // In version 0 the media time has a sign, so it has only 31 bits.
     let version = version_for(std.num.max(std.num.max(gap, shown), skipped * 2))
     let edts = start_box(mut b, "edts")
     let elst = start_full(mut b, "elst", version, 0)

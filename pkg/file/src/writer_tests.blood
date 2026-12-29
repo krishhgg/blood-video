@@ -139,6 +139,22 @@ test "whichever disk operation fails, the final name holds the old file or the w
     assert survives(std.sim.SimFsFaults { eio_at: 0, space: 0 }, .None, whole)?
 }
 
+test "a finished video is still there after a power cut" {
+    let whole = whole_file()?
+    for seed in 0u64..20u64 {
+        provide { std.sim.SimDisk() } {
+            provide { std.sys.SimFs } {
+                std.sys.Fs.make_dir_all("/out")?
+                std.sys.Fs.write_durable(PATH, [1, 2, 3], .Stable)?
+                std.sys.Fs.sync_dir_os(std.path.OsPath.from_str("/out"))?
+                save([i for i in 0i64..40i64])?
+                std.sim.Disk.crash(seed)
+                assert std.sys.Fs.read(PATH)? == whole
+            }
+        }
+    }
+}
+
 test "a lost write is remembered, even if the caller ignores the error" {
     for at in 1u64..30u64 {
         provide { std.sim.SimDisk() } {
@@ -153,6 +169,12 @@ test "a lost write is remembered, even if the caller ignores the error" {
                     if (try w.write(0, bvideo.contract.Packet { pts: i * 60, dts: i * 60, ..picture(i) })).is_err() { lost = true }
                 }
                 std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+                // The muxer gets no more pictures, so what could not be written does not pile up.
+                if lost {
+                    let held = w.buffer.len()
+                    let next = try w.write(0, bvideo.contract.Packet { pts: 6000, dts: 6000, ..picture(20) })
+                    assert next.is_err() && w.buffer.len() == held && held <= 6
+                }
                 let done = try w.finish()
                 assert done.is_err() == lost && std.sys.Fs.exists(PATH)? != lost
             }
@@ -241,6 +263,92 @@ test "each media byte is stored once, and the last ones before any piece is read
     }
 }
 
-test "a folder that does not exist is an error with the path in it" {
-    provide { std.sys.MemFs } { assert save_error([0]).starts_with("cannot create /out/a.mp4") }
+test "errors name the video, and never a temporary file" {
+    provide { std.sys.MemFs } { assert save_error([0]).starts_with("cannot start \"/out/a.mp4\": ") }
+    let seen: Vec<str> = []
+    for at in 1u64..60u64 {
+        for (writes, reads) in [(at, 0u64), (0, at)] {
+            provide { std.sim.SimDisk() } {
+                provide { std.sys.SimFs } {
+                    std.sys.Fs.make_dir_all("/out")?
+                    std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0, meta_eio_at: writes, read_eio_at: reads })
+                    let error = save_error([i for i in 0i64..40i64])
+                    if !error.is_empty() && !seen.contains(error) { seen.push(error) }
+                }
+            }
+        }
+    }
+    assert seen.len() >= 3
+    for error in seen { assert error.contains(" \"/out/a.mp4\": ") && !error.contains("bvideo-") }
+}
+
+/// Tries to start a video at `path`, and returns the error.
+priv fn create_error(path: str) -> str needs { std.sys.Fs } {
+    let made = try Writer.create(path, bvideo.mp4.Muxer.new())
+    match move made {
+        .Ok(w) => {
+            w.close()
+            ""
+        },
+        .Err(.Invalid { why }) => why,
+        .Err(.Unsupported { why }) => "unsupported: $why",
+        .Err(.Failed { why }) => "failed: $why",
+    }
+}
+
+test "a path that cannot name a video is refused before anything is written" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out/folder")?
+        for path in ["", ".", "..", "/", "/out/.", "/out/..", "/out/new/", "/out/folder/"] {
+            assert create_error(path) == "\"$path\" is not the name of a file"
+        }
+        assert create_error("/out/folder") == "\"/out/folder\" is a folder, not a file"
+        assert names()? == ["folder"]
+        // Names that only look special.
+        for path in ["/out/...", "/out/.mp4", "/out/a b"] { assert create_error(path) == "" }
+    }
+}
+
+test "a folder that appears at the path during the render stays, and the video fails" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        {
+            let w = open()?
+            defer w.close()
+            w.write(0, picture(0))?
+            std.sys.Fs.make_dir_all(PATH)?
+            assert (try w.finish()).is_err()
+        }
+        assert names()? == ["a.mp4"] && std.sys.Fs.stat(PATH)?.kind == .Dir
+    }
+}
+
+test "a name may be as long as the file system allows, and may have no folder" {
+    provide { std.sys.Host } {
+        let folder = std.test.TempDir.new()?
+        defer folder.close_quiet()
+        let path = std.path.join(folder.path(), "a".repeat(255))
+        let w = Writer.create(path, WrongMuxer { given: 10 })?
+        defer w.close()
+        w.finish()?
+        assert std.sys.Fs.read(path)?.len() == 10
+    }
+    provide { std.sys.MemFs } {
+        let w = Writer.create("a.mp4", WrongMuxer { given: 10 })?
+        defer w.close()
+        w.finish()?
+        assert std.sys.Fs.read("a.mp4")?.len() == 10
+    }
+}
+
+test "a file that already has the temporary name is not touched" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        let w = Writer.create(PATH, WrongMuxer { given: 10 })?
+        defer w.close()
+        let part = w.part_path.clone()
+        std.sys.Fs.write(part, [1, 2, 3])?
+        assert (try w.finish()).is_err()
+        assert std.sys.Fs.read(part)? == [1, 2, 3] && !std.sys.Fs.exists(PATH)?
+    }
 }

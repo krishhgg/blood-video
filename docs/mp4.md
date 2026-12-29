@@ -38,13 +38,15 @@ A track holds back one chunk, which is at most 1 MiB or one larger packet. The t
 
 - The final name appears only through a rename, after every byte has been written and flushed. A file that was there before stays until that moment.
 - After any error the muxer refuses every later call, also `finish`.
-- The temporary files are called `NAME.PROCESS-NUMBER.media` and `NAME.PROCESS-NUMBER.part`. They are removed on every error. A process that is killed can leave them behind. The first has no header, so nothing plays it.
+- A path that cannot name a video, such as an existing folder, is refused before the first picture.
+- The temporary files are in the same folder, and are called `bvideo-PROCESS-NUMBER.media` and `bvideo-PROCESS-NUMBER.part`. They are removed on every error. A process that is killed can leave them behind. The first has no header, so nothing plays it.
 
 The tests make each disk operation fail in turn, fill the disk at different points and cut the power on a simulated disk. The final name then always holds the old file or the whole new one.
 
 ## Limits
 
-- 268,435,456 packets in a track, and 4 GiB in a packet.
+- 4 GiB for the index, which is enough for 97 million packets in all tracks together, and 4 GiB for a packet.
+- 2^31 − 1 ticks from one packet of a track to the next, the same as for a duration.
 - An AAC sample rate above 65535 does not fit its field in `mp4a`. The field is then 0, and players read the rate from the AAC configuration.
 - `mp4a` gives no bit rates. The standard allows 0 for unknown or changing rates.
 - The muxer checks the structure of the H.264 configuration and of each packet. It does not check that the picture size in it matches the track.

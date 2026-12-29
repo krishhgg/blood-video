@@ -71,7 +71,7 @@ def check(remux, folder, rate, timescale, order):
 
     for track in (0, 1):
         got = packets(output, str(track))
-        for field in ("pts", "dts", "size"):
+        for field in ("pts", "dts", "duration", "size"):
             assert [p[field] for p in got] == [p[field] for p in inputs[track]], f"track {track}: {field}"
         assert [p["flags"][0] for p in got] == [p["flags"][0] for p in inputs[track]], f"track {track}: keys"
         assert decoded(output, track) == decoded(source, track), f"track {track}: decoded frames differ"

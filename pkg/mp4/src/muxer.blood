@@ -6,8 +6,12 @@ namespace bvideo.mp4
 /// at this many bytes, so each track holds back at most one chunk, or one larger packet.
 priv const CHUNK_BYTES: u64 = 1048576
 priv const U32_MAX: u64 = 4294967295
-/// Keeps every table under 4 GiB, which is the most a box size can say.
-priv const MAX_SAMPLES: u64 = 268435456
+/// The most that one packet can add to the index: 4 bytes in `stsz` and `stss`, 8 in `stts` and
+/// `ctts`, and a chunk of its own with 12 in `stsc` and 8 in `co64`.
+priv const PACKET_INDEX: u64 = 44
+/// More than everything else about one track, without its decoder configuration. The same again is
+/// more than what belongs to the whole file.
+priv const TRACK_INDEX: u64 = 1024
 
 /// `count` samples in a row with the same value.
 @derive(Copy, Eq, Show)
@@ -49,17 +53,25 @@ pub struct Muxer {
     priv rules: bvideo.contract.PacketRules
     priv tracks: Vec<TrackState>
     priv media_len: u64
+    /// The index is never larger than this.
+    priv index_size: u64
 }
 
 pub fn Muxer.new() -> Muxer {
-    Muxer { rules: bvideo.contract.PacketRules.new(), tracks: [], media_len: 0 }
+    Muxer { rules: bvideo.contract.PacketRules.new(), tracks: [], media_len: 0, index_size: TRACK_INDEX }
+}
+
+/// A box can say at most 4 GiB of its size, and the whole index is one box.
+priv fn Muxer.grow_index(mut m: Muxer, bytes: u64) -> () fails { bvideo.contract.MediaError } {
+    m.index_size += bytes
+    if m.index_size > U32_MAX { fail too_much("the index would be larger than 4 GiB") }
 }
 
 impl bvideo.contract.Muxer for Muxer {
     fn add_track(mut m: Self, move track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } {
         errdefer m.rules.stop()
         let number = m.rules.add_track(track)?
-        check_config(track)?
+        m.grow_index(TRACK_INDEX + check_config(track)?)?
         m.tracks.push(TrackState {
             track, first_dts: 0, last_dts: 0, last_duration: 0, start: 0, end: 0, sizes: [], deltas: [], offsets: [],
             keys: [], chunks: [], open: [], open_start: 0, open_samples: 0,
@@ -70,6 +82,7 @@ impl bvideo.contract.Muxer for Muxer {
     fn write(mut m: Self, track: u32, packet: bvideo.contract.Packet, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
         errdefer m.rules.stop()
         m.rules.check(track, packet)?
+        m.grow_index(PACKET_INDEX)?
         let i = track.to_u64()
         m.tracks[i].add(packet, mut m.media_len, mut media)?
     }
@@ -142,7 +155,7 @@ priv fn Muxer.positions(m: Muxer, order: Vec<(u64, u64)>, base: u64) -> Vec<Vec<
 
 priv fn TrackState.add(mut t: TrackState, p: bvideo.contract.Packet, mut media_len: u64, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
     if t.track.format is .H264 { .. } { check_units(p.data)? }
-    check_amount(t.sizes.len(), p.data.len())?
+    check_size(p.data.len())?
     let end = std.i64.checked_add(p.pts, p.duration.to_i64()) catch { std.Overflow => fail bad("packet time is out of range") }
     // The last packet lasts until its own end, so that end has to be in range too.
     let first = if t.sizes.is_empty() { p.dts } else { t.first_dts }
@@ -154,7 +167,8 @@ priv fn TrackState.add(mut t: TrackState, p: bvideo.contract.Packet, mut media_l
         t.end = end
     } else {
         let delta = (p.dts - t.last_dts).to_u64()
-        if delta > U32_MAX { fail too_much("time between two packets is too long") }
+        // The same limit as for a duration. ffmpeg misreads the largest values that would fit.
+        if delta > bvideo.contract.MAX_INT { fail too_much("time between two packets is too long") }
         push_run(mut t.deltas, delta.to_u32())
         t.start = std.num.min(t.start, p.pts)
         t.end = std.num.max(t.end, end)
@@ -209,9 +223,7 @@ priv fn is_earlier(a: i64, a_scale: u32, b: i64, b_scale: u32) -> bool {
 
 priv fn magnitude(x: i64) -> u64 { if x < 0 { 0u64.wrapping_sub(x.to_u64()) } else { x.to_u64() } }
 
-/// Whether a track with `count` packets can take one more, of `size` bytes.
-priv fn check_amount(count: u64, size: u64) -> () fails { bvideo.contract.MediaError } {
-    if count >= MAX_SAMPLES { fail too_much("track has too many packets") }
+priv fn check_size(size: u64) -> () fails { bvideo.contract.MediaError } {
     if size > U32_MAX { fail too_much("packet is larger than 4 GiB") }
 }
 
@@ -232,8 +244,8 @@ priv fn u32_at(data: [u8], at: u64) -> u64 {
     data[at].to_u64() << 24 | data[at + 1].to_u64() << 16 | data[at + 2].to_u64() << 8 | data[at + 3].to_u64()
 }
 
-/// The parts of a decoder configuration that this muxer or a player relies on.
-priv fn check_config(track: bvideo.contract.Track) -> () fails { bvideo.contract.MediaError } {
+/// Checks the parts of a decoder configuration that this muxer or a player relies on, and returns its size.
+priv fn check_config(track: bvideo.contract.Track) -> u64 fails { bvideo.contract.MediaError } {
     let config: [u8] = match track.format {
         .H264 { config, .. } => config,
         .Aac { config, .. } => config,
@@ -261,6 +273,7 @@ priv fn check_config(track: bvideo.contract.Track) -> () fails { bvideo.contract
     } else if config.len() < 2 {
         fail bad("AAC decoder configuration is damaged")
     }
+    config.len()
 }
 
 priv fn bad(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
