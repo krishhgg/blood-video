@@ -426,6 +426,44 @@ test "what nobody can see is not reported" {
     }
 }
 
+priv fn in_a_box(faces: Vec<Face>, html: str) -> str fails { BadScene } {
+    std.text.join(painted_reports(faces, "<div style=\"position: relative; width: 300px; height: 140px; font-family: 'Poppins'\">$html</div>")?, " ")
+}
+
+test "the opacity of an inline element around an absolute box is reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let place = "position: absolute; left: 20px; top: 30px; width: 80px; height: 80px"
+        let red = "<div style=\"$place; background-color: #f00\"></div>"
+        for opacity in ["0.2", "0"] {
+            let faded = "opacity: $opacity"
+            for html in [
+                "<span style=\"$faded\">$red</span>", "a<span style=\"$faded\">$red</span>b", "<span style=\"$faded\"><span>$red</span></span>", "<span><span style=\"$faded\">$red</span></span>"
+                // The box itself draws nothing, but what is in it does.
+                "<span style=\"$faded\"><div style=\"$place\">a</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"height: 9px; background-color: #f00\"></div></div></span>"
+                "<span style=\"$faded\"><div style=\"$place\">$red</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"position: relative; height: 9px; background-color: #f00\"></div></div></span>"
+                "<span style=\"$faded\"><div style=\"$place\"><span>$red</span></div></span>", "<span style=\"$faded\"><div style=\"$place; opacity: 0.5\">$red</div></span>"
+                // It is not cut off with the text beside it.
+                "<div style=\"width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
+            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: BV5010 opacity" }
+            // Nobody can see these.
+            for html in [
+                "<span style=\"$faded\"><div style=\"$place\"></div></span>", "<span style=\"$faded\"><div style=\"$place; left: 900px; background-color: #f00\"></div></span>"
+                "<span style=\"$faded\"><div style=\"$place; opacity: 0\">$red</div></span>", "<div style=\"opacity: 0\"><span style=\"$faded\">$red</span></div>"
+                "<span style=\"$faded\"><div style=\"$place; color: transparent\">a</div></span>", "<div style=\"position: relative; width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
+            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
+            // A box beside the element, or in a flex item, is not lost.
+            assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
+            assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
+        }
+        // In Chromium no other property of the element changes the box. A shadow of its own can be seen.
+        for style in ["opacity: 1", "transform: scale(0.5)", "overflow: hidden", "z-index: 1", "z-index: -1", "border-radius: 20px", "background-color: #00f", "background-image: linear-gradient(#00f, #0f0)", "box-shadow: 0 0 9px #00f", "width: 5px"] {
+            assert "$style: ${in_a_box(fonts, "<span style=\"$style\">$red</span>")?}" == "$style: "
+        }
+        assert in_a_box(fonts, "<span style=\"box-shadow: 0 0 0 4px #00f\">$red</span>")? == "BV5010 box-shadow"
+    }
+}
+
 test "a background under an opaque round border ends in its middle" {
     for (style, inset) in [
         ("border: 6px solid #000; border-radius: 12px", 3.0f32), ("border: 6px solid rgba(0, 0, 0, 0.999); border-radius: 12px", 3.0)
