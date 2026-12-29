@@ -48,10 +48,10 @@ test "only a picture without any clear pixel is opaque" {
     }
 }
 
-test "upright edges cover by exact area" {
+test "upright edges cover by their area in 1/256" {
     provide { std.tasks.PoolTasks } {
         let f = draw(small(4, 3, [fill(box(0.8, 0.4, 2.4, 1.6), WHITE)]), [])?
-        assert alphas(f, 0) == [31, 153, 153, 31]
+        assert alphas(f, 0) == [30, 154, 154, 30]
         assert alphas(f, 1) == [51, 255, 255, 51]
         assert alphas(f, 2) == [0, 0, 0, 0]
     }
@@ -137,7 +137,7 @@ test "clips multiply, also with each other, and end at their pop" {
     provide { std.tasks.PoolTasks } {
         let all = box(0.0, 0.0, 6.0, 1.0)
         let f = draw(small(6, 1, [clip(0.5, 4.0), clip(0.0, 3.6), clip(0.4, 9.0), fill(all, WHITE), .PopClip, .PopClip, .PopClip]), [])?
-        assert alphas(f, 0) == [77, 255, 255, 153, 0, 0]
+        assert alphas(f, 0) == [77, 255, 255, 154, 0, 0]
         let g = draw(small(6, 1, [clip(1.0, 4.0), clip(0.0, 2.0), .PopClip, fill(all, WHITE), .PopClip]), [])?
         assert alphas(g, 0) == [0, 255, 255, 255, 255, 0]
         // Nothing is left where two clips do not meet.
@@ -241,7 +241,7 @@ test "every band height gives the same bytes" {
 test "all machines and any number of threads give these bytes" {
     provide { std.tasks.PoolTasks } {
         let f = draw(mixed(), [])?
-        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "d66b3be747bab5d59adee945380dd80a6f0ea02b6e936e4410274cc02092885a"
+        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "c648a1b7c1767392e2d8e909e79e00b3c62e1377123f644f51e75987c5f8cf96"
         assert draw(mixed(), [])?.bytes == f.bytes
     }
 }
@@ -317,28 +317,37 @@ test "a transform that flattens draws nothing, although rounding would give the 
     provide { std.tasks.PoolTasks } {
         let shape = rounded(box(0.0, 0.0, 100.0, 100.0), 40.0, 0.0, 0.0, 0.0)
         let run: Vec<bvideo.contract.Stop> = [stop(0.0, WHITE, 1.0), stop(1.0, WHITE, 1.0)]
-        // The first has a determinant of exactly 0. The others are flat only in the middle, and the
-        // product of the three is not exactly flat.
+        // The first has a determinant of exactly 0. The next two are flat inside, and their
+        // products are not exactly flat. The last is flat only as a whole.
         let one = bvideo.contract.Transform { a: 1.0, b: 0.75, c: 2.0, d: 1.5, e: 10.125, f: 10.1875 }
+        let steep = bvideo.contract.Transform { a: 1.5224609375, b: 0.8994140625, c: 1.4986724853515625, d: 0.8853607177734375, e: 40.0, f: 20.0 }
         let thin = bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 40.0, f: 0.0 }
         let none = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
-        for (first, second, third) in [(push(one), push(none), push(none)), (rotate(30.0, 0.0, 0.0), push(thin), rotate(10.0, 0.0, 0.0))] {
-            let f = draw(small(300, 300, [
-                first.clone(), second.clone(), third.clone()
-                fill_rounded(shape, WHITE)
-                .FillLinearGradient { shape, start: at(0.0, 0.0), end: at(100.0, 30.0), stops: run.clone() }
-                .PopTransform, .PopTransform, .PopTransform
-            ]), [])?
-            assert f.bytes == Vec.filled<u8>(360000, 0)
+        let cases: Vec<Vec<bvideo.contract.Command>> = [[push(one)], [rotate(30.0, 0.0, 0.0), rotate(20.0, 0.0, 0.0), push(steep)], [rotate(30.0, 0.0, 0.0), push(thin), rotate(10.0, 0.0, 0.0)], vanishing()]
+        for before in cases {
+            let after: Vec<bvideo.contract.Command> = [.PopTransform for _ in 0..before.len()]
+            let shapes = before.clone()
+            shapes.push(fill_rounded(shape, WHITE))
+            shapes.push(.FillLinearGradient { shape, start: at(0.0, 0.0), end: at(100.0, 30.0), stops: run.clone() })
+            shapes.append_cloned(after)
+            assert draw(small(300, 300, shapes), [])?.bytes == Vec.filled<u8>(360000, 0)
             // A flat clip hides everything.
-            let g = draw(small(300, 300, [
-                first.clone(), second.clone(), third.clone(), .PushClip { shape }, .PopClip, .PushClip { shape }, .PushTransform { matrix: none }
-                fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE)
-                .PopTransform, .PopClip, .PopTransform, .PopTransform, .PopTransform
-            ]), [])?
-            assert g.bytes == Vec.filled<u8>(360000, 0)
+            let clipped = before.clone()
+            let inside: Vec<bvideo.contract.Command> = [.PushClip { shape }, .PopClip, .PushClip { shape }, .PushTransform { matrix: none }, fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE), .PopTransform, .PopClip]
+            clipped.append_move(move inside)
+            clipped.append_cloned(after)
+            assert draw(small(300, 300, clipped), [])?.bytes == Vec.filled<u8>(360000, 0)
         }
     }
+}
+
+/// Each of these can be turned back, but together their numbers become too small for an f64, and
+/// everything falls on a line.
+priv fn vanishing() -> Vec<bvideo.contract.Command> {
+    let out: Vec<bvideo.contract.Command> = [rotate(37.0, 0.0, 0.0)]
+    for _ in 0..10 { out.push(push(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0e-35, e: 0.0, f: 0.0 })) }
+    out.push(push(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 2.0, d: 1.0, e: 0.0, f: 0.0 }))
+    out
 }
 
 /// Corners from 60 to 20 million px, elliptical, mirrored and turned, of which only a part is on the surface.
@@ -363,7 +372,7 @@ priv fn large_corners() -> bvideo.contract.DisplayList {
 
 test "a corner that is partly on the surface keeps its curve" {
     provide { std.tasks.PoolTasks } {
-        assert std.enc.hex_str(std.crypto.sha256(draw(large_corners(), [])?.bytes)) == "fc9a9d2a56adba600594aff35d880fe762363ea82393eb316f94c9056f68a0cc"
+        assert std.enc.hex_str(std.crypto.sha256(draw(large_corners(), [])?.bytes)) == "61e592fb351094395af4458bc7dad199535d63a8a8cf9d9c1b17729e1840cf0f"
     }
 }
 

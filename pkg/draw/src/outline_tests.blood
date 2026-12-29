@@ -29,14 +29,15 @@ test "boxes, corners and turned boxes cover each row as in Chromium" {
             let error = total / count.to_f64()
             // Mean error of a row's covered width in px. The rules differ by more than this at the radii tested.
             let square = r[1] == 0.0
+            let upright = m[0] * m[1] == 0.0
             let single = r[0] == 0.0 && !square
             let ellipse = r[1] != r[5]
-            let limit = if square { 0.025 } else if single { 0.05 } else if ellipse { 0.27 } else { 0.125 }
+            let limit = if square && upright { 0.0 } else if square { 0.022 } else if single { 0.05 } else if ellipse { 0.27 } else { 0.106 }
             assert error <= limit
             sum_of_errors += error
             cases += 1
         }
         assert cases == 48
-        assert sum_of_errors / 48.0 <= 0.045
+        assert sum_of_errors / 48.0 <= 0.041
     }
 }

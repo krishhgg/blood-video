@@ -43,7 +43,7 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
     let x1 = x0 + r.rect.width.to_f64()
     let y1 = y0 + r.rect.height.to_f64()
     let c = r.radii
-    // A box with upright sides keeps its exact place.
+    // A box with upright sides keeps its place, to 1/256 px.
     let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
     let exact = !square.contains(false) && ((m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 && m.d == 0.0))
     let spots: Vec<Spot> = []
@@ -81,17 +81,17 @@ priv fn is_square(radius: bvideo.contract.Point) -> bool { radius.x == 0.0 || ra
 priv fn to_step(v: f64, steps: f64) -> f64 { (v * steps + 0.5).floor() / steps }
 
 @inline
-priv fn to_64th(p: Spot) -> Spot { Spot { x: to_step(p.x, 64.0), y: to_step(p.y, 64.0) } }
+priv fn to_quarter(p: Spot) -> Spot { Spot { x: p.x, y: to_step(p.y, 4.0) } }
 
 @inline
-priv fn to_quarter(p: Spot) -> Spot { Spot { x: p.x, y: to_step(p.y, 4.0) } }
+priv fn to_256th(p: Spot) -> Spot { Spot { x: to_step(p.x, 256.0), y: to_step(p.y, 256.0) } }
 
 /// Adds the corner at `at`. `inward_x` and `inward_y` point from it into the rectangle. `flip` starts
 /// at the horizontal side instead of the vertical one. `size` is that of the surface.
 priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool, size: Spot) {
     if is_square(radius) {
         let p = place(m, at)
-        out.push(if exact { p } else { to_quarter(to_64th(p)) })
+        out.push(if exact { to_256th(p) } else { to_quarter(p) })
         return
     }
     let ex = inward_x * radius.x.to_f64()
@@ -148,7 +148,7 @@ priv fn is_beyond(a: Spot, b: Spot, c: Spot, size: Spot) -> bool {
 }
 
 @inline
-priv fn arc_spot(corner: Matrix, u: Spot) -> Spot { to_64th(place(corner, Spot { x: 1.0 - u.x, y: 1.0 - u.y })) }
+priv fn arc_spot(corner: Matrix, u: Spot) -> Spot { place(corner, Spot { x: 1.0 - u.x, y: 1.0 - u.y }) }
 
 /// Adds a quadratic curve. One that turns up or down is first cut where it turns.
 priv fn add_curve(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
@@ -310,10 +310,11 @@ priv fn floor_div(a: i64, b: i64) -> i64 {
     if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
 }
 
+/// 1/256 px each, rounded down. A whole pixel is 255.
 @inline
 priv fn to_coverage(doubled: i64) -> u8 {
     let area = if doubled < 0 { -doubled } else { doubled }
-    ((std.num.min(area, FULL) * 255 + FULL / 2) / FULL).to_u8()
+    std.num.min(area / (FULL / 256), 255).to_u8()
 }
 
 /// Adds a piece inside one row that goes from `x0` to `x1`. `height` is negative for an edge going up.

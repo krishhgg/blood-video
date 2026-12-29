@@ -14,8 +14,13 @@ priv struct Rgba { r: u8, g: u8, b: u8, a: u8 }
 @inline
 priv fn to_byte(v: f64) -> u8 { std.f64.clamp(v + 0.5, 0.0, 255.0).to_u8() }
 
+/// Alpha becomes a byte first, and then the colour is multiplied by that byte, as in Chromium.
 priv fn rgba(c: bvideo.contract.Color) -> Rgba {
-    Rgba { r: to_byte(c.r.to_f64() * 255.0), g: to_byte(c.g.to_f64() * 255.0), b: to_byte(c.b.to_f64() * 255.0), a: to_byte(c.a.to_f64() * 255.0) }
+    let a = to_byte(c.a.to_f64() * 255.0)
+    // Else 0 / 0 for a clear colour.
+    if a == 0 { return Rgba { r: 0, g: 0, b: 0, a } }
+    let scale = a.to_f64() / c.a.to_f64()
+    Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a }
 }
 
 priv enum Paint {
@@ -109,7 +114,13 @@ priv fn blend_solid(mut rows: [u8], start: u64, color: Rgba, coverage: Vec<u8>, 
             rows[at + 2] = color.b
             rows[at + 3] = 255
         } else {
-            over(mut rows, at, color, coverage[x].to_u32())
+            // Chromium rounds down here, unlike for gradients. In a stack of translucent colours that adds up.
+            let part = coverage[x].to_u32() + 1
+            let left = 256 - (color.a.to_u32() * part >> 8)
+            rows[at] = ((color.r.to_u32() * part >> 8) + (rows[at].to_u32() * left >> 8)).to_u8()
+            rows[at + 1] = ((color.g.to_u32() * part >> 8) + (rows[at + 1].to_u32() * left >> 8)).to_u8()
+            rows[at + 2] = ((color.b.to_u32() * part >> 8) + (rows[at + 2].to_u32() * left >> 8)).to_u8()
+            rows[at + 3] = ((color.a.to_u32() * part >> 8) + (rows[at + 3].to_u32() * left >> 8)).to_u8()
         }
     }
 }
@@ -126,7 +137,7 @@ priv fn blend_row(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec<u8>
     }
 }
 
-/// Source-over: `color * coverage + what is there * (1 - alpha * coverage)`.
+/// Source-over: `color * coverage + what is there * (1 - alpha * coverage)`, each to the nearest step.
 @inline
 priv fn over(mut row: [u8], at: u64, color: Rgba, coverage: u32) {
     let left = 255 - mul255(color.a.to_u32(), coverage)

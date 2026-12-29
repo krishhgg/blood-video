@@ -12,7 +12,7 @@ let frame = provide { std.tasks.PoolTasks } { bvideo.draw.draw(list, move buffer
 
 Solid fills, linear gradients, rounded rectangles, transforms and clips. Rings, opacity layers, shadows, images and text are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
-A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it.
+A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
 ## Limits
 
@@ -32,20 +32,24 @@ Tests pin the SHA-256 of two pictures, and CI runs them on Linux x86-64, Linux a
 
 Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its output. No renderer's code was read. `pkg/draw/testdata/capture_outlines.mjs` records 48 boxes, and `outline_tests.blood` compares the covered width of every row.
 
-- **Coverage** is the exact area of the outline in each pixel.
-- **Upright boxes** without round corners keep their exact place, also on fractions of a pixel.
-- **Every other outline** has its points rounded to 1/64 px and then their height to 1/4 px, halves up. A rounded box that is moved by 0.4 px therefore moves by 0.5 px vertically.
+- **Coverage** is the area of the outline in each pixel, in 1/256 and rounded down. A whole pixel is 255.
+- **Upright boxes** without round corners have their corners rounded to 1/256 px, halves up.
+- **Every other outline** has the height of its points rounded to 1/4 px, halves up. A rounded box that is moved by 0.4 px therefore moves by 0.5 px vertically.
+- **One colour** is blended with whole numbers. Alpha becomes a byte `A`, and each channel the byte `S = round(c * A / 255)`, where `c` is the CSS colour. With the coverage `k`, the source is `S * (k + 1) >> 8` and `A * (k + 1) >> 8`. What is there counts `there * (256 - alpha) >> 8`. This rounds down, and the loss adds up in a stack of layers.
+- **Gradients** are blended to the nearest step.
 - **A round corner** becomes quadratic curves: one up to a radius of 4.12 px, and twice as many each time the radius is four times larger. An ellipse counts as a circle whose radius is the root mean square of its two radii.
 - **A curve** becomes 2 straight pieces if it bends less than 3.75 px, and twice as many each time the bend is four times larger. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first.
-- **Gradients** take the colour at the centre of the pixel and interpolate colours that are multiplied by alpha.
+- **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
 
-The mean error of a row's covered width over the 48 boxes is below 0.045 px. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
+`capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.8 to 3.8 if they are round.
+
+The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
 
 ### Known differences
 
 - **Dither.** Chromium adds a pattern of 1 step of 255 to gradients. We do not, so gradients differ by up to 2 steps.
-- **Tiles.** Chromium draws in tiles, 256 px wide here. It cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves: by up to 0.23 px at the end of a 600 px box turned by 0.5 degrees. This depends on the browser's tiles and not on the page, so we do not copy it.
-- **Many transparent layers.** Chromium rounds down each time it blends a layer, we round to the nearest. With 10% layers the difference is at most 2 steps of 255 up to 10 layers, and 3 after 25. Ours is closer to the exact colour.
+- **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.17 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. This depends on the browser's tiles and not on the page, so we do not copy it.
+- **Curves of small corners.** Single pixels at round corners differ by up to 85 steps of 255. Most of their straight pieces are the same, but Chromium ends some of them in another place.
 - **More curves for radii of 66 to 110 px.** The captures do not show clearly where Chromium changes from 4 to 8 curves. The two choices differ by less than 0.05 px in the mean row.
 
 ### Compared pages
@@ -54,10 +58,10 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 
 | Page | SSIM | Flat | Largest difference |
 | --- | --- | --- | --- |
-| rounded-corners | 0.99991 | 0 | 45 |
+| rounded-corners | 0.99992 | 0 | 44 |
 | gradients | 0.99734 | 0 | 2 |
 | transforms | 0.99998 | 0 | 12 |
-| transform-nested | 0.99950 | 0 | 51 |
+| transform-nested | 0.99984 | 0 | 43 |
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 
