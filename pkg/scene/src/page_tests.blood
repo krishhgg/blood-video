@@ -298,6 +298,10 @@ test "layouts with calc() and its like are as in Chromium" {
     provide { std.sys.Host } { assert compare("sums.txt")? == (47, 7) }
 }
 
+test "boxes that justify-items and justify-self would move are refused" {
+    provide { std.sys.Host } { assert compare("places.txt")? == (56, 0) }
+}
+
 test "layouts that once differed are as in Chromium or refused" {
     provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }

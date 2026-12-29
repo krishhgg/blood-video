@@ -6,6 +6,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs sums 1 > pkg/scene/testdata/sums.txt
+//   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
@@ -14,6 +15,7 @@
 // the size of the frame. The others are in a block.
 // "sums" is "words" with many lengths written as `calc()`, `min()`, `max()` or `clamp()`, and before them
 // lengths that end on a whole 1/64 px, where the last bit decides.
+// "places" has no random layouts, but one for each way in which `justify-items` or `justify-self` could move a box.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -289,7 +291,15 @@ for (const value of ["clamp(24px, 0%, 24px)", "clamp(24px, 5%, 24px)", "max(24px
   const rows = box(`position: absolute; left: 450px; display: flex; flex-wrap: wrap; width: 100px; row-gap: ${value}`, box("width: 60px; height: 9px").repeat(2));
   sumRules.push(box("position: absolute", box(`width: ${value}`, inside)) + ["height", "max-height", "min-height"].map((name) => box("", box(`${name}: ${value}; width: 100px`, inside))).join("") + column + rows);
 }
-const rules = { images: [], sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+const placeRules = [];
+for (const parent of ["", "display: flex; ", "display: flex; flex-direction: column; "]) {
+  for (const own of ["", "width: 40px; ", "width: 40px; margin: auto; ", "display: flex; ", "position: relative; ", ...["", "left: 10px; ", "right: 10px; ", "left: 10px; right: 10px; ", "left: 10px; right: 10px; width: 40px; "].map((v) => `position: absolute; ${v}`)]) {
+    for (const [items, self] of [["normal", "auto"], ["center", "auto"], ["baseline", "auto"], ["stretch", "stretch"], ["normal", "center"], ["normal", "baseline"], ["normal", "flex-start"]]) {
+      placeRules.push(box(`position: relative; width: 200px; height: 50px; ${parent}justify-items: ${items}`, box(`${own}height: 9px; justify-self: ${self}`, box("width: 15px; height: 5px"))));
+    }
+  }
+}
+const rules = { images: [], places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);

@@ -36,6 +36,8 @@ These sums work in a browser, but are reported here: a division by 0 or by a len
 
 Two uses of `inherit` are reported. The outermost element of a video can take over only what its children would, because the page around it is not known here. A background, shadow or border that has the parent's text colour may be `currentcolor`, and would then change with the colour of the child. It is reported if the two text colours differ.
 
+**Logical names.** Text goes from left to right and lines go down, so `inline-start` is always the left side and `block-start` the top. `direction: rtl`, `writing-mode` and the attribute `dir` with anything but `ltr` are reported. Where a logical and a physical name mean the same side, the later one counts.
+
 **Small fonts.** If `font-size` is only a share, as in `0.2em` or `30%`, in the element and in all around it, Chromium draws letters that would be smaller than 6 px with 6 px. `em` still counts from the smaller size, but a number or a `%` for `line-height` counts from the 6 px. `testdata/small-lines.tsv` has the heights of such lines. Very small sizes count as 0 in Chromium too, and have no letters. Where that begins we have not measured: here it is up to a millionth of a pixel, a value of our own. A size in `px` or `rem`, or a `calc()` with a length, ends the rule. We assume that the page of a video gives no size of its own.
 
 ## Properties
@@ -45,19 +47,21 @@ Two uses of `inherit` are reported. The outermost element of a video can take ov
 | `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
-| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
-| `padding` and its sides | length, `%` |
-| `width`, `height`, `min-width`, `min-height` | length, `%`, `auto` |
-| `max-width`, `max-height` | length, `%`, `none` |
+| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
+| `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
+| `width`, `height`, `min-width`, `min-height`, and as `inline-size`, `block-size`, `min-inline-size`, `min-block-size` | length, `%`, `auto` |
+| `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
 | `z-index` | `auto`, integer |
-| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex` | all but `flex-flow` and content sizes such as `max-content` |
+| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
 | `justify-content`, `align-content` | `normal`, `flex-start`, `flex-end`, `center`, `stretch`, `space-between`, `space-around`, `space-evenly` |
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
+| `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
+| `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
@@ -93,6 +97,7 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+| `justify-items` on an element that is not a flex box, and `justify-self` on a box in one, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
 Two results differ from what one may expect, and follow Chromium:
@@ -242,7 +247,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
-`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags. All of them match.
+`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 

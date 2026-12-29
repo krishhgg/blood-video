@@ -162,10 +162,19 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
-    let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
+    let is_in_flex = b.boxes[parent].content == .Flex
+    if style.justifies_items && content == .Blocks {
+        b.found.error("BV5001", "justify-items", "it is supported only on a flex box, where it does nothing", n.source, "Add `display: flex` and use `justify-content`, or remove it. `place-items` sets it too.")
+    }
+    // As recorded in `testdata/places.txt`. An absolute box that has a place of its own on one side stays there.
+    let moves = if style.position == .Absolute { (style.inset.b != .Auto && style.inset.d != .Auto) || (style.inset.b == .Auto && style.inset.d == .Auto && !is_in_flex) } else { !is_in_flex }
+    if style.justifies_self && moves {
+        b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
+    }
+    let isolated = style.clips || style.position == .Absolute || is_in_flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     if content is .Image { .. } { return }
     fill(t, images, faces, at, mut b)
 }

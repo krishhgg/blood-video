@@ -84,7 +84,7 @@ priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
     Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current }
 }
 
-fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
+fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
     let em = c.style.text.size
     let current = c.style.text.color
     match name {
@@ -161,6 +161,10 @@ fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, Unk
             c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
         },
 
+        // No layout here moves boxes this way. What would is reported, see `add` in `box.blood`.
+        "justify-items" => c.style.justifies_items = is_moving(mut v)?,
+        "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
+
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
@@ -193,6 +197,10 @@ fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, Unk
         },
     }
 }
+
+/// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
+/// the layouts that we have.
+priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second

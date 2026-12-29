@@ -28,6 +28,12 @@ priv fn initial_style() -> Style { Style { border_box: false } }
 /// `has_parent` is false if the parent is the page around the video. Then only what children take over anyway is
 /// known of it.
 fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str)>, parent: Style, has_parent: bool) -> () fails { BadValue, UnknownProperty } {
+    if pair_of(name) is .Some((first, second)) {
+        apply_keyword(mut c, first, keyword, own, parent, has_parent)?
+        return apply_keyword(mut c, second, keyword, own, parent, has_parent)?
+    }
+    let side = physical(name)
+    if side != name { return apply_keyword(mut c, side, keyword, own, parent, has_parent)? }
     for (known, _) in WITHOUT_EFFECT { if name == known { return } }
     let takes_over = keyword is .Inherit || (keyword is .Unset | .Revert && is_inherited(name))
     if takes_over {
@@ -152,6 +158,8 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.align_self = from.align_self
             to.self_is_normal = from.self_is_normal
         },
+        "justify-items" => to.justifies_items = from.justifies_items,
+        "justify-self" => to.justifies_self = from.justifies_self,
         "overflow" => to.clips = from.clips,
         "opacity" => to.opacity = from.opacity,
         "background-color" => to.background = from.background,
