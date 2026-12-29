@@ -1,0 +1,90 @@
+namespace bvideo.svg
+
+// The basic shapes, as the paths that SVG 2 gives for them. A size that is 0, negative or missing makes the shape
+// disappear, as the specification says. A shape whose points do not fit an `f32` has a problem at 0.
+
+/// `<rect>`. A radius of `None`, or a negative one, is as large as the other one.
+pub fn rect(x: f32, y: f32, width: f32, height: f32, rx: Option<f32>, ry: Option<f32>) -> Path {
+    if !(width > 0.0 && height > 0.0) { return NO_PATH }
+    let (a, b) = radii_of(rx, ry) ?? (0.0, 0.0)
+    let (a, b) = (std.f32.min(a, width / 2.0), std.f32.min(b, height / 2.0))
+    let (right, bottom) = (x + width, y + height)
+    let at: fn(f32, f32) -> bvideo.contract.Point = { x, y => bvideo.contract.Point { x, y } }
+    if a == 0.0 || b == 0.0 { return drawn(at(x, y), [Piece.Side { to: at(right, y) }, Piece.Side { to: at(right, bottom) }, Piece.Side { to: at(x, bottom) }]) }
+    drawn(at(x + a, y), [
+        Piece.Side { to: at(right - a, y) }, Piece.Corner { control: at(right, y), to: at(right, y + b) },
+        Piece.Side { to: at(right, bottom - b) }, Piece.Corner { control: at(right, bottom), to: at(right - a, bottom) },
+        Piece.Side { to: at(x + a, bottom) }, Piece.Corner { control: at(x, bottom), to: at(x, bottom - b) },
+        Piece.Side { to: at(x, y + b) }, Piece.Corner { control: at(x, y), to: at(x + a, y) },
+    ])
+}
+
+/// `<circle>`.
+pub fn circle(cx: f32, cy: f32, r: f32) -> Path { ellipse(cx, cy, .Some(r), .Some(r)) }
+
+/// `<ellipse>`. A radius of `None`, or a negative one, is as large as the other one.
+pub fn ellipse(cx: f32, cy: f32, rx: Option<f32>, ry: Option<f32>) -> Path {
+    let .Some((a, b)) = radii_of(rx, ry) else { return NO_PATH }
+    if a == 0.0 || b == 0.0 { return NO_PATH }
+    let at: fn(f32, f32) -> bvideo.contract.Point = { x, y => bvideo.contract.Point { x, y } }
+    let (left, right, top, bottom) = (cx - a, cx + a, cy - b, cy + b)
+    drawn(at(right, cy), [
+        Piece.Corner { control: at(right, bottom), to: at(cx, bottom) }, Piece.Corner { control: at(left, bottom), to: at(left, cy) },
+        Piece.Corner { control: at(left, top), to: at(cx, top) }, Piece.Corner { control: at(right, top), to: at(right, cy) },
+    ])
+}
+
+/// `<line>`.
+pub fn line(x1: f32, y1: f32, x2: f32, y2: f32) -> Path {
+    let (from, to) = (bvideo.contract.Point { x: x1, y: y1 }, bvideo.contract.Point { x: x2, y: y2 })
+    if !is_finite(from) || !is_finite(to) { return Path { segments: [], problem: .Some(0) } }
+    Path { segments: [Segment.Move { to: from }, Segment.Line { to }], problem: .None }
+}
+
+/// `<polyline>` with its `points`. A number without a partner at the end is left out. If something in the list is
+/// not a number, nothing is drawn, as in Chromium. Both are a problem.
+pub fn polyline(points: str) -> Path fails { TooLong } { connected(points, false)? }
+
+/// `<polygon>` with its `points`, as `polyline`.
+pub fn polygon(points: str) -> Path fails { TooLong } { connected(points, true)? }
+
+priv const NO_PATH: Path = Path { segments: [], problem: .None }
+
+@derive(Copy)
+priv enum Piece {
+    Side { to: bvideo.contract.Point },
+    /// A quarter of an ellipse.
+    Corner { control: bvideo.contract.Point, to: bvideo.contract.Point },
+}
+
+/// A closed shape. Leaves out sides of no length.
+priv fn drawn(from: bvideo.contract.Point, pieces: Vec<Piece>) -> Path {
+    let out: Vec<Segment> = [Segment.Move { to: from }]
+    let at = from
+    for piece in pieces {
+        let (control, to) = match piece { .Side { to } => (to, to), .Corner { control, to } => (control, to) }
+        if !(is_finite(at) && is_finite(control) && is_finite(to)) { return Path { segments: [], problem: .Some(0) } }
+        if piece is .Corner { .. } { out.push(Segment.Conic { control, to, weight: QUARTER }) } else if to != at { out.push(Segment.Line { to }) }
+        at = to
+    }
+    out.push(Segment.Close)
+    Path { segments: out, problem: .None }
+}
+
+priv fn connected(points: str, closed: bool) -> Path fails { TooLong } {
+    let (spots, problem) = read_points(points)?
+    let pen = new_pen()
+    for i in 0..spots.len() { if i == 0 { move_to(mut pen, spots[i]) } else { add_line(mut pen, spots[i])? } }
+    if closed && spots.len() > 0 { close_path(mut pen)? }
+    Path { segments: pen.out, problem }
+}
+
+/// Both radii, or `None` if neither is given.
+priv fn radii_of(rx: Option<f32>, ry: Option<f32>) -> Option<(f32, f32)> {
+    let valid: fn(Option<f32>) -> Option<f32> = { r => if r is .Some(v) && v >= 0.0 { .Some(v) } else { .None } }
+    match (valid(rx), valid(ry)) {
+        (.Some(a), .Some(b)) => .Some((a, b)),
+        (.Some(a), .None) | (.None, .Some(a)) => .Some((a, a)),
+        _ => .None,
+    }
+}

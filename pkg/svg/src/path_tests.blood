@@ -1,0 +1,167 @@
+namespace bvideo.svg
+
+priv fn at(x: f32, y: f32) -> bvideo.contract.Point { bvideo.contract.Point { x, y } }
+
+/// A path in a short form: a letter and the end point of each segment.
+priv fn brief(p: Path) -> str {
+    let out = ""
+    for s in p.segments {
+        let (name, to) = match s {
+            .Move { to } => ("M", to),
+            .Line { to } => ("L", to),
+            .Quad { to, .. } => ("Q", to),
+            .Cubic { to, .. } => ("C", to),
+            .Conic { to, .. } => ("A", to),
+            .Close => ("Z", ORIGIN),
+        }
+        out = if s is .Close { "${out}Z" } else { "${out}${name}${to.x},${to.y} " }
+    }
+    out = out.replace(".0,", ",").replace(".0 ", " ")
+    if p.problem is .Some(at) { "${out}!${at}" } else { out }
+}
+
+test "path data" {
+    for (d, wanted) in [
+        ("", ""), (" none ", ""), ("M1 2L3 4", "M1,2 L3,4 "), ("  M1,2 , L3 4  ", "M1,2 L3,4 "),
+        ("m1 2 3 4 5 6", "M1,2 L4,6 L9,12 "), ("M1 2 3 4", "M1,2 L3,4 "), ("M1 2h3v4H5V6", "M1,2 L4,2 L4,6 L5,6 L5,6 "),
+        // Numbers with nothing between them, and flags too.
+        ("M10-20.5.5L-.5-.5", "!10"), ("M.5.25L-.5-.5", "M0.5,0.25 L-0.5,-0.5 "), ("M0 0a5 5 0 0110 0", "M0,0 A5,-5 A10,0 "),
+        ("M+1-2L1e1 2.5E-1", "M1,-2 L10,0.25 "),
+        // A `Move` alone draws nothing. After `z` the next subpath starts at the same place.
+        ("M1 2", ""), ("M1 2M3 4z", "M3,4 Z"), ("M1 2L3 4zL5 6", "M1,2 L3,4 ZM1,2 L5,6 "), ("M1 2l3 4zzm1 1l1 0", "M1,2 L4,6 ZM2,3 L3,3 "),
+        // An arc to the same point, or without a radius, is a line.
+        ("M1 2A5 5 0 0 1 1 2", "M1,2 L1,2 "), ("M1 2A0 5 0 0 1 9 2", "M1,2 L9,2 "),
+        // Up to the first mistake.
+        ("L1 2", "!0"), ("1 2", "!0"), (",M1 2L3 4", "!0"), ("M,1 2", "!1"), ("M1 2L,3 4", "!5"), ("M1 2L3 4 5", "M1,2 L3,4 !10"), ("M1 2L3 4,,L5 6", "M1,2 L3,4 !9"),
+        ("M1 2L3 4z,L5 6", "M1,2 L3,4 Z!9"), ("M1 2L3 4z5", "M1,2 L3,4 Z!9"), ("M1 2L3 4L", "M1,2 L3,4 !9"), ("M1 2L3 4X5 6", "M1,2 L3,4 !8"),
+        ("M1 2L3 4L5. 6", "M1,2 L3,4 !9"), ("M1 2L3 4L5e 6", "M1,2 L3,4 !9"), ("M1 2L3 4e", "M1,2 L3,4 !8"), ("M1 2L3 4em", "M1,2 L3,4 !8"), ("M1 2L3 4e+", "!7"), ("M1 2L3 4L--5 6", "M1,2 L3,4 !9"), ("M1 2A5 5 0 2 1 3 4", "!11"), ("M1 2A5 5 0 1.0 1 3 4", "!12"),
+        ("M1 2L3 4L\u{a0}5 6", "M1,2 L3,4 !9"), ("M1 2L3 4\0L5 6", "M1,2 L3,4 !8"), ("M1 2L3 4é", "M1,2 L3,4 !8"),
+        // Numbers that are too large. The third is one because of its exponent alone.
+        ("M1 2L3 4L1e999 0", "M1,2 L3,4 !9"), ("M1 2L3 4L-1e39 0", "M1,2 L3,4 !9"), ("M1 2L3 4L0e39 0", "M1,2 L3,4 !9"), ("M1 2L3 4L1e-999 0", "M1,2 L3,4 L0,0 "),
+        ("M1 2L3e38 4l3e38 0L5 6", "M1,2 L3e38,4 !11"),
+    ] {
+        let got = brief(parse_path(d)?)
+        if got != wanted { let _ = dbg("${d} gives ${got} and not ${wanted}") }
+        assert got == wanted
+    }
+}
+
+test "control points" {
+    assert parse_path("M0 0C1 2 3 4 5 6s7 8 9 10")?.segments[2] == Segment.Cubic { first: at(7.0, 8.0), second: at(12.0, 14.0), to: at(14.0, 16.0) }
+    // After another command the first control point is where the curve starts.
+    assert parse_path("M0 0L5 6S7 8 9 10")?.segments[2] == Segment.Cubic { first: at(5.0, 6.0), second: at(7.0, 8.0), to: at(9.0, 10.0) }
+    let q = parse_path("M0 0Q1 2 4 4T8 8t4 4L20 20T30 30")?.segments
+    assert q[2] == Segment.Quad { control: at(7.0, 6.0), to: at(8.0, 8.0) }
+    assert q[3] == Segment.Quad { control: at(9.0, 10.0), to: at(12.0, 12.0) }
+    assert q[5] == Segment.Quad { control: at(20.0, 20.0), to: at(30.0, 30.0) }
+}
+
+test "relative points add up in f32, as in Chromium" {
+    assert brief(parse_path("M16777216 0l1 0l1 0")?) == "M16777216,0 L16777216,0 L16777216,0 "
+}
+
+test "a path has a limit" {
+    let d = std.bytes.of_str("M0 0")
+    for _ in 0..MAX_SEGMENTS - 1 { d.push_bytes(b"h1") }
+    let text = d.to_str()?
+    assert parse_path(text)?.segments.len() == MAX_SEGMENTS
+    assert (try parse_path("${text}h1")) == .Err(TooLong {})
+}
+
+test "data and lists of points have a limit" {
+    // Spaces cost nothing but reading. One byte more is refused before it is read.
+    let spaces = Vec.filled<u8>(MAX_BYTES - 6, 32)
+    let d = "M0 0h1${spaces.to_str()?}"
+    assert d.len() == MAX_BYTES && parse_path(d)?.segments.len() == 2 && polyline("0 0 1 ${spaces.to_str()?}")?.problem == .Some(4)
+    assert (try parse_path("${d} ")) == .Err(TooLong {}) && (try polyline("${d} ")) == .Err(TooLong {}) && (try polygon("${d} ")) == .Err(TooLong {})
+    let points = "1 2 ".repeat(MAX_SEGMENTS)
+    assert polyline(points)?.segments.len() == MAX_SEGMENTS
+    // Closing it is one segment too many.
+    assert (try polygon(points)) == .Err(TooLong {}) && (try polyline("${points}3 4")) == .Err(TooLong {})
+}
+
+test "the same length as in Chromium, also for damaged data" {
+    provide { std.sys.Host } {
+        let (count, wrong) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/svg/testdata/path-lengths.txt")?.split("\n") {
+            if row == "" { continue }
+            let cut = row.find("|") ?? 0
+            let wanted = std.num.parse_f64(row[..cut])?
+            let d = row[cut + 1..].clone().replace("\\n", "\n").replace("\\t", "\t").replace("\\f", "\u{c}").replace("\\v", "\u{b}")
+            let got = length_of(parse_path(d)?)
+            count += 1
+            if (got - wanted).abs() > 0.005 + wanted * 0.0005 {
+                wrong += 1
+                let _ = dbg("${d} gives ${got} and not ${wanted}")
+            }
+        }
+        assert count == 1500 && wrong == 0
+    }
+}
+
+/// The length of all segments, from 200 straight pieces of each curve.
+priv fn length_of(p: Path) -> f64 {
+    let (sum, at, start) = (0.0f64, ORIGIN, ORIGIN)
+    for s in p.segments {
+        let (points, weight): (Vec<bvideo.contract.Point>, f64) = match s {
+            .Move { to } => {
+                start = to
+                ([to], 1.0)
+            },
+            .Line { to } => ([at, to], 1.0),
+            .Close => ([at, start], 1.0),
+            .Quad { control, to } => ([at, control, to], 1.0),
+            .Conic { control, to, weight } => ([at, control, to], weight.to_f64()),
+            .Cubic { first, second, to } => ([at, first, second, to], 1.0),
+        }
+        let steps = if points.len() < 3 { 1u64 } else { 200 }
+        let last = at_time(points, weight, 0.0)
+        for i in 1..steps + 1 {
+            let next = at_time(points, weight, i.to_f64() / steps.to_f64())
+            sum += std.f64.sqrt((next.x - last.x) * (next.x - last.x) + (next.y - last.y) * (next.y - last.y))
+            last = next
+        }
+        at = points[points.len() - 1]
+    }
+    sum
+}
+
+priv fn at_time(points: Vec<bvideo.contract.Point>, weight: f64, t: f64) -> Vector {
+    let u = 1.0 - t
+    let shares: Vec<f64> = match points.len() { 1 => [1.0], 2 => [u, t], 3 => [u * u, 2.0 * u * t * weight, t * t], _ => [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t] }
+    let (x, y, all) = (0.0f64, 0.0f64, 0.0f64)
+    for i in 0..points.len() {
+        x += points[i].x.to_f64() * shares[i]
+        y += points[i].y.to_f64() * shares[i]
+        all += shares[i]
+    }
+    Vector { x: x / all, y: y / all }
+}
+
+test "any bytes give a valid path" {
+    let letters = "MmLlHhVvCcSsQqTtAaZz0123456789.-+eE, \n1111000x"
+    let seed = 99u64
+    for _ in 0..4000u64 {
+        let d = std.bytes.of_str("M1 1")
+        for _ in 0..60u64 {
+            seed = seed * 48271 % 2147483647
+            d.push(letters.byte(seed % letters.len()))
+        }
+        let text = d.to_str()?
+        let p = parse_path(text)?
+        if p.problem is .Some(at) { assert at <= text.len() }
+        for i in 0..p.segments.len() {
+            let after_close = i == 0 || p.segments[i - 1] == Segment.Close
+            let ends = match p.segments[i] {
+                .Move { to } => i + 1 < p.segments.len() && !(p.segments[i + 1] is .Move { .. }) && is_finite(to),
+                .Line { to } => is_finite(to),
+                .Quad { control, to } => is_finite(control) && is_finite(to),
+                .Cubic { first, second, to } => is_finite(first) && is_finite(second) && is_finite(to),
+                .Conic { control, to, weight } => is_finite(control) && is_finite(to) && weight >= 0.5 && weight < 1.0,
+                .Close => true,
+            }
+            assert ends && (!after_close || p.segments[i] is .Move { .. })
+        }
+        let _ = (polyline(text)?, polygon(text)?)
+    }
+}

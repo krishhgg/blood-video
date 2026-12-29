@@ -1,0 +1,105 @@
+namespace bvideo.svg
+
+priv fn arc_of(from: bvideo.contract.Point, rx: f32, ry: f32, degrees: f32, large: bool, sweep: bool, to: bvideo.contract.Point) -> Vec<Segment> {
+    let pen = new_pen()
+    move_to(mut pen, from)
+    let .Ok(_) = (try add_arc(mut pen, rx, ry, degrees, large, sweep, to)) else { return [] }
+    pen.out
+}
+
+test "how many parts an arc has" {
+    // On a circle of radius 100 around (0, 0), from the right, clockwise on the screen.
+    for (degrees, count) in [(1.0f64, 1u64), (90.0, 1), (119.99, 1), (120.0, 1), (120.01, 2), (180.0, 2), (239.99, 2), (240.0, 2), (240.01, 3), (300.0, 3), (359.0, 3)] {
+        let (s, c) = sin_cos(degrees)
+        let to = bvideo.contract.Point { x: (100.0 * c).to_f32(), y: (100.0 * s).to_f32() }
+        let parts = arc_of(bvideo.contract.Point { x: 100.0, y: 0.0 }, 100.0, 100.0, 0.0, degrees > 180.0, true, to)
+        if degrees != 120.0 && degrees != 240.0 { assert parts.len() == count + 1 }
+        // Equal parts, whose ends are on the circle.
+        for i in 1..parts.len() {
+            let .Conic { to, weight, .. } = parts[i] else { assert false; continue }
+            let (sin, cos) = sin_cos(degrees * i.to_f64() / (parts.len() - 1).to_f64())
+            // The last digit of the end moves the centre by up to 60 times as much at 359 degrees.
+            assert (to.x.to_f64() - 100.0 * cos).abs() < 0.0005 && (to.y.to_f64() - 100.0 * sin).abs() < 0.0005
+            let (_, half) = sin_cos(degrees / (parts.len() - 1).to_f64() / 2.0)
+            assert (weight.to_f64() - half).abs() < 0.0000002
+        }
+    }
+}
+
+/// The path starts and ends right, every point is on the ellipse, and it goes the right way round.
+test "arcs lie on their ellipse" {
+    let seed = 4711u64
+    let next: fn(mut u64) -> f64 = { mut seed => seed = seed * 48271 % 2147483647; seed.to_f64() / 2147483647.0 }
+    let hash = std.bytes.Bytes.new()
+    for _ in 0..2000u64 {
+        let (rx, ry, degrees) = ((next(mut seed) * 40.0 + 1.0).to_f32(), (next(mut seed) * 40.0 + 1.0).to_f32(), (next(mut seed) * 800.0 - 400.0).to_f32())
+        let from = bvideo.contract.Point { x: (next(mut seed) * 60.0).to_f32(), y: (next(mut seed) * 60.0).to_f32() }
+        let to = bvideo.contract.Point { x: (next(mut seed) * 60.0).to_f32(), y: (next(mut seed) * 60.0).to_f32() }
+        let (large, sweep) = (next(mut seed) < 0.5, next(mut seed) < 0.5)
+        let parts = arc_of(from, rx, ry, degrees, large, sweep, to)
+        // In a space where the ellipse is a circle.
+        let (s, c) = sin_cos(degrees.to_f64())
+        let spots: Vec<Vector> = []
+        let at = from
+        for part in parts {
+            if part is .Conic { control, to, weight } {
+                for k in 0..8u64 { spots.push(round(s, c, rx, ry, at_time([at, control, to], weight.to_f64(), k.to_f64() / 8.0))) }
+                at = to
+                for v in [control.x, control.y, to.x, to.y, weight] { hash.push_u32_le(v.to_bits()) }
+            }
+        }
+        spots.push(round(s, c, rx, ry, Vector { x: at.x.to_f64(), y: at.y.to_f64() }))
+        assert at == to
+        // The centre has the same distance from the first point, the last one and one in the middle, and from all others.
+        let (p, q, r) = (spots[0], spots[spots.len() / 2], spots[spots.len() - 1])
+        let (ax, ay, bx, by) = (q.x - p.x, q.y - p.y, r.x - p.x, r.y - p.y)
+        let twice = 2.0 * (ax * by - ay * bx)
+        let centre = Vector { x: p.x + (by * (ax * ax + ay * ay) - ay * (bx * bx + by * by)) / twice, y: p.y + (ax * (bx * bx + by * by) - bx * (ax * ax + ay * ay)) / twice }
+        let radius = std.f64.sqrt((p.x - centre.x) * (p.x - centre.x) + (p.y - centre.y) * (p.y - centre.y))
+        // An ellipse that is too small grows until the chord goes through its centre.
+        let chord = std.f64.sqrt(bx * bx + by * by)
+        assert (radius - std.f64.max(1.0, chord / 2.0)).abs() < 0.001
+        let turned = 0.0
+        for i in 0..spots.len() {
+            let (u, v) = (Vector { x: spots[i].x - centre.x, y: spots[i].y - centre.y }, spots[std.num.min(i + 1, spots.len() - 1)])
+            assert (std.f64.sqrt(u.x * u.x + u.y * u.y) - radius).abs() < 0.001
+            let w = Vector { x: v.x - centre.x, y: v.y - centre.y }
+            turned += std.f64.atan2(u.x * w.y - u.y * w.x, u.x * w.x + u.y * w.y)
+        }
+        assert (turned > 0.0) == sweep
+        if chord < 1.999 { assert (turned.abs() > std.f64.PI) == large }
+    }
+    let got = std.enc.hex_str(std.crypto.sha256(hash))
+    assert got == "0c57b3c2cd236af29b1089045a9e1e4dbe8b6a0908e25adbf611a83d047a3361"
+}
+
+test "sine, cosine and arc tangent have the same bits everywhere" {
+    let hash = std.bytes.Bytes.new()
+    for i in 0..4001u64 {
+        let v = i.to_f64() * 0.37 - 740.0
+        let (s, c) = sin_cos(v)
+        for x in [s, c, std.f64.atan2(s, c), std.f64.atan2(v, 100.0), std.f64.atan2(1.0, v), std.f64.atan2(v * 0.001, 1.0 - v * v)] { hash.push_u64_le(x.to_bits()) }
+    }
+    let got = std.enc.hex_str(std.crypto.sha256(hash))
+    assert got == "9c9dd246946b095b240ca8f22f4d7c82b0a9d939a02517a591c555e53fabf4f0"
+}
+
+test "extreme arcs" {
+    let far = bvideo.contract.Point { x: 10.0, y: 0.0 }
+    // So large that it is a line. A weight of 1 would be no conic.
+    let line = arc_of(ORIGIN, 1.0e30, 1.0e30, 0.0, false, true, far)
+    let .Quad { control, to } = line[1] else { assert false; return }
+    assert line.len() == 2 && to == far && control.x == 5.0 && control.y.abs() < 1.0e-20
+    // The rest of that circle has points that no `f32` holds, or that are far away. None is made up.
+    for (radius, large) in [(3.0e38f32, true), (1.0e30, true), (1.0e-45, false), (1.0e-45, true), (3.0e38, false)] {
+        for degrees in [0.0f32, 45.0, -1.0e38] {
+            for s in arc_of(ORIGIN, radius, 1.0, degrees, large, false, far) {
+                if s is .Conic { control, to, weight } { assert is_finite(control) && is_finite(to) && weight >= 0.5 && weight < 1.0 }
+            }
+        }
+    }
+    let edge = bvideo.contract.Point { x: 3.4e38, y: 3.4e38 }
+    assert arc_of(ORIGIN, 1.0, 1.0, 0.0, true, true, edge).is_empty()
+}
+
+priv fn round(sin: f64, cos: f64, rx: f32, ry: f32, p: Vector) -> Vector { Vector { x: (cos * p.x + sin * p.y) / rx.to_f64(), y: (cos * p.y - sin * p.x) / ry.to_f64() } }
