@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 58 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 59 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -72,6 +72,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Edges of backgrounds
 
 `decorations.html` has 18 kinds of boxes, one in each row: colours, gradients, borders and images in all mixes. Each is there with square and with round corners, with a clear shadow, moved by parts of a pixel, scaled and translucent. In the half with square corners a pixel may be 6 of 255 off. `covered.html` has 32 boxes with something in them that hides the background or does not, in 18 kinds. A pixel may be 4 of 255 off, and 40 in the column with round corners inside, because of their edge under a scale.
+
+### Edges between a box and its shadow
+
+`shadow-edges.html` has 50 boxes with a shadow, half of them with a blur: at whole pixels, moved by parts of a pixel, scaled and turned. Their backgrounds are opaque, translucent, almost opaque (an alpha of 0.998), clear and a gradient. Under an opaque colour the browser lets the shadow go on for 1 px. Without that, pixels at the edge are up to 147 of 255 off, but a comparison of whole pages does not notice. So a pixel may be 2 of 255 off, and 10 in the row of turned boxes.
 
 ### Images in groups with an opacity
 
