@@ -1,10 +1,10 @@
 // Measures `blood-video render` on benchmarks/render/project: 360 frames of 1920x1080.
 //
 //   node benchmarks/render/measure.mjs PROGRAM [--items 40,160] [--workers 1,4,8] [--runs 3] [--json FILE]
-//       [--video] [--quiet 40]
+//       [--video] [--quiet 40] [--wait 600]
 //
 // It writes PNG files, or with --video an MP4 file. Before each run it waits until others use at most 40 %
-// of the machine, for 10 minutes at most, and says how busy the machine was when the run started.
+// of the machine, for 600 seconds at most, and says how busy the machine was when the run started.
 //
 // Each run is a new process that starts from a finished bundle. Bundling is measured on its own. The
 // order of the settings rotates between rounds.
@@ -22,7 +22,7 @@ import { parseArgs } from "node:util";
 const root = resolve(import.meta.dirname, "../..");
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { items: { type: "string", default: "40,160" }, workers: { type: "string", default: "1,4,8" }, runs: { type: "string", default: "3" }, json: { type: "string" }, video: { type: "boolean", default: false }, quiet: { type: "string", default: "40" } },
+  options: { items: { type: "string", default: "40,160" }, workers: { type: "string", default: "1,4,8" }, runs: { type: "string", default: "3" }, json: { type: "string" }, video: { type: "boolean", default: false }, quiet: { type: "string", default: "40" }, wait: { type: "string", default: "600" } },
 });
 if (positionals.length !== 1) throw new Error("usage: node benchmarks/render/measure.mjs PROGRAM [options]");
 const program = resolve(positionals[0]);
@@ -42,7 +42,7 @@ async function busy() {
 /** Waits for a quiet machine, and returns the load that the run starts with. */
 async function quiet() {
   let load = await busy();
-  for (const start = performance.now(); load * 100 > Number(args.quiet) && performance.now() - start < 600_000; load = await busy()) await wait(1000);
+  for (const start = performance.now(); load * 100 > Number(args.quiet) && performance.now() - start < Number(args.wait) * 1000; load = await busy()) await wait(1000);
   return load;
 }
 

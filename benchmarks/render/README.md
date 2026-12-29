@@ -10,6 +10,6 @@ node benchmarks/render/measure.mjs out/blood-video --video    # MP4, where there
 
 On a Mac, `--video` uses its hardware encoder for many minutes. An encoder that hangs can take the whole system down, so do not start this on a Mac that somebody works on. The time of Apple's encoder is not measured yet.
 
-Before each run, the script waits until others use at most 40 % of the machine, for 10 minutes at most. The load at the start stands beside each result. Three rounds with 40 and 160 items at 1, 4 and 8 workers are 18 runs, or 24 on Linux.
+Before each run, the script waits until others use at most 40 % of the machine, for 10 minutes at most. `--quiet` and `--wait` change both. The load at the start stands beside each result. Three rounds with 40 and 160 items at 1, 4 and 8 workers are 18 runs, or 24 on Linux.
 
 The time of a part is the elapsed time inside a worker, so it also counts waiting for a processor. On Linux the setting "1 worker on 1 core" runs everything in series, and the output says how much of the processor time the parts add up to. If that is far from 100 %, something else used the core, and the split must not be used.
