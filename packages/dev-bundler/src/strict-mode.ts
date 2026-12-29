@@ -4,8 +4,9 @@
 // module.exports is a getter, so each require() gives exactly what the file itself gives at that moment, also in a circle.
 // A file is in one of the two bundles and never in both, so it runs once.
 import { posix } from "node:path";
-import { type Loader, type Metafile, type Plugin, transform } from "esbuild";
+import { type Metafile, type Plugin, transform } from "esbuild";
 import type { Explanation } from "./diagnostics.ts";
+import { loaderOf } from "./loader.ts";
 
 type Inputs = Metafile["inputs"];
 type Import = Inputs[string]["imports"][number];
@@ -33,10 +34,8 @@ export const FRAME = {
 /** Whether esbuild reads the file as one that starts with "use strict". The file must be free of errors. */
 async function saysStrict(path: string, code: string): Promise<boolean> {
   if (!code.includes("use strict")) return false;
-  // As in the build, only .js files may have JSX beside .jsx and .tsx.
-  const loader: Loader = /\.[cm]?ts$/.test(path) ? "ts" : path.endsWith(".tsx") ? "tsx" : /\.[cm]js$/.test(path) ? "js" : "jsx";
   // Only strict code may not have this statement.
-  return transform(`${code}\n;with ({}) {}`, { loader, logLevel: "silent", tsconfigRaw: {} }).then(() => false, () => true);
+  return transform(`${code}\n;with ({}) {}`, { loader: loaderOf(path), logLevel: "silent", tsconfigRaw: {} }).then(() => false, () => true);
 }
 
 /** `format` is what esbuild found. It is missing for a script without imports or exports. */

@@ -13,7 +13,7 @@ import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, pro
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
-import { ONLY_THESE, REACT_DOM, reactDomFile, usesWholeObject } from "./react-dom.ts";
+import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
@@ -169,8 +169,8 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
 
       build.onResolve({ filter: /^react-dom(\/|$)/ }, ({ path, namespace, kind }) => {
         if (namespace === OWN) return undefined;
-        // Of require() and import(), esbuild cannot tell which names are used.
-        if (path === REACT_DOM && kind === "import-statement") return { path: REACT_DOM, namespace: OWN };
+        // Of require() and import(), esbuild cannot tell which names are used. Code in a data: URL is in no file that could be checked.
+        if (path === REACT_DOM && kind === "import-statement" && namespace === "file") return { path: REACT_DOM, namespace: OWN };
         return failure({
           code: "needsBrowser",
           feature: path,
@@ -274,6 +274,9 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
     if (remotion !== null) {
       return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
     }
+    if (!fromOwn && origins.isReactDom(file)) {
+      return [problem("needsBrowser", feature, `this leads to the npm package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
+    }
     return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };
   const start = (file: string): SourcePosition => ({ file: toPosix(relative(root, file)), line: 1, column: 1 });
@@ -343,16 +346,15 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
   }));
 }
 
-/** Files that use react-dom as an object, so that nobody can tell what they take from it. */
+/** Files that use react-dom as a whole, so that nobody can tell what they take from it. */
 async function reactDomProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
   const importers = Object.keys(inputs).filter((input) => inputs[input]?.imports.some(({ path }) => path === `${OWN}:${REACT_DOM}`)).sort(byText);
-  const whole = await Promise.all(importers.map((input) => usesWholeObject(resolve(root, input))));
-  return importers
-    .filter((_, index) => whole[index])
-    .map((input) => {
-      const at = locate(input, readFileSync(resolve(root, input), "utf8"), /["']react-dom["']/)?.at ?? { file: input, line: 1, column: 1 };
-      return problem("needsBrowser", REACT_DOM, `${ONLY_THESE}, and this file uses the module as an object, so the bundler cannot tell what it needs`, `Import the function by its name. ${BROWSER_FIX}`, at);
-    });
+  const found = await Promise.all(importers.map((input) => wholeImport(input, readFileSync(resolve(root, input), "utf8"))));
+  return importers.flatMap((input, index) => {
+    const at = found[index];
+    if (!at) return [];
+    return [problem("needsBrowser", REACT_DOM, `${ONLY_THESE}, and this file uses or exports the whole module, so the bundler cannot tell what is needed`, `Name the function in the import or export. ${BROWSER_FIX}`, { file: input, ...at })];
+  });
 }
 
 /** Settings for other bundlers. They are not applied, so the output could be wrong. */

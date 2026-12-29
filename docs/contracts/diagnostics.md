@@ -80,7 +80,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root |
-| BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, although the output can lack what that code does. |
+| BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, but the picture may differ. |
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |

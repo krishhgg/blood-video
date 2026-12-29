@@ -83,6 +83,17 @@ export class Origins {
     return null;
   }
 
+  /** Whether the file is part of the npm package react-dom, under whatever name or path it was found. */
+  isReactDom(file: string): boolean {
+    for (const folder of above(dirname(file))) {
+      if (isInside(folder, this.#entry)) return false;
+      const name = manifestName(folder);
+      // A manifest inside a package may only say {"type": "module"}.
+      if (name !== "" && name !== "undefined") return name === "react-dom";
+    }
+    return false;
+  }
+
   /** The project root is the limit, except for installed packages that are not reached by a file path. */
   isOutside(file: string, written: string | null, importer: string | null): boolean {
     if (isInside(this.#root, file)) return false;

@@ -45,6 +45,9 @@ test("every way to write the check is found, at the place of typeof", async () =
   assert.deepEqual(await places("const has = typeof window! as string;"), ["1:13"]);
   assert.deepEqual(await places("const a = <p title={typeof window}>typeof window</p>;"), ["1:21"]);
   assert.deepEqual(await places("return typeof window;", "a.cjs"), ["1:8"]);
+  assert.deepEqual(await places("a = typeof /* c */ window; b = typeof // d\n  window; c = typeof /*! e */ (globalThis.window);"), ["1:5", "1:32", "2:15"]);
+  assert.deepEqual(await places("\uFEFFtypeof window;\r\ntypeof window;"), ["1:1", "2:1"]);
+  assert.deepEqual(await places("const bloodVideoNoWindow = 1; typeof bloodVideoNoWindow; typeof window;"), ["1:58"]);
   assert.deepEqual(await places("const a = <T,>(x: T) => typeof window; const b = <string>typeof window;", "a.mts"), ["1:25", "1:58"]);
   assert.deepEqual(await places("class A { constructor(@inject() readonly a: string) { typeof window } }", "a.ts"), ["1:55"]);
 });

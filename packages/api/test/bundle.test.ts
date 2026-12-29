@@ -260,6 +260,7 @@ const FLUSH = `
   const Video = () => {
     const f = useCurrentFrame();
     const [value, setValue] = useState(0);
+    const [batch, setBatch] = useState(0);
     const [seen, setSeen] = useState([]);
     const drawn = useRef(0);
     drawn.current = value;
@@ -267,13 +268,13 @@ const FLUSH = `
       let current = true;
       Promise.resolve().then(() => {
         if (!current) return;
-        const batched = unstable_batchedUpdates((by) => (setValue(f + by), drawn.current === f + by), 1);
+        const batched = unstable_batchedUpdates((by) => (setValue(f + by), setBatch(f + by), ["batch", by, drawn.current === f + by]), 1);
         const flushed = flushSync(() => (setValue(f + 2), "result"));
-        setSeen([batched, flushed, drawn.current - f]);
+        setSeen([...batched, flushed, drawn.current - f]);
       });
       return () => void (current = false);
     }, [f]);
-    return createElement("p", null, JSON.stringify([value - f, ...seen]));
+    return createElement("p", null, JSON.stringify([value - f, batch - f, ...seen]));
   };
   registerRoot(() => createElement(Composition, { id: "Flush", component: Video, width: 6, height: 4, fps: 30, durationInFrames: 9 }));
 `;
@@ -291,7 +292,7 @@ test("flushSync() of react-dom renders before it returns", async (t) => {
     for (const at of [3, 7, 0]) {
       const { bytes, diagnostics } = await frame(host, "Flush", at);
       assert.deepEqual(diagnostics, []);
-      assert.equal(replayer.apply(bytes).tree()[0]?.children?.[0]?.text, '[2,false,"result",2]', `frame ${at}`);
+      assert.equal(replayer.apply(bytes).tree()[0]?.children?.[0]?.text, '[2,1,"batch",1,false,"result",2]', `frame ${at}`);
     }
   }
 });
