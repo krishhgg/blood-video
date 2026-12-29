@@ -84,6 +84,8 @@ test("everything else of react-dom is an error, also in a dependency", async (t)
     ['import * as ReactDOM from "react-dom";\nconst { createPortal } = ReactDOM; createPortal();', "react-dom", "1:27"],
     ['import * as ReactDOM from "react-dom";\nout.push(ReactDOM["create" + "Portal".slice(out.length)]);', "react-dom", "1:27"],
     ['export * from "react-dom";', "react-dom", "1:15"],
+    ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; ReactDOM.flushSync(() => 1);\n  export * from "react-dom";', "react-dom", "3:17"],
+    ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "2:27"],
     ['export * as ReactDOM from "react-dom";', "react-dom", "1:27"],
     ['import * as ReactDOM from "react-dom";\nexports.a = ReactDOM;', "react-dom", "1:27"],
     ['\uFEFFimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "1:27"],
@@ -142,6 +144,19 @@ test("the npm package is refused, however it is reached", async (t) => {
   for (const [from, files, at] of cases) {
     assert.deepEqual(await errorsOf(t, { ...files, "src/index.js": code(from) }), [`error BV1006 ${from} ${at}`], from);
   }
+});
+
+test("a project may be called react-dom itself", async (t) => {
+  assert.deepEqual(await outOf(t, { "package.json": '{ "name": "react-dom" }', "src/index.js": 'import { a } from "./a.js"; out.push(a);\n', "src/a.js": "export const a = 1;\n" }), [1]);
+});
+
+test("a byte order mark does not shift the position of a message", async (t) => {
+  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFimport "missing-1";\nimport "missing-2";\n' }), ["error BV1004 missing-1 src/index.js:1:8", "error BV1004 missing-2 src/index.js:2:8"]);
+  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFimport { createPortal } from "react-dom";\ncreatePortal();\n' }), ["error BV1006 react-dom: createPortal src/index.js:1:10"]);
+  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFlet a = 1, \u{1F600} = 2;\n' }), ["error BV1017 \u{1F600} src/index.js:1:12"]);
+  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFF/** @jsxRuntime classic */ import React from "react"; out.push(<b />);\n' }), ["error BV1012 @jsxRuntime classic src/index.js:1:5"]);
+  const { diagnostics } = await build(t, { "src/index.js": "\uFEFFout.push(typeof out === 'nothing');\n" });
+  assert.deepEqual(diagnostics.map(({ code, source }) => [code, source?.line, source?.column]), [["BV1019", 1, 25]]);
 });
 
 test("code in a data: URL cannot import react-dom, because no file could be checked", async (t) => {

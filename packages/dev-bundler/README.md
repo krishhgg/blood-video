@@ -16,7 +16,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | --- | --- |
 | `bundle.json` | List of the files, as in the [Bundle contract](../../docs/contracts/bundle.md) |
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
-| `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. |
+| `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
 
@@ -32,6 +32,14 @@ The same project gives the same bytes in any folder. Files from this repository 
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
 - Equal files with the same name share one URL, and `bundle.json` lists it once.
+
+### Which package a line comes from
+
+The last statement of `bundle.js` is `globalThis.__bloodVideoLines = [[first, last, name], …]`. It says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
+
+- **A line that is not listed is the project's own.** So a gap can only be too strict. A few lines that esbuild adds around a file are not listed.
+- The name is `null` for our API, `react`, `react-reconciler` and `scheduler`, wherever they are installed, and for esbuild's helpers. They run functions of others.
+- The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
 
 ## Project root
 

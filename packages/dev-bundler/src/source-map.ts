@@ -6,10 +6,10 @@ export interface Part {
   map: SourceMapPayload;
 }
 
-/** The path of a source, or null if it is not a file. esbuild writes the path of a file as in a URL, but not the other names. */
+/** The path of a source, or null if it is not a file. esbuild writes the path of a file as in a URL, with "./" before a name that has a colon, but not the other names. */
 export function sourcePath(source: string): string | null {
   if (source.startsWith("dataurl:")) return null;
-  return source.startsWith("blood-video:") ? source : decodeURIComponent(source);
+  return source.startsWith("blood-video:") ? source : decodeURIComponent(source).replace(/^\.\//, "");
 }
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -87,4 +87,27 @@ export function joinMaps(parts: readonly Part[], without: ReadonlySet<string>): 
     mappings += ";".repeat(script.split("\n").length - 1 - lines);
   }
   return { version: 3, sources, sourcesContent, mappings, names } as unknown as SourceMapPayload;
+}
+
+/** For each line of the script, the sources that it has code of. */
+export function sourcesOfLines(mappings: string): number[][] {
+  let [source, field, number, shift] = [0, 0, 0, 0];
+  return mappings.split(";").map((text) => {
+    const found = new Set<number>();
+    field = 0;
+    for (let at = 0; at < text.length; at++) {
+      const character = text.charCodeAt(at);
+      if (character === COMMA) {
+        field = 0;
+        continue;
+      }
+      const value = VALUES[character] ?? 0;
+      number |= (value & 31) << shift;
+      shift += 5;
+      if (value & 32) continue;
+      if (field === 1) found.add((source += number & 1 ? -(number >>> 1) : number >>> 1));
+      [field, number, shift] = [field + 1, 0, 0];
+    }
+    return [...found];
+  });
 }

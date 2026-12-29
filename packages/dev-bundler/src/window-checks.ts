@@ -4,16 +4,15 @@
 import { SourceMap, type SourceMapPayload } from "node:module";
 import { transform } from "esbuild";
 import type { SourcePosition } from "./diagnostics.ts";
-import { ANY_DECORATORS, loaderOf, withoutMark } from "./loader.ts";
+import { ANY_DECORATORS, loaderOf } from "./loader.ts";
 
-/** Where the file asks for the type of the global `window`. The file must be free of errors. */
+/** Where the file asks for the type of the global `window`. `code` is its readable() text, free of errors. */
 export async function windowChecks(file: string, code: string): Promise<SourcePosition[]> {
   if (!code.includes("typeof") || !code.includes("window")) return [];
   let name = "bloodVideoNoWindow";
   while (code.includes(name)) name += "_";
   const output = await transform(
-    // A source map in the file would lead to other files. This text is as long, so positions stay right.
-    withoutMark(code).replaceAll("sourceMappingURL=", "sourceMappingURL_"),
+    code,
     {
       loader: loaderOf(file),
       define: { window: name, "globalThis.window": name },
@@ -27,7 +26,7 @@ export async function windowChecks(file: string, code: string): Promise<SourcePo
   );
   const map = new SourceMap(JSON.parse(output.map) as SourceMapPayload);
   // `globalThis.window` becomes `(0,name)`. `typeof window.name` is no check: it throws when it runs.
-  const check = new RegExp(`\\btypeof(?: ${name}|\\(0,${name}\\))(?![\\w$.?[(\`])`, "g");
+  const check = new RegExp(`\\btypeof(?: ${name}|\\(0,${name}\\))(?![\\w$.[(\`]|\\?\\.(?!\\d))`, "g");
   return output.code.split("\n").flatMap((text, line) =>
     [...text.matchAll(check)].flatMap(({ index }) => {
       const entry = map.findEntry(line, index);
