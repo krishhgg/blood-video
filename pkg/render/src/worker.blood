@@ -263,7 +263,7 @@ priv fn check_project(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.F
         project: Project { folder: "", script, assets: [], images: [] }
         video: Composition { id: "A", width: 16, height: 16, duration: 30, fps: 30.0, rate }
         props: "{}", first: 0, last: 29, workers: 1, pngs: .None, hashes: false
-        engine: bvideo.js.Config { run_limit_ms: 200.0 }
+        engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 }
     }
     let rt = bvideo.js.Runtime.open(job.engine)?
     defer bvideo.js.Runtime.close(move rt)
@@ -274,11 +274,13 @@ priv fn check_project(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.F
     ["${f.diagnostic.code} ${f.frame ?? 0}" for f in w.check_all(mut rt, job, 0, out)]
 }
 
-test "the check goes on after an error, and stops at a limit or after twenty problems" {
+test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
     provide { std.sys.MemFs, std.tasks.PoolTasks, bvideo.js.Engine, std.Unsafe } {
         assert check_project("")? == []
         assert check_project("if (frame === 3) throw new Error('a'); if (frame === 9 || frame === 12) throw new Error('b')")? == ["BV3030 3", "BV3030 9"]
         assert check_project("if (frame === 3) throw new Error('a'); if (frame === 5) for (;;) {} if (frame === 9) throw new Error('b')")? == ["BV3030 3", "BV3030 5", "BV3032 0"]
+        // Parsed code over the memory limit. Other memory over the limit is an ordinary exception.
+        assert check_project("if (frame === 5) new Function('f``;'.repeat(100000)); if (frame === 9) throw new Error('b')")? == ["BV3030 5", "BV3032 0"]
         // Nothing is left out if the last frame reaches the limit.
         assert check_project("if (frame === 29) for (;;) {}")? == ["BV3030 29"]
         let many = check_project("if (frame > 1) throw new Error('at ' + frame)")?

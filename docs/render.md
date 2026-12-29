@@ -14,7 +14,7 @@ The kind of output follows from its name:
 | Output | Result |
 |---|---|
 | `video.mp4` | H.264 in MP4 |
-| `frames/` (ends with `/`) | One PNG file for each frame, `000000.png` and up. Needs no encoder. Nothing with this name may exist. |
+| `frames/` (ends with `/`) | One PNG file for each frame, `000000.png` and up. Needs no encoder. Nothing with this name may exist, see [below](#names-that-are-in-use). |
 
 Any other name is an error, and says these two.
 
@@ -75,9 +75,16 @@ All problems are [diagnostics](contracts/diagnostics.md) with a code, a file, a 
 | 2 | Wrong arguments |
 | 130 | Stopped with Ctrl-C |
 
-After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached a limit of time or memory, because every such frame can take a minute, and after 20 different problems. The report then says with BV3032 that some frames were not checked. As text it has at most 20 problems and the number of the others, with `--json` all of them. During the render everything stops.
+After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached the time limit, because every such frame can take a minute, when the engine has no memory left, and after 20 different problems. The command does not set a memory limit of its own yet. The report then says with BV3032 that some frames were not checked. As text it has at most 20 problems and the number of the others, with `--json` all of them. During the render everything stops.
 
 **Nothing with the final name exists after an error.** A video is written to temporary files beside it, and `rename` is the last step. PNG files go to a temporary folder beside the final one, which is renamed in the same way. A file that was there before stays as it was.
+
+### Names that are in use
+
+The command looks at the name of the output before it does any work.
+
+- **A folder for PNG files must not exist yet, not even as an empty folder.** The finished frames take the name in one step, by renaming their temporary folder. That would replace an empty folder together with its permissions, so a folder that only its owner may read could become readable for others. A link to a folder would make the last step fail, after all the work.
+- **A video may replace a file or a link, but not a folder.** The old file stays until the new video is complete. What a link points to is not touched.
 
 **Stopping.** The first failure, or Ctrl-C, sets one flag. Workers look at it between frames, the writer stops, and the temporary files are deleted. A worker inside JavaScript normally ends at the latest after the runtime's limit of 60 seconds. If the process is killed, temporary files can stay, but never the final name.
 
@@ -98,6 +105,10 @@ One type, `Sink`, holds the encoder, and the system decides which: Apple's on ma
 A rate such as 29.97 becomes 30000/1001. A rate that has no exact fraction with a small denominator is an error.
 
 A picture that is not opaque goes into H.264 on black, as a player shows it, and into PNG as it is.
+
+## Checking a video
+
+[`tools/check-video`](../tools/check-video/README.md) compares a video with the PNG frames of the same render.
 
 ## Open questions
 
