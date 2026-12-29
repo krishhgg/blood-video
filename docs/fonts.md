@@ -238,7 +238,21 @@ Rounding makes drawing faster, because curves become fewer pieces. From the cach
 
 ## Untrusted files
 
-Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
+Every read is checked against the length of its table. A composite glyph can be drawn if it nests at most 8 deep and uses at most 512 parts, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
+
+Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
+
+- a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.
+- an outline that is longer than its glyph. Bytes left over after it are fine.
+- fewer than -1 contours, contours that do not end one after the other, or more than 65,535 points.
+- a box with its edges the wrong way round, a flag with bit 7, bit 6 on any flag but the first, a flag repeated 0 times or past the last point, and a part that is not in the font.
+- a glyph that contains itself, directly or through others, and a glyph whose parts add up to more than 65,535 points.
+
+`testdata/capture_damage.mjs` records 302 fonts in Chromium 161.0.8219.4 on Linux x86-64, 207 of them refused. `glyph_check_tests.blood` checks that `parse` gives the same answer for each. All 85 real font files that were tried still load. The limits that a font states in maxp change no answer. Beyond the stored fonts, every single bit was turned over in the outlines and offsets of one font with all kinds of glyphs: 1,592 fonts, and the same answer for each.
+
+The number of parts and the depth of nesting do not matter to Chromium: it loaded 100,000 parts in one glyph, and glyphs nested 40,000 deep. `parse` accepts them too, but a glyph over the limits for drawing above fails with `TooComplex` when it is drawn. Two other kinds of glyph load as in Chromium and fail with `BadValue` when they are drawn: parts attached at a point that does not exist, and coordinates that add up to more than about a million font units. What Chromium does with deeper nesting is not known for certain, because some of those fonts got no answer within 15 seconds.
+
+The check follows each part once, however often its glyph is used, so its time depends only on the size of the file. On one core of an Arm Neoverse-V2 it takes 0.4 ms for Noto Sans (0.55 MB) and 1.4 ms for Google Sans (2 MB). Fonts with 65,535 glyphs take 2 ms if all are nested in each other (1.6 MB), and 12 ms if each uses the next one 20 times (11.5 MB).
 
 `shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`.
 

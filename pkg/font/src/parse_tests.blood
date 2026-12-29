@@ -52,9 +52,7 @@ test "a composite that contains itself fails" {
     let parts = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != "glyf" && p.tag != "loca"]
     parts.push(Part { tag: "glyf", body: move glyf })
     parts.push(Part { tag: "loca", body: words([0, 0, 0, 18, 0, 18, 0, 18, 0, 18, 0, 18]) })
-    let f = parse(assemble(parts))?
-    let problem = try { let o = f.outline(0)?; o.points.len(); "drawn" } catch { Malformed { problem, .. } => "$problem" }
-    assert problem == "Problem.TooComplex"
+    assert verdict(assemble(parts)) == "glyf Problem.BadValue"
 }
 
 priv fn verdict(move data: Vec<u8>) -> str {
@@ -168,7 +166,7 @@ test "one flag can stand for several points" {
 
 /// Glyph 1 with the given flags, arguments and matrix, as a composite.
 priv fn part(flags: i64, a: i64, b: i64, matrix: [i64]) -> Vec<u8> {
-    let w: Vec<i64> = [-1, 150, 0, 0, 0, flags, 1, a, b]
+    let w: Vec<i64> = [-1, 150, 0, 550, 700, flags, 1, a, b]
     for m in matrix { w.push(m) }
     words(w)
 }
@@ -198,7 +196,7 @@ priv fn distance_units(p: Point, x: f64, y: f64) -> f64 {
 
 test "parts can be attached by their points" {
     // Glyph 1, then glyph 1 again with its point 0 on point 2 of the first: (500, 700).
-    let body = words([-1, 100, 0, 0, 0, 0x23, 1, 0, 0, 1, 1, 2, 0])
+    let body = words([-1, 100, 0, 900, 1400, 0x23, 1, 0, 0, 1, 1, 2, 0])
     let f = parse(assemble(replace(parts_with([box_glyph(), box_glyph(), curve_glyph(), move body, words([])]), "hmtx", words([600, 100, 600, 100, 400, 0, 450, 100, 0]))))?
     let o = f.outline(3)?
     assert o.points[4] == Point { x: 500 * UNIT, y: 700 * UNIT, on_curve: true }
