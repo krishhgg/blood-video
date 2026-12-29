@@ -1,4 +1,4 @@
-// Records where Chromium cuts texts with `·` and U+202F, and which rules it takes, for cut_tests.blood.
+// Records where Chromium cuts texts with `·`, U+202F, U+02CD and U+0375, and which rules it takes, for cut_tests.blood.
 //
 //   npm install playwright@1.66.1 && npx playwright install chromium-headless-shell
 //   node pkg/font/testdata/capture_cuts.mjs      (from the repository root)
@@ -11,28 +11,28 @@ import { createRequire } from 'node:module';
 const require = createRequire(process.cwd() + '/');
 const { chromium } = require('playwright');
 
-const [DOT, NARROW, EURO, RUBLE, DASH] = ['\u00b7', '\u202f', '\u20ac', '\u20bd', '\u2013'];
+const [DOT, NARROW, MACRON, NUMERAL, EURO, RUBLE, DASH] = ['\u00b7', '\u202f', '\u02cd', '\u0375', '\u20ac', '\u20bd', '\u2013'];
 const LETTERS = ['a', '\u0430', '\u03b1'];
-const texts = new Set(['\u0430 1\u202f000 \u20bd', '\u0430 1\u202f000\u202f000 \u20bd \u0430', '1\u202f000 \u20bd \u0430', '\u0430 \u00b7 \u0430']);
+const texts = new Set(['\u0430 1\u202f000 \u20bd', '\u0430 1\u202f000\u202f000 \u20bd \u0430', '1\u202f000 \u20bd \u0430', '\u0430 \u00b7 \u0430', '1\u00b7\u202f1', '1\u02cd\u202f1', '\u02cd1', '\u20ac\u02cd', '\u20ac\u00b71']);
 // All texts of up to three characters.
 let last = [''];
 for (let n = 0; n < 3; n++) {
-  last = last.flatMap((t) => [...LETTERS, '1', DOT, NARROW].map((c) => t + c));
+  last = last.flatMap((t) => [...LETTERS, '1', DOT, NARROW, MACRON, NUMERAL].map((c) => t + c));
   for (const t of last) texts.add(t);
 }
 // Longer ones by chance, the same in each run.
 let seed = 7;
 const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
-while (texts.size < 760) {
+while (texts.size < 1200) {
   let t = '';
-  for (let n = 4 + pick([0, 1, 2, 3, 4, 5, 6]); n > 0; n--) t += pick([...LETTERS, '\u0430', '1', '0', ' ', '(', ')', ',', EURO, RUBLE, DASH, DOT, DOT, NARROW, NARROW, '(', ')']);
+  for (let n = 4 + pick([0, 1, 2, 3, 4, 5, 6]); n > 0; n--) t += pick([...LETTERS, '\u0430', '1', '0', ' ', '(', ')', ',', EURO, RUBLE, DASH, DOT, DOT, NARROW, NARROW, MACRON, NUMERAL, '(', ')']);
   if (t === t.trim()) texts.add(t);
 }
 const list = [...texts];
 
 const browser = await chromium.launch({ args: ['--font-render-hinting=none'] });
 const columns = [];
-for (const name of ['usual', 'latin', 'mong', 'copt']) {
+for (const name of ['usual', 'latin', 'mong', 'copt', 'lisu']) {
   const page = await browser.newPage();
   const file = readFileSync(`pkg/font/testdata/cuts_${name}.ttf`).toString('base64');
   await page.setContent(`<style>@font-face{font-family:T;src:url(data:font/ttf;base64,${file})}div{font:100px/1 T;white-space:pre;position:absolute}</style><body></body>`);

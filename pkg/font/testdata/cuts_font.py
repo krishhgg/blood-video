@@ -10,8 +10,8 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-KERNING = {'DFLT': 10, 'latn': 20, 'cyrl': 40, 'grek': 80, 'mong': 160, 'copt': 320}
-CHARACTERS = [ord(c) for c in ' 01(),a\u0430\u03b1\u20bd\u20ac\u2013\u00b7\u202f']
+KERNING = {'DFLT': 10, 'latn': 20, 'cyrl': 40, 'grek': 80, 'mong': 160, 'copt': 320, 'lisu': 640}
+CHARACTERS = [ord(c) for c in ' 01(),a\u0430\u03b1\u20bd\u20ac\u2013\u00b7\u202f\u02cd\u0375']
 
 
 def build(name, scripts):
@@ -40,3 +40,4 @@ build('usual', ['DFLT', 'latn', 'cyrl', 'grek'])
 build('latin', ['latn', 'cyrl', 'grek'])
 build('mong', ['DFLT', 'latn', 'cyrl', 'grek', 'mong'])
 build('copt', ['DFLT', 'latn', 'cyrl', 'grek', 'copt'])
+build('lisu', ['DFLT', 'latn', 'cyrl', 'grek', 'lisu'])

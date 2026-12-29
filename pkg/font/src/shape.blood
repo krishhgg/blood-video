@@ -73,7 +73,7 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
     for c in chars {
         if lists(done, c.script) { continue }
         done.push(c.script)
-        if c.script == MONG || c.script == COPT { refuse_rules_for(f, c.script, chars, mut work)? }
+        if is_foreign(c.script) { refuse_rules_for(f, c.script, chars, mut work)? }
         let (line, starters) = line_of(chars, c.script)
         let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
         if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
@@ -195,8 +195,7 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
                 let s = stretches[from]
                 script = s.script
                 // What a stretch became at its end stays so.
-                let own = s.allowed & (SOME_COPTIC | SOME_MONGOLIAN)
-                allowed = if from < now && own != 0 { own } else { s.allowed }
+                allowed = if from == now { s.allowed } else if is_foreign(s.script) { s.allowed & SOME_FOREIGN } else { s.allowed & ~SOME_FOREIGN }
                 open.truncate(found)
             }
         }

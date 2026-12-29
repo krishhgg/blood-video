@@ -7,6 +7,7 @@ priv const CYRL: u32 = 0x6379726C
 priv const DFLT: u32 = 0x44464C54
 priv const MONG: u32 = 0x6D6F6E67
 priv const COPT: u32 = 0x636F7074
+priv const LISU: u32 = 0x6C697375
 priv const COMMON: u32 = 0
 
 /// The script of a character, or the reason text with it cannot be set yet.
@@ -62,13 +63,12 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
 
 /// Whether a character that takes the script of the text around it can take this one. A few belong to some
 /// scripts only. Next to letters of another one, or without any letter, Chromium sets them and the digits
-/// after them by the rules of a script that we do not know. Measured for all 867 shared characters. For `·`
-/// and the narrow space see `choices`.
+/// after them by the rules of a script that we do not know. Measured for all 867 shared characters. For `·`,
+/// the narrow space and U+02CD see `choices`.
 priv fn fits(c: u32, script: u32) -> bool {
     match c {
         0x2BC => script == LATN || script == CYRL,
         0x2C7 | 0x2C9 | 0x2CA | 0x2CB | 0x2D7 | 0x2D9 => script == LATN,
-        0x2CD => script == LATN || script == COMMON,
         0x374 | 0x205D => script == GREK,
         _ => true,
     }
@@ -78,20 +78,27 @@ priv fn fits(c: u32, script: u32) -> bool {
 priv const NARROW_SPACE: u32 = 0x202F
 /// As in "a · b".
 priv const MIDDLE_DOT: u32 = 0xB7
+priv const LOW_MACRON: u32 = 0x2CD
+priv const GREEK_NUMERAL: u32 = 0x375
 
 /// The scripts that a stretch of text can still have, one bit for each.
-priv const ANY: u32 = 31
+priv const ANY: u32 = 63
 priv const SOME_LATIN: u32 = 1
 priv const SOME_GREEK: u32 = 2
 priv const SOME_CYRILLIC: u32 = 4
 priv const SOME_COPTIC: u32 = 8
 priv const SOME_MONGOLIAN: u32 = 16
+priv const SOME_LISU: u32 = 32
+/// Those that we cannot set.
+priv const SOME_FOREIGN: u32 = 56
 
 /// Which scripts a character can have, and which one it takes if no letter decides.
 priv fn choices(c: Char) -> (u32, u32) {
     match c.code {
         MIDDLE_DOT => (SOME_LATIN | SOME_GREEK | SOME_COPTIC, COPT),
         NARROW_SPACE => (SOME_LATIN | SOME_MONGOLIAN, MONG),
+        GREEK_NUMERAL => (SOME_GREEK | SOME_COPTIC, GREK),
+        LOW_MACRON => (SOME_LATIN | SOME_LISU, LISU),
         _ => match c.script {
             LATN => (SOME_LATIN, LATN),
             GREK => (SOME_GREEK, GREK),
@@ -110,6 +117,9 @@ priv fn only_script(allowed: u32) -> Option<u32> {
         _ => .None,
     }
 }
+
+/// Whether it is one of the scripts that we cannot set.
+priv fn is_foreign(script: u32) -> bool { script == MONG || script == COPT || script == LISU }
 
 /// Whether text of nothing but such characters counts as Latin in Chromium.
 priv fn is_plain(c: u32) -> bool { c <= 0xFF || (c >= 0x2010 && c <= 0x2027) }
