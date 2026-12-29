@@ -16,6 +16,9 @@ priv struct Runs {
 }
 
 priv const NONE: u32 = 0xFFFFFFFF
+/// Most starters of one lookup. A line of all 1,750 characters of Lato needs 2,412, the most of 29
+/// real fonts.
+priv const MAX_STARTERS: u64 = 262144
 
 /// A subtable with rules that can start at a glyph.
 @derive(Copy)
@@ -138,6 +141,7 @@ priv fn add_covered(mut s: Starters, d: [u8], t: Table, at: u64, subtable: u64, 
 
 priv fn Starters.add(mut s: Starters, t: Table, at: u64, subtable: u64, slot: u64, mut work: u64) fails { Malformed } {
     spend(mut work, 4, t, at)?
+    if s.list.len() == MAX_STARTERS { fail malformed(t, at, .TooComplex) }
     s.list.push(Starter { subtable: subtable.to_u32(), slot: slot.to_u32(), next: s.heads[slot] })
     s.heads[slot] = (s.list.len() - 1).to_u32()
 }
