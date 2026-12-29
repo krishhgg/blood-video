@@ -2,6 +2,7 @@
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
+//   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
 //
 // More arguments: the seed, the number of layouts, and how deep they go.
 //

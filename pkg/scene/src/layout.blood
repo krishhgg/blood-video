@@ -161,7 +161,7 @@ priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: L
 
     let filled = match boxes[at].content {
         .Blocks => stack(boxes, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
-        .Flex => flex(boxes, at, write, mut l),
+        .Flex => flex(boxes, at, inside, write, mut l)?,
         .Lines => lines(boxes, at, write, mut l),
         .Image { .. } => Filled {},
     }

@@ -56,10 +56,10 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 ## Layout
 
-`lay_out` gives every box a place, by the rules of CSS 2.2 chapters 8 to 10. Lengths are whole numbers of 1/64 px, as in Chromium. It reports:
+`lay_out` gives every box a place, by the rules of CSS 2.2 chapters 8 to 10 and CSS Flexible Box Layout. Lengths are whole numbers of 1/64 px, as in Chromium. It reports:
 
-- **BV5001:** a kind of layout that is not supported, for now text and flex boxes.
-- **BV5002:** boxes inside each other, so deep that measuring them takes too long.
+- **BV5001:** a kind of layout that is not supported. A column with `flex-wrap` needs a width that does not follow from its contents.
+- **BV5002:** flex boxes inside each other, so deep that measuring them takes too long. 100 levels are fine.
 - **BV5003:** an image that is missing.
 
 ## How it is checked
@@ -67,3 +67,5 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. The pages in `fixtures/layout` that have no text must match exactly.
+
+Longer runs with other seeds still find a few flex layouts that differ, about 1 in 1,000. The ones we looked at have percentages or images in boxes that take their size from their contents.

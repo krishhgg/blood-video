@@ -8,7 +8,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: La
     spend(mut l, 1)?
     let (least, most) = match boxes[at].content {
         .Lines => line_widths(),
-        .Blocks | .Flex | .Image { .. } => {
+        .Blocks | .Image { .. } => {
             let least = 0i64
             let most = 0i64
             for child in boxes[at].children {
@@ -19,6 +19,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: La
             }
             (least, most)
         },
+        .Flex => flex_widths(boxes, at, height, mut l)?,
     }
     let result = (limited(std.num.max(least, 0)), limited(std.num.max(std.num.max(most, least), 0)))
     l.widths[at] = .Some((height, result))
@@ -55,7 +56,12 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: O
         // An image that takes a share of the width can become as narrow as needed.
         least = frame
     }
-    if set is .Some(w) {
+    if boxes[parent].content == .Flex && !boxes[parent].style.direction.column {
+        let (a, b, lowest) = as_item(s, boxes[parent].style.wrap, least, most, set, low, high, frame)
+        least = a
+        most = b
+        low = lowest
+    } else if set is .Some(w) {
         least = w
         most = w
     }
@@ -72,5 +78,5 @@ priv fn height_for(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: Opt
     let s = boxes[at].style
     let down = borders(s).down() + paddings(s, base).down()
     if outer(s.height, base_height, s.border_box, down) is .Some(h) { return .Some(fit_height(s, h, base_height, down) - down) }
-    .None
+    if boxes[parent].content == .Flex { stretched_height(s, boxes[parent].style, base_height, base) } else { .None }
 }
