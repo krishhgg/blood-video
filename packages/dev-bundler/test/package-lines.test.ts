@@ -23,7 +23,7 @@ async function build(root: string, options: Partial<BundleOptions> = {}) {
   const script = Buffer.from(result.files["bundle.js"]).toString();
   const lines = script.split("\n");
   assert.deepEqual(lines.slice(-2), ["//# sourceMappingURL=bundle.js.map", ""]);
-  const [, json] = /^Object\.defineProperty\(globalThis, "__bloodVideoLines", \{ value: (.*), configurable: true \}\);$/.exec(lines.at(-3) ?? "") ?? [];
+  const [, json] = /^Object\.defineProperty\(globalThis, "__bloodVideoLines", \{ value: (.*), configurable: true \}\);$/.exec(lines.at(-4) ?? "") ?? [];
   const table = JSON.parse(json ?? "null") as PackageLines[];
   let end = 0;
   for (const [first, last] of table) {

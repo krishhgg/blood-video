@@ -25,10 +25,10 @@ const OFF = "blood-video-off";
 /** What esbuild calls the start of the loose bundle. */
 export const LOOSE_ENTRY = `${NAMESPACE}:entry`;
 
-/** The function around everything, and the strict one in it. `names` is what both bundles share. */
+/** The function around everything, and the strict one in it. `names` is what both bundles share. bundle() adds what closes the two `try`. */
 export const FRAME = {
-  onlyStrict: (names: string) => ({ banner: `(() => { "use strict"; let ${names};`, footer: "})();" }),
-  loose: (names: string) => ({ banner: `(() => { let ${names}; const ${MODES} = { loose: {}, strict: {}, off: {} };`, footer: "" }),
+  onlyStrict: (names: string) => ({ banner: `try { try { (() => { "use strict"; let ${names};`, footer: "})();" }),
+  loose: (names: string) => ({ banner: `try { try { (() => { let ${names}; const ${MODES} = { loose: {}, strict: {}, off: {} };`, footer: "" }),
   strict: { banner: '(() => { "use strict";', footer: "})();})();" },
 };
 

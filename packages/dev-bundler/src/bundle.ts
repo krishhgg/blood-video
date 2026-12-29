@@ -1047,7 +1047,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
   // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
-  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
+  const lines = `Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });`;
+  // The writing API can say more about an error in a module if it has the table, so the table is also set then.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}} finally {\n${lines}\n} } catch (error) { globalThis.__bloodVideoLoadFailed?.(error); throw error; }\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   const inputOf = (source: string) => inputPath(source, built.metafile.inputs);

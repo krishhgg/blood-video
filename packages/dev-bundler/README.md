@@ -37,12 +37,14 @@ The same project gives the same bytes in any folder. Files from this repository 
 
 ### Which package a line comes from
 
-The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
+After all modules, `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
 
 - **A line that is not listed is the project's own.** So a gap can only be too strict. A few lines that esbuild adds around a file are not listed.
 - The name is `null` for our API, `react`, `react-reconciler` and `scheduler`, wherever they are installed, and for esbuild's helpers. They run functions of others.
 - For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
+
+If a module throws, the table is still set. Then `bundle.js` calls `globalThis.__bloodVideoLoadFailed(error)`, if the writing API has defined it, and throws the same error again. So loading still fails. The API may write a better message into the error.
 
 ## Packages without side effects
 
