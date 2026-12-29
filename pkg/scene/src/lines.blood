@@ -188,7 +188,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             ends[i].is_over = !is_room
             if is_room || is_too_long {
                 if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
-                if ends[i].past == end.seen { find_reset(p, line.part, from, is_too_long, mut ends[i]) }
+                if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i]) }
             }
         }
     }
@@ -316,10 +316,10 @@ priv fn needed_width(p: Paragraph, s: Shaped, before: u64) -> i64 {
 }
 
 /// Chromium sets the last glyphs of a line again if the space after them moves them. If that space
-/// ends its node, they get the letter spacing of the element around the break. If the line is longer
-/// than its box, the break comes after the elements and spaces behind it that show nothing.
-/// Recorded in `testdata/fits.txt`.
-priv fn find_reset(p: Paragraph, first: u64, from: u64, is_too_long: bool, mut end: End) {
+/// ends its node, they get the letter spacing of the element around the break. If the line with that
+/// space is longer than its box, the break comes after the elements and spaces behind it that show
+/// nothing. Recorded in `testdata/fits.txt`.
+priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End) {
     if p.is_safe[end.seen] { return }
     // The element that the break is in, the one at this part, and how many are open between them.
     let around: Option<u64> = .None
@@ -347,7 +347,7 @@ priv fn find_reset(p: Paragraph, first: u64, from: u64, is_too_long: bool, mut e
             },
             .Blank { .. } => {},
         }
-        if is_too_long && around.is_some() {
+        if end.is_over && around.is_some() {
             around = .Some(now)
         }
     }

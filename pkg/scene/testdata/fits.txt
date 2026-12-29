@@ -520,3 +520,12 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'Poppins'; font-size: 283px; letter-spacing: -0.5px"><span>“Quixote” LT</span>F.Y.I.</div></div></div>
 0,0,40960,23040 0,0,0,54272 0,0,81887,54272 0,896,81886,52480
 0,8,0,896,81886,25344+10,11,0,28032,17559,25344 0,5,17559,28032,35380,25344
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20.1px; text-align: right; letter-spacing: 0px; width: 40.421875px"><span style="letter-spacing: -4.8822px">a-Waaa… </span><span style="letter-spacing: 10px"><span></span>yy</span></div></div>
+0,0,40960,23040 0,0,2587,5184 0,0,3593,3456 0,3456,2618,1728 3593,1728,0,1728
+0,1,2015,0,572,1728+2,6,0,1728,3593,1728 0,1,0,3456,2618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20.1px; text-align: right; letter-spacing: 0px; width: 40.4375px"><span style="letter-spacing: -4.8822px">a-Waaa… </span><span style="letter-spacing: 10px"><span></span>yy</span></div></div>
+0,0,40960,23040 0,0,2588,5184 0,0,2953,3456 0,3456,2618,1728 0,3456,0,1728
+0,1,2016,0,572,1728+2,6,0,1728,2953,1728 0,1,0,3456,2618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20.1px; text-align: right; letter-spacing: 0px; width: 40.453125px"><span style="letter-spacing: -4.8822px">a-Waaa… </span><span style="letter-spacing: 10px"><span></span>yy</span></div></div>
+0,0,40960,23040 0,0,2589,5184 0,0,2953,3456 0,3456,2618,1728 0,3456,0,1728
+0,1,2017,0,572,1728+2,6,0,1728,2953,1728 0,1,0,3456,2618,1728
