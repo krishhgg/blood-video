@@ -203,11 +203,12 @@ priv struct Details {
 /// One evaluated frame of a connected bundle.
 @derive(Eq, Show)
 pub struct Evaluation {
-    /// A SceneOps message, not checked here.
+    /// A SceneOps message, not checked here. After a failed frame it changes nothing. Do not draw
+    /// the frame if `diagnostics` has an error.
     pub ops: Vec<u8>
     /// A JSON array of diagnostics.
     pub diagnostics: str
-    /// Every font added so far, not only the new ones.
+    /// Every font that this frame may use, not only the new ones.
     pub fonts: Vec<FontRequest>
     /// Of the error that the project threw, if it did. `diagnostics` then has an error too.
     pub stack: Option<str>

@@ -18,6 +18,14 @@ node measure.mjs summarize out/results.jsonl
 
 `node measure.mjs run FILE 10 any-load` does not wait for a quiet machine. For cost by clip length and scene size, first build the scene as below, then run `node measure.mjs length out/length.jsonl 3`.
 
+The native SceneOps writer against the one in JavaScript, for two projects with our writing API: the title card (composition `TitleCard`, 150 frames) and 500 moving elements (`Moving`, 300 frames). Both bundles must use `bloodVideo.SceneWriter` if it is there. The script stops if they do not, if a frame has a diagnostic, or if the two writers send different amounts of bytes.
+
+```sh
+node measure-writers.mjs TITLE.js MOVING.js out/writers.jsonl     # about a minute on a quiet machine
+```
+
+It does not wait for a quiet machine. The last column of its table shows how many processors were busy, ours included.
+
 JavaScriptCore, on a Mac with the Xcode command line tools:
 
 ```sh

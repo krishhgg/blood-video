@@ -1,6 +1,6 @@
 namespace bvideo.bench.js
 
-const USAGE: str = "usage: bench compile BUNDLE.js CACHE | bench split BUNDLE.js RUNTIMES [CACHE] [FRAMES] | bench jump BUNDLE.js COUNT [CACHE] | bench frames SCRIPT.js COUNT OUT"
+const USAGE: str = "usage: bench compile BUNDLE.js CACHE | bench split BUNDLE.js RUNTIMES [CACHE] [FRAMES] | bench jump BUNDLE.js COUNT [CACHE] | bench project-split BUNDLE.js COMPOSITION LENGTH RUNTIMES | bench project-jump BUNDLE.js COMPOSITION LENGTH COUNT | bench frames SCRIPT.js COUNT OUT"
 
 priv fn compile(input: str, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
@@ -34,7 +34,14 @@ pub fn main() -> u8 {
                 let bundle = Bundle { name: args[1], source, cache: if args.len() >= 4 { .Some(cache) } else { .None } }
                 let count = std.num.parse_u64(args[2])?
                 let total = if args.len() == 5 { std.num.parse_u64(args[4])? } else { 150 }
-                let report = if args[0] == "split" { run_split(bundle, count, total) } else { run_jumps(bundle, count) }
+                let report = if args[0] == "split" { run_split(bundle, count, total, FRAMES) } else { run_jumps(bundle, count, FRAMES) }
+                std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
+            } else if args.len() == 5 && (args[0] == "project-split" || args[0] == "project-jump") {
+                let source = std.sys.Fs.read_text(args[1])?
+                let bundle = Bundle { name: args[1], source, cache: .None, composition: .Some(args[2]) }
+                let length = std.num.parse_u64(args[3])?
+                let count = std.num.parse_u64(args[4])?
+                let report = if args[0] == "project-split" { run_split(bundle, count, length, length) } else { run_jumps(bundle, count, length) }
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else {
                 std.sys.Stdio.eprintln(USAGE)

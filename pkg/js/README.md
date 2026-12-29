@@ -29,6 +29,8 @@ bloodVideo.connect({
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 
+**A failed frame gives an `ops` too.** From the writing API this is a message of 24 bytes with the frame number, no operations and no audio. By the contract it is right: `ops` is always one whole SceneOps message, and this one changes nothing. So the tree is still the one of the last good message, and the next message builds on it. It is not the tree of the failed frame. **If `diagnostics` has an error, do not draw the frame.** A host that calls the API's `start()` and `poll()` itself gets no message for a failed frame, and must keep its tree. That leads to the same tree. An empty `ops` of 0 bytes is not a SceneOps message.
+
 `fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. A later frame can list more than an earlier one. **Whoever draws a frame must check the list of that frame, load every new file first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
 `bloodVideo.SceneWriter` writes a SceneOps message in C, because writing bytes one by one is slow in an interpreter:
