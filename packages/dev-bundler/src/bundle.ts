@@ -37,7 +37,7 @@ export interface BundleInput {
   sizeInOutput: number;
 }
 
-export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles.css" | "assets.json";
+export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles.css";
 
 interface Report {
   bundler: { name: "dev-bundler"; temporary: true; engine: string };
@@ -266,17 +266,17 @@ function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Diagn
 
 /** Settings for other bundlers. They are not applied, so the output could be wrong. */
 function ignoredSettings(root: string): Diagnostic[] {
-  const optOut = "If the video does not need it, pass --ignore-bundler-settings.";
+  const optOut = "pass --ignore-bundler-settings to bundle without them. The output may then differ.";
   return readdirSync(root)
     .sort(byText)
     .flatMap((file) => {
       if (/^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/.test(file)) {
-        return [problem("ignoredSettings", file, "PostCSS settings are not applied", `Import stylesheets that PostCSS has already processed. ${optOut}`, { file, line: 1, column: 1 })];
+        return [problem("ignoredSettings", file, "PostCSS settings are not applied", `Import stylesheets that PostCSS has already processed, or ${optOut}`, { file, line: 1, column: 1 })];
       }
       if (!/^remotion\.config\.[cm]?[jt]s$/.test(file)) return [];
       const override = locate(file, readFileSync(join(root, file), "utf8"), /\boverride(Webpack|Rspack|Bundler)Config\b/);
       if (!override) return [];
-      return [problem("ignoredSettings", override.found, "this override is not applied", `Put path aliases in compilerOptions.paths in tsconfig.json. ${optOut}`, override.at)];
+      return [problem("ignoredSettings", override.found, "this override is not applied", `Move path aliases to compilerOptions.paths in tsconfig.json. For other overrides, ${optOut}`, override.at)];
     });
 }
 
@@ -444,7 +444,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       "bundle.js": script,
       "bundle.js.map": map,
       "styles.css": styles,
-      "assets.json": Buffer.from(`${JSON.stringify({ version: 0, assets }, null, 2)}\n`),
     },
     copies: new Map(assets.map((asset) => [copyPath(asset), join(root, asset.path)])),
     inputs,

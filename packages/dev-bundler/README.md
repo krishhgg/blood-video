@@ -19,33 +19,17 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
-| `assets.json` | The same assets with their path in the project and their media type, which `bundle.json` does not have |
 
 The project root is the nearest folder above the entry file that has a `package.json`. The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
-### assets.json
+### Assets
 
-```json
-{
-  "version": 0,
-  "assets": [
-    {
-      "path": "public/logo.png",
-      "url": "/public/logo.png",
-      "origin": "public",
-      "size": 5120,
-      "sha256": "…",
-      "mediaType": "image/png"
-    }
-  ]
-}
-```
+`bundle.json` lists each asset by URL. It has no media type: a loader identifies a file by its content.
 
-- `path` is relative to the project root. `bundle.json` says where the copy is.
 - `url` is what running code sees. Look it up as an exact string.
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
-- Assets are sorted by `path`. Equal files with the same name share one URL, and `bundle.json` lists that URL once.
+- Equal files with the same name share one URL, and `bundle.json` lists it once.
 
 ## What the writing API must provide
 
@@ -96,7 +80,7 @@ The code is compiled for ES2023 and React runs in production mode.
 | BV1013 | Tailwind source that is not compiled |
 | BV1014 | `url(/…)` in CSS |
 | BV1015 | React major version that we do not support |
-| BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. `--ignore-bundler-settings` accepts that. |
+| BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. `--ignore-bundler-settings` bundles without them, and the output may then differ. |
 | BV1017 | Code that does not parse |
 | BV1018 | Wrong bundler option |
 | BV1019 | Any other esbuild warning |

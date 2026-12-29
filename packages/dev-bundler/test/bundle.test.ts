@@ -122,7 +122,7 @@ test("the bundle renders in a vm context without DOM globals, with source positi
   assert.equal(letter, "é");
   assert.deepEqual(badge.children, ["from setup 5"]);
 
-  // Both kinds of asset URL lead to an entry in assets.json.
+  // Both kinds of asset URL lead to an entry in the asset list.
   const byUrl = new Map(result.assets.map((asset) => [asset.url, asset.path]));
   assert.equal(byUrl.get(logo.props["src"] as string), "src/images/logo (1).svg");
   assert.equal(byUrl.get(file.props["src"] as string), "public/nested/a b.txt");
@@ -178,7 +178,7 @@ test("two folders with the same project give identical bytes and leak no path", 
   }
   const first = succeeded(await run(installSample(join(temp, "one"))));
   const second = succeeded(await run(installSample(join(temp, "deeper/folder/two")), { apiPackage: elsewhere }));
-  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css", "assets.json"] as const) {
+  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css"] as const) {
     assert.ok(Buffer.from(first.files[name]).equals(second.files[name]), `${name} differs`);
     for (const secret of [temp, tmpdir(), resolve(import.meta.dirname, "../../..")]) {
       assert.ok(!text(first.files[name]).includes(`${secret}/`), `${name} contains ${secret}`);
@@ -187,18 +187,16 @@ test("two folders with the same project give identical bytes and leak no path", 
   assert.deepEqual(first.inputs, second.inputs);
 });
 
-test("assets.json lists imported assets and every file in public/", async (t) => {
+test("the asset list has imported assets and every file in public/", async (t) => {
   const result = succeeded(await run(installSample(tempFolder(t), { "public/unknown.xyz": "", "public/.hidden": "x" })));
-  const { version, assets } = JSON.parse(text(result.files["assets.json"])) as { version: number; assets: typeof result.assets };
-  assert.equal(version, 0);
-  assert.deepEqual(assets, result.assets);
+  const { assets } = result;
   // Sizes and hashes from `wc -c` and `sha256sum`.
-  const svg = { size: 108, sha256: "2d747ae70dff78daa51d98f210fba27452558d5a80a83bc0c8c2f3ce6f617611", mediaType: "image/svg+xml" };
+  const svg = { size: 108, sha256: "2d747ae70dff78daa51d98f210fba27452558d5a80a83bc0c8c2f3ce6f617611" };
   assert.deepEqual(assets, [
-    { path: "public/.hidden", url: "/public/.hidden", origin: "public", size: 1, sha256: "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881", mediaType: "application/octet-stream" },
+    { path: "public/.hidden", url: "/public/.hidden", origin: "public", size: 1, sha256: "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" },
     { path: "public/mark.svg", url: "/public/mark.svg", origin: "public", ...svg },
-    { path: "public/nested/a b.txt", url: "/public/nested/a%20b.txt", origin: "public", size: 11, sha256: "c30a92f9ef889c07c781a7cf99f5b71415d4d1289e84473d1b9e6f01feffc62d", mediaType: "text/plain" },
-    { path: "public/unknown.xyz", url: "/public/unknown.xyz", origin: "public", size: 0, sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", mediaType: "application/octet-stream" },
+    { path: "public/nested/a b.txt", url: "/public/nested/a%20b.txt", origin: "public", size: 11, sha256: "c30a92f9ef889c07c781a7cf99f5b71415d4d1289e84473d1b9e6f01feffc62d" },
+    { path: "public/unknown.xyz", url: "/public/unknown.xyz", origin: "public", size: 0, sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
     { path: "src/images/logo (1).svg", url: "/imported/2d747ae70dff78da/logo%20%281%29.svg", origin: "import", ...svg },
   ]);
 });
@@ -325,10 +323,13 @@ test("settings for other bundlers are errors until the user accepts that they ar
     "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => c);\n',
     "postcss.config.mjs": "export default {};\n",
   };
-  assert.deepEqual((await errorsFor(t, settings)).map(place), [
+  const errors = await errorsFor(t, settings);
+  assert.deepEqual(errors.map(place), [
     { code: "BV1016", file: "postcss.config.mjs", line: 1, column: 1 },
     { code: "BV1016", file: "remotion.config.ts", line: 2, column: 8 },
   ]);
+  assert.match(errors[1]?.fix ?? "", /compilerOptions\.paths in tsconfig\.json/);
+  for (const { fix } of errors) assert.match(fix, /--ignore-bundler-settings .* output may then differ/);
   const accepted = succeeded(await run(installSample(tempFolder(t), settings), { ignoreBundlerSettings: true }));
   assert.deepEqual(accepted.diagnostics, []);
 });

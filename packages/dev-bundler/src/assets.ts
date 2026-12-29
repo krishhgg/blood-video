@@ -10,52 +10,15 @@ export interface Asset {
   origin: "import" | "public";
   size: number;
   sha256: string;
-  mediaType: string;
 }
 
-const IMPORTABLE: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".bmp": "image/bmp",
-  ".svg": "image/svg+xml",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".mp4": "video/mp4",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".aac": "audio/aac",
-  ".m4a": "audio/mp4",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".otf": "font/otf",
-  ".ttf": "font/ttf",
-  ".eot": "application/vnd.ms-fontobject",
-};
+const IMPORTABLE = new Set([
+  ...[".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg"],
+  ...[".webm", ".mov", ".mp4", ".mp3", ".wav", ".aac", ".m4a"],
+  ...[".woff", ".woff2", ".otf", ".ttf", ".eot"],
+]);
 
-// Files in public/ are never parsed here, so more types are known than can be imported.
-const MEDIA_TYPES: Record<string, string> = {
-  ...IMPORTABLE,
-  ".avif": "image/avif",
-  ".ico": "image/x-icon",
-  ".mkv": "video/x-matroska",
-  ".ogg": "audio/ogg",
-  ".opus": "audio/ogg",
-  ".flac": "audio/flac",
-  ".json": "application/json",
-  ".txt": "text/plain",
-  ".csv": "text/csv",
-  ".srt": "application/x-subrip",
-  ".vtt": "text/vtt",
-  ".css": "text/css",
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".wasm": "application/wasm",
-};
-
-export const isImportableAsset = (path: string) => extname(path).toLowerCase() in IMPORTABLE;
+export const isImportableAsset = (path: string) => IMPORTABLE.has(extname(path).toLowerCase());
 export const toPosix = (path: string) => (sep === "/" ? path : path.split(sep).join("/"));
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -94,7 +57,6 @@ export function describeAsset(root: string, publicFolder: string, file: string):
     origin: isPublic ? "public" : "import",
     size,
     sha256,
-    mediaType: MEDIA_TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
   };
 }
 
