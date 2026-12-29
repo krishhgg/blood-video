@@ -1,0 +1,22 @@
+{
+  "name": "@blood-video/dev-bundler",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/bundle.ts",
+  "bin": {
+    "blood-video-dev-bundle": "./src/cli.ts"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@types/react": "19.3.4",
+    "@types/react-reconciler": "0.34.1",
+    "quickjs-emscripten-core": "0.32.0",
+    "react": "19.3.1",
+    "react-reconciler": "0.34.0"
+  }
+}

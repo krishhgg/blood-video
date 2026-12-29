@@ -1,0 +1,15 @@
+{
+  "name": "api-test-double",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bloodVideo": {
+    "setup": "./src/setup.ts",
+    "jsxRuntime": "./src/jsx-dev-runtime.ts",
+    "provides": {
+      "remotion": "./src/index.tsx",
+      "@remotion/shapes": "./src/shapes.tsx"
+    }
+  }
+}

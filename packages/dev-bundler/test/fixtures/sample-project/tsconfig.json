@@ -1,0 +1,8 @@
+{
+  // This JSX mode has no source positions. The bundler must still deliver them.
+  "compilerOptions": {
+    "strict": true,
+    "jsx": "react",
+    "paths": { "@/*": ["./src/*"] }
+  }
+}

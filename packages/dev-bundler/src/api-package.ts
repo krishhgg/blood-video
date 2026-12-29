@@ -1,0 +1,41 @@
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * What the bundler needs from the package that implements the writing API.
+ * It is the "bloodVideo" field of that package's package.json. Paths are relative to that file.
+ */
+export interface ApiManifest {
+  /** Runs before any project code. Installs the globals that the engine does not have, such as `process.env`. */
+  setup: string;
+  /** Exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{fileName, lineNumber, columnNumber}`. */
+  jsxRuntime: string;
+  /** Exact import name to file, such as {"remotion": "./src/index.ts"}. */
+  provides: Record<string, string>;
+}
+
+export interface ApiPackage extends ApiManifest {
+  folder: string;
+}
+
+/** Throws on a bad manifest: that is a mistake in this repository, not in the user's project. */
+export function readApiPackage(path: string): ApiPackage {
+  const manifestPath = join(path, "package.json");
+  if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
+  const folder = realpathSync(path);
+  const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
+  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.provides?.["remotion"]) {
+    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime" and "provides" with an entry for "remotion".`);
+  }
+  const absolute = (file: string) => {
+    const target = join(folder, file);
+    if (!existsSync(target)) throw new Error(`${manifestPath}: "bloodVideo" names ${file}, which does not exist.`);
+    return realpathSync(target);
+  };
+  return {
+    folder,
+    setup: absolute(manifest.setup),
+    jsxRuntime: absolute(manifest.jsxRuntime),
+    provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
+  };
+}
