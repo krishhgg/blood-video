@@ -63,6 +63,7 @@ priv fn golden_display() -> DisplayList {
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
+            .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
             .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 352.0, f: 400.0 } },
             .DrawGlyphs {
                 font: 1
@@ -112,7 +113,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "5b8bf570e1f074794380621737ac4e66e6f2fc3208ba42830eb12f0a757f0d94"
+        assert std.enc.hex_str(display_hash(want)) == "5be6f03e9a7eddbe5ecf1f8932b021fb98e41d4c35380fd6a0a77f402df90b69"
     }
 }
 
@@ -207,7 +208,7 @@ priv fn draw_radii(mut t: std.Tape) -> Radii {
 priv fn draw_shape(mut t: std.Tape) -> RoundedRect { RoundedRect.reduced(draw_rect(mut t), draw_radii(mut t)) }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(6) {
+    match t.pick(7) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -216,7 +217,13 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             Command.FillLinearGradient { shape: draw_shape(mut t), start: draw_point(mut t), end: draw_point(mut t), stops }
         },
         3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t) },
-        4 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        4 => {
+            // The same shape, moved to one corner and made smaller, so that it always lies inside.
+            let outer = draw_shape(mut t)
+            let inner = Rect { width: outer.rect.width / 2.0, height: outer.rect.height * draw_unit(mut t), ..outer.rect }
+            Command.FillRing { outer, inner: RoundedRect.reduced(inner, outer.radii), color: draw_color(mut t) }
+        },
+        5 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }

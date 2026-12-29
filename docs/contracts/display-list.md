@@ -46,6 +46,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
 | 35 | BoxShadow | `shape: RoundedRect`, `offset: Point`, `blur: f32`, `spread: f32`, `color: Color` |
+| 36 | FillRing | `outer: RoundedRect`, `inner: RoundedRect`, `color: Color` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
 
@@ -57,6 +58,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow. The Gaussian's standard deviation is half of `blur`. Nothing is drawn inside `shape` itself.
+- **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `x` and `y` are compared directly, and `x + width` and `y + height` are added and compared as `f64`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. The curves are not checked. If each inner radius is the outer one minus the width of the border there, and never below 0, the inner curve stays inside.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
 

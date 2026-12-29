@@ -79,6 +79,9 @@ pub enum Command {
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of `shape`. Nothing is drawn inside `shape` itself.
     BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color },
+    /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
+    /// `outer`, and may be empty.
+    FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
@@ -189,6 +192,11 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !(blur >= 0.0) { fail invalid(at, "blur is negative") }
             check_color(color, at)?
         },
+        .FillRing { outer, inner, color } => {
+            if !shape_is_valid(outer) || !shape_is_valid(inner) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !is_inside(inner.rect, outer.rect) { fail invalid(at, "the inside of a ring reaches out of it") }
+            check_color(color, at)?
+        },
         .DrawImage { image, from, to } => {
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.use_resource(image, .Image, resources, at)?
@@ -226,6 +234,12 @@ priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { 
 }
 
 priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
+
+/// Whether no edge of `a` lies outside `b`. The far edges are added as `f64`.
+priv fn is_inside(a: Rect, b: Rect) -> bool {
+    a.x >= b.x && a.y >= b.y && a.x.to_f64() + a.width.to_f64() <= b.x.to_f64() + b.width.to_f64()
+        && a.y.to_f64() + a.height.to_f64() <= b.y.to_f64() + b.height.to_f64()
+}
 
 priv fn shape_is_valid(s: RoundedRect) -> bool {
     let c = s.radii
@@ -352,6 +366,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_f32(mut out, spread)?
             put_color(mut out, color)?
         },
+        .FillRing { outer, inner, color } => {
+            out.push_u16_le(36)
+            put_shape(mut out, outer)?
+            put_shape(mut out, inner)?
+            put_color(mut out, color)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -419,6 +439,12 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let spread = get_f32(mut r)?
             let color = get_color(mut r)?
             Command.BoxShadow { shape, offset, blur, spread, color }
+        },
+        36 => {
+            let outer = get_shape(mut r)?
+            let inner = get_shape(mut r)?
+            let color = get_color(mut r)?
+            Command.FillRing { outer, inner, color }
         },
         64 => {
             let image = get_u32(mut r)?

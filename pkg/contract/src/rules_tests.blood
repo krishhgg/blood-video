@@ -209,6 +209,8 @@ test "sizes are not negative" {
         assert list_verdict([], [.FillRoundedRect { shape: square, color: black() }])? == why
         assert list_verdict([], [gradient(square, [stop(0.0), stop(1.0)])])? == why
         assert list_verdict([], [shadow(square, 0.0)])? == why
+        assert list_verdict([], [ring(square, shape(0.0, 0.0, 0.0, 0.0, 0.0))])? == why
+        assert list_verdict([], [ring(shape(0.0, 0.0, 1.0, 1.0, 0.0), square)])? == why
         assert list_verdict([image("a")], [.DrawImage { image: 0, from: bad, to: unit() }])? == why
         assert list_verdict([image("a")], [.DrawImage { image: 0, from: unit(), to: bad }])? == why
     }
@@ -217,6 +219,23 @@ test "sizes are not negative" {
     assert list_verdict([], [shadow(square, -1.0)])? == "blur is negative"
     assert list_verdict([font("a")], [draw_text(0)])? == "ok"
     assert list_verdict([font("a")], [.DrawGlyphs { font: 0, size: -1.0, color: black(), glyphs: [] }])? == "font size is negative"
+}
+
+priv fn ring(outer: RoundedRect, inner: RoundedRect) -> Command { Command.FillRing { outer, inner, color: black() } }
+
+test "the inside of a ring does not reach out of it" {
+    let why = "the inside of a ring reaches out of it"
+    let outer = shape(10.0, 20.0, 30.0, 40.0, 5.0)
+    // Equal edges are inside. So is an empty shape, but only if it lies there.
+    for (x, y, width, height) in [(12.0f32, 22.0f32, 26.0f32, 36.0f32), (10.0, 20.0, 30.0, 40.0), (25.0, 20.0, 0.0, 40.0), (40.0, 60.0, 0.0, 0.0)] {
+        assert list_verdict([], [ring(outer, shape(x, y, width, height, 0.0))])? == "ok"
+    }
+    for (x, y, width, height) in [
+        (9.999999f32, 20.0f32, 30.0f32, 40.0f32), (10.0, 19.999998, 30.0, 40.0), (10.0, 20.0, 30.000002, 40.0), (10.0, 20.0, 30.0, 40.000004), (10.000001, 20.0, 30.0, 40.0),
+        (10.0, 20.000002, 30.0, 40.0), (41.0, 20.0, 0.0, 0.0),
+    ] {
+        assert list_verdict([], [ring(outer, shape(x, y, width, height, 0.0))])? == why
+    }
 }
 
 priv fn stop(offset: f32) -> Stop { Stop { offset, color: black() } }
@@ -323,6 +342,7 @@ priv fn color_verdicts(color: Color) -> str fails { Error } {
         .FillRoundedRect { shape: square, color },
         gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
         .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color },
+        .FillRing { outer: square, inner: square, color },
     ]
     for c in commands {
         if list_verdict([], [c.clone()])? != first { return "differs" }
