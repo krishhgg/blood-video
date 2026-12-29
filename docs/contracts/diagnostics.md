@@ -81,6 +81,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root |
 | BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, but the picture may differ. |
+| BV1030 | File of the bundle missing or changed |
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
@@ -93,7 +94,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time or a random number. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
-| BV3010 | Composition missing or not valid |
+| BV3010 | Composition missing or not valid. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
@@ -102,6 +103,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
+| BV3030 | The code of the project failed |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
@@ -118,5 +120,6 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
 | BV9003 | The development bundler contradicts itself |
+| BV9004 | A message inside the program that does not fit |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.
