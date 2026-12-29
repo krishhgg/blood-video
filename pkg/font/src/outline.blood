@@ -43,15 +43,16 @@ pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } {
 priv fn add_glyph(f: Font, glyph: u64, depth: u64, mut parts: u64, mut out: Outline) -> i64 fails { Malformed } {
     let d = f.data.view_of()
     if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
-    let start = if f.long_loca { u32_at(d, f.loca, glyph * 4)? } else { u16_at(d, f.loca, glyph * 2)? * 2 }
-    let end = if f.long_loca { u32_at(d, f.loca, glyph * 4 + 4)? } else { u16_at(d, f.loca, glyph * 2 + 2)? * 2 }
-    if end < start || end > f.glyf.len { fail malformed(f.loca, glyph, .BadValue) }
+    let outlines = Glyphs { glyf: f.glyf, loca: f.loca, long_loca: f.long_loca, count: f.glyphs }
+    let (start, end) = range_of(outlines, d, glyph)?
     spend(mut parts, 1, f.glyf, start)?
     if start == end { return 0 }
     let t = Table { tag: GLYF, at: f.glyf.at + start, len: end - start }
     let contours = i16_at(d, t, 0)?
     let origin = (i16_at(d, t, 2)? - bearing_units(f, glyph)?) * UNIT
-    if contours >= 0 {
+    // Such a glyph may end here, without the length of its instructions.
+    if contours == 0 { return origin }
+    if contours > 0 {
         add_simple(d, t, contours.to_u64(), mut out)?
         return origin
     }

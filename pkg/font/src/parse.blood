@@ -110,6 +110,8 @@ pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let loca = dir.require(LOCA)?
     need(loca, 0, (glyphs + 1) * (if loca_format == 1 { 4 } else { 2 }))?
     let glyf = dir.require(GLYF)?
+    let outlines = Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }
+    check_glyphs(outlines, d)?
 
     let line = Line {
         ascent: i16_at(d, hhea, 4)?

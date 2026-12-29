@@ -240,6 +240,17 @@ Rounding makes drawing faster, because curves become fewer pieces. From the cach
 
 Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
 
+Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
+
+- a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.
+- an outline that is longer than its glyph. Bytes left over after it are fine.
+- fewer than -1 contours, contours that do not end one after the other, or more than 65,535 points.
+- a box with its edges the wrong way round, a flag with bit 7, a flag repeated 0 times or past the last point, and a part that is not in the font.
+
+`testdata/capture_damage.mjs` records 213 fonts in Chromium 161.0.8219.4 on Linux x86-64, 152 of them refused. `glyph_check_tests.blood` checks that `parse` gives the same answer for each. All 85 real font files that were tried still load. On one core of an Arm Neoverse-V2 the check takes 0.4 ms for Noto Sans (0.55 MB), 1.4 ms for Google Sans (2 MB), and 12 ms for a font of 11 MB made from it with 65,535 glyphs.
+
+One difference is left. Chromium also refuses a font in which a glyph contains itself, or in which the parts of one glyph add up to too many points (16,384 loaded, 65,536 did not). Here such a font loads, and only drawing that glyph fails, with `TooComplex`.
+
 `shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`.
 
 Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 24 real fonts, 18 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,544 for each character in a line of nothing but `<` in JetBrains Mono. All 24 can set lines of 20,000 characters.
