@@ -79,6 +79,9 @@ pub enum Command {
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of `shape`. Nothing is drawn inside `shape` itself.
     BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color },
+    /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
+    /// `outer`, and may be empty.
+    FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
@@ -189,6 +192,11 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !(blur >= 0.0) { fail invalid(at, "blur is negative") }
             check_color(color, at)?
         },
+        .FillRing { outer, inner, color } => {
+            if !shape_is_valid(outer) || !shape_is_valid(inner) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !is_inside(inner.rect, outer.rect) { fail invalid(at, "the inside of a ring reaches out of it") }
+            check_color(color, at)?
+        },
         .DrawImage { image, from, to } => {
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.use_resource(image, .Image, resources, at)?
@@ -226,6 +234,14 @@ priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { 
 }
 
 priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
+
+/// Whether no edge of `a` lies outside `b`.
+priv fn is_inside(a: Rect, b: Rect) -> bool { lies_within(a.x, a.width, b.x, b.width) && lies_within(a.y, a.height, b.y, b.height) }
+
+/// The distance between the near edges comes first. Adding a length to a large position would lose it.
+priv fn lies_within(from: f32, length: f32, outer_from: f32, outer_length: f32) -> bool {
+    from >= outer_from && (from.to_f64() - outer_from.to_f64()) + length.to_f64() <= outer_length.to_f64()
+}
 
 priv fn shape_is_valid(s: RoundedRect) -> bool {
     let c = s.radii
@@ -274,6 +290,75 @@ pub fn RoundedRect.reduced(rect: Rect, radii: Radii) -> RoundedRect {
     make_fit(mut out.top_left.y, mut out.bottom_left.y, rect.height)
     make_fit(mut out.top_right.y, mut out.bottom_right.y, rect.height)
     RoundedRect { rect, radii: out }
+}
+
+/// A border width that is negative or not finite.
+@derive(Copy, Eq, Show)
+pub struct BadBorder { pub width: f32 }
+
+/// The inside of a border around `outer`, whose sides have these widths: the shape that clips its
+/// content. Its radii are those of `outer` less the border. As in CSS, a corner with one radius of 0
+/// is sharp, and radii that no longer fit shrink together. If the border fills the box, the inside
+/// has no width or no height.
+///
+/// Every writer must use this for a ring: the result never reaches out of `outer`, also where `f32`
+/// cannot hold the exact edge. First ask `has_ring`.
+pub fn RoundedRect.inside(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> RoundedRect fails { BadBorder } {
+    check_border([top, right, bottom, left])?
+    let (x, width) = inner_side(outer.rect.x, outer.rect.width, left, right)
+    let (y, height) = inner_side(outer.rect.y, outer.rect.height, top, bottom)
+    RoundedRect.reduced(Rect { x, y, width, height }, inner_radii(outer.radii, top, right, bottom, left))
+}
+
+/// Whether a ring up to `inside` is what CSS paints for this border. Browsers do not shrink radii for
+/// painting a border. Where they no longer fit, because a curve runs into the border on the side
+/// opposite, no `RoundedRect` has the right shape. Report such a border as unsupported.
+pub fn RoundedRect.has_ring(outer: RoundedRect, top: f32, right: f32, bottom: f32, left: f32) -> bool fails { BadBorder } {
+    check_border([top, right, bottom, left])?
+    let (w, h) = (outer.rect.width, outer.rect.height)
+    if fills(w, left, right) || fills(h, top, bottom) { return true }
+    let r = inner_radii(outer.radii, top, right, bottom, left)
+    // The numbers are rounded to `f32`, which moves a sum by less than this part of the box.
+    let fits: fn(f32, f32, f32, f32, f32) -> bool = { a, b, length, before, after =>
+        a.to_f64() + b.to_f64() + before.to_f64() + after.to_f64() <= length.to_f64() * (1.0 + 1.0 / 4194304.0)
+    }
+    fits(r.top_left.x, r.top_right.x, w, left, right) && fits(r.bottom_left.x, r.bottom_right.x, w, left, right)
+        && fits(r.top_left.y, r.bottom_left.y, h, top, bottom) && fits(r.top_right.y, r.bottom_right.y, h, top, bottom)
+}
+
+priv fn check_border(widths: [f32; 4]) -> () fails { BadBorder } {
+    for width in widths {
+        if !(width >= 0.0 && width < std.f32.INFINITY) { fail BadBorder { width } }
+    }
+}
+
+/// The radii of `outer` less the border, before they shrink to fit.
+priv fn inner_radii(outer: Radii, top: f32, right: f32, bottom: f32, left: f32) -> Radii {
+    let less: fn(Point, f32, f32) -> Point = { p, x, y => if p.x > x && p.y > y { Point { x: p.x - x, y: p.y - y } } else { Point { x: 0.0, y: 0.0 } } }
+    Radii {
+        top_left: less(outer.top_left, left, top)
+        top_right: less(outer.top_right, right, top)
+        bottom_right: less(outer.bottom_right, right, bottom)
+        bottom_left: less(outer.bottom_left, left, bottom)
+    }
+}
+
+/// Whether the borders at both ends use up a side.
+priv fn fills(length: f32, before: f32, after: f32) -> bool { before.to_f64() + after.to_f64() >= length.to_f64() }
+
+/// Where a side starts and how long it is, without `before` and `after`. Both are rounded down, so
+/// the far edge stays inside. A side that is used up has no length, even if its start is rounded.
+priv fn inner_side(from: f32, length: f32, before: f32, after: f32) -> (f32, f32) {
+    let start = round_down(from.to_f64() + std.f32.min(before, length).to_f64())
+    if fills(length, before, after) { return (start, 0.0) }
+    (start, round_down(length.to_f64() - (start.to_f64() - from.to_f64()) - after.to_f64()))
+}
+
+/// The largest `f32` that is not above `x`.
+priv fn round_down(x: f64) -> f32 {
+    let near = x.to_f32()
+    if near.to_f64() <= x { return near }
+    if near > 0.0 { next_down(near) } else { std.f32.from_bits(near.to_bits() + 1) }
 }
 
 priv fn shrink(p: Point, side: f64, sum: f64) -> Point { Point { x: scale(p.x, side, sum), y: scale(p.y, side, sum) } }
@@ -352,6 +437,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_f32(mut out, spread)?
             put_color(mut out, color)?
         },
+        .FillRing { outer, inner, color } => {
+            out.push_u16_le(36)
+            put_shape(mut out, outer)?
+            put_shape(mut out, inner)?
+            put_color(mut out, color)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -419,6 +510,12 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let spread = get_f32(mut r)?
             let color = get_color(mut r)?
             Command.BoxShadow { shape, offset, blur, spread, color }
+        },
+        36 => {
+            let outer = get_shape(mut r)?
+            let inner = get_shape(mut r)?
+            let color = get_color(mut r)?
+            Command.FillRing { outer, inner, color }
         },
         64 => {
             let image = get_u32(mut r)?
