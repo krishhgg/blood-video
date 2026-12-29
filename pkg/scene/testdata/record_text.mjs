@@ -3,11 +3,14 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_text.mjs random > pkg/scene/testdata/text.txt
 //   node pkg/scene/testdata/record_text.mjs edges 3 150 > pkg/scene/testdata/edges.txt
+//   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
 // layouts. "edges" makes boxes that are as wide as the text up to the end of one of its letters, or a
-// few 1/64 px more or less, with elements that start and end with spaces.
+// few 1/64 px more or less, with elements that start and end with spaces. "spacing" has letter spacing on
+// texts with the narrow space of "1 000", in a font that has all of its characters, from
+// pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -120,8 +123,34 @@ function edgeBlock() {
   return (width) => `<div style="${out.join("; ")}${width}">${inner}</div>`;
 }
 
+function spacingLayouts() {
+  const [N, RUBLE, DOT] = ["\u202f", "\u20bd", "\u00b7"];
+  const box = (style, inner) => `<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Cuts'; font-size: 20px; ${style}">${inner}</div></div>`;
+  const span = (style, inner) => `<span style="${style}">${inner}</span>`;
+  const out = [];
+  const texts = [`1${N}000`, `\u0430 1${N}000`, `\u03b1${N}000 \u03b1`, `a 1${N}000`, `1${DOT}${N}000`, `\u0430${DOT}000`, `1${N}000${N}000 ${RUBLE}`, `\u0430 1${N}000 ${RUBLE} \u0430`, `1${N}000 \u0430`, `1${N}000 a`, `(1${N}000)`, `\u0430 (1${N}000) \u0430`, `1${N}000,00\u00a0\u20ac`, `\u0430 1${N}000\u00a0${RUBLE}`];
+  for (const spacing of ["3px", "-1px", "0px"]) for (const text of texts) out.push(box(`letter-spacing: ${spacing}; white-space: nowrap`, text));
+  // Lines that break in such a stretch, before it and after it.
+  for (const width of [50, 90, 130, 190, 230]) for (const text of [`\u0430 1${N}000 000 ${RUBLE} \u0430 0`, `1${N}000 000 ${RUBLE} 00 1${N}0`, `a 1${N}000 000 \u03b1${N}0 0 0`]) out.push(box(`letter-spacing: 3px; font-kerning: none; width: ${width}px`, text));
+  // Elements with other spacing that start or end in one.
+  for (const [a, b] of [["3px", "-1px"], ["3px", "0px"], ["0px", "3px"]]) {
+    for (const text of [`\u0430 1${span(`letter-spacing: ${b}`, `${N}00`)}0 \u0430`, `\u0430 ${span(`letter-spacing: ${b}`, `1${N}`)}000 \u0430 1`, `1${N}0${span(`letter-spacing: ${b}`, "00 \u0430 1")}`, `\u0430 1${N}0${span("color: red", "00")} 0`]) out.push(box(`letter-spacing: ${a}; font-kerning: none; white-space: nowrap`, text));
+  }
+  const chars = ["\u0430", "\u0430", "\u03b1", "a", "1", "0", "0", " ", " ", "(", ")", ",", "\u20ac", RUBLE, "\u2013", DOT, N, N, N, "\u00a0"];
+  const some_text = (most) => Array.from({ length: 1 + Math.floor(next() * most) }, () => pick(chars)).join("");
+  while (out.length < Number(process.argv[4] ?? 260)) {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) inner += some(0.35) ? span(`letter-spacing: ${pick(["3px", "-1px", "0px", "0.07em"])}`, some_text(6)) : some_text(9);
+    out.push(box(`font-kerning: none; letter-spacing: ${pick(["3px", "-1px", "1.5px", "0px"])}; ${pick(["white-space: nowrap", "width: 60px", "width: 100px", "width: 150px", "width: 215px"])}`, inner));
+  }
+  // With kerning, in boxes about as wide as the text before a dash or before the element.
+  for (let width = 155; width < 195; width += 2) out.push(box(`letter-spacing: 3px; width: ${width}px`, `1${N}0\u20131${N}00${span("color: red", ` 1${N}0`)}`));
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
+else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
@@ -129,6 +158,7 @@ const browser = await launch();
 async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
+  await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   return page;
 }

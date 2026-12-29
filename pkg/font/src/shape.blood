@@ -215,6 +215,20 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
     for i in 0..chars.len() { chars[i].script = stretches[owners[i]].script }
 }
 
+/// For each byte of a paragraph, whether browsers leave out the letter spacing after its character. That is so
+/// from the narrow space of "1\u{202F}000" on, unless the text around it is Latin: it counts as Mongolian there,
+/// whose letters join. Spaces keep it. Recorded in `pkg/scene/testdata/spacing.txt`.
+pub fn joined_bytes(paragraph: str) -> Vec<bool> {
+    let chars: Vec<Char> = []
+    for c in paragraph.chars() { chars.push(Char { code: c, at: 0, glyph: 0, script: script_of(c).unwrap_or(COMMON) }) }
+    resolve_scripts(mut chars)
+    let out = Vec.with_capacity<bool>(paragraph.len())
+    for c in chars {
+        for _ in 0..utf8_len(c.code) { out.push(c.script == MONG && c.code != ' ' && c.code != 0xA0) }
+    }
+    out
+}
+
 /// Fails if the font has rules for a script that we cannot set. Without them, its default rules count.
 priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fails { Malformed, Unsupported } {
     for table in [f.gsub, f.gpos] {

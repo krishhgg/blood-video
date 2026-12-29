@@ -3,6 +3,17 @@ namespace font
 // testdata/cuts_font.py builds fonts with other kerning for each script, and testdata/capture_cuts.mjs records
 // by which of it Chromium sets the parts of a text with `·`, U+202F, U+02CD or U+0375.
 
+test "letter spacing stops at a narrow space, but not after the spaces behind it" {
+    let shown = [
+        ("1\u{202F}00 0", "1 111 1 1 0 1"), ("а 1\u{202F}0\u{A0}₽ а", "00 0 0 111 1 00 111 0 00"), ("a 1\u{202F}0", "0 0 0 000 0")
+        ("1\u{202F}0 a", "0 000 0 0 0"), ("1·\u{202F}0", "0 00 000 0"), ("а·0", "00 00 0"), ("\n\u{202F}漢", "1 111 111")
+    ]
+    for (text, joined) in shown {
+        let flags = [if j { "1" } else { "0" } for j in joined_bytes(text)]
+        assert std.text.join(flags, "") == joined.replace(" ", "")
+    }
+}
+
 test "characters of a few scripts cut a text as in Chromium" {
     provide { std.sys.Host } {
         let names = ["usual", "latin", "mong", "copt", "lisu"]
@@ -21,7 +32,7 @@ test "characters of a few scripts cut a text as in Chromium" {
                     let run = f.shape(bytes.to_str() ?? "", px(100.0), ShapeOptions {})?
                     std.text.join(["${std.f64.round((100.0 - to_px(g.advance)) * 10.0).to_i64()}" for g in run.glyphs], ",")
                 } catch {
-                    Unsupported { feature: .Script, codepoint, .. } => if codepoint == 0xB7 || codepoint == NARROW_SPACE || codepoint == LOW_MACRON || codepoint == GREEK_NUMERAL { "refused" } else { "refused by another" },
+                    Unsupported { feature: .Script, codepoint, .. } => if codepoint == 0xB7 || codepoint == NARROW_SPACE || codepoint == LOW_MACRON { "refused" } else { "refused by another" },
                     _ => ?
                 }
                 if got == "refused" { refused[k] += 1 } else { same[k] += 1 }
@@ -30,6 +41,6 @@ test "characters of a few scripts cut a text as in Chromium" {
             }
         }
         assert off == ""
-        assert (same, refused) == ([1200, 1200, 1010, 1076, 1031], [0, 0, 190, 124, 169])
+        assert (same, refused) == ([1204, 1204, 1013, 1078, 1034], [0, 0, 191, 126, 170])
     }
 }

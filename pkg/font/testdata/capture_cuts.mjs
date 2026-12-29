@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
 
 const [DOT, NARROW, MACRON, NUMERAL, EURO, RUBLE, DASH] = ['\u00b7', '\u202f', '\u02cd', '\u0375', '\u20ac', '\u20bd', '\u2013'];
 const LETTERS = ['a', '\u0430', '\u03b1'];
-const texts = new Set(['\u0430 1\u202f000 \u20bd', '\u0430 1\u202f000\u202f000 \u20bd \u0430', '1\u202f000 \u20bd \u0430', '\u0430 \u00b7 \u0430', '1\u00b7\u202f1', '1\u02cd\u202f1', '\u02cd1', '\u20ac\u02cd', '\u20ac\u00b71']);
+const texts = new Set(['\u0430 1\u202f000 \u20bd', '\u0430 1\u202f000\u202f000 \u20bd \u0430', '1\u202f000 \u20bd \u0430', '\u0430 \u00b7 \u0430', '1\u00b7\u202f1', '1\u02cd\u202f1', '\u02cd1', '\u20ac\u02cd', '\u20ac\u00b71', '\u202f(\u0430)a', '\u00b7(\u0430)a', '\u00b7(\u0430)\u03b1', '\u02cd(\u0430)a']);
 // All texts of up to three characters.
 let last = [''];
 for (let n = 0; n < 3; n++) {
@@ -23,7 +23,7 @@ for (let n = 0; n < 3; n++) {
 // Longer ones by chance, the same in each run.
 let seed = 7;
 const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
-while (texts.size < 1200) {
+while (texts.size < 1204) {
   let t = '';
   for (let n = 4 + pick([0, 1, 2, 3, 4, 5, 6]); n > 0; n--) t += pick([...LETTERS, '\u0430', '1', '0', ' ', '(', ')', ',', EURO, RUBLE, DASH, DOT, DOT, NARROW, NARROW, MACRON, NUMERAL, '(', ')']);
   if (t === t.trim()) texts.add(t);

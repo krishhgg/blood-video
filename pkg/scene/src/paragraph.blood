@@ -62,6 +62,8 @@ priv struct Paragraph {
     pen: Vec<i64> = []
     /// Whether the glyphs before each byte are the same if the text ends there.
     is_safe: Vec<bool> = []
+    /// Whether each byte belongs to a character without letter spacing after it.
+    is_joined: Vec<bool> = []
     /// For each part with text, how much wider it is if nothing comes after it.
     ends: Vec<i64> = []
     /// Whether an absolute box comes after the last text so far.
@@ -158,6 +160,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool
     let (breaks, unknown) = breaks_of(p.text)
     p.breaks = move breaks
     p.pen = [0]
+    p.is_joined = font.joined_bytes(p.text)
     let n = p.text.len()
     p.is_safe = Vec.filled(p.text.len() + 1, true)
     let pen = 0i64
@@ -365,7 +368,7 @@ priv fn add_up(p: Paragraph, mut s: Shaped, is_cut_before: bool, is_cut_after: b
 priv fn width_between(faces: Vec<Face>, p: Paragraph, k: Look, from: u64, to: u64) -> Option<i64> {
     try {
         let run = faces[k.face].font.shape(p.text[from..to], k.size, options_of(k))?
-        .Some(run.width + k.spacing * run.glyphs.len().to_i64())
+        .Some(run.width + k.spacing * run.glyphs.count({ g => !p.is_joined[from + g.at] }).to_i64())
     } catch {
         font.Unsupported { .. } | font.Malformed { .. } => .None
         font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => .None
@@ -389,7 +392,8 @@ priv fn find_ends(faces: Vec<Face>, mut p: Paragraph) {
 priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     p.is_safe = Vec.filled(p.text.len() + 1, false)
     p.is_safe[0] = true
-    // For each character, the look it was measured with, and its width. `kind_of` knows no others.
+    // For each character, the look it was measured with and whether it is joined, and its width. `kind_of`
+    // knows no others.
     let widths: Vec<(u32, i64)> = Vec.filled(0x2600, (0xFFFF_FFFF, 0))
     let at = 0u64
     for char in p.text.chars() {
@@ -402,10 +406,11 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
         }
         let look = p.owners[from]
         let k = p.looks[look.to_u64()]
-        if widths[c].0 != look {
+        let key = look * 2 + if p.is_joined[from] { 1 } else { 0 }
+        if widths[c].0 != key {
             // -1 is never the width: alone the font cannot set it, so the text around it matters.
             let width = width_between(faces, p, k, from, at) ?? -1
-            widths[c] = (look, width)
+            widths[c] = (key, width)
         }
         p.is_safe[at] = widths[c].1 == p.pen[at] - p.pen[from]
     }
@@ -443,7 +448,7 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
             while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
                 let g = run.glyphs[at]
                 let around = if from + g.at < line.reset { look } else { line.reset_look }
-                let space = p.looks[around].spacing
+                let space = if p.is_joined[from + g.at] { 0 } else { p.looks[around].spacing }
                 // Chromium limits a letter to 32,768 px, and breaks text with letters below 0 elsewhere.
                 if space != 0 && (g.advance + space < 0 || g.advance + space >= 32768 * font.ONE) {
                     found.error("BV5001", "letter-spacing: ${(space.to_f64() / 655.36).round() / 100.0}px", "with it a letter ends before it starts, or is wider than 32,768 px", p.looks[around].source, "Use a value nearer to 0.")

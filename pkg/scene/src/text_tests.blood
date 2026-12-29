@@ -51,6 +51,7 @@ priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fa
 priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, BadScene, font.Malformed, font.Unsupported } {
     let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
     let fonts = faces()?
+    fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
     let (refused, inexact) = (0u64, 0u64)
     let wrong: Vec<str> = []
     for i in 0..lines.len() / 3 {
@@ -77,6 +78,10 @@ test "texts for each rule are as in Chromium" {
 
 test "lines fit a box to 1/64 px as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("fits.txt")? == (177, 0, 0) }
+}
+
+test "letter spacing stops where Chromium counts text as Mongolian" {
+    provide { std.sys.Host } { assert compare_texts("spacing.txt")? == (280, 0, 0) }
 }
 
 test "texts in boxes that are as wide as a part of them are as in Chromium" {

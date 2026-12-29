@@ -11,7 +11,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 KERNING = {'DFLT': 10, 'latn': 20, 'cyrl': 40, 'grek': 80, 'mong': 160, 'copt': 320, 'lisu': 640}
-CHARACTERS = [ord(c) for c in ' 01(),a\u0430\u03b1\u20bd\u20ac\u2013\u00b7\u202f\u02cd\u0375']
+CHARACTERS = [ord(c) for c in ' 01(),a\u0430\u03b1\u20bd\u20ac\u2013\u00b7\u202f\u02cd\u0375\xa0']
 
 
 def build(name, scripts):
