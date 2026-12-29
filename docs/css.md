@@ -113,13 +113,23 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 `paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform or an opacity below 1 holds its layers together. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
 
-`overflow: hidden` cuts at whole pixels too, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
+`overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
 **Known miss.** Near half a pixel, single lines are still 1 px off for a frame. We took 45,090 places of a line in zooms from 1 to 1.1 over 90 frames, and compared the 216 that come within 0.0001 px of a half with captures, which are the same on Linux arm64 and x86-64. By our formulas 43 of them are on the wrong side. 6 are left once `pkg/draw` rounds the scaled baseline to 32 bits too. One of the 6: a line 349 px below the top of its element, which starts at 37 px and is scaled by 1.1 around 14 px. Part of the rest comes from the tiles in which the browser draws, which do not belong to the page.
+
+Clips, corners and scales still differ from Chromium in single pixels at edges. Each number is the largest that we saw, of 255, on Linux arm64:
+
+| Known difference | How far off |
+|---|---|
+| **A scaled element that `overflow: hidden` cuts at an edge between two pixels.** Chromium cuts all layers of the element at once, and we cut each one. It shows in a line of one pixel, where a background lies under a border or something else. An element that is only moved is right, and so is a cut on a whole pixel. | 62 |
+| Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 54 |
+| Round borders of 1 px | 49 |
+| Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
+| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale | 42 |
 
 What is laid out but cannot be painted exactly is refused with BV5010:
 
@@ -130,6 +140,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element | Make the element a flex item. |
+| An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
+| About 340 elements inside each other that each have a transform, an opacity and `overflow: hidden`. All of these together may be 1,024. | Remove some. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity or a transform between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
 Drawn with the warning BV5013:
@@ -148,7 +160,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 59 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 61 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 

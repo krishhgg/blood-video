@@ -1,0 +1,907 @@
+{
+  "name": "own-clips",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 12, "y": 10, "width": 188, "height": 32 },
+      "padding": [4, 4, 4, 4],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 18, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 19, "descent": 6 },
+          "lines": [
+            {
+              "x": 16,
+              "y": 13,
+              "width": 377.40625,
+              "height": 25,
+              "baseline": 32,
+              "text": "Long single line that is cut at the box edge",
+              "glyphs": [
+                { "index": 0, "text": "L", "x": 16, "width": 7.78125 },
+                { "index": 1, "text": "o", "x": 23.765625, "width": 11.53125 },
+                { "index": 2, "text": "n", "x": 35.28125, "width": 11.546875 },
+                { "index": 3, "text": "g", "x": 46.8125, "width": 12.171875 },
+                { "index": 4, "text": " ", "x": 58.96875, "width": 4.828125 },
+                { "index": 5, "text": "s", "x": 63.78125, "width": 9.40625 },
+                { "index": 6, "text": "i", "x": 73.171875, "width": 4.453125 },
+                { "index": 7, "text": "n", "x": 77.609375, "width": 11.53125 },
+                { "index": 8, "text": "g", "x": 89.125, "width": 12.1875 },
+                { "index": 9, "text": "l", "x": 101.296875, "width": 4.4375 },
+                { "index": 10, "text": "e", "x": 105.71875, "width": 11.171875 },
+                { "index": 11, "text": " ", "x": 116.875, "width": 4.828125 },
+                { "index": 12, "text": "l", "x": 121.6875, "width": 4.4375 },
+                { "index": 13, "text": "i", "x": 126.109375, "width": 4.453125 },
+                { "index": 14, "text": "n", "x": 130.546875, "width": 11.53125 },
+                { "index": 15, "text": "e", "x": 142.0625, "width": 11.171875 },
+                { "index": 16, "text": " ", "x": 153.21875, "width": 4.828125 },
+                { "index": 17, "text": "t", "x": 158.03125, "width": 6.5625 },
+                { "index": 18, "text": "h", "x": 164.578125, "width": 11.53125 },
+                { "index": 19, "text": "a", "x": 176.09375, "width": 12.1875 },
+                { "index": 20, "text": "t", "x": 188.265625, "width": 6.578125 },
+                { "index": 21, "text": " ", "x": 194.828125, "width": 4.8125 },
+                { "index": 22, "text": "i", "x": 199.625, "width": 4.453125 },
+                { "index": 23, "text": "s", "x": 204.0625, "width": 9.40625 },
+                { "index": 24, "text": " ", "x": 213.453125, "width": 4.8125 },
+                { "index": 25, "text": "c", "x": 218.25, "width": 10.953125 },
+                { "index": 26, "text": "u", "x": 229.1875, "width": 11.53125 },
+                { "index": 27, "text": "t", "x": 240.703125, "width": 6.5625 },
+                { "index": 28, "text": " ", "x": 247.25, "width": 4.828125 },
+                { "index": 29, "text": "a", "x": 252.0625, "width": 12.1875 },
+                { "index": 30, "text": "t", "x": 264.234375, "width": 6.5625 },
+                { "index": 31, "text": " ", "x": 270.78125, "width": 4.828125 },
+                { "index": 32, "text": "t", "x": 275.59375, "width": 6.5625 },
+                { "index": 33, "text": "h", "x": 282.140625, "width": 11.53125 },
+                { "index": 34, "text": "e", "x": 293.65625, "width": 11.171875 },
+                { "index": 35, "text": " ", "x": 304.8125, "width": 4.828125 },
+                { "index": 36, "text": "b", "x": 309.625, "width": 12.1875 },
+                { "index": 37, "text": "o", "x": 321.796875, "width": 11.53125 },
+                { "index": 38, "text": "x", "x": 333.3125, "width": 8.640625 },
+                { "index": 39, "text": " ", "x": 341.9375, "width": 4.8125 },
+                { "index": 40, "text": "e", "x": 346.734375, "width": 11.1875 },
+                { "index": 41, "text": "d", "x": 357.90625, "width": 12.171875 },
+                { "index": 42, "text": "g", "x": 370.0625, "width": 12.1875 },
+                { "index": 43, "text": "e", "x": 382.234375, "width": 11.171875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 212, "y": 10, "width": 194, "height": 38 },
+      "padding": [4, 4, 4, 4],
+      "border": [3, 3, 3, 3],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 18, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 19, "descent": 6 },
+          "lines": [
+            {
+              "x": 219,
+              "y": 16,
+              "width": 47.796875,
+              "height": 25,
+              "baseline": 35,
+              "text": "Long ",
+              "glyphs": [
+                { "index": 0, "text": "L", "x": 219, "width": 7.78125 },
+                { "index": 1, "text": "o", "x": 226.765625, "width": 11.53125 },
+                { "index": 2, "text": "n", "x": 238.28125, "width": 11.546875 },
+                { "index": 3, "text": "g", "x": 249.8125, "width": 12.171875 },
+                { "index": 4, "text": " ", "x": 261.96875, "width": 4.828125 }
+              ]
+            }
+          ]
+        },
+        {
+          "node": 2,
+          "font": { "family": "Poppins", "weight": "400", "size": 18, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 19, "descent": 6 },
+          "lines": [
+            {
+              "x": 500.046875,
+              "y": 16,
+              "width": 42.421875,
+              "height": 25,
+              "baseline": 35,
+              "text": " part",
+              "glyphs": [
+                { "index": 0, "text": " ", "x": 500.046875, "width": 4.8125 },
+                { "index": 1, "text": "p", "x": 504.84375, "width": 12.1875 },
+                { "index": 2, "text": "a", "x": 517.015625, "width": 12.1875 },
+                { "index": 3, "text": "r", "x": 529.1875, "width": 6.71875 },
+                { "index": 4, "text": "t", "x": 535.890625, "width": 6.578125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "span",
+      "display": "inline",
+      "box": { "x": 266.796875, "y": 16, "width": 233.25, "height": 25 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 266.796875, "y": 16, "width": 233.25, "height": 25 }
+      ],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 18, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 19, "descent": 6 },
+          "lines": [
+            {
+              "x": 266.796875,
+              "y": 16,
+              "width": 233.25,
+              "height": 25,
+              "baseline": 35,
+              "text": "single line with a coloured",
+              "glyphs": [
+                { "index": 0, "text": "s", "x": 266.796875, "width": 9.40625 },
+                { "index": 1, "text": "i", "x": 276.1875, "width": 4.4375 },
+                { "index": 2, "text": "n", "x": 280.609375, "width": 11.546875 },
+                { "index": 3, "text": "g", "x": 292.140625, "width": 12.171875 },
+                { "index": 4, "text": "l", "x": 304.296875, "width": 4.453125 },
+                { "index": 5, "text": "e", "x": 308.734375, "width": 11.171875 },
+                { "index": 6, "text": " ", "x": 319.890625, "width": 4.8125 },
+                { "index": 7, "text": "l", "x": 324.6875, "width": 4.453125 },
+                { "index": 8, "text": "i", "x": 329.125, "width": 4.4375 },
+                { "index": 9, "text": "n", "x": 333.546875, "width": 11.546875 },
+                { "index": 10, "text": "e", "x": 345.078125, "width": 11.171875 },
+                { "index": 11, "text": " ", "x": 356.234375, "width": 4.8125 },
+                { "index": 12, "text": "w", "x": 361.03125, "width": 14.78125 },
+                { "index": 13, "text": "i", "x": 375.796875, "width": 4.4375 },
+                { "index": 14, "text": "t", "x": 380.21875, "width": 6.578125 },
+                { "index": 15, "text": "h", "x": 386.78125, "width": 11.53125 },
+                { "index": 16, "text": " ", "x": 398.296875, "width": 4.828125 },
+                { "index": 17, "text": "a", "x": 403.109375, "width": 12.171875 },
+                { "index": 18, "text": " ", "x": 415.265625, "width": 4.828125 },
+                { "index": 19, "text": "c", "x": 420.078125, "width": 10.9375 },
+                { "index": 20, "text": "o", "x": 431, "width": 11.53125 },
+                { "index": 21, "text": "l", "x": 442.515625, "width": 4.453125 },
+                { "index": 22, "text": "o", "x": 446.953125, "width": 11.53125 },
+                { "index": 23, "text": "u", "x": 458.46875, "width": 11.53125 },
+                { "index": 24, "text": "r", "x": 469.984375, "width": 6.734375 },
+                { "index": 25, "text": "e", "x": 476.703125, "width": 11.171875 },
+                { "index": 26, "text": "d", "x": 487.859375, "width": 12.1875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 420, "y": 10, "width": 190, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 40, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 42, "descent": 14 },
+          "lines": [
+            {
+              "x": 420,
+              "y": 2,
+              "width": 211.765625,
+              "height": 56,
+              "baseline": 44,
+              "text": "Wide word",
+              "glyphs": [
+                { "index": 0, "text": "W", "x": 420, "width": 39.046875 },
+                { "index": 1, "text": "i", "x": 459.03125, "width": 9.859375 },
+                { "index": 2, "text": "d", "x": 468.875, "width": 27.046875 },
+                { "index": 3, "text": "e", "x": 495.90625, "width": 24.828125 },
+                { "index": 4, "text": " ", "x": 520.71875, "width": 10.6875 },
+                { "index": 5, "text": "w", "x": 531.390625, "width": 32.8125 },
+                { "index": 6, "text": "o", "x": 564.1875, "width": 25.625 },
+                { "index": 7, "text": "r", "x": 589.796875, "width": 14.9375 },
+                { "index": 8, "text": "d", "x": 604.71875, "width": 27.046875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 12, "y": 64, "width": 180, "height": 34 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 20, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 21, "descent": 6 },
+          "lines": [
+            {
+              "x": 12,
+              "y": 62,
+              "width": 161.96875,
+              "height": 27,
+              "baseline": 83,
+              "text": "Three lines of text",
+              "glyphs": [
+                { "index": 0, "text": "T", "x": 12, "width": 12.390625 },
+                { "index": 1, "text": "h", "x": 24.375, "width": 11.75 },
+                { "index": 2, "text": "r", "x": 36.109375, "width": 7.703125 },
+                { "index": 3, "text": "e", "x": 43.796875, "width": 10.078125 },
+                { "index": 4, "text": "e", "x": 53.859375, "width": 10.0625 },
+                { "index": 5, "text": " ", "x": 63.90625, "width": 4.875 },
+                { "index": 6, "text": "l", "x": 68.765625, "width": 6.046875 },
+                { "index": 7, "text": "i", "x": 74.796875, "width": 6.03125 },
+                { "index": 8, "text": "n", "x": 80.8125, "width": 11.890625 },
+                { "index": 9, "text": "e", "x": 92.6875, "width": 10.078125 },
+                { "index": 10, "text": "s", "x": 102.75, "width": 8.671875 },
+                { "index": 11, "text": " ", "x": 111.40625, "width": 4.875 },
+                { "index": 12, "text": "o", "x": 116.265625, "width": 11.078125 },
+                { "index": 13, "text": "f", "x": 127.328125, "width": 6.859375 },
+                { "index": 14, "text": " ", "x": 134.171875, "width": 4.875 },
+                { "index": 15, "text": "t", "x": 139.03125, "width": 7.4375 },
+                { "index": 16, "text": "e", "x": 146.453125, "width": 9.71875 },
+                { "index": 17, "text": "x", "x": 156.15625, "width": 10.390625 },
+                { "index": 18, "text": "t", "x": 166.53125, "width": 7.4375 }
+              ]
+            },
+            {
+              "x": 12,
+              "y": 86,
+              "width": 146.734375,
+              "height": 27,
+              "baseline": 107,
+              "text": "in a box that has",
+              "glyphs": [
+                { "index": 20, "text": "i", "x": 12, "width": 6.03125 },
+                { "index": 21, "text": "n", "x": 18.015625, "width": 11.890625 },
+                { "index": 22, "text": " ", "x": 29.890625, "width": 4.875 },
+                { "index": 23, "text": "a", "x": 34.75, "width": 10.125 },
+                { "index": 24, "text": " ", "x": 44.859375, "width": 4.875 },
+                { "index": 25, "text": "b", "x": 49.71875, "width": 10.90625 },
+                { "index": 26, "text": "o", "x": 60.609375, "width": 10.84375 },
+                { "index": 27, "text": "x", "x": 71.4375, "width": 10.390625 },
+                { "index": 28, "text": " ", "x": 81.8125, "width": 4.875 },
+                { "index": 29, "text": "t", "x": 86.671875, "width": 7.4375 },
+                { "index": 30, "text": "h", "x": 94.09375, "width": 11.75 },
+                { "index": 31, "text": "a", "x": 105.828125, "width": 10.125 },
+                { "index": 32, "text": "t", "x": 115.9375, "width": 7.4375 },
+                { "index": 33, "text": " ", "x": 123.359375, "width": 4.875 },
+                { "index": 34, "text": "h", "x": 128.21875, "width": 11.75 },
+                { "index": 35, "text": "a", "x": 139.953125, "width": 10.109375 },
+                { "index": 36, "text": "s", "x": 150.046875, "width": 8.6875 }
+              ]
+            },
+            {
+              "x": 12,
+              "y": 110,
+              "width": 167.90625,
+              "height": 27,
+              "baseline": 131,
+              "text": "room for one and a",
+              "glyphs": [
+                { "index": 38, "text": "r", "x": 12, "width": 7.6875 },
+                { "index": 39, "text": "o", "x": 19.671875, "width": 11.078125 },
+                { "index": 40, "text": "o", "x": 30.734375, "width": 11.078125 },
+                { "index": 41, "text": "m", "x": 41.796875, "width": 17.265625 },
+                { "index": 42, "text": " ", "x": 59.046875, "width": 4.875 },
+                { "index": 43, "text": "f", "x": 63.90625, "width": 6.5 },
+                { "index": 44, "text": "o", "x": 70.390625, "width": 11.078125 },
+                { "index": 45, "text": "r", "x": 81.453125, "width": 7.6875 },
+                { "index": 46, "text": " ", "x": 89.125, "width": 4.875 },
+                { "index": 47, "text": "o", "x": 93.984375, "width": 11.078125 },
+                { "index": 48, "text": "n", "x": 105.046875, "width": 11.90625 },
+                { "index": 49, "text": "e", "x": 116.9375, "width": 10.0625 },
+                { "index": 50, "text": " ", "x": 126.984375, "width": 4.890625 },
+                { "index": 51, "text": "a", "x": 131.859375, "width": 10.109375 },
+                { "index": 52, "text": "n", "x": 141.953125, "width": 11.890625 },
+                { "index": 53, "text": "d", "x": 153.828125, "width": 11.125 },
+                { "index": 54, "text": " ", "x": 164.9375, "width": 4.875 },
+                { "index": 55, "text": "a", "x": 169.796875, "width": 10.109375 }
+              ]
+            },
+            {
+              "x": 12,
+              "y": 134,
+              "width": 108.8125,
+              "height": 27,
+              "baseline": 155,
+              "text": "half of them",
+              "glyphs": [
+                { "index": 57, "text": "h", "x": 12, "width": 11.75 },
+                { "index": 58, "text": "a", "x": 23.734375, "width": 10.109375 },
+                { "index": 59, "text": "l", "x": 33.828125, "width": 6.046875 },
+                { "index": 60, "text": "f", "x": 39.859375, "width": 6.84375 },
+                { "index": 61, "text": " ", "x": 46.6875, "width": 4.875 },
+                { "index": 62, "text": "o", "x": 51.546875, "width": 11.078125 },
+                { "index": 63, "text": "f", "x": 62.609375, "width": 6.859375 },
+                { "index": 64, "text": " ", "x": 69.453125, "width": 4.875 },
+                { "index": 65, "text": "t", "x": 74.3125, "width": 7.4375 },
+                { "index": 66, "text": "h", "x": 81.734375, "width": 11.75 },
+                { "index": 67, "text": "e", "x": 93.46875, "width": 10.078125 },
+                { "index": 68, "text": "m", "x": 103.53125, "width": 17.28125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 212, "y": 64, "width": 180, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4.0",
+      "tag": "span",
+      "display": "inline",
+      "box": { "x": 212, "y": 63, "width": 117.375, "height": 89 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 212, "y": 63, "width": 117.375, "height": 45 },
+        { "x": 212, "y": 107, "width": 111.875, "height": 45 }
+      ],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 34, "lineHeight": 44, "letterSpacing": 0, "kerning": "auto", "ascent": 35, "descent": 10 },
+          "lines": [
+            {
+              "x": 212,
+              "y": 63,
+              "width": 117.375,
+              "height": 45,
+              "baseline": 98,
+              "text": "Shadow",
+              "glyphs": [
+                { "index": 0, "text": "S", "x": 212, "width": 18.234375 },
+                { "index": 1, "text": "h", "x": 230.21875, "width": 19.96875 },
+                { "index": 2, "text": "a", "x": 250.171875, "width": 17.1875 },
+                { "index": 3, "text": "d", "x": 267.34375, "width": 18.890625 },
+                { "index": 4, "text": "o", "x": 286.21875, "width": 18.40625 },
+                { "index": 5, "text": "w", "x": 304.609375, "width": 24.765625 }
+              ]
+            },
+            {
+              "x": 212,
+              "y": 107,
+              "width": 111.875,
+              "height": 45,
+              "baseline": 142,
+              "text": "outside",
+              "glyphs": [
+                { "index": 7, "text": "o", "x": 212, "width": 18.8125 },
+                { "index": 8, "text": "u", "x": 230.796875, "width": 19.53125 },
+                { "index": 9, "text": "t", "x": 250.3125, "width": 12.625 },
+                { "index": 10, "text": "s", "x": 262.921875, "width": 14.734375 },
+                { "index": 11, "text": "i", "x": 277.640625, "width": 10.25 },
+                { "index": 12, "text": "d", "x": 287.875, "width": 18.890625 },
+                { "index": 13, "text": "e", "x": 306.75, "width": 17.125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 420, "y": 64, "width": 190, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.99863, -0.052336, 0.052336, 0.99863, 0, 0)",
+      "transformOrigin": "95px 20px",
+      "paintedBounds": { "x": 419.0834655761719, "y": 59.05549240112305, "width": 191.83303833007812, "height": 49.88901138305664 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 24, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 25, "descent": 8 },
+          "lines": [
+            {
+              "x": 420,
+              "y": 67,
+              "width": 215.59375,
+              "height": 33,
+              "baseline": 92,
+              "text": "A turned box, long",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 420, "width": 16.1875 },
+                { "index": 1, "text": " ", "x": 436.171875, "width": 6.421875 },
+                { "index": 2, "text": "t", "x": 442.578125, "width": 8.75 },
+                { "index": 3, "text": "u", "x": 451.3125, "width": 15.375 },
+                { "index": 4, "text": "r", "x": 466.671875, "width": 8.96875 },
+                { "index": 5, "text": "n", "x": 475.625, "width": 15.375 },
+                { "index": 6, "text": "e", "x": 490.984375, "width": 14.890625 },
+                { "index": 7, "text": "d", "x": 505.859375, "width": 16.25 },
+                { "index": 8, "text": " ", "x": 522.09375, "width": 6.421875 },
+                { "index": 9, "text": "b", "x": 528.5, "width": 16.234375 },
+                { "index": 10, "text": "o", "x": 544.71875, "width": 15.375 },
+                { "index": 11, "text": "x", "x": 560.078125, "width": 11.515625 },
+                { "index": 12, "text": ",", "x": 571.578125, "width": 4.765625 },
+                { "index": 13, "text": " ", "x": 576.328125, "width": 6.421875 },
+                { "index": 14, "text": "l", "x": 582.734375, "width": 5.921875 },
+                { "index": 15, "text": "o", "x": 588.640625, "width": 15.375 },
+                { "index": 16, "text": "n", "x": 604, "width": 15.375 },
+                { "index": 17, "text": "g", "x": 619.359375, "width": 16.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 12, "y": 124.390625, "width": 180.296875, "height": 30.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 24, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 25, "descent": 8 },
+          "lines": [
+            {
+              "x": 12,
+              "y": 127.390625,
+              "width": 287.84375,
+              "height": 33,
+              "baseline": 152.390625,
+              "text": "Between two pixels, also",
+              "glyphs": [
+                { "index": 0, "text": "B", "x": 12, "width": 14.71875 },
+                { "index": 1, "text": "e", "x": 26.703125, "width": 14.890625 },
+                { "index": 2, "text": "t", "x": 41.578125, "width": 8.75 },
+                { "index": 3, "text": "w", "x": 50.3125, "width": 19.703125 },
+                { "index": 4, "text": "e", "x": 70, "width": 14.890625 },
+                { "index": 5, "text": "e", "x": 84.875, "width": 14.90625 },
+                { "index": 6, "text": "n", "x": 99.765625, "width": 15.375 },
+                { "index": 7, "text": " ", "x": 115.125, "width": 6.421875 },
+                { "index": 8, "text": "t", "x": 121.53125, "width": 8.75 },
+                { "index": 9, "text": "w", "x": 130.265625, "width": 19.6875 },
+                { "index": 10, "text": "o", "x": 149.9375, "width": 15.375 },
+                { "index": 11, "text": " ", "x": 165.296875, "width": 6.4375 },
+                { "index": 12, "text": "p", "x": 171.71875, "width": 16.234375 },
+                { "index": 13, "text": "i", "x": 187.9375, "width": 5.921875 },
+                { "index": 14, "text": "x", "x": 193.84375, "width": 11.5 },
+                { "index": 15, "text": "e", "x": 205.328125, "width": 14.90625 },
+                { "index": 16, "text": "l", "x": 220.21875, "width": 5.921875 },
+                { "index": 17, "text": "s", "x": 226.125, "width": 12.53125 },
+                { "index": 18, "text": ",", "x": 238.640625, "width": 4.78125 },
+                { "index": 19, "text": " ", "x": 243.40625, "width": 6.421875 },
+                { "index": 20, "text": "a", "x": 249.8125, "width": 16.234375 },
+                { "index": 21, "text": "l", "x": 266.03125, "width": 5.921875 },
+                { "index": 22, "text": "s", "x": 271.9375, "width": 12.546875 },
+                { "index": 23, "text": "o", "x": 284.46875, "width": 15.375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 212, "y": 124, "width": 180, "height": 34 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 24, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 25, "descent": 8 },
+          "lines": [
+            {
+              "x": 212,
+              "y": 127,
+              "width": 272.6875,
+              "height": 33,
+              "baseline": 152,
+              "text": "A translucent box, long",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 212, "width": 16.1875 },
+                { "index": 1, "text": " ", "x": 228.171875, "width": 6.421875 },
+                { "index": 2, "text": "t", "x": 234.578125, "width": 8.75 },
+                { "index": 3, "text": "r", "x": 243.3125, "width": 8.96875 },
+                { "index": 4, "text": "a", "x": 252.265625, "width": 16.234375 },
+                { "index": 5, "text": "n", "x": 268.484375, "width": 15.375 },
+                { "index": 6, "text": "s", "x": 283.84375, "width": 12.546875 },
+                { "index": 7, "text": "l", "x": 296.375, "width": 5.921875 },
+                { "index": 8, "text": "u", "x": 302.28125, "width": 15.375 },
+                { "index": 9, "text": "c", "x": 317.640625, "width": 14.578125 },
+                { "index": 10, "text": "e", "x": 332.203125, "width": 14.90625 },
+                { "index": 11, "text": "n", "x": 347.09375, "width": 15.375 },
+                { "index": 12, "text": "t", "x": 362.453125, "width": 8.75 },
+                { "index": 13, "text": " ", "x": 371.1875, "width": 6.421875 },
+                { "index": 14, "text": "b", "x": 377.59375, "width": 16.234375 },
+                { "index": 15, "text": "o", "x": 393.8125, "width": 15.375 },
+                { "index": 16, "text": "x", "x": 409.171875, "width": 11.515625 },
+                { "index": 17, "text": ",", "x": 420.671875, "width": 4.765625 },
+                { "index": 18, "text": " ", "x": 425.421875, "width": 6.421875 },
+                { "index": 19, "text": "l", "x": 431.828125, "width": 5.921875 },
+                { "index": 20, "text": "o", "x": 437.734375, "width": 15.375 },
+                { "index": 21, "text": "n", "x": 453.09375, "width": 15.375 },
+                { "index": 22, "text": "g", "x": 468.453125, "width": 16.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.8",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 420, "y": 124, "width": 120, "height": 24 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.5, 0, 0, 1.5, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 420, "y": 124, "width": 180, "height": 36 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 20, "lineHeight": 30, "letterSpacing": 0, "kerning": "auto", "ascent": 21, "descent": 6 },
+          "lines": [
+            {
+              "x": 420,
+              "y": 125,
+              "width": 195.203125,
+              "height": 27,
+              "baseline": 146,
+              "text": "A larger box, long line",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 420, "width": 13.28125 },
+                { "index": 1, "text": " ", "x": 433.265625, "width": 4.875 },
+                { "index": 2, "text": "l", "x": 438.125, "width": 6.046875 },
+                { "index": 3, "text": "a", "x": 444.15625, "width": 10.109375 },
+                { "index": 4, "text": "r", "x": 454.25, "width": 7.703125 },
+                { "index": 5, "text": "g", "x": 461.9375, "width": 10.53125 },
+                { "index": 6, "text": "e", "x": 472.453125, "width": 10.078125 },
+                { "index": 7, "text": "r", "x": 482.515625, "width": 7.6875 },
+                { "index": 8, "text": " ", "x": 490.1875, "width": 4.875 },
+                { "index": 9, "text": "b", "x": 495.046875, "width": 10.921875 },
+                { "index": 10, "text": "o", "x": 505.953125, "width": 10.828125 },
+                { "index": 11, "text": "x", "x": 516.765625, "width": 10.40625 },
+                { "index": 12, "text": ",", "x": 527.15625, "width": 4.875 },
+                { "index": 13, "text": " ", "x": 532.015625, "width": 4.875 },
+                { "index": 14, "text": "l", "x": 536.875, "width": 6.03125 },
+                { "index": 15, "text": "o", "x": 542.890625, "width": 11.078125 },
+                { "index": 16, "text": "n", "x": 553.953125, "width": 11.890625 },
+                { "index": 17, "text": "g", "x": 565.828125, "width": 10.546875 },
+                { "index": 18, "text": " ", "x": 576.359375, "width": 4.875 },
+                { "index": 19, "text": "l", "x": 581.21875, "width": 6.03125 },
+                { "index": 20, "text": "i", "x": 587.234375, "width": 6.03125 },
+                { "index": 21, "text": "n", "x": 593.25, "width": 11.890625 },
+                { "index": 22, "text": "e", "x": 605.125, "width": 10.078125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.9",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 12, "y": 180, "width": 180, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 20, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 21, "descent": 6 },
+          "lines": [
+            {
+              "x": 12,
+              "y": 178,
+              "width": 167.171875,
+              "height": 27,
+              "baseline": 199,
+              "text": "Text before a block",
+              "glyphs": [
+                { "index": 0, "text": "T", "x": 12, "width": 11.125 },
+                { "index": 1, "text": "e", "x": 23.109375, "width": 9.71875 },
+                { "index": 2, "text": "x", "x": 32.8125, "width": 10.390625 },
+                { "index": 3, "text": "t", "x": 43.1875, "width": 7.4375 },
+                { "index": 4, "text": " ", "x": 50.609375, "width": 4.875 },
+                { "index": 5, "text": "b", "x": 55.46875, "width": 10.921875 },
+                { "index": 6, "text": "e", "x": 66.375, "width": 10.078125 },
+                { "index": 7, "text": "f", "x": 76.4375, "width": 6.484375 },
+                { "index": 8, "text": "o", "x": 82.90625, "width": 11.078125 },
+                { "index": 9, "text": "r", "x": 93.96875, "width": 7.703125 },
+                { "index": 10, "text": "e", "x": 101.65625, "width": 10.078125 },
+                { "index": 11, "text": " ", "x": 111.71875, "width": 4.875 },
+                { "index": 12, "text": "a", "x": 116.578125, "width": 10.109375 },
+                { "index": 13, "text": " ", "x": 126.671875, "width": 4.875 },
+                { "index": 14, "text": "b", "x": 131.53125, "width": 10.921875 },
+                { "index": 15, "text": "l", "x": 142.4375, "width": 6.03125 },
+                { "index": 16, "text": "o", "x": 148.453125, "width": 11.078125 },
+                { "index": 17, "text": "c", "x": 159.515625, "width": 9.328125 },
+                { "index": 18, "text": "k", "x": 168.828125, "width": 10.34375 }
+              ]
+            }
+          ]
+        },
+        {
+          "node": 2,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 20, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 21, "descent": 6 },
+          "lines": [
+            {
+              "x": 12,
+              "y": 218,
+              "width": 179.453125,
+              "height": 27,
+              "baseline": 239,
+              "text": "and text after it that",
+              "glyphs": [
+                { "index": 0, "text": "a", "x": 12, "width": 10.109375 },
+                { "index": 1, "text": "n", "x": 22.09375, "width": 11.890625 },
+                { "index": 2, "text": "d", "x": 33.96875, "width": 11.125 },
+                { "index": 3, "text": " ", "x": 45.078125, "width": 4.875 },
+                { "index": 4, "text": "t", "x": 49.9375, "width": 7.4375 },
+                { "index": 5, "text": "e", "x": 57.359375, "width": 9.703125 },
+                { "index": 6, "text": "x", "x": 67.046875, "width": 10.40625 },
+                { "index": 7, "text": "t", "x": 77.4375, "width": 7.4375 },
+                { "index": 8, "text": " ", "x": 84.859375, "width": 4.875 },
+                { "index": 9, "text": "a", "x": 89.71875, "width": 10.109375 },
+                { "index": 10, "text": "f", "x": 99.8125, "width": 6.640625 },
+                { "index": 11, "text": "t", "x": 106.4375, "width": 7.4375 },
+                { "index": 12, "text": "e", "x": 113.859375, "width": 10.0625 },
+                { "index": 13, "text": "r", "x": 123.90625, "width": 7.703125 },
+                { "index": 14, "text": " ", "x": 131.59375, "width": 4.875 },
+                { "index": 15, "text": "i", "x": 136.453125, "width": 6.03125 },
+                { "index": 16, "text": "t", "x": 142.46875, "width": 7.4375 },
+                { "index": 17, "text": " ", "x": 149.890625, "width": 4.875 },
+                { "index": 18, "text": "t", "x": 154.75, "width": 7.4375 },
+                { "index": 19, "text": "h", "x": 162.171875, "width": 11.75 },
+                { "index": 20, "text": "a", "x": 173.90625, "width": 10.125 },
+                { "index": 21, "text": "t", "x": 184.015625, "width": 7.4375 }
+              ]
+            },
+            {
+              "x": 12,
+              "y": 242,
+              "width": 134.59375,
+              "height": 27,
+              "baseline": 263,
+              "text": "is cut off below",
+              "glyphs": [
+                { "index": 23, "text": "i", "x": 12, "width": 6.03125 },
+                { "index": 24, "text": "s", "x": 18.015625, "width": 8.671875 },
+                { "index": 25, "text": " ", "x": 26.671875, "width": 4.875 },
+                { "index": 26, "text": "c", "x": 31.53125, "width": 9.34375 },
+                { "index": 27, "text": "u", "x": 40.859375, "width": 11.484375 },
+                { "index": 28, "text": "t", "x": 52.328125, "width": 7.4375 },
+                { "index": 29, "text": " ", "x": 59.75, "width": 4.875 },
+                { "index": 30, "text": "o", "x": 64.609375, "width": 11.078125 },
+                { "index": 31, "text": "f", "x": 75.671875, "width": 6.859375 },
+                { "index": 32, "text": "f", "x": 82.515625, "width": 6.859375 },
+                { "index": 33, "text": " ", "x": 89.359375, "width": 4.875 },
+                { "index": 34, "text": "b", "x": 94.21875, "width": 10.90625 },
+                { "index": 35, "text": "e", "x": 105.109375, "width": 10.078125 },
+                { "index": 36, "text": "l", "x": 115.171875, "width": 6.03125 },
+                { "index": 37, "text": "o", "x": 121.1875, "width": 10.84375 },
+                { "index": 38, "text": "w", "x": 132.015625, "width": 14.578125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.9.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 12, "y": 204, "width": 240, "height": 16 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.10",
+      "tag": "div",
+      "display": "flex",
+      "box": { "x": 212, "y": 180, "width": 180, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 24, "lineHeight": 50, "letterSpacing": 0, "kerning": "auto", "ascent": 25, "descent": 8 },
+          "lines": [
+            {
+              "x": 212,
+              "y": 188,
+              "width": 260.21875,
+              "height": 33,
+              "baseline": 213,
+              "text": "Text right in a row, cut",
+              "glyphs": [
+                { "index": 0, "text": "T", "x": 212, "width": 12.984375 },
+                { "index": 1, "text": "e", "x": 224.96875, "width": 14.90625 },
+                { "index": 2, "text": "x", "x": 239.859375, "width": 11.515625 },
+                { "index": 3, "text": "t", "x": 251.359375, "width": 8.75 },
+                { "index": 4, "text": " ", "x": 260.09375, "width": 6.421875 },
+                { "index": 5, "text": "r", "x": 266.5, "width": 8.96875 },
+                { "index": 6, "text": "i", "x": 275.453125, "width": 5.921875 },
+                { "index": 7, "text": "g", "x": 281.359375, "width": 16.234375 },
+                { "index": 8, "text": "h", "x": 297.578125, "width": 15.375 },
+                { "index": 9, "text": "t", "x": 312.9375, "width": 8.75 },
+                { "index": 10, "text": " ", "x": 321.671875, "width": 6.421875 },
+                { "index": 11, "text": "i", "x": 328.078125, "width": 5.921875 },
+                { "index": 12, "text": "n", "x": 333.984375, "width": 15.375 },
+                { "index": 13, "text": " ", "x": 349.34375, "width": 6.421875 },
+                { "index": 14, "text": "a", "x": 355.75, "width": 16.234375 },
+                { "index": 15, "text": " ", "x": 371.96875, "width": 6.4375 },
+                { "index": 16, "text": "r", "x": 378.390625, "width": 8.953125 },
+                { "index": 17, "text": "o", "x": 387.328125, "width": 15.390625 },
+                { "index": 18, "text": "w", "x": 402.703125, "width": 19.6875 },
+                { "index": 19, "text": ",", "x": 422.375, "width": 4.765625 },
+                { "index": 20, "text": " ", "x": 427.125, "width": 6.421875 },
+                { "index": 21, "text": "c", "x": 433.53125, "width": 14.59375 },
+                { "index": 22, "text": "u", "x": 448.109375, "width": 15.375 },
+                { "index": 23, "text": "t", "x": 463.46875, "width": 8.75 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.11",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 420, "y": 180, "width": 190, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 20, "lineHeight": 24, "letterSpacing": 0, "kerning": "auto", "ascent": 21, "descent": 6 },
+          "lines": [
+            {
+              "x": 420,
+              "y": 178,
+              "width": 166.40625,
+              "height": 27,
+              "baseline": 199,
+              "text": "A box in the text is",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 420, "width": 13.28125 },
+                { "index": 1, "text": " ", "x": 433.265625, "width": 4.875 },
+                { "index": 2, "text": "b", "x": 438.125, "width": 10.921875 },
+                { "index": 3, "text": "o", "x": 449.03125, "width": 10.84375 },
+                { "index": 4, "text": "x", "x": 459.859375, "width": 10.390625 },
+                { "index": 5, "text": " ", "x": 470.234375, "width": 4.875 },
+                { "index": 6, "text": "i", "x": 475.09375, "width": 6.03125 },
+                { "index": 7, "text": "n", "x": 481.109375, "width": 11.890625 },
+                { "index": 8, "text": " ", "x": 492.984375, "width": 4.890625 },
+                { "index": 9, "text": "t", "x": 497.859375, "width": 7.421875 },
+                { "index": 10, "text": "h", "x": 505.265625, "width": 11.765625 },
+                { "index": 11, "text": "e", "x": 517.015625, "width": 10.078125 },
+                { "index": 12, "text": " ", "x": 527.078125, "width": 4.875 },
+                { "index": 13, "text": "t", "x": 531.9375, "width": 7.4375 },
+                { "index": 14, "text": "e", "x": 539.359375, "width": 9.703125 },
+                { "index": 15, "text": "x", "x": 549.046875, "width": 10.40625 },
+                { "index": 16, "text": "t", "x": 559.4375, "width": 7.4375 },
+                { "index": 17, "text": " ", "x": 566.859375, "width": 4.875 },
+                { "index": 18, "text": "i", "x": 571.71875, "width": 6.03125 },
+                { "index": 19, "text": "s", "x": 577.734375, "width": 8.671875 }
+              ]
+            },
+            {
+              "x": 420,
+              "y": 202,
+              "width": 92.234375,
+              "height": 27,
+              "baseline": 223,
+              "text": "cut off too",
+              "glyphs": [
+                { "index": 21, "text": "c", "x": 420, "width": 9.328125 },
+                { "index": 22, "text": "u", "x": 429.3125, "width": 11.5 },
+                { "index": 23, "text": "t", "x": 440.796875, "width": 7.4375 },
+                { "index": 24, "text": " ", "x": 448.21875, "width": 4.875 },
+                { "index": 25, "text": "o", "x": 453.078125, "width": 11.0625 },
+                { "index": 26, "text": "f", "x": 464.125, "width": 6.859375 },
+                { "index": 27, "text": "f", "x": 470.96875, "width": 6.859375 },
+                { "index": 28, "text": " ", "x": 477.8125, "width": 4.875 },
+                { "index": 29, "text": "t", "x": 482.671875, "width": 7.4375 },
+                { "index": 30, "text": "o", "x": 490.09375, "width": 11.078125 },
+                { "index": 31, "text": "o", "x": 501.15625, "width": 11.078125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.11.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 570, "y": 200, "width": 80, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.12",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 420, "y": 250, "width": 190, "height": 90 },
+      "padding": [0, 0, 0, 0],
+      "border": [6, 6, 6, 6],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 60, "lineHeight": 78, "letterSpacing": 0, "kerning": "auto", "ascent": 63, "descent": 21 },
+          "lines": [
+            {
+              "x": 426,
+              "y": 253,
+              "width": 199.03125,
+              "height": 84,
+              "baseline": 316,
+              "text": "Halves",
+              "glyphs": [
+                { "index": 0, "text": "H", "x": 426, "width": 41.53125 },
+                { "index": 1, "text": "a", "x": 467.515625, "width": 40.578125 },
+                { "index": 2, "text": "l", "x": 508.078125, "width": 14.765625 },
+                { "index": 3, "text": "v", "x": 522.828125, "width": 33.671875 },
+                { "index": 4, "text": "e", "x": 556.484375, "width": 37.21875 },
+                { "index": 5, "text": "s", "x": 593.6875, "width": 31.34375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.13",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 12, "y": 256, "width": 106, "height": 96 },
+      "padding": [8, 8, 8, 8],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.14",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 130, "y": 256, "width": 106, "height": 96 },
+      "padding": [8, 8, 8, 8],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.15",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 250, "y": 256, "width": 90, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}

@@ -24,8 +24,21 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
     let Laid { boxes, placed, lines, found } = move laid
     let p = Painter { sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
+    if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, found, .. } = move p
     Painted { list: bvideo.contract.DisplayList { width, height, resources, commands }, found }
+}
+
+/// Whether a display list can hold all this. Counts at least the bytes that it takes.
+priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
+    let bytes = 100 + resources * 40
+    for command in commands {
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
+        if many > bvideo.contract.MAX_RECORDS { return false }
+        // A ring takes 114, a glyph 12 and a stop 20.
+        bytes += 120 + many * 20
+    }
+    commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
 priv struct Painter {
@@ -44,10 +57,19 @@ priv struct Painter {
     maps: Vec<[f64; 6]>
     /// How many of them were opened outside of the group that is being painted. They stay open in it.
     base: u64
+    /// Groups with an opacity that are open.
+    layers: u64 = 0
 }
 
+/// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
+priv const LARGEST_SCALE: f64 = 10_000_000.0
+/// How far that box reaches, in pixels.
+priv const FARTHEST: f64 = 300_000_000.0
+/// What the painting of one box opens and closes again: a clip and a transform.
+priv const MOST_OPEN_IN_A_BOX: u64 = 2
+
 /// A part of the page.
-@derive(Copy)
+@derive(Copy, Eq)
 priv struct Extent { left: f64, top: f64, right: f64, bottom: f64 }
 
 /// `is_thin` if a clip in it is thinner than half a pixel, but shows a whole one.
@@ -197,10 +219,17 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     p.base = p.open.len()
     if !s.transform.is_empty() {
         let m = p.matrix(at)
+        let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
+        // Also if one of them is not a number.
+        if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
         p.commands.push(.PushTransform { matrix: m })
-        p.maps.push(times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()]))
+        p.maps.push(map)
     }
-    if s.opacity < 1.0 { p.commands.push(.PushLayer { opacity: f(s.opacity) }) }
+    if s.opacity < 1.0 {
+        p.commands.push(.PushLayer { opacity: f(s.opacity) })
+        p.layers += 1
+    }
+    p.check_depth(at, if s.opacity < 1.0 { "opacity" } else { "transform" })
     before
 }
 
@@ -211,7 +240,10 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         return
     }
     while p.open.len() > p.base { p.close_clip() }
-    if s.opacity < 1.0 { p.commands.push(.PopLayer) }
+    if s.opacity < 1.0 {
+        p.commands.push(.PopLayer)
+        p.layers -= 1
+    }
     if !s.transform.is_empty() {
         p.commands.push(.PopTransform)
         p.maps.truncate(p.maps.len() - 1)
@@ -240,7 +272,25 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
         let area = mapped(p.map(), p.raw(clip, p.placed[clip].border, Edges {}))
         p.cuts.push(Cut { area: both(p.cut().area, area), is_thin: p.cut().is_thin || p.is_cut_thin(clip) })
         p.open.push(clip)
+        p.check_reach(clip, area)
+        p.check_depth(clip, "overflow")
     }
+}
+
+/// A display list has a limit for what is open at the same time.
+fn Painter.check_depth(mut p: Painter, at: u64, feature: str) {
+    if p.open.len() + p.maps.len() + p.layers + MOST_OPEN_IN_A_BOX > bvideo.contract.MAX_DEPTH {
+        p.refuse(at, feature, "too many elements with a transform, an opacity or `overflow: hidden` are inside each other", "Remove some of them. About ${bvideo.contract.MAX_DEPTH} are possible.")
+    }
+}
+
+/// Chromium draws nothing of what reaches too far.
+fn Painter.check_reach(mut p: Painter, at: u64, area: Extent) {
+    if !(area.left >= -FARTHEST && area.top >= -FARTHEST && area.right <= FARTHEST && area.bottom <= FARTHEST) { p.refuse_size(at) }
+}
+
+fn Painter.refuse_size(mut p: Painter, at: u64) {
+    p.refuse(at, "transform", "with all transforms around it, this element is too large or too far away", "Use smaller scales and distances, and no skew of 90 degrees.")
 }
 
 fn Painter.refuse(mut p: Painter, at: u64, feature: str, message: str, fix: str) { p.found.error("BV5010", feature, message, p.boxes[at].source.clone(), fix) }
@@ -562,7 +612,9 @@ fn Painter.cut_shape(mut p: Painter, at: u64) -> bvideo.contract.RoundedRect {
 /// before they are rounded. It shows in thin clips, and where a box ends exactly at a clip that a transform
 /// puts between two pixels.
 fn Painter.is_seen(mut p: Painter, at: u64, area: Extent) -> bool {
-    let a = both(mapped(p.map(), area), p.cut().area)
+    let place = mapped(p.map(), area)
+    if area != EVERYWHERE { p.check_reach(at, place) }
+    let a = both(place, p.cut().area)
     let least = std.f64.min(a.right - a.left, a.bottom - a.top)
     if p.cut().is_thin && p.sites[at].is_turned && least.abs() <= 0.0001 {
         // The rounding of 32-bit numbers in Chromium decides.
@@ -644,7 +696,10 @@ priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: b
 fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     let items = p.items(at)
     if items.is_empty() { return }
-    p.clip_to(p.sites[at].clips.clone(), at)
+    // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
+    let clips = p.sites[at].clips.clone()
+    if p.boxes[at].style.clips { clips.push(at) }
+    p.clip_to(clips, at)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
         if !item.is_text {
@@ -673,10 +728,11 @@ fn Painter.items(mut p: Painter, at: u64) -> Vec<LineItem> {
     let parts = p.boxes[at].paragraph.parts.clone()
     for part in 0..parts.len() {
         match parts[part] {
+            // Clear text too, because it counts for the clips around it.
             .Text { node, .. } => {
                 for i in 0..p.lines[at].pieces.len() {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() && piece.color.a > 0.0 { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
+                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
                 }
             },
             .Open { look, .. } => {
