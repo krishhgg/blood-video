@@ -2,11 +2,22 @@
   "name": "blood-video-fixtures",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["title-card", "refusals/audio-and-blur", "refusals/late-audio"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "title-card",
+    "refusals/audio-and-blur",
+    "refusals/late-audio",
+    "api-values"
+  ],
   "scripts": {
     "test": "node --test scripts/*.test.mjs",
-    "typecheck": "tsc --noEmit -p title-card && tsc --noEmit -p refusals/audio-and-blur && tsc --noEmit -p refusals/late-audio",
+    "typecheck": "tsc --noEmit -p title-card && tsc --noEmit -p refusals/audio-and-blur && tsc --noEmit -p refusals/late-audio && tsc --noEmit -p api-values",
     "media": "node scripts/make-media.mjs"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.550",
+    "@remotion/renderer": "4.0.550"
   }
 }

@@ -10,6 +10,9 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
+| `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
+| `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
+| `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
@@ -96,6 +99,54 @@ node tools/reference/compare.mjs REFERENCE CANDIDATE \
 - Exit codes: 0 passed, 1 failed, 2 could not compare, 3 no limit given.
 
 The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_sample_covariance=False`) to 12 decimal places on four of the layout pages.
+
+## Remotion references
+
+`capture-remotion.mjs` runs the pinned Remotion 4.0.550 through its documented API. It writes the 150 title card frames as lossless PNG, an MP4 with the default H.264 settings, and the observed values.
+
+```sh
+npm --prefix fixtures ci
+npm --prefix tools/reference ci
+(cd tools/reference && npx playwright install-deps chromium)   # Linux system packages
+node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/title-card/reference/linux-x64
+```
+
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Reference workflow also uploads the output as artifacts.
+
+Judge a render of ours with the crops, so that missing text cannot hide in the whole-frame score:
+
+```sh
+node tools/reference/compare.mjs out/remotion/run-1/frames OUR_FRAMES --boxes fixtures/title-card/crops.json --min-ssim N
+```
+
+**The two reference browsers differ.** Remotion 4.0.550 downloads its own Chrome Headless Shell. The layout references use the one from Playwright 1.66.1. Each `environment.json` has its version and flags. Compare the title card with the Remotion frames only.
+
+Remotion sets `--video-threads` anew for each launch, and the value can change between two runs on one machine. `environment.json` names that flag without its value, so that two runs can have the same bytes. Every other flag is recorded as it was.
+
+### Observed values
+
+`fixtures/title-card/reference/linux-x64/values/` has one file each for `Easing`, `interpolate`, `spring` (with `measureSpring`) and `Sequence`. A case has the call, its options, the inputs and the outputs at full precision. JSON has no `NaN`, infinities or negative zero, so these are strings. A call that threw has `{ "error": message }`.
+
+In `sequence.json` each case has 60 entries, one per composition frame. `null` means that the child was not mounted.
+
+The browser computes these values. Another JavaScript engine can differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+
+## Baseline
+
+```sh
+node tools/reference/baseline.mjs --runs 5 --out out/baseline.json
+```
+
+Each run is a new process that bundles, opens the browser, renders, encodes and exits. The script reports the median and range of the total time and of the time to the first frame, and the peak memory of the whole process tree. By default it tries concurrency 1, 2, 4 and so on up to the core count. `--concurrency 1,2` sets the values.
+
+- The order rotates between rounds. One warm-up run is not counted.
+- Before each run it records CPU use over one second, the load average and free memory. Do not trust a run that started on a busy machine.
+- If the range of another concurrency overlaps with the best one, the script says that there is no clear winner.
+- On Linux it samples memory every 100 ms and reports PSS, which divides shared pages between processes. On macOS it samples every 250 ms and reports RSS, which counts shared pages once per process and so reads too high. A peak shorter than the interval can be missed.
+- The first frame time comes from the progress callback, so it can be a little late.
+- `--frames` shortens the render to test the script. The result is then marked `"complete": false`.
+
+There is no baseline in this repository yet. It needs a quiet machine.
 
 ## Clean room
 
