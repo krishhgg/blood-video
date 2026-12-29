@@ -36,9 +36,9 @@ seq 0 $((bundles - 1)) | xargs -n1 -P4 "$out/host-check"
 flags="${flags/"$sanitize"/-fsanitize=thread -g}"
 cat >"$out/race.c" <<'C'
 #include <pthread.h>
-int n;
-void *add(void *p) { n++; return p; }
-int main(void) { pthread_t t; pthread_create(&t, 0, add, 0); n++; pthread_join(t, 0); return 0; }
+volatile int n;
+void *add(void *p) { for (int i = 0; i < 100000; i++) n++; return p; } /* the sanitizer can miss a race that happens once */
+int main(void) { pthread_t t; pthread_create(&t, 0, add, 0); add(0); pthread_join(t, 0); return 0; }
 C
 "$CC" -fsanitize=thread -g -o "$out/race" "$out/race.c" -pthread
 if "$out/race" 2>"$out/race.txt" || ! grep -q "data race" "$out/race.txt"; then
