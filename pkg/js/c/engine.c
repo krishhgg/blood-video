@@ -22,7 +22,7 @@ double bv_scalbn(double, int);
 
 #include "../vendor/quickjs-ng/cutils.h"
 #include "../vendor/quickjs-ng/dtoa.h"
-#include "host.h"
+#include "bv_limits.h"
 
 /* One NaN for every platform: x86-64 and arm64 generate different sign bits. */
 static inline double bv_canon(double r) {
@@ -83,6 +83,13 @@ static double bv_js_strtod(const char *str) {
 #define pow(x, y) bv_js_pow(x, y)
 #define hypot(x, y) bv_js_hypot(x, y)
 
+/* Where an allocation failed, quickjs.c copies zero bytes from a null pointer. C does not allow that. */
+static inline void *bv_copy(void *to, const void *from, size_t len) {
+    return len > 0 ? memcpy(to, from, len) : to;
+}
+#undef memcpy
+#define memcpy(to, from, len) bv_copy(to, from, len)
+
 #include "../vendor/quickjs-ng/quickjs.c"
 
 /* QuickJS seeds Math.random() once per context and has no call to seed it again. */
@@ -96,17 +103,25 @@ uint64_t bv_random_state(const JSContext *ctx) {
 
 /*
  * The parser does not check every allocation: after a failed one it can read past the end of its
- * bytecode buffer. So the memory limit does not apply while it runs. If the code takes more than the
- * limit, the next allocation fails, and running it starts with one.
+ * bytecode buffer. So the memory limit does not apply while it runs. What it can take beyond the
+ * limit depends on the size of the source, which is limited instead. README.md has the numbers.
  */
 static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input, size_t input_len,
                        const char *filename, int line, int flags, int scope_idx) {
     JSMallocState *memory = &ctx->rt->malloc_state;
-    size_t limit = memory->malloc_limit;
+    BvLimits *limits = bv_limits(ctx);
+    if (input_len > limits->source) {
+        return JS_ThrowRangeError(ctx, BV_SOURCE_TOO_LARGE, input_len, limits->source);
+    }
     memory->malloc_limit = 0; /* none */
     JSValue code = __JS_EvalInternal(ctx, this_obj, input, input_len, filename, line,
                                      flags | JS_EVAL_FLAG_COMPILE_ONLY, scope_idx);
-    memory->malloc_limit = limit;
+    if (limits->memory > 0 && memory->malloc_size > limits->memory) {
+        limits->passed = true;
+        JS_FreeValue(ctx, code);
+        code = JS_ThrowOutOfMemory(ctx); /* JavaScript cannot catch this error */
+    }
+    memory->malloc_limit = limits->memory;
     if (JS_IsException(code) || (flags & JS_EVAL_FLAG_COMPILE_ONLY)) {
         return code;
     }
@@ -120,6 +135,18 @@ static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input,
     return JS_EvalFunctionInternal(ctx, code, this_obj, outer, frame);
 }
 
+/* A regular expression of ten bytes can need more than 100 KiB. Its compiler does check every
+ * allocation, so the memory limit applies to it, also inside the parser. */
+static JSValue bv_compile_regexp(JSContext *ctx, JSValueConst pattern, JSValueConst flags) {
+    JSMallocState *memory = &ctx->rt->malloc_state;
+    size_t limit = memory->malloc_limit;
+    memory->malloc_limit = bv_limits(ctx)->memory;
+    JSValue code = js_compile_regexp(ctx, pattern, flags);
+    memory->malloc_limit = limit;
+    return code;
+}
+
 void bv_protect_parser(JSContext *ctx) {
     ctx->eval_internal = bv_eval;
+    ctx->compile_regexp = bv_compile_regexp;
 }

@@ -13,6 +13,7 @@ const BAD_FRAME_RESULT: i32 = 6
 pub struct RawConfig {
     max_stack_bytes: u64
     memory_limit_bytes: u64
+    max_source_bytes: u64
     random_seed: u64
     epoch_ms: f64
 }
