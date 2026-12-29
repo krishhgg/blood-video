@@ -9,11 +9,23 @@ pub const MAX_FINDINGS: u64 = 256
 /// Longest text of the project in a diagnostic, in bytes.
 priv const MAX_QUOTE: u64 = 200
 
-fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
-    if f.list.len() == MAX_FINDINGS { return }
+fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Error, code, feature, message, source, fix) }
+
+/// The picture is drawn, but not exactly as in the browser.
+fn Findings.warning(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Warning, code, feature, message, source, fix) }
+
+priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
+    if f.list.len() == MAX_FINDINGS {
+        // An error stops the rendering, so it takes the place of a warning.
+        let .Some(at) = f.list.find_index { d => d.severity == .Warning } else { return }
+        if severity == .Warning { return }
+        let last = f.list.len() - 1
+        for i in at..last { f.list[i] = f.list[i + 1].clone() }
+        f.list.truncate(last)
+    }
     let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
     let new = bvideo.contract.Diagnostic {
-        code: code.clone(), severity: .Error, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
+        code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
     }
     if !f.list.contains(new) { f.list.push(move new) }
 }

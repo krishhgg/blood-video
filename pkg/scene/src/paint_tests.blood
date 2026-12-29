@@ -1,0 +1,310 @@
+namespace bvideo.scene
+
+/// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
+    let laid = lay_out(t, images, faces, width, height)
+    if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
+    let Painted { list, found } = paint(move laid, images, faces, width, height)
+    if !found.list.is_empty() { return .Err(found.list[0].feature.clone()) }
+    let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+    for (path, bytes) in files {
+        if path.ends_with(".png") {
+            d.add_picture(std.crypto.sha256(bytes), bvideo.picture.decode(bytes) catch { _ => return .Err("picture $path") })
+            continue
+        }
+        d.add_font(std.crypto.sha256(bytes), 0, font.parse(bytes.clone()) catch { _ => return .Err("font $path") })
+    }
+    let bytes = list.encode() catch { e => return .Err("list: $e") }
+    let again = bvideo.contract.DisplayList.decode(bytes) catch { e => return .Err("list: $e") }
+    let frame = d.draw(again, []) catch { e => return .Err("draw: $e") }
+    .Ok(frame.bytes)
+}
+
+/// SSIM of the worst channel, as tools/reference/lib/compare.mjs computes it: windows of 11 by 11 with
+/// a Gaussian of sigma 1.5, averaged over all that fit inside. `part` is x, y, width and height.
+priv fn ssim(a: [u8], b: [u8], width: u64, part: (u64, u64, u64, u64)) -> f64 {
+    let (x0, y0, w, h) = part
+    let kernel = [std.f64.exp(-(i.to_f64() - 5.0) * (i.to_f64() - 5.0) / 4.5) for i in 0..11u64]
+    let sum = 0.0f64
+    for k in kernel { sum += k }
+    for k in mut kernel { k /= sum }
+    let across = w - 10
+    let worst = 1.0f64
+    for channel in 0..3u64 {
+        // Weighted sums over 11 columns of a, b, aa, bb and ab, for each row.
+        let rows = Vec.with_capacity<[f64; 5]>(across * h)
+        for y in y0..y0 + h {
+            for x in x0..x0 + across {
+                let s: [f64; 5] = [0.0; 5]
+                for k in 0..11u64 {
+                    let i = (y * width + x + k) * 4 + channel
+                    let (p, q, v) = (a[i].to_f64(), b[i].to_f64(), kernel[k])
+                    s = [s[0] + v * p, s[1] + v * q, s[2] + v * p * p, s[3] + v * q * q, s[4] + v * p * q]
+                }
+                rows.push(s)
+            }
+        }
+        let total = 0.0f64
+        for y in 0..h - 10 {
+            for x in 0..across {
+                let s: [f64; 5] = [0.0; 5]
+                for k in 0..11u64 {
+                    let r = rows[(y + k) * across + x]
+                    for n in 0..5u64 { s[n] += kernel[k] * r[n] }
+                }
+                let both = s[0] * s[1]
+                let squares = s[0] * s[0] + s[1] * s[1]
+                total += (2.0 * both + 6.5025) * (2.0 * (s[4] - both) + 58.5225) / ((squares + 6.5025) * (s[2] + s[3] - squares + 58.5225))
+            }
+        }
+        worst = std.f64.min(worst, total / (across * (h - 10)).to_f64())
+    }
+    worst
+}
+
+/// The largest difference of a channel where the 5 by 5 pixels around have one colour in both pictures.
+priv fn flat_difference(a: [u8], b: [u8], width: u64, height: u64) -> u32 {
+    let out = 0u32
+    for y in 2..height - 2 {
+        for x in 2..width - 2 {
+            let i = (y * width + x) * 4
+            let gap = 0u32
+            for c in 0..4u64 { gap = std.num.max(gap, if a[i + c] > b[i + c] { (a[i + c] - b[i + c]).to_u32() } else { (b[i + c] - a[i + c]).to_u32() }) }
+            if gap > out && is_flat(a, i, width * 4) && is_flat(b, i, width * 4) { out = gap }
+        }
+    }
+    out
+}
+
+priv fn is_flat(a: [u8], i: u64, stride: u64) -> bool {
+    for dy in 0..5u64 {
+        for dx in 0..5u64 {
+            let j = i + dy * stride + dx * 4 - 2 * stride - 8
+            for c in 0..4u64 { if a[j + c] != a[i + c] { return false } }
+        }
+    }
+    true
+}
+
+/// The lines of text of a page, 2 px wider on both sides: x, y, width and height.
+priv fn crops(page: Reference) -> Vec<(u64, u64, u64, u64)> {
+    let out: Vec<(u64, u64, u64, u64)> = []
+    for e in page.elements {
+        for t in e.text {
+            for l in t.lines {
+                let (x, y) = (std.f64.max(l.x.floor() - 2.0, 0.0), std.f64.max(l.y.floor(), 0.0))
+                let w = std.f64.min((l.x + l.width).ceil() + 2.0, page.width.to_f64()) - x
+                let h = std.f64.min((l.y + l.height).ceil(), page.height.to_f64()) - y
+                // SSIM needs 11 pixels.
+                if w >= 11.0 && h >= 11.0 { out.push((x.to_u64(), y.to_u64(), w.to_u64(), h.to_u64())) }
+            }
+        }
+    }
+    out
+}
+
+/// What is wrong with a picture, by the lines of the project. Empty if nothing is.
+priv fn misses(got: [u8], wanted: [u8], page: Reference) -> Vec<str> {
+    let out: Vec<str> = []
+    let (width, height) = (page.width.to_u64(), page.height.to_u64())
+    assert got.len() == wanted.len() && got.len() == width * height * 4
+    let whole = ssim(got, wanted, width, (0, 0, width, height))
+    if !(whole >= 0.985) { out.push("SSIM $whole") }
+    for part in crops(page) {
+        let text = ssim(got, wanted, width, part)
+        if !(text >= 0.95) { out.push("SSIM $text in the text at ${part.0},${part.1}") }
+    }
+    let flat = flat_difference(got, wanted, width, height)
+    if flat > 2 { out.push("$flat of 255 in a flat area") }
+    out
+}
+
+/// How many bytes differ by more than `least`.
+priv fn different(a: [u8], b: [u8], least: u8) -> u64 {
+    let n = 0u64
+    for i in 0..a.len() { if std.num.max(a[i], b[i]) - std.num.min(a[i], b[i]) > least { n += 1 } }
+    n
+}
+
+/// The same between two columns of pixels.
+priv fn different_in(a: [u8], b: [u8], width: u32, from: u64, to: u64, least: u8) -> u64 {
+    let n = 0u64
+    let row = width.to_u64() * 4
+    for y in 0..a.len() / row { n += different(a[y * row + from * 4..y * row + to * 4], b[y * row + from * 4..y * row + to * 4], least) }
+    n
+}
+
+/// Every page is as in Chromium, or stops with the property that cannot be drawn. In two parts, which run at
+/// the same time.
+test "the first half of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[0..PAGES.len() / 2])? } }
+
+test "the second half of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() / 2..PAGES.len()])? } }
+
+priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, bvideo.picture.Error, image.Error, std.json.Bad, BadScene } {
+    let files: Vec<(str, Vec<u8>)> = []
+    let fonts = faces()?
+    for (i, file) in [(0u64, "poppins/Poppins-Regular"), (1, "poppins/Poppins-Bold"), (2, "ptserif/PT_Serif-Web-Regular"), (3, "ptserif/PT_Serif-Web-Bold")] {
+        let bytes = std.sys.Fs.read("fixtures/fonts/$file.ttf")?
+        fonts[i].sha256 = std.crypto.sha256(bytes)
+        files.push((file.clone(), move bytes))
+    }
+    let images: Vec<ImageFacts> = []
+    for (url, path) in [("../title-card/public/river.png", "fixtures/title-card/public/river.png"), ("lantern.png", "fixtures/layout/lantern.png")] {
+        let bytes = std.sys.Fs.read(path)?
+        let info = bvideo.picture.image_info(bytes)?
+        images.push(ImageFacts { url: url.clone(), width: info.width, height: info.height, opaque: info.opaque, sha256: std.crypto.sha256(bytes) })
+        files.push((path.clone(), move bytes))
+    }
+    let wrong = ""
+    let refused: Vec<str> = []
+    for name in pages {
+        let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
+        let at = "fixtures/layout/reference/linux-x64/$name"
+        let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
+        match draw_page(fonts, images, files, html, page.width, page.height)? {
+            .Ok(pixels) => {
+                let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
+                if pixels == wanted { continue }
+                // Lines of one pixel are too small for SSIM.
+                if name == "thin-boxes" { wrong.push("$name: ${different(pixels, wanted, 0)} bytes are different\n") }
+                // In column 14 is a box with round corners, which are up to 40 off under a scale.
+                if name == "covered" && (different_in(pixels, wanted, page.width, 0, 280, 4) > 0 || different_in(pixels, wanted, page.width, 280, 300, 40) > 0 || different_in(pixels, wanted, page.width, 300, 640, 4) > 0) { wrong.push("$name: a background is missing, or should not be there\n") }
+                // Its left half has the boxes with square corners.
+                if name == "decorations" && different_in(pixels, wanted, page.width, 0, 320, 6) > 0 { wrong.push("$name: the edge of a box is wrong\n") }
+                // The corners of round clips are up to 18 off, and what is missing by far more.
+                if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
+                for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }
+            },
+            .Err(why) => refused.push("$name: $why"),
+        }
+    }
+    // As text, so that a failure names the pages.
+    assert wrong == ""
+    assert refused == []
+}
+
+test "the comparison sees a wrong picture" {
+    let page = Reference { width: 64, height: 32, elements: [] }
+    let paper: Vec<u8> = Vec.filled(64 * 32 * 4, 200)
+    let near: Vec<u8> = Vec.filled(64 * 32 * 4, 202)
+    let far: Vec<u8> = Vec.filled(64 * 32 * 4, 203)
+    assert misses(paper, paper, page) == [] && misses(near, paper, page) == []
+    assert misses(far, paper, page) == ["3 of 255 in a flat area"]
+    // A box that is missing.
+    let boxed = paper.clone()
+    for y in 8..24u64 { for x in 20..44u64 { for c in 0..3u64 { boxed[(y * 64 + x) * 4 + c] = 90 } } }
+    let wrong = misses(boxed, paper, page)
+    assert wrong.len() == 2 && wrong[0].starts_with("SSIM 0.") && wrong[1] == "110 of 255 in a flat area"
+}
+
+/// What painting a page reports, as code and property.
+priv fn painted_reports(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let laid = lay_out(t, [], faces, 640, 360)
+    assert laid.found.list.is_empty()
+    ["${d.code} ${d.feature}" for d in paint(move laid, [], faces, 640, 360).found.list]
+}
+
+test "what cannot be painted is reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "width: 90px; height: 60px"
+        for (style, wanted) in [
+            ("border: 4px solid #000; border-top-color: #f00; border-radius: 8px", "BV5010 border")
+            ("border: 4px solid #000; border-top-color: rgba(255, 0, 0, 0.5)", "BV5010 border")
+            ("border: 4px solid #000; border-top-color: #f00; transform: rotate(5deg)", "BV5010 border")
+            ("border: 4px solid #000; border-top-width: 9px; border-radius: 8px", "BV5010 border-radius")
+            ("border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff)", "BV5010 background-image")
+        ] { assert painted_reports(fonts, "<div style=\"$box; $style\"></div>")? == [wanted.clone()] }
+        for (style, wanted) in [("opacity: 0.5", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
+            assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$style\">b</span></div>")? == ["BV5010 $wanted"]
+        }
+        // The absolute box is not cut off by the box that hides its overflow, but its group is.
+        assert painted_reports(fonts, "<div style=\"overflow: hidden\"><div style=\"opacity: 0.5\"><div style=\"position: absolute; background-color: #000; $box\"></div></div></div>")? == ["BV5010 position: absolute"]
+        // Which side of the rounding Chromium takes is not known.
+        let thin = "position: absolute; left: 0.625px; top: 0; width: 0.375px; height: 60px; overflow: hidden"
+        let inside = "<div style=\"position: absolute; left: 0; top: 0; background-color: #000; $box\"></div>"
+        assert painted_reports(fonts, "<div style=\"width: 90px; height: 60px; transform: scale(1.7)\"><div style=\"$thin\">$inside</div></div>")? == ["BV5010 overflow"]
+        assert painted_reports(fonts, "<div style=\"width: 90px; height: 60px; transform: translate(1.7px)\"><div style=\"$thin\">$inside</div></div>")? == []
+        assert painted_reports(fonts, "<div style=\"box-sizing: border-box; width: 2.3px; height: 60px; overflow: hidden; border: 1px solid #000; border-radius: 1px\"><div style=\"background-color: #000; $box\"></div></div>")? == ["BV5010 overflow"]
+        // Nothing of it can be seen, and nothing is reported.
+        assert painted_reports(fonts, "<div style=\"opacity: 0; border: 4px solid #000; border-top-width: 9px; border-radius: 8px; $box\"></div>")? == []
+    }
+}
+
+test "a blurred shadow that is stretched is drawn with a warning" {
+    let box = "width: 90px; height: 60px; background-color: #fff"
+    let blurred = "box-shadow: 0 2px 4px #000"
+    for (outer, inner, wanted) in [
+        ("", "transform: scaleY(0.2); $blurred", true), ("", "transform: scaleY(0.26); $blurred", false)
+        // Exactly 4 to 1.
+        ("", "transform: scaleY(0.25); $blurred", false), ("", "transform: scale(4, 1); $blurred", false), ("", "transform: scale(0.1); $blurred", false)
+        // With what is around it, and turned.
+        ("transform: scaleY(0.5)", "transform: scaleX(2.1); $blurred", true), ("transform: scaleY(0.2)", blurred.clone(), true)
+        ("transform: scaleY(0.2)", "transform: scaleY(5); $blurred", false), ("", "transform: rotate(30deg) scale(1, -0.2); $blurred", true)
+        // Without a blur there is no such edge, and nothing can be seen of the others.
+        ("", "transform: scaleY(0.2); box-shadow: 0 2px 0 #000", false), ("", "transform: scaleY(0); $blurred", false), ("", "transform: scaleY(0.2); box-shadow: 0 2px 4px transparent", false)
+        ("", "transform: scaleY(0.2); opacity: 0; $blurred", false)
+    ] {
+        assert painted_reports([], "<div style=\"width: 200px; height: 200px; $outer\"><div style=\"$box; $inner\"></div></div>")? == (if wanted { ["BV5013 box-shadow"] } else { [] })
+    }
+}
+
+test "a shadow knows whether its box is filled with an opaque colour" {
+    let shadows = "box-shadow: 0 2px 4px #000, 0 0 0 3px #00f"
+    let gradient = "background-image: linear-gradient(#000, #fff)"
+    let cover = "<div style=\"width: 90px; height: 60px; background-color: #0f0\"></div>"
+    for (style, inner, wanted) in [
+        ("background-color: #fff", "", true), ("background-color: rgba(0, 0, 0, 0.999)", "", true), ("background-color: rgba(0, 0, 0, 0.998)", "", false)
+        ("", "", false), (gradient.clone(), "", false), ("background-color: #fff; $gradient", "", true)
+        ("background-color: #fff; border: 4px solid rgba(0, 0, 0, 0.5); border-radius: 8px", "", true), ("background-color: #fff; opacity: 0.5", "", true)
+        // The background is not painted under what covers it, and still counts.
+        ("background-color: #fff", cover.clone(), true), ("", cover, false)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"width: 90px; height: 60px; $shadows; $style\">$inner</div>"))?
+        let found: Vec<bool> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .BoxShadow { opaque_box, .. } { found.push(opaque_box) } }
+        assert "$style: $found" == "$style: [$wanted, $wanted]"
+    }
+}
+
+test "a warning does not take the place of an error" {
+    let found = Findings { list: [] }
+    for i in 0..MAX_FINDINGS + 5 { found.warning("BV5013", "warning $i", "m", .None, "") }
+    assert found.list.len() == MAX_FINDINGS
+    found.error("BV5010", "error 0", "m", .None, "")
+    assert found.list.len() == MAX_FINDINGS && found.list[MAX_FINDINGS - 1].feature == "error 0"
+    for i in 1..MAX_FINDINGS + 5 { found.error("BV5010", "error $i", "m", .None, "") }
+    found.warning("BV5013", "one more", "m", .None, "")
+    assert found.list.len() == MAX_FINDINGS && found.list.all { d => d.severity == .Error }
+}
+
+/// The matrix of the first transform that a page paints.
+priv fn painted_matrix(transform: str) -> Option<bvideo.contract.Transform> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 103px; height: 77px; background-color: #000; transform: $transform\"></div>"))?
+    for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .PushTransform { matrix } { return .Some(matrix) } }
+    .None
+}
+
+test "turns that end upright have an exact matrix" {
+    // Drawing treats images that are upright in another way than those that are turned ever so little.
+    // Chromium draws an image under each of these exactly as under `none` or `scale(-1)`.
+    for (transform, is_half) in [
+        ("rotate(360deg)", false), ("rotate(180deg)", true), ("rotate(-180deg)", true), ("rotate(0.5turn)", true), ("rotate(200grad)", true)
+        ("rotate(90deg) rotate(90deg)", true), ("rotate(45deg) rotate(-45deg)", false), ("rotate(45deg) rotate(45deg) rotate(90deg)", true)
+        ("rotate(45deg) rotate(135deg)", true), ("rotate(30deg) rotate(150deg)", true), ("rotate(60deg) rotate(120deg)", true)
+        ("rotate(100deg) rotate(80deg)", true), ("rotate(20deg) rotate(70deg) rotate(90deg)", true), ("rotate(37deg) rotate(323deg)", false)
+    ] {
+        let m = painted_matrix(transform)? ?? bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 }
+        assert "$transform: ${m.a} ${m.b} ${m.c} ${m.d}" == "$transform: ${if is_half { "-1.0 0.0 0.0 -1.0" } else { "1.0 0.0 0.0 1.0" }}"
+        assert (m.e - (if is_half { 103.0 } else { 0.0 })).abs() < 0.0000001 && (m.f - (if is_half { 77.0 } else { 0.0 })).abs() < 0.0000001
+    }
+    // Here a rounding error is left in Chromium too, and on x86-64 it draws the image as a turned one.
+    let left = painted_matrix("rotate(10deg) rotate(20deg) rotate(-30deg)")?
+    assert left is .Some(m) && m.b != 0.0 && m.b.abs() < 0.000000000000001
+}

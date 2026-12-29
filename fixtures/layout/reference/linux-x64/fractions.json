@@ -1,0 +1,414 @@
+{
+  "name": "fractions",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20.5, "y": 20.296875, "width": 100.390625, "height": 60.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 140.6875, "y": 20.5, "width": 88.5, "height": 68.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 250.390625, "y": 20.390625, "width": 100.1875, "height": 60.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 380.5, "y": 30.5, "width": 100.5, "height": 60.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.984808, 0.173648, -0.173648, 0.984808, 0, 0)",
+      "transformOrigin": "50.25px 30.25px",
+      "paintedBounds": { "x": 376.01055908203125, "y": 22.23374366760254, "width": 109.4788818359375, "height": 77.03251647949219 }
+    },
+    {
+      "path": "root.3.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 391, "y": 41, "width": 30.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 391.4736633300781, "y": 34.39753341674805, "width": 33.596405029296875, "height": 25.484825134277344 }
+    },
+    {
+      "path": "root.3.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 440.796875, "y": 51.1875, "width": 20.1875, "height": 30.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 437.07904052734375, "y": 53.077396392822266, "width": 25.10650634765625, "height": 33.1420783996582 }
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 510.5, "y": 30.5, "width": 100.5, "height": 60.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.1, 0, 0, 1.1, 0, 0)",
+      "transformOrigin": "50.25px 30.25px",
+      "paintedBounds": { "x": 505.4750061035156, "y": 27.474998474121094, "width": 110.55001831054688, "height": 66.55000305175781 }
+    },
+    {
+      "path": "root.4.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 521, "y": 41, "width": 30.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 517.0250244140625, "y": 39.02499771118164, "width": 33.54998779296875, "height": 22.550003051757812 }
+    },
+    {
+      "path": "root.4.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 570.796875, "y": 51.1875, "width": 20.1875, "height": 30.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 571.8015747070312, "y": 50.23124694824219, "width": 22.20623779296875, "height": 33.103126525878906 }
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20.59375, "y": 120.59375, "width": 100.5, "height": 60.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 0.5, 0.25)",
+      "transformOrigin": "50.25px 30.25px",
+      "paintedBounds": { "x": 21.09375, "y": 120.84375, "width": 100.5, "height": 60.5 }
+    },
+    {
+      "path": "root.5.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 31.09375, "y": 131.09375, "width": 30.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 31.59375, "y": 131.34375, "width": 30.5, "height": 20.5 }
+    },
+    {
+      "path": "root.5.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 80.890625, "y": 141.28125, "width": 20.1875, "height": 30.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 81.390625, "y": 141.53125, "width": 20.1875, "height": 30.09375 }
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 140.59375, "y": 120.59375, "width": 100.6875, "height": 60.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 10.0688, 6.06875)",
+      "transformOrigin": "50.3438px 30.3438px",
+      "paintedBounds": { "x": 150.66250610351562, "y": 126.6624984741211, "width": 100.6875, "height": 60.68750762939453 }
+    },
+    {
+      "path": "root.6.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 151.09375, "y": 131.09375, "width": 30.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 161.16250610351562, "y": 137.16250610351562, "width": 30.5, "height": 20.5 }
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 270.5, "y": 120.5, "width": 100.5, "height": 60.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0, 1, -1, 0, 0, 0)",
+      "transformOrigin": "50.25px 30.25px",
+      "paintedBounds": { "x": 290.5, "y": 100.5, "width": 60.5, "height": 100.5 }
+    },
+    {
+      "path": "root.7.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 281, "y": 131, "width": 30.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 320, "y": 111, "width": 20.5, "height": 30.5 }
+    },
+    {
+      "path": "root.8",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 400.59375, "y": 120.59375, "width": 90.5, "height": 70.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.2, 0, 0, 1.2, 0, 0)",
+      "transformOrigin": "45.25px 35.25px",
+      "paintedBounds": { "x": 391.54376220703125, "y": 113.54374694824219, "width": 108.60000610351562, "height": 84.60000610351562 }
+    },
+    {
+      "path": "root.8.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 410.984375, "y": 130.984375, "width": 60.390625, "height": 40.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.996195, 0.0871557, -0.0871557, 0.996195, 0, 0)",
+      "transformOrigin": "30.1953px 20.1953px",
+      "paintedBounds": { "x": 402.0382385253906, "y": 122.94668579101562, "width": 76.41729736328125, "height": 54.600372314453125 }
+    },
+    {
+      "path": "root.8.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 416.484375, "y": 136.484375, "width": 20.5, "height": 20.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 410.1181945800781, "y": 130.0968017578125, "width": 26.650421142578125, "height": 26.650421142578125 }
+    },
+    {
+      "path": "root.9",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 520.5, "y": 120.5, "width": 90.6875, "height": 60.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.965926, 0.258819, -0.258819, 0.965926, 0, 0)",
+      "transformOrigin": "90.6875px 0px",
+      "paintedBounds": { "x": 507.984130859375, "y": 97.02835083007812, "width": 103.203369140625, "height": 81.71395874023438 }
+    },
+    {
+      "path": "root.10",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20.5, "y": 220.5, "width": 120.5, "height": 80.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.10.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 81, "y": 261, "width": 80.5, "height": 60.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.11",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 160.5, "y": 220.5, "width": 120.5, "height": 80.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.12",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 300.296875, "y": 220.390625, "width": 128.140625, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 30, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 32, "descent": 11 },
+          "lines": [
+            {
+              "x": 300.296875,
+              "y": 218.390625,
+              "width": 128.140625,
+              "height": 43,
+              "baseline": 250.390625,
+              "text": "Fraction",
+              "glyphs": [
+                { "index": 0, "text": "F", "x": 300.296875, "width": 16.421875 },
+                { "index": 1, "text": "r", "x": 316.703125, "width": 12.84375 },
+                { "index": 2, "text": "a", "x": 329.53125, "width": 20.390625 },
+                { "index": 3, "text": "c", "x": 349.90625, "width": 18.171875 },
+                { "index": 4, "text": "t", "x": 368.0625, "width": 12.1875 },
+                { "index": 5, "text": "i", "x": 380.234375, "width": 8.875 },
+                { "index": 6, "text": "o", "x": 389.09375, "width": 19.125 },
+                { "index": 7, "text": "n", "x": 408.203125, "width": 20.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.13",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 300.296875, "y": 260.59375, "width": 128.140625, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 0.3, 0.4)",
+      "transformOrigin": "64.0703px 20px",
+      "paintedBounds": { "x": 300.59686279296875, "y": 260.9937438964844, "width": 128.140625, "height": 40 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 30, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 32, "descent": 11 },
+          "lines": [
+            {
+              "x": 300.296875,
+              "y": 258.59375,
+              "width": 128.140625,
+              "height": 43,
+              "baseline": 290.59375,
+              "text": "Fraction",
+              "glyphs": [
+                { "index": 0, "text": "F", "x": 300.296875, "width": 16.421875 },
+                { "index": 1, "text": "r", "x": 316.703125, "width": 12.84375 },
+                { "index": 2, "text": "a", "x": 329.53125, "width": 20.390625 },
+                { "index": 3, "text": "c", "x": 349.90625, "width": 18.171875 },
+                { "index": 4, "text": "t", "x": 368.0625, "width": 12.1875 },
+                { "index": 5, "text": "i", "x": 380.234375, "width": 8.875 },
+                { "index": 6, "text": "o", "x": 389.09375, "width": 19.125 },
+                { "index": 7, "text": "n", "x": 408.203125, "width": 20.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.14",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 300.296875, "y": 300.59375, "width": 128.140625, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.05, 0, 0, 1.05, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 300.296875, "y": 300.59375, "width": 134.54766845703125, "height": 42 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 30, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 32, "descent": 11 },
+          "lines": [
+            {
+              "x": 300.296875,
+              "y": 298.59375,
+              "width": 128.140625,
+              "height": 43,
+              "baseline": 330.59375,
+              "text": "Fraction",
+              "glyphs": [
+                { "index": 0, "text": "F", "x": 300.296875, "width": 16.421875 },
+                { "index": 1, "text": "r", "x": 316.703125, "width": 12.84375 },
+                { "index": 2, "text": "a", "x": 329.53125, "width": 20.390625 },
+                { "index": 3, "text": "c", "x": 349.90625, "width": 18.171875 },
+                { "index": 4, "text": "t", "x": 368.0625, "width": 12.1875 },
+                { "index": 5, "text": "i", "x": 380.234375, "width": 8.875 },
+                { "index": 6, "text": "o", "x": 389.09375, "width": 19.125 },
+                { "index": 7, "text": "n", "x": 408.203125, "width": 20.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.15",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 460.296875, "y": 300.59375, "width": 128.140625, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.07, 0, 0, 1.07, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 460.296875, "y": 300.59375, "width": 137.1104736328125, "height": 42.79998779296875 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 30, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 32, "descent": 11 },
+          "lines": [
+            {
+              "x": 460.296875,
+              "y": 298.59375,
+              "width": 128.140625,
+              "height": 43,
+              "baseline": 330.59375,
+              "text": "Fraction",
+              "glyphs": [
+                { "index": 0, "text": "F", "x": 460.296875, "width": 16.421875 },
+                { "index": 1, "text": "r", "x": 476.703125, "width": 12.84375 },
+                { "index": 2, "text": "a", "x": 489.53125, "width": 20.390625 },
+                { "index": 3, "text": "c", "x": 509.90625, "width": 18.171875 },
+                { "index": 4, "text": "t", "x": 528.0625, "width": 12.1875 },
+                { "index": 5, "text": "i", "x": 540.234375, "width": 8.875 },
+                { "index": 6, "text": "o", "x": 549.09375, "width": 19.125 },
+                { "index": 7, "text": "n", "x": 568.203125, "width": 20.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.16",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 470.59375, "y": 230.59375, "width": 128.140625, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.978148, 0.207912, -0.207912, 0.978148, 0, 0)",
+      "transformOrigin": "64.0703px 20px",
+      "paintedBounds": { "x": 467.8356018066406, "y": 217.70982360839844, "width": 133.65689086914062, "height": 65.76783752441406 },
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 30, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 32, "descent": 11 },
+          "lines": [
+            {
+              "x": 470.59375,
+              "y": 228.59375,
+              "width": 128.140625,
+              "height": 43,
+              "baseline": 260.59375,
+              "text": "Fraction",
+              "glyphs": [
+                { "index": 0, "text": "F", "x": 470.59375, "width": 16.421875 },
+                { "index": 1, "text": "r", "x": 487, "width": 12.84375 },
+                { "index": 2, "text": "a", "x": 499.828125, "width": 20.390625 },
+                { "index": 3, "text": "c", "x": 520.203125, "width": 18.171875 },
+                { "index": 4, "text": "t", "x": 538.359375, "width": 12.1875 },
+                { "index": 5, "text": "i", "x": 550.53125, "width": 8.875 },
+                { "index": 6, "text": "o", "x": 559.390625, "width": 19.125 },
+                { "index": 7, "text": "n", "x": 578.5, "width": 20.234375 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

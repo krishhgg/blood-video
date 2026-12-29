@@ -1,0 +1,283 @@
+{
+  "name": "image-opacity",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 10, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 70, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.1",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 30, "y": 30, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 0.5, 0.3)",
+      "transformOrigin": "48px 60px",
+      "paintedBounds": { "x": 30.5, "y": 30.299999237060547, "width": 96, "height": 120 }
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 167, "y": 10, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 167, "y": 70, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.1",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 187, "y": 30, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.13, 0, 0, 1.13, 0, 0)",
+      "transformOrigin": "48px 60px",
+      "paintedBounds": { "x": 180.760009765625, "y": 22.199996948242188, "width": 108.47998046875, "height": 135.60000610351562 }
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 324, "y": 10, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 324, "y": 70, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2.1",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 344, "y": 30, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.992546, 0.121869, -0.121869, 0.992546, 0, 0)",
+      "transformOrigin": "48px 60px",
+      "paintedBounds": { "x": 337.0456237792969, "y": 24.597503662109375, "width": 109.90875244140625, "height": 130.80499267578125 }
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 481, "y": 10, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 481, "y": 70, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3.1",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 491.296875, "y": 40.59375, "width": 110.390625, "height": 82.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.05, 0, 0, 1.05, 0.4, 0.6)",
+      "transformOrigin": "55.1953px 41.3438px",
+      "paintedBounds": { "x": 488.9371032714844, "y": 39.126564025878906, "width": 115.91018676757812, "height": 86.82186889648438 }
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 185, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 245, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 30.296875, "y": 205.390625, "width": 90.59375, "height": 100.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 0.45, 0.35)",
+      "transformOrigin": "45.2969px 50.3438px",
+      "paintedBounds": { "x": 30.746875762939453, "y": 205.74063110351562, "width": 90.59375, "height": 100.6875 }
+    },
+    {
+      "path": "root.4.1.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 17.90625, "y": 195.703125, "width": 120.5, "height": 150.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 18.356250762939453, "y": 196.05313110351562, "width": 120.5, "height": 150.296875 }
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 167, "y": 185, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 167, "y": 245, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 187, "y": 205, "width": 96, "height": 110 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.996195, -0.0871557, 0.0871557, 0.996195, 0, 0)",
+      "transformOrigin": "48px 55px",
+      "paintedBounds": { "x": 182.3890838623047, "y": 201.02581787109375, "width": 105.22181701660156, "height": 117.9483642578125 }
+    },
+    {
+      "path": "root.5.1.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 187, "y": 200, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.1, 0, 0, 1.1, 0, 0)",
+      "transformOrigin": "48px 60px",
+      "paintedBounds": { "x": 176.6486358642578, "y": 189.64932250976562, "width": 116.70274353027344, "height": 140.70135498046875 }
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 324, "y": 185, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 324, "y": 245, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 334, "y": 200, "width": 120, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6.1.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 334.5, "y": 200.5, "width": 80, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1, 0.5, 0.3)",
+      "transformOrigin": "40px 50px",
+      "paintedBounds": { "x": 335, "y": 200.8000030517578, "width": 80, "height": 99.99998474121094 }
+    },
+    {
+      "path": "root.6.1.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 384, "y": 240, "width": 60, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 481, "y": 185, "width": 145, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 481, "y": 245, "width": 145, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 491, "y": 200, "width": 120, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 491, "y": 260, "width": 110, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.1.1",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 511.5, "y": 200.5, "width": 80, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.99863, 0.052336, -0.052336, 0.99863, 0, 0)",
+      "transformOrigin": "40px 50px",
+      "paintedBounds": { "x": 508.9380187988281, "y": 198.47508239746094, "width": 85.12399291992188, "height": 104.04981994628906 }
+    }
+  ]
+}

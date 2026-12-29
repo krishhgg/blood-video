@@ -116,7 +116,8 @@ priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32) -> (T
     let t = Tree.new()
     t.apply(operations(html))?
     let river = ImageFacts { url: "../title-card/public/river.png", width: 960, height: 1200 }
-    let laid = lay_out(t, [move river], faces, width, height)
+    let lantern = ImageFacts { url: "lantern.png", width: 160, height: 120 }
+    let laid = lay_out(t, [move river, move lantern], faces, width, height)
     (t, laid)
 }
 
@@ -202,7 +203,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2334
+        assert letters == 2461
     }
 }
 
@@ -279,15 +280,16 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 47] = [
+priv const PAGES: [str; 58] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "box-sizing", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "block-min-max", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
-    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "gradients", "image-fixed",
-    "image-scaled", "opacity", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
+    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
+    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "opacity", "order-clips", "order-flex",
+    "order-layers", "order-opacity", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
     "rounded-corners", "shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
-    "text-wrap", "transform-nested", "transform-text", "transforms",
+    "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
 ]
 
 test "the largest images and margins stay within the limits" {

@@ -1,0 +1,54 @@
+/// Linear gradients: the line on which the colours lie, and the places of the stops.
+namespace bvideo.scene
+
+/// CSS Images 3, section 3.1: the line goes through the centre of the box, and is as long as it takes
+/// for the farthest corners to get the colours at 0% and 100%.
+priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64, y: f64, w: f64, h: f64) -> bvideo.contract.Command {
+    // From the start towards the end, with y down.
+    let (dx, dy) = match g.towards {
+        .Angle(degrees) => {
+            let (s, c) = sin_cos(degrees)
+            (s, -c)
+        },
+        // At right angles to the diagonal between the other two corners.
+        .Corner { right, bottom } => {
+            let long = (w * w + h * h).sqrt()
+            (if right { h / long } else { -h / long }, if bottom { w / long } else { -w / long })
+        },
+    }
+    let length = w * dx.abs() + h * dy.abs()
+    let (mx, my) = (x + w / 2.0, y + h / 2.0)
+    .FillLinearGradient {
+        shape
+        start: bvideo.contract.Point { x: f(mx - dx * length / 2.0), y: f(my - dy * length / 2.0) }
+        end: bvideo.contract.Point { x: f(mx + dx * length / 2.0), y: f(my + dy * length / 2.0) }
+        stops: stops_of(g.stops, length)
+    }
+}
+
+/// CSS Images 3, section 3.4.3: a stop is never before an earlier one, and those without a place are
+/// spread evenly between their neighbours.
+priv fn stops_of(stops: Vec<GradientStop>, length: f64) -> Vec<bvideo.contract.Stop> {
+    let n = stops.len()
+    let at: Vec<Option<f64>> = [s.at.map({ move l => match l { .Percent(p) => p / 100.0, .Px(px) => if length > 0.0 { px / length } else { 0.0 } } }) for s in stops]
+    if at[0].is_none() { at[0] = .Some(0.0) }
+    if at[n - 1].is_none() { at[n - 1] = .Some(1.0) }
+    let out: Vec<bvideo.contract.Stop> = []
+    let highest = at[0] ?? 0.0
+    let i = 0u64
+    while i < n {
+        if at[i] is .Some(v) {
+            highest = std.f64.max(highest, v)
+            out.push(bvideo.contract.Stop { offset: f(highest), color: stops[i].color })
+            i += 1
+            continue
+        }
+        let next = i
+        while at[next].is_none() { next += 1 }
+        let to = std.f64.max(highest, at[next] ?? highest)
+        let steps = (next - i + 1).to_f64()
+        for k in i..next { out.push(bvideo.contract.Stop { offset: f(highest + (to - highest) * (k - i + 1).to_f64() / steps), color: stops[k].color }) }
+        i = next
+    }
+    out
+}

@@ -109,6 +109,37 @@ On 29 December 2026 we had compared about 90,000 layouts with Chrome Headless Sh
 
 Chromium itself does not always give the same answer. It remembers how it set the first text in a font, and a later one can differ from the same text on a fresh page. We compare with a fresh page. For some kerned glyphs before a space, `Range.getClientRects()` gives other places than the picture has, or leaves the glyph out. We follow the picture and the boxes.
 
+## Painting
+
+`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform or an opacity below 1 holds its layers together. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
+
+`overflow: hidden` cuts at whole pixels too, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
+
+A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
+
+An element with a transform has coordinates of its own, from the whole pixel on which it starts. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
+
+**Known miss.** Near half a pixel, single lines are still 1 px off for a frame. We took 45,090 places of a line in zooms from 1 to 1.1 over 90 frames, and compared the 216 that come within 0.0001 px of a half with captures, which are the same on Linux arm64 and x86-64. By our formulas 43 of them are on the wrong side. 6 are left once `pkg/draw` rounds the scaled baseline to 32 bits too. One of the 6: a line 349 px below the top of its element, which starts at 37 px and is scaled by 1.1 around 14 px. Part of the rest comes from the tiles in which the browser draws, which do not belong to the page.
+
+What is laid out but cannot be painted exactly is refused with BV5010:
+
+| Refused | What to do |
+|---|---|
+| Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
+| Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
+| Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
+| A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
+| A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element | Make the element a flex item. |
+| An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity or a transform between the two | Give the box with `overflow: hidden` a `position: relative`. |
+
+Drawn with the warning BV5013:
+
+| What | How far it can be off |
+|---|---|
+| A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 192 shadows with a stretch from 4.2 to 50 to 1, single pixels were up to 48 of 255 off, on Linux arm64. A browser sometimes ends such a shadow with a hard edge. |
+
+The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -117,7 +148,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 47 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 58 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 

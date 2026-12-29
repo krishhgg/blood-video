@@ -5,7 +5,7 @@ A diagnostic says what cannot be rendered as written, where it is and how to fix
 | Field | Meaning |
 |---|---|
 | `code` | `BV1000` to `BV9999` |
-| `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: the output is right. |
+| `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: the render goes on. The output is right, or it differs from the browser only as the message says. |
 | `feature` | What the user wrote, such as `mix-blend-mode`. Not empty. |
 | `message` | What is wrong with it. Not empty. |
 | `source` | `file`, `line`, `column` as in [SceneOps](scene-ops.md), or none |
@@ -109,6 +109,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |
+| BV5010 | Cannot be drawn yet |
+| BV5013 | Drawn, but not exactly as in the browser. A warning. [css.md](../css.md#painting) says for each use how far it can be off |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
