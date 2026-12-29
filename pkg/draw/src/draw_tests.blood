@@ -133,11 +133,13 @@ test "a transform that flattens everything draws nothing" {
 
 priv fn clip(x: f32, width: f32) -> bvideo.contract.Command { bvideo.contract.Command.PushClip { shape: rounded(box(x, 0.0, width, 1.0), 0.0, 0.0, 0.0, 0.0) } }
 
-test "clips multiply, also with each other, and end at their pop" {
+test "clips cut what is drawn, also inside each other, and end at their pop" {
     provide { std.tasks.PoolTasks } {
         let all = box(0.0, 0.0, 6.0, 1.0)
         let f = draw_once(small(6, 1, [clip(0.5, 4.0), clip(0.0, 3.6), clip(0.4, 9.0), fill(all, WHITE), .PopClip, .PopClip, .PopClip]), [])?
-        assert alphas(f, 0) == [77, 255, 255, 152, 0, 0]
+        // Boxes inside each other are one box, so the first pixel is half covered and not 0.5 * 0.6. Chromium draws
+        // the same, see "boxes, tenths" in clips.tsv.
+        assert alphas(f, 0) == [128, 255, 255, 152, 0, 0]
         let g = draw_once(small(6, 1, [clip(1.0, 4.0), clip(0.0, 2.0), .PopClip, fill(all, WHITE), .PopClip]), [])?
         assert alphas(g, 0) == [0, 255, 255, 255, 255, 0]
         // Nothing is left where two clips do not meet.

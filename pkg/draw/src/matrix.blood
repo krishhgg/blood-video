@@ -40,6 +40,14 @@ priv fn combine(m: Matrix, inner: bvideo.contract.Transform) -> Option<Matrix> {
 @inline
 priv fn place(m: Matrix, p: Spot) -> Spot { Spot { x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f } }
 
+/// The transform by itself, however large its numbers are.
+priv fn matrix_of(t: bvideo.contract.Transform) -> Matrix {
+    Matrix { a: t.a.to_f64(), b: t.b.to_f64(), c: t.c.to_f64(), d: t.d.to_f64(), e: t.e.to_f64(), f: t.f.to_f64() }
+}
+
+/// Whether the transform makes everything a line or a point. The products are exact for one that is in the list.
+priv fn flattens(m: Matrix) -> bool { m.a * m.d == m.b * m.c }
+
 /// The way back. The numbers are not finite if the determinant is 0.
 priv fn inverse(m: Matrix) -> Matrix {
     let det = m.a * m.d - m.b * m.c

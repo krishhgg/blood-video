@@ -54,13 +54,38 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 
 - **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform.
-- **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded.
+- **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing or DrawImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+
+## Clips inside each other
+
+Two clips that both cover half of the same pixel can leave half or a quarter of it. Every backend follows these rules, which come from captures of Chromium (`pkg/draw/testdata/clips.tsv`).
+
+**A clip becomes one with the clip directly around it** if all of this holds:
+
+1. Both are boxes, or one is a box that contains the whole rectangle of the other one, round corners included. Equal sides count as contained.
+2. No PushTransform was opened between them and is still open. One that does nothing, or only moves by whole pixels, counts too.
+3. No PushLayer with an opacity below 1 was opened between them and is still open. One with an opacity of 1 does not matter.
+4. Nothing was drawn between them that uses the outer clip, see below.
+
+The two shapes are intersected in their own space, before any transform and any rounding. Two boxes give the box that they share, which is empty if they do not meet. A box and a rounded rectangle give the rounded rectangle. The result can become one with the next clip inside it. Only the last shape is placed on the surface and rounded.
+
+**All other clips multiply their coverage,** each rounded by itself: `(a * b + 127) / 255`, rounded down.
+
+**A drawing uses the clips** that are open around it if its box shares an area with them. That is the box before anything is rounded, in the space of the drawing. The clips and the frame count there as boxes too: a clip seen through a transform is the smallest upright box around it. These details matter:
+
+- A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only counts inside a layer with an opacity below 1. Text, shadows, gradients and images always count.
+- A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs.
+- Inside a layer with an opacity below 1, a PushClip counts like a drawing, also if nothing is drawn in it.
+- Nothing in a layer with an opacity below 0.0004 counts.
+- If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a layer with an opacity below 1 is open between a clip and the drawing, all clips around that layer are used.
+
+A clip stays used until it is popped.
 
 ## Scaling images
 
@@ -105,7 +130,7 @@ Every backend blurs shadows in this way. It is what Chromium does, as far as its
    - **`σ < 1/3`:** no blur, `R = 0`.
    - **`σ < 2`:** first down, then across. The weights are `W(k) = I(|k|, t) / S` with `t = σ²`, the modified Bessel function `I(n, t) = sum over m of (t/2)^(2m+n) / (m! (m+n)!)`, and `S` its sum over all whole `k`. `R` is 1, or larger as long as `W(R) >= 0.01`. Divide the weights from `-R` to `R` by their sum.
    - **Else:** first across, then down. Each pass is three averages in a row. With `d = floor(σ * 3 sqrt(2 π) / 4 + 1/2)` they are `d` pixels wide, all three if `d` is odd. If `d` is even, the last one has `d + 1`, and the first two are half a pixel off in opposite directions, so that the blur stays symmetric. `R` is half of the three widths together less 3. Add up without rounding between the averages. The byte is `(sum * w + 2^31) >> 32`, where `w` is `2^32` divided by the product of the three widths, rounded to the nearest whole number.
-7. **The cut along the box.** The shadow ends at the edge of `shape`. If `opaque_box` is true, it goes on under that edge and ends at a smaller box: each side of `shape` is 1 px further inside, in the box's own space and before all transforms, and each radius is `max(r - 1, 0)`. If `shape` is at most 2 px wide or high, nothing is cut. If all corners of `shape` itself are square, the coverage is 0 in every pixel whose centre lies inside the box where it ends, without a smooth edge. The corners of an upright box are taken as in step 3. Those of a turned or skewed one are rounded down to 1/64 px, and the place 1/128 px to the right of the centre decides. Else it is `near(k (255 - h) / 255)`, where `h` is the coverage of a fill of the box where it ends, also if no round corner is left there.
+7. **The cut along the box.** The shadow ends at the edge of `shape`. If `opaque_box` is true, it goes on under that edge and ends at a smaller box: each side of `shape` is 1 px further inside, in the box's own space and before all transforms, and each radius is `max(r - 1, 0)`. `RoundedRect.reduced` then makes the radii fit the smaller box. This matters for a quarter circle: a box of 10 by 10 px with one corner of 10 px gives 8 by 8 px with a corner of 8 and not 9. If `shape` is at most 2 px wide or high, nothing is cut. If all corners of `shape` itself are square, the coverage is 0 in every pixel whose centre lies inside the box where it ends, without a smooth edge. The corners of an upright box are taken as in step 3. Those of a turned or skewed one are rounded down to 1/64 px, and the place 1/128 px to the right of the centre decides. Else it is `near(k (255 - h) / 255)`, where `h` is the coverage of a fill of the box where it ends, also if no round corner is left there.
 8. **The colour** is blended with this coverage like that of a fill, after the clips.
 
 With `blur: 0`, `offset` 0 and `spread` 0 there is nothing to see, and nothing is drawn.

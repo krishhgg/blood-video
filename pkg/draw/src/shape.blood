@@ -38,19 +38,46 @@ priv struct Span { from: u64, to: u64, full_from: u64, full_to: u64 }
 
 priv const NOTHING: Span = Span { from: 0, to: 0, full_from: 0, full_to: 0 }
 
+/// A rounded rectangle by its corners. In `f64`, so that a box keeps its sides when a clip cuts it.
+@derive(Copy)
+priv struct Frame { from: Spot, to: Spot, radii: bvideo.contract.Radii }
+
+priv fn frame_of(r: bvideo.contract.RoundedRect) -> Frame {
+    let from = Spot { x: r.rect.x.to_f64(), y: r.rect.y.to_f64() }
+    Frame { from, to: Spot { x: from.x + r.rect.width.to_f64(), y: from.y + r.rect.height.to_f64() }, radii: r.radii }
+}
+
+priv fn is_box(r: bvideo.contract.Radii) -> bool { is_square(r.top_left) && is_square(r.top_right) && is_square(r.bottom_right) && is_square(r.bottom_left) }
+
+/// What a clip leaves of the clip directly around it, if Chromium makes one clip of the two: of two boxes, or of
+/// a round one and a box that contains it. Both are in the same space.
+priv fn merged(a: Frame, b: Frame) -> Option<Frame> {
+    if is_box(a.radii) && is_box(b.radii) {
+        let from = Spot { x: std.f64.max(a.from.x, b.from.x), y: std.f64.max(a.from.y, b.from.y) }
+        // If they do not meet, the box has no size.
+        let to = Spot { x: std.f64.max(from.x, std.f64.min(a.to.x, b.to.x)), y: std.f64.max(from.y, std.f64.min(a.to.y, b.to.y)) }
+        return .Some(Frame { from, to, radii: b.radii })
+    }
+    if is_box(a.radii) && contains(a, b) { return .Some(b) }
+    if is_box(b.radii) && contains(b, a) { return .Some(a) }
+    .None
+}
+
+/// Whether `b` lies in `a`, which has an area. Equal sides count, also if adding the width in `f64` moved one a
+/// little.
+priv fn contains(a: Frame, b: Frame) -> bool {
+    a.from.x < a.to.x && a.from.y < a.to.y && a.from.x <= b.from.x && a.from.y <= b.from.y && a.to.x.to_f32() >= b.to.x.to_f32() && a.to.y.to_f32() >= b.to.y.to_f32()
+}
+
 /// The outline of `r` on a surface of `width` by `height` pixels.
-priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape { trace(r, m, width, height, true) }
+priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape { trace(frame_of(r), m, width, height, true) }
 
 /// Without `fine`, an upright box has its corners on quarters of rows, as all others have.
-priv fn trace(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32, fine: bool) -> Shape {
-    let x0 = r.rect.x.to_f64()
-    let y0 = r.rect.y.to_f64()
-    let x1 = x0 + r.rect.width.to_f64()
-    let y1 = y0 + r.rect.height.to_f64()
+priv fn trace(r: Frame, m: Matrix, width: u32, height: u32, fine: bool) -> Shape {
+    let (x0, y0, x1, y1) = (r.from.x, r.from.y, r.to.x, r.to.y)
     let c = r.radii
     // A box with upright sides keeps its place, to 1/256 px.
-    let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
-    let exact = fine && !square.contains(false) && is_axial(m)
+    let exact = fine && is_box(c) && is_axial(m)
     let spots: Vec<Spot> = []
     let size = Spot { x: width.to_f64(), y: height.to_f64() }
     // Clockwise from the left end of the top left corner. A corner goes from one side to the next.
@@ -67,11 +94,9 @@ priv fn is_axial(m: Matrix) -> bool { (m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 
 /// The outline of a clip. One that is a box on the surface too is rounded in another way than a filled box:
 /// if all four sides are on whole pixels after rounding to 1/4 px, they stay there. Else only the heights are
 /// rounded to 1/4 px.
-priv fn outline_of_clip(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape {
-    let c = r.radii
-    if !(is_axial(m) && is_square(c.top_left) && is_square(c.top_right) && is_square(c.bottom_right) && is_square(c.bottom_left)) { return outline(r, m, width, height) }
-    let (x, y) = (r.rect.x.to_f64(), r.rect.y.to_f64())
-    let (p, q) = (place(m, Spot { x, y }), place(m, Spot { x: x + r.rect.width.to_f64(), y: y + r.rect.height.to_f64() }))
+priv fn outline_of_clip(r: Frame, m: Matrix, width: u32, height: u32) -> Shape {
+    if !(is_axial(m) && is_box(r.radii)) { return trace(r, m, width, height, true) }
+    let (p, q) = (place(m, r.from), place(m, r.to))
     let whole = true
     for v in [p.x, p.y, q.x, q.y] {
         let near = to_step(v, 4.0)

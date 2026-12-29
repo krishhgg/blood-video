@@ -55,6 +55,8 @@ priv struct Group {
     /// What the clips around it leave, and how many of those there are.
     room: Area
     fences: u64
+    /// Whether it or a group around it is so weak that nothing in it counts.
+    faint: bool
     area: Area
     /// How many things can be seen, and the command and the step of the last one.
     seen: u64
@@ -72,7 +74,7 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, scaled: bool, clips: u64 }
 
 /// Draws a row of colours with an opacity over the row that begins at `start`. If the clips are `plain`, a pixel
 /// is covered completely or not at all, and everything is rounded once. Else the opacity is rounded first.
@@ -153,7 +155,89 @@ priv fn within(a: Sides, b: Sides) -> Sides {
 
 /// An open clip: what it and those around it leave of the surface, and the sides of it and of those around it
 /// that belong to the same layer. Adding them up here keeps the time for a group the same for any number of clips.
-priv struct Fence { area: Area, sides: Sides }
+priv struct Fence {
+    area: Area
+    sides: Sides
+    /// The clip in its own space, with those around it that became one with it, and how many are around those.
+    frame: Frame
+    outside: u64
+    /// The transforms and the groups that were open.
+    space: (u64, u64)
+    /// Whether something was drawn that needed this clip. Then clips inside it no longer become one with it.
+    used: Use
+}
+
+/// `WithAll` says that all clips around it are used too.
+@derive(Copy, Eq)
+priv enum Use { No, Alone, WithAll }
+
+/// A box in the current space.
+@derive(Copy)
+priv struct Bounds { from: Spot, to: Spot }
+
+priv const EMPTY: Bounds = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: 0.0, y: 0.0 } }
+
+/// The box around another one after a transform. One without an area stays empty.
+priv fn moved(b: Bounds, m: Matrix) -> Bounds {
+    if !has_area(b) { return EMPTY }
+    let all = [place(m, p) for p in [b.from, Spot { x: b.to.x, y: b.from.y }, b.to, Spot { x: b.from.x, y: b.to.y }]]
+    let (from, to) = (all[0], all[0])
+    for p in all {
+        from = Spot { x: std.f64.min(from.x, p.x), y: std.f64.min(from.y, p.y) }
+        to = Spot { x: std.f64.max(to.x, p.x), y: std.f64.max(to.y, p.y) }
+    }
+    Bounds { from, to }
+}
+
+priv fn bounds_of_area(a: Area) -> Bounds { Bounds { from: Spot { x: a.left.to_f64(), y: a.top.to_f64() }, to: Spot { x: a.right.to_f64(), y: a.bottom.to_f64() } } }
+
+priv fn bounds_of(r: bvideo.contract.Rect) -> Bounds {
+    let f = frame_of(bvideo.contract.RoundedRect { rect: r, radii: SQUARE })
+    Bounds { from: f.from, to: f.to }
+}
+
+priv fn shared(a: Bounds, b: Bounds) -> Bounds {
+    Bounds { from: Spot { x: std.f64.max(a.from.x, b.from.x), y: std.f64.max(a.from.y, b.from.y) }, to: Spot { x: std.f64.min(a.to.x, b.to.x), y: std.f64.min(a.to.y, b.to.y) } }
+}
+
+priv fn has_area(b: Bounds) -> bool { b.from.x < b.to.x && b.from.y < b.to.y }
+
+/// Where a command draws, in its own space. None if it draws nothing. Clear boxes and rings only count in a group.
+priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix, in_group: bool) -> Option<Bounds> {
+    if flattens(m) { return .None }
+    let clear = match command {
+        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } => rgba(color, 1.0).a == 0,
+        _ => false,
+    }
+    if clear && !in_group { return .None }
+    let bounds = match command {
+        .FillRect { rect, .. } => bounds_of(rect),
+        .DrawImage { to, .. } => bounds_of(to),
+        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
+        .FillRing { outer, .. } => bounds_of(outer.rect),
+        .BoxShadow { shape, offset, blur, spread, .. } => {
+            // Three deviations of the blur more on each side.
+            let (b, more) = (bounds_of(shape.rect), spread.to_f64() + blur.to_f64() * 1.5)
+            let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
+            Bounds { from: Spot { x: b.from.x + x - more, y: b.from.y + y - more }, to: Spot { x: b.to.x + x + more, y: b.to.y + y + more } }
+        },
+        _ => if step is .Glyphs { text } { moved(bounds_of_area(area_of_text(text)), inverse(m)) } else { return .None },
+    }
+    if has_area(bounds) { .Some(bounds) } else { .None }
+}
+
+/// Notes that something is drawn in the first `count` clips. It needs the last of them and those around that one.
+/// Clips that became one with a clip inside them are only needed around a group, which are the first `around`.
+priv fn use_clips(mut fences: Vec<Fence>, count: u64, around: u64) {
+    let next = count
+    while next > 0 {
+        let all = next <= around
+        // Those around it are noted too then.
+        if fences[next - 1].used == .WithAll || (fences[next - 1].used == .Alone && !all) { return }
+        fences[next - 1].used = if all { .WithAll } else { .Alone }
+        next = if all { next - 1 } else { fences[next - 1].outside }
+    }
+}
 
 /// Whether Chromium takes these clips as a plain cut for something in `area`. A box on whole pixels always is
 /// one. All others have to go straight down beside `area` and one row more at both ends, and may cover a part

@@ -241,6 +241,10 @@ priv fn is_whole(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
     from.x == 0.0 && from.y == 0.0 && from.width.to_f64() == r.width.to_f64() && from.height.to_f64() == r.height.to_f64()
 }
 
+/// Whether the transform only makes things larger, smaller or mirrored, without any move. Chromium rounds
+/// layers and pictures in another way then.
+priv fn is_scale(m: Matrix) -> bool { is_upright(m) && m.e == 0.0 && m.f == 0.0 && !(m.a == 1.0 && m.d == 1.0) }
+
 /// Whether the transform only moves.
 priv fn is_move(m: Matrix) -> bool { is_upright(m) && m.a == 1.0 && m.d == 1.0 }
 
