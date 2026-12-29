@@ -8,23 +8,52 @@
 let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
 let id = f.glyph_id('A')?      // 0 if the font has no such character
 let shape = f.outline(id)?     // quadratic contours, in 1/1024 font unit, y up
-let em = f.units_per_em()      // font units in one em
+
+let size = font.px(48.0)
+let run = f.shape("Hello", size, font.ShapeOptions {})?   // glyph ids and positions on one line
+let line = f.line_metrics(size)?                          // ascent, descent, line gap
 ```
 
-`font.parse` takes over the bytes. Everything that can fail returns one of two failures:
+Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px` convert from and to `f64`.
+
+`font.parse` takes over the bytes. Everything that can fail returns one of these failures:
 
 - `font.Malformed`: the file is damaged. It names the table and the byte offset.
-- `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it.
+- `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
+- `font.OutOfRange`: the size is negative or above 8192 px.
 
 ## Supported
 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
 - Family and style come from names 16 and 17 if present, else 1 and 2.
+- Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
+- Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS has no kerning for the script. `kerning: false` turns it off.
 
 ## Reported as unsupported
 
-CFF outlines, variable fonts, font collections, WOFF and WOFF2 files, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
+In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
+
+In text:
+
+- Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
+- Characters the font lacks. A browser would try the next font.
+- Any glyph substitution that browsers apply by default, such as fi in PT Serif. The check follows the font's own rules, so "fan" in PT Serif is fine and "fin" is reported.
+- Digits next to U+2044, if the font can set fractions.
+- Default positioning rules other than pair kerning.
+
+A font can have rules for one language, such as Romanian. `shape` does not know the language of the text and uses the script's default rules.
+
+## How Chromium lays out a line
+
+Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
+
+- Ascent, descent and line gap come from hhea, or from the typographic values in OS/2 if the font sets that flag. Each is scaled and then rounded to a whole pixel. `line-height: normal` is their sum.
+- Half of the line gap goes above the text, rounded down.
+- Advances are not rounded. The width of an element is, up to 1/64 px.
+- Page text uses a slightly lower size if `font-size` is not a whole number: 13.3px is set at 13.297px, a multiple of 1/64. Canvas text uses the exact size.
+- Kerning applies across spaces in page text. Canvas `measureText` leaves it out in PT Serif.
+- A `letter-spacing` other than 0 turns the fi and fl ligatures off. Pass `ligatures: false`.
 
 ## Untrusted files
 
-Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
+Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, so a small file cannot ask for unbounded work or memory.

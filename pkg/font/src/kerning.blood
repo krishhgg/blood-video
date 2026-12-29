@@ -1,0 +1,165 @@
+namespace font
+
+/// Positioning features browsers turn on for all horizontal text, apart from the two that only
+/// move combining marks.
+priv const DEFAULT_POSITIONS: [u32; 3] = [KERN_FEATURE, 0x64697374, 0x63757273]
+
+/// How far glyph `i` is drawn from its pen position, and what is added to its advance.
+/// All in font units.
+@derive(Copy)
+priv struct Shift {
+    x: i64
+    y: i64
+    advance: i64
+}
+
+@derive(Copy)
+priv struct Pair {
+    first: Shift
+    second: Shift
+    /// The rule also moves the second glyph, so that glyph cannot start the next pair.
+    uses_second: bool
+}
+
+/// Applies GPOS rules to a run and adds the results to `shifts`. Returns the first glyph that
+/// needs a rule other than pair kerning, if any.
+priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: Vec<Rule>, all: [u64], mut shifts: [Shift], mut work: u64) -> Option<Hit> fails { Malformed } {
+    for r in rules {
+        let l = read_lookup(d, t, r.lookup)?
+        let seen = seen_by(d, gdef, l.flags, all)?
+        let i = 0u64
+        while i < seen.len() {
+            let step = 1u64
+            for s in 0..l.count {
+                let sub = read_subtable(d, t, l, s, 9)?
+                spend(mut work, 1, t, sub.at)?
+                if sub.kind != 2 {
+                    if moves(d, t, sub, all[seen[i]])? { return .Some(Hit { glyph: seen[i], feature: r.feature }) }
+                    continue
+                }
+                if i + 1 == seen.len() { break }
+                let a = seen[i]
+                let b = seen[i + 1]
+                if pair_rule(d, t, sub.at, all[a], all[b])? is .Some(p) {
+                    add_shift(mut shifts[a], p.first)
+                    add_shift(mut shifts[b], p.second)
+                    if p.uses_second { step = 2 }
+                    break
+                }
+            }
+            i += step
+        }
+    }
+    .None
+}
+
+priv fn add_shift(mut to: Shift, by: Shift) {
+    to.x += by.x
+    to.y += by.y
+    to.advance += by.advance
+}
+
+/// Whether a rule this package does not apply could start at the glyph.
+priv fn moves(d: [u8], t: Table, sub: Subtable, glyph: u64) -> bool fails { Malformed } {
+    let format = u16_at(d, t, sub.at)?
+    // The third contextual format has a list of coverage tables instead of one.
+    let offset = if sub.kind == 7 && format == 3 { 6 } else { 2 }
+    if sub.kind == 8 && format == 3 { return true }
+    coverage(d, t, sub.at + u16_at(d, t, sub.at + offset)?, glyph)?.is_some()
+}
+
+priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64) -> Option<Pair> fails { Malformed } {
+    let .Some(index) = coverage(d, t, at + u16_at(d, t, at + 2)?, a)? else { return .None }
+    let one = u16_at(d, t, at + 4)?
+    let two = u16_at(d, t, at + 6)?
+    let size_one = value_size(one)
+    let size = size_one + value_size(two)
+    let value = 0u64
+    match u16_at(d, t, at)? {
+        1 => {
+            // Pairs listed by glyph.
+            if index >= u16_at(d, t, at + 8)? { fail malformed(t, at, .BadValue) }
+            let set = at + u16_at(d, t, at + 10 + index * 2)?
+            let count = u16_at(d, t, set)?
+            let row = search(d, t, set + 2, 2 + size, count, b)?
+            if row == count { return .None }
+            let record = set + 2 + row * (2 + size)
+            if u16_at(d, t, record)? != b { return .None }
+            value = record + 2
+        }
+        2 => {
+            // A grid of glyph classes. A covered first glyph always matches, even with value 0.
+            let row = class_of(d, t, at + u16_at(d, t, at + 8)?, a)?
+            let column = class_of(d, t, at + u16_at(d, t, at + 10)?, b)?
+            let columns = u16_at(d, t, at + 14)?
+            if row >= u16_at(d, t, at + 12)? || column >= columns { return .None }
+            value = at + 16 + (row * columns + column) * size
+        }
+        _ => { fail malformed(t, at, .BadValue) }
+    }
+    .Some(Pair {
+        first: read_value(d, t, value, one)?
+        second: read_value(d, t, value + size_one, two)?
+        uses_second: two != 0
+    })
+}
+
+/// Bytes in a value record: two for each bit of its format.
+priv fn value_size(format: u64) -> u64 {
+    let bits = 0u64
+    let rest = format
+    while rest != 0 {
+        bits += rest & 1
+        rest >>= 1
+    }
+    bits * 2
+}
+
+/// Reads placement and horizontal advance. Device tables only adjust hinted sizes, so unhinted
+/// text ignores them, and vertical advance has no meaning here.
+priv fn read_value(d: [u8], t: Table, start: u64, format: u64) -> Shift fails { Malformed } {
+    let at = start
+    let v = Shift { x: 0, y: 0, advance: 0 }
+    if format & 1 != 0 {
+        v.x = i16_at(d, t, at)?
+        at += 2
+    }
+    if format & 2 != 0 {
+        v.y = i16_at(d, t, at)?
+        at += 2
+    }
+    if format & 4 != 0 { v.advance = i16_at(d, t, at)? }
+    v
+}
+
+/// Adds pairs from the old kern table. Returns false if it holds a kind this package cannot apply.
+priv fn kern_table(d: [u8], t: Table, ids: [u64], mut shifts: [Shift], mut work: u64) -> bool fails { Malformed } {
+    if u16_at(d, t, 0)? != 0 { return false }
+    let tables = u16_at(d, t, 2)?
+    let at = 4u64
+    for _ in 0..tables {
+        spend(mut work, 1 + ids.len(), t, at)?
+        // Horizontal pair list (format 0) with no special meaning.
+        if u16_at(d, t, at + 4)? != 1 { return false }
+        let count = u16_at(d, t, at + 6)?
+        need(t, at + 14, count * 6)?
+        for i in 1..ids.len() {
+            let row = pair_row(d, t, at + 14, count, (ids[i - 1] << 16) | ids[i])?
+            if row < count { shifts[i - 1].advance += i16_at(d, t, at + 18 + row * 6)? }
+        }
+        // The stored length is 16 bits and wraps in large tables, so it only leads to the next one.
+        at += u16_at(d, t, at + 2)?
+    }
+    true
+}
+
+/// Index of a glyph pair in a sorted list, or `count` if it is not there.
+priv fn pair_row(d: [u8], t: Table, at: u64, count: u64, pair: u64) -> u64 fails { Malformed } {
+    let lo = 0u64
+    let hi = count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if u32_at(d, t, at + mid * 6)? < pair { lo = mid + 1 } else { hi = mid }
+    }
+    if lo < count && u32_at(d, t, at + lo * 6)? == pair { lo } else { count }
+}

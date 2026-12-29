@@ -9,6 +9,9 @@ priv fn read_all(move data: Vec<u8>) -> u64 {
             seen += (try f.outline(g)).ok().map({ move o => o.points.len() }).unwrap_or(0)
         }
         for c in 0..0x80 { seen += (f.glyph_id(c.to_u32()) ?? 0).to_u64() }
+        for text in ["ABC AB", "AB"] {
+            seen += (try f.shape(text, 12 * ONE, ShapeOptions {})).ok().map({ move r => r.glyphs.len() }).unwrap_or(0)
+        }
         seen
     } catch {
         Malformed { .. } => 0,
@@ -24,7 +27,7 @@ priv fn next_random(mut state: u64) -> u64 {
 }
 
 test "every truncation is handled" {
-    let whole = sample()
+    let whole = full_sample()
     let read = 0u64
     for n in 0..whole.len() {
         if read_all(whole.slice(0, n)) > 0 { read += 1 }
@@ -35,7 +38,7 @@ test "every truncation is handled" {
 
 test "damaged bytes are handled" (seed: u64) {
     let state = 0x9E3779B97F4A7C15 ^ (seed + 1)
-    let whole = sample()
+    let whole = full_sample()
     let survived = 0u64
     for _ in 0..500 {
         let bad = whole.clone()
