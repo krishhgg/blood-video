@@ -90,17 +90,22 @@ test "pairs of letters are kerned as in Chromium, to the last digit" {
     provide { std.sys.Host } {
         let fonts: Vec<Font> = []
         for i in 0..4 { fonts.push(reference_font(i)?) }
+        fonts.push(parse(testdata("kerning.ttf")?)?)
         let wrong: Vec<str> = []
         let checked = 0u64
         for row in std.sys.Fs.read_text("pkg/font/testdata/kerning.tsv")?.lines() {
             let p = row.split("\t")
             let size = page_size(std.num.parse_f64(p[1])? / 100.0)
-            let width = fonts[std.num.parse_u64(p[0])?].shape(p[2], size, ShapeOptions {})?.width
-            if width != std.num.parse_i64(p[3])? { wrong.push("$row: $width") }
+            let run = fonts[std.num.parse_u64(p[0])?].shape(p[2], size, ShapeOptions {})?
+            if run.width != std.num.parse_i64(p[3])? { wrong.push("$row: ${run.width}") }
+            if p.len() > 4 {
+                let (x, y) = (run.glyphs[1].x, -run.glyphs[1].y)
+                if x != std.num.parse_i64(p[4])? || y != std.num.parse_i64(p[5])? { wrong.push("$row: $x $y") }
+            }
             checked += 1
         }
         assert wrong == []
-        assert checked == 1344
+        assert checked == 1608
     }
 }
 

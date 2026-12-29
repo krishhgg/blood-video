@@ -475,3 +475,48 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 40px"><span style="letter-spacing: 1px">F. <span style="letter-spacing: 2px"></span></span>xTo</div></div>
 0,0,40960,23040 0,0,2560,4736 502,0,1555,2368 2057,0,0,2368
 0,1,502,0,1555,2368 0,2,0,2368,2949,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 300.3px; width: 956.421875px">zz Va-Te xTo F.Y.I.</div></div>
+0,0,40960,23040 0,0,61211,76416
+0,5,0,0,55465,25472+6,11,0,25472,61212,25472+13,18,0,50944,45529,25472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 332px; width: 2155.578125px">3 11 3 over Va-Te Tyre</div></div>
+0,0,40960,23040 0,0,137957,56320
+0,10,0,0,101396,28160+12,21,0,28160,101630,28160
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 320.3px; width: 1972.75px">mono jumps ten x hum Ada hum Va-Te brown</div></div>
+0,0,40960,23040 0,0,126256,108800
+0,9,0,0,113357,27200+11,19,0,27200,92182,27200+21,31,0,54400,118011,27200+32,39,0,81600,83921,27200
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 192.19px; letter-spacing: -0.5px; width: 2266.21875px">over (yes) sum jumps Va-Te zz</div></div>
+0,0,40960,23040 0,0,145038,32640
+0,23,0,0,135640,16320+24,28,0,16320,27577,16320
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 246px; width: 1739.9375px">Va no P. Va V P. Te T Tyre</div></div>
+0,0,40960,23040 0,0,111356,41728
+0,12,0,0,97787,20864+14,25,0,20864,87962,20864
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 346px; width: 1490.03125px">F.Y.I. (yes) brown end. the</div></div>
+0,0,40960,23040 0,0,95362,117248
+0,5,0,0,51684,29312+7,11,0,29312,49869,29312+13,17,0,58624,67075,29312+19,26,0,87936,86074,29312
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 140px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 137.3px; letter-spacing: -0.25px; text-align: center">xVA “Quixote” f”,</div></div></div>
+0,0,40960,23040 0,0,8960,34944 0,0,41147,34944
+0,2,12280,0,16586,11648+4,12,0,11648,41498,11648+14,16,15342,23296,10462,11648
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-size: 104px">WAVE</div></div></div>
+0,0,40960,23040 0,0,0,8832 0,0,17898,8832
+0,3,0,0,17898,8832
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 91px">“Quixote” AV</div></div></div>
+0,0,40960,23040 0,0,0,15488 0,0,27368,15488
+0,8,0,0,27367,7744+10,11,0,7744,7764,7744
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'Poppins'; font-size: 240px">A-V-A</div></div></div>
+0,0,40960,23040 0,0,0,69120 0,0,18846,69120
+0,1,0,768,18816,21504+2,3,0,23808,18847,21504+4,4,0,46848,10353,21504
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'Poppins'; font-size: 161px">LT To</div></div></div>
+0,0,40960,23040 0,0,0,30848 0,0,12169,30848
+0,1,0,512,10026,14400+3,4,0,15936,12170,14400
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-weight: 700; font-size: 203.9px">AV To Tyre</div></div></div>
+0,0,40960,23040 0,0,0,51840 0,0,28224,51840
+0,1,0,0,17199,17280+3,4,0,17280,15738,17280+6,9,0,34560,28225,17280
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-size: 373px">To<span>To x</span></div></div></div>
+0,0,40960,23040 0,0,0,63360 0,0,52949,63360 0,0,52948,63360
+0,1,0,0,26474,31680 0,1,26474,0,26474,31680+3,3,0,31680,12390,31680
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'PT Serif'; font-size: 177px">To<span>WAVE x</span></div></div></div>
+0,0,40960,23040 0,0,0,30080 0,0,43025,30080 0,0,43024,30080
+0,1,0,0,12563,15040 0,3,12563,0,30461,15040+5,5,0,15040,5880,15040
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0px"><div style="font-family: 'Poppins'; font-size: 283px; letter-spacing: -0.5px"><span>“Quixote” LT</span>F.Y.I.</div></div></div>
+0,0,40960,23040 0,0,0,54272 0,0,81887,54272 0,896,81886,52480
+0,8,0,896,81886,25344+10,11,0,28032,17559,25344 0,5,17559,28032,35380,25344

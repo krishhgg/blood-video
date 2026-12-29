@@ -124,10 +124,11 @@ priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
     mul_div(units, mul_div(size, 64, f.units), 64)
 }
 
-/// How far a kerning rule moves a glyph. Chromium keeps the size of a font unit in 32 bits, and rounds
-/// the product to 1/65536 px. Recorded in `testdata/kerning.tsv`.
+/// How far a kerning rule moves a glyph. Chromium keeps the size of a font unit in 32 bits, cut to
+/// 1/65536 of a unit of ours, and rounds the product to 1/65536 px. Recorded in `testdata/kerning.tsv`.
 priv fn shift_of(f: Font, units: i64, size: i64) -> i64 {
-    let unit = (size.to_f64() / f.units.to_f64()).to_f32().to_f64()
+    // From 128 on, 32 bits have no smaller steps, and the cut changes nothing.
+    let unit = ((size.to_f64() / f.units.to_f64()).to_f32().to_f64() * 65536.0).trunc() / 65536.0
     (units.to_f64() * unit + 0.5).floor().to_i64()
 }
 

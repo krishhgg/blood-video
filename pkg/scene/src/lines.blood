@@ -89,9 +89,7 @@ priv fn longest(p: Paragraph, faces: Vec<Face>, room: Option<i64>, mut l: Layout
     while line.start < p.text.len() {
         let end = line_end(p, faces, line, room, true, mut l)?
         let own = width_of(p, faces, line.part, line.start, end, mut l)?
-        // For the narrowest width, Chromium rounds up the places in the node where a line starts and
-        // ends, and not the length between them.
-        if room.is_some() { own += rounded_start(p, faces, line, end, mut l.found) }
+        if room.is_some() { own += rounded_places(p, faces, line, end, mut l.found) }
         width = std.num.max(width, own)
         line.start = end.next
         while line.part < p.parts.len() && end_of(p.parts[line.part]) <= end.next { line.part += 1 }
@@ -99,13 +97,18 @@ priv fn longest(p: Paragraph, faces: Vec<Face>, room: Option<i64>, mut l: Layout
     width
 }
 
-priv fn rounded_start(p: Paragraph, faces: Vec<Face>, line: Cursor, end: End, mut found: Findings) -> i64 {
-    let shaped = shape(p, faces, line.part, line.start, end, mut found) ?? []
-    // The line can be empty.
-    if shaped.is_empty() { return 0 }
-    let .Text { from, .. } = p.parts[line.part] else { return 0 }
-    let before = p.pen[line.start] - p.pen[from]
-    round_up(before + shaped[0].exact) - round_up(before) - shaped[0].width
+/// How much wider the narrowest width is than the line. Chromium takes it from the places where the
+/// pieces of the line start and end in their nodes, and rounds these up, not the length between them.
+/// Places inside a node are exact. Only its end is a sum in 32 bits. Measured: `testdata/fits.txt`.
+priv fn rounded_places(p: Paragraph, faces: Vec<Face>, line: Cursor, end: End, mut found: Findings) -> i64 {
+    let more = 0i64
+    for s in shape(p, faces, line.part, line.start, end, mut found) ?? [] {
+        let .Text { from, to, .. } = p.parts[s.part] else { continue }
+        let before = p.pen[s.from] - p.pen[from]
+        let after = before + s.exact
+        more += (if s.to == to { round_up(after) } else { ceil(after) }) - ceil(before) - s.width
+    }
+    more
 }
 
 priv fn end_of(part: Part) -> u64 {
