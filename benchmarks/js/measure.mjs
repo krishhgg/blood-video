@@ -13,7 +13,7 @@ const BUNDLE = "bundles/scene500.js";
 const CONFIGS = [["split", 1], ["split", 4], ["split", 8], ["split", 16], ["jump", 150], ["jump", 1]];
 const ENGINES = {
   "quickjs-ng source": (mode, count) => ["out/bench", [mode, BUNDLE, count]],
-  "quickjs-ng bytecode": (mode, count) => ["out/bench", [mode, "out/scene500.bvjs", count]],
+  "quickjs-ng bytecode": (mode, count) => ["out/bench", [mode, BUNDLE, count, "out/scene500.bvjs"]],
   "v8 source": (mode, count) => ["node", ["run-v8.mjs", mode, BUNDLE, count]],
   "v8 code cache": (mode, count) => ["node", ["run-v8.mjs", mode, BUNDLE, count, "out/scene500.v8cache"]],
 };
@@ -115,7 +115,7 @@ async function runLengths(output, repeats) {
     for (let index = 1; index <= repeats; index++) {
       for (const frames of [150, 1200]) {
         for (const [engine, command] of [
-          ["quickjs-ng", ["out/bench", ["split", `out/length${nodes}.bvjs`, 8, frames]]],
+          ["quickjs-ng", ["out/bench", ["split", bundle, 8, `out/length${nodes}.bvjs`, frames]]],
           ["v8", ["node", ["run-v8.mjs", "split", bundle, 8, `out/length${nodes}.v8cache`, frames]]],
         ]) {
           const since = mark();
@@ -152,7 +152,10 @@ function summarize(files) {
   const records = all.filter((r) => r.counted !== false);
   const engines = [...new Set(records.map((r) => r.engine))];
   const select = (engine, mode, count) => records.filter((r) => r.engine === engine && r.mode === mode && r.count === count);
-  const busy = (runs) => spread(runs.map((r) => r.busy_during_pct ?? r.busy_before_pct), 0);
+  const busy = (runs) => {
+    const known = runs.map((r) => r.busy_during_pct ?? r.busy_before_pct).filter((pct) => pct !== undefined);
+    return known.length ? spread(known, 0) : "n/a"; // macOS with any-load
+  };
   const wall = (r) => ms(r.report.wall_ns);
 
   console.log("Cells show the median run with the lowest and highest run in brackets.");

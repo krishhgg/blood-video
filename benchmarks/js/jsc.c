@@ -73,11 +73,27 @@ static void run_frames(Lane *lane, JSContextRef ctx, JSObjectRef render) {
             lane->error = copy_string(ctx, exception);
             return;
         }
-        JSObjectRef array = JSValueToObject(ctx, value, &exception);
+        if (JSValueGetTypedArrayType(ctx, value, &exception) != kJSTypedArrayTypeUint8Array) {
+            lane->error = strdup("the frame handler must return a Uint8Array");
+            return;
+        }
+        JSObjectRef array = (JSObjectRef)value;
         const uint8_t *base = JSObjectGetTypedArrayBytesPtr(ctx, array, &exception);
         size_t offset = JSObjectGetTypedArrayByteOffset(ctx, array, &exception);
         size_t len = JSObjectGetTypedArrayByteLength(ctx, array, &exception);
+        if (exception) {
+            lane->error = copy_string(ctx, exception);
+            return;
+        }
+        if (!base || len < 12) {
+            lane->error = strdup("the frame has no header");
+            return;
+        }
         uint8_t *copy = malloc(len);
+        if (!copy) {
+            lane->error = strdup("out of memory");
+            return;
+        }
         memcpy(copy, base + offset, len);
         lane->frame_ns[i] = now_ns() - start;
         uint32_t operations;

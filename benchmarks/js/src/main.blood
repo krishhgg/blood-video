@@ -1,6 +1,6 @@
 namespace bvideo.bench.js
 
-const USAGE: str = "usage: bench compile BUNDLE.js OUT.bvjs | bench split BUNDLE RUNTIMES [FRAMES] | bench jump BUNDLE COUNT | bench frames SCRIPT.js COUNT OUT"
+const USAGE: str = "usage: bench compile BUNDLE.js CACHE | bench split BUNDLE.js RUNTIMES [CACHE] [FRAMES] | bench jump BUNDLE.js COUNT [CACHE] | bench frames SCRIPT.js COUNT OUT"
 
 priv fn compile(input: str, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
@@ -28,11 +28,12 @@ pub fn main() -> u8 {
                 compile(args[1], args[2])?
             } else if args.len() == 4 && args[0] == "frames" {
                 dump_frames(args[1], std.num.parse_u64(args[2])?, args[3])?
-            } else if (args.len() == 3 || args.len() == 4) && (args[0] == "split" || args[0] == "jump") {
-                let code = std.sys.Fs.read(args[1])?
-                let bundle = Bundle { name: args[1], code: code.view_of(), bytecode: args[1].ends_with(".bvjs") }
+            } else if args.len() >= 3 && args.len() <= 5 && (args[0] == "split" || args[0] == "jump") {
+                let source = std.sys.Fs.read_text(args[1])?
+                let code = if args.len() >= 4 { std.sys.Fs.read(args[3])? } else { Vec.new<u8>() }
+                let bundle = Bundle { name: args[1], source, cache: if args.len() >= 4 { .Some(code.view_of()) } else { .None } }
                 let count = std.num.parse_u64(args[2])?
-                let total = if args.len() == 4 { std.num.parse_u64(args[3])? } else { 150 }
+                let total = if args.len() == 5 { std.num.parse_u64(args[4])? } else { 150 }
                 let report = if args[0] == "split" { run_split(bundle, count, total) } else { run_jumps(bundle, count) }
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else {
