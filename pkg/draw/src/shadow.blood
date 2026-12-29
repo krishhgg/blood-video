@@ -63,7 +63,8 @@ priv fn sketch(caster: bvideo.contract.RoundedRect, offset: bvideo.contract.Poin
     if m.a * m.d == m.b * m.c || r.width <= 0.0 || r.height <= 0.0 { return .None }
     // Half of the blur, times the geometric mean of the lengths that the sides of a unit square get.
     let scale = ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt()
-    let deviation = std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION)
+    // Rounded to 32 bits, because 6 of it are often a whole number, and the last digit would make the blur 1 px wider.
+    let deviation = std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION).to_f32().to_f64()
     let (x0, y0) = (r.x.to_f64(), r.y.to_f64())
     let (x1, y1) = (x0 + r.width.to_f64(), y0 + r.height.to_f64())
     let first = place(m, Spot { x: x0, y: y0 })
@@ -162,54 +163,258 @@ priv fn extents(r: bvideo.contract.Rect, offset: bvideo.contract.Point, half: i6
     out
 }
 
-/// Whether a shadow can look different in Chromium, because a side of it lies almost exactly between two pixels. Then
-/// Chromium may take the other pixel: it counts from its tiles, and rounds to 32 bits after each step of each transform.
-/// A `transform-origin` is a step of its own. A list has only the product of all these steps, so the order is not known here.
+/// How much a shadow can differ from Chromium's at most, in steps of 255, because the last digit decides where a side of it
+/// goes. 0 if no side is that close, or if it changes nothing. The caller should warn from 3 steps on: a flat area may
+/// differ by 2.
 ///
-/// It is true if with the side at the other pixel one of the pixels that can be seen would change by more than `VISIBLE` steps
-/// of 255. The caller should warn. The fields are those of a BoxShadow. `alpha` is that of its color, times the opacity of
-/// what it is in. `m` is the product of all open transforms in `f64`, and the picture has `width` by `height` pixels.
-/// False if the list cannot be drawn, because drawing says so.
+/// Three things jump when a side moves by almost nothing:
+/// - The sides of a blurred shadow go to whole pixels. Half way between two, Chromium may take the other one. With round
+///   corners they go outwards, and then this happens next to a whole pixel.
+/// - Next to a whole pixel, a shadow with square corners may be blurred in another way.
+/// - The box, or one that is 1 px smaller, is cut out of the shadow in whole pixels, if its corners are square.
+/// A last row that is covered partly, under a blur of less than 2/3 px on the surface, always counts too.
 ///
-/// It does not look at shadows that are blurred in another way: those of round corners, those without a blur, and
-/// those that are too small for their blur whichever pixel it is. Turned ones have no sides between two pixels. It does not know what is drawn over a
-/// shadow, or which clips hide it.
-pub fn is_shadow_unsure(shape: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, alpha: f32, m: [f64; 6], width: u32, height: u32) -> bool {
+/// Chromium counts from its tiles, and rounds to 32 bits after each step of each transform. A `transform-origin` is a step of
+/// its own. A list has only the product of all these steps, so the order is not known here. This compares what we draw
+/// with every other possibility, up to four sides at once.
+///
+/// The fields are those of a BoxShadow. `alpha` is that of its color, times the opacity of what it is in. `m` is the product
+/// of all open transforms in `f64`, and the picture has `width` by `height` pixels. It is 0 for turned shadows, which have
+/// no such sides, and if the list cannot be drawn, because drawing says so. It does not know what is drawn over a shadow
+/// later, or which clips hide it.
+pub fn unsure_shadow_steps(shape: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, alpha: f32, opaque_box: bool, m: [f64; 6], width: u32, height: u32) -> u32 {
     let matrix = Matrix { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
-    let .Ok(.Some(s)) = (try sketch(shape, offset, blur, spread, matrix, width, height)) else { return false }
-    let .Ok(still) = (try shape.outside(spread, bvideo.contract.Point { x: 0.0, y: 0.0 })) else { return false }
-    let two = ways(still.rect, offset, matrix)
-    let count = (s.deviation * 6.0).ceil().to_i64()
-    if !all_square(still) || !is_axial(matrix) || count == 0 { return false }
-    let box = extents(still.rect, offset, count / 2, matrix)
+    if !is_axial(matrix) { return 0 }
+    let .Ok(.Some(s)) = (try sketch(shape, offset, blur, spread, matrix, width, height)) else { return 0 }
+    let .Ok(still) = (try shape.outside(spread, bvideo.contract.Point { x: 0.0, y: 0.0 })) else { return 0 }
     // The numbers of one transform are `f32`, and its product with others almost never is.
     let steps = if (m.all { v => v.to_f32().to_f64() == v }) { 2.0f64 } else { 5.0 }
-    // The shadow is cut away inside of its box, or of one that is 1 px smaller.
-    let inner = ways(smaller(shape).rect, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)
-    let (across, down) = (ends(inner[0]), ends(inner[1]))
-    for i in 0..2u64 {
-        let exact = ends(two[i])
-        for k in 0..2u64 {
-            let middle = exact[k].floor() + 0.5
-            if (exact[k] - middle).abs() > steps * step_at(std.f64.max(two[i].shift.abs(), exact[k].abs() + count.to_f64())) { continue }
-            let other = with_other_end(box[i], exact, k)
-            let (before, after) = (is_large(box[i], count), is_large(other, count))
-            if !is_large(box[1 - i], count) || !before && !after { continue }
-            // Then its blur is done in another way, which changes more.
-            if before != after { return true }
-            let (from, length) = if i == 0 { (s.seen.left, s.seen.width()) } else { (s.seen.top, s.seen.height()) }
-            let .Some((first, last)) = changed(side(s.deviation, box[i], from, length), side(s.deviation, other, from, length), alpha) else { continue }
-            // The pixels that would be different.
-            let part = if i == 0 { Region { left: from + first, right: from + last + 1, ..s.seen } } else { Region { top: from + first, bottom: from + last + 1, ..s.seen } }
-            let hidden = all_square(shape) && part.left.to_f64() >= across[0] && part.right.to_f64() <= across[1] && part.top.to_f64() >= down[0] && part.bottom.to_f64() <= down[1]
-            if !hidden { return true }
+    let two = ways(still.rect, offset, matrix)
+    let box = ways(shape.rect, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)
+    let is_round = !all_square(still)
+    let round = if is_round { round_methods(still, matrix, two, s.deviation, steps) } else { [] }
+    let sides: [Vec<Extent>; 2] = [choices(two[0], s.deviation, is_round, steps), choices(two[1], s.deviation, is_round, steps)]
+    // One pixel more than what is seen, for a side that goes to the next one.
+    let around = s.seen.grown(1).meet(Region { left: 0, top: 0, right: width.to_i64(), bottom: height.to_i64() })
+    let is_fine = [true, is_small(whole_of(two))]
+    let start = [around.left, around.top]
+    let length = [around.width(), around.height()]
+    let under: [[f64; 2]; 2] = [hidden_part(box[0], shape), hidden_part(box[1], shape)]
+    let first = methods(round, sides[0][0], sides[1][0], s.deviation)[0]
+    let ours: [Vec<Shade>; 2] = [profile(first, sides[0][0], two[0], s.deviation, is_fine[0], start[0], length[0]), profile(first, sides[1][0], two[1], s.deviation, is_fine[1], start[1], length[1])]
+    let most = 0.0f64
+    for x in sides[0] {
+        for y in sides[1] {
+            for how in methods(round, x, y, s.deviation) {
+                if how == first && (how == .Soft || x == sides[0][0] && y == sides[1][0]) { continue }
+                let columns = pairs(ours[0], profile(how, x, two[0], s.deviation, is_fine[0], start[0], length[0]), under[0], start[0])
+                let rows = pairs(ours[1], profile(how, y, two[1], s.deviation, is_fine[1], start[1], length[1]), under[1], start[1])
+                // This calculates each direction alone, which does not round where drawing does. Between two methods that counts.
+                let more = if how == first { 0.0f64 } else { 2.0 }
+                for c in columns {
+                    for r in rows {
+                        let change = (meeting(c.ours, r.ours) - meeting(c.other, r.other)).abs().to_f64()
+                        if change > 0.0 && !(c.is_hidden && r.is_hidden) { most = std.f64.max(most, change + more) }
+                    }
+                }
+            }
         }
     }
-    false
+    // Of a shadow with a blur of less than 2/3 px Chromium sometimes leaves out the last row, if it is covered partly.
+    // Nobody knows when.
+    if first == .Soft && s.deviation > 0.0 && s.deviation * 3.0 < 1.0 {
+        let last = to_whole(single(ends(two[1])[1]).ceil()) - 1 - start[1]
+        if last >= 0 && last < ours[1].len().to_i64() {
+            let v = ours[1][last.to_u64()].value.to_f64()
+            if v < 255.0 { most = std.f64.max(most, std.f64.max(v, 255.0 - v)) }
+        }
+    }
+    // Only a box with square corners is cut out in whole pixels.
+    if all_square(shape) {
+        let part = if opaque_box { smaller(shape).rect } else { shape.rect }
+        if part.width > 0.0 && part.height > 0.0 {
+            let cut = ways(part, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)
+            for i in 0..2u64 { most = std.f64.max(most, change_at_the_cut(cut[i], opaque_box, ours[i], start[i], steps)) }
+        }
+    } else {
+        let part = if opaque_box { smaller(shape).rect } else { shape.rect }
+        most = std.f64.max(most, change_at_a_round_cut(ways(part, bvideo.contract.Point { x: 0.0, y: 0.0 }, matrix)[1], opaque_box, ours[1], start[1], steps))
+    }
+    (std.f64.min(most, 255.0) * alpha.to_f64()).ceil().to_u32()
 }
 
-/// A difference in steps of 255 that a flat area may have.
-priv const VISIBLE: f64 = 2.0
+/// How a shadow is blurred. "Shadows" in docs/contracts/display-list.md has the conditions.
+@derive(Copy, Eq)
+priv enum Method {
+    /// Step 4, for a large box with square corners.
+    Large,
+    /// With all sides moved outwards to whole pixels, for a large shape with round corners.
+    Outwards,
+    /// Everything else. The sides stay where they are.
+    Soft,
+}
+
+/// The possible methods with the sides on these pixels. `round` has those for round corners, and is empty for square ones.
+priv fn methods(round: Vec<Method>, x: Extent, y: Extent, deviation: f64) -> Vec<Method> {
+    if !round.is_empty() { return round.clone() }
+    let count = (deviation * 6.0).ceil().to_i64()
+    if count > 0 && is_large(x, count) && is_large(y, count) { [.Large] } else { [.Soft] }
+}
+
+/// The methods for round corners, ours first. There are two if a size next to a whole number decides about the room.
+priv fn round_methods(s: bvideo.contract.RoundedRect, m: Matrix, two: [Way; 2], deviation: f64, steps: f64) -> Vec<Method> {
+    if deviation * 3.0 < 1.0 { return [.Soft] }
+    let .Ok(wide) = (try on_pixels(s, m, whole_of(two))) else { return [.Soft] }
+    let (width, height, reach) = (two[0].size * two[0].scale.abs(), two[1].size * two[1].scale.abs(), reach_of(deviation))
+    let off = std.f64.max(steps * step_at(std.f64.max(width, height)), HALF_STEP)
+    let ours: Method = if has_room(wide.radii, width, height, reach) { .Outwards } else { .Soft }
+    if has_room(wide.radii, width - off, height - off, reach) == has_room(wide.radii, width + off, height + off, reach) { [ours] } else { [ours, if ours == .Soft { .Outwards } else { .Soft }] }
+}
+
+/// Half of what sides are rounded to before they are compared with whole pixels.
+priv const HALF_STEP: f64 = 0.0001220703125
+
+/// How much a pixel changes if a side of the part that is cut out goes to the other side of its centre.
+priv fn change_at_the_cut(w: Way, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
+    if is_exact(w) { return 0.0 }
+    // An opaque box covers most of such a pixel, or all of it.
+    let open = if opaque_box { std.f64.max(0.5 - w.scale.abs(), 0.0) } else { 1.0 }
+    let most = 0.0f64
+    for v in ends(w) {
+        let i = to_whole(v.floor()) - start
+        if (v - v.floor() - 0.5).abs() > steps * step_at(std.f64.max(w.shift.abs(), v.abs())) || i < 0 || i >= ours.len().to_i64() { continue }
+        most = std.f64.max(most, strongest(ours, i) * open)
+    }
+    most
+}
+
+/// The coverage at `i` or beside it, because a side of the shadow may be a pixel further out too.
+priv fn strongest(v: Vec<Shade>, i: i64) -> f64 {
+    let most = 0u8
+    for k in std.num.max(i - 1, 0)..std.num.min(i + 2, v.len().to_i64()) { most = std.num.max(most, v[k.to_u64()].value) }
+    most.to_f64()
+}
+
+/// The same for a part with round corners. Its upper and lower ends go to quarters of a row.
+priv fn change_at_a_round_cut(w: Way, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
+    if opaque_box || is_exact(w) { return 0.0 }
+    let most = 0.0f64
+    for v in ends(w) {
+        let i = to_whole(v.floor()) - start
+        if (v * 4.0 - (v * 4.0).floor() - 0.5).abs() > 4.0 * steps * step_at(std.f64.max(w.shift.abs(), v.abs())) || i < 0 || i >= ours.len().to_i64() { continue }
+        most = std.f64.max(most, strongest(ours, i) / 4.0)
+    }
+    most
+}
+
+/// From where to where the box surely hides its shadow, if the same is true for the other direction.
+priv fn hidden_part(box: Way, shape: bvideo.contract.RoundedRect) -> [f64; 2] {
+    let c = shape.radii
+    let radius = 0.0f64
+    for r in [c.top_left, c.top_right, c.bottom_right, c.bottom_left] { radius = std.f64.max(radius, std.f64.max(r.x.to_f64(), r.y.to_f64())) }
+    // The box with this much less at each side lies inside of the round corners: 1 - sqrt(1/2) is below 0.3.
+    let less = (1.0 + 0.3 * radius) * box.scale.abs()
+    let e = ends(box)
+    [e[0] + less, e[1] - less]
+}
+
+/// Coverage in one column or row, and whether a large shadow is full where it meets another such one.
+@derive(Copy, Eq)
+priv struct Shade { value: u8, is_middle: bool }
+
+/// The same column in two pictures.
+@derive(Copy, Eq)
+priv struct Pair { ours: Shade, other: Shade, is_hidden: bool }
+
+priv fn meeting(a: Shade, b: Shade) -> i64 { if a.is_middle && b.is_middle { 255 } else { mul255(a.value.to_u32(), b.value.to_u32()).to_i64() } }
+
+/// One direction of a shadow, for `length` pixels from `start` on. `is_fine` is as in a Sketch.
+priv fn profile(how: Method, e: Extent, w: Way, deviation: f64, is_fine: bool, start: i64, length: u64) -> Vec<Shade> {
+    if how == .Large {
+        let middle = middle_of(deviation, e)
+        let values = side(deviation, e, start, length)
+        return [Shade { value: values[i], is_middle: start + i.to_i64() >= middle.from && start + i.to_i64() < middle.to } for i in 0..length]
+    }
+    let exact = ends(w)
+    let step = if is_fine { 4096.0f64 } else { 4.0 }
+    let (low, high) = if how == .Outwards { (e.from.to_f64(), e.to.to_f64()) } else { (to_step(exact[0], step), to_step(exact[1], step)) }
+    let reach = reach_of(deviation)
+    let line = Vec.filled<u8>(length + 2 * reach.to_u64(), 0)
+    for i in 0..line.len() {
+        let x = (start - reach + i.to_i64()).to_f64()
+        line[i] = (std.f64.max(std.f64.min(high, x + 1.0) - std.f64.max(low, x), 0.0) * 255.0).to_u8()
+    }
+    let out = Vec.filled<u8>(length, 0)
+    if deviation < 2.0 {
+        weigh(line, weights(deviation), reach, mut out[0..length])
+    } else {
+        let room: [Vec<u64>; 3] = [[], [], []]
+        average(line, widths(deviation), reach, mut room, mut out[0..length])
+    }
+    [Shade { value: v, is_middle: false } for v in out]
+}
+
+/// Equal neighbours count once. `under` is where the box hides them.
+priv fn pairs(ours: Vec<Shade>, other: Vec<Shade>, under: [f64; 2], start: i64) -> Vec<Pair> {
+    let out: Vec<Pair> = []
+    for i in 0..ours.len() {
+        let x = (start + i.to_i64()).to_f64()
+        let one = Pair { ours: ours[i], other: other[i], is_hidden: x >= under[0] && x + 1.0 <= under[1] }
+        if out.is_empty() || out[out.len() - 1] != one { out.push(one) }
+    }
+    out
+}
+
+/// The whole pixels that an upright shape touches.
+priv fn whole_of(two: [Way; 2]) -> Region {
+    let (x, y) = (ends(two[0]), ends(two[1]))
+    whole_around(x[0], y[0], x[1], y[1])
+}
+
+/// All whole pixels that Chromium may have taken for the two sides, and ours first. `steps` is how many steps of an `f32` a
+/// side can be off.
+priv fn choices(w: Way, deviation: f64, is_round: bool, steps: f64) -> Vec<Extent> {
+    let half = (deviation * 6.0).ceil().to_i64() / 2
+    let (exact, whole) = (ends(w), near(w, half))
+    let sides: [Vec<(i64, i64)>; 2] = [[], []]
+    for k in 0..2u64 {
+        let v = exact[k]
+        let off = if is_exact(w) { 0.0f64 } else { steps * step_at(std.f64.max(w.shift.abs(), v.abs() + half.to_f64() * 2.0)) }
+        let closest = to_whole((v + 0.5).floor())
+        let is_whole = off > 0.0 && (v - closest.to_f64()).abs() <= std.f64.max(off, HALF_STEP)
+        if is_round {
+            let outwards = to_whole(if k == 0 { single(v).floor() } else { single(v).ceil() })
+            sides[k].push((outwards, 0))
+            // Next to a whole pixel it may be that one, or one more.
+            let more = if k == 0 { closest - 1 } else { closest + 1 }
+            if is_whole { sides[k].push((if outwards == closest { more } else { closest }, 0)) }
+            continue
+        }
+        let at = whole[k]
+        sides[k].push((at, inward(k, at, v)))
+        if off > 0.0 && (v - v.floor() - 0.5).abs() <= off {
+            let other = 2 * to_whole(v.floor()) + 1 - at
+            sides[k].push((other, inward(k, other, v)))
+        } else if is_whole {
+            // Whether it was moved into the box is open.
+            sides[k].push((at, 1 - inward(k, at, v)))
+        }
+    }
+    let out: Vec<Extent> = []
+    for a in sides[0] { for b in sides[1] { out.push(Extent { from: a.0, to: b.0, inward: a.1 + b.1 }) } }
+    out
+}
+
+/// 1 if end `k` of a side, which is at `exact`, was moved into the box by going to `at`.
+priv fn inward(k: u64, at: i64, exact: f64) -> i64 {
+    let into = if k == 0 { at.to_f64() > single(exact) } else { at.to_f64() < single(exact) }
+    if into { 1 } else { 0 }
+}
+
+/// Whether the sums for the sides have so few digits that no order of them rounds anything.
+priv fn is_exact(w: Way) -> bool {
+    [w.shift, w.scale * w.offset, w.scale * w.place, w.scale * w.size].all { v => v.abs() < 4096.0 && v * 1024.0 == (v * 1024.0).floor() }
+}
 
 /// The distance between two numbers of 32 bits at `v`, but at least that from 512 on. Inside of transforms the numbers
 /// are often larger than where a shadow ends up. The wrong sides in shadow-sums.tsv are at most 0.9 of these from the middle for
@@ -223,26 +428,9 @@ priv fn step_at(v: f64) -> f64 {
     step
 }
 
-/// `e` with its end `k` at the other of the two pixels beside it. `exact` has the places of both ends.
-priv fn with_other_end(e: Extent, exact: [f64; 2], k: u64) -> Extent {
-    let low = to_whole(exact[k].floor())
-    let (from, to) = if k == 0 { (2 * low + 1 - e.from, e.to) } else { (e.from, 2 * low + 1 - e.to) }
-    inside_of(from, to, exact)
-}
-
 /// The columns or rows from one side to the other, whose exact places are `exact`.
 priv fn inside_of(from: i64, to: i64, exact: [f64; 2]) -> Extent {
     Extent { from, to, inward: if from.to_f64() > single(exact[0]) { 1i64 } else { 0 } + if to.to_f64() < single(exact[1]) { 1i64 } else { 0 } }
-}
-
-/// The first and the last place where two rows of coverage differ by more than can be allowed, after `alpha`.
-priv fn changed(a: Vec<u8>, b: Vec<u8>, alpha: f32) -> Option<(i64, i64)> {
-    let out: Option<(i64, i64)> = .None
-    for i in 0..a.len() {
-        if (a[i].to_f64() - b[i].to_f64()).abs() * alpha.to_f64() <= VISIBLE { continue }
-        out = .Some(((out ?? (i.to_i64(), 0)).0, i.to_i64()))
-    }
-    out
 }
 
 /// Whether both ends of a blur fit between the sides. `count` is 6 deviations in whole pixels.
@@ -431,6 +619,17 @@ priv fn mask_of(s: Sketch) -> Vec<u8> needs { std.tasks.Tasks } {
     let (width, height) = (s.read.width(), s.read.height())
     let out = Vec.filled<u8>(width * height, 0)
     if s.read.is_empty() { return out }
+    if s.fine && s.deviation > 0.0 && is_axial(s.matrix) && all_square(s.shape) {
+        // A small upright one has its exact area, but not in pixels that are covered by less than 8 or by more than 247.
+        let two = ways(s.shape.rect, bvideo.contract.Point { x: 0.0, y: 0.0 }, s.matrix)
+        let (x, y) = (ends(two[0]), ends(two[1]))
+        let part: fn(f64, f64, i64) -> f64 = { from, to, at => std.f64.max(std.f64.min(single(to), at.to_f64() + 1.0) - std.f64.max(single(from), at.to_f64()), 0.0) }
+        for i in 0..out.len() {
+            let v = (part(x[0], x[1], s.read.left + (i % width).to_i64()) * part(y[0], y[1], s.read.top + (i / width).to_i64()) * 255.0).floor()
+            out[i] = if v < 8.0 { 0 } else if v > 247.0 { 255 } else { v.to_u8() }
+        }
+        return out
+    }
     let m = s.matrix
     let moved = Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - s.read.left.to_f64(), f: m.f - s.read.top.to_f64() }
     let shape = trace(frame_of(s.shape), moved, width.to_u32(), height.to_u32(), s.fine, .None)
