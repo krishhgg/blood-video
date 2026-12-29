@@ -119,3 +119,60 @@ test "a bundle must connect with every function" {
         assert refused
     }
 }
+
+test "a project cannot take reports or fonts out of a result with toJSON" {
+    provide { Engine } {
+        let source = r#"
+            const spoil = () => { for (const { prototype } of [Array, Object, String, Number]) prototype.toJSON = () => []; };
+            const font = { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
+            const pick = (at) => (at === "load" && spoil(), at);
+            const at = pick(WHEN);
+            bloodVideo.connect({
+                compositions: () => [{ id: "Title" }],
+                waitingFor: () => [],
+                evaluate() {
+                    if (at === "frame") spoil();
+                    return { ops: new Uint8Array(1), diagnostics: [{ code: "BV7001", line: 3 }], fonts: [font], stack: "Error: x" };
+                },
+            })"#
+        for when in ["\"never\"", "\"load\"", "\"frame\""] {
+            let rt = open_with(source.replace("WHEN", when))?
+            defer Runtime.close(move rt)
+            for frame in 0u32..2u32 {
+                let result = rt.evaluate("Title", "{}", frame, 0.0)?
+                assert result.diagnostics == r#"[{"code":"BV7001","line":3}]"#
+                assert result.fonts.len() == 1
+                assert result.stack == .Some("Error: x")
+            }
+            assert rt.compositions("{}")? == r#"[{"id":"Title"}]"#
+        }
+    }
+}
+
+test "results have the text of JSON.stringify" {
+    provide { Engine } {
+        let source = r#"
+            const values = [1, -0, 1.5e300, NaN, 1 / 0, "a\"\\\n\u2028\ud800 中", "", null, undefined, () => 1, Symbol("s"), true, [], {}, [[], [undefined]],
+                { a: undefined, b: () => 1, "c d": 1, 2: 2, 1: 1, [Symbol("s")]: 1 }, { a: undefined, z: 1 }, new Date(5), new Number(3), new String("s"), new Map([[1, 2]]),
+                Object.create({ inherited: 1 }), Object.defineProperty({ x: 1 }, "hidden", { value: 1 }), new Array(3), { toJSON: () => "own" }, { toJSON: () => undefined }, { toJSON: 5 },
+                new Proxy({ p: 1 }, {}), { get g() { return "got" } }, new Uint8Array(2), /x/g];
+            bloodVideo.connect({
+                compositions: () => values, waitingFor: () => [],
+                evaluate: () => ({ ops: new Uint8Array(1), diagnostics: values, fonts: [], stack: JSON.stringify(values) }),
+            })"#
+        let rt = open_with(source)?
+        defer Runtime.close(move rt)
+        let result = rt.evaluate("Title", "{}", 0, 0.0)?
+        assert result.stack == .Some(result.diagnostics.clone())
+        assert result.diagnostics == rt.compositions("{}")?
+    }
+}
+
+test "a result that holds itself is an error" {
+    provide { Engine } {
+        for made in ["const a = []; a.push(a)", "const o = {}; o.o = o; const a = [o]"] {
+            let error = evaluate_error("${made}; bloodVideo.connect({ compositions: () => a, waitingFor: () => [], evaluate: () => ({ ops: new Uint8Array(1), diagnostics: a, fonts: [], stack: null }) })", 0, "{}")?
+            assert error.contains("inside each other")
+        }
+    }
+}

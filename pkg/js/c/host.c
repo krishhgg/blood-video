@@ -50,6 +50,7 @@ typedef struct Host {
     JSContext *ctx;
     JSValue on_frame;
     JSValue project; /* the object given to bloodVideo.connect */
+    JSClassID plain_object; /* the class of {} */
     JSClassID scene_writer;
     JSValue frame_result; /* keeps `view` alive until the next call */
     const uint8_t *view;
@@ -657,6 +658,7 @@ static int install_globals(Host *h) {
     if (JS_IsException(api)) {
         return -1;
     }
+    h->plain_object = JS_GetClassID(api);
     JSValue global = JS_GetGlobalObject(ctx);
     int failed = 0;
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
@@ -1418,25 +1420,147 @@ static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
     return request;
 }
 
+/* ---- JSON that a project cannot change ---- */
+
+/* JSON.stringify asks every object for toJSON, also those that inherit it. After `Array.prototype.toJSON = () => []` in a
+ * project, the reports of a frame and the fonts it needs would be gone. So this writes arrays and plain objects itself. */
+typedef struct Text {
+    char *bytes; /* malloc */
+    size_t len;
+    size_t cap;
+} Text;
+
+static bool add_bytes(JSContext *ctx, Text *text, const char *bytes, size_t len) {
+    if (text->len + len + 1 > text->cap) {
+        size_t cap = (text->len + len + 1) * 2;
+        char *longer = realloc(text->bytes, cap);
+        if (!longer) {
+            JS_ThrowOutOfMemory(ctx);
+            return false;
+        }
+        text->bytes = longer;
+        text->cap = cap;
+    }
+    memcpy(text->bytes + text->len, bytes, len);
+    text->len += len;
+    text->bytes[text->len] = '\0';
+    return true;
+}
+
+/* What JSON.stringify gives. *absent if it gives nothing, as for undefined. */
+static bool add_json_of(JSContext *ctx, Text *text, JSValueConst value, bool *absent) {
+    JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
+    if (JS_IsException(json)) {
+        return false;
+    }
+    *absent = JS_IsUndefined(json);
+    if (*absent) {
+        return true;
+    }
+    size_t len;
+    const char *bytes = JS_ToCStringLen(ctx, &len, json);
+    JS_FreeValue(ctx, json);
+    bool added = bytes && add_bytes(ctx, text, bytes, len);
+    JS_FreeCString(ctx, bytes);
+    return added;
+}
+
+/* An array, or an object as {} makes it, that has no toJSON of its own. -1 with an exception. */
+static int is_plain(JSContext *ctx, JSValueConst value) {
+    if (!JS_IsObject(value) || JS_IsProxy(value) || JS_IsFunction(ctx, value)) {
+        return false;
+    }
+    JSAtom name = JS_NewAtom(ctx, "toJSON");
+    int own = name == JS_ATOM_NULL ? -1 : JS_GetOwnProperty(ctx, NULL, value, name);
+    JS_FreeAtom(ctx, name);
+    if (own != 0) {
+        return own < 0 ? -1 : false;
+    }
+    return JS_IsArray(value) || JS_GetClassID(value) == ((Host *)JS_GetContextOpaque(ctx))->plain_object;
+}
+
+#define MAX_JSON_DEPTH 100
+
+static bool add_json(JSContext *ctx, Text *text, JSValueConst value, int depth, bool *absent);
+
+static bool add_array(JSContext *ctx, Text *text, JSValueConst array, int depth) {
+    int64_t count;
+    if (JS_GetLength(ctx, array, &count) < 0 || !add_bytes(ctx, text, "[", 1)) {
+        return false;
+    }
+    for (int64_t i = 0; i < count; i++) {
+        JSValue item = JS_GetPropertyInt64(ctx, array, i);
+        bool absent = false;
+        bool added = !JS_IsException(item) && (i == 0 || add_bytes(ctx, text, ",", 1)) &&
+                     add_json(ctx, text, item, depth, &absent) && (!absent || add_bytes(ctx, text, "null", 4));
+        JS_FreeValue(ctx, item);
+        if (!added) {
+            return false;
+        }
+    }
+    return add_bytes(ctx, text, "]", 1);
+}
+
+static bool add_property(JSContext *ctx, Text *text, JSValueConst object, JSAtom name, int depth, bool *first) {
+    size_t before = text->len;
+    JSValue key = JS_AtomToString(ctx, name);
+    JSValue value = JS_IsException(key) ? JS_EXCEPTION : JS_GetProperty(ctx, object, name);
+    bool absent = false;
+    bool added = !JS_IsException(value) && (*first || add_bytes(ctx, text, ",", 1)) &&
+                 add_json_of(ctx, text, key, &absent) && add_bytes(ctx, text, ":", 1) &&
+                 add_json(ctx, text, value, depth, &absent);
+    JS_FreeValue(ctx, key);
+    JS_FreeValue(ctx, value);
+    if (added && absent) {
+        text->len = before;
+    } else {
+        *first = false;
+    }
+    return added;
+}
+
+static bool add_object(JSContext *ctx, Text *text, JSValueConst object, int depth) {
+    JSPropertyEnum *names;
+    uint32_t count;
+    if (JS_GetOwnPropertyNames(ctx, &names, &count, object, JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0) {
+        return false;
+    }
+    bool first = true;
+    bool added = add_bytes(ctx, text, "{", 1);
+    for (uint32_t i = 0; i < count && added; i++) {
+        added = add_property(ctx, text, object, names[i].atom, depth, &first);
+    }
+    JS_FreePropertyEnum(ctx, names, count);
+    return added && add_bytes(ctx, text, "}", 1);
+}
+
+static bool add_json(JSContext *ctx, Text *text, JSValueConst value, int depth, bool *absent) {
+    *absent = false;
+    int plain = is_plain(ctx, value);
+    if (plain <= 0) {
+        return plain == 0 && add_json_of(ctx, text, value, absent);
+    }
+    if (depth == MAX_JSON_DEPTH) {
+        JS_ThrowTypeError(ctx, "a result holds more than %d objects inside each other, or itself", MAX_JSON_DEPTH);
+        return false;
+    }
+    return JS_IsArray(value) ? add_array(ctx, text, value, depth + 1) : add_object(ctx, text, value, depth + 1);
+}
+
 /* JSON text in malloc memory. Consumes `value`. Fails with `otherwise` if it has no JSON. */
 static int32_t json_text(Host *h, JSValue value, const char *otherwise, char **out, size_t *len) {
     JSContext *ctx = h->ctx;
-    JSValue json = JS_JSONStringify(ctx, value, JS_UNDEFINED, JS_UNDEFINED);
+    Text text = {0};
+    bool absent;
+    bool added = add_json(ctx, &text, value, 0, &absent);
     JS_FreeValue(ctx, value);
-    if (JS_IsUndefined(json)) {
-        return set_error(h, BVJS_BAD_FRAME_RESULT, otherwise); /* its toJSON returned nothing */
+    if (!added || absent) {
+        free(text.bytes);
+        return added ? set_error(h, BVJS_BAD_FRAME_RESULT, otherwise) : finish(h, -1);
     }
-    const char *text = JS_IsException(json) ? NULL : JS_ToCStringLen(ctx, len, json);
-    JS_FreeValue(ctx, json);
-    if (!text) {
-        return finish(h, -1);
-    }
-    *out = malloc(*len + 1);
-    if (*out) {
-        memcpy(*out, text, *len + 1);
-    }
-    JS_FreeCString(ctx, text);
-    return *out ? BVJS_OK : BVJS_OUT_OF_MEMORY;
+    *out = text.bytes;
+    *len = text.len;
+    return BVJS_OK;
 }
 
 /* The same, but it must be an array. */
