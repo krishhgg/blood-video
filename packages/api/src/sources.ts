@@ -15,25 +15,39 @@ class Positioned extends Given {
     super(props);
     this.#position = position;
   }
-  static set(props: object, position: SourcePosition): void {
-    if (#position in props) props.#position = position;
-    else new Positioned(props, position);
+  /** Whether there was a position to replace. This also works after Object.freeze(). */
+  static replace(props: object, position: SourcePosition): boolean {
+    if (!(#position in props)) return false;
+    props.#position = position;
+    return true;
   }
   static get(props: object): SourcePosition | null {
     return #position in props ? props.#position : null;
   }
 }
-const { isExtensible } = Object;
-/** For props that take no more fields. React freezes them in development. */
+/** For props that take no more fields, for example frozen ones. Whatever is in here never gets the field later. */
 const positions = new WeakMap<object, SourcePosition>();
+/** Each try that fails makes an error, which takes time. After this many, all props without the field go to the WeakMap. */
+const MOST_FAILURES = 100;
+let failures = 0;
 
 const isCount = (value: unknown) => Number.isInteger(value) && (value as number) > 0 && (value as number) < 4294967296;
 
 export function rememberSource(props: object, position: SourcePosition | null): void {
   // Anything the SceneOps contract would refuse is left out: a node may have no position.
   if (position === null || position.file === "" || /^\/|\\/.test(position.file) || !isCount(position.line) || !isCount(position.column)) return;
-  if (isExtensible(props)) Positioned.set(props, shared(position));
-  else positions.set(props, shared(position));
+  const one = shared(position);
+  if (Positioned.replace(props, one)) return;
+  if (failures < MOST_FAILURES) {
+    // Object.isExtensible() would tell, but it runs code of the project if the props are a Proxy.
+    try {
+      new Positioned(props, one);
+      return;
+    } catch {
+      failures++;
+    }
+  }
+  positions.set(props, one);
 }
 
 /** A library may make up positions in every frame. After this many, new ones are no longer shared, which only costs memory. */
