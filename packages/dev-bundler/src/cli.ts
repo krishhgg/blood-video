@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+import { parseArgs } from "node:util";
+import { bundle, writeBundle } from "./bundle.ts";
+import { formatDiagnostic } from "./diagnostics.ts";
+
+const USAGE = `Usage: node packages/dev-bundler/src/cli.ts <entry> --out <folder> [options]
+
+Development bundler, made with esbuild. A Blood bundler replaces it before release.
+
+  --out <folder>       where to write the bundle
+  --root <folder>      project root (default: the nearest folder above <entry> with a package.json)
+  --tsconfig <file>    default: tsconfig.json in the project root
+  --api <folder>       package that implements the writing API (default: packages/api)
+  --ignore-bundler-settings
+                       accept that PostCSS settings and overrides in remotion.config.ts are not applied
+  --json               print one JSON object`;
+
+function readArguments() {
+  try {
+    const { values, positionals } = parseArgs({
+      allowPositionals: true,
+      options: {
+        out: { type: "string" },
+        root: { type: "string" },
+        tsconfig: { type: "string" },
+        api: { type: "string" },
+        "ignore-bundler-settings": { type: "boolean", default: false },
+        json: { type: "boolean", default: false },
+        help: { type: "boolean", default: false },
+      },
+    });
+    if (values.help) return "help";
+    const [entry, ...extra] = positionals;
+    if (entry === undefined || extra.length > 0) throw new Error("Give exactly one entry file.");
+    if (values.out === undefined) throw new Error("--out is missing.");
+    return { ...values, entry, out: values.out };
+  } catch (error) {
+    return error as Error;
+  }
+}
+
+const args = readArguments();
+if (args === "help") {
+  console.log(USAGE);
+} else if (args instanceof Error) {
+  console.error(`${args.message}\n\n${USAGE}`);
+  process.exitCode = 2;
+} else {
+  const { entry, out: outFolder, root, tsconfig, api: apiPackage, json } = args;
+  const result = await bundle({
+    entry,
+    outFolder,
+    ignoreBundlerSettings: args["ignore-bundler-settings"],
+    ...(root !== undefined && { root }),
+    ...(tsconfig !== undefined && { tsconfig }),
+    ...(apiPackage !== undefined && { apiPackage }),
+  });
+  if (result.ok) writeBundle(result, outFolder);
+
+  if (json) {
+    const { files, copies: _, diagnostics, ...rest } = result.ok ? result : { ...result, files: {}, copies: null };
+    console.log(JSON.stringify({ ...rest, files: Object.keys(files), diagnostics: { version: 0, diagnostics } }));
+  } else {
+    for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic));
+    if (result.ok) {
+      const project = result.react.project ?? "none";
+      console.log(`Wrote ${Object.keys(result.files).join(", ")} to ${outFolder}`);
+      console.log(`React ${result.react.bundled} (project has ${project}), ${result.inputs.length} source files, ${result.assets.length} assets`);
+      console.log(`Made with the temporary development bundler (${result.bundler.engine}). A Blood bundler replaces it before release.`);
+    }
+  }
+  if (!result.ok) process.exitCode = 1;
+}

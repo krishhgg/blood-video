@@ -8,7 +8,7 @@ export function filesBelow(root: string, folder: string): string[] {
   return readdirSync(join(root, folder), { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter((file) => !file.includes("node_modules/"))
+    .filter((file) => !/(^|\/)node_modules\//.test(file))
     .sort();
 }
 
@@ -47,21 +47,29 @@ export function workspaceProblems(root: string, folder: string): string[] {
   const main = join(folder, "tsconfig.json");
   if (!existsSync(join(root, main))) problems.push(`${main}: missing. Add one that extends ../../tsconfig.base.json.`);
   for (const [file, allowed] of [[main, ["../../tsconfig.base.json"]], [join(folder, "tsconfig.test.json"), ["../../tsconfig.base.json", "./tsconfig.json"]]] as const) {
-    if (existsSync(join(root, file)) && !allowed.some((base) => base === readJson(root, file)["extends"])) {
+    if (!existsSync(join(root, file))) continue;
+    try {
+      if (allowed.some((base) => base === readJson(root, file)["extends"])) continue;
       problems.push(`${file}: "extends" must be ${allowed.map((base) => `"${base}"`).join(" or ")}.`);
+    } catch {
+      problems.push(`${file}: must be plain JSON, without comments or trailing commas.`);
     }
   }
   return problems;
 }
 
+/** Projects in packages/<name>/test/fixtures/ are input for tests. They are neither checked nor run. */
+export const isFixture = (file: string): boolean => /^packages\/[^/]+\/test\/fixtures\//.test(file);
+
 /** Sorts test files into those Node can run and mistakes that would leave a test out without a word. */
 export function findTests(root: string): { files: string[]; problems: string[] } {
   const folders = packageFolders(root);
-  const all = [...filesBelow(root, "scripts"), ...filesBelow(root, "packages")].filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file));
+  const all = [...filesBelow(root, "scripts"), ...filesBelow(root, "packages")].filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) && !isFixture(file));
   const files = all.filter((file) => /^(scripts|packages\/[^/]+\/test)\/.*\.test\.ts$/.test(file));
   return {
     files,
     problems: [
+      ...(files.length === 0 ? ["No tests found."] : []),
       ...all.filter((file) => !files.includes(file)).map((file) => `${file}: this test would not run. Tests are packages/<name>/test/**/*.test.ts. Node cannot run .tsx.`),
       ...folders.filter((folder) => !files.some((file) => file.startsWith(`${folder}/`))).map((folder) => `${folder}: no tests in ${folder}/test/.`),
     ],

@@ -60,6 +60,26 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 
 | Code | Meaning |
 |---|---|
+| BV1001 | `remotion` or `@remotion/*` import that we do not provide |
+| BV1002 | Name that our API does not export |
+| BV1003 | File of the npm package reached through an alias, a link or a file path |
+| BV1004 | Import not found |
+| BV1005 | Node built-in module |
+| BV1006 | `react-dom`, which needs a browser |
+| BV1007 | File type that cannot be imported |
+| BV1008 | Import suffix, such as `?raw` |
+| BV1009 | `import()` or `require()` with a computed path. A warning in a dependency, where it may never run. |
+| BV1010 | `import.meta` |
+| BV1011 | Top-level `await` |
+| BV1012 | JSX runtime other than React's |
+| BV1013 | Tailwind source that is not compiled |
+| BV1014 | `url(/…)` in CSS |
+| BV1015 | React major version that we do not support |
+| BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. |
+| BV1017 | Code that does not parse |
+| BV1018 | Wrong bundler option |
+| BV1019 | Code that parses but is probably a mistake |
+| BV1020 | File outside the project root |
 | BV2001 | CSS property not supported |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

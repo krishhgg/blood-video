@@ -1,0 +1,88 @@
+# Development bundler
+
+**Temporary and for development only.** This bundler uses esbuild. A bundler written in Blood replaces it before release, and nothing here ships to users.
+
+It turns a video project into one script that runs in a plain JavaScript engine, without a DOM and without Node.
+
+```sh
+node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/bundle
+```
+
+`--json` prints one JSON object with the result, esbuild's list of source files and the [diagnostics report](../../docs/contracts/diagnostics.md). `--help` lists the other options. The exit code is 0 for a bundle, 1 for errors in the project and 2 for wrong arguments. From TypeScript, use `bundle()` and `writeBundle()`.
+
+## Output
+
+| File | Contents |
+| --- | --- |
+| `bundle.json` | List of the files, as in the [Bundle contract](../../docs/contracts/bundle.md) |
+| `bundle.js` | One script with React, react-reconciler, our writing API and the project |
+| `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. |
+| `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
+| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
+
+The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
+
+The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
+
+### Assets
+
+`bundle.json` lists each asset by URL. It has no media type: a loader identifies a file by its content.
+
+- `url` is what running code sees. Look it up as an exact string.
+- A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
+- Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
+- Equal files with the same name share one URL, and `bundle.json` lists it once.
+
+## Project root
+
+The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
+
+## What the writing API must provide
+
+The API package, `packages/api` by default, describes itself in its `package.json`:
+
+```json
+{
+  "bloodVideo": {
+    "setup": "./src/setup.ts",
+    "jsxRuntime": "./src/jsx-dev-runtime.ts",
+    "provides": { "remotion": "./src/index.ts" }
+  }
+}
+```
+
+- `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
+- `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
+- `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
+
+`react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
+
+The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
+
+The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
+
+## Supported imports
+
+- TypeScript, JavaScript and JSX, as ES modules or CommonJS. `compilerOptions.paths` from `tsconfig.json` works.
+- `.json`, `.txt`, `.css` and `.module.css`
+- Images: `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.svg`
+- Video and audio: `.webm`, `.mov`, `.mp4`, `.mp3`, `.wav`, `.aac`, `.m4a`
+- Fonts: `.woff`, `.woff2`, `.otf`, `.ttf`, `.eot`
+
+## Diagnostics
+
+The bundler reports BV1001 to BV1020, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+
+## Limits
+
+- Elements that a dependency creates without JSX have no source position.
+- A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
+- Use of `document` or `window` is not detected. It fails when the code runs.
+- A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
+- `.env` files are not read. `process.env` holds what the API's setup puts there.
+- Sass and Less are not supported.
+- A file or folder with a backslash in its name cannot be imported.
+
+## Tests
+
+`npm test` in the repository root. `test/api-double/` stands in for the writing API and is only for these tests. The npm packages named `remotion` in the tests are decoys that the tests write themselves.
