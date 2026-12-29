@@ -8,6 +8,7 @@ import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer } from "./engine-host.ts";
 import { rememberSource, sourceOf } from "../src/sources.ts";
 import { contentOf } from "../src/style.ts";
+import { append, HostElement, HostText, NO_NODES, place, take } from "../src/tree.ts";
 
 const placeOf = (file: string, line: number, column: number) => {
   const props = {};
@@ -42,6 +43,35 @@ test("equal lists of style names are one object that cannot be changed", () => {
   // The order and the borders between names count.
   assert.deepEqual(styled({ color: "red", marginTop: 1 }).style.names, ["color", "margin-top"]);
   assert.deepEqual([styled({ "--a,--b": 1 }).style.names, styled({ "--a": 1, "--b": 1 }).style.names], [["--a,--b"], ["--a", "--b"]]);
+});
+
+test("elements without a problem share one empty list, and one with a problem gets its own", () => {
+  const fine = contentOf("p", {}, null);
+  const wrong = contentOf("p", { style: { width: NaN, height: Infinity }, onLoad: () => {} }, null);
+  const also = contentOf("p", { dangerouslySetInnerHTML: { __html: "x" } }, null);
+  const after = contentOf("p", { title: "x" }, null);
+  assert.deepEqual([wrong, also].map(({ problems }) => problems.map(({ feature }) => feature)), [["width: NaN", "height: Infinity", "onLoad"], ["dangerouslySetInnerHTML"]]);
+  assert.equal(fine.problems, after.problems);
+  assert.deepEqual(fine.problems, []);
+  assert.throws(() => (fine.problems as unknown[]).push("x"), TypeError);
+});
+
+test("elements without children share one empty list, and a first child makes a new one", () => {
+  const [parent, other] = [new HostElement("div", {}), new HostElement("div", {})];
+  const [one, two] = [new HostElement("b", {}), new HostText("two")];
+  const children = () => [parent.children, other.children].map((list) => [...list]);
+  assert.equal(parent.children, other.children);
+  append(parent, one);
+  assert.deepEqual(children(), [[one], []]);
+  take(parent, one);
+  assert.deepEqual(children(), [[], []]);
+  place(parent, two, null);
+  place(parent, one, two);
+  assert.deepEqual(children(), [[one, two], []]);
+  place(other, two, null);
+  assert.deepEqual(children(), [[one, two], [two]]);
+  assert.deepEqual(NO_NODES, []);
+  assert.throws(() => (NO_NODES as unknown[]).push(one), TypeError);
 });
 
 test("new names in every frame do not fill the memory, and stay right", () => {
