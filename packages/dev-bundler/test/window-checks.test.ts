@@ -26,15 +26,15 @@ test("the check from the survey is a warning with its place", async (t) => {
 test("only the project's own files that are in the bundle are checked", async (t) => {
   const check = "export const has = typeof window;\n";
   const found = await reports(t, {
-    "src/index.ts": 'import { has } from "dep"; import { a } from "./used"; import { b } from "./partly"; import { c } from "../lib/more.cjs"; console.log(has, a, c);\n',
-    "src/used.jsx": "export const a = <p>{typeof window}</p>;\n",
-    "src/partly.ts": check + "export const b = 1;\n",
+    "src/index.ts": 'import { has } from "dep"; import { a } from "./used"; import { c } from "../lib/more.cjs"; console.log(has, a, c);\n',
+    "src/used.jsx": 'import { b } from "./unused"; export const a = <p>{typeof window}</p>;\n',
+    "src/unused.ts": check + "export const b = 1;\n",
     "lib/more.cjs": "exports.c = typeof window;\n",
     "node_modules/dep/package.json": '{ "name": "dep", "main": "index.js" }',
     "node_modules/dep/index.js": check,
   });
-  // The import of partly.ts is never used, so nothing of that file runs.
-  assert.deepEqual(found.map(({ code, source }) => `${code} ${source?.file}:${source?.line}:${source?.column}`), ["BV1021 lib/more.cjs:1:13", "BV1021 src/used.jsx:1:22"]);
+  // Nothing of unused.ts is used, so esbuild leaves it out.
+  assert.deepEqual(found.map(({ code, source }) => `${code} ${source?.file}:${source?.line}:${source?.column}`), ["BV1021 lib/more.cjs:1:13", "BV1021 src/used.jsx:1:52"]);
 });
 
 test("every way to write the check is found, at the place of typeof", async () => {
