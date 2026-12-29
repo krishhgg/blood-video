@@ -106,6 +106,19 @@ jobs:
           blood build bvideo.encode_frames.main --release -o "$RUNNER_TEMP/encode_frames"
           python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames"
           python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames" 640 360 memory
+      # The development bundler needs Node. Rendering itself does not.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install ffmpeg for the end-to-end check
+        if: runner.os == 'macOS'
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet ffmpeg
+      - name: Render whole projects with the finished program
+        run: |
+          blood build bvideo.render.main --release -o "$RUNNER_TEMP/blood-video"
+          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video"
 
   node:
     name: Node

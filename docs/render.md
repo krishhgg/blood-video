@@ -112,6 +112,21 @@ A picture that is not opaque goes into H.264 on black. Remotion 4.0.550 does the
 
 [`tools/check-video`](../tools/check-video/README.md) compares a video with the PNG frames of the same render.
 
+## Checking the whole program
+
+```sh
+blood build bvideo.render.main --release -o out/blood-video
+node tools/end-to-end/end-to-end.mjs out/blood-video
+```
+
+CI runs this on Linux x86-64, Linux arm64 and macOS arm64. macOS is left out for drafts.
+
+- Both projects in `fixtures/refusals` must stop with the features, first frames, files and lines in their `expected.json`, and with a code and a fix. No file may appear, and a video that had the name must stay as it was.
+- The raw pixels of all 90 frames of `fixtures/first` must have the SHA-256 in `fixtures/first/frames.sha256`, with 1, 4 and 8 workers. All platforms compare with this one file. After a change that is meant to change pixels, `--update` writes it again.
+- The video of `fixtures/first` must pass `tools/check-video`. So must the video of `SeeThrough` in `fixtures/see-through`, whose frames are not opaque. It is compared with `OnBlack`, the same boxes on black.
+
+Linux has no encoder until somebody agrees to Cisco's terms. The videos are then left out, and the output and the CI run say so.
+
 ## Open questions
 
 1. For phase 2: the check could give the frames to the workers in another order than the render, and compare the hashes of the display lists. That finds projects whose picture depends on the order of the frames.
