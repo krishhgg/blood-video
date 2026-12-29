@@ -49,8 +49,8 @@ function unmount() {
   mounted.mount.render(null);
   finishReactWork();
   mounted = null;
+  leaving = true; // Before forget(), so that a change that cannot be undone stops the next request too.
   forget();
-  leaving = true;
 }
 /** Puts everything that the environment owns back to where loading has left it. */
 function forget() {
@@ -108,6 +108,14 @@ function fail(...found: Diagnostic[]): Result {
   finished = true;
   unmount(); // React has dropped the tree, or its state cannot be trusted.
   return { status: "failed", diagnostics: [...problemsWhileLoading(), ...diagnostics, ...found], stack };
+}
+
+/**
+ * The next request starts from a fresh tree if this one could show in it. After a caught error React keeps what was shown instead.
+ * A tree that stays would not set a timer, add a font or open a hold again, but the next frame does if it is rendered alone.
+ */
+function leaveIfChanged({ caught }: Mount): void {
+  if (caught || hasChanges() || diagnostics.some(({ severity }) => severity === "error")) unmount();
 }
 
 const fontName = ({ family, weight, style }: FontRequest) => `font ${family} ${weight} ${style}`;
@@ -173,6 +181,7 @@ function poll(): Result {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     finished = true;
     diagnostics.push(...dropTimers());
+    leaveIfChanged(mounted.mount);
     return { status: "compositions", compositions, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...repeated(compositions)] };
   }
   const [stage] = tops;
@@ -190,14 +199,13 @@ function poll(): Result {
   }
   finished = true;
   const fontsToUse = addedFonts();
-  for (const { font, added, by } of missingFonts()) {
+  for (const { font, added, by, failed } of missingFonts()) {
     if (!couldUse(stage, [font.family])) continue;
-    diagnostics.push(problem("fontForgotten", `font ${font.family}`, `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame, which could use it, so the text could depend on the frames before`, "Load the font at the top of a module, outside the components."));
+const what = failed ? `this font could not be read in ${by}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
+    diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failed ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
   diagnostics.push(...dropTimers());
-  // The next frame starts from a fresh tree if this one could show in it. After a caught error React keeps what was shown instead.
-  // A tree that stays would not set a timer, add a font or open a hold again, but the next frame does if it is rendered alone.
-  if (mounted.mount.caught || hasChanges() || diagnostics.some(({ severity }) => severity === "error")) unmount();
+  leaveIfChanged(mounted.mount);
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }
 

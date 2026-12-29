@@ -105,7 +105,7 @@ test("the frames alone are what the cases are meant to show", () => {
 });
 
 /** What a component has asked for or added by the end of a frame, if that is not obvious from the fonts of the frame alone. */
-const LEFT: Record<string, string> = { "LateWork 0": "Display", "AddsThenThrows 0": "Display", "AsksThenThrows 0": "a", "Silent 0": "silent", "Silent 1": "silent", "Silent 2": "silent" };
+const LEFT: Record<string, string> = { "LateWork 0": "Display", "AddsThenThrows 0": "Display", "AsksThenThrows 0": "a", "Silent 0": "silent", "Silent 1": "silent", "Silent 2": "silent", "Bad 0": "bad", "BadThenThrows 1": "bad", "BadThenThrows 2": "bad" };
 /** Families that BV4003 has to name: a component had them before, this frame does not have them, and text in it could use them. */
 function forgotten(earlier: ReadonlySet<string>, scene: string, { status, fonts, tree }: Seen): string[] {
   if (status !== "frame") return [];
@@ -280,4 +280,103 @@ test("a late answer for a font of an earlier frame is not the answer that the ne
   assert.deepEqual(await ends(answers(1), 1), ["failed", "BV4002"], "only font 1 is answered, and the frame waits for font 2");
   assert.deepEqual(await ends(host, 1), ["frame"]);
   for (const id of [0, 1.5, 3, NaN]) assert.throws(() => host.engine.settleFont(id, null), /no font request/);
+});
+
+// What a frame does, whether it is refused, and what every frame shows.
+const LOOKS = '[process.env.K, process.env.OLD, process.env.INHERITED, process.mine, Object.isFrozen(process.env), Object.isExtensible(process)]';
+const STAYS: [name: string, loading: string, change: string, refused: string | null][] = [
+  ["Getter", "", 'Object.defineProperty(process.env, "K", { get: () => "x" })', "Object.defineProperty() without configurable: true on process.env"],
+  ["FixedValue", "", 'Object.defineProperty(process.env, "OLD", { value: "x", configurable: false })', "Object.defineProperty() without configurable: true on process.env"],
+  ["Prototype", "", 'Object.setPrototypeOf(process.env, { INHERITED: "x" })', "Object.setPrototypeOf() on process.env"],
+  ["Freeze", "", "Object.freeze(process.env)", "Object.freeze() on process.env"],
+  ["GetterOnProcess", "", 'Object.defineProperty(process, "mine", { get: () => "x" })', "Object.defineProperty() without configurable: true on process"],
+  ["PrototypeOfProcess", "", 'Object.setPrototypeOf(process, { mine: "x" })', "Object.setPrototypeOf() on process"],
+  ["FreezeProcess", "", "Object.freeze(process)", "Object.freeze() on process"],
+  ["AfterReplacing", 'process.env = { ...process.env, SET: "1" };', 'process.env.K = "x"; Object.freeze(process.env)', "Object.freeze() on process.env"],
+  ["ChangeableGetter", "", 'Object.defineProperty(process.env, "K", { get: () => "x", configurable: true })', null],
+  ["Assignment", "", 'process.env.K = "x"; process.env.OLD = "y"; delete process.env.OLD; process.mine = 1; process.env = { K: "z" }', null],
+  ["FixedWhileLoading", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'process.env.K = "x"', null],
+  ["MadeReadOnly", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'Object.defineProperty(process.env, "K", { value: "x", writable: false })', "Object.defineProperty() without configurable: true on process.env"],
+];
+for (const [name, loading, change, refused] of STAYS) {
+  test(`what a frame does to process does not stay: ${name}`, async () => {
+    const project = await scriptOf(`${FONT_PROJECT(`Changes: () => {
+      const f = useCurrentFrame();
+      const [text, set] = useState("");
+      useEffect(() => { set(JSON.stringify(${LOOKS})); if (f === 0) { try { ${change}; } catch {} } }, [f]);
+      return h("p", null, text);
+    }`)}\nprocess.env.OLD = "old"; ${loading}`);
+    const quickjs = await quickJsRealm();
+    try {
+      for (const [engine, open] of [["V8", () => bareRealm()], ["QuickJS", () => quickjs]] as const) {
+        const alone = await viewer(await load(bareRealm(), project))("Changes", 1);
+        assert.deepEqual(alone.diagnostics, []);
+        const show = viewer(await load(open(), project));
+        for (const at of [0, 1, 0, 1]) {
+          const seen = await show("Changes", at);
+          assert.deepEqual((seen.diagnostics as Diagnostic[]).map(({ code, feature }) => [code, feature]), at === 0 && refused !== null ? [["BV3007", refused]] : [], `${engine}, frame ${at}`);
+          assert.deepEqual(seen.tree, alone.tree, `${engine}, frame ${at}`);
+        }
+      }
+    } finally {
+      quickjs.dispose();
+    }
+  });
+}
+
+test("the objects of the page cannot get another prototype or be frozen", async () => {
+  for (const object of ["document", "document.fonts", "crypto", "Intl"]) {
+    const change = (what: string) => `(() => { try { ${what}; } catch {} })()`;
+    const project = FONT_PROJECT(`Changes: () => { useEffect(() => { ${change(`Object.setPrototypeOf(${object}, { title: "x" })`)}; ${change(`Object.freeze(${object})`)}; }, []); return null; }`);
+    assert.deepEqual(await codesOf(project, "Changes", [0, 1]), [0, 1].map(() => [`BV3007 Object.setPrototypeOf() on ${object}`, `BV3007 Object.freeze() on ${object}`]), object);
+  }
+});
+
+test("a font that could not be read in one composition is an error in another one that could use it", async () => {
+  // Alone, Other asks for the font itself. After Bad, the loader remembers that it has run.
+  const loaders = {
+    beforeLoading: 'let loaded = false; const load = async () => { if (loaded) return; loaded = true; const font = new FontFace("Bad", "url(/bad.ttf)"); try { await font.load(); document.fonts.add(font); } catch {} };',
+    withoutWaiting: 'let loaded = false; const load = async () => { if (loaded) return; loaded = true; document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")); };',
+  };
+  for (const [name, loader] of Object.entries(loaders)) {
+    const scene = '() => [h(Loader, { key: 1, load }), h("p", { key: 2, style: { fontFamily: "Bad" } }, "text")]';
+    const project = await scriptOf(`${FONT_PROJECT(`Bad: ${scene}, Other: ${scene}, Unrelated: () => h("p", other, "text")`)}\n${loader}`);
+    const quickjs = await quickJsRealm();
+    try {
+      for (const realm of [bareRealm(), quickjs]) {
+        const alone = (await viewer(await load(bareRealm(), project))("Other", 2)).diagnostics as Diagnostic[];
+        assert.deepEqual(alone.map(({ code }) => code), ["BV4002"], name);
+        const show = viewer(await load(realm, project));
+        assert.deepEqual(((await show("Bad", 3)).diagnostics as Diagnostic[]).map(({ code }) => code), ["BV4002"], name);
+        const after = (await show("Other", 2)).diagnostics as Diagnostic[];
+        assert.deepEqual(after.map(({ code, severity }) => [code, severity]), [["BV4003", "error"]], name);
+        assert.match(after[0]!.message, /could not be read in frame 3 of composition "Bad"/);
+        assert.match(after[0]!.fix, /^Check that the file is in public\/.*at the top of a module/);
+        assert.deepEqual((await show("Unrelated", 0)).diagnostics, [], name);
+      }
+    } finally {
+      quickjs.dispose();
+    }
+  }
+});
+
+test("a list gives the same warnings each time", async () => {
+  const project = await scriptOf(`// @ts-nocheck
+    import { createElement as h, useEffect } from "react";
+    import { Composition, registerRoot } from "remotion";
+    const Root = () => { useEffect(() => void setTimeout(() => {}, 9), []); return h(Composition, { id: "A", component: () => null, width: 6, height: 4, fps: 30, durationInFrames: 9 }); };
+    registerRoot(Root);
+  `);
+  const quickjs = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), quickjs]) {
+      const host = await load(realm, project);
+      const lists = [];
+      for (let i = 0; i < 3; i++) lists.push(await ask(host, { kind: "list" }));
+      assert.deepEqual(lists[0]!.diagnostics.map(({ code }) => code), ["BV3014"]);
+      assert.deepEqual(lists.slice(1), [lists[0], lists[0]]);
+    }
+  } finally {
+    quickjs.dispose();
+  }
 });

@@ -17,29 +17,46 @@ function keep(found: readonly Diagnostic[]): void {
 
 // ---- What a frame changes in the state that loading has left. It is undone before another frame can see it.
 
-let changes: (() => void)[] = [];
+const changes: (() => void)[] = [];
 /** Records how to undo a change. While the project loads there is nothing to undo. */
 export function undoAfterFrame(undo: () => void): void {
   if (evaluating) changes.push(undo);
 }
 export const hasChanges = (): boolean => changes.length > 0;
 export function undoChanges(): void {
-  for (const undo of changes.reverse()) undo();
-  changes = [];
+  // One that throws stays, so it throws again before each later frame.
+  for (; changes.length > 0; changes.pop()) changes.at(-1)!();
   askedNow.clear();
 }
 
-/** An object that a frame may write to, but only for itself. */
-function untilFrameEnds(target: object): object {
-  const keep = (name: string | symbol) => {
-    const before = Reflect.getOwnPropertyDescriptor(target, name);
-    undoAfterFrame(() => void (before ? Reflect.defineProperty(target, name, before) : Reflect.deleteProperty(target, name)));
-  };
+/** An object that a frame may write to, but only for itself. What could not be undone is refused. */
+export function untilFrameEnds(name: string, target: object): object {
+  const refuseToStay = (what: string) => refuse("browserGlobal", `${what} on ${name}`, "a frame cannot make a change here that stays, because later frames would see it", "Do it at the top of a module, or keep the value in the component.");
+  const undoLater = (part: string | symbol, before: PropertyDescriptor | undefined) =>
+    undoAfterFrame(() => {
+      // Staying silent here would let later frames see the change.
+      if (!(before ? Reflect.defineProperty(target, part, before) : Reflect.deleteProperty(target, part))) throw new Error(`What a frame did to ${name}.${String(part)} cannot be undone. Load the bundle again.`);
+    });
   return new Proxy(target, {
-    defineProperty: (_, name, property) => (keep(name), Reflect.defineProperty(target, name, property)), // Also for "=".
-    deleteProperty: (_, name) => (keep(name), Reflect.deleteProperty(target, name)),
+    // Also called for "=".
+    defineProperty(_, part, property) {
+      const before = Reflect.getOwnPropertyDescriptor(target, part);
+      // One that was fixed while the project loaded may still get another value, but not become read-only.
+      const canUndo = property.configurable ?? before?.configurable ?? false ? true : before?.configurable === false && property.writable !== false;
+      if (evaluating && !canUndo) refuseToStay("Object.defineProperty() without configurable: true");
+      undoLater(part, before);
+      // process.env = { … }
+      return Reflect.defineProperty(target, part, part === "env" && isObject(property.value) ? { ...property, value: untilFrameEnds(`${name}.env`, property.value) } : property);
+    },
+    deleteProperty(_, part) {
+      undoLater(part, Reflect.getOwnPropertyDescriptor(target, part));
+      return Reflect.deleteProperty(target, part);
+    },
+    setPrototypeOf: (_, prototype) => (evaluating ? refuseToStay("Object.setPrototypeOf()") : Reflect.setPrototypeOf(target, prototype)),
+    preventExtensions: () => (evaluating ? refuseToStay("Object.freeze()") : Reflect.preventExtensions(target)),
   });
 }
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
 
 // ---- Timers. There is no real time: a timer fires when nothing else is left to do and the frame is still waiting.
 // None outlives its frame, because it would then change a later one.
@@ -226,6 +243,8 @@ interface FrameFont {
   font: FontRequest;
   added: boolean;
   by: string;
+  /** The file could not be read, in the frame `by`. */
+  failed: boolean;
 }
 const frameFonts = new Map<number, FrameFont>();
 /** In this frame, and whether they were also added. */
@@ -236,7 +255,7 @@ export const setCurrentFrame = (name: string): void => void (currentFrame = name
 function rememberFont(font: FontRequest, added: boolean): void {
   if (!evaluating) return;
   askedNow.set(font.id, added || (askedNow.get(font.id) ?? false));
-  if (!frameFonts.has(font.id) || (added && !frameFonts.get(font.id)!.added)) frameFonts.set(font.id, { font, added, by: currentFrame });
+  if (!frameFonts.has(font.id) || (added && !frameFonts.get(font.id)!.added)) frameFonts.set(font.id, { font, added, by: currentFrame, failed: false });
 }
 /**
  * Fonts from earlier frames that this one, which is complete, does not have. There are two reasons, and they cannot be told apart here:
@@ -245,8 +264,8 @@ function rememberFont(font: FontRequest, added: boolean): void {
  */
 export function missingFonts(): FrameFont[] {
   const usable = new Set(addedFonts().map(({ id }) => id));
-  // This frame has shown that the project only asks for them.
-  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added) frameFonts.delete(id);
+  // This frame has shown that the project only asks for them. If the file could not be read, it has not shown anything.
+  for (const id of askedNow.keys()) if (!usable.has(id) && !frameFonts.get(id)!.added && !frameFonts.get(id)!.failed) frameFonts.delete(id);
   return [...frameFonts].filter(([id, { added }]) => !usable.has(id) && !askedNow.get(id) && (added || !askedNow.has(id))).map(([, found]) => found);
 }
 /** The same font has the same id each time, so a host can answer it again without reading the file again. */
@@ -322,7 +341,14 @@ class FontFace {
       const font = { family, url: this.#url, weight, style, stretch, unicodeRange };
       const request = { id: idOf(font), ...font };
       this.#request = request;
-      const job = { request, settle: this.#finish };
+      const finish = this.#finish;
+      const settle = (error: string | null) => {
+        const known = frameFonts.get(request.id);
+        if (known && error !== null) Object.assign(known, { failed: true, by: currentFrame });
+        else if (known) known.failed = false;
+        finish(error);
+      };
+      const job = { request, settle };
       openJobs.add(job);
       rememberFont(request, false);
       undoAfterFrame(() => {
@@ -375,6 +401,8 @@ function only(name: string, known: object, message: string, fix: string): object
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
+    setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
+    preventExtensions: () => refuse("browserGlobal", `Object.freeze() on ${name}`, message, fix),
   });
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
@@ -390,7 +418,7 @@ export function afterHostJobs(run: () => void): void {
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
   const missing: Record<string, unknown> = {
-    process: untilFrameEnds({ env: untilFrameEnds({}) }),
+    process: untilFrameEnds("process", { env: untilFrameEnds("process.env", {}) }),
     queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
     console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
     FontFace,
