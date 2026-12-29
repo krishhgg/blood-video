@@ -1,5 +1,5 @@
 Package {
     name: "bvideo.render"
     deps: [Dep { name: "bvideo.contract" }]
-    caps: [.Stdio]
+    caps: []
 }

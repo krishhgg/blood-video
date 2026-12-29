@@ -94,7 +94,7 @@ pub fn Diagnostic.to_text(d: Diagnostic) -> str {
 }
 
 /// Control characters become spaces, so project text cannot add lines or terminal commands.
-priv fn push_line_text(mut out: str, text: str) {
+pub fn push_line_text(mut out: str, text: str) {
     let safe = std.bytes.Bytes.new()
     for c in text.chars() {
         if c < 32 || (c >= 127 && c < 160) {
