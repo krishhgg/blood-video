@@ -97,5 +97,5 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 `tools/reference/` installs these from npm. They are not copied into this repository and are not part of the renderer.
 
 - `playwright` and `playwright-core` 1.66.1, Apache-2.0.
-- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`.
+- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/` and records `css.tsv` in `pkg/scene/testdata/`.
 - `pngjs` 7.0.0, MIT.

@@ -1,0 +1,138 @@
+/// CSS colours. All become 8-bit sRGB with a separate alpha, as in Chromium.
+namespace bvideo.scene
+
+priv const NAMED: str = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed cornsilk fff8dc crimson dc143c cyan 00ffff darkblue 00008b darkcyan 008b8b darkgoldenrod b8860b darkgray a9a9a9 darkgreen 006400 darkgrey a9a9a9 darkkhaki bdb76b darkmagenta 8b008b darkolivegreen 556b2f darkorange ff8c00 darkorchid 9932cc darkred 8b0000 darksalmon e9967a darkseagreen 8fbc8f darkslateblue 483d8b darkslategray 2f4f4f darkslategrey 2f4f4f darkturquoise 00ced1 darkviolet 9400d3 deeppink ff1493 deepskyblue 00bfff dimgray 696969 dimgrey 696969 dodgerblue 1e90ff firebrick b22222 floralwhite fffaf0 forestgreen 228b22 fuchsia ff00ff gainsboro dcdcdc ghostwhite f8f8ff gold ffd700 goldenrod daa520 gray 808080 green 008000 greenyellow adff2f grey 808080 honeydew f0fff0 hotpink ff69b4 indianred cd5c5c indigo 4b0082 ivory fffff0 khaki f0e68c lavender e6e6fa lavenderblush fff0f5 lawngreen 7cfc00 lemonchiffon fffacd lightblue add8e6 lightcoral f08080 lightcyan e0ffff lightgoldenrodyellow fafad2 lightgray d3d3d3 lightgreen 90ee90 lightgrey d3d3d3 lightpink ffb6c1 lightsalmon ffa07a lightseagreen 20b2aa lightskyblue 87cefa lightslategray 778899 lightslategrey 778899 lightsteelblue b0c4de lightyellow ffffe0 lime 00ff00 limegreen 32cd32 linen faf0e6 magenta ff00ff maroon 800000 mediumaquamarine 66cdaa mediumblue 0000cd mediumorchid ba55d3 mediumpurple 9370db mediumseagreen 3cb371 mediumslateblue 7b68ee mediumspringgreen 00fa9a mediumturquoise 48d1cc mediumvioletred c71585 midnightblue 191970 mintcream f5fffa mistyrose ffe4e1 moccasin ffe4b5 navajowhite ffdead navy 000080 oldlace fdf5e6 olive 808000 olivedrab 6b8e23 orange ffa500 orangered ff4500 orchid da70d6 palegoldenrod eee8aa palegreen 98fb98 paleturquoise afeeee palevioletred db7093 papayawhip ffefd5 peachpuff ffdab9 peru cd853f pink ffc0cb plum dda0dd powderblue b0e0e6 purple 800080 rebeccapurple 663399 red ff0000 rosybrown bc8f8f royalblue 4169e1 saddlebrown 8b4513 salmon fa8072 sandybrown f4a460 seagreen 2e8b57 seashell fff5ee sienna a0522d silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 slategrey 708090 snow fffafa springgreen 00ff7f steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32"
+
+priv const BLACK: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+priv const CLEAR: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
+
+/// `current` is what `currentcolor` means here.
+priv fn read_color(mut v: Values, current: bvideo.contract.Color) -> bvideo.contract.Color fails { BadValue } {
+    match v.next()? {
+        .Hash(digits) => hex_color(digits)?,
+        .Word { name, .. } => match name {
+            "currentcolor" => current,
+            "transparent" => CLEAR,
+            _ => named_color(name)?,
+        },
+        .Open(name) => match name {
+            "rgb" | "rgba" => rgb_color(mut v)?,
+            "hsl" | "hsla" => hsl_color(mut v)?,
+            _ => fail BadValue {},
+        },
+        _ => fail BadValue {},
+    }
+}
+
+priv fn named_color(name: str) -> bvideo.contract.Color fails { BadValue } {
+    // The spaces keep a part of a name, or the digits, from matching.
+    let at = NAMED.find("$name ") ?? fail BadValue {}
+    while at > 0 && NAMED.byte(at - 1) != ' ' {
+        at = NAMED.find_from("$name ", at + 1) ?? fail BadValue {}
+    }
+    let digits = at + name.len() + 1
+    if NAMED.byte(at) == '0' || digits + 6 > NAMED.len() { fail BadValue {} }
+    hex_color(NAMED[digits..digits + 6])?
+}
+
+priv fn hex_color(digits: str) -> bvideo.contract.Color fails { BadValue } {
+    let n: Vec<u32> = []
+    for i in 0..digits.len() {
+        let c = digits.byte(i)
+        n.push(match c {
+            _ if is_digit(c) => (c - '0').to_u32(),
+            _ if c >= 'a' && c <= 'f' => (c - 'a').to_u32() + 10,
+            _ => fail BadValue {},
+        })
+    }
+    // One digit stands for two equal ones.
+    let bytes = match n.len() {
+        3 | 4 => [(d * 17).to_u8() for d in n],
+        6 | 8 => [(n[i * 2] * 16 + n[i * 2 + 1]).to_u8() for i in 0..n.len() / 2],
+        _ => fail BadValue {},
+    }
+    let alpha = if bytes.len() == 4 { bytes[3].to_f32() / 255.0 } else { 1.0 }
+    bvideo.contract.Color.from_srgb8(bytes[0], bytes[1], bytes[2], alpha)
+}
+
+/// Halves up, then into the range of a channel.
+priv fn channel(x: f64) -> u8 { std.f64.clamp((x + 0.5).floor(), 0.0, 255.0).to_u8() }
+
+/// The rest of a colour function: an optional alpha and the closing parenthesis.
+priv fn read_alpha(mut v: Values, commas: bool) -> f32 fails { BadValue } {
+    if v.take(.Close) { return 1.0 }
+    v.expect(if commas { .Comma } else { .Slash })?
+    let alpha = match v.next()? {
+        .Number { value: n, .. } => n,
+        .Percent(p) => p / 100.0,
+        _ => fail BadValue {},
+    }
+    v.expect(.Close)?
+    std.f64.clamp(alpha, 0.0, 1.0).to_f32()
+}
+
+priv fn rgb_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
+    let channels: Vec<u8> = []
+    let commas = false
+    let percents = 0u64
+    for i in 0..3 {
+        if i == 1 { commas = v.take(.Comma) } else if i == 2 && commas { v.expect(.Comma)? }
+        match v.next()? {
+            .Number { value: n, .. } => channels.push(channel(n)),
+            .Percent(p) => {
+                percents += 1
+                channels.push(channel(p * 255.0 / 100.0))
+            },
+            _ => fail BadValue {},
+        }
+    }
+    // The old form with commas does not allow a mix.
+    if commas && percents % 3 != 0 { fail BadValue {} }
+    let alpha = read_alpha(mut v, commas)?
+    bvideo.contract.Color.from_srgb8(channels[0], channels[1], channels[2], alpha)
+}
+
+priv fn hsl_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
+    let hue = match v.next()? {
+        .Number { value: n, .. } => n,
+        .Dimension { number, unit } => degrees(number, unit)?,
+        _ => fail BadValue {},
+    }
+    let commas = v.take(.Comma)
+    let saturation = read_share(mut v, commas)?
+    if commas { v.expect(.Comma)? }
+    let lightness = read_share(mut v, commas)?
+    let alpha = read_alpha(mut v, commas)?
+    let turned = hue.rem_euclid(360.0) / 30.0
+    // The formula of CSS Color 4, section "Converting HSL Colors to sRGB".
+    let reach = saturation * std.f64.min(lightness, 1.0 - lightness)
+    let rgb: Vec<u8> = []
+    for n in [0.0f64, 8.0, 4.0] {
+        let k = (n + turned).rem_euclid(12.0)
+        let part = std.f64.max(-1.0, std.f64.min(std.f64.min(k - 3.0, 9.0 - k), 1.0))
+        rgb.push(channel((lightness - reach * part) * 255.0))
+    }
+    bvideo.contract.Color.from_srgb8(rgb[0], rgb[1], rgb[2], alpha)
+}
+
+/// A percentage as a number from 0 to 1. The form without commas also takes a plain number.
+/// Chromium limits values above 100% in some forms and not in others, so they are refused.
+priv fn read_share(mut v: Values, commas: bool) -> f64 fails { BadValue } {
+    let percent = match v.next()? {
+        .Percent(p) => p,
+        .Number { value: n, .. } if !commas => n,
+        _ => fail BadValue {},
+    }
+    if percent > 100.0 { fail BadValue {} }
+    std.f64.max(percent / 100.0, 0.0)
+}
+
+priv fn degrees(number: f64, unit: str) -> f64 fails { BadValue } {
+    match unit {
+        "deg" => number,
+        "turn" => number * 360.0,
+        "grad" => number * 0.9,
+        "rad" => number * 180.0 / std.f64.PI,
+        _ => fail BadValue {},
+    }
+}
