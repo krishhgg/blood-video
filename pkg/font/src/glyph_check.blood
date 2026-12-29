@@ -22,19 +22,64 @@ priv fn range_of(g: Glyphs, d: [u8], glyph: u64) -> (u64, u64) fails { Malformed
     (start, end)
 }
 
+/// What the outlines hold, one entry per glyph. The parts of glyph g are
+/// `parts[first[g]..first[g + 1]]`, none for a simple glyph. `points` counts only a glyph's own.
+priv struct Contents {
+    points: Vec<u64>
+    first: Vec<u64>
+    parts: Vec<u64>
+}
+
 /// Fails if any glyph lies outside of `glyf`, or does not hold the outline it promises. No range
 /// starts before the last one ends, so this reads each byte at most once.
 priv fn check_glyphs(g: Glyphs, d: [u8]) fails { Malformed } {
     need(g.glyf, 0, 1)?
+    let all = Contents { points: [], first: [0], parts: [] }
     for glyph in 0..g.count {
         let (start, end) = range_of(g, d, glyph)?
-        if start == end { continue }
         // Reads stop at the end of this glyph, and `at` still counts from the start of the table.
-        check_glyph(d, Table { tag: GLYF, at: g.glyf.at, len: end }, start, g.count)?
+        let points = if start == end { 0 } else { check_glyph(d, Table { tag: GLYF, at: g.glyf.at, len: end }, start, g.count, mut all.parts)? }
+        all.points.push(points)
+        all.first.push(all.parts.len())
+    }
+    if !all.parts.is_empty() { check_nesting(g, d, move all)? }
+}
+
+/// The most points that the parts of a glyph may add up to in Chromium. Neither the depth nor the
+/// number of parts matters there, and neither does what maxp says.
+priv const MAX_TOTAL: u64 = 65535
+
+/// Fails if a glyph contains itself, or if its parts add up to too many points. Each part is
+/// followed once, however often its glyph is used. Glyphs can nest as deep as the font has glyphs,
+/// so this does not call itself.
+priv fn check_nesting(g: Glyphs, d: [u8], move all: Contents) fails { Malformed } {
+    // The next part to add for each glyph. A glyph is done when this reaches the first of the next.
+    let next = all.first.clone()
+    let path: Vec<u64> = []
+    for glyph in 0..g.count {
+        path.push(glyph)
+        while path.len() > 0 {
+            let top = path[path.len() - 1]
+            if next[top] == all.first[top + 1] {
+                path.truncate(path.len() - 1)
+                continue
+            }
+            let part = all.parts[next[top]]
+            if next[part] < all.first[part + 1] {
+                // A path with more glyphs than the font has one twice.
+                if path.len() == g.count { fail malformed(g.glyf, range_of(g, d, top)?.0, .BadValue) }
+                path.push(part)
+                continue
+            }
+            all.points[top] += all.points[part]
+            if all.points[top] > MAX_TOTAL { fail malformed(g.glyf, range_of(g, d, top)?.0, .TooComplex) }
+            next[top] += 1
+        }
     }
 }
 
-priv fn check_glyph(d: [u8], t: Table, start: u64, glyphs: u64) fails { Malformed } {
+/// Appends the glyphs it is made of to `parts`, and returns the number of its own points.
+priv fn check_glyph(d: [u8], t: Table, start: u64, glyphs: u64, mut parts: Vec<u64>) -> u64 fails { Malformed } {
     need(t, start, 10)?
     let contours = i16_at(d, t, start)?
     if contours < -1 { fail malformed(t, start, .BadValue) }
@@ -42,13 +87,14 @@ priv fn check_glyph(d: [u8], t: Table, start: u64, glyphs: u64) fails { Malforme
         fail malformed(t, start + 2, .BadValue)
     }
     if contours < 0 {
-        check_parts(d, t, start + 10, glyphs)?
-    } else if contours > 0 {
-        check_contours(d, t, start + 10, contours.to_u64())?
+        check_parts(d, t, start + 10, glyphs, mut parts)?
+        return 0
     }
+    // Without contours a glyph may end here.
+    if contours == 0 { 0 } else { check_contours(d, t, start + 10, contours.to_u64())? }
 }
 
-priv fn check_contours(d: [u8], t: Table, start: u64, contours: u64) fails { Malformed } {
+priv fn check_contours(d: [u8], t: Table, start: u64, contours: u64) -> u64 fails { Malformed } {
     let at = start
     let points = 0u64
     for _ in 0..contours {
@@ -60,7 +106,8 @@ priv fn check_contours(d: [u8], t: Table, start: u64, contours: u64) fails { Mal
     at += 2 + u16_at(d, t, at)?
     // The bytes of all coordinates, which follow the flags.
     let steps = 0u64
-    while points > 0 {
+    let left = points
+    while left > 0 {
         let flag = u8_at(d, t, at)?
         let times = 1u64
         if flag & 8 != 0 {
@@ -68,12 +115,13 @@ priv fn check_contours(d: [u8], t: Table, start: u64, contours: u64) fails { Mal
             if more == 0 { fail malformed(t, at + 1, .BadValue) }
             times += more
         }
-        if flag & 128 != 0 || times > points { fail malformed(t, at, .BadValue) }
-        points -= times
+        if flag & 128 != 0 || times > left { fail malformed(t, at, .BadValue) }
+        left -= times
         at += if flag & 8 != 0 { 2 } else { 1 }
         steps += times * (step_bytes(flag, 2, 16) + step_bytes(flag, 4, 32))
     }
     need(t, at, steps)?
+    points
 }
 
 /// How many bytes one packed coordinate step takes. See `delta`.
@@ -81,12 +129,14 @@ priv fn step_bytes(flag: u64, short: u64, same: u64) -> u64 {
     if flag & short != 0 { 1 } else if flag & same != 0 { 0 } else { 2 }
 }
 
-priv fn check_parts(d: [u8], t: Table, start: u64, glyphs: u64) fails { Malformed } {
+priv fn check_parts(d: [u8], t: Table, start: u64, glyphs: u64, mut parts: Vec<u64>) fails { Malformed } {
     let at = start
     let flags = 0x20u64
     while flags & 0x20 != 0 {
         flags = u16_at(d, t, at)?
-        if u16_at(d, t, at + 2)? >= glyphs { fail malformed(t, at + 2, .BadValue) }
+        let part = u16_at(d, t, at + 2)?
+        if part >= glyphs { fail malformed(t, at + 2, .BadValue) }
+        parts.push(part)
         let len: u64 = 4 + (if flags & 1 != 0 { 4 } else { 2 })
         len += if flags & 0x08 != 0 { 2 } else if flags & 0x40 != 0 { 4 } else if flags & 0x80 != 0 { 8 } else { 0 }
         need(t, at, len)?

@@ -1,13 +1,16 @@
 namespace font
 
 /// The sample font with other outlines. `size` is the number of bytes per entry in loca.
-priv fn with_outlines(size: u64, offsets: [u64], move glyf: Vec<u8>) -> Vec<u8> {
+priv fn with_outlines(count: u64, size: u64, offsets: [u64], move glyf: Vec<u8>) -> Vec<u8> {
     let loca = std.bytes.Bytes.new()
     for x in offsets {
         if size == 4 { loca.push_u32_be(x.to_u32()) } else { loca.push_u16_be((x / 2).to_u16()) }
     }
     let head = words([1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 700, 0, 8, 2, if size == 4 { 1 } else { 0 }, 0])
+    let widths: Vec<i64> = [600, 100, 600, 100, 400, 0, 450, 150]
+    for _ in 4..count { widths.push(0) }
     let parts = replace(replace(sample_parts(), "loca", std.bytes.Bytes.into_vec(move loca)), "head", move head)
+    parts = replace(replace(parts, "maxp", words([1, 0, count.to_i64()])), "hmtx", words(widths))
     assemble(replace(parts, "glyf", move glyf))
 }
 
@@ -15,26 +18,36 @@ test "damaged outlines are refused as in Chromium" {
     provide { std.sys.Host } {
         let seen = 0u64
         let refused = 0u64
+        let over = 0u64
         for row in std.sys.Fs.read_text("pkg/font/testdata/damage.tsv")?.lines() {
             let p = row.split("\t")
-            let offsets = [std.num.parse_u64(x)? for x in p[2].split(",")]
+            let count = std.num.parse_u64(p[1])?
+            let offsets = [std.num.parse_u64(x)? for x in p[3].split(",")]
             let glyf: Vec<u8> = []
-            for i in 0..p[3].len() / 2 { glyf.push(std.num.parse_u64_radix(p[3][2 * i..2 * i + 2], 16)?.to_u8()) }
-            let data = with_outlines(std.num.parse_u64(p[1])?, offsets, move glyf)
+            for i in 0..p[4].len() / 2 { glyf.push(std.num.parse_u64_radix(p[4][2 * i..2 * i + 2], 16)?.to_u8()) }
+            let data = with_outlines(count, std.num.parse_u64(p[2])?, offsets, move glyf)
             let result = try {
                 let f = parse(move data)?
-                // What loads must also be readable.
-                for g in 0..5 { f.outline(g.to_u32())?.points.len() }
+                // What loads must also be readable, or go over the limits for drawing.
+                for g in 0..count {
+                    try { f.outline(g.to_u32())?.points.len() } catch {
+                        Malformed { problem: .TooComplex, .. } => { over += 1; 0 },
+                        _ => ?,
+                    }
+                }
                 "loads"
             } catch {
                 Malformed { .. } => "refused",
                 Unsupported { .. } => "unsupported",
             }
-            assert "${p[0]}, ${p[1]}: $result" == "${p[0]}, ${p[1]}: ${p[4]}"
+            assert "${p[0]}, ${p[2]}: $result" == "${p[0]}, ${p[2]}: ${p[5]}"
             seen += 1
             if result == "refused" { refused += 1 }
         }
-        assert seen == 213 && refused == 152
+        assert seen == 253 && refused == 170
+        // Glyphs nested more than 8 deep: 2 times 1 and 2 times 92. With more than 512 parts, counting
+        // themselves: 2, and 8 of the 16 levels of an empty glyph.
+        assert over == 196
     }
 }
 
@@ -48,9 +61,43 @@ priv fn damaged_at(move data: Vec<u8>) -> str {
 test "the failure names the damaged bytes" {
     let body = join([box_glyph(), box_glyph()])
     // Glyph 1 is bytes 34 to 68 of glyf, and its entry in loca is at byte 4.
-    assert damaged_at(with_outlines(4, [0, 34, 68, 68, 68, 68], body.clone())) == "5 glyphs"
-    assert damaged_at(with_outlines(4, [0, 34, 33, 68, 68, 68], body.clone())) == "loca 4 Problem.BadValue"
-    assert damaged_at(with_outlines(2, [0, 34, 70, 70, 70, 70], body.clone())) == "loca 2 Problem.BadValue"
+    assert damaged_at(with_outlines(5, 4, [0, 34, 68, 68, 68, 68], body.clone())) == "5 glyphs"
+    assert damaged_at(with_outlines(5, 4, [0, 34, 33, 68, 68, 68], body.clone())) == "loca 4 Problem.BadValue"
+    assert damaged_at(with_outlines(5, 2, [0, 34, 70, 70, 70, 70], body.clone())) == "loca 2 Problem.BadValue"
     // Eight bytes are no header. The next eight would complete it, but belong to glyph 2.
-    assert damaged_at(with_outlines(4, [0, 34, 42, 68, 68, 68], move body)) == "glyf 34 Problem.Truncated"
+    assert damaged_at(with_outlines(5, 4, [0, 34, 42, 68, 68, 68], move body)) == "glyf 34 Problem.Truncated"
+}
+
+/// Glyph 5 and up: composites with the given parts. Before them are the box as glyph 1, and glyph 4,
+/// which is empty.
+priv fn nested(glyphs: [Vec<i64>]) -> Vec<u8> {
+    let offsets: Vec<u64> = [0, 0, 34, 34, 34, 34]
+    let glyf = std.bytes.Bytes.from_vec(box_glyph())
+    for parts in glyphs {
+        glyf.push_bytes(words([-1, 0, 0, 0, 0]))
+        for i in 0..parts.len() { glyf.push_bytes(words([if i + 1 < parts.len() { 0x23 } else { 3 }, parts[i], 0, 0])) }
+        offsets.push(glyf.len())
+    }
+    with_outlines(5 + glyphs.len(), 4, offsets, std.bytes.Bytes.into_vec(move glyf))
+}
+
+test "fonts made to be expensive load in one pass" {
+    // Each glyph is the next one twice, 1,000 levels deep. Following every use would never end.
+    let doubled: Vec<Vec<i64>> = [[(6 + i).to_i64(), (6 + i).to_i64()] for i in 0u64..999]
+    doubled.push([4, 4])
+    assert damaged_at(nested(doubled)) == "1005 glyphs"
+    // Each glyph is the next one, 60,000 levels deep.
+    let chain: Vec<Vec<i64>> = [[(6 + i).to_i64()] for i in 0u64..59999]
+    chain.push([1])
+    assert damaged_at(nested(chain)) == "60005 glyphs"
+}
+
+test "drawing has lower limits than loading" {
+    for (levels, expected) in [(8u64, "4 points"), (9, "glyf Problem.TooComplex")] {
+        let chain: Vec<Vec<i64>> = [[(6 + i).to_i64()] for i in 0..levels - 1]
+        chain.push([1])
+        let f = parse(nested(chain))?
+        let result = try { "${f.outline(5)?.points.len()} points" } catch { Malformed { table, problem, .. } => "$table $problem" }
+        assert result == expected
+    }
 }

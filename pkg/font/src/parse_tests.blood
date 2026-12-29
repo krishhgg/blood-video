@@ -52,9 +52,7 @@ test "a composite that contains itself fails" {
     let parts = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != "glyf" && p.tag != "loca"]
     parts.push(Part { tag: "glyf", body: move glyf })
     parts.push(Part { tag: "loca", body: words([0, 0, 0, 18, 0, 18, 0, 18, 0, 18, 0, 18]) })
-    let f = parse(assemble(parts))?
-    let problem = try { let o = f.outline(0)?; o.points.len(); "drawn" } catch { Malformed { problem, .. } => "$problem" }
-    assert problem == "Problem.TooComplex"
+    assert verdict(assemble(parts)) == "glyf Problem.BadValue"
 }
 
 priv fn verdict(move data: Vec<u8>) -> str {

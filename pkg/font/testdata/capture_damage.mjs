@@ -3,9 +3,10 @@
 //   npm install playwright@1.66.1 && npx playwright install chromium-headless-shell
 //   node pkg/font/testdata/capture_damage.mjs      (from the repository root)
 //
-// Writes damage.tsv: name, bytes per loca entry, loca entries as byte offsets, glyf in hex, and what
-// Chromium did. Everything else in each font is healthy: five glyphs, with 'A' to 'C' as glyphs 1 to
-// 3 and the space as glyph 4. Names and line metrics are those of curves.ttf.
+// Writes damage.tsv: name, number of glyphs, bytes per loca entry, loca entries as byte offsets, glyf
+// in hex, and what Chromium did. Everything else in each font is healthy: 'A' to 'C' are glyphs 1 to
+// 3 and the space is glyph 4. Names and line metrics are those of curves.ttf. Stops if the limits in
+// maxp change any answer.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -24,8 +25,8 @@ const C = join(partHead, part(3, 1));
 const healthy = [box(50, 0, 450, 700), A, box(100, 0, 500, 400), C, []];
 
 const cases = [];
-const add = (name, glyf, offsets) => {
-  for (const size of [2, 4]) if (size === 4 || offsets.every((x) => x % 2 === 0)) cases.push({ name, size, offsets, glyf });
+const add = (name, glyf, offsets, count = 5, sizes = [2, 4]) => {
+  for (const size of sizes) if (size === 4 || offsets.every((x) => x % 2 === 0)) cases.push({ name, count, size, offsets, glyf });
 };
 const layOut = (glyphs) => {
   const offsets = [0];
@@ -102,6 +103,38 @@ change('instructions of a composite glyph cut off', 3, join(partHead, part(0x103
 change('no instructions in a composite glyph', 3, join(partHead, part(0x103, 1, 0)));
 change('only the first part promises instructions', 3, join(partHead, part(0x123, 1), part(3, 2)));
 
+// Glyphs made of glyphs. The first of `glyphs` is glyph 5.
+const nest = (name, ...glyphs) => add(name, ...layOut([...healthy, ...glyphs]), 5 + glyphs.length, [4]);
+const made = (...parts) => join(partHead, ...parts.map((g, i) => part(i < parts.length - 1 ? 0x23 : 3, g)));
+const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+nest('a glyph that is only itself', made(5));
+nest('a glyph with a box and itself', made(1, 5));
+nest('a glyph with itself and a box', made(5, 1));
+nest('a glyph with an empty glyph and itself', made(4, 5));
+nest('two glyphs that contain each other', made(6), made(5));
+nest('three glyphs in a loop', made(6), made(7), made(5));
+nest('100 glyphs in a loop', ...times(100, (i) => made(5 + ((i + 1) % 100))));
+nest('a glyph that leads into a loop', made(6), made(6));
+nest('one glyph used in two ways', made(6, 7), made(8), made(8), made(1));
+for (const n of [65534, 65535, 65536, 65537]) {
+  nest(`parts with ${n} points`, points(40000), points(n - 40000), made(5, 6));
+  nest(`parts with ${n} points, the sum first`, made(6, 7), points(40000), points(n - 40000));
+  nest(`parts with ${n} points on two levels`, points(40000), points(n - 40000), made(6), made(5, 7));
+}
+for (const n of [65535, 65536]) {
+  nest(`one glyph four times and another, ${n} points`, points(13000), points(n - 52000), made(5, 5, 5, 5, 6));
+  nest(`doubled twice, ${n} points`, points(16383), points(n - 65532), made(5, 5), made(7, 7), made(8, 6));
+}
+nest('65,535 points and an empty glyph', points(65535), made(5, 4));
+nest('65,535 points and one more', points(65535), points(1), made(5, 6));
+nest('65,536 points only in a part', points(32768), made(5, 5), made(6));
+for (const n of [7, 8, 9, 100]) {
+  nest(`nested ${n} deep, forwards`, ...times(n - 1, (i) => made(6 + i)), made(1));
+  nest(`nested ${n} deep, backwards`, made(1), ...times(n - 1, (i) => made(5 + i)));
+}
+for (const n of [511, 512, 600]) nest(`${n} parts`, made(...times(n, () => 1)));
+nest('an empty glyph 65,536 times over 16 levels', ...times(15, (i) => made(6 + i, 6 + i)), made(4, 4));
+
 const file = readFileSync('pkg/font/testdata/curves.ttf');
 const base = {};
 for (let i = 0; i < file.readUInt16BE(4); i++) {
@@ -113,13 +146,13 @@ const patched = (table, ...changes) => {
   for (const [where, value] of changes) out.writeUInt16BE(value, where);
   return out;
 };
-const font = ({ size, offsets, glyf }) => {
+const font = ({ count, size, offsets, glyf }, limit) => {
   const tables = {
     ...base,
     head: patched('head', [50, size === 4 ? 1 : 0]),
-    maxp: patched('maxp', [4, 5]),
+    maxp: patched('maxp', [4, count], ...(limit === undefined ? [] : [6, 8, 10, 12, 28, 30].map((at) => [at, limit]))),
     hhea: patched('hhea', [34, 1]),
-    hmtx: words(600, 100, 100, 100, 100, 0),
+    hmtx: words(600, 100, 100, 100, 100, ...Array(count - 4).fill(0)),
     post: join(long(0x30000), base.post.subarray(4, 32)),
     cmap: words(0, 1, 3, 1, 0, 12, 4, 40, 0, 6, 4, 1, 2, 0x20, 0x43, 0xffff, 0, 0x20, 0x41, 0xffff, 4 - 0x20, 1 - 0x41, 1, 0, 0, 0),
     loca: join(...offsets.map((x) => (size === 4 ? long(x) : words(x / 2)))),
@@ -147,7 +180,11 @@ const load = (data) => page.evaluate(async (text) => {
   return new FontFace('T', bytes).load().then(() => 'loads', () => 'refused');
 }, data.toString('base64'));
 const rows = [];
-for (const c of cases) rows.push([c.name, c.size, c.offsets.join(','), Buffer.from(c.glyf).toString('hex'), await load(font(c))].join('\t'));
+for (const c of cases) {
+  const answer = await load(font(c));
+  for (const limit of [0, 65535]) if (await load(font(c, limit)) !== answer) throw new Error(`maxp matters: ${c.name}`);
+  rows.push([c.name, c.count, c.size, c.offsets.join(','), Buffer.from(c.glyf).toString('hex'), answer].join('\t'));
+}
 if (!rows[0].endsWith('loads')) throw new Error('the healthy font does not load');
 writeFileSync('pkg/font/testdata/damage.tsv', rows.join('\n') + '\n');
 console.log(browser.version(), process.arch, rows.length, 'fonts,', rows.filter((r) => r.endsWith('refused')).length, 'refused');
