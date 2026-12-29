@@ -116,7 +116,7 @@ test "groups with an opacity have the bytes of Chromium" {
         }
         assert cases == 433 && equal == 376
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "b10b0354086ac49a3f30990f11e03f77ce77051d0e7b2476a868ee5ed1847fca"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "500cd4cb7b95c8aff27c228b542c05d3f9fc6f47bb311f6c418b2c1a26df6cfa"
     }
 }
 

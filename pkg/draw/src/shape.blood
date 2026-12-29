@@ -11,6 +11,8 @@ priv const FULL: i64 = 8589934592
 /// A curve becomes two pieces if it bends less than 1/4 px below this many pixels. Four times as many, twice the
 /// pieces, and always from 1/4 px below.
 priv const BEND: f64 = 4.0
+/// A piece of a curve that is at least this high ends on a whole row, a lower one on a quarter of a row.
+priv const LONG: f64 = 2.0
 /// Curves for a quarter of an ellipse: one if `P0 - 2 P1 + P2` is at most this long, where P1 is the
 /// corner of the box around it. Four times the length, twice the curves. A circle reaches it at a
 /// radius of 4.12 px.
@@ -238,18 +240,28 @@ priv fn add_pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     }
     let up = b.y < a.y
     let (top, low) = if up { (b, a) } else { (a, b) }
+    let (start, end) = (to_quarter(top), to_quarter(low))
     out.push(to_quarter(a))
-    let height = to_quarter(top).y
     let first = out.len()
+    // The last point, and where it was before rounding.
+    let (last, height) = (start, start.y)
     for i in 1..n {
         let t = i.to_f64() / n.to_f64()
         let p = between(between(top, c, t), between(c, low, t), t)
-        // Rounded from the upper end, and never below the lower one.
-        let y = std.f64.min(to_quarter(top).y + to_step(p.y - top.y, 4.0), to_quarter(low).y)
+        // The whole curve moves with its upper end.
+        p.y += start.y - top.y
+        let q = to_quarter(p)
+        if p.y - height >= LONG && p.y > last.y {
+            // Moved along the line to a whole row.
+            q.y = to_step(p.y, 1.0)
+            q.x = p.x + (p.x - last.x) / (p.y - last.y) * (q.y - p.y)
+        }
+        height = p.y
+        q.y = std.f64.min(q.y, end.y)
         // A point on the same height as the one above it is left out.
-        if y != height {
-            out.push(Spot { x: p.x, y })
-            height = y
+        if q.y > last.y {
+            out.push(q)
+            last = q
         }
     }
     if up {

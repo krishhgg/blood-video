@@ -70,9 +70,9 @@ test "clips inside each other have the bytes of Chromium" {
         }
         assert cases == 485 && equal == 369 && missed == CLIPS_MISSED.len()
         assert turned == [5, 458, 7]
-        assert round == [117, 3139, 57]
+        assert round == [117, 2928, 57]
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "a865d68dd70c7f34af3d8de94c88cebacdbac5d0159b5a58c075ddcd410d3a7f"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "982069866160c9d01d503a8f687bee2bd2c4a66862c56e05b58387bb61913d1c"
     }
 }
 
@@ -102,11 +102,11 @@ test "elements that are only scaled have the bytes of Chromium" {
             cases += 1
         }
         assert cases == 284 && equal == 201 && missed == SCALES_MISSED.len()
-        assert round == [18, 1092, 22]
+        assert round == [18, 1108, 22]
         // 38 of the 54 differ. Two pixels of them by 2 steps, all others by 1.
         assert stretched == [54, 989, 2]
         assert turned == [9, 573, 50]
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "69d14c5e8014bd0f8a589d8ce0a8d57effa756fb95aa32ba4213f338ce897cce"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "4786f4e2a3da51c4724f1f09f0f9e4ae15f49964d25dde92f2b941aeecf5e5e1"
     }
 }
 

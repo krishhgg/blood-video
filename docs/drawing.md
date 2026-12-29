@@ -52,12 +52,12 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 - **All other images** are first reduced to the covered part, `(color * k + 255) >> 8` and the same for alpha, and then blended to the nearest step: `color + round(there * (255 - alpha) / 255)`.
 - **Gradients** are blended to the nearest step.
 - **A round corner** becomes quadratic curves: one up to a radius of 4.12 px, and twice as many each time the radius is four times larger. An ellipse counts as a circle whose radius is the root mean square of its two radii. Under a transform the length of the sum of its two half axes counts, seen from the corner. A shear can make them almost cancel out, and then a long, flat corner is only one curve. Chromium does the same: `outlines.tsv` has 128 sheared corners, and with the first 80 this rule fits them better than five others that we tried.
-- **A curve** becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75 px, 8 below 63.75 px, and so on: twice as many from 1/4 px below each power of 4. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first. The heights of the points between its ends are rounded from the upper end down: the upper end goes to 1/4 px, then the distance of each point below the exact upper end goes to 1/4 px, halves up, and is added. No point lies below the rounded lower end. The limits at 15.75 px fit 48 sheared corners on Linux x86-64 better than 15 or 16. For the larger ones we only have captures of [glyphs](fonts.md), because such a corner is larger than a tile.
+- **A curve** becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75 px, 8 below 63.75 px, and so on: twice as many from 1/4 px below each power of 4. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first. The upper end goes to 1/4 px, and the whole curve moves with it. Then each point between the ends is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, it goes to the nearest whole row, and moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px, halves up, and it does not move sideways. No point lies below the rounded lower end. This was read from curves that were drawn four times, moved by 1/4 px, and then checked with 64 random ones on Linux arm64: the largest difference fell from 77 to 13 steps, and a limit of 1.9 or 2.1 px instead of 2 fits worse. The limits at 15.75 px fit 48 sheared corners on Linux x86-64 better than 15 or 16. For the larger ones we only have captures of [glyphs](fonts.md), because such a corner is larger than a tile.
 - **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
 
 `capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte, on Linux arm64 and x86-64. So are white with each opacity from 0 to 1 in steps of 0.01, and on x86-64 also 40 stacks of 1 to 25 translucent images. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.1 to 2.2 if they are round.
 
-The mean error of a row's covered width over the 48 boxes is 0.025 px, and 0 for upright boxes without round corners. Over the 128 sheared corners it is 0.028 px. The worst single box is a flat ellipse of 90 by 12 px radius, with 0.084 px.
+The mean error of a row's covered width over the 48 boxes is 0.015 px, and 0 for upright boxes without round corners. Over the 128 sheared corners it is 0.017 px. The worst single box is a flat ellipse of 90 by 12 px radius, with 0.084 px.
 
 ### Opacity
 
@@ -122,23 +122,23 @@ A shadow counts as a drawing in a group, also if its colour is clear. It always 
 
 | | Changed | Differ | By more than 1 step | Largest |
 | --- | --- | --- | --- | --- |
-| Picked, away from the box | 784,060 | 4,789 (0.61%) | 2 | 2 |
-| Picked, by a side | 49,315 | 1,544 | 836 | 228 |
-| Picked, by a corner | 330,679 | 25,771 | 6,443 | 63 |
-| Random, away from the box | 246,736 | 3,364 (1.36%) | 7 | 2 |
-| Random, by a side | 17,314 | 978 | 163 | 102 |
-| Random, by a corner | 51,248 | 6,451 | 1,143 | 69 |
-| Cards, away from the box | 116,728 | 1,193 (1.02%) | 0 | 1 |
+| Picked, away from the box | 784,023 | 2,937 (0.37%) | 0 | 1 |
+| Picked, by a side | 49,315 | 1,500 | 836 | 228 |
+| Picked, by a corner | 330,660 | 16,409 | 4,780 | 63 |
+| Random, away from the box | 246,709 | 2,564 (1.04%) | 7 | 2 |
+| Random, by a side | 17,314 | 976 | 163 | 102 |
+| Random, by a corner | 51,222 | 4,668 | 527 | 46 |
+| Cards, away from the box | 116,709 | 916 (0.78%) | 0 | 1 |
 | Cards, by a side | 22,654 | 1,212 | 379 | 7 |
-| Cards, by a corner | 89,872 | 7,137 | 2,360 | 50 |
+| Cards, by a corner | 89,871 | 5,789 | 1,608 | 35 |
 
 124 cases have the bytes of Chromium. Flat areas differ by at most 1 step.
 
 The difference of 228 is one pixel of a turned box, see "The cut of a shadow along a turned box" below. The other large ones are at round corners without a blur, where the outline of every round corner differs. In 39 of the picked cases the box is not drawn, so that the end of the shadow under it shows. In a page it is hidden, except at the edge.
 
-- **Missed lines.** Away from the box, at least 99% of the changed pixels should be equal and none should differ by more than 1 step. The random cases have 98.64% and the cards 98.98%. 9 pixels in three cases differ by 2 steps: two turned ones, and one with a large spread and an elliptical shape.
+- **Missed lines.** Away from the box, at least 99% of the changed pixels should be equal and none should differ by more than 1 step. The random cases have 98.96% and the cards 99.22%. 7 pixels in two cases differ by 2 steps, both turned.
 - **SSIM** should be 0.9995 or better for each case. One of the 346 has less. It has corners of different sizes, up to 35 by 25 px, without a blur, and 0.99944.
-- **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 270 of 165,746 pixels differ by more. 265 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other five differ by 5 or 6 steps.
+- **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 75 of 165,733 pixels differ by more. 73 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other two differ by 5 or 6 steps.
 
 ### Known differences
 
@@ -146,7 +146,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
 - **Shadows under a transform that stretches.** In a group Chromium cuts them off with a hard edge, and so do we, see [the contract](contracts/display-list.md#pure-scales). On a page of 48 boxes with stretches of up to 50 to 1, half of them in a pure scale, the 36 square boxes differ by at most 1 step, except for two: one with a stretch of 10 to 1 by up to 16 steps in 18 pixels close to the box, for a reason that we do not know, and one with 20 to 1 by 2 steps. The 12 boxes with round corners differ by up to 27.
 - **Large blurs of round boxes.** From a blur of 200 px on, Chromium's shadow has seams of up to 39 steps at the borders of its tiles. Ours has none.
-- **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 69 steps, as at round corners without a shadow.
+- **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 63 steps, as at round corners without a shadow.
 - **The cut of a shadow along a turned box.** A pixel whose centre is less than 0.02 px from the edge can be on the other side of it. Then it has all of the shadow or none. In most captures this happens to 1 to 4 pixels of a box. For a square that is turned by exactly 45 degrees, where many centres lie on the edge, it was 35.
 - **Slim images.** An image that lies inside of one row or one column of pixels covers 1 step less in Chromium than we draw. The same holds for a box.
 - **An image moved with its clip.** In the three captures of an image in a clip that is moved by 0.1 and 0.3 px, one pixel differs by up to 3 steps.
@@ -162,7 +162,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Last digits in turned images.** Our numbers are more exact than Chromium's. Inside a turned or skewed image 1 or 2 pixels of 100 differ, by 1 step.
 - **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
 - **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. This depends on the browser's tiles and not on the page, so we do not copy it.
-- **Curves of small corners.** Single pixels at round corners differ by up to 82 steps of 255. A round clip has the same pixels as a round box there. Most of the straight pieces are the same, but where two of them meet inside of a row, Chromium sometimes gives a pixel more than the part that they cover. We do not know the rule.
+- **Curves of small corners.** Single pixels at round corners differ by up to 90 steps of 255. A round clip has the same pixels as a round box there. Most of the straight pieces are the same, but where two of them meet inside of a row, Chromium sometimes gives a pixel more than the part that they cover. We do not know the rule.
 - **More curves for radii of 66 to 110 px.** The captures do not show clearly where Chromium changes from 4 to 8 curves. The two choices differ by less than 0.05 px in the mean row.
 
 ### Compared pages
@@ -171,17 +171,17 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 
 | Page | SSIM | Flat | Largest difference |
 | --- | --- | --- | --- |
-| rounded-corners | 0.99995 | 0 | 44 |
+| rounded-corners | 0.99997 | 0 | 29 |
 | gradients | 0.99734 | 0 | 2 |
 | transforms | 0.99998 | 0 | 12 |
-| transform-nested | 0.99985 | 0 | 43 |
+| transform-nested | 0.99986 | 0 | 40 |
 | transform-text | 0.99994 | 0 | 61 |
 | text-colours | 0.99987 | 0 | 55 |
-| image-fixed | 0.99997 | 0 | 40 |
-| image-scaled | 0.99996 | 0 | 31 |
+| image-fixed | 0.99999 | 0 | 36 |
+| image-scaled | 0.99997 | 0 | 35 |
 | image-translucent | 0.99999 | 0 | 9 |
 | opacity | 0.99998 | 0 | 20 |
-| shadows | 0.99952 | 0 | 82 |
+| shadows | 0.99951 | 0 | 90 |
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9998 (turned by 6 degrees), 0.9997 (scaled by 2) and 0.9999 (moved by 0.4 px). The ten colours of `text-colours` have 0.9996 to 0.9997.
 
@@ -189,7 +189,7 @@ Rounded borders, 58 boxes in `testdata/rings.png`: SSIM is 0.995 or better for e
 
 The picture is from x86-64. On arm64 Chrome draws one box differently: the last one, turned by 0.2 rad with a translucent border of 4 px on an opaque background. There 23 pixels differ by 1 step of 255.
 
-`capture_images.mjs` records 72 cells of 72 by 60 px with small images of noise, which shows every wrong weight. They are scaled by 0.1 to 1.5, turned, skewed, mirrored, cut like `object-fit: cover`, some are 1 px high or wide, and one shrinks past half its size in nine steps. SSIM is 0.9998 or better for each. In all cells together 185 pixels differ by more than 2 steps, on round corners, on the edges of turned images, and in the one column above. A second file has the edges of 600 images that are moved by a part of a pixel, and a third has pixels of 300 images with one colour that are turned. Our blending gives the bytes of Chromium for all of them.
+`capture_images.mjs` records 72 cells of 72 by 60 px with small images of noise, which shows every wrong weight. They are scaled by 0.1 to 1.5, turned, skewed, mirrored, cut like `object-fit: cover`, some are 1 px high or wide, and one shrinks past half its size in nine steps. SSIM is 0.9998 or better for each. In all cells together 167 pixels differ by more than 2 steps, on round corners, on the edges of turned images, and in the one column above. A second file has the edges of 600 images that are moved by a part of a pixel, and a third has pixels of 300 images with one colour that are turned. Our blending gives the bytes of Chromium for all of them.
 
 Chromium on Linux arm64 does not draw images as on x86-64. In the first 60 cells, 11 differ: turned and skewed images by up to 21 steps, and a translucent one by 1. In a stack of 25 translucent images it is up to 9 steps. We draw what x86-64 shows, with the same bytes on every machine.
 
