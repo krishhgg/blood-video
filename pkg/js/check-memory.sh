@@ -21,5 +21,8 @@ if "$out/leak" 2>"$out/leak.txt" || ! grep -q "detected memory leaks" "$out/leak
     echo "the leak sanitizer does not work here" >&2
     exit 1
 fi
-"$CC" $sanitize -o "$out/host-check" fixtures/host-check.c "$out"/*.o -lm -pthread
+"$CC" $sanitize -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o "$out/host-check" fixtures/host-check.c "$out"/*.o \
+    -lm -pthread
 "$out/host-check"
+bundles=$(sed -n '/BUNDLES\[\] = {/,/^};/p' fixtures/host-check.c | grep -c '^    "')
+seq 0 $((bundles - 1)) | xargs -n1 -P4 "$out/host-check"

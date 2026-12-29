@@ -204,7 +204,12 @@ QuickJS turns numbers into text and back with its own code, except that `JSON.pa
 
 ### Memory checks
 
-`blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with a little more memory each time, so that nearly every allocation fails once. CI runs it and `blood test --ubsan` on Linux.
+`blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with every allocation failing in turn, and again with a little more memory each time. A call may then fail, but a call that says OK must return the right bytes. CI runs it and `blood test --ubsan` on Linux.
+
+These checks found two faults, both fixed:
+
+- **The parser of QuickJS-ng does not check every allocation.** After a failed one it can read past the end of a buffer. We made single allocations fail to see this. About 3,600 loads with real memory limits never showed it. The memory limit is now off while the parser runs, and on again right after. So a large source can pass the limit for the time of one parse. If the system itself has no memory left while a source is parsed, the process can still crash.
+- **On a thread with a stack of 256 KiB or less, endless recursion crashed** instead of throwing. The JavaScript limit now always stays below the stack that is really left. The check covers threads from 192 KiB up and a call with 48 KiB left. Threads other than the first have 512 KiB on macOS.
 
 ### Compared with V8
 

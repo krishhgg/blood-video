@@ -79,15 +79,16 @@ test "a cache runs like its source and keeps stack positions" {
     provide { Engine } {
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        let code = rt.compile("bundle.js", SOURCE)?
-        rt.load("bundle.js", SOURCE, .Some(code.view_of()))?
+        let cache = rt.compile("bundle.js", SOURCE)?
+        rt.load("bundle.js", SOURCE, .Some(cache))?
         assert rt.render(4, 0.0)? == [8u8]
         let message = try { rt.render(10, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
         assert message.contains("(bundle.js:2:")
     }
 }
 
-priv fn cache_error(mut rt: Runtime, name: str, source: str, cache: [u8]) -> str needs { Engine } fails { Error } {
+priv fn cache_error(mut rt: Runtime, name: str, source: str, bytes: [u8]) -> str needs { Engine } fails { Error } {
+    let cache = Cache.from_trusted_bytes(bytes.to_vec())
     try {
         rt.load(name, source, .Some(cache))?
         "accepted"
@@ -101,7 +102,7 @@ test "a damaged, stale or foreign cache is refused" {
     provide { Engine } {
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        let cache = rt.compile("a.js", "1 + 1")?
+        let cache = rt.compile("a.js", "1 + 1")?.bytes()
         assert cache_error(mut rt, "a.js", "1 + 1", cache)? == "accepted"
         assert cache_error(mut rt, "a.js", "1 + 1", cache[0..0])? == "empty"
         assert cache_error(mut rt, "a.js", "1 + 1", cache[0..32])? == "too short to be a cache"
@@ -126,6 +127,9 @@ test "endless recursion is an exception with any stack limit" {
             assert message.starts_with("RangeError: Maximum call stack size exceeded")
             assert rt.stats().stack_limit_bytes >= 65536
         }
+        let small = Runtime.open(Config { max_stack_bytes: 100000 })?
+        defer Runtime.close(move small)
+        assert small.stats().stack_limit_bytes == 100000
     }
 }
 
@@ -175,6 +179,11 @@ test "the seed and the memory limit reach the engine" {
         defer Runtime.close(move small)
         let message = try { small.load("a.js", "const keep = []; for (;;) keep.push(new Uint8Array(1 << 20))")?; "" } catch { Error.Exception { message } => message, e => fail e }
         assert message.contains("out of memory")
+        // The parser runs without the limit, so the limit must hold again right after it.
+        let code = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move code)
+        let refused = try { code.load("a.js", "new Function('f();'.repeat(200000))")?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert refused.contains("out of memory")
     }
 }
 
@@ -193,5 +202,23 @@ test "due timers and promise jobs run after a frame without waiting" {
             })"#)?
         defer Runtime.close(move rt)
         assert rt.render(0, 0.0)? == [1u8, 2u8, 0u8, 0u8]
+    }
+}
+
+test "eval and new Function see the variables that JavaScript says they see" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            var outer = 1;
+            bloodVideo.onFrame((frame, time) => {
+                const outer = 2;
+                class Shape { #side = 5; read() { return eval('this.#side + outer') } }
+                return new Uint8Array([
+                    eval('outer + frame'), (0, eval)('outer'), new Function('n', 'return n + outer')(frame),
+                    eval('(() => { let inner = 7; return eval("inner + outer") })()'), new Shape().read(),
+                    (function () { return eval('arguments.length') })(0, 0, 0),
+                ]);
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(3, 0.0)? == [5u8, 1u8, 4u8, 9u8, 7u8, 3u8]
     }
 }

@@ -84,3 +84,42 @@ static double bv_js_strtod(const char *str) {
 #define hypot(x, y) bv_js_hypot(x, y)
 
 #include "../vendor/quickjs-ng/quickjs.c"
+
+/* QuickJS seeds Math.random() once per context and has no call to seed it again. */
+void bv_set_random_state(JSContext *ctx, uint64_t state) {
+    ctx->random_state = state ? state : 1; /* xorshift never leaves 0 */
+}
+
+uint64_t bv_random_state(const JSContext *ctx) {
+    return ctx->random_state;
+}
+
+/*
+ * The parser does not check every allocation: after a failed one it can read past the end of its
+ * bytecode buffer. So the memory limit does not apply while it runs. If the code takes more than the
+ * limit, the next allocation fails, and running it starts with one.
+ */
+static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input, size_t input_len,
+                       const char *filename, int line, int flags, int scope_idx) {
+    JSMallocState *memory = &ctx->rt->malloc_state;
+    size_t limit = memory->malloc_limit;
+    memory->malloc_limit = 0; /* none */
+    JSValue code = __JS_EvalInternal(ctx, this_obj, input, input_len, filename, line,
+                                     flags | JS_EVAL_FLAG_COMPILE_ONLY, scope_idx);
+    memory->malloc_limit = limit;
+    if (JS_IsException(code) || (flags & JS_EVAL_FLAG_COMPILE_ONLY)) {
+        return code;
+    }
+    JSStackFrame *frame = NULL;
+    JSVarRef **outer = NULL;
+    if ((flags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_DIRECT) {
+        /* eval(...) sees the variables of the function that calls it. */
+        frame = ctx->rt->current_stack_frame;
+        outer = JS_VALUE_GET_OBJ(frame->cur_func)->u.func.var_refs;
+    }
+    return JS_EvalFunctionInternal(ctx, code, this_obj, outer, frame);
+}
+
+void bv_protect_parser(JSContext *ctx) {
+    ctx->eval_internal = bv_eval;
+}
