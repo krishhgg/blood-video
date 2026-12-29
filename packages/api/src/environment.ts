@@ -418,23 +418,32 @@ export function afterHostJobs(run: () => void): void {
   hostTimer(run, 0);
 }
 
-/** The values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
+/** Without objects and functions, because the host and all frames would share those. */
+const plainValues = (from: object = {}): object => Object.fromEntries(Object.entries(from).filter(([, value]) => Object(value) !== value));
+/** The plain values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
 function ownProcess(): object {
   const given = globals["process"] as { env?: object; versions?: { node?: string } } | undefined;
   // Node itself, for example its test runner, goes on using this one, and it cannot be replaced for the project alone.
   if (given?.versions?.node !== undefined) return given;
-  return untilFrameEnds("process", { ...given, env: untilFrameEnds("process.env", { ...given?.env }) });
+  return untilFrameEnds("process", { ...plainValues(given), env: untilFrameEnds("process.env", plainValues(given?.env)) });
+}
+
+const CONSOLE = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd"];
+/** The methods of the host, and ones that do nothing in place of those that it does not have. */
+function ownConsole(): object {
+  const given = (globals["console"] ?? {}) as Record<string, unknown>;
+  const methodOf = (name: string) => {
+    const method = given[name];
+    return typeof method === "function" ? (...values: unknown[]): void => void method.apply(given, values) : () => {};
+  };
+  return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
-  // These only pass calls on, so the ones of the host will do.
-  const missing: Record<string, unknown> = {
-    queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
-    console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
-  };
-  for (const [name, value] of Object.entries(missing)) if (!(name in globals)) globals[name] = value;
+  // It only passes the call on, so the one of the host will do.
+  globals["queueMicrotask"] ??= (run: () => void) => void Promise.resolve().then(run);
 
   if (typeof globals["setTimeout"] === "function") hostTimer = globals["setTimeout"] as typeof hostTimer;
   globals["setTimeout"] = planReactWork;
@@ -447,6 +456,7 @@ export function installEnvironment(): void {
   // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
     process: ownProcess(),
+    console: ownConsole(),
     FontFace,
     document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),

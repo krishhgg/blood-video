@@ -59,16 +59,16 @@ const PROJECT = `// @ts-nocheck
   registerRoot(() => Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 6, height: 4, fps: 30, durationInFrames: 9 })));
 `;
 const SCENES = [...PROJECT.matchAll(/^    ([A-Z]\w+): /gm)].map(([, name]) => name!);
-const loadFont = (url: string) => (url === "/bad.ttf" ? "no such file" : null);
+const loadFont = (url: string): string | null => (url === "/bad.ttf" ? "no such file" : null);
 
 type Seen = { status: string; tree: unknown; fonts: string[]; asked: string[]; diagnostics: unknown };
 /** One runtime. The font "silent" is never answered. "added" is asked for while loading, so only by the first request. */
-function viewer(host: Host): (composition: string, at: number) => Promise<Seen> {
+function viewer(host: Host, answer = loadFont): (composition: string, at: number) => Promise<Seen> {
   const replayer = new Replayer();
   return async (composition, at) => {
     const asked: string[] = [];
     const { engine } = host;
-    const watched: Host = { ...host, engine: { ...engine, settleFont: (id, error) => void (asked.at(-1) === "/silent.ttf" || engine.settleFont(id, error)) }, loadFont: (url) => (asked.push(url), loadFont(url)) };
+    const watched: Host = { ...host, engine: { ...engine, settleFont: (id, error) => void (asked.at(-1) === "/silent.ttf" || engine.settleFont(id, error)) }, loadFont: (url) => (asked.push(url), answer(url)) };
     const result = await ask(watched, { kind: "frame", composition, props: "{}", frame: at });
     const drawn = result.status === "frame";
     return { status: result.status, tree: drawn ? replayer.apply(result.bytes).tree() : null, fonts: drawn ? result.fonts.map(({ url }) => url) : [], asked: asked.filter((url) => url !== "/added.ttf"), diagnostics: result.diagnostics };
@@ -303,8 +303,7 @@ const STAYS: [name: string, loading: string, change: string, refused: string | n
 ];
 /** pkg/js brings the first two. The others are here because a later host may. */
 const HOST = `
-  globalThis.process = { env: Object.freeze({ NODE_ENV: "production", GIVEN: "by the host" }), platform: "host" };
-  globalThis.console = { log() {} };
+  globalThis.process = { env: Object.freeze({ NODE_ENV: "production", GIVEN: "by the host" }), platform: "host", argv: ["host"], cwd() {} };
   globalThis.FontFace = class { load() { return Promise.resolve(this); } };
   Object.defineProperty(globalThis, "document", { get: () => ({ title: "of the host", fonts: new Set() }), configurable: true });
   ""`;
@@ -342,7 +341,7 @@ test("what the host brings is kept if it is a value, and replaced if a frame cou
     const f = useCurrentFrame();
     const [text, set] = useState("");
     useEffect(() => {
-      set([process.env.GIVEN, process.env.NODE_ENV, process.platform, process.env.NEW].join());
+      set([process.env.GIVEN, process.env.NODE_ENV, process.platform, process.env.NEW, process.argv, process.cwd].join());
       process.env.GIVEN = "changed"; process.env.NEW = f; process.platform = "changed";
       if (f === 0) document.fonts.add(new FontFace("My Font", "url(/my.ttf)"));
       if (f === 2) try { document.title; } catch {}
@@ -356,8 +355,32 @@ test("what the host brings is kept if it is a value, and replaced if a frame cou
       const show = viewer(await load(realm, project));
       for (const at of [0, 1, 0, 2, 1]) {
         const { tree, fonts, diagnostics } = await show("Looks", at);
-        assert.match(JSON.stringify(tree), /"by the host,production,host,"/, `${engine}, frame ${at}`);
+        assert.match(JSON.stringify(tree), /"by the host,production,host,,,"/, `${engine}, frame ${at}`);
         assert.deepEqual([fonts, (diagnostics as Diagnostic[]).map(({ feature }) => feature)], [at === 0 ? ["/my.ttf"] : [], at === 2 ? ["document.title"] : []], `${engine}, frame ${at}`);
+      }
+    }
+  } finally {
+    quickjs.dispose();
+  }
+});
+
+test("console has the usual methods, and those of the host go on working", async () => {
+  const names = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd"];
+  const project = await scriptOf(FONT_PROJECT(`Says: () => {
+    const f = useCurrentFrame();
+    return h("p", other, "returned: " + ${JSON.stringify(names)}.map((name) => typeof console[name]("a", f)).join());
+  }`));
+  const quickjs = await quickJsRealm();
+  try {
+    for (const [engine, open] of [["V8", () => bareRealm()], ["QuickJS", () => quickjs]] as const) {
+      // Without a console, and with one whose methods need their object, are not its own, and return something.
+      for (const [has, before] of [["", "delete globalThis.console"], ["log,time", "globalThis.said = []; globalThis.console = new (class { #to = said; log(...values) { this.#to.push(values.join()); return 1; } time() { return 2; } })()"]] as const) {
+        const realm = open();
+        realm.run(`${before}; ""`);
+        const { tree, diagnostics } = await viewer(await load(realm, project))("Says", 3);
+        assert.ok(JSON.stringify(tree).includes(`returned: ${names.map(() => "undefined").join()}"`), `${engine}, host has ${has || "none"}`);
+        assert.deepEqual(diagnostics, []);
+        if (has) assert.match(realm.run("said.join(';')"), /^a,3(;a,3)*$/, engine);
       }
     }
   } finally {
@@ -399,6 +422,25 @@ test("a font that could not be read in one composition is an error in another on
     } finally {
       quickjs.dispose();
     }
+  }
+});
+
+test("a font that fails in one frame and loads in a later one is only missing after that if it was added", async () => {
+  const project = await scriptOf(FONT_PROJECT(`
+    Adds: () => { useEffect(() => { document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")); }, []); return null; },
+    Asks: () => { useEffect(() => { new FontFace("Bad", "url(/bad.ttf)").load().catch(() => {}); }, []); return null; },
+    Use: () => h("p", { style: { fontFamily: "Bad" } }, "text")`));
+  for (const [scene, expected] of [["Adds", [/^.*a component added this font in frame 2 of composition "Adds" but not in this frame/]], ["Asks", []]] as const) {
+    let answer: string | null = "no such file";
+    const show = viewer(await load(bareRealm(), project), () => answer);
+    const messages = async (name: string, at: number) => ((await show(name, at)).diagnostics as Diagnostic[]).map(({ code, message, fix }) => `${message} ${code} ${fix}`);
+    assert.match((await messages(scene, 1)).join(), /BV4002/, scene);
+    answer = null;
+    assert.deepEqual(await messages(scene, 2), [], scene);
+    const after = await messages("Use", 0);
+    assert.equal(after.length, expected.length, `${scene}: ${after}`);
+    expected.forEach((text, i) => assert.match(after[i]!, text));
+    assert.doesNotMatch(after.join(), /could not be read|Check that the file/, scene);
   }
 });
 
