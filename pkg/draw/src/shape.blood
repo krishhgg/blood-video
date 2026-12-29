@@ -202,12 +202,13 @@ priv fn draw_curve(mut pen: Pen, a: Spot, c: Spot, b: Spot) {
 priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
     let rest = curve
     let (a, _, b) = curve
-    // From the start of the curve on, the borders in the order in which it meets them.
+    // From the start of the curve on, the borders in the order in which it meets them. Those that it meets first also
+    // come first in these lists, because two can be at the same place for an `f64`.
     let places: Vec<(f64, bool, f64)> = []
-    for y in [room.from.y, room.to.y] {
+    for y in (if a.y < b.y { [room.from.y, room.to.y] } else { [room.to.y, room.from.y] }) {
         if (a.y - y) * (b.y - y) < 0.0 { places.push((place_of(a.y, rest.1.y, b.y, y), true, y)) }
     }
-    for x in [room.from.x, room.to.x] {
+    for x in (if a.x < b.x { [room.from.x, room.to.x] } else { [room.to.x, room.from.x] }) {
         if (a.x - x) * (b.x - x) < 0.0 { places.push((place_of(a.x, rest.1.x, b.x, x), false, x)) }
     }
     // At most four.
