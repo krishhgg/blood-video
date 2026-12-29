@@ -77,13 +77,13 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1020, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
-- Use of `document` or `window` is not detected. It fails when the code runs.
+- `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.

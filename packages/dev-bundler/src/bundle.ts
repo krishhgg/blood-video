@@ -16,6 +16,7 @@ import { type BundleFile, isReplaceable } from "./output.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
+import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -324,6 +325,19 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
   return problems;
 }
 
+/** A dependency is made for pages without a window too, and mostly does the right thing there. */
+const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
+
+/** The project's own files that are in the output and look for a `window`. */
+async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
+  const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
+  const checks = await Promise.all(files.map((input) => windowChecks(input, readFileSync(resolve(root, input), "utf8"))));
+  return checks.flat().map((at) => ({
+    ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
+    severity: "warning" as const,
+  }));
+}
+
 /** Settings for other bundlers. They are not applied, so the output could be wrong. */
 function ignoredSettings(root: string): Diagnostic[] {
   const optOut = "pass --ignore-bundler-settings to bundle without them. The output may then differ.";
@@ -596,20 +610,21 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.map((message) => {
     const diagnostic = fromEsbuild(message, "warning");
-    const inDependency = /(^|\/)node_modules\/|^blood-video:/.test(diagnostic.source?.file ?? "");
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
-    return breaks && !inDependency ? { ...diagnostic, severity: "error" as const } : diagnostic;
+    return breaks && !inDependency(diagnostic.source?.file ?? "") ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
   const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
   const publicProblems = [
     ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
     ...publicFiles.outside.map(nameOf).map((file) => outsideRoot(file, { file, line: 1, column: 1 })),
   ];
+  const first = outputOf(built);
   const diagnostics = [
     ...messages,
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...(await silentProblems(root, built.metafile.inputs)),
+    ...(await windowProblems(root, inputNames, first)),
     ...settings,
   ];
 
@@ -618,7 +633,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   for (const file of publicFiles.files) context.assets.set(file, describeAsset(root, publicFolder, file));
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
-  const first = outputOf(built);
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const output = loose.size === 0 ? first : await bundleApart(context, built, loose, start, build);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
