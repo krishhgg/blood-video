@@ -13,7 +13,7 @@ The [`image`](https://github.com/anomalyco/blood) package of the Blood toolchain
 
 ## The same pixels as Chromium
 
-Everything here is measured with Chrome Headless Shell 161.0.8219.4 on Linux arm64, from its output. The reference for this project is x86-64, where these files are not recorded yet. `pkg/picture/testdata/make_files.py` writes 101 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 91 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 10 are refused.
+Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its output. The hashes were recorded on Linux arm64, and a run on Linux x86-64, the reference for this project, gave the same ones. `pkg/picture/testdata/make_files.py` writes 101 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 91 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 10 are refused.
 
 | JPEG | Largest difference | Mean |
 |---|---|---|
