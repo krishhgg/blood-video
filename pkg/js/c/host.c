@@ -3,6 +3,10 @@
 #endif
 #include "host.h"
 
+/* The clocks must round alike on every platform. See engine.c. */
+#pragma STDC FP_CONTRACT OFF
+
+#include <math.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -65,13 +69,28 @@ static double now_ms(const Host *h) {
     return h->frame_ms + (h->elapsed_ms - h->frame_start_ms);
 }
 
+/* Whole and part milliseconds apart: together they need more digits than a double has. */
+static int64_t to_ns(double ms) {
+    double whole = floor(ms);
+    return (int64_t)whole * 1000000 + (int64_t)((ms - whole) * 1e6 + 0.5);
+}
+
 static int64_t epoch_clock(void *opaque) {
     Host *h = opaque;
-    return (int64_t)((h->epoch_ms + now_ms(h)) * 1e6);
+    return to_ns(h->epoch_ms) + to_ns(now_ms(h));
 }
 
 static int64_t frame_clock(void *opaque) {
-    return (int64_t)(now_ms(opaque) * 1e6);
+    return to_ns(now_ms(opaque));
+}
+
+/* False for NaN too. */
+static bool within(double value, double low, double high) {
+    return value >= low && value <= high;
+}
+
+static bool good_time(double ms) {
+    return within(ms, -BVJS_MAX_TIME_MS, BVJS_MAX_TIME_MS);
 }
 
 static int utc_offset(void *opaque, int64_t time) {
@@ -125,6 +144,9 @@ static int32_t take_exception(Host *h) {
         stack_value = JS_GetPropertyStr(ctx, exc, "stack");
         if (JS_IsString(stack_value)) {
             stack = JS_ToCStringLen(ctx, &stack_len, stack_value);
+            if (!stack) {
+                JS_FreeValue(ctx, JS_GetException(ctx));
+            }
         } else if (JS_IsException(stack_value)) {
             JS_FreeValue(ctx, JS_GetException(ctx));
         }
@@ -191,9 +213,12 @@ static uint64_t stack_below_here(void) {
  * from this thread's real stack. Too deep recursion then throws RangeError. */
 static void enter(Host *h) {
     uint64_t room = stack_below_here();
-    uint64_t limit = h->max_stack;
-    if (room < limit + STACK_RESERVE) {
-        limit = room > MIN_JS_STACK + STACK_RESERVE ? room - STACK_RESERVE : MIN_JS_STACK;
+    uint64_t limit = room > STACK_RESERVE ? room - STACK_RESERVE : 0;
+    if (limit > h->max_stack) {
+        limit = h->max_stack;
+    }
+    if (limit < MIN_JS_STACK) {
+        limit = MIN_JS_STACK; /* QuickJS takes 0 as "no limit" */
     }
     h->stack_limit = limit;
     JS_UpdateStackTop(h->rt);
@@ -367,7 +392,14 @@ static int run_due_work(Host *h) {
 
 /* ---- lifetime ---- */
 
+int32_t bvjs_config_problem(const BvjsConfig *config) {
+    return within(config->epoch_ms, -BVJS_MAX_EPOCH_MS, BVJS_MAX_EPOCH_MS) ? 0 : BVJS_BAD_EPOCH;
+}
+
 uint64_t bvjs_open(const BvjsConfig *config) {
+    if (bvjs_config_problem(config) != 0) {
+        return 0;
+    }
     Host *h = calloc(1, sizeof *h);
     if (!h) {
         return 0;
@@ -428,45 +460,38 @@ void bvjs_close(uint64_t handle) {
 
 /* ---- loading ---- */
 
-static int32_t eval_source(Host *h, const uint8_t *name, size_t name_len,
-                           const uint8_t *source, size_t source_len, int flags, JSValue *out) {
-    enter(h);
-    clear_output(h);
+/* The empty string may come as a null pointer, which memcpy does not accept. */
+static void copy_bytes(void *to, const uint8_t *from, size_t len) {
+    if (len > 0) {
+        memcpy(to, from, len);
+    }
+}
+
+static JSValue eval_source(Host *h, const uint8_t *name, size_t name_len,
+                           const uint8_t *source, size_t source_len, int flags) {
     /* JS_Eval needs both strings NUL-terminated. */
     char *text = malloc(name_len + 1 + source_len + 1);
     if (!text) {
-        return BVJS_OUT_OF_MEMORY;
+        return JS_ThrowOutOfMemory(h->ctx);
     }
-    memcpy(text, name, name_len);
+    copy_bytes(text, name, name_len);
     text[name_len] = '\0';
     char *body = text + name_len + 1;
-    memcpy(body, source, source_len);
+    copy_bytes(body, source, source_len);
     body[source_len] = '\0';
-    *out = JS_Eval(h->ctx, body, source_len, text, JS_EVAL_TYPE_GLOBAL | flags);
+    JSValue result = JS_Eval(h->ctx, body, source_len, text, JS_EVAL_TYPE_GLOBAL | flags);
     free(text);
-    return JS_IsException(*out) ? take_exception(h) : BVJS_OK;
+    return result;
 }
 
-int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len,
-                  const uint8_t *source, size_t source_len) {
-    Host *h = host_of(handle);
-    JSValue result;
-    int32_t rc = eval_source(h, name, name_len, source, source_len, 0, &result);
-    if (rc == BVJS_OK) {
-        JS_FreeValue(h->ctx, result);
-        if (run_due_work(h) < 0) {
-            return take_exception(h);
-        }
-    }
-    return rc;
-}
+/* A cache is QuickJS bytecode behind this header: 8 bytes that identify the build,
+ * then the hash of the name and source it was made from, the length of the code and
+ * its hash. QuickJS trusts bytecode completely. The hashes catch stale and damaged
+ * files, not tampering, so only load your own. */
+#define CACHE_HEADER 32
+#define FNV_START UINT64_C(0xcbf29ce484222325)
 
-/* QuickJS trusts bytecode completely, so refuse anything this exact build did not
- * write. The checksum catches damage, not tampering: only load your own files. */
-#define CODE_HEADER 24
-
-static uint64_t fnv1a64(const uint8_t *p, size_t n) {
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
+static uint64_t fnv1a64(uint64_t hash, const uint8_t *p, size_t n) {
     for (size_t i = 0; i < n; i++) {
         hash = (hash ^ p[i]) * UINT64_C(0x100000001b3);
     }
@@ -479,66 +504,88 @@ static void put_u64(uint8_t *p, uint64_t v) {
     }
 }
 
-static void code_header(uint8_t out[CODE_HEADER], const uint8_t *code, size_t len) {
+static void cache_header(uint8_t out[CACHE_HEADER], const uint8_t *name, size_t name_len,
+                         const uint8_t *source, size_t source_len, const uint8_t *code, size_t len) {
     const uint8_t id[8] = {'B', 'V', 'J', 'S', QJS_VERSION_MAJOR, QJS_VERSION_MINOR,
                            QJS_VERSION_PATCH, sizeof(void *)};
+    uint8_t name_end[8];
+    put_u64(name_end, name_len);
     memcpy(out, id, sizeof id);
-    put_u64(out + 8, len);
-    put_u64(out + 16, fnv1a64(code, len));
+    put_u64(out + 8, fnv1a64(fnv1a64(fnv1a64(FNV_START, name_end, 8), name, name_len), source, source_len));
+    put_u64(out + 16, len);
+    put_u64(out + 24, fnv1a64(FNV_START, code, len));
+}
+
+/* Why the cache cannot be used, or NULL. */
+static const char *cache_problem(const uint8_t *cache, size_t cache_len, const uint8_t *name, size_t name_len,
+                                 const uint8_t *source, size_t source_len) {
+    uint8_t expected[CACHE_HEADER];
+    if (cache_len <= CACHE_HEADER) {
+        return "too short to be a cache";
+    }
+    cache_header(expected, name, name_len, source, source_len, cache + CACHE_HEADER, cache_len - CACHE_HEADER);
+    if (memcmp(expected, cache, 8) != 0) {
+        return "not compiled by this QuickJS-ng version";
+    }
+    if (memcmp(expected + 8, cache + 8, 8) != 0) {
+        return "compiled from another name or source";
+    }
+    return memcmp(expected, cache, CACHE_HEADER) != 0 ? "length or checksum does not match" : NULL;
+}
+
+int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const uint8_t *source, size_t source_len,
+                  const uint8_t *cache, size_t cache_len) {
+    Host *h = host_of(handle);
+    JSContext *ctx = h->ctx;
+    enter(h);
+    clear_output(h);
+    JSValue result;
+    if (cache_len > 0) {
+        const char *problem = cache_problem(cache, cache_len, name, name_len, source, source_len);
+        if (problem) {
+            return set_error(h, BVJS_BAD_CACHE, problem);
+        }
+        result = JS_ReadObject(ctx, cache + CACHE_HEADER, cache_len - CACHE_HEADER, JS_READ_OBJ_BYTECODE);
+        if (!JS_IsException(result)) {
+            result = JS_EvalFunction(ctx, result);
+        }
+    } else {
+        result = eval_source(h, name, name_len, source, source_len, 0);
+    }
+    if (JS_IsException(result)) {
+        return take_exception(h);
+    }
+    JS_FreeValue(ctx, result);
+    return run_due_work(h) < 0 ? take_exception(h) : BVJS_OK;
 }
 
 int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
                      const uint8_t *source, size_t source_len) {
     Host *h = host_of(handle);
-    JSValue compiled;
-    int32_t rc = eval_source(h, name, name_len, source, source_len, JS_EVAL_FLAG_COMPILE_ONLY, &compiled);
-    if (rc != BVJS_OK) {
-        return rc;
+    JSContext *ctx = h->ctx;
+    enter(h);
+    clear_output(h);
+    JSValue compiled = eval_source(h, name, name_len, source, source_len, JS_EVAL_FLAG_COMPILE_ONLY);
+    if (JS_IsException(compiled)) {
+        return take_exception(h);
     }
     size_t len = 0;
-    uint8_t *code = JS_WriteObject(h->ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
-    JS_FreeValue(h->ctx, compiled);
+    uint8_t *code = JS_WriteObject(ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
+    JS_FreeValue(ctx, compiled);
     if (!code) {
         return take_exception(h);
     }
-    h->owned = malloc(CODE_HEADER + len);
+    int32_t rc = BVJS_OUT_OF_MEMORY;
+    h->owned = malloc(CACHE_HEADER + len);
     if (h->owned) {
-        code_header(h->owned, code, len);
-        memcpy(h->owned + CODE_HEADER, code, len);
+        cache_header(h->owned, name, name_len, source, source_len, code, len);
+        memcpy(h->owned + CACHE_HEADER, code, len);
         h->view = h->owned;
-        h->output_len = CODE_HEADER + len;
-    } else {
-        rc = BVJS_OUT_OF_MEMORY;
+        h->output_len = CACHE_HEADER + len;
+        rc = BVJS_OK;
     }
-    js_free(h->ctx, code);
+    js_free(ctx, code);
     return rc;
-}
-
-int32_t bvjs_load_bytecode(uint64_t handle, const uint8_t *code, size_t code_len) {
-    Host *h = host_of(handle);
-    enter(h);
-    clear_output(h);
-    uint8_t expected[CODE_HEADER];
-    if (code_len <= CODE_HEADER) {
-        return set_error(h, BVJS_BAD_BYTECODE, "too short to be compiled JavaScript");
-    }
-    code_header(expected, code + CODE_HEADER, code_len - CODE_HEADER);
-    if (memcmp(expected, code, 8) != 0) {
-        return set_error(h, BVJS_BAD_BYTECODE, "not compiled by this QuickJS-ng version");
-    }
-    if (memcmp(expected, code, CODE_HEADER) != 0) {
-        return set_error(h, BVJS_BAD_BYTECODE, "length or checksum does not match");
-    }
-    JSValue fn = JS_ReadObject(h->ctx, code + CODE_HEADER, code_len - CODE_HEADER, JS_READ_OBJ_BYTECODE);
-    if (JS_IsException(fn)) {
-        return take_exception(h);
-    }
-    JSValue result = JS_EvalFunction(h->ctx, fn);
-    if (JS_IsException(result)) {
-        return take_exception(h);
-    }
-    JS_FreeValue(h->ctx, result);
-    return run_due_work(h) < 0 ? take_exception(h) : BVJS_OK;
 }
 
 /* ---- frames ---- */
@@ -548,6 +595,9 @@ int32_t bvjs_render(uint64_t handle, uint32_t frame, double time_ms) {
     JSContext *ctx = h->ctx;
     enter(h);
     clear_output(h);
+    if (!good_time(time_ms)) {
+        return set_error(h, BVJS_BAD_INPUT, "the frame's time is not a number of ms within 1e11");
+    }
     if (JS_IsUndefined(h->on_frame)) {
         return set_error(h, BVJS_NO_FRAME_HANDLER, "the bundle never called bloodVideo.onFrame");
     }

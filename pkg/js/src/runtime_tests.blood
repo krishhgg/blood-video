@@ -34,6 +34,8 @@ test "exceptions carry the message and a stack with positions" {
         assert message.starts_with("TypeError: bad colour\n")
         assert message.contains("at broken (bundle.js:2:")
         assert message.contains("(bundle.js:4:")
+        assert load_error("throw 'x'")? == "x"
+        assert load_error("bloodVideo.onFrame(1)")?.starts_with("TypeError: bloodVideo.onFrame needs a function")
         assert load_error("throw 'plain text'")? == "plain text"
         assert load_error("let = ;")?.starts_with("SyntaxError")
         assert load_error("throw { toString() { throw 1 } }")? == "exception value could not be converted to a string"
@@ -71,41 +73,108 @@ test "a missing handler or a wrong result is reported" {
     }
 }
 
-test "bytecode runs like its source and keeps stack positions" {
+const SOURCE: str = "bloodVideo.onFrame((f) => {\n  if (f > 9) throw new Error('late');\n  return new Uint8Array([f * 2]);\n})"
+
+test "a cache runs like its source and keeps stack positions" {
     provide { Engine } {
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        let code = rt.compile("bundle.js", "bloodVideo.onFrame((f) => {\n  if (f > 9) throw new Error('late');\n  return new Uint8Array([f * 2]);\n})")?
-        rt.load_bytecode(code)?
+        let code = rt.compile("bundle.js", SOURCE)?
+        rt.load("bundle.js", SOURCE, .Some(code.view_of()))?
         assert rt.render(4, 0.0)? == [8u8]
         let message = try { rt.render(10, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
         assert message.contains("(bundle.js:2:")
     }
 }
 
-priv fn refuses(mut rt: Runtime, code: [u8]) -> bool needs { Engine } fails { Error } {
+priv fn cache_error(mut rt: Runtime, name: str, source: str, cache: [u8]) -> str needs { Engine } fails { Error } {
     try {
-        rt.load_bytecode(code)?
-        false
+        rt.load(name, source, .Some(cache))?
+        "accepted"
     } catch {
-        Error.BadBytecode { .. } => true,
+        Error.BadCache { reason } => reason,
         e => fail e,
     }
 }
 
-test "damaged or foreign bytecode is refused" {
+test "a damaged, stale or foreign cache is refused" {
     provide { Engine } {
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        let code = rt.compile("bundle.js", "1 + 1")?
-        assert refuses(mut rt, code[0..10])?
-        assert refuses(mut rt, code[0..code.len() - 1])?
-        let flipped = code.clone()
-        flipped[30] = flipped[30] ^ 1
-        assert refuses(mut rt, flipped)?
-        let older = code.clone()
+        let cache = rt.compile("a.js", "1 + 1")?
+        assert cache_error(mut rt, "a.js", "1 + 1", cache)? == "accepted"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..0])? == "empty"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..32])? == "too short to be a cache"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..cache.len() - 1])? == "length or checksum does not match"
+        let flipped = cache.clone()
+        flipped[40] = flipped[40] ^ 1
+        assert cache_error(mut rt, "a.js", "1 + 1", flipped)? == "length or checksum does not match"
+        let older = cache.clone()
         older[5] = 18
-        assert refuses(mut rt, older)?
+        assert cache_error(mut rt, "a.js", "1 + 1", older)? == "not compiled by this QuickJS-ng version"
+        assert cache_error(mut rt, "a.js", "1 + 2", cache)? == "compiled from another name or source"
+        assert cache_error(mut rt, "b.js", "1 + 1", cache)? == "compiled from another name or source"
+    }
+}
+
+test "endless recursion is an exception with any stack limit" {
+    provide { Engine } {
+        for max_stack_bytes in [0u64, 1, 1u64 << 40, 0xffff_ffff_ffff_ff9b] {
+            let rt = Runtime.open(Config { max_stack_bytes })?
+            defer Runtime.close(move rt)
+            let message = try { rt.load("a.js", "(function deep() { return deep() + 1 })()")?; "" } catch { Error.Exception { message } => message, e => fail e }
+            assert message.starts_with("RangeError: Maximum call stack size exceeded")
+            assert rt.stats().stack_limit_bytes >= 65536
+        }
+    }
+}
+
+test "times that do not fit the clocks are refused" {
+    provide { Engine } {
+        for epoch_ms in [1e14f64, -1e14, 0.0 / 0.0, 1.0 / 0.0] {
+            let refused = try {
+                Runtime.close(move Runtime.open(Config { epoch_ms })?)
+                false
+            } catch {
+                Error.BadInput { .. } => true,
+                e => fail e,
+            }
+            assert refused
+        }
+        let rt = open_with("bloodVideo.onFrame(() => new Uint8Array(1))")?
+        defer Runtime.close(move rt)
+        for time_ms in [1e12f64, 0.0 / 0.0, -1.0 / 0.0] {
+            let refused = try { rt.render(0, time_ms)?; false } catch { Error.BadInput { .. } => true, e => fail e }
+            assert refused
+        }
+    }
+}
+
+test "clocks are exact to the millisecond far from 1970" {
+    provide { Engine } {
+        let rt = Runtime.open(Config { epoch_ms: 1767225600001.0 })?
+        defer Runtime.close(move rt)
+        rt.load("a.js", "bloodVideo.onFrame((f) => new Uint8Array([Date.now() - 1767225600000 === f + 1 && performance.now() === f]))")?
+        for frame in 0u32..300 { assert rt.render(frame, frame.to_f64())? == [1u8] }
+    }
+}
+
+test "the seed and the memory limit reach the engine" {
+    provide { Engine } {
+        let draw = "bloodVideo.onFrame(() => new Uint8Array(new Float64Array([Math.random()]).buffer))"
+        let results = Vec.new<Vec<u8>>()
+        for random_seed in [1u64, 1, 2] {
+            let rt = Runtime.open(Config { random_seed })?
+            defer Runtime.close(move rt)
+            rt.load("a.js", draw)?
+            results.push(rt.render(0, 0.0)?)
+        }
+        assert results[0] == results[1]
+        assert results[0] != results[2]
+        let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
+        defer Runtime.close(move small)
+        let message = try { small.load("a.js", "const keep = []; for (;;) keep.push(new Uint8Array(1 << 20))")?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert message.contains("out of memory")
     }
 }
 

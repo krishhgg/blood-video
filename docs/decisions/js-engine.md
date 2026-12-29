@@ -13,19 +13,26 @@ These are medians of 10 runs from bytecode on Linux arm64, with 0% to 24% of the
 
 **These runs are from before a small change to the scene's host code**, which now also keeps style entries in order. We compared old and new code in 16 alternating pairs at 8 runtimes. Processor time changed by 0% in QuickJS-ng (pairs from -2% to +4%) and by 2% in V8 (-8% to +14%). That is under our 10% limit, so the numbers stand. The machine was overloaded then (load average 26 to 28 on 16 cores). Total time was too noisy to compare: in 10 pairs at load 33 to 48, QuickJS-ng's median ratio was 1.14, with pairs from 0.67 to 2.07.
 
-## Open question: V8 for long or heavy videos
+## When to add V8 as a second engine
 
-QuickJS-ng passes the lines, but V8 is much faster once warm: 0.46 ms for a frame against 7.24 ms on one core, about 16 times. V8 pays more to start. We measured where it overtakes, at 8 runtimes, with 150 and 1200 frames of a scene where everything moves:
+QuickJS-ng passes the lines, but V8 is much faster once warm: 0.46 ms for a frame against 7.24 ms on one core, about 16 times. V8 pays more to start. At 8 runtimes, in a scene where everything moves, V8 uses less processor time from:
 
-| Nodes | V8 uses less processor time from | V8 finishes first from |
-| ---: | ---: | ---: |
-| 100 | about 430 frames (14 s at 30 fps) | about 560 frames (19 s) |
-| 500 | about 100 frames (3 s) | about 50 frames (2 s) |
-| 2000 | about 50 frames (2 s) | about 50 frames (2 s) |
+| Nodes | Frames |
+| ---: | ---: |
+| 100 | about 430 (14 s at 30 fps) |
+| 500 | about 100 (3 s) |
+| 2000 | about 50 (2 s) |
 
-These come from a straight line through the two lengths. The total times are rough, because other work used 14% to 86% of the machine. Processor time is steadier.
+These come from a straight line through runs of 150 and 1200 frames. A second person repeated them and got 415, 99 and 51. When V8 *finishes* first is less certain, because total time depends on the load of the machine. With 500 nodes and 150 frames, both took about 160 ms from process start to exit. (An earlier version of this page said that V8 finishes first from about 50 frames. That came from runs on a busy machine and was wrong.)
 
 A 10-minute video at 30 fps with 500 moving nodes would need about 129 s of processor time for JavaScript in QuickJS-ng and about 22 s in V8, by the same line. On 8 free cores that is about 19 s and 4 s of waiting. Whether it matters depends on how long drawing and encoding take, which we cannot measure yet.
+
+**The rule.** Add V8 with one or two isolates if, with real drawing and encoding, either of these holds:
+
+- JavaScript takes more than 25% of the render time on a realistic video of 300 frames or more.
+- A jump to a frame takes more than 50 ms at p95.
+
+First move the SceneOps writer from JavaScript into the host. Writing is 36% of QuickJS-ng's frame time, so that is the cheaper gain. It is a later task.
 
 What V8 would cost, measured in Node:
 
@@ -35,7 +42,7 @@ What V8 would cost, measured in Node:
 - **Start-up:** about 40 ms per runtime before the first frame, against 2 ms.
 - **Same bits everywhere:** V8's math differs from itself between x86-64 and arm64 (see below). We would have to replace it.
 
-**Recommendation:** ship QuickJS-ng now, for its small size and memory, fast start and identical results. Measure again with real drawing and encoding. If JavaScript then holds up long renders, test one to three V8 runtimes as a second engine. The host passes in a bundle and gets bytes back, and nothing outside `pkg/js` sees a QuickJS type, so a second engine can fit behind the same calls.
+**Room for it in the host:** `Runtime.load` takes the source and an optional cache, `Runtime.compile` makes the cache, and frames come back as bytes. Nothing outside `pkg/js` sees a QuickJS type. V8 needs the source as well as its cache, so it fits behind the same calls.
 
 ### Measured cost by length and size
 
@@ -63,8 +70,9 @@ The whole process at 8 runtimes, 3 runs, with the final scene and engines taking
 - "Other load" is the processor time that other processes used during the run, as a share of all 16 cores. Runs above 25% were repeated: 26 of 266. The load alone decided that, never the result.
 - Cells show the median run, with the lowest and highest in brackets.
 - QuickJS-ng runs in Blood on Blood's thread pool. V8 runs in Node, one worker thread per runtime. Both copy each frame's bytes out.
-- Every engine produced the same number of operations for every configuration.
-- "Code cache" is V8's saved compiled code. "Bytecode" is QuickJS's.
+- Every engine produced the same number of operations for every configuration. The trees are not identical: QuickJS-ng and V8 differ in 130 of the 150 frames, by the last digit of numbers that come from `Math.sin`. QuickJS-ng gives the same bytes with 1, 4 and 8 runtimes.
+- V8's times leave out the start of Node itself, about 29 ms. They start when the first worker starts, and QuickJS-ng's when the first thread starts. Only "process start to exit" and the table by length and size include it.
+- "Code cache" is V8's saved compiled code. "Bytecode" is QuickJS's. Loading it now also checks that it belongs to the source, which adds about 0.2 ms.
 
 [The benchmark's README](../../benchmarks/js/README.md) has the commands.
 
@@ -148,25 +156,25 @@ Writing is a third of the time. It is byte-by-byte JavaScript, so a native strin
 
 `-Os` made frames about 25% slower (8.98 ms against 7.18 ms, 5 runs each), so we use `-O2`.
 
-### JavaScriptCore, on a different machine
+### All three engines on a Mac
 
-**Do not compare these numbers with the tables above.** They come from an Apple M5 (10 cores, 32 GB, macOS 26.2), and the others from a Neoverse-V2 server. QuickJS-ng has not been measured on this Mac yet, so they do not show which engine is faster.
+Apple M5, 10 cores, 32 GB, macOS 26.2, Node 22.19.0. Medians of 10 runs, with the lowest and highest in brackets. These are from another machine than the tables above, so compare engines only within this section.
 
-`benchmarks/js/run-jsc.sh` runs the same scene in the system's JavaScriptCore, from source. Medians of 10 runs, with the lowest and highest in brackets where recorded. Other processes used about 11% of the cores, and 30% at most.
+| 150 frames, total ms | 1 runtime | 4 | 8 | 16 |
+| --- | ---: | ---: | ---: | ---: |
+| quickjs-ng bytecode | 500 (482 to 514) | 148 (134 to 200) | 113 (104 to 128) | 115 (110 to 128) |
+| v8 code cache | 60 (59 to 73) | 62 (58 to 75) | 82 (79 to 106) | 142 (128 to 188) |
+| jsc source | 329 (323 to 351) | 111 (106 to 141) | 108 (94 to 280) | 124 (105 to 251) |
 
-| Runtimes | 150 frames, ms | ms per frame | process peak MiB |
-| ---: | ---: | ---: | ---: |
-| 1 | 325 (320 to 393) | 2.17 | 23.8 |
-| 4 | 102 (99 to 142) | 0.68 | 58.9 |
-| 8 | 92 (89 to 127) | 0.61 | 82.0 |
-| 16 | 106 (102 to 112) | 0.71 | 105.7 |
+| One runtime | next frame p50 ms | p95 ms | random jump p95 ms | process start to exit ms |
+| --- | ---: | ---: | ---: | ---: |
+| quickjs-ng bytecode | 3.35 (3.27 to 3.40) | 3.55 (3.35 to 4.05) | 3.57 (3.49 to 4.77) | 8.5 (8.3 to 9.1) |
+| v8 code cache | 0.21 (0.20 to 0.23) | 0.58 (0.53 to 0.70) | 0.62 (0.53 to 0.91) | 39.1 (37.8 to 44.7) |
+| jsc source | 2.17 (2.14 to 2.28) | 2.34 (2.27 to 2.81) | 2.49 (2.42 to 4.10) | 20.0 (18.8 to 21.2) |
 
-| One runtime | p50 ms | p95 ms | max ms |
-| --- | ---: | ---: | ---: |
-| Next frame | 2.15 (2.12 to 2.19) | 2.33 (2.22 to 3.17) | 2.86 (2.74 to 3.78) |
-| Random jump | 2.22 (2.20 to 2.23) | 2.38 (2.33 to 2.70) | 2.88 (2.79 to 4.71) |
+Peak memory at 8 runtimes: 23.8 MiB for QuickJS-ng, 200 MiB for V8 in Node and 82 MiB for JavaScriptCore.
 
-Start-up: 1.41 ms to create a runtime, 3.09 ms to load the bundle and 6.05 ms for the first frame. The whole process took 18.7 ms.
+QuickJS-ng passes all four lines here too, with 0.75 ms per frame at 8 runtimes. The results for one runtime are clear. At 8 and 16 the runs are too noisy to rank the engines. Other work was running, and JavaScriptCore ran after the other two, not in turns with them.
 
 ### Not measured
 
@@ -192,7 +200,11 @@ QuickJS turns numbers into text and back with its own code, except that `JSON.pa
 
 **Limit:** when arithmetic such as `0 / 0` makes a NaN, its sign bit differs between x86-64 and arm64. JavaScript sees it only by reading a NaN's bytes through a typed array.
 
-`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. **macOS arm64 is pending:** on an Apple M5 every function matched except very small `pow` results, the `scalbn` fault above. The fixed version has not run there yet. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
+`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. They also match on an Apple M5 with macOS 26.2. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
+
+### Memory checks
+
+`blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with a little more memory each time, so that nearly every allocation fails once. CI runs it and `blood test --ubsan` on Linux.
 
 ### Compared with V8
 

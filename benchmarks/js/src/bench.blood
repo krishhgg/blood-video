@@ -34,24 +34,20 @@ pub struct Report {
 @derive(Copy)
 pub struct Bundle {
     pub name: view str
-    pub code: view [u8]
-    pub bytecode: bool
+    pub source: view str
+    pub cache: Option<view [u8]>
 }
 
 priv fn operation_count(bytes: [u8]) -> u64 {
     bytes[8].to_u64() | bytes[9].to_u64() << 8 | bytes[10].to_u64() << 16 | bytes[11].to_u64() << 24
 }
 
-priv fn fill_lane(mut lane: Lane, bundle: Bundle, frames: [u32]) needs { bvideo.js.Engine } fails { bvideo.js.Error, std.Malformed } {
+priv fn fill_lane(mut lane: Lane, bundle: Bundle, frames: [u32]) needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let t0 = std.perf.now_ns()
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
     defer bvideo.js.Runtime.close(move rt)
     let t1 = std.perf.now_ns()
-    if bundle.bytecode {
-        rt.load_bytecode(bundle.code)?
-    } else {
-        rt.load(bundle.name, std.text.from_utf8_slice(bundle.code)?)?
-    }
+    rt.load(bundle.name, bundle.source, bundle.cache)?
     lane.open_ns = t1 - t0
     lane.load_ns = std.perf.now_ns() - t1
     for frame in frames {
@@ -74,7 +70,6 @@ priv fn run_lane(bundle: Bundle, frames: [u32]) -> Lane needs { bvideo.js.Engine
     try {
         fill_lane(mut lane, bundle, frames)?
     } catch {
-        std.Malformed { .. } => lane.error = "bundle is not UTF-8",
         e => lane.error = "$e",
     }
     lane
