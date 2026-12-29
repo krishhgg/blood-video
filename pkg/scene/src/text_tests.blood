@@ -1,16 +1,99 @@
 namespace bvideo.scene
 
-/// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style, apart from
-/// that lines are not laid out yet.
+/// The text from character `first` to `last` of a node, without the white space that has no effect.
+priv fn seen_text(all: str, first: u64, last: u64) -> str {
+    let out = ""
+    let n = 0u64
+    for c in all.chars() {
+        if n >= first && n <= last {
+            if c != ' ' && c != '\n' && c != '\t' { out.push_char(c) } else if !out.ends_with(" ") { out.push(" ") }
+        }
+        n += 1
+    }
+    out
+}
+
+/// How many units a layout is off at its worst place: the border boxes, and the place, width and
+/// height of every piece of text. None if a box or a piece is missing, or a line has other text.
+priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fails { std.Malformed, std.Overflow } {
+    let got = [if b is .Some((x, y, w, h)) { "$x,$y,$w,$h" } else { "-" } for b in boxes_of(t, laid)]
+    let wanted = [w.clone() for w in boxes.split(" ")]
+    let recorded = [w.clone() for w in nodes.split(" ")]
+    let spots = spots_of(t, laid)
+    let n = 0u64
+    for place in in_order(t) {
+        if t.node(place).kind != .Text { continue }
+        let pieces = if recorded[n] == "-" { [] } else { [w.clone() for w in recorded[n].split("+")] }
+        n += 1
+        if pieces.len() != spots[place].len() { return .None }
+        for k in 0..pieces.len() {
+            let v = [w.clone() for w in pieces[k].split(",")]
+            let s = spots[place][k]
+            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?) { return .None }
+            got.push("${s.x},${s.baseline - s.piece.ascent},${s.piece.width},${s.piece.ascent + s.piece.descent}")
+            wanted.push("${v[2]},${v[3]},${v[4]},${v[5]}")
+        }
+    }
+    if got.len() != wanted.len() { return .None }
+    let worst = 0.0f64
+    for k in 0..got.len() {
+        if (got[k] == "-") != (wanted[k] == "-") { return .None }
+        if got[k] == wanted[k] { continue }
+        let a = [std.num.parse_f64(v)? for v in got[k].split(",")]
+        let b = [std.num.parse_f64(v)? for v in wanted[k].split(",")]
+        for m in 0..a.len() { worst = std.f64.max(worst, (a[m] - b[m]).abs()) }
+    }
+    .Some(worst)
+}
+
+/// Compares recorded texts. Returns how many there are, how many are refused, and how many are not
+/// exact.
+priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, BadScene, font.Malformed, font.Unsupported } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let fonts = faces()?
+    let (refused, inexact) = (0u64, 0u64)
+    let wrong: Vec<str> = []
+    for i in 0..lines.len() / 3 {
+        let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        if !laid.found.list.is_empty() {
+            refused += 1
+            continue
+        }
+        // Chromium rounds some widths one by one and some together, so 1/32 px is allowed.
+        let off = text_miss(t, laid, lines[3 * i + 1], lines[3 * i + 2])? ?? 1000000.0
+        if off > 2.0 { wrong.push(lines[3 * i].clone()) } else if off > 0.0 { inexact += 1 }
+    }
+    assert wrong == []
+    (lines.len() / 3, refused, inexact)
+}
+
+test "random texts are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 0) }
+}
+
+test "texts for each rule are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (335, 0, 0) }
+}
+
+test "lines fit a box to 1/64 px as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("fits.txt")? == (120, 0, 0) }
+}
+
+test "texts in boxes that are as wide as a part of them are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
+}
+
+/// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
 priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
     let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
-    std.text.join(["${d.code} ${d.feature}" for d in laid.found.list if d.feature != "text"], ", ")
+    std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")
 }
 
 test "text that we cannot set as Chromium does is refused" {
     provide { std.sys.Host } {
         let fonts = faces()?
         let box = "<div style=\"position: absolute; left: 0; top: 0\">x</div>"
+        let long = repeated("AV ", 40)
         for (style, inner, report) in [
             ("", "Text", ""), ("font-family: 'pt serif', Arial, serif", "Text", ""), ("font-family: Poppins, 'PT Serif'", "Text", ""),
             // Chromium takes a family that is not loaded from the computer, if it is there.
@@ -26,11 +109,20 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"b\" />", "BV5001 <img> among text"),
+            // Letters that end before they start, or are wider than Chromium allows.
+            ("font-family: Poppins; letter-spacing: -4px", "iiii", ""), ("font-family: Poppins; letter-spacing: -6px", "iiii", "BV5001 letter-spacing: -6.0px"),
+            ("", "A <span style=\"letter-spacing: -20px\">aaaa</span>", "BV5001 letter-spacing: -20.0px"),
+            ("letter-spacing: 32767px", "a", "BV5001 letter-spacing: 32767.0px"),
+            ("letter-spacing: 32000px; white-space: nowrap", repeated("AV ", 400), "BV5001 layout"),
+            ("height: 10px; line-height: 9000000px", "a<br /><br />b", ""), ("height: 10px; line-height: 9000000px", "a<br /><br /><br />b", "BV5001 layout"),
             // An absolute box, whose place or effect on the text can depend on the lines.
             ("", "a <div style=\"position: absolute; left: 0\">x</div>", "BV5001 position: absolute"),
             ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
             ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", "BV5001 position: absolute"),
-            ("", "a $box b", ""),
+            ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
+            ("", "a $box $long", "BV5001 position: absolute"), ("", "<span>$box</span>$long", "BV5001 position: absolute"),
+            ("", "$long $box<span></span>", "BV5001 position: absolute"), ("", "$long<br />a $box b", "BV5001 position: absolute"),
+            ("width: 5px", "AV$box<span></span>", "BV5001 position: absolute"),
         ] {
             assert reports(fonts, style, inner)? == report
         }
@@ -39,7 +131,7 @@ test "text that we cannot set as Chromium does is refused" {
         for f in faces()? { named.push(Face { family: "serif", ..move f }) }
         assert reports(named, "font-family: Serif", "Text")? == "BV4004 font-family: Serif"
         let (_, bare) = lay_out_page(fonts, "<div>Text</div>", 640, 360)?
-        assert codes_of(bare) == ["BV4004", "BV5001"]
+        assert codes_of(bare) == ["BV4004"]
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
         assert reports(twice, "", "Text")? == "BV4005 font-family: PT Serif"
@@ -56,6 +148,14 @@ test "a carriage return is white space, and a form feed is not" {
             assert reports(fonts, "", inner)? == ""
         }
         assert reports(fonts, "", "A\u{C}B")?.starts_with("BV4006")
+    }
+}
+
+test "a long text in nested flex boxes is laid out" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let text = repeated("Some words of a long text. ", 900)
+        assert reports(fonts, "", "${repeated("<div style=\"display: flex\">", 3)}<div>$text</div>${repeated("</div>", 3)}")? == ""
     }
 }
 

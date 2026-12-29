@@ -54,7 +54,7 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let s = read_style(n.style, move start, mut found, n.source)
-    // Chromium breaks the line whatever else a <br> has.
+    // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static
         if s.display != .None { s.display = .Inline }

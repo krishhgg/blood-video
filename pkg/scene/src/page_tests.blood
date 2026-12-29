@@ -10,7 +10,8 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         let end = rest.find("<") ?? rest.len()
         if end > 0 {
             id += 1
-            ops.push(.CreateText { id, text: rest[0..end].clone() })
+            let raw: str = rest[0..end].clone()
+            ops.push(.CreateText { id, text: raw.replace("&#10;", "\n") })
             ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
             rest = rest[end..]
             continue
@@ -18,6 +19,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         let close = rest.find(">") ?? break
         let tag = rest[1..close].trim()
         rest = rest[close + 1..]
+        if tag.starts_with("!") { continue }
         if tag.starts_with("/") {
             let _ = open.pop() ?? 0
             continue
@@ -52,16 +54,38 @@ priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
     while (try left.pop()).ok() is .Some((at, x, y)) {
         let p = laid.placed[at]
         if !laid.boxes[at].is_anonymous { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
+        for f in laid.lines[at].fragments {
+            // An element over several lines is as large as all of its parts that have a size. If
+            // none has, a browser gives the last one.
+            let part = (x + p.x + f.x, y + p.y + f.y, f.width, f.height)
+            if found[f.node] is .Some(all) {
+                if all.2 <= 0 { found[f.node] = .Some(part) } else if f.width > 0 { found[f.node] = .Some(union(all, part)) }
+            } else { found[f.node] = .Some(part) }
+        }
         for child in laid.boxes[at].children { left.push((child, x + p.x, y + p.y)) }
     }
     let out: Vec<Option<(i64, i64, i64, i64)>> = []
+    for place in in_order(t) { if is_element(t, place) { out.push(found[place]) } }
+    out
+}
+
+priv fn is_element(t: Tree, place: u64) -> bool { place != ROOT && t.node(place).kind != .Text && t.node(place).text != "br" }
+
+/// The places of all nodes in the order of the document.
+priv fn in_order(t: Tree) -> Vec<u64> {
+    let out: Vec<u64> = []
     let next: Vec<u64> = [ROOT]
     while (try next.pop()).ok() is .Some(place) {
-        if place != ROOT && t.node(place).kind != .Text && t.node(place).text != "br" { out.push(found[place]) }
+        out.push(place)
         let children = t.children(place)
         for i in 0..children.len() { next.push(children[children.len() - 1 - i]) }
     }
     out
+}
+
+priv fn union(a: (i64, i64, i64, i64), b: (i64, i64, i64, i64)) -> (i64, i64, i64, i64) {
+    let (x, y) = (std.num.min(a.0, b.0), std.num.min(a.1, b.1))
+    (x, y, std.num.max(a.0 + a.2, b.0 + b.2) - x, std.num.max(a.1 + a.3, b.1 + b.3) - y)
 }
 
 /// The faces of `fixtures/layout/fonts.css`.
@@ -71,6 +95,21 @@ priv fn faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.
         out.push(Face { family: family.clone(), weight, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/$file.ttf")?)? })
     }
     out
+}
+
+/// A piece of text, and where its line box starts on the page.
+priv struct Spot { piece: Piece, x: i64, baseline: i64 }
+
+/// The pieces of text of every node.
+priv fn spots_of(t: Tree, laid: Laid) -> Vec<Vec<Spot>> {
+    let found: Vec<Vec<Spot>> = [[] for _ in 0..t.nodes.len()]
+    let left: Vec<(u64, i64, i64)> = [(0u64, 0i64, 0i64)]
+    while (try left.pop()).ok() is .Some((at, x, y)) {
+        let p = laid.placed[at]
+        for piece in laid.lines[at].pieces { found[piece.node].push(Spot { piece: piece.clone(), x: x + p.x + piece.x, baseline: y + p.y + piece.baseline }) }
+        for child in laid.boxes[at].children { left.push((child, x + p.x, y + p.y)) }
+    }
+    found
 }
 
 priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32) -> (Tree, Laid) fails { BadScene } {
@@ -92,7 +131,16 @@ priv fn page(html: str, width: u32, height: u32) -> (Vec<Option<(i64, i64, i64, 
 priv struct Bounds { x: f64, y: f64, width: f64, height: f64 }
 
 @derive(std.Json)
-priv struct Element { path: str, box: Bounds }
+priv struct Letter { text: str, x: f64 }
+
+@derive(std.Json)
+priv struct TextLine { x: f64, y: f64, width: f64, height: f64, baseline: f64, text: str, glyphs: Vec<Letter> }
+
+@derive(std.Json)
+priv struct TextNode { lines: Vec<TextLine> }
+
+@derive(std.Json)
+priv struct Element { path: str, box: Bounds, text: Vec<TextNode> = [] }
 
 @derive(std.Json)
 priv struct Reference { width: u32, height: u32, elements: Vec<Element> }
@@ -107,28 +155,54 @@ priv fn miss(got: Option<(i64, i64, i64, i64)>, wanted: Option<(f64, f64, f64, f
     .Some(worst)
 }
 
-test "boxes of the layout pages are where Chromium puts them" {
+/// A piece of text with its place, size and baseline in 1/64 px.
+priv fn written(text: str, x: i64, y: i64, width: i64, height: i64, baseline: i64) -> str { "\"${text.replace("\n", " ")}\" $x,$y $width x $height on $baseline" }
+
+priv fn units_of(px: f64) -> i64 { (px * 64.0).round().to_i64() }
+
+test "the layout pages are as in Chromium" {
     provide { std.sys.Host } {
-        let fonts = faces()?
         let refused: Vec<str> = []
+        let fonts = faces()?
+        let letters = 0u64
         for name in PAGES {
             let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
             let wanted = std.json.decode<Reference>(std.sys.Fs.read_text("fixtures/layout/reference/linux-x64/$name.json")?)?
             let (t, laid) = lay_out_page(fonts, html[html.find("<div id=\"root\"")?..html.find("</body>")?].trim(), wanted.width, wanted.height)?
-            let (got, codes) = (boxes_of(t, laid), codes_of(laid))
-            if !codes.is_empty() {
-                for c in codes { assert c == "BV5001" }
+            if !laid.found.list.is_empty() {
                 refused.push(name.clone())
                 continue
             }
+            let got = boxes_of(t, laid)
             assert got.len() == wanted.elements.len()
+            let spots = spots_of(t, laid)
+            let places = [p for p in in_order(t) if is_element(t, p)]
             for i in 0..got.len() {
-                let b = wanted.elements[i].box
+                let e = wanted.elements[i]
                 // Not only within half a pixel, but exact.
-                assert miss(got[i], .Some((b.x * 64.0, b.y * 64.0, b.width * 64.0, b.height * 64.0))) == .Some(0.0)
+                assert miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
+                let mine: Vec<Spot> = []
+                for child in t.children(places[i]) { for s in spots[child] { mine.push(s.clone()) } }
+                let lines: Vec<TextLine> = []
+                for node in e.text { for l in node.lines { lines.push(l.clone()) } }
+                assert [written(s.piece.text, s.x, s.baseline - s.piece.ascent, s.piece.width, s.piece.ascent + s.piece.descent, s.baseline) for s in mine] == [written(l.text, units_of(l.x), units_of(l.y), units_of(l.width), units_of(l.height), units_of(l.baseline)) for l in lines]
+                for n in 0..lines.len() {
+                    let glyphs = mine[n].piece.glyphs
+                    assert glyphs.len() == lines[n].glyphs.len()
+                    let at = 0u64
+                    for k in 0..glyphs.len() {
+                        assert glyphs[k].at == at
+                        at += lines[n].glyphs[k].text.len()
+                        // The reference rounds left edges down to 1/64 px.
+                        let past = mine[n].x.to_f64() + glyphs[k].x.to_f64() / 1024.0 - lines[n].glyphs[k].x * 64.0
+                        assert past > -0.01 && past < 1.0
+                        letters += 1
+                    }
+                }
             }
         }
-        assert refused == [n.clone() for n in REFUSED]
+        assert refused == []
+        assert letters == 2334
     }
 }
 
@@ -205,13 +279,6 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-/// Pages with text.
-priv const REFUSED: [str; 15] = [
-    "flex-align-baseline", "opacity", "rounded-clip", "text-align", "text-breaks", "text-colours", "text-in-flex",
-    "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
-    "text-wrap", "transform-text",
-]
-
 priv const PAGES: [str; 47] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "box-sizing", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
@@ -280,5 +347,24 @@ test "many boxes with huge margins and gaps do not overflow" {
     for (own, item) in [("justify-content: space-between", "margin: 0 -1000000000%"), ("", "margin: 0 auto; width: 0; padding: 0; flex-basis: 0; margin-left: -1e6px"), ("justify-content: space-evenly; flex-wrap: wrap; column-gap: 9e6px", "margin: 0 -9e6px"), ("flex-direction: column; justify-content: space-around", "margin: -1000000000% 0")] {
         let (boxes, codes) = page("<div style=\"display: flex; $own\">${repeated("<div style=\"$item\"></div>", 40000)}</div>", 640, 360)?
         assert boxes.len() == 40001 && codes == ["BV5001"]
+    }
+}
+
+test "huge and strange texts are laid out or refused" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let word = "AVAVAV"
+        for inner in [
+            repeated("AV", 4000), repeated("a ", 4000), repeated("a-", 4000), repeated(" ", 4000), repeated("<br />", 4000),
+            repeated("<span>AV</span>", 1000), repeated("<span> A</span>", 1000), repeated("<span></span>", 1000), repeated("€.,(", 2000), repeated("unbreakable", 1000), "a\u{FFFD}b",
+            "${repeated("<span>", 500)}$word $word${repeated("</span>", 500)}",
+        ] {
+            for style in ["", "width: 0", "letter-spacing: -9px", "letter-spacing: 1e6px", "font-size: 0", "font-size: 1e6px", "text-align: center; width: 1px; letter-spacing: -1px", "display: flex; flex-wrap: wrap; font-size: 3px", "white-space: nowrap", "line-height: 1e9"] {
+                let (t, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'\"><div style=\"$style\">$inner</div></div>", 640, 360)?
+                for c in codes_of(laid) { assert c == "BV4006" || c == "BV5001" || c == "BV5002" }
+                for p in laid.placed { assert p.width.abs() <= 2 * MAX_UNITS && p.height.abs() <= 2 * MAX_UNITS }
+                assert t.len() > 0
+            }
+        }
     }
 }

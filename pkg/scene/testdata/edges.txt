@@ -1,0 +1,450 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 408.71875px"><span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)">……</span>11 F.<span style="box-shadow: 0 0 0 transparent"> - </span></div></div>
+0,0,40960,23040 0,0,26158,17024 0,0,11469,8512 5012,8512,4020,8512
+0,1,0,0,11469,8512 0,1,11469,0,6823,8512+3,4,0,8512,5012,8512 0,1,5012,8512,4020,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 239.984375px"><span style="font-size: 60%"> …</span><span style=""> x-y</span> ab Vab V  x Yo </div></div>
+0,0,40960,23040 0,0,15359,7680 5375,1216,1528,2304 6903,0,4732,3840
+1,1,5375,1216,1528,2304 0,3,6903,0,4732,3840 0,2,11635,0,3724,3840+4,14,2015,3840,13344,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 127.5px"><span style="font-size: 60%"> TyP.</span><span style="font-size: 20px"> a—b<span style="box-shadow: 0 0 0 transparent">A-V <span style="background-image: linear-gradient(red, blue)">… </span> </span> </span><span style="background-color: #eeeeee; line-height: 2">the ab V</span><span style="background-color: #eeeeee"> ab ab V </span></div></div>
+0,0,40960,23040 0,0,8160,80960 478,2688,7204,5056 1102,13824,5955,1728 3581,13824,3476,1728 5976,13824,1081,1728 0,19136,9351,34112 720,55424,6720,25536
+1,4,478,2688,7204,5056 1,3,1102,13824,2479,1728 0,3,3581,13824,2395,1728 0,0,5976,13824,1081,1728 - - 0,2,0,19136,9351,8512+4,5,720,31936,6720,8512+7,7,1891,44736,4378,8512 1,2,720,55424,6720,8512+4,5,720,63936,6720,8512+7,7,1891,72448,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 232.328125px"><span style=""> T <span style=""><span style=""> theV </span></span> </span> T </div></div>
+0,0,40960,23040 0,0,14869,25536 0,0,13543,17024 0,8512,13543,8512 0,8512,13543,8512
+1,1,0,0,3962,8512 1,4,0,8512,13543,8512 - 1,1,0,17024,3962,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 128.46875px"> x-y <span style="">x <span style="line-height: 2; letter-spacing: 1px"> F. </span> </span> thex-y <span style="background-color: #eeeeee">x-y </span></div></div>
+0,0,40960,23040 0,0,8222,4480 2381,384,2403,1792 3336,384,1448,1792 1063,2624,2040,1792
+1,4,0,384,2381,1792 0,1,2381,384,955,1792 1,3,3336,384,1448,1792 - 1,5,4784,384,3398,1792+6,7,0,2624,1063,1792 0,2,1063,2624,2040,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 16.140625px">x F.<span style="font-weight: 700"> ab </span> ab</div></div>
+0,0,40960,23040 0,0,1033,12800 0,6464,2928,3008
+0,0,0,64,1033,3008+2,3,0,3264,1540,3008 1,2,0,6464,2928,3008 1,2,0,9664,2915,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 100px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; letter-spacing: -0.5px"><span style="background-color: #eeeeee"><span style="">a—b P. </span> </span> </span><span style="background-image: linear-gradient(red, blue)"> - x-y</span></div></div></div>
+0,0,40960,23040 0,0,0,59584 0,0,5728,59584 0,0,5639,34048 0,0,5639,34048 0,0,5639,34048 0,34048,5844,25536
+0,0,0,0,3200,8512+1,1,0,8512,5639,8512+2,2,0,17024,3456,8512+4,5,0,25536,4493,8512 - - 1,1,0,34048,2720,8512+3,4,0,42560,5844,8512+5,5,0,51072,3232,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 279.140625px"><span style="background-image: linear-gradient(red, blue)"> P.a—b</span> “A” T <span style="background-color: #eeeeee; letter-spacing: -0.5px"> <span style="background-image: linear-gradient(red, blue)"> a—b </span>…</span></div></div>
+0,0,40960,23040 0,0,17865,2880 0,0,5796,2880 11507,0,6358,2880 11507,0,4484,2880
+1,5,0,0,5796,2880 0,6,5796,0,5711,2880 - 1,4,11507,0,4484,2880 0,0,15991,0,1874,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; text-align: center; width: 32.34375px"><span style=""> <span style=""> AV W, </span>Ty </span><span style="letter-spacing: -0.5px">P. </span></div></div>
+0,0,40960,23040 0,0,2070,7680 171,64,1728,5632 171,64,1728,3712 562,5824,946,1792
+- 1,2,171,64,1728,1792+4,5,283,1984,1503,1792 0,1,328,3904,1414,1792 0,1,562,5824,946,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 64.640625px"><span style=""> W, x </span> a—b </div></div>
+0,0,40960,23040 0,0,4137,9600 0,64,2532,6208
+1,2,0,64,2532,3008+4,5,0,3264,1609,3008 1,1,1609,3264,1458,3008+2,3,0,6464,3366,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 598.40625px"> a—b A-V P.  the<span style="background-color: #eeeeee">… 11</span></div></div>
+0,0,40960,23040 0,0,38298,17024 9351,8512,13780,8512
+1,10,0,0,30868,8512+13,15,0,8512,9351,8512 0,3,9351,8512,13780,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; text-align: center; width: 60.84375px">- Ty<span style="background-color: #eeeeee"> F. </span></div></div>
+0,0,40960,23040 0,0,3894,13056 918,8832,2057,4032
+0,0,1153,128,1587,4032+2,3,357,4480,3180,4032 1,2,918,8832,2057,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: right"> V  VF. <span style="font-size: 60%"> V F. </span></div></div></div>
+0,0,40960,23040 0,0,0,8640 0,0,3163,8640 936,6656,2227,1728
+1,1,1688,0,1475,2880+4,6,0,2880,3163,2880 1,4,936,6656,2227,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; background-color: #eeeeee; width: 85.09375px"><span style="background-color: #eeeeee"> T </span><span style="letter-spacing: -0.5px"> Ty </span></div></div>
+0,0,40960,23040 0,0,5446,4352 0,128,2328,4032 2328,128,3116,4032
+1,2,0,128,2328,4032 1,2,2328,128,3116,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 418.40625px"><span style="background-image: linear-gradient(red, blue)">ab a—b </span> P. 11<span style="background-color: #eeeeee">ab V Yo </span> Yo </div></div>
+0,0,40960,23040 0,0,26778,25536 0,0,20666,8512 0,8512,25403,17024
+0,5,0,0,20666,8512 1,5,0,8512,12935,8512 0,3,12935,8512,12468,8512+5,7,0,17024,8634,8512 1,2,8634,17024,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 18.6875px"><span style="background-color: #eeeeee">To</span>T</div></div>
+0,0,40960,23040 0,0,1196,2880 0,0,2391,2880
+0,1,0,0,2391,2880 0,0,2391,0,1335,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 63.40625px">To<span style="background-color: #eeeeee"><span style="background-image: linear-gradient(red, blue)"> Yo<span style="background-color: #eeeeee">P. A-V </span> “A” </span></span></div></div>
+0,0,40960,23040 0,0,4058,5184 38,1728,3982,3456 38,1728,3982,3456 570,1728,3450,3456
+0,1,1319,0,1420,1728 1,2,38,1728,1416,1728 0,4,1454,1728,2566,1728+5,6,570,3456,1150,1728 1,3,1720,3456,1768,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 218.484375px"> ab “A”<span style="background-color: #eeeeee"> P. <span style="background-color: #eeeeee">x-y- </span> </span><span style="background-color: #eeeeee"> F. </span> -</div></div>
+0,0,40960,23040 0,0,13983,8704 0,128,11835,8384 0,4480,6944,4032 6944,4480,2826,4032
+1,6,0,128,8793,4032 0,2,8793,128,3042,4032 0,4,0,4480,6944,4032 - 1,3,6944,4480,2826,4032 1,1,9770,4480,1587,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 175px"> Yo Yo <span style="">Yo “A” </span> ab V <span style="background-color: #eeeeee"> F. V</span></div></div>
+0,0,40960,23040 0,0,11200,3456 3454,0,3704,1728 0,0,10980,3456
+1,6,0,0,3454,1728 0,6,3454,0,3704,1728 1,5,7158,0,2768,1728 1,2,9926,0,1054,1728+4,4,0,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; text-align: right; width: 62.5px"><span style="background-color: #eeeeee; letter-spacing: 1px; font-weight: 700"><span style=""> “A” </span></span><span style="background-color: #eeeeee"> To </span><span style="font-size: 60%">To<span style=""><span style="font-size: 60%">AV a—b</span>ab</span> </span></div></div>
+0,0,40960,23040 0,0,4000,11520 649,0,3351,2880 649,0,3351,2880 1609,2880,2391,2880 337,6656,3663,4608 1773,6656,2227,4608 1773,7168,2227,3904
+1,3,649,0,3351,2880 1,2,1609,2880,2391,2880 0,1,337,6656,1436,1728 0,4,1773,7168,2227,1024+5,5,2218,10048,423,1024 0,1,2641,9536,1359,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; width: 561.453125px"> “A” ab  ab VTy <span style=""> <span style="">“A” P.</span> x </span> A-V W,</div></div>
+0,0,40960,23040 0,0,35933,28800 13101,9920,20711,8960 13101,9920,15936,8960
+1,10,0,320,29901,8960+12,15,0,9920,13101,8960 - 0,5,13101,9920,15936,8960 0,1,29037,9920,4775,8960 1,6,0,19520,21389,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 236.921875px"><span style=""> - Yo </span><span style="background-color: #eeeeee; font-size: 60%"> A-V ab V </span> To</div></div>
+0,0,40960,23040 0,0,15163,25536 0,0,11098,8512 0,11200,14708,5056
+1,4,0,0,11098,8512 1,8,0,11200,14708,5056 1,2,0,17024,7098,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 27.609375px">Yo T  To <span style="background-color: #eeeeee; font-weight: 700"> 11 T</span> 11 </div></div>
+0,0,40960,23040 0,0,1767,10368 160,5184,1447,3456
+0,1,175,0,1416,1728+3,3,487,1728,793,1728+6,7,173,3456,1420,1728 1,2,160,5184,1447,1728+4,4,456,6912,854,1728 1,2,201,8640,1365,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; width: 57.890625px"> P.abab </div></div>
+0,0,40960,23040 0,0,3705,9600
+1,6,0,320,22356,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; background-color: #eeeeee; text-align: center; width: 152.671875px"><span style="font-weight: 700"> ab V <span style="font-size: 60%"> AV x-y</span> </span> x-yF.</div></div>
+0,0,40960,23040 0,0,9771,13056 0,128,9770,8384 1541,1344,8229,6720
+1,5,0,128,7235,4032 1,2,7235,1344,2535,2368+4,6,1541,5696,3111,2368 0,0,4652,4480,611,4032 1,2,5263,4480,2967,4032+3,5,3046,8832,3678,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 144.484375px">AV ab V <span style="background-color: #eeeeee; letter-spacing: 1px"> Ty </span><span style="background-color: #eeeeee; font-size: 20px"> <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> a—b …</span> W, </span></div></div>
+0,0,40960,23040 0,0,9247,5760 0,2880,3140,2880 3140,3776,5606,1728 3140,3776,3819,1728
+0,6,0,0,7324,2880 1,3,0,2880,3140,2880 - 1,5,3140,3776,3819,1728 0,2,6959,3776,1787,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 175.8125px"><span style="line-height: 2"> <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue); font-weight: 700; font-size: 20px">Ty x </span> </span><span style="box-shadow: 0 0 0 transparent; letter-spacing: 1px"> 11 -</span><span style=""> T AV </span></div></div>
+0,0,40960,23040 0,0,11252,29824 1363,2112,2938,8512 1363,7424,2938,1728 2951,2112,8301,19200 3162,12800,8090,17024
+- 0,4,1363,7424,2938,1728 - 1,2,4301,2112,6951,8512+4,4,2951,12800,2784,8512 0,1,5735,12800,5517,8512+3,4,3162,21312,8090,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 30.03125px"><span style="background-color: #eeeeee; font-weight: 700"> T </span>To </div></div>
+0,0,40960,23040 0,0,1922,7680 0,0,1921,3840
+1,1,0,0,1921,3840 0,1,0,3840,3194,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 399.78125px"><span style="font-size: 60%"> Yo Yo </span><span style="background-color: #eeeeee"> W, F. </span>ab V </div></div>
+0,0,40960,23040 0,0,25586,17024 0,2688,10361,5056 10361,0,13690,8512
+1,6,0,2688,10361,5056 1,5,10361,0,13690,8512 0,3,0,8512,12468,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; width: 115.109375px">A-V AV <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; background-image: linear-gradient(red, blue)"> Yo x-y</span>Yo </div></div>
+0,0,40960,23040 0,0,7367,3840 0,64,6412,3712
+0,6,0,64,4845,1792 1,2,4845,64,1567,1792+4,6,0,1984,2040,1792 0,1,2040,1984,1567,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 147.0625px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> <span style="background-color: #eeeeee"> ab V Yo</span> </span> - <span style="letter-spacing: -0.5px">x-y </span><span style=""> the - </span></div></div>
+0,0,40960,23040 0,0,9412,11520 0,0,9412,3840 0,0,9412,3840 5475,3840,3937,3840 3395,7680,6017,3840
+- 1,7,0,0,9412,3840 - 1,2,3666,3840,1809,3840 0,2,5475,3840,3937,3840 1,5,3395,7680,6017,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 152.8125px"><span style="background-color: #eeeeee"> T Ty </span> VTy 11</div></div>
+0,0,40960,23040 0,0,9780,8704 0,128,5507,4032
+1,4,0,128,5507,4032 1,6,0,4480,7739,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 53.359375px"><span style="">“A” <span style="font-weight: 700"> …</span>- </span><span style="background-color: #eeeeee">T P.</span><span style=""> <span style=""> F.<span style="background-color: #eeeeee">a—b x </span></span>x </span></div></div>
+0,0,40960,23040 0,0,3415,17280 0,0,2891,5760 0,2880,2040,2880 0,5760,3394,2880 0,8640,3086,8640 0,8640,3086,8640 0,8640,3086,8640
+0,2,0,0,2891,2880 1,1,0,2880,2040,2880 0,0,2040,2880,831,2880 0,3,0,5760,3394,2880 - 1,2,0,8640,1775,2880 0,0,1775,8640,1089,2880+1,2,0,11520,3086,2880+4,5,0,14400,1643,2880 0,0,1643,14400,1119,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 305.796875px"><span style="background-image: linear-gradient(red, blue); font-weight: 700"> P. ab V </span> V x-y  F. V </div></div>
+0,0,40960,23040 0,0,19571,7680 0,0,9957,3840
+1,8,0,0,9957,3840 1,9,9957,0,9574,3840+11,11,0,3840,1970,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; text-align: right; width: 277.171875px"><span style="background-color: #eeeeee"> 11 </span> T<span style="background-color: #eeeeee"> P. <span style="box-shadow: 0 0 0 transparent"> F. </span>V </span></div></div>
+0,0,40960,23040 0,0,17739,19200 1712,320,5805,8960 7133,320,10606,18560 7133,9920,6279,8960
+1,3,1712,320,5805,8960 1,1,7517,320,3463,8960 0,2,10980,320,6759,8960 1,3,7133,9920,6279,8960 0,0,13412,9920,4327,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 228.359375px"> F.P. <span style="background-color: #eeeeee"> ab V <span style="background-color: #eeeeee"> V V </span> Yo</span></div></div>
+0,0,40960,23040 0,0,14615,34048 0,8512,12468,25536 0,17024,9754,8512
+1,4,0,0,9824,8512 1,4,0,8512,12468,8512 1,3,0,17024,9754,8512 1,2,0,25536,7079,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 614.59375px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> Ty <span style="">P.x </span></span><span style="line-height: 2; letter-spacing: -0.5px"> To ab V </span></div></div>
+0,0,40960,23040 0,0,39334,12800 0,2112,18439,8512 8749,2112,9690,8512 18439,2112,20896,8512
+1,3,0,2112,8749,8512 0,3,8749,2112,9690,8512 1,7,18439,2112,20896,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; text-align: center; width: 459.0625px"> x-y V AV<span style="background-color: #eeeeee"> T </span> - </div></div>
+0,0,40960,23040 0,0,29380,17024 23861,0,5517,8512
+1,8,1,0,23860,8512 0,1,23861,0,5517,8512 1,1,13330,8512,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 20px"> 11 ab V  11 Ty </div></div></div>
+0,0,40960,23040 0,0,0,9600 0,0,1731,9600
+1,2,0,64,820,1792+4,5,0,1984,1731,1792+7,7,0,3904,866,1792+10,11,0,5824,820,1792+13,14,0,7744,1414,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; background-color: #eeeeee; width: 89.015625px"><span style=""> V 11 </span> xF. V<span style="background-color: #eeeeee"> ab</span></div></div>
+0,0,40960,23040 0,0,5697,11520 0,0,5657,3840 1970,7680,3724,3840
+1,4,0,0,5657,3840 1,3,0,3840,3865,3840+5,5,0,7680,1970,3840 0,2,1970,7680,3724,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 69.109375px"><span style="background-color: #eeeeee; font-size: 20px">a—b V</span>T </div></div>
+0,0,40960,23040 0,0,4423,1728 0,0,3628,1728
+0,4,0,0,3628,1728 0,0,3628,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center; width: 273.546875px"><span style=""> AV To </span><span style="background-color: #eeeeee"> <span style="font-size: 60%"> <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> 11</span> Yo </span> a—b</span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent">W,</span><span style="font-size: 20px"> <span style="letter-spacing: -0.5px"> T <span style="background-color: #eeeeee"> … “A” </span></span>P. </span></div></div>
+0,0,40960,23040 0,0,17507,5760 115,0,6102,2880 6217,0,7616,2880 6217,896,3441,1728 6217,896,1380,1728 13833,0,2486,2880 6684,896,10708,4608 6684,896,10708,4608 6684,3776,3176,1728
+1,6,115,0,6102,2880 - - 1,2,6217,896,1380,1728 0,3,7597,896,2061,1728 1,3,9658,0,4175,2880 0,1,13833,0,2486,2880 0,0,16319,896,312,1728 1,1,16631,896,761,1728 1,6,6684,3776,3176,1728 0,1,9860,3776,963,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; text-align: right; width: 388.5px"><span style="">“A”a—b</span><span style=""> a—b<span style="font-size: 60%"> ab Va—b </span>x </span> AV 11<span style=""> -</span></div></div>
+0,0,40960,23040 0,0,24864,5760 3199,0,7089,2880 10288,0,11850,2880 14986,896,5550,1728 23510,2880,1354,2880
+0,5,3199,0,7089,2880 0,3,10288,0,4698,2880 0,8,14986,896,5550,1728 0,1,20536,0,1602,2880 1,2,22138,0,2726,2880+4,5,21211,2880,2299,2880 0,1,23510,2880,1354,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 163.796875px">a—ba—b <span style="background-color: #eeeeee"> x<span style="letter-spacing: -0.5px"> F. V </span> …</span> W,… <span style="background-image: linear-gradient(red, blue)"> <span style="background-image: linear-gradient(red, blue)"> Ty“A”</span> </span></div></div>
+0,0,40960,23040 0,0,10483,8640 0,0,9991,5760 0,2880,3926,2880 4882,5760,5401,2880 4882,5760,5401,2880
+0,6,0,0,8872,2880 1,1,8872,0,1119,2880 1,5,0,2880,3926,2880 1,1,3926,2880,1820,2880 1,4,0,5760,4882,2880 - 1,5,4882,5760,5401,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: center; width: 354.984375px"><span style="line-height: 2; font-weight: 700"> AV<span style="background-color: #eeeeee"> the </span> V </span>Ty … 11 </div></div>
+0,0,40960,23040 0,0,22719,5760 0,960,12696,3840 3796,960,6051,3840
+1,2,0,960,3796,3840 0,4,3796,960,6051,3840 1,2,9847,960,2849,3840 0,6,12696,960,10023,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 159.03125px">A-V x-y  AV <span style="background-color: #eeeeee"> V<span style=""> V<span style=""> Yo </span></span>ab V </span></div></div>
+0,0,40960,23040 0,0,10178,9600 0,3264,8164,6208 0,3264,6979,6208 0,6464,3215,3008
+0,6,0,64,8109,3008+9,11,0,3264,3487,3008 1,1,3487,3264,1458,3008 0,1,4945,3264,2034,3008 1,3,0,6464,3215,3008 0,3,3215,6464,4949,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 86.8125px"> ab V a—b <span style="font-weight: 700"> a—b <span style="background-image: linear-gradient(red, blue); line-height: 2">A-V</span> W, </span><span style="">“A” </span><span style=""> x-y </span></div></div>
+0,0,40960,23040 0,0,5556,7744 0,2112,5180,3904 2933,2112,2247,1728 1928,4288,2028,1728 0,4288,5125,3456
+1,8,0,0,5246,1728 1,4,0,2112,2933,1728 0,2,2933,2112,2247,1728 1,3,0,4288,1928,1728 0,3,1928,4288,2028,1728 1,2,3956,4288,1169,1728+3,3,0,6016,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; text-align: right; width: 22.71875px"><span style="font-size: 20px">Ty W,</span>V </div></div>
+0,0,40960,23040 0,0,1454,3840 0,64,1503,3712
+0,1,40,64,1414,1792+3,4,0,1984,1503,1792 0,0,1503,1984,866,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 167.359375px"><span style="font-size: 60%"> <span style="letter-spacing: 1px"> a—b </span> F. </span> V <span style="box-shadow: 0 0 0 transparent"> F. <span style="background-color: #eeeeee">F. x-y </span> </span></div></div>
+0,0,40960,23040 0,0,10711,42560 0,2688,7627,13568 0,2688,7627,5056 0,17024,8960,25536 0,25536,8960,17024
+- 1,3,0,2688,7627,5056 1,3,0,11200,3940,5056 1,1,3940,8512,4192,8512 1,2,0,17024,5268,8512 0,1,0,25536,5268,8512+3,5,0,34048,8960,8512 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; background-color: #eeeeee; width: 159.453125px"><span style="background-color: #eeeeee; letter-spacing: 1px">a—b W, </span> …  A-V</div></div>
+0,0,40960,23040 0,0,10205,6400 0,64,8314,3008
+0,5,0,64,8314,3008 1,6,0,3264,5927,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 158.453125px"><span style="">“A” </span><span style=""> x <span style="letter-spacing: 1px"><span style="background-color: #eeeeee">“A”the</span> F. </span>T </span>- P.</div></div>
+0,0,40960,23040 0,0,10141,51072 1558,0,8583,8512 0,8512,18573,34048 0,17024,18573,17024 0,17024,18573,8512
+0,2,1558,0,8583,8512 1,1,6819,8512,3322,8512 0,5,0,17024,18573,8512 1,2,4809,25536,5332,8512 0,1,2160,34048,5261,8512 0,0,7421,34048,2720,8512+2,3,5328,42560,4813,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 94.4375px"><span style="background-color: #eeeeee"> ab</span> x-y …</div></div>
+0,0,40960,23040 0,0,6044,13056 0,128,3894,4032
+1,2,0,128,3894,4032 1,3,0,4480,4588,4032+5,5,0,8832,1674,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 82.109375px"><span style=""> … W, </span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; font-size: 60%">“A” <span style="background-color: #eeeeee; letter-spacing: 1px">Tox </span> </span></div></div>
+0,0,40960,23040 0,0,5255,17408 0,128,3382,8384 0,10048,3061,6720 0,14400,3061,2368
+1,1,0,128,1674,4032+3,4,0,4480,3382,4032 0,2,0,10048,2478,2368 0,2,0,14400,3061,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center; width: 266.890625px">W, AV<span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; background-image: linear-gradient(red, blue)"> <span style=""> Yo<span style=""> F. Ty </span> </span> </span><span style="background-color: #eeeeee; font-weight: 700"><span style="background-color: #eeeeee; letter-spacing: 1px; font-size: 20px"><span style="background-color: #eeeeee"> T</span> 11</span></span></div></div>
+0,0,40960,23040 0,0,17081,2880 5566,0,8593,2880 6090,0,8069,2880 8475,0,5684,2880 14159,0,2902,2880 14159,896,2902,1728 14159,896,918,1728
+0,4,20,0,5546,2880 0,0,5566,0,524,2880 1,2,6090,0,2385,2880 0,6,8475,0,5684,2880 - - 1,1,14159,896,918,1728 0,2,15077,896,1984,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 79.75px"><span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)">AV </span><span style="background-color: #eeeeee"> - <span style="background-color: #eeeeee; line-height: 2"> <span style=""> a—b </span>AV</span> </span></div></div>
+0,0,40960,23040 0,0,5104,5120 339,384,1841,1728 1250,384,3515,4288 1250,384,3515,4288 1250,384,3515,4288
+0,2,339,384,1841,1728 1,2,2180,384,804,1728 - 1,2,2984,384,1781,1728+3,4,1250,2944,985,1728 0,1,2235,2944,1618,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 35.40625px"><span style="background-color: #eeeeee; line-height: 2; letter-spacing: 1px"> …<span style="background-image: linear-gradient(red, blue)"><span style="background-color: #eeeeee"> 11 </span> P.</span></span><span style="background-image: linear-gradient(red, blue)"> x-y </span><span style=""> …</span></div></div>
+0,0,40960,23040 0,0,2266,11136 0,384,1493,6848 0,2944,1493,4288 0,2944,1493,1728 0,7680,1792,1728 0,9408,1132,1728
+1,1,0,384,1145,1728 1,2,0,2944,1493,1728 1,2,0,5504,1091,1728 1,3,0,7680,1792,1728 1,1,0,9408,1132,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 473.515625px"> AV  11 ab V </div></div>
+0,0,40960,23040 0,0,30305,8512
+1,11,0,0,30304,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 717.109375px"> To <span style="background-color: #eeeeee"> P. P. </span> To ab ab V</div></div>
+0,0,40960,23040 0,0,45895,17024 8653,0,12224,8512
+1,3,0,0,8653,8512 1,6,8653,0,12224,8512 1,8,20877,0,23648,8512+10,10,0,8512,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 138.28125px"><span style="">x-y </span><span style="">F.</span><span style="letter-spacing: 1px"> W,</span></div></div>
+0,0,40960,23040 0,0,8850,3200 0,64,4011,3008 4011,64,1540,3008 5551,64,3299,3008
+0,3,0,64,4011,3008 0,1,4011,64,1540,3008 0,2,5551,64,3299,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center; width: 45.546875px">To Ty <span style=""> 11 </span></div></div>
+0,0,40960,23040 0,0,2915,8640 308,5760,2299,2880
+0,1,262,0,2391,2880+3,4,245,2880,2424,2880 1,2,308,5760,2299,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 256.96875px"><span style="">F. T</span><span style=""> abAV </span><span style="background-color: #eeeeee; font-size: 60%"> <span style=""> P.</span> </span> a—b </div></div>
+0,0,40960,23040 0,0,16446,6400 0,64,3282,3008 3282,64,6977,3008 10259,960,1367,1792 10259,960,1021,1792
+0,3,0,64,3282,3008 0,5,3282,64,6977,3008 - 1,2,10259,960,1021,1792 0,0,11280,960,346,1792 1,2,11626,64,3366,3008+3,3,0,3264,1458,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 45px"><span style="box-shadow: 0 0 0 transparent"> -</span><span style="font-weight: 700">-<span style=""> To11</span> x-y </span></div></div></div>
+0,0,40960,23040 0,0,0,11520 0,0,6728,11520 0,0,1225,3840 0,0,6728,11520 0,3840,6728,3840
+1,1,0,0,1225,3840 0,0,1225,0,1092,3840 1,4,0,3840,6728,3840 1,3,0,7680,4174,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; text-align: right; width: 146.15625px"> a—b T <span style="background-image: linear-gradient(red, blue)"> x</span><span style="background-color: #eeeeee; letter-spacing: -0.5px; font-size: 60%"><span style="line-height: 2; font-weight: 700"> “A” a—b </span> ab V </span></div></div>
+0,0,40960,23040 0,0,9354,3840 4410,64,614,1792 5024,576,4330,3008 5024,576,3355,1088
+1,6,170,64,4240,1792 1,1,4410,64,614,1792 0,8,5024,576,3355,1088 1,2,8379,576,975,1088+4,4,8866,2496,488,1088
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 45px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; line-height: 2">P. <span style="font-size: 20px"> V x </span> Yo </span><span style="letter-spacing: 1px"> … </span><span style=""> T </span></div></div></div>
+0,0,40960,23040 0,0,0,24960 0,0,3186,24960 0,960,3186,15360 0,8384,1814,1728 0,17280,2495,3840 0,21120,1783,3840
+0,1,0,960,2051,3840 1,3,0,8384,1814,1728 1,2,0,12480,3186,3840 1,1,0,17280,2495,3840 1,1,0,21120,1783,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 64.265625px"> x-y ab<span style="line-height: 2"> x To </span><span style="background-color: #eeeeee"> 11 </span><span style="box-shadow: 0 0 0 transparent; font-weight: 700">F.<span style="font-size: 60%"> “A” </span> T </span></div></div>
+0,0,40960,23040 0,0,4113,7040 0,2944,2809,1792 2809,2944,820,1792 0,5184,3542,1792 1062,5696,1723,1088
+1,6,0,384,4112,1792 1,5,0,2944,2809,1792 1,2,2809,2944,820,1792 0,1,0,5184,1062,1792 0,4,1062,5696,1723,1088 1,1,2785,5184,757,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 33.7px">11ab V ab V P.  …<span style="background-color: #eeeeee"> T </span></div></div></div>
+0,0,40960,23040 0,0,0,11520 0,0,4563,11520 1906,8640,1859,2880
+0,3,0,0,4563,2880+5,8,0,2880,4200,2880+10,13,0,5760,3472,2880+16,16,0,8640,1906,2880 0,1,1906,8640,1859,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: center; width: 117.96875px"><span style="">T<span style="box-shadow: 0 0 0 transparent; background-image: linear-gradient(red, blue); line-height: 2"> ab</span> </span><span style="font-size: 20px"> ab</span><span style=""> - </span></div></div>
+0,0,40960,23040 0,0,7550,9600 0,960,6207,3840 1783,960,3724,3840 6207,2624,1344,1728 3162,5760,1225,3840
+0,0,0,960,1783,3840 0,2,1783,960,3724,3840 0,0,5507,960,700,3840 1,2,6207,2624,1344,1728 1,1,3162,5760,1225,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 231.109375px"> W, P. <span style="background-color: #eeeeee"> <span style="line-height: 2"> <span style="background-color: #eeeeee; font-size: 60%">thethe </span>To </span>F.</span><span style="background-color: #eeeeee"> x-yA-V</span><span style="letter-spacing: 1px">- </span></div></div>
+0,0,40960,23040 0,0,14791,59648 0,10624,13665,21312 0,10624,11221,21312 0,13312,11221,5056 0,34112,10068,25536 4378,51136,2784,8512
+1,5,0,0,13236,8512 - - 0,5,0,13312,11221,5056 0,2,0,23424,8653,8512 0,1,8653,23424,5012,8512 1,2,0,34112,5844,8512+3,5,0,42624,10068,8512+6,6,0,51136,4378,8512 0,0,4378,51136,2784,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 100px"><span style=""> ab x </span><span style="font-size: 60%">A-V …</span> …x<span style="background-color: #eeeeee"> “A” </span></div></div></div>
+0,0,40960,23040 0,0,0,57600 0,0,9178,57600 0,320,8653,18560 0,22208,7300,14976 0,48320,9178,8960
+1,2,0,320,8653,8960+4,4,0,9920,3066,8960 0,2,0,22208,7300,5376+4,4,0,31808,2232,5376 0,1,2232,29120,5428,8960+2,2,0,38720,3066,8960 1,3,0,48320,9178,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; text-align: center; width: 263.890625px"><span style="background-color: #eeeeee"> T <span style="background-color: #eeeeee"> the </span> </span>Tx-y  -<span style="background-color: #eeeeee; font-weight: 700"> F. </span></div></div>
+0,0,40960,23040 0,0,16889,8704 306,128,7775,4032 2634,128,5447,4032 7250,4480,2388,4032
+1,2,306,128,2328,4032 1,4,2634,128,5447,4032 - 0,6,8081,128,8502,4032 1,2,7250,4480,2388,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; width: 313.9375px"><span style="font-size: 60%">W,</span> V A-V</div></div>
+0,0,40960,23040 0,0,20092,19200 0,3008,4509,5376
+0,1,0,3008,4509,5376 0,4,4509,320,15584,8960+5,5,0,9920,4327,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 139.953125px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> x-y AV </span><span style="background-color: #eeeeee"> the Ty </span></div></div>
+0,0,40960,23040 0,0,8957,42560 0,0,8090,25536 0,25536,9351,17024
+1,2,0,0,5844,8512+3,3,0,8512,3232,8512+5,6,0,17024,8090,8512 1,3,0,25536,9351,8512+5,6,0,34048,7194,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 45px"><span style="letter-spacing: 1px">Yo<span style=""> P. <span style=""> V </span> </span></span>P.</div></div></div>
+0,0,40960,23040 0,0,0,15360 0,0,3314,15360 0,0,3314,11520 0,3840,2179,7680 0,7680,1951,3840
+0,1,0,0,3314,3840 1,2,0,3840,2179,3840 1,1,0,7680,1951,3840 - 0,1,0,11520,2166,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 45px; text-align: center"><span style="background-color: #eeeeee"> Yo</span><span style="background-color: #eeeeee; background-image: linear-gradient(red, blue); line-height: 2"> “A” </span>x 11 <span style=""> Yo</span></div></div></div>
+0,0,40960,23040 0,0,0,20224 0,0,4130,20224 302,832,3526,4032 0,6592,4130,4032 302,16000,3526,4032
+1,2,302,832,3526,4032 1,3,0,6592,4130,4032 0,3,69,11648,3992,4032 1,2,302,16000,3526,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 70.6875px"><span style="background-color: #eeeeee">AV T </span><span style="background-image: linear-gradient(red, blue)"> <span style="background-color: #eeeeee"> “A” <span style="background-color: #eeeeee"> T x </span></span> </span></div></div>
+0,0,40960,23040 0,0,4524,8640 0,0,4522,2880 0,2880,2978,5760 0,2880,2978,5760 0,5760,2978,2880
+0,3,0,0,4522,2880 - 1,3,0,2880,2891,2880 1,3,0,5760,2978,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; text-align: center; width: 206.390625px"><span style="background-color: #eeeeee">V the </span> ab V AV <span style="font-weight: 700"> a—b <span style=""> T </span> A-V </span></div></div>
+0,0,40960,23040 0,0,13209,3840 137,64,3628,1792 5294,64,7778,3712 12315,64,757,1792
+0,5,137,64,3628,1792 1,8,3765,64,5350,1792 1,4,9115,64,3200,1792 1,1,12315,64,757,1792 1,3,5294,1984,2621,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 45px">T <span style="background-image: linear-gradient(red, blue); line-height: 2"> VP.</span><span style="font-size: 60%"> V </span><span style="">- </span></div></div></div>
+0,0,40960,23040 0,0,0,13440 0,0,4136,13440 0,4800,4136,3840 0,10816,1552,2304 1552,9600,1225,3840
+0,0,0,0,1783,3840 1,3,0,4800,4136,3840 1,2,0,10816,1552,2304 0,0,1552,9600,1225,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 73.40625px"><span style="line-height: 2">a—b Yo </span> “A”  To -</div></div>
+0,0,40960,23040 0,0,4698,14388 0,704,4175,7194
+0,2,0,704,4175,2880+4,5,0,5018,2385,2880 1,3,0,8628,2978,2880+6,9,0,11508,3745,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 106.96875px"><span style=""> <span style="background-color: #eeeeee"> x-y <span style="letter-spacing: 1px"> A-V </span></span></span> … <span style="">ab </span></div></div>
+0,0,40960,23040 0,0,6846,3456 0,0,4807,1728 0,0,4807,1728 2104,0,2703,1728 0,1728,1344,1728
+- 1,4,0,0,2104,1728 1,4,2104,0,2703,1728 1,1,4807,0,1081,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; width: 32.390625px"><span style="background-color: #eeeeee">ab V ab V </span> To x x <span style="background-color: #eeeeee"> AV</span></div></div>
+0,0,40960,23040 0,0,2073,13440 0,64,1731,7552 0,11584,1728,1792
+0,1,0,64,1731,1792+3,3,0,1984,866,1792+5,6,0,3904,1731,1792+8,8,0,5824,866,1792 1,2,0,7744,1512,1792+4,6,0,9664,1568,1792 1,2,0,11584,1728,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; background-color: #eeeeee; width: 484.796875px"><span style="background-color: #eeeeee">Ty AV </span><span style=""> x-y x-y </span></div></div>
+0,0,40960,23040 0,0,31027,19200 0,320,19124,8960 0,320,29320,18560
+0,5,0,320,19124,8960 1,3,19124,320,10196,8960+5,7,0,9920,10196,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 53.703125px"><span style="background-color: #eeeeee"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; letter-spacing: 1px"> -Yo </span></span><span style="background-image: linear-gradient(red, blue)"> AV </span> ab V Ty  ToYo </div></div>
+0,0,40960,23040 0,0,3437,30464 0,128,3654,8384 0,128,3654,8384 0,8832,3889,4032
+1,1,0,128,1651,4032+2,3,0,4480,3654,4032 1,2,0,8832,3889,4032 1,2,0,13184,3894,4032+4,4,0,17536,1947,4032+6,7,0,21888,3180,4032+10,13,0,26240,6927,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 953.890625px"><span style=""> the </span><span style="background-image: linear-gradient(red, blue)"> ab V</span><span style="background-color: #eeeeee"> “A” <span style=""> the </span> A-V </span> 11 T</div></div>
+0,0,40960,23040 0,0,61049,17024 0,0,10906,8512 10906,0,12282,8512 23188,0,32897,8512 34625,0,10784,8512
+1,4,0,0,10906,8512 1,4,10906,0,12282,8512 0,4,23188,0,11437,8512 1,4,34625,0,10784,8512 1,3,45409,0,10676,8512 1,4,0,8512,12340,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; background-color: #eeeeee; width: 84.828125px">… the<span style="background-color: #eeeeee">ab </span></div></div>
+0,0,40960,23040 0,0,5429,19200 10394,9920,8653,8960
+0,0,0,320,3719,8960+2,4,0,9920,10394,8960 0,1,10394,9920,8653,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; width: 14.90625px"> F. A-V x  To </div></div>
+0,0,40960,23040 0,0,954,9600
+1,2,0,64,914,1792+4,5,0,1984,1568,1792+6,6,0,3904,866,1792+8,8,0,5824,614,1792+11,12,0,7744,1512,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 100px"><span style="box-shadow: 0 0 0 transparent; line-height: 2"> V <span style=""><span style=""> a—b “A”</span> </span> V </span>ab V W, the the W, </div></div></div>
+0,0,40960,23040 0,0,0,102272 0,0,9351,102272 0,2112,9159,46912 0,2112,9159,34112 0,2112,9159,34112
+1,2,0,2112,5748,8512 1,1,5748,2112,3232,8512+2,3,0,14912,9159,8512+5,7,0,27712,8839,8512 - 1,1,0,40512,4192,8512 0,1,0,51200,6720,8512+3,3,0,59712,4378,8512+5,6,0,68224,7124,8512+8,10,0,76736,9351,8512+12,14,0,85248,9351,8512+16,17,0,93760,7380,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 213.75px"><span style="letter-spacing: -0.5px">ab V </span>a—b - </div></div>
+0,0,40960,23040 0,0,13680,25536 0,0,12154,8512
+0,3,0,0,12154,8512 0,2,0,8512,12391,8512+4,4,0,17024,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; text-align: right; width: 80.46875px"><span style="font-size: 60%"> <span style="background-color: #eeeeee">“A” </span> To</span><span style="background-color: #eeeeee">W,</span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> “A”<span style="background-color: #eeeeee"> …</span>- </span></div></div>
+0,0,40960,23040 0,0,5150,34048 0,2688,5150,13568 0,2688,5150,5056 4259,8512,7124,8512 0,17024,8839,17024 0,25536,5658,8512
+- 0,2,0,2688,5150,5056 1,2,0,11200,4259,5056 0,1,4259,8512,7124,8512 1,3,0,17024,8839,8512 1,1,0,25536,5658,8512 0,0,5658,25536,2720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 37.953125px">… a—ba—b  ab Tyab </div></div>
+0,0,40960,23040 0,0,2429,30720
+0,0,0,0,2431,3840+2,2,0,3840,1455,3840+3,3,0,7680,2552,3840+4,5,0,11520,3025,3840+6,6,0,15360,2552,3840+7,7,0,19200,1570,3840+10,11,0,23040,3025,3840+13,16,0,26880,6262,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 196.640625px"> 11V <span style="background-color: #eeeeee"> W, <span style="line-height: 2"> ab V </span> </span></div></div>
+0,0,40960,23040 0,0,12585,9600 0,0,8863,8640 0,4800,5611,3840
+1,4,0,0,5657,3840 1,2,5657,0,3206,3840 1,4,0,4800,5611,3840 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 116.265625px">Ty  AV -  To </div></div>
+0,0,40960,23040 0,0,7441,7680
+0,5,0,0,7440,3840+7,11,0,3840,5003,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; background-color: #eeeeee; text-align: right; width: 206.171875px"> - ab <span style="background-image: linear-gradient(red, blue); letter-spacing: -0.5px"> a—b <span style=""> <span style="background-image: linear-gradient(red, blue); font-weight: 700"> P.</span> </span></span></div></div>
+0,0,40960,23040 0,0,13195,7680 7715,0,5480,7680 10859,3840,2336,3840 10859,3840,2336,3840
+1,5,2182,0,5533,3840 1,3,7715,0,5480,3840 - 1,2,10859,3840,2336,3840 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 54.53125px"><span style="line-height: 2"> 11 </span>“A”<span style="background-color: #eeeeee"> “A” </span><span style=""> <span style="letter-spacing: -0.5px"><span style="box-shadow: 0 0 0 transparent"> T “A” </span></span> </span></div></div>
+0,0,40960,23040 0,0,3490,15834 0,704,2299,2880 0,7194,2891,2880 0,10074,2882,5760 0,10074,2882,5760 0,10074,2882,5760
+1,2,0,704,2299,2880 0,2,0,4314,2978,2880 1,3,0,7194,2891,2880 - 1,1,0,10074,1303,2880+3,5,0,12954,2882,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 313.578125px"><span style="background-color: #eeeeee">AVTy </span>ab</div></div>
+0,0,40960,23040 0,0,20069,17024 0,0,15284,8512
+0,3,0,0,15284,8512 0,1,0,8512,6720,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 129.1875px"> W, To  VP.<span style="font-weight: 700"> <span style=""> To </span> </span><span style=""> AVAV </span></div></div>
+0,0,40960,23040 0,0,8268,8640 3096,2880,3184,2880 3679,2880,2601,2880 0,5760,5229,2880
+1,5,0,0,5315,2880+8,10,0,2880,3096,2880 0,0,3096,2880,583,2880 1,2,3679,2880,2601,2880 - 1,4,0,5760,5229,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; width: 475.1875px"> the V a—b the <span style="background-color: #eeeeee"> A-V </span></div></div>
+0,0,40960,23040 0,0,30412,17024 10784,8512,10861,8512
+1,9,0,0,28858,8512+11,14,0,8512,10784,8512 1,3,10784,8512,10861,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; text-align: right; width: 60.84375px"><span style=""> <span style="background-color: #eeeeee; line-height: 2">ab V </span> </span><span style="">x-y W,</span><span style=""> x </span> Yo</div></div>
+0,0,40960,23040 0,0,3894,6400 956,384,2938,1792 956,384,2938,1792 10,2624,3884,1792 1372,4544,955,1792
+- 0,3,956,384,2938,1792 - 0,5,10,2624,3884,1792 1,2,1372,4544,955,1792 1,2,2327,4544,1567,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; background-color: #eeeeee; text-align: center; width: 44.671875px">…T <span style="background-color: #eeeeee"> <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)"> 11 </span>ab</span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; background-image: linear-gradient(red, blue)">x-y the </span></div></div>
+0,0,40960,23040 0,0,2859,6912 180,1728,1932,3456 747,1728,1365,1728 15,3456,2828,3456
+0,1,498,0,1862,1728 - 1,2,747,1728,1365,1728 0,1,180,3456,1329,1728 0,1,1509,3456,1169,1728+2,6,15,5184,2828,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 32.53125px"><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; letter-spacing: 1px"> “A” Ty </span> AV …  x-y </div></div>
+0,0,40960,23040 0,0,2082,17280 0,0,3170,5760
+1,3,0,0,3170,2880+5,6,0,2880,2552,2880 1,2,0,5760,2663,2880+4,4,0,8640,1906,2880+7,8,0,11520,1969,2880+9,9,0,14400,1089,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 122.453125px"><span style="box-shadow: 0 0 0 transparent">- </span><span style="background-image: linear-gradient(red, blue)"> 11 </span><span style="letter-spacing: -0.5px"> <span style=""> the W, </span> </span> … F.</div></div>
+0,0,40960,23040 0,0,7837,17408 0,128,2356,4032 2356,128,1844,4032 0,4480,4582,8384 0,4480,4582,8384
+0,1,0,128,2356,4032 1,2,2356,128,1844,4032 - 1,3,0,4480,4582,4032+5,7,0,8832,4055,4032 - 1,1,4055,8832,1674,4032+3,4,0,13184,2057,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 45px">ab Yo  To … <span style="background-color: #eeeeee"> Ty</span><span style="background-image: linear-gradient(red, blue)"><span style=""> W, </span> … </span></div></div></div>
+0,0,40960,23040 0,0,0,30464 0,0,3894,30464 0,17536,3180,4032 0,21888,3382,8384 0,21888,3382,4032
+0,1,0,128,3894,4032+3,4,0,4480,3526,4032+7,8,0,8832,3402,4032+10,10,0,13184,1674,4032 1,2,0,17536,3180,4032 1,2,0,21888,3382,4032 1,1,0,26240,1674,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; text-align: right; width: 357.03125px"><span style=""> Yo<span style="background-color: #eeeeee">W, … </span> </span><span style="background-image: linear-gradient(red, blue); line-height: 2"> P. </span><span style="font-weight: 700"> <span style="box-shadow: 0 0 0 transparent"> <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent">To ab</span> a—b</span>V </span> ab</div></div>
+0,0,40960,23040 0,0,22850,7514 0,640,7575,3008 2639,640,4936,3008 7575,640,2277,3008 9852,640,12998,3008 9852,640,11424,3008 9852,640,6033,3008
+1,2,0,640,2639,3008 0,4,2639,640,4936,3008 - 1,3,7575,640,2277,3008 - - 0,4,9852,640,6033,3008 0,3,15885,640,5391,3008 0,0,21276,640,1574,3008 1,2,19935,4378,2915,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 152.34375px"><span style="background-color: #eeeeee; background-image: linear-gradient(red, blue); font-weight: 700"> P. AV </span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; font-size: 20px">… T </span><span style="font-weight: 700"> <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)"> V A-V </span>V</span></div></div>
+0,0,40960,23040 0,0,9750,5760 0,0,5705,2880 5705,896,2184,1728 0,2880,8028,2880 0,2880,6445,2880
+1,6,0,0,5705,2880 0,2,5705,896,2184,1728 - 1,6,0,2880,6445,2880 0,0,6445,2880,1583,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: right; width: 750.671875px"> a—b<span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent">ab V<span style=""> “A” <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)">AVTy </span>the </span> </span></div></div>
+0,0,40960,23040 0,0,48043,17024 21853,0,26190,17024 21853,0,26190,17024 21853,8512,16839,8512
+1,3,13488,0,12391,8512 0,3,25879,0,12282,8512 0,3,38161,0,9882,8512 0,4,21853,8512,16839,8512 0,2,38692,8512,9351,8512 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 187.46875px"><span style=""> W, </span><span style="background-color: #eeeeee"> x </span><span style="letter-spacing: -0.5px; font-weight: 700"><span style=""> <span style="background-image: linear-gradient(red, blue)"> F.</span> </span> </span></div></div>
+0,0,40960,23040 0,0,11998,17024 0,0,7124,8512 0,8512,4877,8512 4877,8512,5511,8512 4877,8512,5511,8512 4877,8512,5511,8512
+1,2,0,0,7124,8512 1,2,0,8512,4877,8512 - 1,2,4877,8512,5511,8512 - -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 108.421875px"> “A” the<span style="background-color: #eeeeee"><span style="font-weight: 700"> AV x-y</span> </span><span style="background-image: linear-gradient(red, blue); letter-spacing: -0.5px"> F. </span></div></div>
+0,0,40960,23040 0,0,6939,3456 0,0,5918,3456 0,0,5918,3456 2167,1728,990,1728
+1,7,0,0,3898,1728 0,2,3898,0,2020,1728+4,6,0,1728,1855,1728 0,0,1855,1728,312,1728 1,2,2167,1728,990,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; text-align: center; width: 177.828125px">the 11<span style=""> A-VP.</span><span style=""> … </span></div></div>
+0,0,40960,23040 0,0,11381,6400 3196,64,6831,6208 6355,3264,1829,3008
+0,5,1353,64,5457,3008 0,2,6810,64,3217,3008+3,5,3196,3264,3159,3008 0,1,6355,3264,1829,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 32.171875px"><span style=""> P. </span><span style="">ab<span style="line-height: 2"> …<span style="background-color: #eeeeee">F. </span>V </span> </span></div></div>
+0,0,40960,23040 0,0,2059,20136 0,0,1535,2880 0,3584,2264,15822 0,7898,1906,11508 0,12212,1689,2880
+1,2,0,0,1535,2880 0,1,0,3584,2264,2880 1,1,0,7898,1906,2880 0,1,0,12212,1689,2880 0,0,0,16526,1475,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; width: 241.5625px"> T - <span style="">F. </span> Va—b <span style="background-image: linear-gradient(red, blue)"> …<span style=""> T <span style=""> Yo A-V </span></span>W, </span></div></div>
+0,0,40960,23040 0,0,15460,3840 2082,64,1256,1792 0,64,13871,3712 8153,64,5718,1792 9529,64,4342,1792
+1,4,0,64,2082,1792 0,2,2082,64,1256,1792 1,5,3338,64,4071,1792 1,1,7409,64,744,1792 0,2,8153,64,1376,1792 1,6,9529,64,4342,1792 0,1,0,1984,1503,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 73px"> A-V a—b  V V V</div></div>
+0,0,40960,23040 0,0,4672,12800
+1,3,0,64,4099,3008+5,6,0,3264,3366,3008+7,10,0,6464,3491,3008+12,14,0,9664,3491,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 79.171875px"><span style=""> <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> Ty <span style="background-color: #eeeeee; font-weight: 700"> “A” </span>“A” </span> …</span> F. a—b<span style="font-size: 20px"> <span style=""> a—b</span> V </span> a—b</div></div>
+0,0,40960,23040 0,0,5067,20160 0,0,3159,11520 0,0,3159,8640 0,2880,3159,2880 0,15296,3903,1728 0,15296,2479,1728
+- 1,2,0,0,2424,2880 1,3,0,2880,3159,2880 0,2,0,5760,2891,2880 1,1,0,8640,1906,2880 0,2,1906,8640,2213,2880+4,6,0,11520,4175,2880 - 1,3,0,15296,2479,1728 0,2,2479,15296,1424,1728 1,1,3903,14400,1089,2880+2,3,0,17280,3086,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 75.984375px"><span style="box-shadow: 0 0 0 transparent">A-VA-V </span><span style="letter-spacing: 1px"> <span style=""> AV </span> </span></div></div>
+0,0,40960,23040 0,0,4863,8640 0,0,3556,8640 1937,5760,2854,2880 1937,5760,2854,2880
+0,1,0,0,2303,2880+2,4,0,2880,3556,2880+5,6,0,5760,1937,2880 - 1,2,1937,5760,2854,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 45px; background-color: #eeeeee; text-align: right"> Yo  “A” Ty </div></div></div>
+0,0,40960,23040 0,0,0,11520 0,0,3863,11520
+1,2,677,0,3186,3840+5,7,0,3840,3978,3840+9,10,625,7680,3238,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 175.75px"><span style="background-color: #eeeeee"> V</span><span style="background-color: #eeeeee">the <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> “A” x</span> a—b </span>11 <span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent; font-size: 20px">VV </span></div></div>
+0,0,40960,23040 0,0,11248,3456 0,0,807,1728 807,0,7923,1728 2937,0,2692,1728 0,1728,1752,1728
+1,1,0,0,807,1728 0,3,807,0,2130,1728 1,5,2937,0,2692,1728 0,4,5629,0,3101,1728 0,1,8730,0,1365,1728 0,1,0,1728,1752,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; text-align: center; width: 604.921875px">ToA-V <span style=""> ab AV</span><span style="background-color: #eeeeee; font-size: 20px"> the <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)"> ab P. </span> </span>abTy</div></div>
+0,0,40960,23040 0,0,38715,17024 19808,0,16244,8512 10961,5312,27273,10240 10961,13824,2878,1728
+0,5,480,0,19328,8512 1,5,19808,0,16244,8512 0,3,36052,5312,2182,1728 1,6,10961,13824,2878,1728 - 0,3,13839,8512,13914,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 84.0625px"><span style="background-color: #eeeeee; line-height: 2"> ToV</span><span style="background-color: #eeeeee"> T </span><span style=""> Yo Yo</span></div></div>
+0,0,40960,23040 0,0,5380,4288 0,384,2258,1728 2258,384,1415,1728 0,384,5089,3904
+1,3,0,384,2258,1728 0,2,2258,384,1415,1728 1,2,3673,384,1416,1728+4,5,0,2560,1416,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: right; width: 152.3125px"><span style="box-shadow: 0 0 0 transparent"> AV <span style="background-color: #eeeeee">11 <span style="background-color: #eeeeee"> Yo</span></span> To</span><span style="background-color: #eeeeee; line-height: 2"> <span style="background-image: linear-gradient(red, blue); letter-spacing: -0.5px"> W, W,</span></span></div></div>
+0,0,40960,23040 0,0,9748,5120 1309,384,6715,1728 3201,384,3092,1728 4877,384,1416,1728 8024,384,1724,4288 8336,384,1412,4288
+1,3,1309,384,1892,1728 0,2,3201,384,1676,1728 1,2,4877,384,1416,1728 0,2,6293,384,1731,1728 0,0,8024,384,312,1728 1,2,8336,384,1412,1728+4,5,8336,2944,1412,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 104.546875px"><span style=""> V the</span>x <span style="letter-spacing: -0.5px; font-weight: 700"> <span style="font-size: 60%">11 </span></span> ab</div></div>
+0,0,40960,23040 0,0,6691,5760 0,0,5048,2880 0,2880,1716,2880 0,3776,1716,1728
+1,5,0,0,5048,2880 0,0,5048,0,1119,2880 - 0,2,0,3776,1716,1728 1,2,1716,2880,2264,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; background-color: #eeeeee; width: 11.65625px"><span style=""> <span style="line-height: 2">… </span> </span><span style="background-color: #eeeeee; letter-spacing: -0.5px"> F. V </span></div></div>
+0,0,40960,23040 0,0,746,6400 0,384,744,1792 0,384,744,1792 0,2624,850,3712
+- 0,0,0,384,744,1792 - 1,2,0,2624,850,1792+4,4,0,4544,834,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center; width: 174.40625px"><span style="box-shadow: 0 0 0 transparent"><span style="background-color: #eeeeee"> <span style="">-T</span> A-V </span></span> P. Yo </div></div>
+0,0,40960,23040 0,0,11162,2880 0,0,6718,2880 0,0,6718,2880 0,0,2115,2880
+- 0,1,0,0,2115,2880 0,4,2115,0,4603,2880 1,5,6718,0,4444,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: right; width: 170.96875px"> T  “A” Ty  “A” P. </div></div>
+0,0,40960,23040 0,0,10942,5760
+1,9,3331,0,7611,2880+12,17,5905,2880,5037,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 324.625px">V  the To <span style="box-shadow: 0 0 0 transparent">a—b <span style="background-color: #eeeeee; letter-spacing: 1px; font-weight: 700">A-V </span> To</span>a—b</div></div>
+0,0,40960,23040 0,0,20776,7680 0,0,16964,7680 0,3840,6089,3840
+0,9,0,0,11388,3840 0,2,11388,0,5576,3840 0,3,0,3840,6089,3840 1,2,6089,3840,3194,3840 0,2,9283,3840,5576,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; width: 289.75px"><span style="box-shadow: 0 0 0 transparent"><span style="background-color: #eeeeee"> … </span></span>Yo 11<span style="background-color: #eeeeee"> “A” Yo </span><span style="background-color: #eeeeee; box-shadow: 0 0 0 transparent"> <span style="font-size: 60%"> F.</span> </span></div></div>
+0,0,40960,23040 0,0,18544,8704 0,128,2443,4032 0,128,2443,4032 8581,128,9193,4032 0,4480,1234,4032 0,5696,1234,2368
+1,2,0,128,2443,4032 0,4,2443,128,6138,4032 0,6,8581,128,9193,4032 - 1,2,0,5696,1234,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; background-color: #eeeeee; width: 114.390625px"><span style="letter-spacing: 1px"><span style="font-size: 20px">Tyx-y</span></span><span style="background-image: linear-gradient(red, blue)"> 11</span><span style="">A-V <span style="box-shadow: 0 0 0 transparent"><span style="letter-spacing: 1px; font-size: 20px"> Ty </span> To</span> F. </span></div></div>
+0,0,40960,23040 0,0,7321,15360 0,0,3551,3840 0,1664,3551,1728 0,3840,3071,3840 0,3840,6265,11520 0,7680,4154,7680 2587,9344,1567,1728
+0,4,0,1664,3551,1728 1,2,0,3840,3071,3840 0,1,3071,3840,3076,3840+2,3,0,7680,2587,3840 1,2,2587,9344,1567,1728 1,2,0,11520,3194,3840 0,2,3194,11520,3071,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; width: 607.890625px"><span style="font-size: 60%">ab V11 </span><span style="background-color: #eeeeee"> a—bW, </span><span style="">x <span style=""> xYo</span> Yo</span> a—b </div></div>
+0,0,40960,23040 0,0,38905,19200 0,3008,12296,5376 12296,320,23540,8960 0,320,38902,18560 0,9920,10900,8960
+0,6,0,3008,12296,5376 1,6,12296,320,23540,8960 0,0,35836,320,3066,8960 1,3,0,9920,10900,8960 0,2,10900,9920,9543,8960 0,3,20443,9920,16026,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 68.296875px">x-y - </div></div>
+0,0,40960,23040 0,0,4371,5760
+0,2,0,0,3019,2880+4,4,0,2880,917,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 222.125px"><span style="background-image: linear-gradient(red, blue)"> x-yx</span>A-V Yo </div></div>
+0,0,40960,23040 0,0,14216,3840 0,0,5527,3840
+1,4,0,0,5527,3840 0,5,5527,0,8689,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; background-color: #eeeeee; width: 173.515625px"><span style="">ab a—b </span>11<span style="background-color: #eeeeee"> 11 <span style="background-color: #eeeeee; letter-spacing: 1px"> A-V <span style="font-size: 20px">F. T </span> x-y </span> AV </span><span style="">- </span></div></div>
+0,0,40960,23040 0,0,11105,17408 0,128,11106,4032 0,4480,10893,12736 0,4480,10893,8384 0,10496,2610,1792 4657,13184,1587,4032
+0,5,0,128,11106,4032 0,1,0,4480,1844,4032 0,3,1844,4480,3382,4032 1,3,5226,4480,5667,4032 0,4,0,10496,2610,1792 1,3,2610,8832,4780,4032 1,3,0,13184,4657,4032 0,0,4657,13184,1587,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 755.109375px"> Ty a—b <span style="box-shadow: 0 0 0 transparent; font-weight: 700"> A-V </span> AV a—b </div></div>
+0,0,40960,23040 0,0,48327,17024 22695,0,12960,8512
+1,7,0,0,22695,8512 1,4,22695,0,12960,8512 1,2,35655,0,8090,8512+4,6,0,8512,12391,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 17.734375px"><span style="background-color: #eeeeee; font-size: 60%"> Yo</span> A-V <span style="box-shadow: 0 0 0 transparent"> - </span></div></div>
+0,0,40960,23040 0,0,1135,6912 142,576,850,960 295,5184,544,1728
+1,2,142,576,850,960 1,2,0,1728,1368,1728+3,3,129,3456,876,1728 1,1,295,5184,544,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; background-color: #eeeeee; width: 41.046875px"><span style="line-height: 2"> - </span><span style="background-image: linear-gradient(red, blue); font-size: 60%"> P.<span style="background-color: #eeeeee">- F. </span> A-V </span><span style="background-color: #eeeeee"> 11</span></div></div>
+0,0,40960,23040 0,0,2627,24960 0,960,1109,3840 0,6976,1914,13824 0,6976,1914,6144 0,21120,3071,3840
+1,1,0,960,1109,3840 1,2,0,6976,1179,2304 0,0,1179,6976,735,2304+2,3,0,10816,1423,2304 1,2,0,14656,1846,2304+3,3,0,18496,1132,2304 1,2,0,21120,3071,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; text-align: center; width: 103.03125px"><span style="letter-spacing: -0.5px"> AV F. </span><span style="background-color: #eeeeee"> V </span><span style=""> AV <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)"> V </span>ab V</span></div></div>
+0,0,40960,23040 0,0,6594,26112 20,128,6554,4032 2323,4480,1947,4032 1350,8832,3894,17088 2323,13184,1947,4032
+1,5,20,128,6554,4032 1,1,2323,4480,1947,4032 1,2,1352,8832,3889,4032 1,1,2323,13184,1947,4032 0,1,1350,17536,3894,4032+3,3,2323,21888,1947,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: center; width: 39.75px"><span style="background-color: #eeeeee; font-size: 60%"> AV V </span>Ty </div></div>
+0,0,40960,23040 0,0,2544,11520 179,1216,2185,6144
+1,2,179,1216,2185,2304+4,4,706,5056,1132,2304 0,1,0,7680,3238,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 95.234375px"> x-y -T Yo </div></div>
+0,0,40960,23040 0,0,6095,5760
+1,6,0,0,5571,2880+8,9,0,2880,2385,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 45px; background-color: #eeeeee; width: 32.1875px"><span style="background-color: #eeeeee"> <span style=""> F. </span> </span> x-y - </div></div>
+0,0,40960,23040 0,0,2060,17408 0,128,2057,4032 0,128,2057,4032
+- 1,2,0,128,2057,4032 - 1,2,0,4480,2967,4032+3,3,0,8832,1622,4032+5,5,0,13184,1587,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 202.453125px"> ab P. -<span style="background-color: #eeeeee"> A-V ab </span><span style="background-color: #eeeeee"> - </span></div></div>
+0,0,40960,23040 0,0,12957,7680 5537,0,7420,7680 11732,3840,1225,3840
+1,7,1768,0,7468,3840 0,2,9236,0,3721,3840+3,7,5537,3840,6195,3840 1,1,11732,3840,1225,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; width: 670.03125px"><span style="letter-spacing: -0.5px"> TyP. </span><span style=""> x-y </span><span style=""> “A” the </span></div></div>
+0,0,40960,23040 0,0,42882,19200 0,320,13664,8960 13664,320,11904,8960 0,320,34746,18560
+1,5,0,320,13664,8960 1,4,13664,320,11904,8960 1,3,25568,320,9178,8960+5,7,0,9920,10394,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 11.125px"><span style=""><span style="background-color: #eeeeee"> <span style="background-color: #eeeeee"> To To </span></span></span>ab<span style="background-image: linear-gradient(red, blue); letter-spacing: 1px">Ty </span></div></div>
+0,0,40960,23040 0,0,712,5184 0,0,1420,3456 0,0,1420,3456 0,0,1420,3456 1344,3456,1567,1728
+- 1,2,0,0,1420,1728+4,5,0,1728,1420,1728 0,1,0,3456,1344,1728 0,1,1344,3456,1567,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; text-align: right; width: 942.65625px"> To x-y<span style="line-height: 2; font-size: 60%">A-V Yo </span>x a—b  V … </div></div>
+0,0,40960,23040 0,0,60330,19200 21152,3008,14051,5376
+1,6,1689,320,19463,8960 0,6,21152,3008,14051,5376 0,7,35203,320,25127,8960+9,9,56611,9920,3719,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; background-color: #eeeeee"><span style="background-color: #eeeeee"><span style="letter-spacing: 1px; font-weight: 700"> <span style="">A-V a—b </span> </span> </span> YoTy <span style=""> Ty <span style="background-color: #eeeeee"> - W,</span> </span><span style="">V </span></div></div></div>
+0,0,40960,23040 0,0,0,8640 0,0,2855,8640 0,0,2792,3456 0,0,2792,3456 0,0,2792,3456 0,5184,2243,3456 0,5184,2243,3456 1699,6912,876,1728
+- 0,2,0,0,2439,1728+4,6,0,1728,2792,1728 - - 1,4,0,3456,2855,1728 1,3,0,5184,1699,1728 1,1,1699,5184,544,1728+3,4,0,6912,1425,1728 0,0,1425,6912,274,1728 0,0,1699,6912,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 32.390625px"> ab V<span style="line-height: 2">T </span></div></div>
+0,0,40960,23040 0,0,2073,4480 866,2304,693,1792
+1,2,0,64,1731,1792+4,4,0,2304,866,1792 0,0,866,2304,693,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 100px; background-color: #eeeeee; width: 861.15625px"><span style="background-color: #eeeeee"> <span style="background-color: #eeeeee"> <span style="">Ty W, </span> ab V </span> To</span><span style="background-color: #eeeeee; font-size: 20px">F. </span>x-y Ty </div></div>
+0,0,40960,23040 0,0,55114,19200 0,320,41953,8960 0,320,34394,8960 0,320,17997,8960 41953,5696,1256,1792
+- - 0,5,0,320,17997,8960 1,5,17997,320,16397,8960 1,2,34394,320,7559,8960 0,2,41953,5696,1256,1792 0,2,43209,320,10196,8960+4,5,0,9920,7066,8960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; background-color: #eeeeee; text-align: right; width: 42.90625px"> - T  V</div></div>
+0,0,40960,23040 0,0,2746,1728
+1,6,0,0,2746,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 87.421875px"><span style=""> <span style="box-shadow: 0 0 0 transparent; background-image: linear-gradient(red, blue)">ab x-y </span> 11 </span> - <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue); line-height: 2"> x F.</span><span style="">- ab</span></div></div>
+0,0,40960,23040 0,0,5595,6400 0,64,5274,1792 0,64,4454,1792 1048,2304,1869,1792 0,2304,3623,4032
+- 0,6,0,64,4454,1792 1,2,4454,64,820,1792 1,2,0,2304,1048,1792 1,4,1048,2304,1869,1792 0,0,2917,2304,706,1792+2,3,0,4544,1731,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; background-color: #eeeeee; text-align: center"> thethe<span style="background-color: #eeeeee"> ab </span><span style="background-image: linear-gradient(red, blue)"> V </span><span style="background-color: #eeeeee; letter-spacing: -0.5px; font-size: 20px"> AV</span></div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,3741,5184 642,1728,1618,1728 2260,1728,839,1728 1093,3456,1554,1728
+1,6,0,0,3741,1728 1,3,642,1728,1618,1728 1,1,2260,1728,839,1728 1,2,1093,3456,1554,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px">AV A-V“A” <span style=""> TV </span></div></div></div>
+0,0,40960,23040 0,0,0,6912 0,0,2592,6912 0,5184,1668,1728
+0,1,0,0,1581,1728+3,4,0,1728,1368,1728+5,8,0,3456,2592,1728 1,2,0,5184,1668,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; background-color: #eeeeee; width: 70.890625px"> x  “A” </div></div>
+0,0,40960,23040 0,0,4537,2880
+1,6,0,0,4534,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; background-color: #eeeeee; text-align: right; width: 74px"> P. “A” <span style="background-color: #eeeeee"> <span style="background-color: #eeeeee; background-image: linear-gradient(red, blue)">AV </span> a—b </span>AV a—b </div></div>
+0,0,40960,23040 0,0,4736,5184 365,1728,4371,1728 365,1728,1892,1728
+1,6,1848,0,2888,1728 - 0,2,365,1728,1892,1728 1,3,2257,1728,2479,1728 0,5,366,3456,4370,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 100px; background-color: #eeeeee; width: 572.859375px"> ab ab V <span style="letter-spacing: -0.5px; font-weight: 700"> Ty P.</span> “A” <span style=""> AV<span style="line-height: 2"> <span style="background-color: #eeeeee"> x</span> </span>V </span></div></div>
+0,0,40960,23040 0,0,36663,21312 22112,0,14548,8512 10138,10624,18530,8512 18042,10624,6248,8512 19598,10624,3322,8512
+1,8,0,0,22112,8512 1,5,22112,0,14548,8512 1,4,0,10624,10138,8512 1,2,10138,10624,7904,8512 0,0,18042,10624,1556,8512 1,1,19598,10624,3322,8512 0,0,22920,10624,1370,8512 0,0,24290,10624,4378,8512
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 198.96875px"><span style="background-color: #eeeeee"> <span style=""> <span style="font-weight: 700"> Yo </span>T </span> AV </span><span style=""> Ty </span> P.</div></div>
+0,0,40960,23040 0,0,12734,2880 0,0,8162,2880 0,0,4975,2880 0,0,3157,2880 8162,0,2948,2880
+- - 1,3,0,0,3157,2880 0,1,3157,0,1818,2880 1,3,4975,0,3187,2880 1,3,8162,0,2948,2880 1,2,11110,0,1622,2880

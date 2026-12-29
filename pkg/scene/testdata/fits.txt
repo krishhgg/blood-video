@@ -1,0 +1,360 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52px; width: 88px">A-V-A “A”</div></div>
+0,0,40960,23040 0,0,5632,13248
+0,1,0,0,3555,4416+2,4,0,4416,5648,4416+6,8,0,8832,4596,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52px; width: 88px">A-A-A “A”</div></div>
+0,0,40960,23040 0,0,5632,17664
+0,1,0,0,3555,4416+2,3,0,4416,3555,4416+4,4,0,8832,2274,4416+6,8,0,13248,4596,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 34.5px; width: 78px">A-VA-V AV</div></div>
+0,0,40960,23040 0,0,4992,8832
+0,1,0,0,2359,2944+2,4,0,2944,3641,2944+5,8,0,5888,4732,2944
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52.2px; width: 79px">A—A “A”</div></div>
+0,0,40960,23040 0,0,5056,13248
+0,0,0,0,2282,4416+1,2,0,4416,5107,4416+4,6,0,8832,4613,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 15.6px; width: 21.825875px">a—T—Ta”</div></div>
+0,0,40960,23040 0,0,1396,3840
+0,1,0,0,1389,1280+2,3,0,1280,1440,1280+4,6,0,2560,1565,1280
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 18.21px; width: 38.3050859375px">AAA—AV—</div></div>
+0,0,40960,23040 0,0,2451,4608
+0,2,0,0,2386,1536+3,3,0,1536,1032,1536+4,6,0,3072,2439,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.75px; width: 43.9794921875px">AA—T-A-</div></div>
+0,0,40960,23040 0,0,2814,6336
+0,1,0,0,2164,2112+2,4,0,2112,2858,2112+5,6,0,4224,1692,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.78px; width: 37.21146875px">V—A—T-Va-</div></div>
+0,0,40960,23040 0,0,2381,10560
+0,0,0,0,1085,2112+1,2,0,2112,2424,2112+3,3,0,4224,1405,2112+4,5,0,6336,1555,2112+6,8,0,8448,2430,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.83px; width: 37.676546875px">A”—A— VA</div></div>
+0,0,40960,23040 0,0,2411,6336
+0,2,0,0,2937,2112+3,4,0,2112,2430,2112+6,7,0,4224,2009,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.8px; width: 37.63539772727273px">AVV A—A</div></div>
+0,0,40960,23040 0,0,2408,6336
+0,2,0,0,3046,2112+4,5,0,2112,2427,2112+6,6,0,4224,1084,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 17.9px; width: 45.62399517684887px">—-VAy—V</div></div>
+0,0,40960,23040 0,0,2919,4608
+0,1,0,0,1502,1536+2,5,0,1536,2937,1536+6,6,0,3072,784,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 15.86px; width: 23.7295605964467px">o“ V—TP.</div></div>
+0,0,40960,23040 0,0,1518,5376
+0,1,0,0,962,1344+3,3,0,1344,695,1344+4,4,0,2688,900,1344+5,7,0,4032,1392,1344
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 34.2px; width: 51.69028810408923px">P.V—V P.</div></div>
+0,0,40960,23040 0,0,3308,8832
+0,2,0,0,2967,2944+3,4,0,2944,3315,2944+6,7,0,5888,1646,2944
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 25.0px; width: 58.266038907284766px">—A—To” y</div></div>
+0,0,40960,23040 0,0,3729,6336
+0,1,0,0,2447,2112+2,2,0,2112,1418,2112+3,7,0,4224,3602,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.8px; width: 37.23753924646782px">oP.—A—P.—</div></div>
+0,0,40960,23040 0,0,2383,10560
+0,2,0,0,2072,2112+3,4,0,2112,2427,2112+5,5,0,4224,1407,2112+6,7,0,6336,1194,2112+8,8,0,8448,1407,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52.64px; width: 79.62066974595844px">P.V—A V“</div></div>
+0,0,40960,23040 0,0,5095,17920
+0,2,0,0,4567,4480+3,3,0,4480,2985,4480+4,4,0,8960,2301,4480+6,7,0,13440,3901,4480
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52px; text-align: right; width: 154.015625px"><span>AV<span style="box-shadow: 0 0 0 transparent">A-V </span>AV— A—</span> A-V 11 P.V-</div></div>
+0,0,40960,23040 0,0,9857,22080 441,0,9416,13248 4305,0,5552,4416
+0,1,441,0,3864,4416 0,2,4305,0,5552,4416 0,2,2884,4416,6973,4416+4,5,468,8832,5089,4416 0,2,5557,8832,4300,4416+3,6,3320,13248,6537,4416+8,11,4112,17664,5745,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 74px; text-align: center; background: #eee; width: 155.015625px"><span style="letter-spacing: -0.5px"> AVA-V</span><span> YoV-</span><span>TA—T<span style="background: #eee"> V AV— AV—</span>Ty- 11</span></div></div>
+0,0,40960,23040 0,0,9921,62720 0,0,10429,12544 0,12544,9932,6272 0,18816,9922,43904 0,25088,9922,25088
+1,4,0,0,10429,6272+5,5,3356,6272,3208,6272 1,4,0,12544,9932,6272 0,2,65,18816,9790,6272+3,3,1368,25088,2932,6272 0,1,4300,25088,4253,6272+3,4,1967,31360,5987,6272+5,5,2862,37632,4197,6272+7,9,0,43904,9922,6272 0,2,1335,50176,7251,6272+4,5,2436,56448,5049,6272
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 15.7px; width: 22.14963155021834px">V—T—VV</div></div>
+0,0,40960,23040 0,0,1417,6400
+0,0,0,0,687,1280+1,1,0,1280,890,1280+2,2,0,2560,622,1280+3,3,0,3840,890,1280+4,5,0,5120,1374,1280
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 25.0px; width: 37.92816730118443px">—A—A“V</div></div>
+0,0,40960,23040 0,0,2427,6336
+0,0,0,0,1418,2112+1,2,0,2112,2447,2112+3,5,0,4224,2746,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 18.18px; width: 26.67053052325581px">V—V—T</div></div>
+0,0,40960,23040 0,0,1706,4608
+0,0,0,0,796,1536+1,2,0,1536,1762,1536+3,4,0,3072,1678,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.62px; width: 37.15922165820643px">—A—A“V</div></div>
+0,0,40960,23040 0,0,2378,8448
+0,0,0,0,1396,2112+1,1,0,2112,1076,2112+2,2,0,4224,1396,2112+3,5,0,6336,2703,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 34.0px; width: 51.39305394431555px">Ay—V AV</div></div>
+0,0,40960,23040 0,0,3289,11520
+0,1,0,0,2429,2880+2,2,0,2880,1928,2880+3,3,0,5760,1489,2880+5,6,0,8640,2751,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.9px; width: 50.49954671501706px">yVV—V A“</div></div>
+0,0,40960,23040 0,0,3231,11520
+0,2,0,0,4063,2880+3,3,0,2880,1922,2880+4,4,0,5760,1484,2880+6,7,0,8640,2239,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 34.4px; width: 51.82065912969283px">yVV—V A“</div></div>
+0,0,40960,23040 0,0,3316,11776
+0,2,0,0,4123,2944+3,3,0,2944,1951,2944+4,4,0,5888,1506,2944+6,7,0,8832,2272,2944
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.6px; width: 33.66561784897025px">—-y—ATVTT</div></div>
+0,0,40960,23040 0,0,2154,6336
+0,1,0,0,2064,2112+2,3,0,2112,2162,2112+4,8,0,4224,4948,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 52.6px; width: 81.27739294710327px">“P. V A -</div></div>
+0,0,40960,23040 0,0,5201,13440
+0,2,0,0,3993,4480+4,4,0,4480,2303,4480+6,8,0,8960,4349,4480
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 18.0px; width: 25.841517857142858px">“-“—T—V-</div></div>
+0,0,40960,23040 0,0,1653,6144
+0,3,0,0,2361,1536+4,4,0,1536,714,1536+5,5,0,3072,1021,1536+6,7,0,4608,1215,1536
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33px; width: 43.25px">-—A”y</div></div>
+0,0,40960,23040 0,0,2768,8256
+0,0,0,0,898,2752+1,1,0,2752,1872,2752+2,4,0,5504,3247,2752
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 31.8px; width: 68.125px">P.a—y</div></div>
+0,0,40960,23040 0,0,4360,5376
+0,2,0,0,2558,2688+3,4,0,2688,2795,2688
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 89px; width: 181.015625px">yA—V</div></div>
+0,0,40960,23040 0,0,11585,14976
+0,1,0,0,6767,7488+2,3,0,7488,8630,7488
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; width: 157.125px">V-—yaP.</div></div>
+0,0,40960,23040 0,0,10056,20544
+0,1,0,0,5464,6848+2,2,0,6848,4594,6848+3,6,0,13696,9135,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 70.7px; width: 147.15625px">oA—V</div></div>
+0,0,40960,23040 0,0,9418,11904
+0,1,0,0,5592,5952+2,3,0,5952,6854,5952
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 62.9px; width: 202.8125px">—-A-—y V</div></div>
+0,0,40960,23040 0,0,12980,10624
+0,3,0,0,9415,5312+4,7,0,5312,9141,5312
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 22.5px; width: 33.265625px">--V——oV—y</div></div>
+0,0,40960,23040 0,0,2129,9280
+0,1,0,0,1225,1856+2,2,0,1856,985,1856+3,4,0,3712,2552,1856+5,6,0,5568,1782,1856+7,8,0,7424,1978,1856
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 56.4px; text-align: left; width: 166.28125px"> the AV— P.</div></div>
+0,0,40960,23040 0,0,10642,14400
+1,3,0,0,5273,4800+5,7,0,4800,7561,4800+9,10,0,9600,2714,4800
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 50px; text-align: center; width: 100.1875px">x VA-V A-V VA-V Yo</div></div>
+0,0,40960,23040 0,0,6412,29568
+0,0,2375,0,1661,4224+2,4,567,4224,5277,4224+5,8,90,8448,6231,4224+9,9,2111,12672,2189,4224+11,13,567,16896,5277,4224+14,14,2111,21120,2189,4224+16,17,1436,25344,3540,4224
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 57.0px; text-align: right; width: 265.953125px"> T A-VAVA-V P.a—b A— </div></div>
+0,0,40960,23040 0,0,17021,14400
+1,4,10049,0,6972,4800+5,10,4475,4800,12546,4800+12,19,820,9600,16201,4800
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 29px; text-align: center; background: #eee; width: 95.75px"> A “A” A” TA—T </div></div>
+0,0,40960,23040 0,0,6128,7296
+1,5,977,0,4173,2432+7,11,784,2432,4559,2432+12,13,1725,4864,2677,2432
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 64px; text-align: right; background: #eee; width: 126.90625px"><span>x TA—T Yo </span>V- </div></div>
+0,0,40960,23040 0,0,8122,26880 2215,0,5907,21504
+0,0,5996,0,2126,5376+2,3,3120,5376,5002,5376+4,5,2215,10752,5907,5376+7,8,3591,16128,4531,5376 0,1,3804,21504,4318,5376
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81.4px; text-align: left; background: #eee; width: 179.296875px"> V- <span> AV—TA—T </span>“A” VA-V Ty- </div></div>
+0,0,40960,23040 0,0,11475,48384 0,6912,10913,20736
+1,2,0,0,5282,6912 1,3,0,6912,10913,6912+4,6,0,13824,10767,6912+7,8,0,20736,4282,6912 0,2,4282,20736,7194,6912+4,6,0,27648,8590,6912+7,7,0,34560,3563,6912+9,11,0,41472,7975,6912
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 76.1px; text-align: right; width: 225.171875px"><span>A-V Ty- 11 </span> VA-VV- <span style="letter-spacing: 1px">A”<span> TA—T </span></span></div></div>
+0,0,40960,23040 0,0,14411,32320 775,0,13636,12928 1381,19392,13031,12928 1381,25856,13030,6464
+0,2,6146,0,8265,6464+4,9,775,6464,13636,6464 1,3,6380,12928,8031,6464+4,7,0,19392,9453,6464 0,1,9453,19392,4959,6464 1,4,1381,25856,13030,6464
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 78.3px; text-align: left; background: #eee; width: 297.828125px"> AV  Yo “A”P. <span style="box-shadow: 0 0 0 transparent; font-size: 60%">Yo“A”</span></div></div>
+0,0,40960,23040 0,0,19061,13184 11706,8640,7356,3968
+1,6,0,0,12949,6592+8,13,0,6592,11706,6592 0,4,11706,8640,7356,3968
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 65px; text-align: left; width: 220.609375px">VA-V A”Yo <span style="background: #eee"><span style="box-shadow: 0 0 0 transparent"> A” “A” </span>A— A”</span><span style="font-weight: 700"> 11 AV—Yo</span></div></div>
+0,0,40960,23040 0,0,14119,27840 0,5568,14120,16704 0,5568,14120,11136 0,16704,13708,11136
+0,3,0,0,9356,5568+5,9,0,5568,9826,5568 1,2,9826,5568,4294,5568+4,7,0,11136,6590,5568 0,1,6590,11136,6361,5568+3,4,0,16704,4294,5568 0,2,4294,16704,5825,5568+4,8,0,22272,13708,5568
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 71px; width: 147.25px">P. VA--aAA</div></div>
+0,0,40960,23040 0,0,9424,24064
+0,1,0,0,3236,6016+3,5,0,6016,7494,6016+6,6,0,12032,1932,6016+7,9,0,18048,8502,6016
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 71.4px; width: 138.125px">V —-A V</div></div>
+0,0,40960,23040 0,0,8840,18048
+0,0,0,0,2993,6016+2,3,0,6016,5990,6016+4,6,0,12032,7137,6016
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 43px; width: 84.015625px">a“V—-A—P.</div></div>
+0,0,40960,23040 0,0,5377,14592
+0,2,0,0,4577,3648+3,4,0,3648,3608,3648+5,6,0,7296,4208,3648+7,8,0,10944,2070,3648
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; width: 120.859375px">— Ao-Ty—</div></div>
+0,0,40960,23040 0,0,7735,11520
+0,0,0,0,2552,3840+2,4,0,3840,4681,3840+5,7,0,7680,5737,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 80.4px; width: 170.90625px">—-VT—Ao—</div></div>
+0,0,40960,23040 0,0,10938,27392
+0,1,0,0,6746,6848+2,3,0,6848,6704,6848+4,6,0,13696,10527,6848+7,7,0,20544,4559,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; width: 178.84375px">A”P.—P.T—y”</div></div>
+0,0,40960,23040 0,0,11446,27392
+0,3,0,0,9249,6848+4,4,0,6848,4594,6848+5,8,0,13696,11120,6848+9,10,0,20544,5076,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 14px; text-align: center; width: 56.421875px">x A— P. AV—a—b</div></div>
+0,0,40960,23040 0,0,3611,3648
+0,6,359,0,2892,1216+8,12,243,1216,3124,1216+13,13,1561,2432,489,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 82px; text-align: right; width: 189.40625px">Ty- V“A”A— TA—T</div></div>
+0,0,40960,23040 0,0,12122,34560
+0,2,4087,0,8035,6912+4,8,0,6912,13766,6912+9,9,7472,13824,4650,6912+11,13,1274,20736,10848,6912+14,14,8873,27648,3249,6912
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 41px; text-align: right; width: 188.09375px"> A— A-V A” A-V the TA—T</div></div>
+0,0,40960,23040 0,0,12038,10560
+1,6,3090,0,8948,3520+8,13,4394,3520,7644,3520+15,22,683,7040,11355,3520
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 74.2px; text-align: left; background: #eee; width: 159.859375px"> the AA— 11 11</div></div>
+0,0,40960,23040 0,0,10231,31360
+1,3,0,0,6937,6272+5,6,0,6272,6486,6272+7,7,0,12544,4207,6272+9,10,0,18816,5062,6272+12,13,0,25088,5062,6272
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 80.0px; text-align: left; width: 214.5625px"><span> T </span> P.A-V  11 AV—TA—T</div></div>
+0,0,40960,23040 0,0,13732,27136 0,0,4414,6784
+1,2,0,0,4414,6784 1,4,4414,0,9319,6784+5,9,0,6784,10056,6784+11,13,0,13568,10727,6784+14,17,0,20352,13430,6784
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 49.0px; text-align: center; width: 282.09375px"> VA-V Ty- <span> Ty- T Yo </span></div></div>
+0,0,40960,23040 0,0,18054,8320 5941,0,12114,8320
+1,9,0,0,13253,4160 1,3,13253,0,4802,4160+5,8,5941,4160,6172,4160
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; text-align: center; width: 163.765625px"><span>x VA-V P.</span><span>Ty- TA—T </span></div></div>
+0,0,40960,23040 0,0,10481,5120 0,0,7542,2560 2722,0,7760,5120
+0,8,0,0,7542,2560 0,2,7542,0,2940,2560+4,7,2722,2560,5037,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 40.1px; text-align: left; width: 169.078125px"><span> TA—T the </span><span style="box-shadow: 0 0 0 transparent"> theV-Yo</span></div></div>
+0,0,40960,23040 0,0,10821,10176 0,0,6728,6784 0,3392,10822,6784
+1,4,0,0,6728,3392+6,9,0,3392,4371,3392 1,5,4371,3392,6451,3392+6,7,0,6784,2837,3392
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 79px; text-align: left; width: 258.8125px"><span><span style="background: #eee">P.V-</span> </span><span style="background: #eee">AA—V </span></div></div>
+0,0,40960,23040 0,0,16564,13440 0,0,9658,6720 0,0,8525,6720 0,0,16565,13440
+0,3,0,0,8525,6720 0,0,8525,0,1133,6720 0,1,9658,0,6907,6720+2,3,0,6720,7660,6720
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 64.0px; text-align: left; background: #eee; width: 311.734375px"><span style="font-weight: 700">x YoV- </span><span style="background: #eee">Ty- A</span></div></div>
+0,0,40960,23040 0,0,19951,10752 0,0,13681,5376 0,0,19952,10752
+0,6,0,0,13681,5376 0,2,13681,0,6271,5376+4,4,0,5376,2798,5376
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 23px; text-align: left; width: 92.09375px"><span style="background: #eee">VA-V<span><span style="letter-spacing: 1px; font-size: 60%">theV-VA-V </span>11 “A”</span>AV—</span></div></div>
+0,0,40960,23040 0,0,5894,5952 0,0,5895,5952 0,0,5895,5952 0,640,5895,3136
+0,3,0,0,3354,1984 0,4,3354,640,2541,1152+5,9,0,2624,2521,1152 0,1,2521,1984,1570,1984+3,5,0,3968,2033,1984 0,2,2033,3968,3084,1984
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 72.0px; text-align: left; width: 348.765625px">Ty- <span><span style="box-shadow: 0 0 0 transparent">theVA-V</span> </span><span><span style="box-shadow: 0 0 0 transparent"> the</span> </span></div></div>
+0,0,40960,23040 0,0,22321,12288 0,0,22322,12288 0,0,22322,12288 4272,6144,6733,6144 4272,6144,6733,6144
+0,3,0,0,7991,6144 0,5,7991,0,14331,6144+6,6,0,6144,3152,6144 0,0,3152,6144,1120,6144 1,3,4272,6144,6733,6144 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 80px; text-align: center; background: #eee; width: 218.015625px"><span style="box-shadow: 0 0 0 transparent; font-weight: 700">P. TA—T</span><span style="font-size: 60%">P.<span>VV P.</span> </span></div></div>
+0,0,40960,23040 0,0,13953,20352 0,0,13054,13568 5821,8896,8133,10880 5821,8896,8133,10880
+0,4,899,0,12155,6784+5,6,0,6784,7686,6784 0,1,7686,8896,2065,4096 0,1,9751,8896,4203,4096+3,4,5821,15680,2311,4096 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 39px; text-align: right; width: 189.265625px"><span style="box-shadow: 0 0 0 transparent"><span style="font-weight: 700">a—b x AV</span> </span><span style="box-shadow: 0 0 0 transparent">AV—<span style="font-size: 60%">A-V<span style="background: #eee">TA—T Ty- Yo </span>xa—b</span>Ty-AV</span></div></div>
+0,0,40960,23040 0,0,12113,13312 995,0,11118,3328 995,0,11118,3328 0,3328,12114,9984 0,4416,12113,5312 0,4416,12113,5312
+0,7,995,0,11118,3328 - 0,2,415,3328,5230,3328 0,2,5645,4416,2541,1984 0,3,8186,4416,3927,1984+5,11,0,7744,4616,1984 0,3,4616,7744,3676,1984 0,2,8292,6656,3822,3328+3,4,8958,9984,3155,3328
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33px; text-align: left; width: 92.0px">V-  Ty- </div></div>
+0,0,40960,23040 0,0,5888,2752
+0,6,0,0,5889,2752
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 61px; text-align: left; width: 86.421875px">x V </div></div>
+0,0,40960,23040 0,0,5531,5120
+0,2,0,0,5532,5120
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 62px; text-align: left; width: 110.78125px">x V- </div></div>
+0,0,40960,23040 0,0,7090,5248
+0,3,0,0,7091,5248
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 43.0px; text-align: left; width: 70.9375px"> V P. </div></div>
+0,0,40960,23040 0,0,4540,3648
+1,4,0,0,4541,3648
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 75px; text-align: left; width: 184.1875px">the P. </div></div>
+0,0,40960,23040 0,0,11788,6336
+0,5,0,0,11789,6336
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 71px; text-align: right; width: 204.328125px"> V P. V- </div></div>
+0,0,40960,23040 0,0,13077,6016
+1,7,0,0,13078,6016
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 37.5px; text-align: center; width: 191.84375px"> A— YoVA-V </div></div>
+0,0,40960,23040 0,0,12278,3200
+1,9,0,0,12279,3200
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16.5px; text-align: center; width: 123.875px">A— YoA-V V-  Ty- </div></div>
+0,0,40960,23040 0,0,7928,1408
+0,15,0,0,7929,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 25.6px; text-align: left; background: #eee; width: 67.8125px">11 “A” </div></div>
+0,0,40960,23040 0,0,4340,2176
+0,5,0,0,4341,2176
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 51.5px; text-align: center; width: 211.40625px">T P.<span>T A-V </span></div></div>
+0,0,40960,23040 0,0,13530,4416 5159,0,8372,4416
+0,3,0,0,5159,4416 0,4,5159,0,8372,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 69.4px; text-align: center; background: #eee; width: 213.359375px"> the TP. </div></div>
+0,0,40960,23040 0,0,13655,5888
+1,7,0,0,13656,5888
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28px; text-align: right; width: 205.375px"><span>A— </span><span> x TV-</span> T x “A” </div></div>
+0,0,40960,23040 0,0,13144,2368 0,0,3104,2368 3104,0,4292,2368
+0,2,0,0,3104,2368 1,5,3104,0,4292,2368 0,7,7396,0,5749,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; width: 118.25px">a P. “oAy</div></div>
+0,0,40960,23040 0,0,7568,13696
+0,3,0,0,7569,6848+5,8,0,6848,10902,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 50px; width: 96.734375px">—-A ”T”</div></div>
+0,0,40960,23040 0,0,6191,8448
+0,2,0,0,6192,4224+4,6,0,4224,5015,4224
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 30px; width: 54.796875px">T—- VVaA</div></div>
+0,0,40960,23040 0,0,3507,5120
+0,2,0,0,3508,2560+4,7,0,2560,4752,2560
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 34px; width: 82.0625px">AP.-A “A““</div></div>
+0,0,40960,23040 0,0,5252,5760
+0,4,0,0,5253,2880+6,9,0,2880,4037,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; width: 211.234375px">--V”V “a</div></div>
+0,0,40960,23040 0,0,13519,13696
+0,4,0,0,13520,6848+6,7,0,6848,4925,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 56px; text-align: left; width: 149.90625px"> the  A”  AV 11V</div></div>
+0,0,40960,23040 0,0,9594,14208
+1,7,0,0,9595,4736+10,11,0,4736,4531,4736+13,15,0,9472,6272,4736
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; text-align: left; width: 225.09375px"> 11 A— <span>x </span>V- A” </div></div>
+0,0,40960,23040 0,0,14406,20544 0,6848,3800,6848
+1,5,0,0,14407,6848 0,1,0,6848,3800,6848 0,1,3800,6848,5257,6848+3,4,0,13696,5350,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 78.0px; text-align: left; width: 327.375px"><span>T<span>TA—T P. </span></span>T V11 </div></div>
+0,0,40960,23040 0,0,20952,13184 0,0,20953,6592 3091,0,17862,6592
+0,0,0,0,3091,6592 0,6,3091,0,17862,6592 0,4,0,6592,12895,6592
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 62px; text-align: left; width: 237.203125px">V “A”x<span style="font-weight: 700"> P. P. </span></div></div>
+0,0,40960,23040 0,0,15181,10496 0,0,15182,10496
+0,5,0,0,10944,5248 0,2,10944,0,4238,5248+4,5,0,5248,3306,5248
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 84.7px; text-align: left; background: #eee; width: 284.453125px"> x YoTy-<span> Ty- 11 “A” </span></div></div>
+0,0,40960,23040 0,0,18205,21504 0,7168,15176,14336
+1,7,0,0,18206,7168 1,6,0,7168,15176,7168+8,10,0,14336,7485,7168
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 51.7px; text-align: center; width: 223.75px"><span style="background: #eee"> Yo Ty-A— </span><span>A </span></div></div>
+0,0,40960,23040 0,0,14320,8832 0,0,14321,4416 6030,4416,2260,4416
+1,8,0,0,14321,4416 0,0,6030,4416,2260,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 32px; text-align: left; width: 142.109375px"><span style="box-shadow: 0 0 0 transparent"> Ty- </span>Ty- A” P. </div></div>
+0,0,40960,23040 0,0,9095,5376 0,0,3552,2688
+1,4,0,0,3552,2688 0,5,3552,0,5544,2688+7,8,0,2688,1541,2688
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27.0px; width: 75.40625px">aV“V—AAV—</div></div>
+0,0,40960,23040 0,0,4826,6912
+0,3,0,0,4056,2304+4,4,0,2304,1532,2304+5,8,0,4608,4801,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 47.1px; width: 86.453125px">“a—AA Aa-</div></div>
+0,0,40960,23040 0,0,5533,15872
+0,1,0,0,2864,3968+2,2,0,3968,2671,3968+3,4,0,7936,4060,3968+6,8,0,11904,4862,3968
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 57.5px; text-align: center; width: 154.375px"> V x V-Yo</div></div>
+0,0,40960,23040 0,0,9880,9728
+1,3,2332,0,5215,4864+5,8,1064,4864,7751,4864
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 31.5px; text-align: right; width: 117.859375px"> Yo T Ty- AV </div></div>
+0,0,40960,23040 0,0,7543,5376
+1,4,3575,0,3968,2688+6,11,1537,2688,6006,2688
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 38px; text-align: center; width: 334.765625px"> VA-V A x A-VAVA V- 11</div></div>
+0,0,40960,23040 0,0,21425,6400
+1,15,1518,0,18389,3200+17,21,7887,3200,5650,3200
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 84px; text-align: left; width: 263.078125px">P. AV VA-V A-V TA—T TA—T  the</div></div>
+0,0,40960,23040 0,0,16837,42624
+0,4,0,0,11672,7104+6,9,0,7104,12247,7104+11,13,0,14208,9124,7104+15,18,0,21312,14102,7104+20,23,0,28416,14102,7104+26,28,0,35520,7855,7104
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 77px; width: 185.875px">T- ”V-—T</div></div>
+0,0,40960,23040 0,0,11896,19584
+0,1,0,0,4638,6528+3,6,0,6528,11897,6528+7,7,0,13056,3051,6528
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 56px; width: 131.25px">AyV—V”-—V</div></div>
+0,0,40960,23040 0,0,8400,14208
+0,2,0,0,6452,4736+3,6,0,4736,8401,4736+7,8,0,9472,5430,4736
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 70px; width: 100.71875px">Aa-o—V</div></div>
+0,0,40960,23040 0,0,6446,17856
+0,2,0,0,7227,5952+3,4,0,5952,6447,5952+5,5,0,11904,3065,5952
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 22px; width: 50.8125px">Aa-T—V---</div></div>
+0,0,40960,23040 0,0,3252,5568
+0,3,0,0,3054,1856+4,7,0,1856,3253,1856+8,8,0,3712,599,1856
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 69px; width: 95.96875px">V—a—VAAA</div></div>
+0,0,40960,23040 0,0,6142,23552
+0,0,0,0,3021,5888+1,2,0,5888,6143,5888+3,3,0,11776,3913,5888+4,7,0,17664,11615,5888
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 79px; width: 141.953125px">P. yA -y</div></div>
+0,0,40960,23040 0,0,9085,20160
+0,1,0,0,3600,6720+3,6,0,6720,9086,6720+7,7,0,13440,2554,6720
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 32.7px; width: 45.453125px">AA—a—“-A</div></div>
+0,0,40960,23040 0,0,2909,11008
+0,1,0,0,2858,2752+2,3,0,2752,2910,2752+4,6,0,5504,3442,2752+7,7,0,8256,1429,2752
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 42px; width: 78.609375px">P. yT y—AP.</div></div>
+0,0,40960,23040 0,0,5031,14336
+0,1,0,0,1914,3584+3,6,0,3584,5032,3584+7,7,0,7168,2382,3584+8,10,0,10752,3858,3584
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 14px; text-align: left; width: 20.71875px">“A”-T T A-V AV</div></div>
+0,0,40960,23040 0,0,1326,6080
+0,3,0,0,1556,1216+4,6,0,1216,1327,1216+8,9,0,2432,957,1216+10,10,0,3648,613,1216+12,13,0,4864,1133,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 40.8px; text-align: right; width: 164.109375px">VA-V VA-V Ty- </div></div>
+0,0,40960,23040 0,0,10503,6912
+0,3,4555,0,5948,3456+5,12,0,3456,10504,3456
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 82px; text-align: left; width: 220.484375px">“A”<span> Ty-TA—TA” </span>xT</div></div>
+0,0,40960,23040 0,0,14111,27648 0,6912,14112,13824
+0,2,0,0,7038,6912 1,5,0,6912,14112,6912+6,9,0,13824,12349,6912 0,1,0,20736,5973,6912
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 87px; text-align: right; background: #eee; width: 281.4375px"> VA-V the Ty-  P. </div></div>
+0,0,40960,23040 0,0,18012,22080
+1,4,5328,0,12684,7360+6,12,0,7360,18013,7360+15,16,13824,14720,4188,7360
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 87px; width: 156.421875px">P.-V—-y—A</div></div>
+0,0,40960,23040 0,0,10011,29440
+0,3,0,0,9667,7360+4,5,0,7360,7300,7360+6,7,0,14720,7645,7360+8,8,0,22080,3803,7360
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 47.6px; width: 86.609375px">P. A-P.— A”</div></div>
+0,0,40960,23040 0,0,5543,16128
+0,1,0,0,2169,4032+3,4,0,4032,3254,4032+5,7,0,8064,4655,4032+9,10,0,12096,3144,4032
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 84px; text-align: right; width: 289.625px">VA-V “A”TA—TTy- VA-V </div></div>
+0,0,40960,23040 0,0,18536,28416
+0,3,6289,0,12247,7104+5,9,4547,7104,13989,7104+10,14,2553,14208,15983,7104+16,19,6289,21312,12247,7104
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 62.2px; text-align: center; width: 189.71875px"><span>a—bVA-V A</span>11 A—  thex AV— </div></div>
+0,0,40960,23040 0,0,12142,31872 453,0,11236,15936
+0,1,3302,0,5537,5312+2,6,453,5312,11236,5312+8,8,785,10624,2719,5312 0,3,3504,10624,7853,5312+4,4,4307,15936,3527,5312+7,10,2166,21248,7809,5312+12,14,1902,26560,8338,5312
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 31.4px; text-align: left; width: 103.296875px">x theA-V </div></div>
+0,0,40960,23040 0,0,6611,5376
+0,0,0,0,1043,2688+2,7,0,2688,6345,2688
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24px; text-align: left; width: 98.984375px">AV-AV— VA-V-Yo-VA-V</div></div>
+0,0,40960,23040 0,0,6335,6144
+0,5,0,0,5605,2048+7,11,0,2048,4068,2048+12,18,0,4096,5767,2048
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 79px; text-align: left; background: #eee; width: 249.390625px">a—bTA—T</div></div>
+0,0,40960,23040 0,0,15961,20160
+0,1,0,0,7033,6720+2,5,0,6720,13207,6720+6,6,0,13440,3130,6720
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 66px; text-align: left; background: #eee; width: 198.1875px"> x V- A” “A” V </div></div>
+0,0,40960,23040 0,0,12684,16896
+1,4,0,0,7549,5632+6,11,0,5632,10882,5632+13,13,0,11264,2890,5632
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 42.1px; text-align: left; background: #eee; width: 249.640625px">YoAV— the  V11 V-A— TA—T </div></div>
+0,0,40960,23040 0,0,15977,10752
+0,8,0,0,13107,3584+11,18,0,3584,12142,3584+20,23,0,7168,7067,3584
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 74px; text-align: left; width: 235.765625px">V-<span>A—A—</span></div></div>
+0,0,40960,23040 0,0,15089,12544 0,0,15090,12544
+0,1,0,0,4803,6272 0,2,4803,0,10287,6272+3,3,0,6272,4197,6272
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.1px; text-align: right; width: 98.375px"><span> YoVA—</span> A—</div></div>
+0,0,40960,23040 0,0,6296,4096 0,0,4898,2048
+1,5,0,0,4898,2048 0,1,4898,0,1399,2048+2,2,4929,2048,1367,2048
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 83px; text-align: left; width: 269.0px"> Yo <span> V- A— A </span></div></div>
+0,0,40960,23040 0,0,17216,14080 0,0,17217,14080
+1,3,0,0,7012,7040 1,4,7012,0,10205,7040+5,7,0,7040,9312,7040
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 81px; text-align: right; width: 311.6875px"><span> A </span> A-V A-V </div></div>
+0,0,40960,23040 0,0,19948,13696 0,0,4604,6848
+1,2,0,0,4604,6848 1,6,4604,0,15345,6848+7,7,16402,6848,3546,6848
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 46px; text-align: right; background: #eee; width: 167.140625px"><span> A A” </span>A— 11 AV—</div></div>
+0,0,40960,23040 0,0,10697,7808 0,0,6195,3904
+1,5,0,0,6195,3904 0,1,6195,0,4502,3904+3,8,731,3904,9966,3904

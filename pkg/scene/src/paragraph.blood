@@ -21,6 +21,9 @@ priv struct Look {
     source: Option<bvideo.contract.SourcePos>
     /// All of it, because the painter needs more than layout.
     style: Style
+    /// Chromium drops the effect of a space at the end of a line on the text right inside of such an
+    /// element, wherever the line starts.
+    is_decorated: bool
     /// Place in the list of faces.
     face: u64 = 0
     /// In 1/65536 px, as `font` has it, and so is the spacing.
@@ -68,6 +71,12 @@ priv struct Paragraph {
     box_source: Option<bvideo.contract.SourcePos> = .None
 }
 
+/// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
+/// background colour has to be visible, and an outline, for example, does not count.
+priv fn is_decorated(s: Style) -> bool {
+    (s.background.a * 255.0).round() > 0.0 || s.gradient.is_some() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
+}
+
 /// Whether the place of an absolute box depends on what is around it.
 priv fn stays_in_flow(s: Style) -> bool {
     (s.inset.a == .Auto && s.inset.c == .Auto) || (s.inset.b == .Auto && s.inset.d == .Auto)
@@ -82,7 +91,7 @@ priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut 
 /// Reads the inline elements and text nodes of the box at `at`.
 priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
     let p = Paragraph {}
-    p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone() })
+    p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone(), is_decorated: b.boxes[at].is_decorated })
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.found) { p = Paragraph {} }
@@ -130,7 +139,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
     let own = p.looks.len()
-    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone() })
+    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone(), is_decorated: is_decorated(s) })
     let (open, from) = (p.parts.len(), p.text.len())
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     if p.is_apart { p.is_split = true }
@@ -250,7 +259,8 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
 /// Units of `font` in one of layout.
 priv const UNIT: i64 = 1024
 
-/// A length of `font` in units of layout. Chromium adds up widths in 32 bits and rounds them up.
+/// A length of `font` in units of layout. Chromium adds up widths in 32 bits and rounds them up, as
+/// recorded in `testdata/text.txt`.
 priv fn round_up(length: i64) -> i64 { (font.to_px(length).to_f32().to_f64() * 64.0).ceil().to_i64() }
 
 /// How far a weight is from the wanted one, in the order that CSS Fonts looks for them.
@@ -408,7 +418,13 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
             let (start, added) = (pen, 0i64)
             while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
                 let g = run.glyphs[at]
-                let space = if from + g.at < line.reset { k.spacing } else { p.looks[line.reset_look].spacing }
+                let around = if from + g.at < line.reset { look } else { line.reset_look }
+                let space = p.looks[around].spacing
+                // Chromium limits a letter to 32,768 px, and breaks text with letters below 0 elsewhere.
+                if space != 0 && (g.advance + space < 0 || g.advance + space >= 32768 * font.ONE) {
+                    found.error("BV5001", "letter-spacing: ${(space.to_f64() / 655.36).round() / 100.0}px", "with it a letter ends before it starts, or is wider than 32,768 px", p.looks[around].source, "Use a value nearer to 0.")
+                    return false
+                }
                 out[i].glyphs.push(font.Glyph { id: g.id, at: from + g.at - out[i].from, x: g.x - start + added, y: g.y, advance: g.advance + space })
                 pen += g.advance
                 added += space

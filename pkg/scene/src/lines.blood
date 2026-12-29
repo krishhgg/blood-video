@@ -1,11 +1,432 @@
-/// Text and inline elements. Not laid out yet, so they are reported.
+/// Breaks a paragraph into lines, and puts its text and inline elements in them.
 namespace bvideo.scene
 
-priv fn lines(boxes: Vec<LayoutBox>, at: u64, write: bool, mut l: Layout) -> Filled {
-    if write { l.found.error("BV5001", "text", "text and inline elements are not laid out yet", boxes[at].source, "Use boxes and images only for now.") }
-    Filled { height: 0 }
+/// Text of one node on one line. Lengths are in layout units, from the top left of the border box
+/// of the box around the lines.
+pub struct Piece {
+    /// Place of the text node in the tree.
+    pub node: u64
+    pub text: str
+    pub color: bvideo.contract.Color
+    /// Place in the list of faces.
+    pub face: u64
+    /// In 1/65536 px, like the glyphs.
+    pub size: i64
+    pub x: i64
+    pub baseline: i64
+    pub width: i64
+    /// Positions count from `x` and the baseline.
+    pub glyphs: Vec<font.Glyph>
+    pub ascent: i64
+    pub descent: i64
 }
 
-priv fn line_widths() -> (i64, i64) {
-    (0, 0)
+/// The part of an inline element that is on one line. `look` is its place in `Paragraph.looks`.
+@derive(Copy, Eq, Show)
+pub struct Fragment { pub node: u64, pub look: u64, pub x: i64, pub y: i64, pub width: i64, pub height: i64 }
+
+/// The lines of one box.
+pub struct Lines { pub pieces: Vec<Piece> = [], pub fragments: Vec<Fragment> = [] }
+
+/// Bytes of text that count as one step of work.
+priv const STEP: u64 = 16
+
+priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+    let p = boxes[at].paragraph
+    let s = boxes[at].style.text
+    let y = 0i64
+    let baseline: Option<i64> = .None
+    let out = Lines {}
+    let line = Cursor {}
+    while line.start < p.text.len() {
+        let end = line_end(p, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
+        let (piece, fragment) = (out.pieces.len(), out.fragments.len())
+        let row = fill_line(p, faces, end, mut line, mut out, mut l)
+        if write && p.is_split && (line.start < p.text.len() || row.width > inside.width) {
+            l.found.error("BV5001", "position: absolute", "a box in the middle of a text is supported only if the text fits on one line", p.box_source, "Put the box before or after the text, and not into an inline element.")
+        }
+        if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
+        let free = std.num.max(inside.width - row.width, 0)
+        let x = inside.x + align_by(s.align, free)
+        let base = inside.y + y + row.up
+        for i in piece..out.pieces.len() {
+            out.pieces[i].x += x
+            out.pieces[i].baseline = base
+        }
+        for i in fragment..out.fragments.len() {
+            out.fragments[i].x += x
+            out.fragments[i].y += base
+        }
+        if baseline.is_none() { baseline = .Some(base) }
+        y += row.up + row.down
+        if write { check_reach(boxes, at, inside.y.abs() + y, mut l) }
+    }
+    if write {
+        // What is left has no line of its own.
+        let left: Vec<u64> = if line.part < p.parts.len() { line.open.clone() } else { [] }
+        for i in line.part..p.parts.len() {
+            if p.parts[i] is .Open { look, .. } { left.push(look) }
+        }
+        for look in left {
+            out.fragments.push(Fragment { node: p.looks[look].place, look, x: inside.x + align_by(s.align, inside.width), y: inside.y + y, width: 0, height: 0 })
+        }
+        l.lines[at] = move out
+    }
+    Filled { height: y, baseline, is_through: p.text.is_empty() }
+}
+
+/// Widths of the longest line: when every possible break is taken, and when none is.
+priv fn line_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let p = boxes[at].paragraph
+    let most = longest(p, faces, .None, mut l)?
+    (if boxes[at].style.text.wraps { longest(p, faces, .Some(0), mut l)? } else { most }, most)
+}
+
+priv fn longest(p: Paragraph, faces: Vec<Face>, room: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
+    let width = 0i64
+    // Chromium takes the narrowest width from the text as it is set on one line.
+    let line = Cursor { is_kept: true }
+    while line.start < p.text.len() {
+        let end = line_end(p, faces, line, room, true, mut l)?
+        let own = width_of(p, faces, line.part, line.start, end, mut l)?
+        // For the narrowest width, Chromium rounds up the places in the node where a line starts and
+        // ends, and not the length between them.
+        if room.is_some() { own += rounded_start(p, faces, line, end, mut l.found) }
+        width = std.num.max(width, own)
+        line.start = end.next
+        while line.part < p.parts.len() && end_of(p.parts[line.part]) <= end.next { line.part += 1 }
+    }
+    width
+}
+
+priv fn rounded_start(p: Paragraph, faces: Vec<Face>, line: Cursor, end: End, mut found: Findings) -> i64 {
+    let shaped = shape(p, faces, line.part, line.start, end, mut found) ?? []
+    // The line can be empty.
+    if shaped.is_empty() { return 0 }
+    let .Text { from, .. } = p.parts[line.part] else { return 0 }
+    let before = p.pen[line.start] - p.pen[from]
+    round_up(before + shaped[0].exact) - round_up(before) - shaped[0].width
+}
+
+priv fn end_of(part: Part) -> u64 {
+    match part { .Text { to, .. } => to, .Open { at, .. } | .Close { at } | .Blank { at } => at }
+}
+
+/// Where the next line starts.
+priv struct Cursor {
+    start: u64 = 0
+    /// The first part that is not finished.
+    part: u64 = 0
+    /// Looks of the elements that started on earlier lines and go on.
+    open: Vec<u64> = []
+    /// Whether it is never set alone, see `is_alone`.
+    is_kept: bool = false
+}
+
+/// The last break where the line still fits, or the first one if none does. Without `room` only
+/// forced breaks count.
+priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>, is_narrowest: bool, mut l: Layout) -> End fails { TooComplex } {
+    let from = line.start
+    // While Chromium measures the narrowest width, every line starts at the left.
+    let is_left = p.looks[0].style.text.align == .Left || is_narrowest
+    let ends: Vec<End> = []
+    for next in from + 1..p.text.len() + 1 {
+        let is_last = next == p.text.len() || p.text.byte(next - 1) == 0x0A
+        if !is_last && (room.is_none() || !p.breaks[next]) { continue }
+        let seen = next
+        while seen > from && (p.text.byte(seen - 1) == 0x20 || p.text.byte(seen - 1) == 0x0A) { seen -= 1 }
+        ends.push(End { seen, past: seen, next, reset: seen, reset_look: 0, is_over: false, is_doubtful: false, is_kept: line.is_kept, is_last })
+        if is_last || p.pen[seen] - p.pen[from] > (room ?? 0) * UNIT { break }
+    }
+    let i = ends.len() - 1
+    // See `width_alone`.
+    let is_free = false
+    spend(mut l, (ends[i].next - from) / STEP)?
+    if room is .Some(most) {
+        let is_too_long = false
+        while true {
+            let alone: Option<i64> = if ends[i].is_last || line.is_kept { .None } else { width_alone(p, line.part, from, ends[i].seen, ends[i].next) }
+            is_free = alone.is_some()
+            if !ends[i].is_last {
+                let (seen, next) = (ends[i].seen, ends[i].next)
+                // The narrowest width is measured without setting anything again.
+                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { char_end(p.text, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
+            }
+            spend(mut l, 1 + (ends[i].next - from) / STEP)?
+            let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
+            let own = 0i64
+            for s in shaped { own += s.width }
+            // What the line takes, and the room that Chromium wants for it.
+            let width = alone ?? own
+            if alone.is_none() && !shaped.is_empty() {
+                let last = shaped[shaped.len() - 1]
+                width += needed_width(p, last, if i == 0 || ends[i].is_last { last.to } else { ends[i - 1].next }) - last.width
+            }
+            is_too_long = width > most + 1
+            // The width of `width_alone` only helps if it is shorter by a pixel or more.
+            let is_near = own > most + 1 && own - width < PX
+            // Every width is rounded up, and Chromium makes up for that with one unit.
+            ends[i].is_doubtful = is_too_long || is_near || is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
+            if i == 0 || !ends[i].is_doubtful { break }
+            // From here Chromium goes back to the same place.
+            if !is_too_long && element_at(p, line.part, ends[i]) is .Some((_, true)) { break }
+            // A break that fits only as long as the text after it moves its last glyph is tried and
+            // given up. Then a space before it in the same node is taken away with its effect.
+            let end = ends[i]
+            if is_left && end.seen == end.next && !end.is_last && is_within(p, line.part, ends[i - 1].next, end.next) {
+                is_left = width_of(p, faces, line.part, from, End { past: char_end(p.text, end.next), ..end }, mut l)? > most + 1
+            }
+            i -= 1
+        }
+        ends[i].is_over = is_too_long
+        let end = ends[i]
+        if !end.is_last && end.seen < end.next {
+            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: char_end(p.text, end.next), reset: end.next, ..end }, mut l)? <= most + 1
+            ends[i].is_over = !is_room
+            if is_room || is_too_long {
+                if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
+                if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i]) }
+            }
+        }
+    }
+    ends[i]
+}
+
+/// Whether a space at the end of a line keeps its effect on the text around it, which is in this part.
+/// It does not in lines that do not start at the left, and not in an element that `is_decorated`.
+/// While Chromium measures the narrowest width, that does not count.
+priv fn keeps_space(p: Paragraph, part: u64, is_left: bool, is_narrowest: bool) -> bool {
+    if !is_left { return false }
+    if is_narrowest { return true }
+    if p.parts[part] is .Text { look, .. } { !p.looks[look].is_decorated } else { true }
+}
+
+/// If the space at a break does not keep its effect and starts an element, Chromium goes back one more
+/// break if the space has room only as long as the text after it moves it.
+priv fn is_space_too_wide(p: Paragraph, faces: Vec<Face>, first: u64, end: End, room: i64, is_left: bool, is_narrowest: bool, mut l: Layout) -> bool fails { TooComplex } {
+    let .Some((part, _)) = element_at(p, first, end) else { return false }
+    if keeps_space(p, part, is_left, is_narrowest) { return false }
+    if p.pen[end.next] - p.pen[end.seen] > room * UNIT { return false }
+    width_of(p, faces, part, end.seen, End { seen: end.next, past: end.next, reset: end.next, ..end }, mut l)? > room
+}
+
+/// The text that starts with the space at a break, if there is more of it and an element starts right
+/// before it. The second value says whether two elements end between the last glyph and that element.
+priv fn element_at(p: Paragraph, first: u64, end: End) -> Option<(u64, bool)> {
+    if end.is_last || end.seen == end.next { return .None }
+    // How many elements ended since the last start of one, and whether that ever were two.
+    let (closed, ends_two, is_open) = (0u64, false, false)
+    for i in first..p.parts.len() {
+        match p.parts[i] {
+            .Text { from, to, .. } => {
+                if from >= end.seen {
+                    return if is_open && from == end.seen && end.next < to { Option.Some((i, ends_two)) } else { .None }
+                }
+                closed = 0
+                ends_two = false
+                is_open = false
+            },
+            .Open { .. } => {
+                closed = 0
+                is_open = true
+            },
+            .Close { .. } => {
+                closed += 1
+                if closed > 1 { ends_two = true }
+                is_open = false
+            },
+            .Blank { .. } => {},
+        }
+    }
+    .None
+}
+
+/// Text that goes on after a line can still move the last glyph of the line, as if there was no
+/// break. A space at the end of the line moves it if the line starts at the left. In other lines it
+/// is taken away with its effect, and so it is in the text of an element that `is_decorated`. Where a
+/// node ends there are exceptions. `is_whole` says that
+/// Chromium did not have to look for a break in the node: it fits with the space at its end, or it
+/// has no break. See also `width_alone`.
+priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_left: bool, is_narrowest: bool, is_whole: bool) -> u64 {
+    for i in first..p.parts.len() {
+        let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
+        if b < next { continue }
+        let keeps = keeps_space(p, i, is_left, is_narrowest)
+        if b == next && a < seen && seen < next && is_whole {
+            return if keeps || is_alone(p, std.num.max(a, from) + 1, seen) { next } else { seen }
+        }
+        if next < b { return if a < seen && !keeps { seen } else { next } }
+        // One more character behind a node, which only the space before a <br> does not have.
+        return if next < p.text.len() { char_end(p.text, next) } else { next }
+    }
+    next
+}
+
+/// Whether the space at a break is the end of the node that the last glyph is in.
+priv fn ends_node(p: Paragraph, first: u64, end: End) -> bool {
+    for i in first..p.parts.len() {
+        if p.parts[i] is .Text { from, to, .. } && to >= end.next { return to == end.next && from < end.seen && end.seen < end.next }
+    }
+    false
+}
+
+/// Chromium sets a line as if there was nothing after it if every place in it depends on the text
+/// around, so that there is none to go on from. That can make the line longer, but to see whether it
+/// fits, Chromium takes the width it has among the other text of its node. If the rest of the node has
+/// no such place either, it adds what the end of the node would be longer without the next one. This
+/// returns that width, or none for other lines.
+priv fn width_alone(p: Paragraph, first: u64, from: u64, seen: u64, next: u64) -> Option<i64> {
+    for i in first..p.parts.len() {
+        let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
+        if b < next && b < seen { continue }
+        // The space can also be in another node than the last glyph.
+        if a > from || !is_alone(p, from, next) { return .None }
+        let longer = if is_alone(p, from, b) { p.ends[i] } else { 0 }
+        let safe = std.num.min(seen + 1, b)
+        while safe < b && !p.is_safe[safe] { safe += 1 }
+        return .Some(round_up(p.pen[safe] - p.pen[from] + longer) - round_up(p.pen[safe] - p.pen[a]) + round_up(p.pen[seen] - p.pen[a]))
+    }
+    .None
+}
+
+/// The room that Chromium wants for the last node of a line. It sets only the glyphs at the ends of a
+/// line again, as far as they depend on the text around, and rounds up the width of each end. What is
+/// between them goes from one place in the text of the node to another, and both are rounded up. The
+/// right end counts only if an earlier break is in the same node. `before` is the break before this one.
+/// Measured in Chromium: `testdata/fits.txt`.
+priv fn needed_width(p: Paragraph, s: Shaped, before: u64) -> i64 {
+    let .Text { from, .. } = p.parts[s.part] else { return s.width }
+    let (first, last) = (s.from, s.to)
+    while first < s.to && !p.is_safe[first] { first += 1 }
+    while last > s.from && !p.is_safe[last] { last -= 1 }
+    if first > last { return s.width }
+    let (start, rest) = (0i64, 0i64)
+    for g in s.glyphs {
+        if s.from + g.at < first { start += g.advance }
+        if s.from + g.at >= last { rest += g.advance }
+    }
+    // The end can also be as it is in the middle of the text.
+    let is_set = before > from && before < s.to && rest != p.pen[s.to] - p.pen[last]
+    if !is_set && first == s.from { return s.width }
+    let place = p.pen[first] - p.pen[from]
+    let end = if is_set { p.pen[last] - p.pen[from] } else { place + s.exact - start }
+    round_up(start) + round_up(end) - round_up(place) + if is_set { round_up(rest) } else { 0 }
+}
+
+/// Chromium sets the last glyphs of a line again if the space after them moves them. If that space
+/// ends its node, they get the letter spacing of the element around the break.
+priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End) {
+    if p.is_safe[end.seen] { return }
+    // The element that the break is in, and how many others opened after it.
+    let around: Option<u64> = .None
+    let depth = 0u64
+    for i in first..p.parts.len() {
+        match p.parts[i] {
+            .Text { look, from: a, to: b, .. } => {
+                if around.is_some() || b > end.next { break }
+                if b == end.next && a < end.seen { around = .Some(look) }
+            },
+            .Open { .. } => if around.is_some() { depth += 1 },
+            .Close { .. } => if around is .Some(look) {
+                if depth > 0 { depth -= 1 } else { around = .Some(p.looks[look].parent) }
+            },
+            .Blank { .. } => {},
+        }
+    }
+    let .Some(look) = around else { return }
+    end.reset_look = look
+    end.reset = end.seen - 1
+    while end.reset > from && !p.is_safe[end.reset] { end.reset -= 1 }
+}
+
+/// Whether two places are in the same node, and more of it follows.
+priv fn is_within(p: Paragraph, first: u64, from: u64, to: u64) -> bool {
+    for i in first..p.parts.len() {
+        if p.parts[i] is .Text { from: a, to: b, .. } && b > from { return a < from && to < b }
+    }
+    false
+}
+
+/// The width of a line which starts at `from` in part `first`.
+priv fn width_of(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, end: End, mut l: Layout) -> i64 fails { TooComplex } {
+    spend(mut l, 1 + (end.next - from) / STEP)?
+    let width = 0i64
+    for s in shape(p, faces, first, from, end, mut l.found) ?? [] { width += s.width }
+    width
+}
+
+/// What a line takes up, measured from its baseline.
+@derive(Copy)
+priv struct Row { width: i64 = 0, up: i64, down: i64 }
+
+fn Row.reach(mut r: Row, k: Look) {
+    r.up = std.num.max(r.up, k.up)
+    r.down = std.num.max(r.down, k.down)
+}
+
+/// Puts the parts of a line next to each other, and moves on to the next line.
+priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row {
+    let row = Row { up: p.looks[0].up, down: p.looks[0].down }
+    let is_forced = p.text.byte(end.next - 1) == 0x0A
+    // If Chromium finds no earlier break, it goes back to the end of the second element that ends in
+    // front of the space. A line that starts there is never set alone.
+    line.is_kept = end.is_doubtful && element_at(p, line.part, end) is .Some((_, true))
+    // The open elements, and which fragments are theirs.
+    let open: Vec<(u64, u64)> = []
+    let later: Vec<u64> = []
+    let shaped = shape(p, faces, line.part, line.start, end, mut l.found) ?? []
+    let done = 0u64
+    for look in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, mut row, mut out))) }
+    while line.part < p.parts.len() {
+        match p.parts[line.part] {
+            .Text { node, look, from, to, .. } => {
+                if from >= end.next { break }
+                if done < shaped.len() {
+                    let s = shaped[done]
+                    let k = p.looks[look]
+                    out.pieces.push(Piece { node, text: p.text[s.from..s.to].clone(), color: k.style.text.color, face: k.face, size: font.drawn_size(k.size), x: row.width, baseline: 0, width: s.width, glyphs: s.glyphs.clone(), ascent: k.ascent, descent: k.descent })
+                    row.width += s.width
+                    done += 1
+                }
+                if to > end.next { break }
+            },
+            .Open { look, at, is_empty } => {
+                // An element moves to the next line together with the text in it, but if the space
+                // was too much, a part without text stays behind.
+                if at > end.next || (at == end.next && (is_forced || !(is_empty || end.is_over))) { break }
+                if line.is_kept && at == end.seen && !is_empty { break }
+                if at == end.next && !is_empty {
+                    later.push(look)
+                    line.part += 1
+                    continue
+                }
+                for outer in later { row.reach(p.looks[outer]) }
+                open.push((look, start_fragment(p.looks[look], look, mut row, mut out)))
+            },
+            .Close { at } => {
+                if at > end.next { break }
+                let (_, i) = open.pop() ?? break
+                out.fragments[i].width = row.width - out.fragments[i].x
+            },
+            .Blank { at } => {
+                if at > end.next { break }
+                // With it, the elements around it start here.
+                for look in later { row.reach(p.looks[look]) }
+            },
+        }
+        line.part += 1
+    }
+    for (look, i) in open {
+        out.fragments[i].width = row.width - out.fragments[i].x
+        line.open.push(look)
+    }
+    for look in later { line.open.push(look) }
+    line.start = end.next
+    row
+}
+
+priv fn start_fragment(k: Look, look: u64, mut row: Row, mut out: Lines) -> u64 {
+    row.reach(k)
+    out.fragments.push(Fragment { node: k.place, look, x: row.width, y: -k.ascent, width: 0, height: k.ascent + k.descent })
+    out.fragments.len() - 1
 }
