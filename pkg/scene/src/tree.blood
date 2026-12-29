@@ -40,6 +40,7 @@ pub struct Tree {
     /// Places in `nodes` that a removed node has left.
     priv free: Vec<u64>
     /// Sorted by id. The place is `NONE` until the node is created and after it is removed.
+    /// The next message drops the ids of removed nodes, so that they do not pile up.
     priv ids: Vec<Entry>
     /// Nodes other than the root without a parent.
     priv loose: u64
@@ -263,6 +264,7 @@ priv fn insert(mut t: Tree, parent_id: u32, id: u32, before_id: u32) -> () fails
         after = place_of(t, before_id)?
         if after == node || t.nodes[after].parent != parent { fail Problem.NotAChild }
     }
+    if node == parent { fail Problem.Cycle }
     // A node without children cannot contain its new parent.
     if t.nodes[node].first != NONE {
         let above = parent

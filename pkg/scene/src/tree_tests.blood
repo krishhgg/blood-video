@@ -101,6 +101,8 @@ test "messages that do not fit the tree are refused" {
         ([put(1, 2, 2)], 0, .NotAChild),
         ([put(2, 1, 0)], 0, .Cycle),
         ([put(1, 1, 0)], 0, .Cycle),
+        ([put(3, 3, 0)], 0, .Cycle),
+        ([make(5), put(5, 5, 0)], 1, .Cycle),
         ([make(5)], 1, .LeftOutside),
     ]
     for (ops, op, problem) in cases {
@@ -108,6 +110,20 @@ test "messages that do not fit the tree are refused" {
     }
     assert problem_of([put(4, 1, 0)])? == .None
     assert problem_of([.Remove { id: 2 }, make(5), put(0, 5, 0)])? == .None
+    assert problem_of([make(5), .Remove { id: 5 }])? == .None
+}
+
+test "a parent without its last child can get another one" {
+    let t = small()?
+    t.apply([.Remove { id: 4 }, make(5), put(0, 5, 0)])?
+    assert [t.node(c).id for c in t.children(ROOT)] == [1, 5]
+}
+
+test "a problem names the operation" {
+    let d = BadScene { op: 3, problem: .Cycle }.to_diagnostic()
+    assert d.code == "BV9002"
+    assert d.feature == "scene operation 3"
+    assert d.message == "the node would be inside itself"
 }
 
 test "a removed id cannot come back in the message that removes it" {
@@ -137,6 +153,14 @@ test "nesting has a limit" {
         assert chain(512, inwards) == .None
         assert chain(513, inwards).map({ move b => b.problem }) == .Some(.TooDeep)
     }
+}
+
+test "a branch cannot go below the limit" {
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = [make(i) for i in 1..513u32]
+    for i in 1..513u32 { ops.push(put(i - 1, i, 0)) }
+    t.apply(ops)?
+    assert (try t.apply([make(600), make(601), put(600, 601, 0), put(512, 600, 0)])).err() == .Some(BadScene { op: 3, problem: .TooDeep })
 }
 
 test "names have a limit" {
