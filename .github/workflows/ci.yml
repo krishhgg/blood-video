@@ -51,6 +51,10 @@ jobs:
       - name: Run and count the hardware tests
         if: runner.os == 'macOS'
         run: bash pkg/encode_mac/tools/count_hardware_tests.sh
+      # The frames must have the same bytes with and without the optimizer.
+      - name: Run the drawing tests in a release build
+        if: runner.os == 'Linux'
+        run: blood test pkg/draw --release
       # ffmpeg only makes the input and checks the output. Our code does not use it.
       - name: Install ffmpeg for the MP4 check
         if: runner.os == 'Linux'
