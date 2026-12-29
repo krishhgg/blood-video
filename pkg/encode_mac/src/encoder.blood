@@ -76,6 +76,8 @@ pub linear struct Encoder {
     priv semaphore: Ref
     priv context: std.ffi.MutPtr<u64>
     priv rules: bvideo.contract.FrameRules
+    /// The rules that a muxer applies, so that no packet leaves here that it would refuse.
+    priv packet_rules: bvideo.contract.PacketRules
     /// Surfaces that the renderer holds.
     priv held: u64
     priv sent: u64
@@ -290,7 +292,7 @@ priv fn open_with(config: Config, kind: Kind) -> Encoder needs { Apple, std.Unsa
     let session: Option<Ref> = if kind is .Absent { .None } else { .Some(open_session(mut owned, config, kind, context)?) }
     Encoder {
         config, owned: std.mem.take(mut owned), device, queue, pipeline, sources, encodable, session, semaphore, context,
-        rules: bvideo.contract.FrameRules.new(), held: 0, sent: 0, received: 0, ready: [], sets: [], uploaded: 0,
+        rules: bvideo.contract.FrameRules.new(), packet_rules: bvideo.contract.PacketRules.new(), held: 0, sent: 0, received: 0, ready: [], sets: [], uploaded: 0,
         finished: false, broken: .None,
     }
 }
@@ -363,7 +365,7 @@ priv fn ticks(time: MediaTime, timescale: u32) -> i64 fails { bvideo.contract.Me
 
 /// Move a decode time back by `shift` ticks, the same for every packet of a video.
 priv fn decode_time(decode: i64, pts: i64, shift: u64) -> i64 fails { bvideo.contract.MediaError } {
-    let dts = decode - shift.to_i64()
+    let dts = std.i64.checked_sub(decode, shift.to_i64()) catch { _ => fail failed("a decode time is out of range") }
     if dts > pts { fail failed("the encoder reorders more pictures than expected") }
     dts
 }
@@ -383,6 +385,11 @@ priv fn read_packet(sample: Ref, config: Config) -> bvideo.contract.Packet needs
     }
 }
 
+/// The contract blames the caller for a bad packet, but this one came from the encoder.
+priv fn unusable(error: bvideo.contract.MediaError) -> bvideo.contract.MediaError {
+    if error is .Invalid { why } { failed("no muxer can take the encoder's output: ${why}") } else { error }
+}
+
 /// Take one result of the encoder, waiting for at most `wait_ms`. Returns false if none came.
 priv fn take_output(mut e: Encoder, wait_ms: u64) -> bool needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     let deadline = if wait_ms == 0 { 0 } else { System.deadline(0, wait_ms.to_i64() * 1000000) }
@@ -396,8 +403,12 @@ priv fn take_output(mut e: Encoder, wait_ms: u64) -> bool needs { Apple, std.Uns
     let packet = read_packet(Ref { raw }, e.config)?
     if packet.key {
         let sets = parameter_sets(some(Video.format(Ref { raw }), "sample format")?)?
-        if e.sets.is_empty() { e.sets = move sets } else if e.sets != sets { fail failed("the encoder changed its configuration") }
+        if e.sets.is_empty() {
+            e.sets = move sets
+            let _ = e.packet_rules.add_track(track_of(e)?) catch { error => fail unusable(error) }
+        } else if e.sets != sets { fail failed("the encoder changed its configuration") }
     }
+    e.packet_rules.check(0, packet) catch { error => fail unusable(error) }
     e.rules.packet(packet)?
     e.ready.push(move packet)
     true
@@ -477,9 +488,14 @@ priv fn surface_picture(c: Config) -> bvideo.contract.Picture {
     bvideo.contract.Picture { format: .Bgra8, color: .Srgb, alpha: .Opaque, width: c.width, height: c.height }
 }
 
+/// Repeat the first encoder error.
+priv fn check_unbroken(e: Encoder) fails { bvideo.contract.MediaError } {
+    if e.broken is .Some(why) { fail failed(why) }
+}
+
 /// Refuse a call that comes after `finish` or after an encoder error.
 priv fn check_open(e: Encoder) fails { bvideo.contract.MediaError } {
-    if e.broken is .Some(why) { fail failed(why) }
+    check_unbroken(e)?
     if e.finished { fail invalid("finish was already called") }
 }
 
@@ -604,7 +620,12 @@ priv fn drain(mut e: Encoder) -> bvideo.contract.EncodeReport needs { Apple, std
 
 /// The track for a muxer. Known once the first packet exists.
 pub fn Encoder.track(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
+    check_unbroken(e)?
     if e.sets.is_empty() { fail invalid("there is no packet yet") }
+    track_of(e)?
+}
+
+priv fn track_of(e: Encoder) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
     bvideo.contract.Track {
         timescale: e.config.timescale,
         format: .H264 { width: e.config.width, height: e.config.height, color: .Bt709Limited, config: decoder_config(e.sets)? },

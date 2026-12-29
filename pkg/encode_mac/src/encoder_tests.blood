@@ -200,6 +200,33 @@ test "with B-frames packets still follow the contract at every frame rate" {
 
 @target(os: "macos")
 @tag("hardware")
+test "a packet that no muxer could take stops the video with a clear error" {
+    provide { Apple, std.Unsafe } {
+        // Opened for 0.1 seconds a picture, but later pictures last a second. With B-frames that puts
+        // more than `MAX_INT` ticks between decoding and showing one.
+        let config = Config { timescale: 1000000000, frame_duration: 100000000, reorder: true, ..SMALL }
+        let .Some(e) = open_or_skip(config, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let result = try {
+            let pts: i64 = 0
+            for n in 0u64..12 {
+                let .Surface { frame } = e.acquire(5000)? else { fail invalid("no surface") }
+                let duration: u64 = if n < 4 { 100000000 } else { 1000000000 }
+                e.encode(.Gpu { frame }, pts, duration, mut out)?
+                pts += duration.to_i64()
+            }
+            let _ = e.finish(mut out)?
+            "none"
+        } catch { e => code_of(e) }
+        assert result == "failed"
+        assert (e.broken ?? "").contains("too long before the show time")
+        for p in out { assert p.dts <= p.pts && (p.pts - p.dts).to_u64() <= bvideo.contract.MAX_INT }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
 test "the encoder is set to High profile and requires hardware" {
     provide { Apple, std.Unsafe } {
         let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
@@ -315,6 +342,7 @@ test "an encoder error in the middle of a video is repeated by every later call"
             assert (try { e.encode(.Gpu { frame: fifth }, 4, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
             assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
             assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { let _ = e.track()?; "none" } catch { e => code_of(e) }) == "failed"
             e.release(held)?
         }
     }
@@ -450,7 +478,9 @@ test "times must use our timescale and be set" {
 
 test "decode times move back, and one that stays too late is refused" {
     assert decode_time(4004, 2002, 4004)? == 0 && decode_time(0, 0, 4)? == -4 && decode_time(7, 7, 0)? == 7
-    assert (try { let _ = decode_time(9, 4, 4)?; "none" } catch { e => code_of(e) }) == "failed"
+    for (decode, pts) in [(9i64, 4i64), (std.i64.MIN, 0)] {
+        assert (try { let _ = decode_time(decode, pts, 4)?; "none" } catch { e => code_of(e) }) == "failed"
+    }
 }
 
 test "the decoder configuration holds the parameter sets" {
