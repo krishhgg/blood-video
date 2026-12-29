@@ -290,12 +290,8 @@ test "what cannot be drawn yet is reported" {
         let nothing = box(0.0, 0.0, 0.0, 0.0)
         let shape = rounded(nothing, 0.0, 0.0, 0.0, 0.0)
         let first = fill(nothing, 0)
-        for (command, feature) in [
-            (bvideo.contract.Command.PushLayer { opacity: 1.0 }, "opacity layers"),
-            (bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }, "box shadows"),
-        ] {
-            assert problem(small(1, 1, [first.clone(), command.clone()])) == .Some(Error.Unsupported { feature: feature.clone(), command: 1 })
-        }
+        let shadow = bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }
+        assert problem(small(1, 1, [first, shadow])) == .Some(Error.Unsupported { feature: "box shadows", command: 1 })
     }
 }
 
@@ -430,6 +426,6 @@ test "a gradient too steep for its numbers has its last colour" {
     }
     let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
     let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
-    assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep) is .Solid { .. }
-    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep) is .Linear { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep, 1.0) is .Solid { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Linear { .. }
 }

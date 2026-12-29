@@ -229,6 +229,12 @@ priv fn read(a: Album, view: View, y: u64, first: u64, from: u64, to: u64, mut o
 /// Whether columns stay upright and rows level. A turn by 180 degrees and a mirrored picture count too.
 priv fn is_upright(m: Matrix) -> bool { m.b == 0.0 && m.c == 0.0 }
 
+/// Whether each pixel of the surface shows one pixel of the picture, or of its smaller copy, as it is.
+priv fn is_as_is(v: View) -> bool {
+    let m = v.map
+    is_upright(m) && m.a == 1.0 && m.d == 1.0 && m.e == m.e.floor() && m.f == m.f.floor()
+}
+
 priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
     let m = view.map
     let (left, top) = (view.part.x.to_f64(), view.part.y.to_f64())

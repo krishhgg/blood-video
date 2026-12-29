@@ -25,6 +25,8 @@ pub enum Error {
     OutsidePicture { command: u64 },
     /// The smaller copies of pictures for this list would take more than `MAX_COPY_BYTES`.
     TooManyCopies { command: u64 },
+    /// The layers inside each other from here on would take more than `MAX_LAYER_BYTES`.
+    TooManyLayers { command: u64 },
 }
 
 /// Draws lists with the fonts and pictures it was given. Keep one for a whole video, so that glyphs
@@ -59,9 +61,13 @@ priv enum Step {
     Fill { shape: Shape, paint: Paint },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
-    Image { shape: Shape, view: View },
+    /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer.
+    Image { shape: Shape, view: View, weight: u32, plain: bool },
     PushClip { shape: Shape },
     PopClip,
+    /// The steps from here to `end` draw on a layer.
+    PushLayer { area: Area, weight: u32, plain: bool, end: u64 },
+    PopLayer,
 }
 
 /// A list that is ready to be drawn.
@@ -103,36 +109,65 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     let ink = Ink { bytes: [], places: Map.new(), limit: ink_limit }
     let matrix = IDENTITY
     let outer: Vec<Matrix> = []
-    let clips = 0u64
+    let fences: Vec<Fence> = []
+    let groups: Vec<Group> = []
+    // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
+    let counted: Vec<bool> = []
     for i in 0..list.commands.len() {
+        let before = steps.len()
         match list.commands[i] {
             .PushTransform { matrix: inner } => {
                 outer.push(matrix)
+                if groups.len() > 0 { groups[groups.len() - 1].real = true }
                 let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
                 matrix = next
             },
             .PopTransform => { matrix = outer.pop() ?? IDENTITY },
             .PushClip { shape } => {
-                clips += 1
-                if clips * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
-                steps.push(Step.PushClip { shape: outline(shape, matrix, w, h) })
+                if groups.len() > 0 { groups[groups.len() - 1].real = true }
+                if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
+                let shape = outline(shape, matrix, w, h)
+                fences.push(Fence { step: steps.len(), area: common(room_of(fences, w, h), area_of(shape, w)) })
+                steps.push(Step.PushClip { shape })
             },
             .PopClip => {
-                clips -= 1
+                fences.truncate(fences.len() - 1)
                 steps.push(Step.PopClip)
             },
             .FillRect { rect, color } => {
                 let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h)
-                steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color) } })
+                steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color, 1.0) } })
             },
-            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color) } }),
+            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color, 1.0) } }),
             .FillRing { outer: around, inner, color } => {
-                steps.push(Step.Ring { outer: outline(around, matrix, w, h), inner: outline(inner, matrix, w, h), color: rgba(color) })
+                steps.push(Step.Ring { outer: outline(around, matrix, w, h), inner: outline(inner, matrix, w, h), color: rgba(color, 1.0) })
             },
             .FillLinearGradient { shape, start, end, stops } => {
-                steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix) })
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
-            .PushLayer { .. } | .PopLayer => fail Error.Unsupported { feature: "opacity layers", command: i },
+            .PushLayer { opacity } => {
+                counted.push(opacity < 1.0)
+                if opacity < 1.0 {
+                    groups.push(Group { opacity, command: i, step: steps.len(), room: room_of(fences, w, h), fences: fences.len(), area: NO_AREA, seen: 0, last: (0, 0), real: false, depth: 0 })
+                    // Does nothing until `close` fills it in.
+                    steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, end: steps.len() })
+                }
+            },
+            .PopLayer => {
+                if (counted.pop() ?? false) && (try groups.pop()) is .Ok(group) {
+                    let n = groups.len()
+                    // The clips between this group and the layer that it is drawn on.
+                    let around = fences[if n > 0 { groups[n - 1].fences } else { 0 }..fences.len()]
+                    let deep = close(mut steps, group, list, matrix, around)
+                    if deep * w.to_u64() * BAND * 4 > MAX_LAYER_BYTES { fail Error.TooManyLayers { command: group.command } }
+                    if n > 0 && group.seen > 0 && weight_of(group.opacity) is .Some(_) {
+                        groups[n - 1].seen += 1
+                        groups[n - 1].real = true
+                        groups[n - 1].area = both(groups[n - 1].area, group.area)
+                        groups[n - 1].depth = std.num.max(groups[n - 1].depth, deep)
+                    }
+                }
+            },
             .BoxShadow { .. } => fail Error.Unsupported { feature: "box shadows", command: i },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
@@ -141,7 +176,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 // A picture that cannot be seen needs no copy.
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of(mut d.album, number, from, to, matrix)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
-                if view is .Some(view) { steps.push(Step.Image { shape, view }) }
+                if view is .Some(view) { steps.push(Step.Image { shape, view, weight: 256, plain: true }) }
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
@@ -153,8 +188,60 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 steps.push(Step.Glyphs { text })
             },
         }
+        if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, w) }
     }
     Plan { steps, ink }
+}
+
+/// What the open clips leave of the surface.
+priv fn room_of(fences: Vec<Fence>, width: u32, height: u32) -> Area {
+    if fences.is_empty() { Area { left: 0, top: 0, right: width.to_u64(), bottom: height.to_u64() } } else { fences[fences.len() - 1].area }
+}
+
+/// Counts the last step for the group that it is in, if any of it can be seen.
+priv fn note(mut g: Group, steps: Vec<Step>, command: u64, width: u32) {
+    let at = steps.len() - 1
+    let (area, alone) = match steps[at] {
+        .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
+        .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
+        .Image { shape, .. } => (area_of(shape, width), true),
+        // Clear letters count, unlike everything else that is clear.
+        .Glyphs { text } => (area_of_text(text), false),
+        _ => return
+    }
+    if is_empty(common(area, g.room)) { return }
+    if !alone { g.real = true }
+    g.area = both(g.area, area)
+    g.seen += 1
+    g.last = (command, at)
+}
+
+/// Ends a group: with a layer, without one, or with nothing if it cannot be seen. Returns how many layers
+/// lie inside each other now.
+priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList, m: Matrix, around: [Fence]) -> u64 {
+    let weight = weight_of(g.opacity) ?? 0
+    if weight == 0 || g.seen == 0 {
+        steps.truncate(g.step)
+        return 0
+    }
+    if g.real || g.seen > 1 {
+        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(steps, around, g.area, list.height.to_u64(), false), end: steps.len() }
+        steps.push(Step.PopLayer)
+        return g.depth + 1
+    }
+    let (command, at) = g.last
+    let changed = match steps[at] {
+        .Fill { shape, paint } => Step.Fill { shape: shape.clone(), paint: match list.commands[command] {
+            .FillRect { color, .. } | .FillRoundedRect { color, .. } => Paint.Solid { color: rgba(color, g.opacity) },
+            .FillLinearGradient { start, end, stops, .. } => linear_paint(start, end, stops, m, g.opacity),
+            _ => paint.clone(),
+        } },
+        .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
+        .Image { shape, view, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: is_as_is(view) && is_plain(steps, around, g.area, list.height.to_u64(), true) },
+        _ => return 0
+    }
+    steps[at] = changed
+    0
 }
 
 priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
@@ -175,85 +262,127 @@ priv struct Mask {
     coverage: Vec<u8>
 }
 
+/// Rows that one worker needs again and again.
+priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8> }
+
 /// Draws all steps on the rows that start at `top`. `rows` are the bytes of the band.
 priv fn draw_band(plan: Plan, album: Album, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
-    let cells = Vec.filled(width + 2, 0i64)
-    let coverage = Vec.filled<u8>(width, 0)
-    let hole_coverage = Vec.filled<u8>(width, 0)
-    let colors = Vec.filled<u8>(width * 4, 0)
+    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0) }
     let clips: Vec<Mask> = []
-    for step in plan.steps {
-        match step {
-            .PushClip { shape } => {
-                let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
-                for i in 0..count {
-                    let span = clipped(cover(shape, top + i, mut cells, mut coverage), clips, i, width, mut coverage)
-                    for x in span.from..span.to { mask.coverage[i * width + x] = coverage[x] }
-                    mask.spans.push(span)
-                }
-                clips.push(move mask)
-            },
-            .PopClip => { clips.truncate(clips.len() - 1) },
-            .Ring { outer, inner, color } => {
-                for y in std.num.max(outer.top, top)..std.num.min(outer.bottom, top + count) {
-                    let i = y - top
-                    let around = cover(outer, y, mut cells, mut coverage)
-                    let hole = cover(inner, y, mut cells, mut hole_coverage)
-                    for x in std.num.max(hole.from, around.from)..std.num.min(hole.to, around.to) {
-                        coverage[x] = if coverage[x] > hole_coverage[x] { coverage[x] - hole_coverage[x] } else { 0 }
-                    }
-                    // Left and right of the hole. The pixels inside it stay as they are.
-                    let middle = std.num.clamp(hole.full_from, around.from, around.to)
-                    let after = std.num.clamp(hole.full_to, middle, around.to)
-                    for (from, to) in [(around.from, middle), (after, around.to)] {
-                        let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, i, width, mut coverage)
-                        blend_solid(mut rows, i * width * 4, color, coverage, span)
-                    }
+    let layers: Vec<Open> = []
+    let at = 0u64
+    while at < plan.steps.len() {
+        match plan.steps[at] {
+            .PushLayer { area, weight, plain, end } => {
+                // Nothing of it is on these rows.
+                if area.bottom <= top || area.top >= top + count { at = end } else {
+                    layers.push(Open { bytes: Vec.filled<u8>(rows.len(), 0), area, weight, plain, clips: clips.len() })
                 }
             },
-            .Fill { shape, paint } => {
-                for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
-                    let i = y - top
-                    let span = clipped(cover(shape, y, mut cells, mut coverage), clips, i, width, mut coverage)
-                    let start = i * width * 4
-                    match paint {
-                        .Solid { color } => blend_solid(mut rows, start, color, coverage, span),
-                        .Linear { gradient } => {
-                            shade(gradient, y, span.from, span.to, mut colors)
-                            blend_row(mut rows, start, colors, coverage, span)
-                        },
-                    }
-                }
+            .PopLayer => if (try layers.pop()) is .Ok(layer) {
+                let n = layers.len()
+                if n > 0 { end_layer(mut layers[n - 1].bytes, layer, clips, layers[n - 1].clips, width, top, mut scratch) } else { end_layer(mut rows, layer, clips, 0, width, top, mut scratch) }
             },
-            .Image { shape, view } => {
-                for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
-                    let i = y - top
-                    let whole = cover(shape, y, mut cells, mut coverage)
-                    let span = clipped(whole, clips, i, width, mut coverage)
-                    read(album, view, y, whole.from, span.from, span.to, mut colors)
-                    blend_picture(mut rows, i * width * 4, colors, coverage, span, is_upright(view.map))
-                }
-            },
-            .Glyphs { text } => {
-                for s in text.stamps {
-                    for y in std.num.max(s.top, top)..std.num.min(s.top + s.height, top + count) {
-                        let from = s.from + (y - s.top) * s.width
-                        for x in 0..s.width { coverage[s.left + x] = plan.ink.bytes[from + x] }
-                        let end = s.left + s.width
-                        let span = clipped(Span { from: s.left, to: end, full_from: end, full_to: end }, clips, y - top, width, mut coverage)
-                        blend_solid(mut rows, (y - top) * width * 4, text.color, coverage, span)
-                    }
-                }
+            step => {
+                let n = layers.len()
+                if n > 0 { draw_step(plan, step, album, width, top, mut clips, layers[n - 1].clips, mut layers[n - 1].bytes, mut scratch) } else { draw_step(plan, step, album, width, top, mut clips, 0, mut rows, mut scratch) }
             },
         }
+        at += 1
     }
 }
 
-/// Multiplies the coverage of a row with that of the open clips.
-priv fn clipped(span: Span, clips: Vec<Mask>, row: u64, width: u64, mut coverage: Vec<u8>) -> Span {
-    if clips.is_empty() { return span }
+/// Puts a finished layer on what is below it, with the clips around it. Those from `base` on belong to the
+/// layer below.
+priv fn end_layer(mut rows: [u8], layer: Open, clips: Vec<Mask>, base: u64, width: u64, top: u64, mut s: Scratch) {
+    let a = layer.area
+    for y in std.num.max(a.top, top)..std.num.min(a.bottom, top + rows.len() / (width * 4)) {
+        for x in a.left..a.right { s.coverage[x] = 255 }
+        let span = clipped(Span { from: a.left, to: a.right, full_from: a.left, full_to: a.right }, clips, base, y - top, width, mut s.coverage)
+        let start = (y - top) * width * 4
+        for k in span.from * 4..span.to * 4 { s.colors[k] = layer.bytes[start + k] }
+        blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain)
+    }
+}
+
+/// Draws a step that is not a layer. Only the clips from `base` on hold.
+priv fn draw_step(plan: Plan, step: Step, album: Album, width: u64, top: u64, mut clips: Vec<Mask>, base: u64, mut rows: [u8], mut s: Scratch) {
+    let count = rows.len() / (width * 4)
+    match step {
+        .PushClip { shape } => {
+            let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
+            for i in 0..count {
+                let span = clipped(cover(shape, top + i, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
+                for x in span.from..span.to { mask.coverage[i * width + x] = s.coverage[x] }
+                mask.spans.push(span)
+            }
+            clips.push(move mask)
+        },
+        .PopClip => { clips.truncate(clips.len() - 1) },
+        .Ring { outer, inner, color } => {
+            for y in std.num.max(outer.top, top)..std.num.min(outer.bottom, top + count) {
+                let i = y - top
+                let around = cover(outer, y, mut s.cells, mut s.coverage)
+                let hole = cover(inner, y, mut s.cells, mut s.hole)
+                for x in std.num.max(hole.from, around.from)..std.num.min(hole.to, around.to) {
+                    s.coverage[x] = if s.coverage[x] > s.hole[x] { s.coverage[x] - s.hole[x] } else { 0 }
+                }
+                // Left and right of the hole. The pixels inside it stay as they are.
+                let middle = std.num.clamp(hole.full_from, around.from, around.to)
+                let after = std.num.clamp(hole.full_to, middle, around.to)
+                for (from, to) in [(around.from, middle), (after, around.to)] {
+                    let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, base, i, width, mut s.coverage)
+                    blend_solid(mut rows, i * width * 4, color, s.coverage, span)
+                }
+            }
+        },
+        .Fill { shape, paint } => {
+            for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                let i = y - top
+                let span = clipped(cover(shape, y, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
+                let start = i * width * 4
+                match paint {
+                    .Solid { color } => blend_solid(mut rows, start, color, s.coverage, span),
+                    .Linear { gradient } => {
+                        shade(gradient, y, span.from, span.to, mut s.colors)
+                        blend_row(mut rows, start, s.colors, s.coverage, span)
+                    },
+                }
+            }
+        },
+        .Image { shape, view, weight, plain } => {
+            for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                let i = y - top
+                let whole = cover(shape, y, mut s.cells, mut s.coverage)
+                let span = clipped(whole, clips, base, i, width, mut s.coverage)
+                read(album, view, y, whole.from, span.from, span.to, mut s.colors)
+                if plain && weight < 256 { blend_layer(mut rows, i * width * 4, mut s.colors, weight, s.coverage, span, true) } else {
+                    fade(mut s.colors, weight, span, is_upright(view.map))
+                    blend_picture(mut rows, i * width * 4, s.colors, s.coverage, span, is_upright(view.map))
+                }
+            }
+        },
+        .Glyphs { text } => {
+            for stamp in text.stamps {
+                for y in std.num.max(stamp.top, top)..std.num.min(stamp.top + stamp.height, top + count) {
+                    let from = stamp.from + (y - stamp.top) * stamp.width
+                    for x in 0..stamp.width { s.coverage[stamp.left + x] = plan.ink.bytes[from + x] }
+                    let end = stamp.left + stamp.width
+                    let span = clipped(Span { from: stamp.left, to: end, full_from: end, full_to: end }, clips, base, y - top, width, mut s.coverage)
+                    blend_solid(mut rows, (y - top) * width * 4, text.color, s.coverage, span)
+                }
+            }
+        },
+        // `draw_band` does these.
+        .PushLayer { .. } | .PopLayer => {},
+    }
+}
+
+/// Multiplies the coverage of a row with that of the open clips. The first `base` belong to a layer below.
+priv fn clipped(span: Span, clips: Vec<Mask>, base: u64, row: u64, width: u64, mut coverage: Vec<u8>) -> Span {
+    if clips.len() <= base { return span }
     let mask = clips[clips.len() - 1]
     let clip = mask.spans[row]
     let from = std.num.max(span.from, clip.from)

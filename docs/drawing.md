@@ -15,13 +15,14 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs and images. Opacity layers and shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs, images and opacity layers. Shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
 ## Limits
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
+- **Layers.** Opacity layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -34,7 +35,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - Coverage and blending use whole numbers.
 - The picture is drawn in bands of 32 rows, in parallel. A row depends only on the list, so the number of threads and the band height change nothing.
 
-Tests pin the SHA-256 of four pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
+Tests pin the SHA-256 of five pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
 
 ## Drawing like Chromium
 
@@ -54,6 +55,24 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 `capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte, on Linux arm64 and x86-64. So are white with each opacity from 0 to 1 in steps of 0.01, and on x86-64 also 40 stacks of 1 to 25 translucent images. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.8 to 3.8 if they are round.
 
 The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. Over the 80 sheared corners it is 0.043 px. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
+
+### Opacity
+
+An opacity `o` between 0 and 1 becomes the byte `round(255 o)`. If that is 0, nothing is drawn. Else the weight is `w`, the byte plus 1. All of this was found by trying formulas against captures from Linux x86-64.
+
+**One drawing alone** in its group gets the opacity directly, and there is no layer. This holds for a box, a ring, a gradient and an image. It does not hold for text, or if a transform, a clip or another group is inside. Drawings that nobody can see do not count: clear ones except for text, and those that lie outside of the picture or of the box around a clip that is open there. Everything else gets a layer.
+
+- **One colour**: the alpha byte `A` becomes `round(A o)`. Then it is blended as above.
+- **A gradient**: its colours are multiplied by `o` before anything is rounded.
+- **An image whose pixels, or those of its smaller copy, fall exactly on the pixels of the frame**, not mirrored: `(color * w + there * (256 - floor(alpha * w / 255))) >> 8`.
+- **Other upright images**: first `color * w >> 8` and the same for alpha, then as above.
+- **All other images**: first `(color * (w - 1) + 255) >> 8` and the same for alpha, then as above.
+
+**A layer** is blended like an image whose pixels fall on those of the frame. If a clip around it is not plain, it is blended like the other upright images, over its whole area. The same holds for that image.
+
+**Plain clips** are, first, those that are all boxes on whole pixels. Second, clips whose sides run straight down along all rows of the layer, and along one row more above and below. They may cut the layer off at a whole pixel, but no column of the layer may be covered partly. They may not cut off an image. So a round clip far away from the layer is plain, and one whose corners reach its rows is not.
+
+`capture_layers.mjs` records 126 groups over noise. 100 of them have the bytes of Chromium in every pixel. The other 26 have texts, round corners, turned edges or gradients, which differ a little also without a group, and the opacity makes that smaller.
 
 ### Known differences
 
@@ -81,6 +100,7 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | image-fixed | 0.99995 | 0 | 40 |
 | image-scaled | 0.99996 | 0 | 27 |
 | image-translucent | 0.99999 | 0 | 9 |
+| opacity | 0.99993 | 0 | 20 |
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
 

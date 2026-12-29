@@ -1,0 +1,126 @@
+fill, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;end
+opaque fill, 0.35	group 0.35;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, 0.8	group 0.8;fill 30 6 20 30 30,220,120,1 0;end
+round fill, 0.35	group 0.35;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, 0.8	group 0.8;fill 6 6 40 30 200,40,90,0.7 9;end
+ring, 0.35	group 0.35;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, 0.8	group 0.8;ring 6 6 40 30 200,40,90,0.7 9 5;end
+image, 0.35	group 0.35;image 8 8 37 24 alpha;end
+image, 0.8	group 0.8;image 8 8 37 24 alpha;end
+opaque image, 0.35	group 0.35;image 6 6 40 30 even;end
+opaque image, 0.8	group 0.8;image 6 6 40 30 even;end
+large image, 0.35	group 0.35;image 6 6 44 32 alpha;end
+large image, 0.8	group 0.8;image 6 6 44 32 alpha;end
+small image, 0.35	group 0.35;image 8 8 30 20 alpha;end
+small image, 0.8	group 0.8;image 8 8 30 20 alpha;end
+half image, 0.35	group 0.35;image 8 8 24 18 even;end
+half image, 0.8	group 0.8;image 8 8 24 18 even;end
+translucent half image, 0.35	group 0.35;image 8 8 19 12 alpha;end
+translucent half image, 0.8	group 0.8;image 8 8 19 12 alpha;end
+two fills, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 30 6 20 30 30,220,120,1 0;end
+two fills, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 30 6 20 30 30,220,120,1 0;end
+fill over fill, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill over fill, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill over image, 0.35	group 0.35;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end
+fill over image, 0.8	group 0.8;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end
+image over fill, 0.35	group 0.35;fill 30 6 20 30 30,220,120,1 0;image 8 8 37 24 alpha;end
+image over fill, 0.8	group 0.8;fill 30 6 20 30 30,220,120,1 0;image 8 8 37 24 alpha;end
+two images, 0.35	group 0.35;image 8 8 37 24 alpha;image 6 20 37 24 alpha;end
+two images, 0.8	group 0.8;image 8 8 37 24 alpha;image 6 20 37 24 alpha;end
+fill and clear fill, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 10 10 9 9 9,9,9,0 0;end
+fill and clear fill, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 10 10 9 9 9,9,9,0 0;end
+fill and an empty one, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 10 10 0 9 9,9,9,1 0;end
+fill and an empty one, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 10 10 0 9 9,9,9,1 0;end
+fill and clear ring, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;ring 10 10 9 9 9,9,9,0 2 2;end
+fill and clear ring, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;ring 10 10 9 9 9,9,9,0 2 2;end
+fill and clear letters, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;text 6 28 20 9,9,9,0 Hago;end
+fill and clear letters, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;text 6 28 20 9,9,9,0 Hago;end
+fill and hidden group, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;group 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+fill and hidden group, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;group 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+fill and empty group, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;group 0.5;end;end
+fill and empty group, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;group 0.5;end;end
+clear fill, 0.35	group 0.35;fill 10 10 9 9 9,9,9,0 0;end
+clear fill, 0.8	group 0.8;fill 10 10 9 9 9,9,9,0 0;end
+moved fill, 0.35	group 0.35;move 1 0 0 1 3 2;fill 6 6 20 30 200,40,90,0.7 0;end;end
+moved fill, 0.8	group 0.8;move 1 0 0 1 3 2;fill 6 6 20 30 200,40,90,0.7 0;end;end
+clipped fill, 0.35	group 0.35;clip 8 8 30 20 0;fill 6 6 20 30 200,40,90,0.7 0;end;end
+clipped fill, 0.8	group 0.8;clip 8 8 30 20 0;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill in a round clip, 0.35	group 0.35;clip 8 8 30 24 8;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill in a round clip, 0.8	group 0.8;clip 8 8 30 24 8;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill in a group, 0.35	group 0.35;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill in a group, 0.8	group 0.8;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+image in a group, 0.35	group 0.35;group 0.6;image 8 8 37 24 alpha;end;end
+image in a group, 0.8	group 0.8;group 0.6;image 8 8 37 24 alpha;end;end
+two in a group, 0.35	group 0.35;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+two in a group, 0.8	group 0.8;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+two in a group and one more, 0.35	group 0.35;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;fill 30 6 20 30 30,220,120,1 0;end
+two in a group and one more, 0.8	group 0.8;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;fill 30 6 20 30 30,220,120,1 0;end
+three deep, 0.35	group 0.35;group 0.6;group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;fill 30 6 20 30 30,220,120,1 0;end;fill 8 28 40 9 0,90,250,0.5 0;end
+three deep, 0.8	group 0.8;group 0.6;group 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;fill 30 6 20 30 30,220,120,1 0;end;fill 8 28 40 9 0,90,250,0.5 0;end
+text, 0.35	group 0.35;text 6 28 20 200,40,90,1 Hago;end
+text, 0.8	group 0.8;text 6 28 20 200,40,90,1 Hago;end
+translucent text, 0.35	group 0.35;text 6 28 20 200,40,90,0.6 Hago;end
+translucent text, 0.8	group 0.8;text 6 28 20 200,40,90,0.6 Hago;end
+text on a box, 0.35	group 0.35;fill 30 6 20 30 30,220,120,1 0;text 6 28 20 200,40,90,1 Hago;end
+text on a box, 0.8	group 0.8;fill 30 6 20 30 30,220,120,1 0;text 6 28 20 200,40,90,1 Hago;end
+opacity 0.999, one	group 0.999;fill 6 6 20 30 200,40,90,0.7 0;end
+opacity 0.999, two	group 0.999;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end
+opacity 1	group 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opacity 1 around one	group 0.5;group 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+opacity 0.0019	group 0.0019;fill 30 6 20 30 30,220,120,1 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opacity 0.002	group 0.002;fill 30 6 20 30 30,220,120,1 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opacity 0	group 0;fill 30 6 20 30 30,220,120,1 0;fill 14 10 26 20 250,240,60,0.45 0;end
+turned group, one fill	move 0.96 0.28 -0.28 0.96 6 -2;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+turned group, two	move 0.96 0.28 -0.28 0.96 6 -2;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned group, image	move 0.96 0.28 -0.28 0.96 6 -2;group 0.6;image 8 8 37 24 alpha;end;end
+turned group, ring	move 0.96 0.28 -0.28 0.96 6 -2;group 0.6;ring 10 6 30 26 200,40,90,0.7 9 5;end;end
+clip around, one	clip 10 9 30 22 0;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+clip around, two	clip 10 9 30 22 0;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, one	clip 10 9 30 24 9;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+round clip around, two	clip 10 9 30 24 9;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+one more at 42 10 9 9 in a page	clip 0 0 56 44 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 42 10 9 9 9,9,9,1 0;end;end
+one more at 42 10 9 9 in a clip	clip 0 0 40 38 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 42 10 9 9 9,9,9,1 0;end;end
+one more at 42 10 9 9 in a round clip	clip 0 0 43 38 4;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 42 10 9 9 9,9,9,1 0;end;end
+one more at 56 10 9 9 in a page	clip 0 0 56 44 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 56 10 9 9 9,9,9,1 0;end;end
+one more at 56 10 9 9 in a clip	clip 0 0 40 38 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 56 10 9 9 9,9,9,1 0;end;end
+one more at 56 10 9 9 in a round clip	clip 0 0 43 38 4;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 56 10 9 9 9,9,9,1 0;end;end
+one more at -20 10 9 9 in a page	clip 0 0 56 44 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill -20 10 9 9 9,9,9,1 0;end;end
+one more at -20 10 9 9 in a clip	clip 0 0 40 38 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill -20 10 9 9 9,9,9,1 0;end;end
+one more at -20 10 9 9 in a round clip	clip 0 0 43 38 4;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill -20 10 9 9 9,9,9,1 0;end;end
+one more at 10 38 9 9 in a page	clip 0 0 56 44 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 10 38 9 9 9,9,9,1 0;end;end
+one more at 10 38 9 9 in a clip	clip 0 0 40 38 0;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 10 38 9 9 9,9,9,1 0;end;end
+one more at 10 38 9 9 in a round clip	clip 0 0 43 38 4;group 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 10 38 9 9 9,9,9,1 0;end;end
+round clip 10 1 30 42 4, two	clip 10 1 30 42 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 10 1 30 42 4, image	clip 10 1 30 42 4;group 0.6;image 8 8 37 24 alpha;end;end
+round clip 1 10 54 20 4, two	clip 1 10 54 20 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 1 10 54 20 4, image	clip 1 10 54 20 4;group 0.6;image 8 8 37 24 alpha;end;end
+round clip 6 6 41 28 4, two	clip 6 6 41 28 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 6 6 41 28 4, image	clip 6 6 41 28 4;group 0.6;image 8 8 37 24 alpha;end;end
+round clip 4 4 45 32 4, two	clip 4 4 45 32 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 4 4 45 32 4, image	clip 4 4 45 32 4;group 0.6;image 8 8 37 24 alpha;end;end
+round clip 4 3 45 34 4, two	clip 4 3 45 34 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 4 3 45 34 4, image	clip 4 3 45 34 4;group 0.6;image 8 8 37 24 alpha;end;end
+round clip 1 1 54 42 4, two	clip 1 1 54 42 4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip 1 1 54 42 4, image	clip 1 1 54 42 4;group 0.6;image 8 8 37 24 alpha;end;end
+half a pixel to the right, clip 2 1 50 42 0	move 1 0 0 1 0.5 0;clip 2 1 50 42 0;move 1 0 0 1 -0.5 0;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end;end
+half a pixel to the right, clip 7 1 38 42 0	move 1 0 0 1 0.5 0;clip 7 1 38 42 0;move 1 0 0 1 -0.5 0;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end;end
+half a pixel to the right, clip 10 1 30 42 0	move 1 0 0 1 0.5 0;clip 10 1 30 42 0;move 1 0 0 1 -0.5 0;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end;end
+half a pixel to the right, group in a group	move 1 0 0 1 0.5 0;clip 10 1 30 42 0;move 1 0 0 1 -0.5 0;group 0.6;image 8 8 37 24 alpha;group 0.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end;end;end;end
+half a pixel down	move 1 0 0 1 0 0.5;clip 1 10 54 18 0;move 1 0 0 1 0 -0.5;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end;end
+round clip far around, clip inside	clip 1 1 54 42 4;clip 10 9 30 22 0;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+round clip far around, clip to the sides	clip 1 1 54 42 4;clip 10 1 30 42 0;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+image moved	move 1 0 0 1 3 2;group 0.6;image 8 8 37 24 alpha;end;end
+image moved by a part	move 1 0 0 1 0.3 0.4;group 0.6;image 8 8 37 24 alpha;end;end
+image mirrored	move -1 0 0 1 54 0;group 0.6;image 8 8 37 24 alpha;end;end
+image half a turn	move -1 0 0 -1 54 44;group 0.6;image 8 8 37 24 alpha;end;end
+fill moved by a part	move 1 0 0 1 0.3 0.4;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+two moved by a part	move 1 0 0 1 0.3 0.4;group 0.6;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned image in a round clip	clip 10 9 30 24 9;move 0.96 0.28 -0.28 0.96 6 -2;group 0.6;image 8 8 37 24 alpha;end;end;end
+round clip around two groups	clip 10 9 30 24 9;group 0.6;image 8 8 37 24 alpha;group 0.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+group in a clip in a group	group 0.6;fill 30 6 20 30 30,220,120,1 0;clip 10 9 30 24 9;group 0.5;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+only text	text 6 28 20 200,40,90,1 Hago
+only translucent text	text 6 28 20 200,40,90,0.6 Hago
+run	group 0.6;run 6 6 40 30 255,128,0,1 0,128,255,1;end
+translucent run	group 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run and fill	group 0.6;run 6 6 40 30 255,128,0,1 0,128,255,1;fill 14 10 26 20 250,240,60,0.45 0;end
