@@ -158,7 +158,7 @@ The same with `bench project-split`, which is written in Blood, and the writing 
 
 About 15 of the 16 processors were busy during these runs. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
 
-**What belongs to React:** its records of the elements take 1.7 MB in each runtime, so 13 MB of the 47.7 MB with 8 runtimes. We cannot make this part smaller without a change in React or in the engine. For comparison, our API takes 1.0 MB in each runtime after a frame, and the elements and styles of the project 0.6 MB.
+**What belongs to React:** its records of the elements take 1.7 MB in each runtime, so about 14 MB of the 47.7 MB with 8 runtimes. We cannot make this part smaller without a change in React or in the engine. For comparison, our API takes 1.0 MB in each runtime after a frame, and the elements and styles of the project 0.6 MB.
 
 What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
