@@ -45,7 +45,7 @@ priv fn has_lasting_moves(d: [u8], t: Table) -> bool fails { Malformed } {
         let head = 4u64
         for _ in 0..u16_at(d, g, 0)? & 0x0FFF {
             spend(mut work, 1, t, at)?
-            if head + 6 > g.len { break }
+            if head + 4 > g.len { break }
             let kind = u16_at(d, g, head + 2)?
             let row = kind & 0x0FFF
             if kind & 0x8000 != 0 {

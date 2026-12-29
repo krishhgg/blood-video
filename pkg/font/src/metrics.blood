@@ -49,7 +49,7 @@ priv fn line_change(f: Font, tag: u32, weight: Weight) -> i64 fails { Malformed 
         if u32_at(d, t, at)? != tag { continue }
         let store = u16_at(d, t, 10)?
         if store == 0 { return 0 }
-        let change = whole_change(stored_change(d, Store { table: t, at: store }, u16_at(d, t, at + 4)?, u16_at(d, t, at + 6)?, weight, true, mut work)?)
+        let change = whole_change(stored_change(d, Store { table: t, at: store }, u16_at(d, t, at + 4)?, u16_at(d, t, at + 6)?, weight, mut work)?.whole)
         if distance(change, 0) > MAX_UNITS / 2 { fail malformed(t, at, .BadValue) }
         return change
     }

@@ -185,15 +185,19 @@ On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for 
 
 #### Kerning, replaced glyphs and line heights
 
-- **Kerning.** The changes of the values in GPOS are in `GDEF`. Chromium does not round them, neither the sum nor how much of each change applies. At the font's own weight there are none. An offset to a change that cannot be read counts as no change.
+- **Kerning.** The changes of the values in GPOS are in `GDEF`. Chromium does not round them, neither the sum nor how much of each change applies. At the font's own weight there are none. An offset to a change that cannot be read counts as no change. Chromium scales a value and its change each by itself and rounds both to 1/65536 px. `testdata/repeats.tsv` has the widths of 1,024 times the same pair, which show this: all 252 are the same.
 - **Replaced glyphs.** GSUB and GPOS can list other lookups for a feature, under conditions on the weight. The first entry whose conditions all hold counts, with both ends included. No conditions always hold, and one of an unknown kind never does. Chromium reads these lists in fonts without an axis too, as at the font's own weight. `shape` uses the lookups they lead to, so a replaced glyph is reported like any other, mostly with the tag `rvrn`.
 - **Line heights.** `MVAR` can change ascent, descent and line gap (hasc, hdsc, hlgp), whichever table they come from. Each change is rounded to a whole font unit. The changes of the `usWin` values (hcla, hcld) have no effect.
 
-`testdata/pairs_font.py` builds fonts for all of this, and `testdata/capture_pairs.mjs` records them on Linux x86-64: 3,975 widths of kerned pairs, 308 rows of replaced glyphs and 156 line heights. All are the same.
+`testdata/pairs_font.py` builds fonts for all of this, and `testdata/capture_pairs.mjs` records them on Linux x86-64: 3,975 widths of kerned pairs, 308 rows of replaced glyphs and 195 line heights. All are the same.
 
-485 variable families from Google Fonts were compared with their Latin letters at five weights, 237 short texts each. 564,157 widths could be set. All are the same except for 19, which are off by 1/64 px. So are all 4,850 line heights. 10,568 texts were reported, 528 of them because of `rvrn`. Ten more families were refused, because they have colour glyphs.
+485 variable families from Google Fonts were compared with their Latin letters at five weights, 237 short texts each. 564,157 widths could be set. All are the same except for 4, which are off by 1/64 px. So are all 4,850 line heights. The four lie 1/65536 px above a step of 1/64 px. Chromium adds up widths in 32 bits, which cannot hold that much of a width above 256 px. In a box that fits exactly, this can move a line break. 10,568 texts were reported, 528 of them because of `rvrn`. Ten more families were refused, because they have colour glyphs.
 
-If one of these tables is damaged, Chromium ignores all of it or uses parts of it, and `font` fails with `Malformed` or gives the same as Chromium. `testdata/pairs_damage.tsv` has the answers for fonts with one byte of `GDEF`, `GSUB` or `MVAR` changed.
+If one of these tables is damaged, Chromium ignores all of it or uses parts of it, and `font` fails with `Malformed` or gives the same as Chromium. `testdata/pairs_damage.tsv` has the answers for fonts with one byte of `GDEF`, `GSUB` or `MVAR` changed. `testdata/parts_damage.tsv` has them for 2,414 copies of two fonts in which all five parts of `GDEF` are filled. 1,639 give the widths of Chromium, 775 fail, and none gives other widths.
+
+- Chromium ignores all of `GDEF`, and with it the kerning by weight, if one of its parts reaches past the end of the table. It accepts parts in an unknown format, glyphs that are not in the font and lists in a wrong order.
+- An offset of 0 to a list of changes means that there is none. That is no damage.
+- `MVAR` with records longer than 8 bytes fails. Chromium accepts it. No family above has one.
 
 ## How Chromium lays out a line
 

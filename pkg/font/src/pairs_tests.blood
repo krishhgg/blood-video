@@ -36,6 +36,24 @@ test "kerning follows the weight as in Chromium" {
     }
 }
 
+/// The width of 1024 times a pair shows how the kerning of one is rounded.
+test "kerning at a weight is rounded as in Chromium" {
+    provide { std.sys.Host } {
+        let f = parse(testdata("pairs_fine.ttf")?)?
+        let seen = 0u64
+        let off = ""
+        for row in std.sys.Fs.read_text("pkg/font/testdata/repeats.tsv")?.lines() {
+            let p = row.split("\t")
+            let run = f.shape(p[3].repeat(1024), page_size(std.num.parse_f64(p[1])?), ShapeOptions { weight: f.weight_at(std.num.parse_u64(p[2])?.to_u32(), 1, 1000)? })?
+            let ours = "${-floor_div(-run.width * 64, ONE)}"
+            if ours != p[4] { off.push("$row | $ours\n") }
+            seen += 1
+        }
+        assert off == ""
+        assert seen == 252
+    }
+}
+
 /// Whether 'A' and 'B' keep their glyphs. Both are 8 units wide, and those that replace them are wider.
 priv fn kept(f: Font, weight: Weight) -> str fails { Malformed, Unsupported, OutOfRange } {
     let out = ""
@@ -103,7 +121,7 @@ test "line heights follow the weight as in Chromium" {
             seen += 1
         }
         assert off == ""
-        assert seen == 156
+        assert seen == 195
     }
 }
 
@@ -124,7 +142,7 @@ priv fn measured_at_617(tag: str, data: Vec<u8>) -> str {
 }
 
 /// How many damaged copies give what Chromium shows, and how many are refused.
-priv fn damage(name: str, tag: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+priv fn damage(name: str, tag: str, file: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
     let agree = 0u64
     let refused = 0u64
     let off = ""
@@ -134,17 +152,25 @@ priv fn damage(name: str, tag: str) -> str needs { std.sys.Fs } fails { std.sys.
     let without = whole.clone()
     without[entry_of(whole, tag)] = 0x78
     let none = measured_at_617(tag, without)
-    for row in std.sys.Fs.read_text("pkg/font/testdata/pairs_damage.tsv")?.lines() {
+    for row in std.sys.Fs.read_text("pkg/font/testdata/$file.tsv")?.lines() {
         let p = row.split("\t")
-        if p[0] != tag { continue }
+        if p[0] != tag && p[0] != name { continue }
         let data = whole.clone()
-        data[table + std.num.parse_u64(p[1])?] = std.num.parse_u64(p[2])?.to_u8()
+        if file == "pairs_damage" {
+            data[table + std.num.parse_u64(p[1])?] = std.num.parse_u64(p[2])?.to_u8()
+        } else {
+            for edit in p[1].split(" ") {
+                let e = edit.split(":")
+                data[table + std.num.parse_u64(e[0])?] = std.num.parse_u64(e[1])?.to_u8()
+            }
+        }
         let ours = measured_at_617(tag, data)
-        if ours == "damaged" || ours == "out of range" {
+        // Letters that became marks are reported too.
+        if ours == "damaged" || ours == "out of range" || ours == "Feature.CombiningMark" {
             refused += 1
             continue
         }
-        let same = match p[3] {
+        let same = match p[p.len() - 1] {
             "healthy" => ours == healthy,
             "none" => ours == none,
             shown => ours == shown || tag == "GSUB" && same_glyphs(ours, shown),
@@ -159,15 +185,22 @@ priv fn damage(name: str, tag: str) -> str needs { std.sys.Fs } fails { std.sys.
 }
 
 test "damaged changes of kerning do what they do in Chromium, or fail" {
-    provide { std.sys.Host } { assert damage("pairs", "GDEF")? == "501 269 " }
+    provide { std.sys.Host } { assert damage("pairs", "GDEF", "pairs_damage")? == "504 266 " }
+}
+
+test "damage in any part of GDEF does what it does in Chromium, or fails" {
+    provide { std.sys.Host } {
+        assert damage("pairs_full", "GDEF", "parts_damage")? == "607 387 "
+        assert damage("pairs_ranges", "GDEF", "parts_damage")? == "1032 388 "
+    }
 }
 
 test "damaged lists of replaced features do what they do in Chromium, or fail" {
-    provide { std.sys.Host } { assert damage("swap_first", "GSUB")? == "137 227 " }
+    provide { std.sys.Host } { assert damage("swap_first", "GSUB", "pairs_damage")? == "137 227 " }
 }
 
 test "damaged changes of line heights do what they do in Chromium, or fail" {
-    provide { std.sys.Host } { assert damage("lines_hhea", "MVAR")? == "309 175 " }
+    provide { std.sys.Host } { assert damage("lines_hhea", "MVAR", "pairs_damage")? == "309 175 " }
 }
 
 test "absurd changes of kerning and line heights fail" {

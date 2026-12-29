@@ -204,14 +204,14 @@ priv fn width_change(f: Font, w: Widths, glyph: u64, weight: Weight, mut work: u
     let t = store.table
     let d = f.data.view_of()
     let map = w.map
-    if map == 0 { return whole_change(stored_change(d, store, 0, glyph, weight, true, mut work)?) }
+    if map == 0 { return whole_change(stored_change(d, store, 0, glyph, weight, mut work)?.whole) }
     let (first, count, bytes) = map_rows(d, t, map)?
     // Glyphs past the end of the map share its last entry.
     let at = first + std.num.min(glyph, count - 1) * bytes
     let packed = 0u64
     for i in 0..bytes { packed = (packed << 8) | u8_at(d, t, at + i)? }
     let bits = ((u8_at(d, t, map + 1)? & 15) + 1).to_u32()
-    whole_change(stored_change(d, store, packed >> bits, packed & ((1u64 << bits) - 1), weight, true, mut work)?)
+    whole_change(stored_change(d, store, packed >> bits, packed & ((1u64 << bits) - 1), weight, mut work)?.whole)
 }
 
 /// Rounds 1/65536 font units to whole ones, halves up.
@@ -226,37 +226,52 @@ priv fn check_store(d: [u8], t: Table, at: u64) -> Store fails { Malformed } {
     need(t, regions + 4, 6 * count)?
     let work = LINE_WORK
     for i in 0..u16_at(d, t, at + 6)? {
-        let list = part32_at(d, t, at, at + 8 + 4 * i)?
+        let offset = u32_at(d, t, at + 8 + 4 * i)?
+        // There is no such list.
+        if offset == 0 { continue }
+        let list = at + offset
         spend(mut work, 1 + u16_at(d, t, list + 4)?, t, list)?
-        if !list_usable(d, t, list, count) { fail malformed(t, list, .BadValue) }
+        // No more numbers can be wide than there are.
+        let too_wide = u16_at(d, t, list + 2)? & 0x7FFF > u16_at(d, t, list + 4)?
+        if too_wide || !list_usable(d, t, list, count) { fail malformed(t, list, .BadValue) }
     }
     Store { table: t, at }
 }
 
-/// Adds up one row of an item variation store, in 1/65536 font unit. For widths, Chromium rounds how much
-/// of each change applies.
-priv fn stored_change(d: [u8], s: Store, list: u64, row: u64, weight: Weight, is_rounded: bool, mut work: u64) -> i64 fails { Malformed } {
+/// The sum of one row of an item variation store. Chromium computes it in two ways.
+@derive(Copy)
+priv struct Change {
+    /// For widths and line heights, in 1/65536 font unit. How much of each change applies is rounded.
+    whole: i64
+    /// For kerning, in font units.
+    exact: f32
+}
+
+priv const NO_CHANGE: Change = Change { whole: 0, exact: 0.0 }
+
+priv fn stored_change(d: [u8], s: Store, list: u64, row: u64, weight: Weight, mut work: u64) -> Change fails { Malformed } {
     // This pair means that nothing changes.
-    if list == 0xFFFF && row == 0xFFFF { return 0 }
+    if list == 0xFFFF && row == 0xFFFF { return NO_CHANGE }
     let t = s.table
     let regions = s.at + u32_at(d, t, s.at + 2)?
     if u16_at(d, t, regions)? != 1 { fail malformed(t, regions, .BadValue) }
-    if list >= u16_at(d, t, s.at + 6)? { return 0 }
+    if list >= u16_at(d, t, s.at + 6)? { return NO_CHANGE }
     // An offset of 0 means that there is no such list.
     let offset = u32_at(d, t, s.at + 8 + 4 * list)?
     let data = s.at + offset
-    if offset == 0 || data + 6 > t.len { return 0 }
+    if offset == 0 || data + 6 > t.len { return NO_CHANGE }
     let listed = u16_at(d, t, data + 4)?
     spend(mut work, 1 + listed, t, data)?
-    if !list_usable(d, t, data, u16_at(d, t, regions + 2)?) { return 0 }
+    if !list_usable(d, t, data, u16_at(d, t, regions + 2)?) { return NO_CHANGE }
     // A glyph without a row does not change in Chromium.
-    if row >= u16_at(d, t, data)? { return 0 }
+    if row >= u16_at(d, t, data)? { return NO_CHANGE }
     let words = u16_at(d, t, data + 2)?
     // The first `wide` numbers of a row take twice as many bytes as the others.
     let small: u64 = if words & 0x8000 != 0 { 2 } else { 1 }
     let wide = words & 0x7FFF
     let at = data + 6 + 2 * listed + row * small * (wide + std.num.max(listed, wide))
     let sum = 0i64
+    let exact: f32 = 0.0
     for i in 0..listed {
         let bytes = if i < wide { 2 * small } else { small }
         let change = match bytes {
@@ -267,9 +282,10 @@ priv fn stored_change(d: [u8], s: Store, list: u64, row: u64, weight: Weight, is
         at += bytes
         let r = regions + 4 + 6 * u16_at(d, t, data + 6 + 2 * i)?
         let (part, whole) = share_of(i16_at(d, t, r)?, i16_at(d, t, r + 2)?, i16_at(d, t, r + 4)?, weight.place.to_i64())
-        sum += if is_rounded { change * mul_div(part, 65536, whole) } else { mul_div(change * 65536, part, whole) }
+        sum += change * mul_div(part, 65536, whole)
+        exact += change.to_f32() * (part.to_f32() / whole.to_f32())
     }
-    sum
+    Change { whole: sum, exact }
 }
 
 /// How much of a change applies at this place, in 1/65536: Chromium rounds it to that, halves up.

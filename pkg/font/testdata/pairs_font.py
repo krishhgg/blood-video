@@ -8,6 +8,8 @@
 #
 # pairs.ttf and pairs_fine.ttf have the same pair rules for 'A' and another letter, with 16 and with
 # 1000 units to an em.
+# pairs_full.ttf and pairs_ranges.ttf are pairs.ttf with something in all five parts of GDEF, in the first and
+# in the second format of each, and with a second list of changes that is not there.
 # The swap_*.ttf replace 'A' and 'B' by wider glyphs under different conditions. The lines_*.ttf
 # take the height of their lines from different tables, and change all of them with MVAR.
 import struct
@@ -113,7 +115,24 @@ PAIRS = {
 }
 
 
-def pairs(units):
+def definitions(ranges):
+    """The parts of GDEF in the order of its header, and where each starts."""
+    cover = lambda first, last: u16(2, 1, first, last, 0) if ranges else u16(1, last - first + 1, *range(first, last + 1))
+    classes = lambda first, kinds: u16(2, len(kinds)) + b''.join(u16(first + i, first + i, k) for i, k in enumerate(kinds)) if ranges else u16(1, first, len(kinds), *kinds)
+    points = [u16(2, 1, 2), u16(1, 3)]
+    attach = u16(8, 2, 8 + len(cover(1, 2)), 8 + len(cover(1, 2)) + len(points[0])) + cover(1, 2) + b''.join(points)
+    carets = [u16(1, 3), u16(2, 1), u16(3, 4, 6) + u16(0, 1, 0x8000)]
+    ligature = u16(3, 8, 12, 16) + b''.join(carets)
+    caret = u16(6, 1, 6 + len(cover(16, 16))) + cover(16, 16) + ligature
+    sets = u16(1, 2) + u32(12) + u32(12 + len(cover(0, 0))) + cover(0, 0) + cover(0, 1)
+    out, at = [], 18
+    for part in [classes(0, [3] + [1] * 14 + [2, 2]), attach, caret, classes(0, [1]), sets]:
+        out.append((at, part))
+        at += len(part)
+    return out
+
+
+def pairs(units, parts=()):
     grow = 1 if units == 16 else 7
     letters = ['A', *PAIRS]
     row = 2 + 2 * 10
@@ -144,14 +163,21 @@ def pairs(units):
     regions = u16(1, len(REGIONS)) + b''.join(struct.pack('>hhh', *map(F, r)) for r in REGIONS)
     data = u16(len(ROWS), len(REGIONS), len(REGIONS), *range(len(REGIONS)))
     data += b''.join(u16(*[r.get(k, 0) * grow for k in range(len(REGIONS))]) for r in ROWS)
-    store = u16(1) + u32(12) + u16(1) + u32(12 + len(regions)) + regions + data
-    gdef = u16(1, 3, 0, 0, 0, 0, 0) + u32(18) + store
+    if parts:
+        store = u16(1) + u32(16) + u16(2) + u32(16 + len(regions)) + u32(0) + regions + data
+    else:
+        store = u16(1) + u32(12) + u16(1) + u32(12 + len(regions)) + regions + data
+    body = b''.join(part for _, part in parts)
+    gdef = u16(1, 3, *([at for at, _ in parts] or [0] * 5)) + u32(18 + len(body)) + body + store
     return letters, {'GPOS': layout([('kern', [0])], [lookup]), 'GDEF': gdef}
 
 
 for name, units in [('pairs', 16), ('pairs_fine', 1000)]:
     letters, tables = pairs(units)
     build(f'{HERE}{name}.ttf', letters, {}, units, tables)
+for name, ranges in [('pairs_full', False), ('pairs_ranges', True)]:
+    letters, tables = pairs(16, definitions(ranges))
+    build(f'{HERE}{name}.ttf', letters, {}, 16, tables)
 
 # Replaced glyphs. 'A' and 'B' are 8 units wide, and P, Q and R 10, 12 and 14.
 LETTERS = 'ABPQR'
@@ -213,6 +239,9 @@ regions = u16(1, 2) + struct.pack('>6h', 0, F(1), F(1), F(-1), F(-1), 0)
 data = u16(len(CHANGES), 2, 2, 0, 1) + b''.join(u16(*v) for v in CHANGES.values())
 rows = b''.join(tag.encode() + u16(0, i) for i, tag in enumerate(CHANGES))
 mvar = u16(1, 0, 0, 8, len(CHANGES), 12 + len(rows)) + rows + u16(1) + u32(12) + u16(1) + u32(12 + len(regions)) + regions + data
+# The same with a second list of changes that is not there, which the gap uses.
+missing = u16(1, 0, 0, 8, len(CHANGES), 12 + len(rows)) + rows[:-4] + u16(1, 0) + u16(1) + u32(16) + u16(2) + u32(16 + len(regions)) + u32(0) + regions + data
 HHEA, TYPO, WIN, NONE = (900, -250, 60), (800, -300, 90), (950, 350), (0, 0, 0)
 for name, line in {'hhea': (HHEA, TYPO, WIN, 0), 'flag': (HHEA, TYPO, WIN, 128), 'typo': (NONE, TYPO, WIN, 0), 'win': (NONE, NONE, WIN, 0)}.items():
     build(f'{HERE}lines_{name}.ttf', 'A', {}, 1000, {'MVAR': mvar}, line)
+build(f'{HERE}lines_missing.ttf', 'A', {}, 1000, {'MVAR': missing}, (HHEA, TYPO, WIN, 0))
