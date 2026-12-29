@@ -68,11 +68,12 @@ function ffmpeg(...args) {
   assert.equal(done.status, 0, done.stderr);
 }
 
-const TAGS = ["-color_range", "tv", "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709"];
+// Set on the pictures, because newer versions of ffmpeg let that win over the options of the output.
+const TAGS = "setparams=range=tv:colorspace=bt709:color_trc=bt709:color_primaries=bt709";
 function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30" } = {}) {
   const video = join(folder, name);
-  const convert = `${change},scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p`;
-  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", "8", "-bf", "0", ...tags, video);
+  const convert = `${change},scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,${tags}`;
+  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", "8", "-bf", "0", video);
   return video;
 }
 function check(video, ...more) {
@@ -97,7 +98,7 @@ test("each wrong video fails for its own reason", { skip }, () => {
     // One colour of one picture, by 7 of 255. The SSIM hardly changes.
     colour: [{ change: "format=gbrp,lutrgb=b='if(eq(val,192),199,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures$/m],
     short: [{ change: "trim=end_frame=11" }, /nb_read_frames is 11, not 12/],
-    tags: [{ tags: [] }, /color_space is (undefined|unknown), not bt709/],
+    tags: [{ tags: "null" }, /color_primaries is (undefined|unknown), not bt709/],
     rate: [{ rate: "25" }, /r_frame_rate is 25\/1, not 30\/1/],
   };
   for (const [name, [options, reason]] of Object.entries(wrong)) {
