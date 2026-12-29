@@ -72,7 +72,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
 | Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
-| Memory of the process, 8 runtimes | 50 MB | 49.5 MB: pass, [with little room](#memory-with-the-writing-api) | 22.0 MB: pass |
+| Memory of the process, 8 runtimes | 50 MB | 49.5 MB: pass, with little room, [and only in this case](#memory-with-the-writing-api) | 22.0 MB: pass |
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
@@ -148,7 +148,13 @@ The same with `bench project-split`, which is written in Blood, and the writing 
 | With the steps in the host only | 53.2 (53.1 to 53.2) | 22.0 (21.9 to 22.0) |
 | **With both** | **49.5 (49.4 to 49.5)** | **22.0 (22.0 to 22.0)** |
 
-**It takes both to stay under 50 MB, and only 0.5 MB is left.** About 15 of the 16 processors were busy during these runs. The numbers are from Linux on arm64 with glibc. We have not measured macOS.
+**It takes both to stay under 50 MB, and only 0.5 MB is left.** So the pass holds only for this case:
+
+- Linux on arm64 with glibc. We have not measured macOS.
+- 500 elements and 8 runtimes.
+- The renderer compiles the bundle once and gives every runtime the cache. `bench project-split` does that. If every runtime loads the source, the limit is missed.
+
+About 15 of the 16 processors were busy during these runs. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
 
 What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
