@@ -144,7 +144,7 @@ priv fn outline_of_clip(r: Frame, m: Matrix, width: u32, height: u32) -> Shape {
 priv fn quarters_of_clip(sides: [f64; 4], m: Matrix) -> [f64; 4] {
     let one = is_single(m)
     let out = sides
-    for i in 0..4u64 { out[i] = to_step(sides[i] + (if one { 0.0 } else { step_at(sides[i]) }), 4.0) }
+    for i in 0..4u64 { out[i] = to_step(sides[i] + (if one { 0.0 } else { step_of_clip(sides[i]) }), 4.0) }
     out
 }
 
@@ -159,7 +159,7 @@ priv fn sides_of_clip(sides: [f64; 4], quarters: [f64; 4]) -> [f64; 4] {
 priv fn is_single(m: Matrix) -> bool { [m.a, m.b, m.c, m.d, m.e, m.f].all { v => v.to_f32().to_f64() == v } }
 
 /// From the size of `v` to the next `f32`.
-priv fn step_at(v: f64) -> f64 {
+priv fn step_of_clip(v: f64) -> f64 {
     let size = v.to_f32().abs()
     std.f32.from_bits(size.to_bits() + 1).to_f64() - size.to_f64()
 }
@@ -188,7 +188,7 @@ pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested
     let move_by = [matrix.e, matrix.f, matrix.e, matrix.f]
     for i in 0..4u64 {
         if !square && i % 2 == 0 { continue }
-        let step = step_at(std.f64.max(sides[i].abs(), std.f64.max(move_by[i].abs(), (sides[i] - move_by[i]).abs())))
+        let step = step_of_clip(std.f64.max(sides[i].abs(), std.f64.max(move_by[i].abs(), (sides[i] - move_by[i]).abs())))
         let half = to_step(sides[i] - 0.125, 4.0) + 0.125
         let away = (sides[i] - half).abs()
         let unsure = if nested { away <= UNSURE_MORE * step } else { away > 0.0 && away <= UNSURE_ONE * step }
