@@ -110,16 +110,23 @@ test "a ring of one width has the curves of a wide line" {
     for r in [[20.0f32, 20.0, 20.0, 20.0], [0.0, 10.0, 20.0, 30.0], [4.0, 4.0, 20.0, 20.0], [0.0, 0.0, 0.0, 0.0]] { assert (width_of([4.0, 4.0, 4.0, 4.0], r) - 4.0).abs() < 0.001 }
     assert width_of([4.0, 4.0, 4.0, 4.0], [3.0, 10.0, 20.0, 30.0]) == 0.0
     assert width_of([4.0, 4.0, 4.0, 3.0], [20.0, 20.0, 20.0, 20.0]) == 0.0
-    // An ellipse.
-    let shape = rounded(box(0.0, 0.0, 90.0, 80.0), 20.0, 20.0, 20.0, 20.0)
-    shape.radii.top_right = at(30.0, 15.0)
-    assert line_width(shape, shape.inside(4.0, 4.0, 4.0, 4.0)?) == 0.0
+    // One thinner side between two square corners, so that no corner shows it.
+    assert width_of([4.0, 2.0, 4.0, 4.0], [20.0, 0.0, 0.0, 20.0]) == 0.0
+    assert width_of([2.0, 4.0, 4.0, 4.0], [0.0, 0.0, 20.0, 20.0]) == 0.0
+    assert width_of([4.0, 4.0, 2.0, 4.0], [20.0, 20.0, 0.0, 0.0]) == 0.0
+    // An ellipse. With a radius of the width the corner inside is square, and only the outer one shows it.
+    for (x, y) in [(30.0f32, 15.0f32), (30.0, 4.0), (4.0, 30.0)] {
+        let shape = rounded(box(0.0, 0.0, 90.0, 80.0), 20.0, 20.0, 20.0, 20.0)
+        shape.radii.top_right = at(x, y)
+        assert line_width(shape, shape.inside(4.0, 4.0, 4.0, 4.0)?) == 0.0
+    }
 }
 
 test "a ring as thin as a pixel on the surface is not a wide line" {
     let shape = rounded(box(5.0, 5.0, 90.0, 80.0), 40.0, 40.0, 40.0, 40.0)
-    for (scale, width, wide) in [(1.0f64, 1.0f32, false), (1.0, 1.5, true), (0.5, 2.0, false), (0.5, 3.0, true)] {
-        let m = Matrix { a: scale, b: 0.0, c: 0.0, d: scale, e: 0.0, f: 0.0 }
+    // Of two scales the larger one counts.
+    for (sx, sy, width, wide) in [(1.0f64, 1.0f64, 1.0f32, false), (1.0, 1.0, 1.5, true), (0.5, 0.5, 2.0, false), (0.5, 0.5, 3.0, true), (2.0, 0.5, 1.0, true), (0.5, 2.0, 1.0, true), (1.0, 0.25, 1.0, false)] {
+        let m = Matrix { a: sx, b: 0.0, c: 0.0, d: sy, e: 0.0, f: 0.0 }
         let inner = shape.inside(width, width, width, width)?
         let (outside, _) = outlines_of_ring(shape, inner, m, 100, 100)
         assert ([e.ax for e in outside.edges] != [e.ax for e in outline(shape, m, 100, 100).edges]) == wide
