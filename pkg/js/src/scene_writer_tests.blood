@@ -81,7 +81,7 @@ test "the scene writer refuses what the contract forbids, and goes on" {
                 ...[1, null, undefined, {}, Symbol()].flatMap((bad) => [(w) => w.setText(1, bad), (w) => w.setStyle(1, bad, "a"), (w) => w.setStyle(1, "a", bad), (w) => w.create(1, bad, null), (w) => w.setSource(1, { ...at, file: bad })]),
                 (w) => w.create(1, "", null), (w) => w.setStyle(1, "", "a"), (w) => w.removeStyle(1, ""), (w) => w.setAttribute(1, "", "a"), (w) => w.removeAttribute(1, ""),
                 (w) => w.insert(1, 1, 0), (w) => w.insert(1, 0, 1), (w) => w.insert(1, 2, 2),
-                (w) => w.setSource(1, { ...at, file: "" }), (w) => w.setSource(1, { ...at, file: "/a" }), (w) => w.setSource(1, { ...at, file: "a\\b" }), (w) => w.setSource(1, 5),
+                (w) => w.setSource(1, { ...at, file: "" }), (w) => w.setSource(1, { ...at, file: "/a" }), (w) => w.setSource(1, { ...at, file: "a\\b" }), (w) => w.setSource(1, 5), (w) => w.create(1, "a", true),
                 (w) => w.remove.call({}, 1), (w) => bloodVideo.SceneWriter(0),
             ];
             const good = (w) => { w.setSource(max, { file: "a", line: max, column: max }); w.setText(max, ""); w.setClass(1, ""); w.setStyle(1, "a", ""); w.insert(1, 0, 0); w.remove(1) };
@@ -105,9 +105,84 @@ test "the scene writer refuses what the contract forbids, and goes on" {
                 // JavaScript that runs while a source is read may finish the writer.
                 const late = new bloodVideo.SceneWriter(0);
                 try { late.setSource(1, { file: "a", line: 1, get column() { late.finish(); return 1 } }); throw new Error("written after finish") } catch (e) { if (!(e instanceof TypeError)) throw e }
+                // A finished writer refuses before it reads the source.
+                let reads = 0;
+                try { late.setSource(1, { get file() { reads++; return "a" }, line: 1, column: 1 }); throw new Error("written after finish") } catch (e) { if (!(e instanceof TypeError)) throw e }
+                if (reads !== 0) throw new Error("read the source for a finished writer");
+                // Numbers with these properties are still not a source.
+                Object.assign(Number.prototype, at);
+                try { new bloodVideo.SceneWriter(0).setSource(1, 5); throw new Error("accepted a number as a source") } catch (e) { if (!(e instanceof TypeError)) throw e }
                 return new Uint8Array(1);
             })"#)?
         assert result == [0u8]
+    }
+}
+
+test "a project cannot change the scene writer" {
+    provide { Engine } {
+        let result = render_once(r#"
+            const Writer = bloodVideo.SceneWriter, { prototype } = Writer, names = Reflect.ownKeys(prototype);
+            const bytes = () => { const w = new Writer(3); w.create(1, "p", null); w.setStyle(1, "top", "0"); return String(w.finish()) };
+            const expected = bytes();
+            const wrong = () => {};
+            const change = () => {
+                "use strict";
+                for (const name of [...names, "extra"]) {
+                    for (const attempt of [
+                        () => { prototype[name] = wrong }, () => { Object.defineProperty(prototype, name, { value: wrong }) },
+                        () => { Object.defineProperty(prototype, name, { get: wrong }) }, () => { if (name === "extra") throw new TypeError(); delete prototype[name] },
+                    ]) {
+                        try { attempt() } catch (e) { if (e instanceof TypeError) continue; throw e }
+                        throw new Error("changed " + String(name) + ": " + attempt);
+                    }
+                }
+                for (const attempt of [() => { Writer.prototype = {} }, () => { Writer.extra = 1 }, () => Object.setPrototypeOf(prototype, { setStyle: wrong }), () => Object.setPrototypeOf(Writer, wrong)]) {
+                    try { attempt() } catch (e) { if (e instanceof TypeError) continue; throw e }
+                    throw new Error("changed by " + attempt);
+                }
+                if (bytes() !== expected) throw new Error("other bytes");
+            };
+            if (names.length < 13) throw new Error("only " + names);
+            change();
+            bloodVideo.onFrame(() => { change(); return new Uint8Array(1) })"#)?
+        assert result == [0u8]
+    }
+}
+
+test "a scene writer has methods, also if it is made with an odd prototype" {
+    provide { Engine } {
+        let result = render_once(r#"
+            bloodVideo.onFrame(() => {
+                const Writer = bloodVideo.SceneWriter;
+                for (const odd of [null, undefined, 5, "text"]) {
+                    const NewTarget = function () {}; NewTarget.prototype = odd;
+                    const w = Reflect.construct(Writer, [0], NewTarget);
+                    if (Object.getPrototypeOf(w) !== Writer.prototype) throw new Error("another prototype for " + odd);
+                    w.remove(1); w.finish();
+                }
+                class Mine extends Writer { mine() { return 1 } }
+                if (new Mine(0).mine() !== 1) throw new Error("no subclass");
+                return new Uint8Array(1);
+            })"#)?
+        assert result == [0u8]
+    }
+}
+
+test "the largest message needs no more than its own size while it is written" {
+    provide { Engine } {
+        // 64 MiB for the message, as much for its copy, and 32 for the text. With twice the buffer it would be 224.
+        let rt = Runtime.open(Config { memory_limit_bytes: 199229440 })?
+        defer Runtime.close(move rt)
+        rt.load("a.js", r#"
+            const size = 64 * 1024 * 1024, half = "x".repeat(size / 2 - 1000);
+            bloodVideo.onFrame(() => {
+                const w = new bloodVideo.SceneWriter(0);
+                w.createText(1, half);
+                w.createText(1, half); // Now the buffer is almost full, and a small text makes it grow.
+                w.createText(1, "x".repeat(size - 24 - 3 * 10 - 2 * half.length));
+                return new Uint8Array([w.finish().length === size]);
+            })"#)?
+        assert rt.render(0, 0.0)? == [1u8]
     }
 }
 

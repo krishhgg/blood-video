@@ -50,6 +50,7 @@ The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyl
 - A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
 - `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.
 - Half of a surrogate pair becomes U+FFFD.
+- The class and its methods cannot be changed, because a changed writer would give a wrong picture without an error. This holds for every bundle.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 

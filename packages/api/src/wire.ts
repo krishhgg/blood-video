@@ -73,7 +73,7 @@ class ScriptWriter {
 
   #room(count: number) {
     if (this.#at + count <= this.#bytes.length) return;
-    const larger = new Uint8Array(Math.max(this.#bytes.length * 2, this.#at + count));
+    const larger = new Uint8Array(Math.max(Math.min(this.#bytes.length * 2, MAX_BYTES), this.#at + count));
     larger.set(this.#bytes);
     this.#bytes = larger;
   }

@@ -77,6 +77,10 @@ static int read_source(JSContext *ctx, JSValueConst value, Source *out) {
     if (JS_IsNull(value) || JS_IsUndefined(value)) {
         return 0;
     }
+    if (!JS_IsObject(value)) {
+        JS_ThrowTypeError(ctx, "SceneWriter: a source must be an object or null");
+        return -1;
+    }
     JSValue file = JS_GetPropertyStr(ctx, value, "file");
     if (JS_IsException(file)) {
         return -1;
@@ -95,10 +99,13 @@ static int read_source(JSContext *ctx, JSValueConst value, Source *out) {
 
 /* ---- bytes ---- */
 
-/* False with an exception if there is no memory. */
+/* The caller makes sure that the message stays within MAX_BYTES. False with an exception if there is no memory. */
 static bool grow(JSContext *ctx, Writer *w, size_t count) {
     if (w->len + count > w->cap) {
-        size_t cap = w->cap * 2 > w->len + count ? w->cap * 2 : w->len + count;
+        size_t cap = w->cap * 2 < MAX_BYTES ? w->cap * 2 : MAX_BYTES;
+        if (cap < w->len + count) {
+            cap = w->len + count;
+        }
         uint8_t *bytes = js_realloc(ctx, w->bytes, cap);
         if (!bytes) {
             return false;
@@ -126,7 +133,7 @@ static void add_text(Writer *w, const char *text, size_t len) {
     memcpy(at, text, len);
     /* QuickJS writes half of a surrogate pair as three bytes that are not UTF-8. */
     for (const uint8_t *end = at + len; (at = memchr(at, 0xed, (size_t)(end - at))) != NULL; at++) {
-        if (at[1] >= 0xa0) {
+        if (end - at >= 3 && at[1] >= 0xa0) {
             memcpy(at, "\xef\xbf\xbd", 3);
         }
     }
@@ -259,6 +266,10 @@ static JSValue js_two_texts(JSContext *ctx, JSValueConst this_val, int argc, JSV
 /* create(id, tag, source) and setSource(id, source) */
 static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int code) {
     (void)argc;
+    /* Before a getter of the source runs. write_op looks again, because a getter can finish the writer. */
+    if (!writer_of(ctx, this_val)) {
+        return JS_EXCEPTION;
+    }
     uint32_t id;
     if (to_u32(ctx, argv[0], 1, "id", &id) < 0) {
         return JS_EXCEPTION;
@@ -317,6 +328,10 @@ static JSValue js_new_writer(JSContext *ctx, JSValueConst new_target, int argc, 
     JSValue prototype = JS_GetPropertyStr(ctx, new_target, "prototype");
     if (JS_IsException(prototype)) {
         return prototype;
+    }
+    if (!JS_IsObject(prototype)) { /* as the language does it */
+        JS_FreeValue(ctx, prototype);
+        prototype = JS_GetClassProto(ctx, bv_scene_writer_class(ctx));
     }
     JSValue object = JS_NewObjectProtoClass(ctx, prototype, bv_scene_writer_class(ctx));
     JS_FreeValue(ctx, prototype);
@@ -377,7 +392,9 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
     JSValue constructor = JS_NewCFunction2(ctx, js_new_writer, "SceneWriter", 1, JS_CFUNC_constructor, 0);
     if (JS_IsException(constructor) ||
         JS_SetPropertyFunctionList(ctx, prototype, methods, sizeof methods / sizeof methods[0]) < 0 ||
-        JS_SetConstructor(ctx, constructor, prototype) < 0) {
+        JS_SetConstructor(ctx, constructor, prototype) < 0 ||
+        /* Or a project could change what the writing API writes, and nobody would notice. */
+        JS_FreezeObject(ctx, prototype) < 0 || JS_FreezeObject(ctx, constructor) < 0) {
         JS_FreeValue(ctx, constructor);
         JS_FreeValue(ctx, prototype);
         return -1;

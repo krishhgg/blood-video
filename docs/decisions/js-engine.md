@@ -80,7 +80,7 @@ At commit 7e4da76, the native writer and the one in JavaScript wrote the same by
 
 These are processor times on a busy, shared 16-core arm64 machine. The third line is processor time divided by 8, so it assumes 8 free processors.
 
-Elapsed times depend on what else runs. These are three runs each, 300 frames, with the final code. The load is the number of busy processors out of 16 during the run, ours included:
+Elapsed times depend on what else runs. These are three runs each, 300 frames, with the native writer and the writing API at commit cbcf4f1. The load is the number of busy processors out of 16 during the run, ours included:
 
 | | Run 1 | Run 2 | Run 3 |
 | --- | ---: | ---: | ---: |
@@ -217,7 +217,7 @@ One runtime, 5 runs of each variant, median frame:
 | Writing changes to the buffer, in JavaScript | 2.6 |
 | Total | 7.2 |
 
-Writing is a third of the time. It is byte-by-byte JavaScript, so a native string writer in the host is the first thing to try if we need more speed.
+Writing was a third of the time in this scene, which still writes byte by byte in JavaScript. Projects with our writing API use [the native writer](#with-react-and-the-writing-api).
 
 ### Size, build and licence
 
@@ -252,7 +252,7 @@ QuickJS-ng passes all four lines here too, with 0.75 ms per frame at 8 runtimes.
 ### Not measured
 
 - **Hermes:** the prebuilt Linux programs are x86-64 only (0.13.0 command line tools, `hermes-compiler` 250829098.0.19) and do not run on this arm64 machine.
-- **Title card project:** it needs the video writing API, which does not exist here yet.
+- **Title card project** in all three engines. With our writing API, it is only measured [in QuickJS-ng](#with-react-and-the-writing-api).
 
 ## Deterministic math
 
