@@ -46,6 +46,7 @@ pub struct Font {
     priv gsub: Option<Table>
     priv gdef: Option<Table>
     priv hvar: Option<Widths>
+    priv gvar: Option<Table>
     priv axis: Option<Axis>
 }
 
@@ -94,8 +95,6 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         .Some(t) => Option.Some(read_axis(d, t, dir.find(AVAR))?),
         .None => .None,
     }
-    // Without HVAR the widths follow from the outlines.
-    if axis.is_some() && dir.find(HVAR).is_none() { fail Unsupported { feature: .VariableFont, tag: tag_text(HVAR) } }
     let gsub = dir.find(GSUB)
     let gpos = dir.find(GPOS)
     for tag in [0x6D6F7278u32, 0x6D6F7274, 0x6B657278] {
@@ -134,6 +133,11 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         if t.len == 0 { fail malformed(t, 0, .Truncated) }
         hvar = .Some(read_widths(d, t))
     }
+    let gvar: Option<Table> = if axis.is_some() { dir.find(GVAR) } else { .None }
+    if gvar is .Some(t) {
+        if t.len == 0 { fail malformed(t, 0, .Truncated) }
+        if !moves_usable(d, t) { gvar = .None }
+    }
 
     let line = Line {
         ascent: i16_at(d, hhea, 4)?
@@ -162,7 +166,7 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
         ascent: line.ascent, descent: -line.descent, line_gap: line.gap
-        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, axis
+        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
         data: move data
     }
 }

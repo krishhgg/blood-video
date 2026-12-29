@@ -65,7 +65,7 @@ test "curves become the pieces that Chromium draws" {
                 let (left, top, width, height) = (box[0], box[1], box[2], box[3])
                 let shown = d[at + 16..at + 16 + (width * height).to_u64()]
                 at += 16 + shown.len()
-                let m = f.mask_turned(f.glyph_id(0xE000 + glyph)?, turn, 0, 0, Tone { curve: 0 })?
+                let m = f.mask_turned(f.glyph_id(0xE000 + glyph)?, Weight.fixed(), turn, 0, 0, Tone { curve: 0 })?
                 let (w, h) = (m.width.to_i64(), m.height.to_i64())
                 for y in std.num.min(top, m.top)..std.num.max(top + height, m.top + h) {
                     for x in std.num.min(left, m.left)..std.num.max(left + width, m.left + w) {

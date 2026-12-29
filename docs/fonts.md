@@ -107,11 +107,12 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 
 ### Weights in one file
 
-A variable font covers a range of weights in one file. `parse` still refuses these fonts, because their outlines and kerning are not read at other weights yet. The widths are done, and will count once the rest is:
+A variable font covers a range of weights in one file. `parse` still refuses these fonts, because their kerning and their replaced glyphs are not read at other weights yet. Widths and outlines are done, and will count once the rest is:
 
 ```blood
 let weight = f.weight_at(600, 100, 900)?       // font-weight, then the range in @font-face
 let run = f.shape(text, size, font.ShapeOptions { weight })?
+let mask = f.mask_turned(run.glyphs[0].id, weight, font.Turn.upright(size), dx, dy, tone)?
 ```
 
 Equal `Weight` values give equal glyphs in the same font, so a cache can use them as part of its key.
@@ -134,7 +135,35 @@ Chromium loads a font whose `HVAR` is damaged, unless the table is empty, and th
 
 `font` does the same. `testdata/variable_damage.tsv` holds the answers for 3,516 copies of the two fonts, cut off or with one byte changed. 3,441 give the widths of Chromium. The other 75 have a glyph more than 32,767 px wide, where Chromium's numbers overflow. These fail with `OutOfRange`.
 
-Only whole numbers are taken for the weight. Chromium seems to cut others to a quarter: 433.3 gave the widths of 433.25. Fonts with other axes, with version 2 of `avar`, or without `HVAR` are refused.
+Only whole numbers are taken for the weight. Chromium seems to cut others to a quarter: 433.3 gave the widths of 433.25. Fonts with other axes or with version 2 of `avar` are refused.
+
+#### Outlines
+
+`gvar` lists for each glyph how its points move. This is what Chromium does with it:
+
+1. Points that a set of moves does not name follow the named ones before and after them on their contour, as the specification describes.
+2. The moves of all sets are added up. The moved point is rounded to 1/64 font unit, halves up.
+3. A part of a composite glyph moves by whole font units, rounded halves up.
+4. The origin of the glyph can move too. It moves by whole units as well, but in a font without `HVAR` a simple glyph's moves by 1/64.
+5. In a font without `HVAR`, a glyph gets wider by the distance that its origin and its end move apart, rounded to a whole unit. A composite glyph that takes the width of one of its parts gets wider by as much as that part.
+
+`testdata/moves_font.py` builds two fonts for these steps, with 16 units to an em, so that a whole unit is easy to see. `testdata/capture_moves.mjs` records them on Linux x86-64: 309 rows of widths, which are all the same, and 480 drawings, with an SSIM above 0.96 and ink within 3%. Among them are contours that overlap at some weights only. The rounding to 1/64 was found with real fonts: of eight ways to round, it came closest to Chromium over 14 families.
+
+32 variable fonts from Google Fonts were compared at 13, 48 and 160 px and at weights 250, 333, 450, 617 and 755, with 40 letters each. JetBrains Mono, the only one without `HVAR`, is among them. Of 19,200 drawings, 90 are of six letters that their font replaces by another glyph at some weights (`rvrn`), such as a dollar sign without the inner bar. That is not read yet. For the other 19,110:
+
+| Size | Lowest SSIM | Mean SSIM | Ink | Outside the pass lines |
+|---|---|---|---|---|
+| 13 px | 0.967 | 0.9992 | 0.933 to 1.069 | 13 |
+| 48 px | 0.990 | 0.9994 | 0.984 to 1.021 | 0 |
+| 160 px | 0.994 | 0.9992 | 0.995 to 1.007 | 0 |
+
+The 13 are light letters whose ink is off by up to 7%. A thin edge there lies close to where Chromium fills one more quarter of a pixel. Static cuts of six of these fonts at weight 250 have it too, in 2 of 240 letters.
+
+A damaged `gvar` does not stop Chromium from loading a font, unless the table is empty. It reads the moves for widths and for drawing in two ways, which disagree about damaged numbers. `font` never draws something else than Chromium: it gives the same, or it fails with `Malformed` when the glyph is used. `testdata/moves_damage.tsv` holds the answers for 2,768 copies of a font with one byte of `gvar` changed. Of 47,056 glyphs in them, 45,701 have the widths of Chromium and, where the recording can tell, its drawing. 1,355 fail. Two things are taken over from Chromium: a table whose head cannot be read counts as missing, and a set that asks for a peak that is not there is left out.
+
+One case is known to differ. In a font without `HVAR`, a set of moves with its peak at the font's own weight changes the widths in Chromium even at that weight. `font` does not look at `gvar` there.
+
+On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. The heaviest glyph of 32 real fonts moves 872, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
 
 ## How Chromium lays out a line
 
@@ -220,7 +249,7 @@ Every backend must do the same, on the CPU, and only upload the masks:
 1. **Size:** font size times the scale of all transforms. For the text of a page, the font size is its `drawn_size`. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
 2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. If the transforms only scale and move, y is `floor(f32(scale * y) + move + 1/2)`: the product is rounded to `f32`, the sum is not. This only matters for baselines that lie almost exactly between two rows, as they do now and then in a slow zoom. Of 115,230 different lines in zooms, 456 lie within 0.0001 px of that. With this rule 14 of them are on another row than in Chromium on Linux x86-64 (`capture_baselines.mjs` in `pkg/draw/testdata`), and 98 without the rounding. Under a skew this rule does not hold: there 42 of the same lines are on another row in a local Chromium on arm64, and we do not know the rule for them. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Text that turns slowly past that slope can jump by up to half a pixel if its origin lies between two pixels. Chromium does the same. Do not round larger text. Chromium itself switches at a few angles when one em is exactly 256 px, because of its own rounding errors. Here 256 px is always small. Pass the parts inside the pixel as `dx` and `dy`.
 3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
-4. **Mask:** `MaskCache.mask_turned(font, f, glyph, turn, dx, dy, tone)`, or `mask` with a size for upright text. The key is font, glyph, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
+4. **Mask:** `MaskCache.mask_turned(font, f, glyph, weight, turn, dx, dy, tone)`, or `mask` with a size for upright text at the font's own weight. The key is font, glyph, weight, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
 5. **Blend:** the colour with the mask as plain coverage, on sRGB values. Add no gamma or contrast.
 
 The mask is computed with integers and tables only. `from_premultiplied` turns the four floats into integers with an exact step first. The display list needs no new field.
