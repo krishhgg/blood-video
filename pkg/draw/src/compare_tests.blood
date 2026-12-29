@@ -186,15 +186,15 @@ priv fn check_sheet(name: str, mut s: Sheet, crops: Vec<[u64; 4]>) needs { std.s
     assert d.ssim >= 0.985
     assert d.flat <= 2
     for c in crops {
-        let part = compare(crop(frame.bytes, c), crop(want, c), c[2], c[3])
+        let part = compare(crop(frame.bytes, 640, c), crop(want, 640, c), c[2], c[3])
         assert part.ssim >= 0.95
     }
 }
 
-priv fn crop(page: [u8], part: [u64; 4]) -> Vec<u8> {
+priv fn crop(page: [u8], width: u64, part: [u64; 4]) -> Vec<u8> {
     let out: Vec<u8> = []
     for y in part[1]..part[1] + part[3] {
-        let from = (y * 640 + part[0]) * 4
+        let from = (y * width + part[0]) * 4
         out.push_bytes(page[from..from + part[2] * 4])
     }
     out
