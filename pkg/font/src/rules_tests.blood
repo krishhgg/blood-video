@@ -210,6 +210,11 @@ test "absurd distances are refused" {
     assert short.is_some()
 }
 
+/// A line of one run. Only the glyph ids count.
+priv fn one_run(ids: [u64]) -> Runs {
+    Runs { ids: ids.to_vec(), places: Vec.filled(ids.len(), 0u64), slots: Vec.filled(ids.len(), 0u64), spans: [(0u64, ids.len())] }
+}
+
 /// How much of a large budget the reading took.
 priv fn cost(body: Vec<u8>, ids: [u64], step: u64) -> u64 fails { Malformed } {
     let t = Table { tag: GPOS, at: 0, len: body.len() }
@@ -218,7 +223,8 @@ priv fn cost(body: Vec<u8>, ids: [u64], step: u64) -> u64 fails { Malformed } {
         0 => { default_language(body, t, LATN, mut work)? },
         1 => { class_of(body, t, 2, 500, mut work)? },
         2 => { coverage(body, t, 2, 500, mut work)? },
-        3 => { seen_by(body, t, .Some(t), 2, ids, mut work)? },
+        5 => { read_lookup(body, t, 0, mut work)? },
+        3 => { seen_by(body, t, .Some(t), 2, one_run(ids), mut work)? },
         _ => { pair_row(body, t, 0, 1000, 5, mut work)? },
     }
     1_000_000 - work
@@ -235,19 +241,132 @@ test "reading tables is paid for" {
     assert cost(words(ranges), [], 1)? >= 10
     assert cost(words(ranges), [], 2)? >= 10
     assert cost(words(ranges), [], 4)? >= 10
+    assert cost(words([1, 0, 0, 0, 10, 1, 4, 1, 0, 0]), [], 5)? >= 4
     // The same as GDEF classes, asked for each of 50 glyphs.
     let gdef: Vec<i64> = [1, 0, 12, 0, 0, 0, 2, 1000]
     for i in 0i64..1000 { for v in [i, i, 1] { gdef.push(v) } }
     assert cost(words(gdef), Vec.filled(50, 500u64), 3)? >= 500
 }
 
-test "a line has a limit on its work" {
-    // 30,000 references to one pair table that never matches.
-    let count = 30000i64
+/// A GPOS table with `count` references to one pair table that never matches. The pair table starts
+/// with glyph `first`.
+priv fn many_pairs(count: i64, first: i64) -> Vec<u8> {
     let lookup: Vec<i64> = [1, 4, 2, 0, count]
     for _ in 0..count { lookup.push(6 + 2 * count) }
-    let body = join([words([1, 0, 10, 30, 44, 1, 0x6C61, 0x746E, 8, 4, 0, 0, 0xFFFF, 1, 0, 1]), b"kern", words([8, 0, 1, 0]), words(lookup), words([1, 10, 4, 0, 0, 1, 1, 2])])
-    let text = ""
-    for _ in 0..100 { text.push("A") }
-    assert width_of(sample_with("GPOS", move body), text, ShapeOptions {}) == "GPOS Problem.TooComplex"
+    let pairs = words([1, 12, 4, 0, 1, 18, 1, 1, first, 1, 3, 0])
+    join([words([1, 0, 10, 30, 44, 1, 0x6C61, 0x746E, 8, 4, 0, 0, 0xFFFF, 1, 0, 1]), b"kern", words([8, 0, 1, 0]), words(lookup), move pairs])
+}
+
+test "a line has a limit on its work" {
+    let text = "A".repeat(100)
+    assert width_of(sample_with("GPOS", many_pairs(30000, 1)), text, ShapeOptions {}) == "GPOS Problem.TooComplex"
+}
+
+test "rules for other glyphs cost nothing for each character" {
+    // 700 tables, as in fonts for programming, and 20,000 characters. Glyph 2 is not in the text.
+    let text = "A".repeat(20000)
+    assert width_of(sample_with("GPOS", many_pairs(700, 2)), text, ShapeOptions {}) == "12000000"
+}
+
+test "chained positioning is reported only where it can start" {
+    // Glyph 1 before, then glyph 2, by coverage tables. No glyphs after and no actions.
+    let f = sample_with("GPOS", rule("kern", 8, 0, words([3, 1, 14, 1, 20, 0, 0, 1, 1, 1, 1, 1, 2])))
+    assert width_of(f, "A A", ShapeOptions {}) == "1650"
+    assert width_of(f, "AAB", ShapeOptions {}) == "Feature.Positioning 2 kern"
+    let plain = sample_with("GPOS", rule("kern", 7, 0, words([3, 1, 0, 8, 1, 1, 2])))
+    assert width_of(plain, "A A", ShapeOptions {}) == "1650"
+    assert width_of(plain, "AAB", ShapeOptions {}) == "Feature.Positioning 2 kern"
+    // Cut short.
+    for (kind, len) in [(8i64, 1u64), (8, 4), (7, 3)] {
+        let body: [i64; 4] = [3, 1, 14, 1]
+        assert width_of(sample_with("GPOS", rule("kern", kind, 0, words(body[0..len]))), "A", ShapeOptions {}) == "GPOS Problem.Truncated"
+    }
+    // A rule without any glyph.
+    assert width_of(sample_with("GPOS", rule("kern", 8, 0, words([3, 0, 0, 0, 0]))), "A", ShapeOptions {}) == "GPOS Problem.BadValue"
+    assert width_of(sample_with("GPOS", rule("kern", 7, 0, words([3, 0, 0, 0, 0]))), "A", ShapeOptions {}) == "GPOS Problem.BadValue"
+}
+
+test "the formats of other replacements are checked" {
+    for kind in [2i64, 3, 8] {
+        for (format, expected) in [(1i64, "Feature.Substitution 0 calt"), (2, "GSUB Problem.BadValue")] {
+            let f = sample_with("GSUB", rule("calt", kind, 0, words([format, 6, 0, 1, 1, 1])))
+            assert width_of(f, "A", ShapeOptions {}) == expected
+            assert width_of(f, "B", ShapeOptions {}) == "400"
+        }
+    }
+}
+
+test "extensions are checked" {
+    for (head, expected) in [([1i64, 2, 0, 8], "950"), ([2, 2, 0, 8], "GPOS Problem.BadValue"), ([1, 9, 0, 8], "GPOS Problem.BadValue"), ([1, 2, 0, 0], "GPOS Problem.BadValue")] {
+        let f = sample_with("GPOS", rule("kern", 9, 0, join([words(head), pair_list()])))
+        assert width_of(f, "AB", ShapeOptions {}) == expected
+    }
+}
+
+test "replacements for the default variation are on by default" {
+    assert width_of(sample_with("GSUB", rule("rvrn", 1, 0, swap())), "A", ShapeOptions {}) == "Feature.Substitution 0 rvrn"
+}
+
+test "each glyph gets its subtables in the order of the font" {
+    // Coverage of glyphs 1 and 2 as a list at 2, of 1 to 9 as a range at 10, and of 1 to 5 at 20.
+    let body = words([0, 1, 2, 1, 2, 2, 1, 1, 9, 0, 1, 5, 1, 2, 3, 4, 5])
+    let t = Table { tag: GPOS, at: 0, len: body.len() }
+    let starters = Starters { known: [1, 2, 7], heads: Vec.filled(3, NONE), list: [] }
+    let work = 1000u64
+    for (at, subtable) in [(20u64, 2u64), (10, 1), (2, 0)] { add_covered(mut starters, body, t, at, subtable, mut work)? }
+    let orders: Vec<Vec<u32>> = []
+    for head in starters.heads {
+        let order: Vec<u32> = []
+        let next = head
+        while next != NONE {
+            order.push(starters.list[next.to_u64()].subtable)
+            next = starters.list[next.to_u64()].next
+        }
+        orders.push(order)
+    }
+    assert orders.len() == 3
+    assert orders[0] == [0, 1, 2] && orders[1] == [0, 1, 2] && orders[2] == [1]
+    assert work < 1000
+}
+
+test "looking for starters takes the shorter way and is paid for" {
+    // Coverage of 1,000 glyphs, then of one.
+    let body: Vec<i64> = [0, 1, 1000]
+    for i in 0i64..1000 { body.push(i) }
+    for v in [1i64, 1, 5] { body.push(v) }
+    let d = words(body)
+    let t = Table { tag: GPOS, at: 0, len: d.len() }
+    let few = Starters { known: [5], heads: [NONE], list: [] }
+    let many = Starters { known: [i for i in 0u64..1000], heads: Vec.filled(1000, NONE), list: [] }
+    let work = 1000u64
+    add_covered(mut few, d, t, 2, 0, mut work)?
+    add_covered(mut many, d, t, 2006, 0, mut work)?
+    assert few.list.len() == 1 && many.list.len() == 1
+    assert work > 900 && work < 990
+    // 50 subtables that cover nothing.
+    let lookup: Vec<i64> = [2, 0, 50]
+    for _ in 0..50 { lookup.push(106) }
+    for v in [1i64, 0] { lookup.push(v) }
+    let empty = words(lookup)
+    let left = 1000u64
+    find_starters(mut few, empty, Table { tag: GPOS, at: 0, len: empty.len() }, Lookup { at: 0, kind: 2, flags: 0, count: 50 }, 9, 7, mut left)?
+    assert few.list.is_empty() && few.heads[0] == NONE && left <= 800
+}
+
+test "runs of one script stay apart" {
+    let chars = [Char { code: c, at: 0, glyph: 9 - c.to_u64() % 3, script: script_of(c).unwrap_or(1) } for c in "ABБC".chars()]
+    let (line, starters) = line_of(chars, LATN)
+    // 65, 66 and 67 leave 2, 0 and 1.
+    assert line.ids == [7, 9, 8] && line.places == [0, 1, 3]
+    assert starters.known == [7, 8, 9] && line.slots == [0, 2, 1]
+    assert line.spans == [(0u64, 2u64), (2u64, 3u64)]
+}
+
+test "replacements pass over the kinds of glyph they ignore" {
+    // The space is a base here. Without it, A and B are next to each other.
+    let gdef = words([1, 0, 12, 0, 0, 0, 2, 1, 4, 4, 1])
+    for (flags, expected) in [(2i64, "Feature.Substitution 0 liga"), (0, "1450")] {
+        let f = assemble(replace(replace(sample_parts(), "GDEF", gdef.clone()), "GSUB", rule("liga", 4, flags, ligature())))
+        assert width_of(f, "A B", ShapeOptions {}) == expected
+    }
 }

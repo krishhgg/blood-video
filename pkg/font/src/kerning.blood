@@ -21,28 +21,41 @@ priv struct Pair {
     uses_second: bool
 }
 
-/// Applies GPOS rules to a run and adds the results to `shifts`. Returns the first glyph that
-/// needs a rule other than pair kerning, if any.
-priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], all: [u64], mut shifts: [Shift], mut work: u64) -> Option<Hit> fails { Malformed } {
+/// Applies GPOS rules and adds the results to `shifts`, which has an entry for each glyph of the
+/// text. Returns the first glyph that needs a rule other than pair kerning, if any.
+priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Runs, mut starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
     for r in rules {
-        let l = read_lookup(d, t, r.lookup)?
-        let seen = seen_by(d, t, gdef, l.flags, all, mut work)?
-        let i = 0u64
-        while i < seen.len() {
+        let l = read_lookup(d, t, r.lookup, mut work)?
+        find_starters(mut starters, d, t, l, 9, 7, mut work)?
+        if starters.list.is_empty() { continue }
+        let found = if l.flags & 6 == 0 {
+            kern(d, t, l, line, starters, mut shifts, mut work)?
+        } else {
+            kern(d, t, l, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut shifts, mut work)?
+        }
+        if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
+    }
+    .None
+}
+
+/// Applies the pairs of one lookup. Returns the first place where another kind of rule could start.
+priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
+    for (start, end) in line.spans {
+        spend(mut work, 1 + end - start, t, l.at)?
+        let i = start
+        while i < end {
             let step = 1u64
-            for s in 0..l.count {
-                let sub = read_subtable(d, t, l, s, 9)?
+            let next = starters.heads[line.slots[i]]
+            while next != NONE {
+                let starter = starters.list[next.to_u64()]
+                next = starter.next
+                let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 9)?
                 spend(mut work, 4, t, sub.at)?
-                if sub.kind != 2 {
-                    if moves(d, t, sub, all[seen[i]], mut work)? { return .Some(Hit { glyph: seen[i], feature: r.feature }) }
-                    continue
-                }
-                if i + 1 == seen.len() { break }
-                let a = seen[i]
-                let b = seen[i + 1]
-                if pair_rule(d, t, sub.at, all[a], all[b], mut work)? is .Some(p) {
-                    add_shift(mut shifts[a], p.first)
-                    add_shift(mut shifts[b], p.second)
+                if sub.kind != 2 { return .Some(line.places[i]) }
+                if i + 1 == end { break }
+                if pair_rule(d, t, sub.at, line.ids[i], line.ids[i + 1], mut work)? is .Some(p) {
+                    add_shift(mut shifts[line.places[i]], p.first)
+                    add_shift(mut shifts[line.places[i + 1]], p.second)
                     if p.uses_second { step = 2 }
                     break
                 }
@@ -57,15 +70,6 @@ priv fn add_shift(mut to: Shift, by: Shift) {
     to.x += by.x
     to.y += by.y
     to.advance += by.advance
-}
-
-/// Whether a rule this package does not apply could start at the glyph.
-priv fn moves(d: [u8], t: Table, sub: Subtable, glyph: u64, mut work: u64) -> bool fails { Malformed } {
-    let format = u16_at(d, t, sub.at)?
-    // The third contextual format has a list of coverage tables instead of one.
-    let offset = if sub.kind == 7 && format == 3 { 6 } else { 2 }
-    if sub.kind == 8 && format == 3 { return true }
-    coverage(d, t, follow(d, t, sub.at, sub.at + offset)?, glyph, mut work)?.is_some()
 }
 
 priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64, mut work: u64) -> Option<Pair> fails { Malformed } {
@@ -134,7 +138,7 @@ priv fn read_value(d: [u8], t: Table, start: u64, format: u64) -> Shift fails { 
 }
 
 /// Adds pairs from the old kern table. Returns false if it holds a kind this package cannot apply.
-priv fn kern_table(d: [u8], t: Table, ids: [u64], mut shifts: [Shift], mut work: u64) -> bool fails { Malformed } {
+priv fn kern_table(d: [u8], t: Table, line: Runs, mut shifts: Vec<Shift>, mut work: u64) -> bool fails { Malformed } {
     if u16_at(d, t, 0)? != 0 { return false }
     let tables = u16_at(d, t, 2)?
     let at = 4u64
@@ -149,9 +153,12 @@ priv fn kern_table(d: [u8], t: Table, ids: [u64], mut shifts: [Shift], mut work:
         let whole = 14 + count * 6
         if len == whole & 0xFFFF { len = whole }
         if len < 14 { fail malformed(t, at + 2, .BadValue) }
-        for i in 1..ids.len() {
-            let row = pair_row(d, t, at + 14, count, (ids[i - 1] << 16) | ids[i], mut work)?
-            if row < count { shifts[i - 1].advance += i16_at(d, t, at + 18 + row * 6)? }
+        for (start, end) in line.spans {
+            spend(mut work, 1, t, at)?
+            for i in start + 1..end {
+                let row = pair_row(d, t, at + 14, count, (line.ids[i - 1] << 16) | line.ids[i], mut work)?
+                if row < count { shifts[line.places[i - 1]].advance += i16_at(d, t, at + 18 + row * 6)? }
+            }
         }
         at += len
     }

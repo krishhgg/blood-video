@@ -27,10 +27,11 @@ pub struct Run {
     pub width: i64
 }
 
-/// Work allowed for a line and for each of its characters, in reads of a few bytes. Eleven real
-/// fonts needed less than 200 for each character, so only a font made to waste time runs into it.
+/// Work allowed for a line and for each of its characters, in reads of a few bytes. The worst of 23
+/// real fonts needs about 1,500 for each character, in a line of nothing but `<`. So only a font
+/// made to waste time runs into it.
 priv const LINE_WORK: u64 = 2_000_000
-priv const CHAR_WORK: u64 = 2_000
+priv const CHAR_WORK: u64 = 3_000
 
 /// Largest move of one glyph by all rules together, in font units.
 priv const MAX_SHIFT: i64 = 1073741824
@@ -54,23 +55,17 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
     }
     resolve_scripts(mut chars)
 
-    let ids = [c.glyph for c in chars]
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0 })
-    let plans: Vec<Plan> = []
-    let start = 0u64
-    while start < chars.len() {
-        let end = start + 1
-        while end < chars.len() && chars[end].script == chars[start].script { end += 1 }
-        let script = if chars[start].script == COMMON { DFLT } else { chars[start].script }
-        let known = 0u64
-        while known < plans.len() && plans[known].script != script { known += 1 }
-        if known == plans.len() { plans.push(make_plan(f, script, options, mut work)?) }
-        let run = ids.view_of()[start..end]
-        let hit = check_substitutions(f, chars.view_of()[start..end], run, plans[known], mut work)?
-        if hit is .Some(h) { fail refuse(chars[start + h.glyph], .Substitution, h.feature) }
-        let moved = apply_positions(f, run, plans[known], mut shifts.items.slice_mut(start, end), mut work)?
-        if moved is .Some(h) { fail refuse(chars[start + h.glyph], .Positioning, h.feature) }
-        start = end
+    let done: Vec<u32> = []
+    for c in chars {
+        if lists(done, c.script) { continue }
+        done.push(c.script)
+        let (line, starters) = line_of(chars, c.script)
+        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
+        let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
+        if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
+        let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work)?
+        if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
     }
 
     let glyphs = Vec.with_capacity<Glyph>(chars.len())
@@ -117,7 +112,8 @@ priv fn utf8_len(c: u32) -> u64 {
 }
 
 /// Gives shared characters such as spaces and digits the script before them, or the first one
-/// after them at the start of the text. A closing bracket takes the script of its opening one.
+/// after them at the start of the text. A closing bracket takes the script of its opening one, if
+/// that is among the last 32 still open. Chromium forgets older ones too.
 priv fn resolve_scripts(mut chars: Vec<Char>) {
     let current = COMMON
     for c in chars {
@@ -130,6 +126,7 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
     for c in mut chars {
         if bracket(c.code) is .Some(b) {
             if b % 2 == 0 {
+                if open.len() == 32 { open = open[1..].to_vec() }
                 open.push((b + 1, current))
             } else {
                 let found = open.len()
@@ -146,7 +143,6 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
 
 /// The rules for one script under the given options.
 priv struct Plan {
-    script: u32
     substitutions: Vec<Rule>
     positions: Vec<Rule>
     /// The font can set fractions.
@@ -157,7 +153,7 @@ priv struct Plan {
 
 priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let d = f.data.view_of()
-    let plan = Plan { script, substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some() }
+    let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some() }
     if f.gsub is .Some(t) {
         plan.fractions = !active_rules(d, t, script, FRACTIONS, mut work)?.is_empty()
         // Features can share lookups, so switched off ones must go before the lookups are collected.
@@ -173,27 +169,30 @@ priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) ->
     plan
 }
 
-priv fn check_substitutions(f: Font, chars: [Char], ids: [u64], plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
+priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
     let .Some(t) = f.gsub else { return .None }
-    for i in 0..chars.len() {
-        if chars[i].code != 0x2044 || !plan.fractions { continue }
-        if (i > 0 && is_digit(chars[i - 1])) || (i + 1 < chars.len() && is_digit(chars[i + 1])) {
-            fail refuse(chars[i], .AutomaticFraction, FRACTIONS[0])
+    for (start, end) in line.spans {
+        let run = chars[line.places[start]..line.places[start] + end - start]
+        for i in 0..run.len() {
+            if run[i].code != 0x2044 || !plan.fractions { continue }
+            if (i > 0 && is_digit(run[i - 1])) || (i + 1 < run.len() && is_digit(run[i + 1])) {
+                fail refuse(run[i], .AutomaticFraction, FRACTIONS[0])
+            }
         }
     }
-    find_substitution(f.data, t, f.gdef, plan.substitutions, ids, mut work)?
+    find_substitution(f.data, t, f.gdef, plan.substitutions, line, mut starters, mut work)?
 }
 
 priv fn is_digit(c: Char) -> bool { c.code >= '0' && c.code <= '9' }
 
-priv fn apply_positions(f: Font, ids: [u64], plan: Plan, mut shifts: [Shift], mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn apply_positions(f: Font, line: Runs, mut starters: Starters, plan: Plan, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
     let d = f.data.view_of()
     if f.gpos is .Some(t) {
-        let hit = position(d, t, f.gdef, plan.positions, ids, mut shifts, mut work)?
+        let hit = position(d, t, f.gdef, plan.positions, line, mut starters, mut shifts, mut work)?
         if hit.is_some() { return hit }
     }
     if plan.old_kerning && f.kern is .Some(t) {
-        if !kern_table(d, t, ids, mut shifts, mut work)? { return .Some(Hit { glyph: 0, feature: KERN }) }
+        if !kern_table(d, t, line, mut shifts, mut work)? { return .Some(Hit { glyph: line.places[0], feature: KERN }) }
     }
     .None
 }

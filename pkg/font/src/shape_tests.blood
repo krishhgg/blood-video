@@ -99,6 +99,18 @@ test "shared characters join the script around them" {
     assert [c.script for c in chars] == [LATN, LATN, LATN, LATN, LATN, LATN, CYRL, CYRL]
 }
 
+test "only the last 32 open brackets are remembered" {
+    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it.
+    for (between, script) in [(31u64, LATN), (32, CYRL)] {
+        let text = "A["
+        for _ in 0..between { text.push("(") }
+        text.push("Б]")
+        let chars = [Char { code: c, at: 0, glyph: 1, script: script_of(c).unwrap_or(1) } for c in text.chars()]
+        resolve_scripts(mut chars)
+        assert chars[chars.len() - 1].script == script
+    }
+}
+
 test "line metrics round each part on its own" {
     let f = parse(sample())?
     let m = f.line_metrics(px(12.0))?
