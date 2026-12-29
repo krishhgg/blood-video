@@ -29,7 +29,7 @@ bloodVideo.connect({
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 
-`fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. **Whoever draws a frame must load every one first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
+`fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. A later frame can list more than an earlier one. **Whoever draws a frame must check the list of that frame, load every new file first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 
