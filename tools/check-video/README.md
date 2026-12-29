@@ -18,7 +18,7 @@ It fails unless the video is H.264 with the right size, rate, times and BT.709 t
 | title card, right, CRF 18 | 0.9892 to 0.9990 |
 | moved by 0.5 px, 20 Mbit/s | 0.9364 to 0.9708 |
 
-In a sample of every third picture, right pictures of the title card at CRF 23 went down to 0.972 and would fail. libx264 is neither of our encoders. Apple's encoder and OpenH264 are not measured yet: the one video that we have from Apple's encoder was not checked for detail or order. If one of them misses the line, that is a result to publish, and no reason to move the line.
+Right pictures of the title card at CRF 23 go down to 0.972: 2 of 146 fail. libx264 is neither of our encoders. Apple's encoder and OpenH264 are not measured yet: the one video that we have from Apple's encoder was not checked for detail or order. If one of them misses the line, that is a result to publish, and no reason to move the line.
 
 Pictures without edges or text are named as "detail not checked". If no picture has any, the output says that a shift would not be found.
 
@@ -29,6 +29,7 @@ Exit codes: 0 passed, 1 failed, 2 could not compare.
 ## Limits
 
 - Flat areas narrower than 33 px are only part of the SSIM.
+- A small object that is missing or wrong can pass. An object under about 33 px is in 1 to 2% of the windows with detail, so the means hide it, and it has no flat area. This script looks at what an encoder does to pictures that are right. Whether they are right is checked frame by frame before encoding.
 - A shift in a picture without edges or text is not found.
 - The order of frames that differ only in colour, not in brightness, is not checked.
 - Sound is not checked.
@@ -37,4 +38,4 @@ Exit codes: 0 passed, 1 failed, 2 could not compare.
 
 ## Tests
 
-`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate.
+`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. Slow fades without loss must pass, although their pictures hardly differ.

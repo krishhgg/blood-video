@@ -143,15 +143,17 @@ export function detailSsim(expected, decoded, width, height) {
 /**
  * How much closer a decoded picture is to its own frame than to `other`, where the two frames differ in
  * brightness: the squared error against `other`, divided by the one against `own`. Below 1 it shows the
- * other frame. null if they do not differ.
+ * other frame. null if they do not differ. The luma of the frames is rounded as in a video, because a
+ * difference of less than one step cannot be in it.
  */
 export function closeness(own, other, decoded) {
   let [mine, theirs, differ] = [0, 0, false];
   for (let i = 0; i < own.length; i++) {
-    if (own[i] === other[i]) continue;
+    const [right, wrong] = [Math.round(own[i]), Math.round(other[i])];
+    if (right === wrong) continue;
     differ = true;
-    mine += (decoded[i] - own[i]) ** 2;
-    theirs += (decoded[i] - other[i]) ** 2;
+    mine += (decoded[i] - right) ** 2;
+    theirs += (decoded[i] - wrong) ** 2;
   }
   return differ ? theirs / Math.max(mine, 1e-9) : null;
 }

@@ -141,14 +141,15 @@ function ffmpeg(...args) {
 
 // Set on the pictures, because newer versions of ffmpeg let that win over the options of the output.
 const TAGS = "setparams=range=tv:colorspace=bt709:color_trc=bt709:color_primaries=bt709";
-function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30" } = {}) {
+function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30", crf = "8" } = {}) {
   const video = join(folder, name);
   const convert = `${change},scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,${tags}`;
-  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", "8", "-bf", "0", video);
+  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", crf, "-bf", "0", video);
   return video;
 }
 function check(video, { frames = "frames" } = {}, ...more) {
-  const done = spawnSync(process.execPath, [join(import.meta.dirname, "check-video.mjs"), join(folder, frames), video, ...more], { encoding: "utf8" });
+  const done = spawnSync(process.execPath, [join(import.meta.dirname, "check-video.mjs"), join(folder, frames), video, ...more], { encoding: "utf8", timeout: 60_000 });
+  assert.equal(done.signal, null, "the script did not end within 60 seconds");
   return { status: done.status, text: done.stdout + done.stderr };
 }
 
@@ -245,6 +246,39 @@ test("frames that are not opaque, or not PNG files, cannot be compared", { skip 
   const other = check(video, { frames: "text" });
   assert.equal(other.status, 2, other.text);
   assert.match(other.text, /is not a PNG file/);
+});
+
+test("a frame that is not opaque ends the script, however many follow", { skip }, () => {
+  mkdirSync(join(folder, "first clear"));
+  ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30,format=rgba,colorchannelmixer=aa=0.5:enable='eq(n,0)'", "-frames:v", "20", "-start_number", "0", join(folder, "first clear", "%06d.png"));
+  const { status, text } = check(encode("first-clear.mp4", { frames: "first clear" }), { frames: "first clear" });
+  assert.equal(status, 2, text);
+  assert.match(text, /000000\.png is not opaque/);
+});
+
+test("in slow fades, right videos pass and wrong orders fail", { skip }, () => {
+  // Each colour changes by one step of one channel for each frame. Often the brightness of the video stays the same.
+  const colours = { blue: "b='190+N'", green: "g='90+N'", red: "r='40+N'", down: "b='200-N'" };
+  for (const [name, change] of Object.entries(colours)) {
+    mkdirSync(join(folder, name));
+    const all = { r: "48", g: "96", b: "192", ...Object.fromEntries([change.split("=").map((part) => part.replaceAll("'", ""))]) };
+    ffmpeg("-f", "lavfi", "-i", `color=black:size=160x96:rate=30,format=gbrp,geq=r='${all.r}':g='${all.g}':b='${all.b}'`, "-frames:v", "20", "-pix_fmt", "rgb24", "-start_number", "0", join(folder, name, "%06d.png"));
+    const { status, text } = check(encode(`${name}.mp4`, { frames: name, crf: "0" }), { frames: name });
+    assert.equal(status, 0, `${name}: ${text}`);
+  }
+  // Green changes the brightness in most frames, so doubled and swapped pictures are found.
+  const names = readdirSync(join(folder, "green")).sort();
+  for (const [name, order] of Object.entries({ "green twice": [0, 1, 2, 3, 3, 5], "green swapped": [0, 1, 2, 4, 3, 5] })) {
+    mkdirSync(join(folder, name));
+    mkdirSync(join(folder, `${name} right`));
+    order.forEach((from, i) => {
+      copyFileSync(join(folder, "green", names[from * 3]), join(folder, name, names[i]));
+      copyFileSync(join(folder, "green", names[i * 3]), join(folder, `${name} right`, names[i]));
+    });
+    const { status, text } = check(encode(`${name}.mp4`, { frames: name, crf: "0" }), { frames: `${name} right` });
+    assert.equal(status, 1, `${name}: ${text}`);
+    assert.match(text, /closer than the right one/, name);
+  }
 });
 
 test("frames with a gap cannot be compared", { skip }, () => {

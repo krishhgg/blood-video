@@ -33,10 +33,18 @@ function run(program, args) {
   return done;
 }
 
+/**
+ * Programs that still run. After an error they would wait for a reader for ever, and this script with them.
+ * ffmpeg ends itself on SIGTERM, but not while it waits for a reader. So it gets SIGKILL.
+ */
+const running = new Set();
+
 /** The pictures that ffmpeg writes to standard output, `size` bytes each. */
 async function* pictures(args, size) {
   const child = spawn("ffmpeg", ["-v", "error", ...args, "-f", "rawvideo", "-"], { stdio: ["ignore", "pipe", "inherit"] });
   const ended = new Promise((done, fail) => child.on("error", fail).on("close", done));
+  running.add(child);
+  child.on("close", () => running.delete(child));
   let picture = Buffer.allocUnsafeSlow(size);
   let filled = 0;
   try {
@@ -55,7 +63,7 @@ async function* pictures(args, size) {
     if ((await ended) !== 0) throw new Error("ffmpeg could not decode the pictures");
     if (filled !== 0) throw new Error(`ffmpeg left ${filled} bytes after the last whole picture`);
   } finally {
-    child.kill();
+    child.kill("SIGKILL");
   }
 }
 
@@ -132,6 +140,7 @@ async function main() {
       if (own || !(await decoded.next()).done) throw new Error("There are more pictures than were compared");
     }
   } finally {
+    for (const child of running) child.kill("SIGKILL");
     rmSync(temporary, { recursive: true });
   }
 
@@ -153,6 +162,7 @@ async function main() {
     if (gaps) console.log(gaps);
     const ordered = results.filter((r) => r.order !== null).length;
     console.log(`Order: checked in ${ordered} pictures. The others look like both frames beside them.${order ? ` In ${order.name} the wrong frame comes closest, with ${order.order.toFixed(2)} times the squared error of the right one.` : ""}`);
+    console.log("Not checked: whether every small object is right. One under about 33 px can be missing without a failure.");
     problems.push(...resultProblems(results, LIMITS));
   }
   if (args.json) mkdirSync(dirname(resolve(args.json)), { recursive: true });
