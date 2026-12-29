@@ -145,6 +145,11 @@ function spacingLayouts() {
   }
   // With kerning, in boxes about as wide as the text before a dash or before the element.
   for (let width = 155; width < 195; width += 2) out.push(box(`letter-spacing: 3px; width: ${width}px`, `1${N}0\u20131${N}00${span("color: red", ` 1${N}0`)}`));
+  // A character that is joined in one place and not in another, on a line that ends next to it.
+  for (let width = 121; width < 140; width += 6) out.push(box(`letter-spacing: 0; font-kerning: none; text-align: right; width: ${width}px`, `${span("letter-spacing: 10px", `1${N}0 \u0430 0 0 `)}\u0430 0`));
+  for (let width = 211; width < 230; width += 6) out.push(box(`letter-spacing: 0; font-kerning: none; text-align: right; width: ${width}px`, `${span("letter-spacing: 10px", `1${N}0 \u0430 0 `)}\u0430`));
+  for (let width = 121; width < 180; width += 19) out.push(box(`letter-spacing: 10px; font-kerning: none; width: ${width}px`, `<span>1${N}00\u20131${N}0\u201300</span><span> \u0430</span>`));
+  for (let width = 121; width < 158; width += 12) out.push(box(`letter-spacing: 0; font-kerning: none; width: ${width}px`, `${span("letter-spacing: 10px", `1${N}00\u20131${N}0\u201300`)} \u0430`));
   return out;
 }
 

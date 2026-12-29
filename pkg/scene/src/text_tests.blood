@@ -81,7 +81,7 @@ test "lines fit a box to 1/64 px as in Chromium" {
 }
 
 test "letter spacing stops where Chromium counts text as Mongolian" {
-    provide { std.sys.Host } { assert compare_texts("spacing.txt")? == (280, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("spacing.txt")? == (296, 0, 0) }
 }
 
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
