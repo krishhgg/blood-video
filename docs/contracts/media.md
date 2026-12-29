@@ -101,7 +101,7 @@ fn E.track(e: E) -> Track fails { MediaError }
 
 For each picture, in this order:
 
-1. **`acquire`** says where to draw. A sink or encoder that uses surfaces hands one out from a fixed pool. A slow encoder therefore slows the renderer, and memory use stays level. One that takes CPU frames answers `CpuBuffer`.
+1. **`acquire`** says where to draw. A sink or encoder that uses surfaces hands one out from a fixed pool. A slow encoder therefore slows the renderer, and memory use stays level. One that takes CPU frames answers `CpuBuffer`. An encoder takes only one of the two kinds for a whole video, and refuses a frame of the other kind with `Invalid`.
    It waits for up to `timeout_ms` milliseconds, and 0 does not wait. `Busy` means that the time ran out. If you hold every surface yourself, waiting can only end in `Busy`: push or release one first.
 2. The renderer draws, and waits for its GPU work to complete.
 3. **`push`** or **`encode`** takes the picture. From then on a surface belongs to the pool's owner, even if the call fails. A CPU buffer stays with the renderer, which may reuse it as soon as the call returns.

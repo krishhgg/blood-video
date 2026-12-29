@@ -8,6 +8,9 @@ priv extern service Memory {
 
 priv const SMALL: Config = Config { width: 320, height: 240, timescale: 30, frame_duration: 1, bit_rate: 2000000 }
 
+/// The same video from CPU frames.
+priv const CPU: Config = Config { cpu_frames: true, ..SMALL }
+
 priv fn code_of(e: bvideo.contract.MediaError) -> str {
     match e { .Invalid { .. } => "invalid", .Unsupported { .. } => "unsupported", .Failed { .. } => "failed" }
 }
@@ -245,7 +248,7 @@ test "acquire gives out a limited number of surfaces and waits no longer than as
 @tag("hardware")
 test "a mistake of the caller is refused and the video goes on" {
     provide { Apple, std.Unsafe } {
-        let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
         defer e.close()
         let out: Vec<bvideo.contract.Packet> = []
         e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?
@@ -259,16 +262,25 @@ test "a mistake of the caller is refused and the video goes on" {
         let good = cpu_frame(SMALL, .I420, 1)
         assert (try { e.encode(good, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
         assert (try { e.encode(good, 1, 0, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
-        // A surface goes back to the pool even if its picture is refused.
-        let .Surface { frame } = e.acquire(0)? else { assert false; return }
-        assert (try { e.encode(.Gpu { frame }, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
-        assert (try { e.release(frame)?; "none" } catch { e => code_of(e) }) == "invalid" && e.held == 0
         e.encode(good, 1, 1, mut out)?
         let report = e.finish(mut out)?
         assert report.frames == 2 && [p.pts for p in out] == [0, 1]
         assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
         assert (try { e.encode(good, 2, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
         assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "invalid"
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a surface goes back to the pool even if its picture is refused" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let .Surface { frame } = e.acquire(0)? else { assert false; return }
+        assert (try { e.encode(.Gpu { frame }, 0, 0, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert (try { e.release(frame)?; "none" } catch { e => code_of(e) }) == "invalid" && e.held == 0
     }
 }
 
@@ -281,8 +293,13 @@ test "an encoder error in the middle of a video is repeated by every later call"
             let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
             defer e.close()
             let out: Vec<bvideo.contract.Packet> = []
-            let .Surface { frame: held } = e.acquire(0)? else { assert false; return }
-            for n in 0i64..3i64 { e.encode(cpu_frame(SMALL, .I420, n.to_u64()), n, 1, mut out)? }
+            for n in 0i64..3i64 {
+                let .Surface { frame } = e.acquire(5000)? else { assert false; return }
+                e.encode(.Gpu { frame }, n, 1, mut out)?
+            }
+            let .Surface { frame: fourth } = e.acquire(5000)? else { assert false; return }
+            let .Surface { frame: fifth } = e.acquire(5000)? else { assert false; return }
+            let .Surface { frame: held } = e.acquire(5000)? else { assert false; return }
             if mode == 2 {
                 Video.invalidate(some(e.session, "session")?)
             } else {
@@ -291,12 +308,11 @@ test "an encoder error in the middle of a video is repeated by every later call"
                 e.sent += 1
                 output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, if mode == 0 { -12902 } else { 0 }, 0, .None)
             }
-            let next = cpu_frame(SMALL, .I420, 3)
-            assert (try { e.encode(next, 3, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { e.encode(.Gpu { frame: fourth }, 3, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
             if mode != 2 { assert (e.broken ?? "").contains(if mode == 0 { "status -12902" } else { "dropped" }) }
             // The packets from before the error are not lost.
             if mode != 2 { assert out.len() == 3 }
-            assert (try { e.encode(next, 4, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { e.encode(.Gpu { frame: fifth }, 4, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
             assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
             assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
             e.release(held)?
@@ -312,7 +328,10 @@ test "finish still returns the packets from before an error in acquire" {
         defer e.close()
         let out: Vec<bvideo.contract.Packet> = []
         // With B-frames the encoder holds the first pictures back.
-        for n in 0i64..3i64 { e.encode(cpu_frame(SMALL, .I420, n.to_u64()), n, 1, mut out)? }
+        for n in 0i64..3i64 {
+            let .Surface { frame } = e.acquire(5000)? else { assert false; return }
+            e.encode(.Gpu { frame }, n, 1, mut out)?
+        }
         let early = out.len()
         assert early < 3
         // Let them finish without taking their packets, then report an error.
@@ -327,24 +346,23 @@ test "finish still returns the packets from before an error in acquire" {
 
 @target(os: "macos")
 @tag("hardware")
-test "CPU frames share the limit with the surfaces that the renderer holds" {
+test "an encoder takes one kind of picture and refuses the other at once" {
     provide { Apple, std.Unsafe } {
-        let .Some(e) = open_or_skip(Config { surfaces: 2, ..SMALL }, .Hardware)? else { return }
-        defer e.close()
+        let .Some(surfaces) = open_or_skip(SMALL, .Hardware)? else { return }
+        defer surfaces.close()
+        let .Some(buffers) = open_or_skip(CPU, .Hardware)? else { return }
+        defer buffers.close()
         let out: Vec<bvideo.contract.Packet> = []
-        let .Surface { frame: a } = e.acquire(0)? else { assert false; return }
-        let .Surface { frame: b } = e.acquire(0)? else { assert false; return }
-        let next = cpu_frame(SMALL, .I420, 0)
-        assert (try { e.encode(next, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
-        assert e.sent == 0
-        // It was the renderer's mistake, so the same picture is fine once a surface is back.
-        e.release(a)?
-        for n in 0i64..4i64 {
-            e.encode(next, n, 1, mut out)?
-            assert e.held + e.sent - e.received <= 2
-        }
-        e.release(b)?
-        assert (e.finish(mut out)?).frames == 4 && out.len() == 4
+        let cpu = cpu_frame(SMALL, .I420, 0)
+        let .Surface { frame } = surfaces.acquire(0)? else { assert false; return }
+        assert (try { surfaces.encode(cpu, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert buffers.acquire(0)? is .CpuBuffer
+        assert (try { buffers.encode(.Gpu { frame }, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        // Both go on with their own kind, at the same show time.
+        surfaces.encode(.Gpu { frame }, 0, 1, mut out)?
+        buffers.encode(cpu, 0, 1, mut out)?
+        assert (surfaces.finish(mut out)?).frames == 1 && (buffers.finish(mut out)?).frames == 1
+        assert out.len() == 2
     }
 }
 
@@ -352,7 +370,7 @@ test "CPU frames share the limit with the surfaces that the renderer holds" {
 @tag("hardware")
 test "an encoder can be closed with pictures still inside" {
     provide { Apple, std.Unsafe } {
-        let .Some(e) = open_or_skip(Config { reorder: true, ..SMALL }, .Hardware)? else { return }
+        let .Some(e) = open_or_skip(Config { reorder: true, ..CPU }, .Hardware)? else { return }
         defer e.close()
         let out: Vec<bvideo.contract.Packet> = []
         for n in 0i64..5i64 { e.encode(cpu_frame(SMALL, .Nv12, n.to_u64()), n, 1, mut out)? }
@@ -364,7 +382,7 @@ test "an encoder can be closed with pictures still inside" {
 @tag("hardware")
 test "the stream itself says BT.709 in video range" {
     provide { Apple, std.Unsafe } {
-        let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
         defer e.close()
         let out: Vec<bvideo.contract.Packet> = []
         e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?

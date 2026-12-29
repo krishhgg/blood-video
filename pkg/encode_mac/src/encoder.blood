@@ -16,7 +16,7 @@ pub struct Config {
     pub bit_rate: i32
     /// Let the encoder use B-frames.
     pub reorder: bool = false
-    /// Whether `acquire` asks for CPU frames. `encode` takes both kinds in either case.
+    /// Whether the pictures are CPU frames. If not, they are surfaces from `acquire`.
     pub cpu_frames: bool = false
     /// The most surfaces in use at once, by the renderer and the encoder together. At least 4 with
     /// `reorder`, because the encoder then holds 3 frames until it gets another.
@@ -543,16 +543,16 @@ pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, du
 priv fn submit(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     let picture = match frame { .Gpu { frame: g } => g.picture, .Cpu { frame: c } => c.picture }
     if picture.width != e.config.width || picture.height != e.config.height { fail invalid("the frame has another size than the video") }
+    // A surface cannot be the wrong kind here: with `cpu_frames`, `acquire` hands none out.
+    if frame is .Cpu { .. } && !e.config.cpu_frames { fail invalid("this encoder takes surfaces, not CPU frames") }
     if frame is .Gpu { .. } && picture.format != .Bgra8 { fail invalid("a surface is always BGRA") }
     if picture.alpha != .Opaque { fail unsupported("H.264 has no alpha") }
-    let session = some(e.session, "encoder")?
-    // This comes before `push`, so that the caller can repeat a picture that found no room.
-    while e.held + e.sent - e.received >= e.config.surfaces {
-        if e.sent > e.received && take_output(mut e, STALL_MS)? { continue }
-        if e.held > 0 { fail invalid("no room for a picture: release a surface first") }
-        fail failed("the encoder returned nothing for ${STALL_MS} ms")
-    }
     e.rules.push(frame, pts, duration)?
+    let session = some(e.session, "encoder")?
+    // Only CPU frames wait here. `acquire` already made room for a surface.
+    while e.sent - e.received >= e.config.surfaces {
+        if !take_output(mut e, STALL_MS)? { fail failed("the encoder returned nothing for ${STALL_MS} ms") }
+    }
     let surface = encodable_surface(mut e, frame)?
     defer Foundation.release(surface)
     for (key, value) in [
