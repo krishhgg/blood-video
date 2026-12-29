@@ -82,7 +82,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 
 ## Paths
 
-`pkg/draw` does not draw FillPath and StrokePath yet. It refuses a list that has one.
+`pkg/draw` draws FillPath, but not StrokePath yet. It refuses a list that has one.
 
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
@@ -118,7 +118,7 @@ Chromium differs from that text in four points, and this contract follows Chromi
 
 **`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
 
-A backend can have a limit for how far points reach on the surface, and must report a path beyond it.
+A backend can have a limit for how far points reach on the surface, and must report a path beyond it. That of `pkg/draw` is in [drawing.md](../drawing.md#limits).
 
 ## Pure scales
 

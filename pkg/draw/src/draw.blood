@@ -27,6 +27,12 @@ pub enum Error {
     TooManyLayers { command: u64 },
     /// The shadows up to here would take more than `MAX_SHADOW_BYTES`.
     TooManyShadows { command: u64 },
+    /// A point of a path is more than `MAX_REACH` pixels away.
+    TooFar { command: u64 },
+    /// The paths up to here have more than `MAX_PIECES` straight pieces.
+    TooManyEdges { command: u64 },
+    /// The edges of the paths up to here cross so many rows and columns that they are more than `MAX_WORK`.
+    TooManyRows { command: u64 },
     /// The list is valid, but this cannot be drawn yet.
     Unsupported { command: u64, why: str },
 }
@@ -77,6 +83,7 @@ pub const BAND: u64 = 32
 
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
+    Path { path: Filled, color: Rgba },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
@@ -93,7 +100,7 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch> }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, edges: Vec<Edge> }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -143,6 +150,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     let culls: Vec<Bounds> = []
     let shadows: Vec<Sketch> = []
     let shadow_bytes = 0u64
+    let edges = Edges { list: [], pieces: 0, work: 0 }
     let groups: Vec<Group> = []
     // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
@@ -225,7 +233,12 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let area = Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() }
                 steps.push(Step.Shadow { shadow: number ?? count, area, hole: hole_of(shape, opaque_box, matrix, w, h), color: rgba(color, 1.0) })
             },
-            .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
+            .FillPath { path, rule, smooth, paint } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
+                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+            },
+            .StrokePath { .. } => fail Error.Unsupported { command: i, why: "strokes are not drawn yet" },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
@@ -263,7 +276,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         }
         if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
     }
-    Plan { steps, ink, shadows }
+    Plan { steps, ink, shadows, edges: edges.list }
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
@@ -305,6 +318,7 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
     let (area, alone) = match steps[at] {
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
+        .Path { path, .. } => (path.area, true),
         .Image { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
@@ -343,6 +357,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
+        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }
@@ -369,13 +384,13 @@ priv struct Mask {
 }
 
 /// Rows that one worker needs again and again.
-priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8> }
+priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8>, walk: Walk }
 
 /// Draws all steps on the rows that start at `top`. `rows` are the bytes of the band.
 priv fn draw_band(plan: Plan, album: Album, shadows: Vec<Shadow>, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
-    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0) }
+    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0), walk: new_walk() }
     let clips: Vec<Mask> = []
     let layers: Vec<Open> = []
     let at = 0u64
@@ -470,6 +485,15 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
                         blend_row(mut rows, start, s.colors, s.coverage, span)
                     },
                 }
+            }
+        },
+        .Path { path, color } => {
+            let area = path.area
+            if area.bottom <= top || area.top >= top + count { return }
+            start_walk(mut s.walk, path)
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                let span = clipped(cover_path(path, plan.edges, y, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
+                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
             }
         },
         .Image { shape, view, weight, plain } => {
