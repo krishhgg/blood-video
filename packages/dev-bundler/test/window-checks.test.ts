@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { type BundleOptions, bundle, formatDiagnostic } from "../src/bundle.ts";
+import { readable } from "../src/loader.ts";
 import { windowChecks } from "../src/window-checks.ts";
 import { project } from "./run-bundle.ts";
 
@@ -13,7 +14,7 @@ async function reports(t: TestContext, files: Record<string, string>, options: P
   assert.ok(result.ok, JSON.stringify(result.diagnostics));
   return result.diagnostics;
 }
-const places = async (code: string, file = "a.tsx") => (await windowChecks(file, code)).map(({ line, column }) => `${line}:${column}`);
+const places = async (code: string, file = "a.tsx") => (await windowChecks(file, readable(code))).map(({ line, column }) => `${line}:${column}`);
 
 test("the check from the survey is a warning with its place", async (t) => {
   const found = await reports(t, { "src/index.ts": '// fonts\nif (typeof window !== "undefined") document.fonts.add(new FontFace("A", "url(/public/a.ttf)"));\n' });
@@ -44,6 +45,7 @@ test("every way to write the check is found, at the place of typeof", async () =
   assert.deepEqual(await places('typeof globalThis.window; typeof globalThis["window"];'), ["1:1", "1:27"]);
   assert.deepEqual(await places("const has = typeof window! as string;"), ["1:13"]);
   assert.deepEqual(await places("const a = <p title={typeof window}>typeof window</p>;"), ["1:21"]);
+  assert.deepEqual(await places("a = typeof window ? 1 : 2; b = typeof window?.5:1; c = typeof window?.name;"), ["1:5", "1:32"]);
   assert.deepEqual(await places("return typeof window;", "a.cjs"), ["1:8"]);
   assert.deepEqual(await places("a = typeof /* c */ window; b = typeof // d\n  window; c = typeof /*! e */ (globalThis.window);"), ["1:5", "1:32", "2:15"]);
   assert.deepEqual(await places("\uFEFFtypeof window;\r\ntypeof window;"), ["1:1", "2:1"]);

@@ -11,8 +11,10 @@ import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
+import { loaderOf, readable } from "./loader.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { packageLines } from "./package-lines.ts";
 import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
@@ -69,6 +71,8 @@ export type BundleResult =
 const OWN = "blood-video";
 const RESOLVING = Symbol("already in our resolver");
 const BANNER = "/* Blood Video development bundle, made with esbuild. A Blood bundler replaces this step before release. */";
+
+const CODE = /\.[cm]?[jt]sx?$/;
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 
@@ -191,7 +195,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       build.onLoad({ filter: /^react-dom$/, namespace: OWN }, () => ({ contents: reactDomFile(api.reactDom), resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
-        return { contents: readFileSync(file), loader: "default", resolveDir: dirname(file) };
+        return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
       });
 
       // A url() in CSS keeps the text it is given, so it is pointed at the asset's URL.
@@ -235,6 +239,8 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
 
 /** Finds `pattern` in `text` and says where. */
 function locate(file: string, text: string, pattern: RegExp): { found: string; at: SourcePosition } | null {
+  // Without a byte order mark, which editors do not count.
+  text = text.replace(/^\uFEFF/, "");
   const match = pattern.exec(text);
   if (!match) return null;
   const before = text.slice(0, match.index).split("\n");
@@ -339,7 +345,7 @@ const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.tes
 /** The project's own files that are in the output and look for a `window`. */
 async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
-  const checks = await Promise.all(files.map((input) => windowChecks(input, readFileSync(resolve(root, input), "utf8"))));
+  const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
   return checks.flat().map((at) => ({
     ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
     severity: "warning" as const,
@@ -349,7 +355,7 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
 /** Files that use react-dom as a whole, so that nobody can tell what they take from it. */
 async function reactDomProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
   const importers = Object.keys(inputs).filter((input) => inputs[input]?.imports.some(({ path }) => path === `${OWN}:${REACT_DOM}`)).sort(byText);
-  const found = await Promise.all(importers.map((input) => wholeImport(input, readFileSync(resolve(root, input), "utf8"))));
+  const found = await Promise.all(importers.map((input) => wholeImport(input, readable(readFileSync(resolve(root, input), "utf8")))));
   return importers.flatMap((input, index) => {
     const at = found[index];
     if (!at) return [];
@@ -409,6 +415,8 @@ interface Output {
   script: string;
   map: string;
   styles: Buffer;
+  /** The lines of the script, from 0, where the output of a build starts. */
+  starts: number[];
   /** By input, how many bytes of the script or the styles come from it. */
   sizes: Map<string, number>;
 }
@@ -417,14 +425,14 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   const contents = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
   const sizes = new Map<string, number>();
   for (const { inputs } of Object.values(metafile.outputs)) for (const [input, { bytesInOutput }] of Object.entries(inputs)) sizes.set(input, (sizes.get(input) ?? 0) + bytesInOutput);
-  return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), sizes };
+  return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), starts: [0], sizes };
 }
 
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
-function failures(error: unknown): Diagnostic[] {
+function failures(error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
   const { errors } = error as Partial<esbuild.BuildFailure>;
   if (!Array.isArray(errors) || errors.length === 0) throw error;
-  return errors.map((message) => fromEsbuild(message, "error"));
+  return errors.map((message) => fromEsbuild(correct(message), "error"));
 }
 
 /** Whether the tsconfig asks for strict mode. It may do so through a file that it extends, so esbuild has to say. */
@@ -446,6 +454,38 @@ async function looseFiles({ root, own }: Context, inputs: esbuild.Metafile["inpu
     if (await isLoose(input, inputs[input]?.format, code, strictProject && followsTsconfig)) loose.add(input);
   }
   return loose;
+}
+
+/**
+ * Gives esbuild the readable() text of the files where that is another one. Not in the first build: a plugin is not told
+ * when a package turns a file off for browsers, and the file would get its contents back. That build says which files these are.
+ */
+function readableFiles(root: string, inputs: esbuild.Metafile["inputs"]): esbuild.Plugin | null {
+  const files = new Map<string, string>();
+  for (const input of Object.keys(inputs)) {
+    if (input.startsWith(`${OWN}:`) || !isOnDisk(input) || !CODE.test(input) || Object.hasOwn(inputs, `(disabled):${input}`)) continue;
+    const code = readFileSync(resolve(root, input), "utf8");
+    const text = readable(code);
+    if (text !== code) files.set(resolve(root, input), text);
+  }
+  if (files.size === 0) return null;
+  return {
+    name: "blood-video-readable",
+    setup(build) {
+      build.onLoad({ filter: CODE, namespace: "file" }, ({ path }) => {
+        const contents = files.get(path);
+        return contents === undefined ? undefined : { contents, loader: loaderOf(path) };
+      });
+    },
+  };
+}
+
+/** esbuild counts a byte order mark as three columns of the first line. Editors do not count it. */
+function withoutMark(root: string, message: esbuild.Message): esbuild.Message {
+  const { location } = message;
+  if (location?.line !== 1 || !["", "file"].includes(location.namespace) || !existsSync(resolve(root, location.file))) return message;
+  const marked = readFileSync(resolve(root, location.file), "utf8").startsWith("\uFEFF");
+  return marked ? { ...message, location: { ...location, column: Math.max(0, location.column - 3) } } : message;
 }
 
 /** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
@@ -480,7 +520,7 @@ async function bundleApart({ root, own }: Context, first: Built, loose: Readonly
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles: before.styles, sizes };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles: before.styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
   } catch (error) {
     return failures(error);
   }
@@ -627,13 +667,13 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   try {
     built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
   } catch (error) {
-    return fail(...failures(error), ...settings);
+    return fail(...failures(error, (message) => withoutMark(root, message)), ...settings);
   }
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
-    const diagnostic = fromEsbuild(message, "warning");
+    const diagnostic = fromEsbuild(withoutMark(root, message), "warning");
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");
     if (fromDependency && message.id === "import-is-undefined" && diagnostic.code === CODES.suspiciousCode) return [];
@@ -662,11 +702,18 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
-  const output = loose.size === 0 ? first : await bundleApart(context, built, loose, start, build);
+  const cleaner = readableFiles(root, built.metafile.inputs);
+  const again: Build = (stdin, frame, plugins) => build(stdin, frame, cleaner === null ? plugins : [...plugins, cleaner]);
+  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(error)));
+  const output = loose.size === 0 ? await once() : await bundleApart(context, built, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
-  const { script: code, map, styles, sizes } = output;
+  const { script: code, map, styles, starts, sizes } = output;
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
-  const script = Buffer.from(`${addKeyedPositions(code, map)}//# sourceMappingURL=bundle.js.map\n`);
+  // Our own files and React are in a namespace.
+  const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
+  const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
+  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   return {
