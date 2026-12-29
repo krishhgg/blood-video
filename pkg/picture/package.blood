@@ -1,0 +1,6 @@
+Package {
+    name: "bvideo.picture"
+    deps: [Dep { name: "image", source: .Blood }]
+    caps: []
+    test_caps: [.Fs]
+}
