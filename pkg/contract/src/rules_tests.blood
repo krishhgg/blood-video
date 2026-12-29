@@ -256,6 +256,16 @@ test "the inside of a border has the radii of CSS" {
     assert one_side.radii == corners([0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0])
 }
 
+test "a corner that loses one radius needs only its borders in a ring" {
+    // The left border is wider than both left corners, so they are sharp inside. The 25 of the upper
+    // one and the 8 of the lower border would not fit into 30.
+    let r: [f32; 8] = [10.0, 25.0, 0.0, 0.0, 0.0, 0.0, 5.0, 5.0]
+    let outer = RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 100.0, height: 30.0 }, radii: corners(r) }
+    assert outer.has_ring(0.0, 0.0, 8.0, 12.0)?
+    // With a narrow left border the upper curve runs into the lower border.
+    assert !outer.has_ring(0.0, 0.0, 8.0, 4.0)?
+}
+
 test "a corner that loses one radius is sharp and does not shrink the others" {
     // For each corner: the two sides next to it, each of which can take one of its radii.
     let sides = [(3u64, 0u64), (1, 0), (1, 2), (3, 2)]

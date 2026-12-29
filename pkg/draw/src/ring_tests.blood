@@ -66,3 +66,16 @@ test "a ring is clipped" {
         assert [f.bytes[x * 4] for x in 0..6u64] == [128, 255, 0, 0, 128, 0]
     }
 }
+
+test "a ring under a transform that flattens draws nothing" {
+    provide { std.tasks.PoolTasks } {
+        // Flat by itself, and flat only together.
+        let cases: Vec<Vec<bvideo.contract.Command>> = [[turn(1.0, 0.75, 2.0, 1.5, 10.125, 10.1875, 0.0, 0.0)], vanishing()]
+        for before in cases {
+            let commands = before.clone()
+            commands.push(.FillRing { outer: rounded(box(0.0, 0.0, 100.0, 100.0), 40.0, 0.0, 0.0, 0.0), inner: rounded(box(10.0, 10.0, 80.0, 80.0), 30.0, 0.0, 0.0, 0.0), color: hex(0xffffff, 1.0) })
+            for _ in 0..before.len() { commands.push(.PopTransform) }
+            assert draw_once(small(300, 300, commands), [])?.bytes == Vec.filled<u8>(360000, 0)
+        }
+    }
+}
