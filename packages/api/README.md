@@ -173,6 +173,8 @@ A bundle connects itself in one of two ways.
 
 If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
 
+Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the SceneOps message. If it is there when the bundle loads, it is used instead of the one in `src/wire.ts`. It must have the same methods and write the same bytes.
+
 **Any other host** uses the global `bloodVideo`:
 
 1. Run the bundle in a context of its own, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.

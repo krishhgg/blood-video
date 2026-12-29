@@ -4,7 +4,7 @@ import type { SourcePosition } from "./problem.ts";
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ITEMS = 1_048_576;
 
-export class SceneWriter {
+class ScriptWriter {
   #bytes = new Uint8Array(4096);
   #at = 20;
   #ops = 0;
@@ -137,3 +137,7 @@ export class SceneWriter {
     this.#at = at;
   }
 }
+
+/** A host may bring its own writer, which is faster in an interpreter. pkg/js does. It must write the same bytes. */
+export type SceneWriter = ScriptWriter;
+export const SceneWriter = (globalThis as { bloodVideo?: { SceneWriter?: typeof ScriptWriter } }).bloodVideo?.SceneWriter ?? ScriptWriter;

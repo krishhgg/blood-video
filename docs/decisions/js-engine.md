@@ -74,9 +74,9 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
 | Memory of the process, 8 runtimes | 50 MB | 61.5 MB: **miss** | 28 to 39 MB: pass |
 
-**The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 930ef2c5 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
+**The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
-At commit 930ef2c5, the native writer and the one in JavaScript wrote the same bytes in 15,090 frames: the title card and the moving elements in order and shuffled, 300 random projects, and projects whose frames fail or add fonts.
+At commit 45679f4, the native writer and the one in JavaScript wrote the same bytes in 15,090 frames: the title card and the moving elements in order and shuffled, 300 random projects, and projects whose frames fail or add fonts.
 
 These are processor times on a busy, shared 16-core arm64 machine. The third line is processor time divided by 8, so it assumes 8 free processors.
 
