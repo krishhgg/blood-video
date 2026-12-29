@@ -17,6 +17,7 @@ const placeOf = (file: string, line: number, column: number) => {
 
 test("equal positions are one object, and others are not mixed up", () => {
   assert.equal(placeOf("a.tsx", 2, 3), placeOf("a.tsx", 2, 3));
+  assert.equal(placeOf("a.tsx", 9, 9), placeOf("a.tsx", 9, 9), "also a second place in the same file");
   // The last two would have the same number as the one before them.
   for (const [file, line, column] of [["a.tsx", 2, 3], ["b.tsx", 2, 3], ["a.tsx", 3, 2], ["a.tsx", 1, 65539], ["a.tsx", 2, 3], ["a.tsx", 4294967295, 1], ["a.tsx", 4294967294, 65537]] as const) assert.deepEqual(placeOf(file, line, column), { file, line, column });
 });
@@ -50,6 +51,22 @@ test("new names in every frame do not fill the memory, and stay right", () => {
   const last = styled({ "--n2999": 1 }).style.names;
   assert.notEqual(styled({ "--n2999": 1 }).style.names, last);
   assert.throws(() => (last as string[]).push("top"), TypeError);
+});
+
+test("made-up positions in every frame do not fill the memory, and stay right", () => {
+  const first = placeOf("first.tsx", 1, 1);
+  // Half of them in one file, and half in files of their own.
+  for (let i = 1; i <= 15_000; i++) {
+    const [file, line] = i % 2 ? ["made-up.mdx", i] : [`${i}.mdx`, 1];
+    assert.deepEqual(placeOf(file, line, 2), { file, line, column: 2 });
+  }
+  // The first ones are still shared, the last ones are not, and neither can be changed.
+  assert.equal(placeOf("first.tsx", 1, 1), first);
+  for (const [file, line] of [["made-up.mdx", 14_999], ["15000.mdx", 1]] as const) {
+    const last = placeOf(file, line, 2) as { line: number };
+    assert.notEqual(placeOf(file, line, 2), last);
+    assert.throws(() => (last.line = 7), TypeError);
+  }
 });
 
 test("a component that gets hold of what elements share cannot change it", async () => {

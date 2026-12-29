@@ -11,16 +11,23 @@ export function rememberSource(props: object, position: SourcePosition | null): 
   positions.set(props, shared(position));
 }
 
+/** A library may make up positions in every frame. After this many, new ones are no longer shared, which only costs memory. */
+const MOST_POSITIONS = 10_000;
+let count = 0;
 /** Most elements come from a few places, so equal positions are one object. It is frozen, because a change would reach all of them. */
 const known = new Map<string, Map<number, SourcePosition>>();
 function shared(position: SourcePosition): SourcePosition {
-  let file = known.get(position.file);
-  if (!file) known.set(position.file, (file = new Map()));
+  const file = known.get(position.file);
   const at = position.line * 65536 + position.column;
-  const found = file.get(at);
+  const found = file?.get(at);
   // Two places can only have the same number if a column is 65536 or more.
   if (found && found.line === position.line && found.column === position.column) return found;
-  file.set(at, Object.freeze(position));
+  Object.freeze(position);
+  if (count < MOST_POSITIONS) {
+    count++;
+    if (file) file.set(at, position);
+    else known.set(position.file, new Map([[at, position]]));
+  }
   return position;
 }
 

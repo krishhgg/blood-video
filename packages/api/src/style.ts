@@ -79,8 +79,9 @@ function sharedList(list: readonly string[]): readonly string[] {
   const all = JSON.stringify(list);
   const known = lists.get(all);
   if (known !== undefined) return known;
+  Object.freeze(list);
   if (lists.size < MOST_LISTS) lists.set(all, list);
-  return Object.freeze(list);
+  return list;
 }
 
 function readStyle(style: unknown, content: Content, source: SourcePosition | null): void {
