@@ -157,6 +157,8 @@ const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;
 export class Scene {
   #lastId = 0;
   #sentChildren: readonly HostNode[] = NO_NODES;
+  /** The ids of nodes at the top that the next message has to remove. */
+  #gone: number[] = [];
   #writer = new SceneWriter(0);
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
@@ -165,8 +167,16 @@ export class Scene {
     this.#writer = new SceneWriter(frame);
     this.#problems = [];
     this.#idNames.clear();
+    for (const id of this.#gone) this.#writer.remove(id);
+    this.#gone = [];
     this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
     return { bytes: this.#writer.finish(), problems: this.#problems };
+  }
+
+  /** To be called when React has dropped the tree. Keeps only the ids, so that the old elements are not in memory beside the new ones. */
+  leaveTree(): void {
+    for (const { id } of this.#sentChildren) this.#gone.push(id);
+    this.#sentChildren = NO_NODES;
   }
 
   #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
