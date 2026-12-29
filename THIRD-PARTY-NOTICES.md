@@ -91,7 +91,7 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 The scripts in `pkg/font/testdata/` use these, from npm and PyPI. They are not copied into this repository and are not part of the renderer.
 
 - `playwright` and `playwright-core` 1.66.1, Apache-2.0.
-- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws `glyphs.bin` and `look.bin`, measures `lines.tsv` and `colours.txt`, all in `pkg/font/testdata/`, and gave the table in `pkg/font/src/language.blood`.
+- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws `glyphs.bin` and `look.bin`, measures `lines.tsv` and `colours.txt`, all in `pkg/font/testdata/`, records `css.tsv` in `pkg/scene/testdata/`, and gave the table in `pkg/font/src/language.blood`.
 - `pngjs` 7.0.0, MIT.
 - [fontTools](https://github.com/fonttools/fonttools) 4.63.0, MIT. It builds `look.ttf` in `pkg/font/testdata/` and the fonts for the language measurement.
 - The list of [OpenType language system tags](https://learn.microsoft.com/en-us/typography/opentype/spec/languagetags), copyright Microsoft. The language measurement reads the tags from it. The page is not copied here.
