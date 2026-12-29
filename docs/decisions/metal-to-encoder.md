@@ -9,18 +9,26 @@
 | CPU readbacks | 0 | 0 |
 | Lowest SSIM at 1080p: Y, Cb, Cr | 0.9983, 0.9922, 0.9917 | 0.9979, **0.9859, 0.9861** |
 | Lowest SSIM at 2160p: Y, Cb, Cr | 0.9992, 0.9951, 0.9954 | 0.9989, 0.9923, 0.9924 |
+| Lowest single 8x8 window at 1080p: Y, Cb, Cr | 0.873, 0.881, 0.755 | 0.865, **0.248, 0.229** |
+| Lowest single 8x8 window at 2160p: Y, Cb, Cr | 0.684, 0.834, 0.838 | 0.696, **0.248, 0.228** |
 | Largest error in a flat patch | 0 codes | 1 code |
 | Encoder shares our surface pool | yes | no |
 
-The pass line is 0.99, so BGRA misses it at 1080p. NV12 also costs little, and leaves the colour maths in our hands.
+The pass line is 0.99 for the mean of every frame, so BGRA misses it at 1080p. The pixel check also refuses any window below 0.5, a limit we chose after seeing these numbers, and BGRA fails that at both sizes. NV12 also costs little, and leaves the colour maths in our hands.
 
-**BGRA hides a conversion.** The list of input formats the encoder reports (`VideoEncoderPixelBufferAttributes`) has no BGRA, and `PixelBufferPoolIsShared` is false on that route. VideoToolbox must therefore convert each frame into a surface of its own. Neither left nor centre chroma in our reference matches its result to 0.99, so its chroma filter is not ours.
+**BGRA hides a conversion.** The list of input formats the encoder reports (`VideoEncoderPixelBufferAttributes`) has no BGRA, and `PixelBufferPoolIsShared` is false on that route. VideoToolbox must therefore convert each frame into a surface of its own. Neither left nor centre chroma in our reference matches its result to 0.99, so its chroma filter is not ours. Flat areas, where no filter matters, also differ by one code, so its matrix or rounding differs too.
 
-**What we could not see:** which hardware does that conversion, and how long it takes. It takes no pixel locks in our process, and the encoder's helper process used under 0.1 s of CPU time for 150 frames at 2160p on every route, so a CPU conversion is unlikely. It did not slow the encoder either.
+**What we could not see:** which hardware does that conversion, and how long it takes. It takes no pixel locks in our process, and the encoder's helper process used under 0.1 s of CPU time for 150 frames at 2160p on every route, so a CPU conversion is unlikely. It did not slow the encoder either. We read that time every 0.1 s while `./encode_mac encode ROUTE 2160 150 60 out.h264` ran, and took the last value of the process that the run had started:
+
+```
+ps axo pid,time,comm | awk '/VTEncoderXPC/{print $1,$2}'
+```
+
+It showed 0.09 s for NV12, 0.08 s for BGRA and 0.07 s for the readback route, one run each.
 
 ## Measurements
 
-Apple M5, macOS 26.2, 150 frames, B-frames off. Each value is the median over runs, with the lowest and highest run in brackets where they matter. There were 9 runs per route at 1080p and 3 at 2160p, with the routes taking turns. The laptop was in use, at a load average of 8 to 10.
+Apple M5, macOS 26.2, 150 frames, B-frames off. Each value is the median over runs, with the lowest and highest run in brackets where they matter. There were 9 runs per route at 1080p and 3 at 2160p, with the routes taking turns. The bitrate target was 20 Mbit/s at 1080p and 60 Mbit/s at 2160p, for example `./encode_mac encode nv12 2160 150 60 out.h264`. The laptop was in use, at a load average of 8 to 10.
 
 | 1920x1080 | NV12 | BGRA | CPU readback |
 |---|---|---|---|
@@ -42,7 +50,7 @@ Apple M5, macOS 26.2, 150 frames, B-frames off. Each value is the median over ru
 | Peak memory, MB | 354 | 339 | 404 |
 | CPU energy, mJ per run | 517 (257 to 632) | 450 (324 to 478) | 2410 (1760 to 2506) |
 
-**Skipping the readback did not make this scene faster.** The encoder is the slowest step and the other steps overlap with it. What it saves is CPU work: about a third of the energy at 1080p and a fifth at 2160p. That should matter more once the CPU is also running JavaScript and layout, but we have not measured that.
+**Skipping the readback did not make this scene faster.** The encoder is the slowest step and the other steps overlap with it. What it saves is CPU work: it cuts our CPU energy to about a third at 1080p and to about a fifth at 2160p. That should matter more once the CPU is also running JavaScript and layout, but we have not measured that.
 
 Under heavier load (14 to 19) speeds at 1080p spread widely on every route, for example 51 to 260 frames per second for BGRA. Those runs are not in the tables.
 
@@ -63,11 +71,20 @@ Under heavier load (14 to 19) speeds at 1080p spread widely on every route, for 
 | Metal texture reads | 0 | 0 | 0 |
 | Bytes through `memcpy` and `memmove` | 15 MB | 16 MB | 2505 MB |
 
-One 1080p frame is 8.3 MB, so 15 MB in total cannot be 150 frames. The tool cannot see copies that a compiler wrote inline, or other processes. We did not take an Instruments trace, because it needs developer mode, which only an administrator can turn on.
+One 1080p frame is 3.1 MB as NV12 and 8.3 MB as BGRA. So 150 frames would be 467 MB or 1244 MB, and 15 MB in total cannot be a copy of them.
+
+The tool has blind spots:
+
+- copies that a compiler wrote inline;
+- a Metal blit into a shared buffer that the CPU then reads;
+- reads through a surface's base address without a lock;
+- other processes, such as the encoder's helper.
+
+The package's own source does none of the first three on the direct routes. We did not take an Instruments trace, because it needs developer mode, which only an administrator can turn on.
 
 ## What surprised us
 
-- **Decode times need a shift.** With B-frames on, VideoToolbox counts decode times 0, 1, 2 in decode order, so some frames decode after they should be shown. The MP4 muxer must shift them, or use signed composition offsets.
+- **Decode times need a shift.** With B-frames on, VideoToolbox counts decode times 0, 1, 2 in decode order, so some frames decode after they should be shown. The contract requires a decode time no later than the presentation time in every packet, so the encoder must shift them before it returns a packet. The code in `pkg/encode_mac` does not do that yet.
 - **"Hardware" must be required.** The session is asked for hardware only, and the answer is read back. Virtual machines may have no encoder, so tests that need one report themselves as skipped.
 
 ## What a frame must carry
