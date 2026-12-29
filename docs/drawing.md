@@ -143,6 +143,22 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 
 ### Known differences
 
+- **Lines between two rows.** If the baseline of scaled text comes out almost exactly between two rows of pixels, the last digit decides, and the line can be 1 px higher or lower than in Chromium in that frame. This is rare: 456 of 115,230 lines in slow zooms are within 0.0001 px of such a tie. [The rule](fonts.md#what-a-renderer-does) puts 3 of these 456 on the other row on Linux x86-64, and we do not know why. They are lines 187, 189 and 242 of `baselines.tsv`. An older rule of ours had line 242 right. The numbers below are for lines that are as close to a tie, in a local Chromium on Linux arm64, which agrees with x86-64 on all 456:
+
+  | Lines | On the other row |
+  |---|---|
+  | An element at a fraction of a pixel, text at a fraction, nested boxes with fractions, line heights with fractions | 1 of 842 |
+  | A background above the text in the scaled element | 5 of 456 |
+  | **Translation and scale in one `transform`**, such as `translateY(10px) scale(1.1)` | 20 of 456 |
+  | A scale inside of another scale | 85 of 480 |
+  | `will-change: transform` | 39 of 456 |
+  | `matrix(...)` instead of `scale(...)` | 42 of 456 |
+
+  With a translation Chromium adds from its tiles of 256 px instead of from the text. Our frames must not depend on tiles, and the display list does not say how the page wrote its transform.
+
+  Text above the upper edge of the picture and mirrored text were checked with 167 picked lines in `scale(1, s)`, in the same Chromium on arm64. All are on its row.
+
+  Two more differences matter only for such lines. Chromium takes the ascent of the font size on the page, and we take that of the size that is drawn: 20.48 px becomes 20.46875 px, with an ascent of 21 instead of 22 px. And above 8,192 px we take the ascent for 8,192 px, while Chromium goes on up to 10,000 px.
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
 - **Shadows under a transform that stretches.** In a group Chromium cuts them off with a hard edge, and so do we, see [the contract](contracts/display-list.md#pure-scales). On a page of 48 boxes with stretches of up to 50 to 1, half of them in a pure scale, the 36 square boxes differ by at most 1 step, except for two: one with a stretch of 10 to 1 by up to 16 steps in 18 pixels close to the box, for a reason that we do not know, and one with 20 to 1 by 2 steps. The 12 boxes with round corners differ by up to 27.

@@ -222,8 +222,42 @@ test "level text in a zoom is on the row that Chromium chooses" {
                 if last + 1 != v[3].to_u64() { wrong += 1 }
             }
         }
-        // 98 without the rounding of the product.
-        assert lines.len() == 456 && wrong == 14
+        // 98 in `f64`, 41 with `f32` from the top of the picture, 14 if only the product is rounded.
+        assert lines.len() == 456 && wrong == 3
+    }
+}
+
+// pkg/font has no metrics for such a size, and the glyphs on the screen are 20 px high.
+test "text of 10000 px in a small scale is drawn" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        s.list = small(60, 60, [])
+        write(mut s, .PoppinsBold, 20.0, hex(0, 0.0), 0.0, 0.0, "H")?
+        let id = match s.list.commands[s.list.commands.len() - 1] { .DrawGlyphs { glyphs, .. } => glyphs[0].id, _ => 0u32 }
+        add(mut s, transform(bvideo.contract.Transform { a: 0.002, b: 0.0, c: 0.0, d: 0.002, e: 10.0, f: 40.0 }))
+        add(mut s, .DrawGlyphs { font: 0, size: 10000.0, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id, x: 0.0, y: 0.0 }] })
+        add(mut s, .PopTransform)
+        let f = s.drawer.draw(s.list, [])?
+        // In the stem of the H, above the baseline and below it.
+        assert f.bytes[(38 * 60 + 13) * 4 + 3] == 255 && f.bytes[(41 * 60 + 13) * 4 + 3] == 0
+    }
+}
+
+// All three have the same scale and the same baseline. The first is from a page on Linux x86-64, the others from
+// Linux arm64. Text of 30 px is higher than the 30 px above its baseline, so it starts above the element.
+test "the size of level text decides between two rows" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (size, down, row) in [(30.0f64, 301.0f32, 333u64), (30.0, 60.0, 92), (20.0, 60.0, 91)] {
+            let s = sheet()
+            s.list = small(60, 360, [])
+            add(mut s, transform(bvideo.contract.Transform { a: 1.05, b: 0.0, c: 0.0, d: 1.05, e: 0.0, f: down }))
+            write(mut s, .PoppinsBold, size, hex(0, 1.0), 0.0, 30.0, "H")?
+            add(mut s, .PopTransform)
+            let f = s.drawer.draw(s.list, [])?
+            let last = 0u64
+            for y in 0..360u64 { for x in 0..60u64 { if f.bytes[(y * 60 + x) * 4 + 3] > 155 { last = y } } }
+            assert last + 1 == row
+        }
     }
 }
 
@@ -346,6 +380,55 @@ test "text under a transform that flattens draws nothing" {
             write(mut s, .PoppinsBold, 100.0, hex(0, 1.0), 10.0, 60.0, "Flat")?
             for _ in 0..before.len() { add(mut s, .PopTransform) }
             assert s.drawer.draw(s.list, [])?.bytes == want
+        }
+    }
+}
+
+/// The first row of an H and the row below its last one, under a transform with the scale `d` and the move `f`.
+priv fn rows_of(size: f64, d: f32, f: f32, y: f32) -> Option<(u64, u64)> needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    s.list = small(60, 520, [])
+    add(mut s, transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d, e: 0.0, f }))
+    write(mut s, .PoppinsBold, size, hex(0, 1.0), 0.0, y.to_f64(), "H")?
+    add(mut s, .PopTransform)
+    let bytes = s.drawer.draw(s.list, [])?.bytes
+    let out: Option<(u64, u64)> = .None
+    for row in 0..520u64 {
+        for x in 0..60u64 {
+            if bytes[(row * 60 + x) * 4 + 3] > 155 { out = .Some((if out is .Some((first, _)) { first } else { row }, row + 1)) }
+        }
+    }
+    out
+}
+
+// Each line is almost exactly between two rows, and is on another one without the rule that it is for. All rows are
+// from a local Chromium on Linux arm64.
+test "scaled text over the upper edge of the picture is on the row of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (size, d, f, y, row) in [
+            (60.0f64, 1.1399999856948853f32, -54.79999923706055f32, 95.0f32, 53u64), (60.0, 1.2999999523162842, -19.0, 45.0, 39), (60.0, 1.3799999952316284, 21.399999618530273, 45.0, 84), (30.0, 1.5666667222976685, 29.66666603088379, 5.0, 38), (30.0, 1.3666666746139526, 25.66666603088379, 5.0, 33), (30.0, 1.222000002861023, 9.05999755859375, 20.0, 34), (20.0, 1.100000023841858, -10.40000057220459, 19.0, 10), (20.0, 1.3666666746139526, 10.666666030883789, 5.0, 18), (20.0, 1.6111111640930176, -24.111114501953125, 19.0, 6),
+            // A zoom over the edge.
+            (30.0, 1.0, -31.0, 45.0, 14), (30.0, 1.0833333730697632, -32.66666793823242, 45.0, 16), (30.0, 1.1666666269302368, -34.33333206176758, 45.0, 18), (30.0, 1.25, -36.0, 45.0, 20), (30.0, 1.3333333730697632, -37.66666793823242, 45.0, 22), (30.0, 1.4166666269302368, -39.33333206176758, 45.0, 24), (30.0, 1.5, -41.0, 45.0, 27), (30.0, 1.5833333730697632, -42.66666793823242, 45.0, 29), (30.0, 1.6666666269302368, -44.33333206176758, 45.0, 31), (30.0, 1.75, -46.0, 45.0, 33), (30.0, 1.8333333730697632, -47.66666793823242, 45.0, 35), (30.0, 1.9166666269302368, -49.33333206176758, 45.0, 37), (30.0, 2.0, -51.0, 45.0, 39),
+        ] {
+            assert rows_of(size, d, f, y)? is .Some((_, end)) && end == row
+        }
+        // Mirrored. The baseline is the upper end of the H.
+        for (size, d, f, y, row) in [
+            (60.0f64, -1.144444465637207f32, 100.44444274902344f32, 55.0f32, 37u64), (60.0, -1.0779999494552612, 448.05999755859375, 20.0, 426), (60.0, -1.1666666269302368, 166.3333282470703, 53.0, 104), (30.0, -1.3888888359069824, 107.44444274902344, 5.0, 100), (30.0, -1.1666666269302368, 39.33333206176758, 11.0, 26), (30.0, -1.3888888359069824, 126.44444274902344, 5.0, 119), (20.0, -1.1666666269302368, 56.33333206176758, 5.0, 50), (20.0, -1.1666666269302368, 14.333332061767578, 5.0, 8), (60.0, -1.08333337, 500.0, 54.0, 441),
+            // Over the edge too.
+            (20.0, -1.0499999523162842, 28.69999885559082, 24.0, 4), (20.0, -1.1666666269302368, 252.3333282470703, 215.0, 2), (60.0, -1.1666666269302368, 58.33333206176758, 47.0, 4), (60.0, -1.3899999856948853, 245.8000030517578, 170.0, 10), (60.0, -1.190000057220459, 66.0, 50.0, 6), (60.0, -1.3666666746139526, 40.133331298828125, 29.0, 0), (60.0, -1.1666666269302368, 244.3333282470703, 203.0, 8),
+        ] {
+            assert rows_of(size, d, f, y)? is .Some((first, _)) && first == row
+        }
+        // All of it above the picture.
+        for (d, f, y) in [(1.1f32, -200.0f32, 45.0f32), (1.1, -50.0, 45.0), (-1.1, 0.0, 100.0), (-1.1, 0.0, 24.0)] { assert rows_of(30.0, d, f, y)? is .None }
+    }
+}
+
+test "large moves that cancel each other keep the row of text" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (f, y, row) in [(100000000.0f32, -99999904.0f32, 96u64), (1000000000.0, -999999936.0, 64), (16777216.0, -16777116.0, 100), (16777215.0, -16777116.0, 99)] {
+            assert rows_of(20.0, 1.0, f, y)? is .Some((_, end)) && end == row
         }
     }
 }
