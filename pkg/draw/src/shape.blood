@@ -198,6 +198,9 @@ priv fn draw_curve(mut pen: Pen, a: Spot, c: Spot, b: Spot) {
     pen.at = .Some(b)
 }
 
+/// Behind this part of a curve its last tangent is off by up to 1e-18 of its size, and an `f64` by 1e-16.
+priv const NEAR_THE_END: f64 = 0.999999999
+
 /// The part in `room` of a curve that turns nowhere.
 priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
     let rest = curve
@@ -220,9 +223,28 @@ priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
         }
     }
     let done = 0.0
-    for (t, upright, border) in places {
-        // Nothing is left of the curve.
-        if done >= 1.0f64 { break }
+    for i in 0..places.len() {
+        let (t, upright, border) = places[i]
+        // Near the end the last tangent is closer to the curve than the steps of an `f64` along it, which are thousands
+        // of pixels on a curve of 1e20. So what is left behind the first border is straight.
+        if t >= NEAR_THE_END {
+            let (a, c, b) = rest
+            // The part of the way from `b` back to `c`, and the place there.
+            let (back, near) = (0.0f64, b)
+            for (_, upright, border) in places.view_of()[i..places.len()] {
+                let (from, to) = if upright { (c.y, b.y) } else { (c.x, b.x) }
+                if from == to { continue }
+                let part = std.f64.min(1.0, (border - to) / (from - to))
+                if part > back {
+                    back = part
+                    let p = between(b, c, part)
+                    near = if part == 1.0 { c } else if upright { Spot { x: p.x, y: border } } else { Spot { x: border, y: p.y } }
+                }
+            }
+            pen.add_part((a, c, near), room)
+            pen.cut_line(near, b, room)
+            return
+        }
         let (part, after) = halves(rest, std.f64.min(1.0, std.f64.max(0.0, (t - done) / (1.0 - done))))
         let end = if upright { Spot { x: part.2.x, y: border } } else { Spot { x: border, y: part.2.y } }
         pen.add_part((part.0, part.1, end), room)
