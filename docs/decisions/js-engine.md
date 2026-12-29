@@ -1,6 +1,6 @@
 # JavaScript engine: QuickJS-ng 0.19.0
 
-**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame. [With React and our writing API](#with-react-and-the-writing-api), the same number of elements misses two of the lines.
+**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame. [With React and our writing API](#with-react-and-the-writing-api), the same number of elements misses one of the lines.
 
 | Pass line | Limit | Measured | |
 | --- | ---: | ---: | --- |
@@ -72,7 +72,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
 | Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
-| Memory of the process, 8 runtimes | 50 MB | 61.5 MB: **miss** | 28 to 39 MB: pass |
+| Memory of the process, 8 runtimes | 50 MB | 49.5 MB: pass, [with little room](#memory-with-the-writing-api) | 22.0 MB: pass |
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
@@ -110,7 +110,9 @@ At least 8 processors were free before each run, except before the last two (4.8
 
 It changes `child.type`, which projects compare, and it hides components that are not pure. A project can use `memo` itself where it helps. We decide at the end of phase 1, when we know the share of JavaScript in the time of a whole render.
 
-**Where the memory goes**, for each runtime in the scene where all 500 move:
+### Memory with the writing API
+
+**Where the memory goes**, for each runtime in the scene where all 500 move, before the steps below:
 
 | Part | MB |
 | --- | ---: |
@@ -135,9 +137,18 @@ The parts count each block of memory for the function that asked for it.
 | The memory of the parser goes back to the system | 53.3 |
 | The native writer gives its bytes away instead of copying them | 52.6 |
 | `fn.toString()` works with a cache: one copy of the source for the process | 53.1 |
-| *Not merged:* the writing API keeps equal source positions and lists of style names once | 49.3 |
+| The writing API keeps equal source positions and lists of style names once | 49.3 |
 
-`bench project-split`, which is written in Blood, peaks at 62.5 MB before all this, at 53.2 MB without the last step and at 49.5 MB with it. **So without the last step, the limit of 50 MB is still missed.** These numbers are from Linux on arm64 with glibc. We have not measured macOS.
+The same with `bench project-split`, which is written in Blood, and the writing API of today. Median of 12 runs, with the lowest and highest in brackets, in MB:
+
+| | 500 elements, all moving | Title card |
+| --- | ---: | ---: |
+| Native writer only | 62.7 (62.6 to 62.7) | 50.0 (49.9 to 50.0) |
+| With the steps in the writing API only | 59.0 (59.0 to 59.0) | 49.9 (49.9 to 49.9) |
+| With the steps in the host only | 53.2 (53.1 to 53.2) | 22.0 (21.9 to 22.0) |
+| **With both** | **49.5 (49.4 to 49.5)** | **22.0 (22.0 to 22.0)** |
+
+**It takes both to stay under 50 MB, and only 0.5 MB is left.** About 15 of the 16 processors were busy during these runs. The numbers are from Linux on arm64 with glibc. We have not measured macOS.
 
 What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
