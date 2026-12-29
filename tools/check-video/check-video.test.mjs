@@ -96,7 +96,7 @@ test("each wrong video fails for its own reason", { skip }, () => {
     late: [{ frames: "late" }, /SSIM is below 0\.97 in 11 pictures/],
     moved: [{ change: "scroll=hpos=0.00625" }, /SSIM is below 0\.97 in 12 pictures/],
     // One colour of one picture, by 7 of 255. The SSIM hardly changes.
-    colour: [{ change: "format=gbrp,lutrgb=b='if(eq(val,192),199,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures$/m],
+    colour: [{ change: "format=gbrp,lutrgb=b='if(between(val,180,200),val+7,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures$/m],
     short: [{ change: "trim=end_frame=11" }, /nb_read_frames is 11, not 12/],
     tags: [{ tags: "null" }, /color_primaries is (undefined|unknown), not bt709/],
     rate: [{ rate: "25" }, /r_frame_rate is 25\/1, not 30\/1/],
