@@ -1,5 +1,6 @@
-/// The types between drawing and the finished file: FrameSink, Encoder and Muxer.
-/// They pass inside one process and have no byte form. See `docs/contracts/media.md`.
+/// The types between drawing and the finished file. They pass inside one process and have no byte
+/// form. `docs/contracts/media.md` gives the functions of a frame sink and an encoder, which are not
+/// traits because a Blood trait cannot have `needs`.
 namespace bvideo.contract
 
 @derive(Eq, Show)
@@ -88,23 +89,6 @@ pub enum Target {
     Busy,
 }
 
-/// Takes finished pictures in presentation order. A sink that uses surfaces has a fixed pool of
-/// them, so a slow encoder slows the renderer and memory use stays level.
-pub trait FrameSink {
-    /// Waits up to `timeout_ms` for a free surface. 0 does not wait. If you hold every surface
-    /// yourself, waiting can only end in `Busy`.
-    fn acquire(mut s: Self, timeout_ms: u32) -> Target fails { MediaError }
-    /// `pts` and `duration` count ticks of the timescale the sink was opened with. A surface goes
-    /// back here, even on failure: its GPU work is complete, and the caller never touches it
-    /// again. A CPU buffer may be reused as soon as this returns. Fails with `Invalid`, and changes
-    /// nothing, for a surface that is not handed out at the moment.
-    fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError }
-    /// Gives back a surface that will not be pushed. Refuses the same surfaces as `push`.
-    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError }
-    /// Waits for every picture and reports errors that arrived late. Call once, after the last picture.
-    fn finish(mut s: Self) -> SinkReport fails { MediaError }
-}
-
 /// What a sink did.
 @derive(Eq, Show)
 pub struct SinkReport {
@@ -127,28 +111,26 @@ pub struct EncodeReport {
     pub readback_bytes: u64
 }
 
-/// Turns pictures into packets. Packets are appended to `out` in decode order, possibly later than
-/// the picture they came from. A picture and its packet have the same `pts`.
-pub trait Encoder {
-    /// The encoder may own the surface pool. The same rules as `FrameSink.acquire` and `release`.
-    fn acquire(mut e: Self, timeout_ms: u32) -> Target fails { MediaError }
-    fn release(mut e: Self, surface: GpuFrame) -> () fails { MediaError }
-    /// Takes a frame under the same rules as `FrameSink.push`.
-    fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError }
-    /// Waits, and appends every packet still held back. Fails if a picture produced no packet.
-    /// Call once, after the last picture.
-    fn finish(mut e: Self, mut out: Vec<Packet>) -> EncodeReport fails { MediaError }
-    /// Fails with `Invalid` until the first packet exists, because some encoders only know then.
-    fn track(e: Self) -> Track fails { MediaError }
+/// One part of the finished file.
+@derive(Eq, Show)
+pub enum Piece {
+    /// New bytes, such as the index.
+    Bytes { bytes: Vec<u8> },
+    /// `len` bytes of the media file, from `at`.
+    Media { at: u64, len: u64 },
 }
 
-/// Writes packets of one or more tracks to a file.
+/// Turns the packets of one or more tracks into a file. It is pure: the caller keeps the media bytes
+/// in a file of their own, and puts the finished file together at the end. After an error from
+/// `write` or `finish`, every later call fails.
 pub trait Muxer {
     /// Returns the track's number: 0, 1, 2 and so on. Add every track before the first packet.
     fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError }
-    /// Packets of one track arrive in decode order. Tracks may interleave in any way.
-    fn write(mut m: Self, track: u32, packet: Packet) -> () fails { MediaError }
-    fn finish(mut m: Self) -> () fails { MediaError }
+    /// Packets of one track arrive in decode order. Tracks may interleave in any way. This appends to
+    /// `media`. The caller adds those bytes to the end of the media file, then clears `media`.
+    fn write(mut m: Self, track: u32, packet: Packet, mut media: std.bytes.Bytes) -> () fails { MediaError }
+    /// Appends the last media bytes to `media`, and the whole finished file to `file`, in order.
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<Piece>) -> () fails { MediaError }
 }
 
 @derive(Eq, Show)
@@ -248,10 +230,49 @@ pub fn Track.check(t: Track) -> () fails { MediaError } {
     }
 }
 
-/// The packet rules, for a muxer to apply to its input. It holds one entry per track.
-pub struct PacketRules { priv last_dts: Vec<Option<i64>> }
+/// The rules that every frame sink and encoder applies to its input and output. It holds the
+/// surfaces that are handed out, and the pictures still waiting for a packet.
+pub struct FrameRules { priv surfaces: Vec<u64>, priv last_pts: Option<i64>, priv waiting: Vec<i64> }
 
-pub fn PacketRules.new() -> PacketRules { PacketRules { last_dts: [] } }
+pub fn FrameRules.new() -> FrameRules { FrameRules { surfaces: [], last_pts: .None, waiting: [] } }
+
+/// Call when `acquire` hands out a surface.
+pub fn FrameRules.hand_out(mut r: FrameRules, surface: GpuFrame) { r.surfaces.push(surface.handle) }
+
+/// Call first for a surface that comes back. After this it belongs to the pool, whatever fails next.
+/// Refuses one that is not handed out, and changes nothing.
+pub fn FrameRules.take_back(mut r: FrameRules, surface: GpuFrame) -> () fails { MediaError } {
+    let .Some(i) = r.surfaces.find_index({ h => h == surface.handle }) else { fail bad("surface is not handed out") }
+    let _ = r.surfaces.swap_remove(i) ?? 0
+}
+
+/// Checks a picture that is about to be encoded.
+pub fn FrameRules.push(mut r: FrameRules, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
+    frame.check()?
+    if duration == 0 { fail bad("picture has no duration") }
+    if r.last_pts is .Some(last) {
+        if pts <= last { fail bad("pictures are not in show order") }
+    }
+    r.last_pts = .Some(pts)
+    r.waiting.push(pts)
+}
+
+/// Matches a packet from the encoder with its picture.
+pub fn FrameRules.packet(mut r: FrameRules, p: Packet) -> () fails { MediaError } {
+    let .Some(i) = r.waiting.find_index({ pts => pts == p.pts }) else { fail MediaError.Failed { why: "packet has no picture waiting for it" } }
+    let _ = r.waiting.swap_remove(i) ?? 0
+}
+
+/// Call after the last packet.
+pub fn FrameRules.finish(r: FrameRules) -> () fails { MediaError } {
+    if !r.waiting.is_empty() { fail MediaError.Failed { why: "a picture gave no packet" } }
+}
+
+/// The packet rules, for a muxer to apply to its input. It holds one entry per track, and
+/// the show times that are later than the track's last decode time.
+pub struct PacketRules { priv last_dts: Vec<Option<i64>>, priv ahead: Vec<Vec<i64>> }
+
+pub fn PacketRules.new() -> PacketRules { PacketRules { last_dts: [], ahead: [] } }
 
 /// Checks a track and returns its number.
 pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { MediaError } {
@@ -260,6 +281,7 @@ pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { Me
         if last.is_some() { fail bad("track added after the first packet") }
     }
     r.last_dts.push(.None)
+    r.ahead.push([])
     (r.last_dts.len() - 1).to_u32()
 }
 
@@ -277,7 +299,11 @@ pub fn PacketRules.check(mut r: PacketRules, track: u32, p: Packet) -> () fails 
             if !p.key { fail bad("first packet of a track is not a key packet") }
         },
     }
+    if r.ahead[i].contains(p.pts) { fail bad("two packets have one show time") }
     r.last_dts[i] = .Some(p.dts)
+    r.ahead[i].push(p.pts)
+    // No later packet can be shown at or before this decode time.
+    r.ahead[i].retain({ pts => pts > p.dts })
 }
 
 priv fn bad(why: str) -> MediaError { MediaError.Invalid { why: why.clone() } }

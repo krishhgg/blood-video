@@ -1,12 +1,12 @@
 # FrameSink, Encoder and Muxer, version 0
 
-These are Blood types and traits in `pkg/contract/src/media.blood`. They pass inside one process, so they have no byte form.
+The types are in `pkg/contract/src/media.blood`. They pass inside one process, so they have no byte form.
 
 ```text
 drawing -> Frame -> FrameSink -> Encoder -> Packet -> Muxer -> file
 ```
 
-A sink that writes a file is made of an encoder and a muxer. The tests have a generic one. A sink may also do without them, for a preview or raw frames.
+A sink that writes a file is made of an encoder and a muxer. A sink may also do without them, for a preview or raw frames.
 
 ## Frames
 
@@ -64,27 +64,80 @@ Chroma at half size is computed from filtered R, G and B, and rounded only once,
 
 **Known difference:** the sRGB and BT.709 curves are not the same. A player that applies the BT.709 curve strictly shows mid-greys lighter: by calculation, 50% grey comes out about 12 steps of 255 higher. We will compare with real reference videos before version 1.
 
-## Who owns a frame
+## Functions of a sink and an encoder
 
-1. The renderer calls `acquire`. A sink that uses surfaces hands one out from a fixed pool, which its encoder may own. A slow encoder therefore slows the renderer, and memory use stays level. A sink that takes CPU frames answers `CpuBuffer`.
-   `acquire` waits for up to `timeout_ms` milliseconds, and 0 does not wait. `Busy` means that the time ran out. If you hold every surface yourself, waiting can only end in `Busy`: push or release one first.
-2. The renderer draws, waits for its GPU work to complete, and calls `push`. From then on the surface belongs to the sink, even if `push` fails.
-3. If the picture is not going to be pushed, the renderer calls `release`.
-4. A CPU buffer stays with the renderer, which may reuse it as soon as `push` returns.
-5. A `GpuFrame` can be copied, so the type cannot stop a second use. A sink or encoder therefore refuses a surface that is not handed out at the moment, and nothing changes.
+A Blood 0.0.23 trait cannot have `needs`, so nothing that touches a file, a C library or a GPU can implement one. Each sink and encoder is therefore its own type with the functions below, plus the `needs` of its platform. The names, arguments, errors and rules are the same everywhere. The render command picks one with a `match` over those in the build.
 
-`Encoder` has the same `acquire` and `release`, and `encode` follows the rules of `push`.
+For a frame sink `S`:
 
-An encoder may work later than `push`, so errors can also come from a later call. `finish` waits for everything and fails if a picture produced no packet. A sink returns a `SinkReport`: the frames, the bytes copied from the GPU, and an `EncodeReport` if it encoded. An `EncodeReport` has the encoder's name, whether it is hardware, the frames in, the packets out and the bytes the encoder copied.
+```blood
+fn S.acquire(mut s: S, timeout_ms: u32) -> Target fails { MediaError }
+fn S.push(mut s: S, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError }
+fn S.release(mut s: S, surface: GpuFrame) -> () fails { MediaError }
+fn S.finish(mut s: S) -> SinkReport fails { MediaError }
+```
+
+For an encoder `E`:
+
+```blood
+fn E.acquire(mut e: E, timeout_ms: u32) -> Target fails { MediaError }
+fn E.encode(mut e: E, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError }
+fn E.release(mut e: E, surface: GpuFrame) -> () fails { MediaError }
+fn E.finish(mut e: E, mut out: Vec<Packet>) -> EncodeReport fails { MediaError }
+fn E.track(e: E) -> Track fails { MediaError }
+```
+
+For each picture, in this order:
+
+1. **`acquire`** says where to draw. A sink or encoder that uses surfaces hands one out from a fixed pool. A slow encoder therefore slows the renderer, and memory use stays level. One that takes CPU frames answers `CpuBuffer`.
+   It waits for up to `timeout_ms` milliseconds, and 0 does not wait. `Busy` means that the time ran out. If you hold every surface yourself, waiting can only end in `Busy`: push or release one first.
+2. The renderer draws, and waits for its GPU work to complete.
+3. **`push`** or **`encode`** takes the picture. From then on a surface belongs to the pool's owner, even if the call fails. A CPU buffer stays with the renderer, which may reuse it as soon as the call returns.
+   Or **`release`** gives back a surface that will not be used.
+
+After the last picture, call **`finish`** once. It waits for everything and fails if a picture gave no packet. An encoder may work later than `encode`, so any call can report an earlier error.
+
+`encode` and `finish` append packets to `out` in decode order. `track` fails with `Invalid` until the first packet exists, because some encoders only know their configuration then.
+
+A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeReport` if the sink encoded. An `EncodeReport` has the encoder's name, whether it is hardware, the frames in, the packets out and the bytes the encoder copied. These are read back from the encoder, never assumed.
+
+### Shared rules
+
+`FrameRules` is a pure value that every sink and encoder uses for these rules, as muxers use `PacketRules`:
+
+| Call | When | Refuses |
+|---|---|---|
+| `hand_out` | `acquire` gives a surface | |
+| `take_back` | first, when a surface comes back | a surface that is not handed out. A `GpuFrame` can be copied, so its type cannot stop a second use. |
+| `push` | before encoding a picture | a frame that breaks a rule, no duration, or a `pts` that does not increase |
+| `packet` | for each packet from the encoder | a packet with no picture waiting for it |
+| `finish` | after the last packet | a picture that gave no packet |
+
+A sink that hands its frames to an encoder leaves these calls to the encoder.
 
 ## Time
 
 A time is a whole number of ticks. The timescale is the ticks per second, a whole number from 1 to 2^31 − 1, as in MP4 and `CMTime`. At 29.97 fps the timescale is 30000 and each frame lasts 1001 ticks. `FrameTime.of` computes this from a frame rate and frame number. An audio track's timescale is its sample rate. Sinks and encoders use the timescale they were opened with.
 
 - `pts` is when to show a picture. `dts` is when to decode its packet. Both are signed, and a `dts` may be negative.
+- An encoder whose decode times start at zero may report a `dts` later than the `pts`. It must subtract one fixed amount from every `dts`, large enough for its reordering.
 - Frames reach a sink or encoder in `pts` order. Packets leave an encoder in `dts` order, which differs when the encoder reorders pictures. A picture and its packet have the same `pts`, which matches them up.
 
-## Muxer input
+## Muxer
+
+`Muxer` is a trait, because it is pure: it returns bytes, and the caller writes them. It uses two temporary files in the folder of the final file:
+
+1. **The media file.** After each `write`, add the bytes in `media` to its end, then clear `media`. It has no header, so it never looks like a video.
+2. **The finished file.** `finish` gives the last media bytes, then the whole file as a list of `Piece` values: new bytes, or a range of the media file. Add the last media bytes first, then write the pieces in order.
+
+The index can therefore come before the media, and tracks can be put in time order at the end.
+
+- Every `Media` piece lies inside the media file, and each media byte is used at most once.
+- Rename the finished file to its final name only after the last write has succeeded, and never after an error. A file with the final name is therefore always complete. Then delete the media file.
+- After an error from `write` or `finish`, the muxer refuses every later call. Otherwise a caller that ignored the error could get a file with a missing picture.
+- Only the index and at most one chunk per track stay in memory. A chunk is about half a second or 1 MiB, whichever is less.
+
+The cost is one more copy of the media at the end, and disk space for the media twice while that runs.
 
 A muxer takes any number of tracks. Add them all, then write packets. `PacketRules` checks these rules:
 
@@ -92,8 +145,7 @@ A muxer takes any number of tracks. Add them all, then write packets. `PacketRul
 - In one track, `dts` always increases.
 - `dts` is never later than `pts`, and the difference fits in a signed 32-bit integer.
 - A packet has data and a duration.
-
-A `pts` is also unique within its track. `PacketRules` does not check that, because it would have to remember every packet.
+- In one track, no two packets have the same `pts`.
 
 `write` takes the track number that `add_track` returned. A packet does not name its track, because an encoder does not know it. Packets of different tracks may arrive in any order. The muxer interleaves them.
 
@@ -105,4 +157,4 @@ A `pts` is also unique within its track. `PacketRules` does not check that, beca
 ## Not decided
 
 - The filter that makes the chroma samples. The first encoder needs to settle this.
-- Whether `push` should take a completion signal, so that the renderer need not wait for the GPU. Measure the wait first.
+- Whether `push` and `encode` should take a completion signal, so that the renderer need not wait for the GPU. Measure the wait first.

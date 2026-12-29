@@ -197,190 +197,107 @@ test "each packet rule has a packet that breaks only it" {
     assert packet_error(mut rules, 0, packet(2147483648, 0, true)) == far
     assert packet_error(mut rules, 0, packet(std.i64.MAX, std.i64.MIN, true)) == far
     assert packet_error(mut rules, 0, packet(2147483647, 0, true)) == .None
+    let same = why("two packets have one show time")
+    assert packet_error(mut rules, 0, packet(5, 3, false)) == .None
+    assert packet_error(mut rules, 0, packet(5, 4, false)) == same
+    assert packet_error(mut rules, 0, packet(5, 5, false)) == same
+    assert packet_error(mut rules, 0, packet(2147483647, 4, false)) == same
+    assert packet_error(mut rules, 0, packet(4, 4, false)) == .None
 }
 
-// Test parts that fit together the way real ones must. They compress nothing and write no file.
+priv fn surface(handle: u64) -> GpuFrame { GpuFrame { handle, picture: nv12().picture } }
 
-/// Holds each frame until the next one arrives, as an encoder that looks ahead does. Its packets
-/// hold only the frame's place in the input.
-priv struct TestEncoder { gpu: bool, free: Vec<u64>, taken: Vec<u64>, held: Vec<(u64, FrameTime)>, frames: u64, packets: u64 }
+priv fn failed(text: str) -> Option<MediaError> { .Some(MediaError.Failed { why: text.clone() }) }
 
-priv fn test_encoder(gpu: bool) -> TestEncoder {
-    TestEncoder { gpu, free: if gpu { [1, 2] } else { [] }, taken: [], held: [], frames: 0, packets: 0 }
-}
-
-/// Moves a surface out of the hands of the caller, or refuses one that the caller does not have.
-priv fn TestEncoder.take_back(mut e: TestEncoder, surface: GpuFrame) -> () fails { MediaError } {
-    let .Some(i) = e.taken.find_index({ x => x == surface.handle }) else { fail bad("surface is not handed out") }
-    let _ = e.taken.remove(i) ?? 0
-}
-
-priv fn TestEncoder.emit(mut e: TestEncoder, mut out: Vec<Packet>) {
-    let (handle, time) = e.held.remove(0) ?? (0u64, FrameTime { timescale: 1, pts: 0, duration: 1 })
-    if handle != 0 { e.free.push(handle) }
-    out.push(Packet { pts: time.pts, dts: time.pts, duration: time.duration, key: e.packets == 0, data: [e.packets.to_u8()] })
-    e.packets += 1
-}
-
-impl Encoder for TestEncoder {
-    fn acquire(mut e: Self, _timeout_ms: u32) -> Target fails { MediaError } {
-        if !e.gpu { return Target.CpuBuffer }
-        // Nothing else runs in this test, so waiting could not free a surface.
-        let handle = e.free.pop() ?? 0
-        if handle == 0 { return Target.Busy }
-        e.taken.push(handle)
-        Target.Surface { frame: GpuFrame { handle, picture: nv12().picture } }
-    }
-    fn release(mut e: Self, surface: GpuFrame) -> () fails { MediaError } {
-        e.take_back(surface)?
-        e.free.push(surface.handle)
-    }
-    fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError } {
-        let handle = match frame {
-            .Cpu { .. } => 0u64,
-            .Gpu { frame: surface } => {
-                e.take_back(surface)?
-                surface.handle
-            },
-        }
-        errdefer { if handle != 0 { e.free.push(handle) } }
-        frame.check()?
-        e.held.push((handle, FrameTime { timescale: 30000, pts, duration }))
-        e.frames += 1
-        if e.held.len() > 1 { e.emit(mut out) }
-    }
-    fn finish(mut e: Self, mut out: Vec<Packet>) -> EncodeReport fails { MediaError } {
-        while e.held.len() > 0 { e.emit(mut out) }
-        EncodeReport { encoder: "test", hardware: false, frames: e.frames, packets: e.packets, readback_bytes: 0 }
-    }
-    fn track(e: Self) -> Track fails { MediaError } {
-        if e.packets == 0 { fail bad("no packet yet") }
-        video()
-    }
-}
-
-/// Keeps what a file would hold, after applying the packet rules.
-priv struct TestMuxer { rules: PacketRules, packets: Vec<(u32, Packet)>, done: bool }
-
-impl Muxer for TestMuxer {
-    fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError } { m.rules.add_track(track)? }
-    fn write(mut m: Self, track: u32, packet: Packet) -> () fails { MediaError } {
-        m.rules.check(track, packet)?
-        m.packets.push((track, packet.clone()))
-    }
-    fn finish(mut m: Self) -> () fails { MediaError } { m.done = true }
-}
-
-/// A sink over any encoder and any muxer.
-priv struct FileSink<E, M> { encoder: E, muxer: M, track: Option<u32>, frames: u64, pending: Vec<Packet> }
-
-priv fn write_pending<E: Encoder, M: Muxer>(mut s: FileSink<E, M>) -> () fails { MediaError } {
-    if s.pending.is_empty() { return }
-    let track = match s.track {
-        .Some(number) => number,
-        .None => s.muxer.add_track(s.encoder.track()?)?,
-    }
-    s.track = .Some(track)
-    for p in s.pending { s.muxer.write(track, p)? }
-    s.pending.clear()
-}
-
-impl<E: Encoder, M: Muxer> FrameSink for FileSink<E, M> {
-    fn acquire(mut s: Self, timeout_ms: u32) -> Target fails { MediaError } { s.encoder.acquire(timeout_ms)? }
-    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError } { s.encoder.release(surface)? }
-    fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
-        s.encoder.encode(frame, pts, duration, mut s.pending)?
-        s.frames += 1
-        write_pending(mut s)?
-    }
-    fn finish(mut s: Self) -> SinkReport fails { MediaError } {
-        let report = s.encoder.finish(mut s.pending)?
-        write_pending(mut s)?
-        s.muxer.finish()?
-        SinkReport { frames: s.frames, readback_bytes: report.readback_bytes, encode: .Some(report) }
-    }
-}
-
-priv fn file_sink(gpu: bool) -> FileSink<TestEncoder, TestMuxer> {
-    FileSink { encoder: test_encoder(gpu), muxer: TestMuxer { rules: PacketRules.new(), packets: [], done: false }, track: .None, frames: 0, pending: [] }
-}
-
-/// Renders `count` frames to any sink, as the renderer will.
-priv fn render_to<S: FrameSink>(mut sink: S, count: u64) -> SinkReport fails { MediaError } {
-    for i in 0..count {
-        let frame = match sink.acquire(100)? {
-            .Surface { frame } => Frame.Gpu { frame },
-            .CpuBuffer => Frame.Cpu { frame: nv12() },
-            .Busy => fail MediaError.Failed { why: "no surface in time" },
-        }
-        let time = FrameTime.of(timeline.Timebase.NTSC_29_97, i)?
-        sink.push(frame, time.pts, time.duration)?
-    }
-    sink.finish()?
-}
-
-test "one sink fits any encoder and muxer, for CPU and GPU frames" {
-    for gpu in [false, true] {
-        let sink = file_sink(gpu)
-        let report = render_to(mut sink, 5)?
-        assert report == SinkReport { frames: 5, readback_bytes: 0, encode: .Some(EncodeReport { encoder: "test", hardware: false, frames: 5, packets: 5, readback_bytes: 0 }) }
-        assert sink.muxer.done && sink.muxer.packets.len() == 5
-        for i in 0..5u64 {
-            let (track, p) = sink.muxer.packets[i]
-            assert track == 0 && p.pts == (i * 1001).to_i64() && p.data == [i.to_u8()]
-        }
-        assert sink.encoder.taken.is_empty() && sink.encoder.free.len() == (if gpu { 2u64 } else { 0u64 })
-    }
-}
-
-priv fn surface_of<S: FrameSink>(mut sink: S) -> GpuFrame fails { MediaError } {
-    match sink.acquire(0)? {
-        .Surface { frame } => frame,
-        .CpuBuffer | .Busy => fail MediaError.Failed { why: "no surface" },
-    }
-}
-
-test "a surface is accepted only while it is handed out" {
-    let sink = file_sink(true)
+test "a surface comes back once, and only if it was handed out" {
+    let rules = FrameRules.new()
     let refused = why("surface is not handed out")
-    let a = surface_of(mut sink)?
-    let b = surface_of(mut sink)?
-    assert sink.acquire(0)? == .Busy
-    sink.release(b)?
-    let twice = try sink.release(b)
+    rules.hand_out(surface(1))
+    rules.hand_out(surface(2))
+    let unknown = try rules.take_back(surface(3))
+    assert (move unknown).err() == refused
+    rules.take_back(surface(1))?
+    let twice = try rules.take_back(surface(1))
     assert (move twice).err() == refused
-    let after = try sink.push(Frame.Gpu { frame: b }, 0, 1001)
-    assert (move after).err() == refused
-    sink.push(Frame.Gpu { frame: a }, 0, 1001)?
-    let again = try sink.push(Frame.Gpu { frame: a }, 1001, 1001)
-    assert (move again).err() == refused
-    let made_up = try sink.push(Frame.Gpu { frame: GpuFrame { handle: 99, ..a } }, 1001, 1001)
-    assert (move made_up).err() == refused
-    // A frame that breaks a rule is refused too, but its surface still goes back to the pool.
-    let c = surface_of(mut sink)?
-    let bad_frame = Frame.Gpu { frame: GpuFrame { picture: Picture { width: 3, ..c.picture }, ..c } }
-    let broken = try sink.push(bad_frame, 1001, 1001)
-    assert (move broken).err() == why("this pixel format needs an even width and height")
-    assert sink.encoder.taken.is_empty() && sink.encoder.free.contains(c.handle)
-    // None of the refused calls added a frame.
-    assert sink.finish()?.frames == 1 && sink.muxer.packets.len() == 1
+    // The refusals changed nothing: 2 is still out, and 1 can go out again.
+    rules.take_back(surface(2))?
+    rules.hand_out(surface(1))
+    rules.take_back(surface(1))?
 }
 
-/// A sink that encodes nothing, such as a preview. It has nothing to invent in its report.
-priv struct TimeSink { times: Vec<i64> }
+priv fn push_error(mut rules: FrameRules, frame: Frame, pts: i64, duration: u64) -> Option<MediaError> {
+    let pushed = try rules.push(frame, pts, duration)
+    (move pushed).err()
+}
 
-impl FrameSink for TimeSink {
-    fn acquire(mut _s: Self, _timeout_ms: u32) -> Target fails { MediaError } { Target.CpuBuffer }
-    fn release(mut _s: Self, _surface: GpuFrame) -> () fails { MediaError } { fail bad("surface is not handed out") }
-    fn push(mut s: Self, frame: Frame, pts: i64, _duration: u64) -> () fails { MediaError } {
-        frame.check()?
-        s.times.push(pts)
+test "pictures are valid and in show order" {
+    let rules = FrameRules.new()
+    let good = Frame.Cpu { frame: nv12() }
+    assert push_error(mut rules, Frame.Gpu { frame: surface(0) }, 0, 1) == why("surface handle is null")
+    assert push_error(mut rules, good, 0, 0) == why("picture has no duration")
+    assert push_error(mut rules, good, 5, 1) == .None
+    assert push_error(mut rules, good, 5, 1) == why("pictures are not in show order")
+    assert push_error(mut rules, good, 4, 1) == why("pictures are not in show order")
+    assert push_error(mut rules, good, 6, 1) == .None
+}
+
+test "every picture gives one packet, in any order" {
+    let rules = FrameRules.new()
+    for pts in 0i64..3i64 { rules.push(Frame.Cpu { frame: nv12() }, pts, 1)? }
+    rules.packet(packet(0, 0, true))?
+    rules.packet(packet(2, 1, false))?
+    let twice = try rules.packet(packet(2, 2, false))
+    assert (move twice).err() == failed("packet has no picture waiting for it")
+    let early = try rules.finish()
+    assert (move early).err() == failed("a picture gave no packet")
+    rules.packet(packet(1, 2, false))?
+    rules.finish()?
+}
+
+/// Not a real format: the length of each packet, then every packet's bytes.
+priv struct LengthsFirst { rules: PacketRules, lengths: Vec<u8> }
+
+impl Muxer for LengthsFirst {
+    fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError } { m.rules.add_track(track)? }
+    fn write(mut m: Self, track: u32, packet: Packet, mut media: std.bytes.Bytes) -> () fails { MediaError } {
+        m.rules.check(track, packet)?
+        m.lengths.push(packet.data.len().to_u8())
+        media.push_bytes(packet.data.view_of())
     }
-    fn finish(mut s: Self) -> SinkReport fails { MediaError } { SinkReport { frames: s.times.len(), readback_bytes: 0, encode: .None } }
+    fn finish(mut m: Self, mut media: std.bytes.Bytes, mut file: Vec<Piece>) -> () fails { MediaError } {
+        file.push(Piece.Bytes { bytes: m.lengths.clone() })
+        let at = 0
+        for n in m.lengths {
+            file.push(Piece.Media { at, len: n.to_u64() })
+            at += n.to_u64()
+        }
+    }
 }
 
-test "a sink without an encoder reports none" {
-    let sink = TimeSink { times: [] }
-    assert render_to(mut sink, 2)? == SinkReport { frames: 2, readback_bytes: 0, encode: .None }
-    assert sink.times == [0, 1001]
+/// Does what the owner of the two files does, in memory.
+priv fn mux<M: Muxer>(mut m: M, packets: Vec<Packet>) -> Vec<u8> fails { MediaError } {
+    let stored = std.bytes.Bytes.new()
+    let media = std.bytes.Bytes.new()
+    let track = m.add_track(video())?
+    for p in packets {
+        m.write(track, p, mut media)?
+        stored.push_bytes(media.view_of())
+        media.clear()
+    }
+    let pieces: Vec<Piece> = []
+    m.finish(mut media, mut pieces)?
+    stored.push_bytes(media.view_of())
+    let file = std.bytes.Bytes.new()
+    for piece in pieces {
+        match piece {
+            .Bytes { bytes } => file.push_bytes(bytes.view_of()),
+            .Media { at, len } => file.push_bytes(stored.view_range(at, at + len)),
+        }
+    }
+    file.into_vec()
+}
+
+test "a pure muxer can put an index before media it no longer holds" {
+    let packets: Vec<Packet> = [Packet { data: [7, 8], ..packet(0, 0, true) }, Packet { data: [9], ..packet(1, 1, false) }]
+    assert mux(mut LengthsFirst { rules: PacketRules.new(), lengths: [] }, packets)? == [2, 1, 7, 8, 9]
 }
