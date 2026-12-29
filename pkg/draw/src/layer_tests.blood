@@ -31,7 +31,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             open.push(.PopTransform)
         },
         "clip" => {
-            add(mut s, .PushClip { shape: rounded(box(v[0], v[1], v[2], v[3]), v[4], v[4], v[4], v[4]) })
+            add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)
         },
         "end" => if (try open.pop()) is .Ok(end) { add(mut s, end) },
@@ -53,6 +53,11 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
             add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0] + v[2], v[1]), stops: ends })
         },
+        "fall" => {
+            let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
+            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0], v[1] + v[3]), stops: ends })
+        },
+        "frame" => add(mut s, .FillRing { outer: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), inner: rounded(box(v[4], v[5], v[6], v[7]), 0.0, 0.0, 0.0, 0.0), color: rgba_of(word[9]) }),
         kind => {
             let r = v[5]
             let shape = rounded(box(v[0], v[1], v[2], v[3]), r, r, r, r)
@@ -67,13 +72,13 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
 priv const NEARLY: [str; 11] = ["round fill", "ring", "fill in a round clip", "turned", "round clip around", "group in a clip", "only", "text", "translucent text", "run", "translucent run"]
 
 /// Images that differ in a few pixels for another reason than the group, with the most pixels and steps:
-/// those inside one row or column of pixels, scaled ones that a clip cuts off inside of a pixel, and those with a
-/// place that falls exactly between two weights (docs/drawing.md, "Places in images").
+/// those inside one row or column of pixels, one that moves with its clip, and those with a place that falls
+/// exactly between two weights (docs/drawing.md, "Places in images").
 priv fn allowance(name: str) -> Option<(u64, u32)> {
     for (start, pixels, steps) in [("part 8 8 0.5 ", 18u64, 1u32), ("part 8.25 8 0.5 ", 18, 1), ("part 8 8 20 0.25 ", 18, 1), ("clip moved by 0.1 0.3", 1, 3), ("image 8 8 30 20 alpha in 10 9 30 22", 19, 9)] {
         if name.starts_with(start) { return .Some((pixels, steps)) }
     }
-    if name.starts_with("clip ") && name.contains(" in eighths, image") { .Some((58, 1)) } else { .None }
+    .None
 }
 
 test "groups with an opacity have the bytes of Chromium" {
@@ -107,9 +112,9 @@ test "groups with an opacity have the bytes of Chromium" {
             all.push_bytes(frame.bytes)
             cases += 1
         }
-        assert cases == 433 && equal == 362
+        assert cases == 433 && equal == 376
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "fda6792c49a031f8cccf2a148958b7a1661faee33b324ee7a10a95fecb5dfaa8"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "4fc25c9388f9a4ce7abc3331365c326201bd1ea927fd587681e9d9ec3e4e2251"
     }
 }
 
@@ -191,7 +196,7 @@ test "the sides of clips say the same as all of their edges" (seed: u64) {
             let radius: [f32; 4] = [0.0; 4]
             for v in mut radius { v = [0.0f32, 0.0, 3.0, 8.0][r.below(4)] }
             let turned = [IDENTITY, IDENTITY, IDENTITY, Matrix { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 40.0, f: 0.0 }, Matrix { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 6.0, f: -2.0 }][r.below(5)]
-            let shape = outline_of_clip(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3]), turned, 40, 40)
+            let shape = outline_of_clip(frame_of(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3])), turned, 40, 40)
             room = common(room, area_of(shape, 40))
             sides = within(sides, sides_of(shape))
             shapes.push(shape)
@@ -217,7 +222,7 @@ test "alpha and opacity are multiplied in f32" {
 
 /// Whether one clip, of 100 by 100 px, is plain for these rows and columns.
 priv fn plain_for(clip: bvideo.contract.RoundedRect, area: Area, uncut: bool) -> bool {
-    is_plain(sides_of(outline_of_clip(clip, IDENTITY, 100, 100)), area, 100, uncut)
+    is_plain(sides_of(outline_of_clip(frame_of(clip), IDENTITY, 100, 100)), area, 100, uncut)
 }
 
 test "a clip is plain if it only cuts at whole pixels near the group" {

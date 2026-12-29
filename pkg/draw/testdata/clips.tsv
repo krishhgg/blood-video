@@ -1,0 +1,485 @@
+boxes, one, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end
+boxes, one, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, one, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+boxes, one, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end
+boxes, two equal halves, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end;end
+boxes, two equal halves, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, two equal halves, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, two equal halves, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, three equal halves, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three equal halves, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end;end;end
+boxes, three equal halves, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, three equal halves, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, three equal halves, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+boxes, two with other parts, fill	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, image	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;image 256 256 1184 768 alpha;end;end;end
+boxes, two with other parts, group of one	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, two with other parts, group of two	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, two with other parts, group of an image	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, three with other parts, fill	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, image	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;image 256 256 1184 768 alpha;end;end;end;end
+boxes, three with other parts, group of one	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, three with other parts, group of two	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, three with other parts, group of an image	move 0.03125 0 0 0.03125 0 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+boxes, whole only together, fill	move 0.03125 0 0 0.03125 0 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, image	move 0.03125 0 0 0.03125 0 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;image 256 256 1184 768 alpha;end;end;end
+boxes, whole only together, group of one	move 0.03125 0 0 0.03125 0 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, whole only together, group of two	move 0.03125 0 0 0.03125 0 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, whole only together, group of an image	move 0.03125 0 0 0.03125 0 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, in steps of a quarter whole only together, fill	move 0.03125 0 0 0.03125 0 0;clip 322 304 859 704 0;clip 192 291 1104 703 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, in steps of a quarter whole only together, image	move 0.03125 0 0 0.03125 0 0;clip 322 304 859 704 0;clip 192 291 1104 703 0;image 256 256 1184 768 alpha;end;end;end
+boxes, in steps of a quarter whole only together, group of one	move 0.03125 0 0 0.03125 0 0;clip 322 304 859 704 0;clip 192 291 1104 703 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, in steps of a quarter whole only together, group of two	move 0.03125 0 0 0.03125 0 0;clip 322 304 859 704 0;clip 192 291 1104 703 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, in steps of a quarter whole only together, group of an image	move 0.03125 0 0 0.03125 0 0;clip 322 304 859 704 0;clip 192 291 1104 703 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, sides far apart, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 456 472 616 416 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, sides far apart, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 456 472 616 416 0;image 256 256 1184 768 alpha;end;end;end
+boxes, sides far apart, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 456 472 616 416 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, sides far apart, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 456 472 616 416 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, sides far apart, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 456 472 616 416 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, nothing left inside of a pixel, fill	move 0.03125 0 0 0.03125 0 0;clip 224 288 586 704 0;clip 816 288 560 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, nothing left inside of a pixel, image	move 0.03125 0 0 0.03125 0 0;clip 224 288 586 704 0;clip 816 288 560 704 0;image 256 256 1184 768 alpha;end;end;end
+boxes, nothing left inside of a pixel, group of one	move 0.03125 0 0 0.03125 0 0;clip 224 288 586 704 0;clip 816 288 560 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, nothing left inside of a pixel, group of two	move 0.03125 0 0 0.03125 0 0;clip 224 288 586 704 0;clip 816 288 560 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, nothing left inside of a pixel, group of an image	move 0.03125 0 0 0.03125 0 0;clip 224 288 586 704 0;clip 816 288 560 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, nothing left, fill	move 0.03125 0 0 0.03125 0 0;clip 320 288 320 704 0;clip 960 288 320 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, nothing left, image	move 0.03125 0 0 0.03125 0 0;clip 320 288 320 704 0;clip 960 288 320 704 0;image 256 256 1184 768 alpha;end;end;end
+boxes, nothing left, group of one	move 0.03125 0 0 0.03125 0 0;clip 320 288 320 704 0;clip 960 288 320 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, nothing left, group of two	move 0.03125 0 0 0.03125 0 0;clip 320 288 320 704 0;clip 960 288 320 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, nothing left, group of an image	move 0.03125 0 0 0.03125 0 0;clip 320 288 320 704 0;clip 960 288 320 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+boxes, one, mirrored	move -0.03125 0 0 0.03125 56 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, upside down	move 0.03125 0 0 -0.03125 0 44;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+edges, one, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, one, moved	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end
+boxes, two equal halves, mirrored	move -0.03125 0 0 0.03125 56 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, upside down	move 0.03125 0 0 -0.03125 0 44;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+edges, two equal halves, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two equal halves, moved	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, mirrored	move -0.03125 0 0 0.03125 56 0;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, upside down	move 0.03125 0 0 -0.03125 0 44;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+edges, two with other parts, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, two with other parts, moved	move 0.03125 0 0 0.03125 2 1;clip 322 298 980 720 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, three with other parts, mirrored	move -0.03125 0 0 0.03125 56 0;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, upside down	move 0.03125 0 0 -0.03125 0 44;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+edges, three with other parts, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, three with other parts, moved	move 0.03125 0 0 0.03125 2 1;clip 322 298 980 720 0;clip 333 290 954 715 0;clip 328 300 981 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, whole only together, mirrored	move -0.03125 0 0 0.03125 56 0;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, upside down	move 0.03125 0 0 -0.03125 0 44;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+edges, whole only together, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, whole only together, moved	move 0.03125 0 0 0.03125 2 1;clip 320 304 864 704 0;clip 192 288 1104 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, tenths	move 0.1 0 0 0.1 0 0;clip 55 0 40 440 0;clip 50 0 36 440 0;clip 54 0 90 440 0;fill 0 0 560 440 255,255,255,1 0;end;end;end;end
+boxes, a transform that does nothing between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a transform that does nothing between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a transform that does nothing between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a transform that does nothing between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a transform that does nothing between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a transform that does nothing between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 0 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, whole pixels between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, whole pixels between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, whole pixels between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, whole pixels between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, whole pixels between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, whole pixels between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, half a pixel between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 16 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, half a pixel between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 16 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, half a pixel between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 16 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, half a pixel between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 16 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, half a pixel between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 16 0;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, half a pixel between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;move 1 0 0 1 16 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 0.6;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 0.6;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 1 between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group with an opacity of 1 between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 1 between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 1;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 1 between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group with an opacity of 1 between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 1 between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 1;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 0.999 between, halves	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.999;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group with an opacity of 0.999 between, halves, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.999;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 0.999 between, halves, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 0.999;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 0.999 between, other parts	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.999;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, a group with an opacity of 0.999 between, other parts, two inside	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.999;clip 333 290 954 715 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, a group with an opacity of 0.999 between, other parts, two around	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 0.999;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, round, then a box eeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeee, then round	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box oooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 224 192 1152 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooo, then round	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 896 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box oeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 224 304 1072 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oeee, then round	move 0.03125 0 0 0.03125 0 0;clip 224 304 1072 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box eoeo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 960 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eoeo, then round	move 0.03125 0 0 0.03125 0 0;clip 336 192 960 896 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box ieee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 608 304 688 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ieee, then round	move 0.03125 0 0 0.03125 0 0;clip 608 304 688 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box eeei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 464 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeei, then round	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 464 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box ceee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 400 304 896 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ceee, then round	move 0.03125 0 0 0.03125 0 0;clip 400 304 896 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box iiii	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 608 512 384 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iiii, then round	move 0.03125 0 0 0.03125 0 0;clip 608 512 384 256 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box eiei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 512 960 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eiei, then round	move 0.03125 0 0 0.03125 0 0;clip 336 512 960 256 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box iooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 608 192 768 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iooo, then round	move 0.03125 0 0 0.03125 0 0;clip 608 192 768 896 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box oooi	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 224 192 1152 576 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooi, then round	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 576 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round, then a box ccee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 400 368 896 640 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ccee, then round	move 0.03125 0 0 0.03125 0 0;clip 400 368 896 640 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box eeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeee, then round above	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box oooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 224 192 1152 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooo, then round above	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 896 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box oeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 224 304 1072 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oeee, then round above	move 0.03125 0 0 0.03125 0 0;clip 224 304 1072 704 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box eoeo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 336 192 960 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eoeo, then round above	move 0.03125 0 0 0.03125 0 0;clip 336 192 960 896 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box ieee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 608 304 688 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ieee, then round above	move 0.03125 0 0 0.03125 0 0;clip 608 304 688 704 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box eeei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 336 304 960 464 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeei, then round above	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 464 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box ceee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 400 304 896 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ceee, then round above	move 0.03125 0 0 0.03125 0 0;clip 400 304 896 704 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box iiii	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 608 512 384 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iiii, then round above	move 0.03125 0 0 0.03125 0 0;clip 608 512 384 256 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box eiei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 336 512 960 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eiei, then round above	move 0.03125 0 0 0.03125 0 0;clip 336 512 960 256 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box iooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 608 192 768 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iooo, then round above	move 0.03125 0 0 0.03125 0 0;clip 608 192 768 896 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box oooi	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 224 192 1152 576 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooi, then round above	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 576 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, round above, then a box ccee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192,192,0,0;clip 400 368 896 640 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ccee, then round above	move 0.03125 0 0 0.03125 0 0;clip 400 368 896 640 0;clip 336 304 960 704 192,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box eeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeee, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box oooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 224 192 1152 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooo, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 896 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box oeee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 224 304 1072 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oeee, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 224 304 1072 704 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box eoeo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 336 192 960 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eoeo, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 336 192 960 896 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box ieee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 608 304 688 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ieee, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 608 304 688 704 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box eeei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 336 304 960 464 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eeei, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 464 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box ceee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 400 304 896 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ceee, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 400 304 896 704 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box iiii	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 608 512 384 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iiii, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 608 512 384 256 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box eiei	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 336 512 960 256 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box eiei, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 336 512 960 256 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box iooo	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 608 192 768 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box iooo, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 608 192 768 896 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box oooi	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 224 192 1152 576 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box oooi, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 224 192 1152 576 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, one round corner, then a box ccee	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0,192,0,0;clip 400 368 896 640 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box ccee, then one round corner	move 0.03125 0 0 0.03125 0 0;clip 400 368 896 640 0;clip 336 304 960 704 0,192,0,0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, two equal, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, two equal, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 192;image 256 256 1184 768 alpha;end;end;end
+round, two equal, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 192;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, two equal, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 192;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+round, two equal, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 192;group 0.6;image 256 256 1184 768 alpha;end;end;end;end
+round, box, round, box, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, box, round, box, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end;end;end
+round, box, round, box, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, box, round, box, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, box, round, box, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, box beside, round, box, fill	move 0.03125 0 0 0.03125 0 0;clip 336 192 952 896 0;clip 336 304 960 704 192;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, box beside, round, box, image	move 0.03125 0 0 0.03125 0 0;clip 336 192 952 896 0;clip 336 304 960 704 192;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end;end;end
+round, box beside, round, box, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 192 952 896 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, box beside, round, box, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 192 952 896 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, box beside, round, box, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 192 952 896 0;clip 336 304 960 704 192;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, round, box beside, box, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 952 896 0;clip 336 192 952 896 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, round, box beside, box, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 952 896 0;clip 336 192 952 896 0;image 256 256 1184 768 alpha;end;end;end;end
+round, round, box beside, box, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 952 896 0;clip 336 192 952 896 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, round, box beside, box, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 952 896 0;clip 336 192 952 896 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, round, box beside, box, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 192 952 896 0;clip 336 192 952 896 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, round, box, round, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, round, box, round, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;clip 336 304 960 704 192;image 256 256 1184 768 alpha;end;end;end;end
+round, round, box, round, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;clip 336 304 960 704 192;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, round, box, round, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;clip 336 304 960 704 192;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, round, box, round, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;clip 336 304 960 704 0;clip 336 304 960 704 192;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, round, a transform, box, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;move 1 0 0 1 0 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, round, a transform, box, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;move 1 0 0 1 0 0;clip 336 304 960 704 0;image 256 256 1184 768 alpha;end;end;end;end
+round, round, a transform, box, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;move 1 0 0 1 0 0;clip 336 304 960 704 0;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, round, a transform, box, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;move 1 0 0 1 0 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, round, a transform, box, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;move 1 0 0 1 0 0;clip 336 304 960 704 0;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, box, a transform, round, fill	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+round, box, a transform, round, image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 192;image 256 256 1184 768 alpha;end;end;end;end
+round, box, a transform, round, group of one	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 192;group 0.6;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, box, a transform, round, group of two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 192;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+round, box, a transform, round, group of an image	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 192;group 0.6;image 256 256 1184 768 alpha;end;end;end;end;end
+round, box and round, mirrored	move -0.03125 0 0 0.03125 56 0;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, upside down	move 0.03125 0 0 -0.03125 0 44;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, turned	move 0.03 0.00875 -0.00875 0.03 6 -2;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, box and round, moved	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+groups, two, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, upright	move 0.03125 0 0 0.03125 0 0;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, upright	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, upright	move 0.03125 0 0 0.03125 0 0;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, mirrored	move -0.03125 0 0 0.03125 56 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, mirrored	move -0.03125 0 0 0.03125 56 0;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, mirrored	move -0.03125 0 0 0.03125 56 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, mirrored	move -0.03125 0 0 0.03125 56 0;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, upside down	move 0.03125 0 0 -0.03125 0 44;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, upside down	move 0.03125 0 0 -0.03125 0 44;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, upside down	move 0.03125 0 0 -0.03125 0 44;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, upside down	move 0.03125 0 0 -0.03125 0 44;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, half a turn	move -0.03125 0 0 -0.03125 56 44;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, half a turn	move -0.03125 0 0 -0.03125 56 44;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, half a turn	move -0.03125 0 0 -0.03125 56 44;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, larger	move 0.046875 0 0 0.0390625 -10 -4;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, larger	move 0.046875 0 0 0.0390625 -10 -4;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, larger	move 0.046875 0 0 0.0390625 -10 -4;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, two, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end
+groups, two in a whole clip, moved	move 0.03125 0 0 0.03125 2 1;clip 320 288 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves, moved	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, two in halves in a group, moved	move 0.03125 0 0 0.03125 2 1;group 0.7;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, a move in a scale, 0 clips	move 0.03125 0 0 0.03125 0 0;move 1 0 0 1 64 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end
+groups, a move in a scale, 1 clips	move 0.03125 0 0 0.03125 0 0;move 1 0 0 1 64 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, moves that cancel, 0 clips	move 0.03125 0 0 0.03125 0 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, moves that cancel, 1 clips	move 0.03125 0 0 0.03125 0 0;move 1 0 0 1 64 0;move 1 0 0 1 -64 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+groups, a scale to 1, 0 clips	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;move 0.03125 0 0 0.03125 0 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+groups, a scale to 1, 1 clips	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+groups, a scale back to 1	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+images, even at 336 384 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 336 384 768 576 even;end;end
+images, even at 336 384 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 336 384 768 576 even;end;end;end
+images, even at 336 384 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 336 384 768 576 even;end;end
+images, even at 336 384 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 336 384 768 576 even;end;end;end
+images, even at 336 384 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 336 384 768 576 even;end;end
+images, even at 336 384 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 336 384 768 576 even;end;end;end
+images, even at 336 384 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 336 384 768 576 even;end;end
+images, even at 336 384 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 336 384 768 576 even;end;end;end
+images, alpha at 336 384 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 336 384 768 576 alpha;end;end
+images, alpha at 336 384 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 336 384 768 576 alpha;end;end;end
+images, alpha at 336 384 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 336 384 768 576 alpha;end;end
+images, alpha at 336 384 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 336 384 768 576 alpha;end;end;end
+images, alpha at 336 384 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 336 384 768 576 alpha;end;end
+images, alpha at 336 384 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 336 384 768 576 alpha;end;end;end
+images, alpha at 336 384 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 336 384 768 576 alpha;end;end
+images, alpha at 336 384 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 336 384 768 576 alpha;end;end;end
+images, even at 384 304 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 384 304 768 576 even;end;end
+images, even at 384 304 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 384 304 768 576 even;end;end;end
+images, even at 384 304 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 384 304 768 576 even;end;end
+images, even at 384 304 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 384 304 768 576 even;end;end;end
+images, even at 384 304 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 384 304 768 576 even;end;end
+images, even at 384 304 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 384 304 768 576 even;end;end;end
+images, even at 384 304 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 384 304 768 576 even;end;end
+images, even at 384 304 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 384 304 768 576 even;end;end;end
+images, alpha at 384 304 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 384 304 768 576 alpha;end;end
+images, alpha at 384 304 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 384 304 768 576 alpha;end;end;end
+images, alpha at 384 304 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 384 304 768 576 alpha;end;end
+images, alpha at 384 304 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 384 304 768 576 alpha;end;end;end
+images, alpha at 384 304 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 384 304 768 576 alpha;end;end
+images, alpha at 384 304 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 384 304 768 576 alpha;end;end;end
+images, alpha at 384 304 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 384 304 768 576 alpha;end;end
+images, alpha at 384 304 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 384 304 768 576 alpha;end;end;end
+images, even at 384 384 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 384 384 768 576 even;end;end
+images, even at 384 384 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 384 384 768 576 even;end;end;end
+images, even at 384 384 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 384 384 768 576 even;end;end
+images, even at 384 384 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 384 384 768 576 even;end;end;end
+images, even at 384 384 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 384 384 768 576 even;end;end
+images, even at 384 384 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 384 384 768 576 even;end;end;end
+images, even at 384 384 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 384 384 768 576 even;end;end
+images, even at 384 384 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 384 384 768 576 even;end;end;end
+images, alpha at 384 384 768 576, 1, upright	move 0.03125 0 0 0.03125 0 0;group 1;image 384 384 768 576 alpha;end;end
+images, alpha at 384 384 768 576, 1, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;image 384 384 768 576 alpha;end;end;end
+images, alpha at 384 384 768 576, 1, moved	move 0.03125 0 0 0.03125 2 1;group 1;image 384 384 768 576 alpha;end;end
+images, alpha at 384 384 768 576, 1, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 1;image 384 384 768 576 alpha;end;end;end
+images, alpha at 384 384 768 576, 0.6, upright	move 0.03125 0 0 0.03125 0 0;group 0.6;image 384 384 768 576 alpha;end;end
+images, alpha at 384 384 768 576, 0.6, upright in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;image 384 384 768 576 alpha;end;end;end
+images, alpha at 384 384 768 576, 0.6, moved	move 0.03125 0 0 0.03125 2 1;group 0.6;image 384 384 768 576 alpha;end;end
+images, alpha at 384 384 768 576, 0.6, moved in a clip	move 0.03125 0 0 0.03125 2 1;clip 336 304 960 704 0;group 0.6;image 384 384 768 576 alpha;end;end;end
+order, nothing before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a clear box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 0,0,0,0 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, an empty box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 0 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a faint box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,0.001 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, an image before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;image 640 576 64 64 alpha;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box beside it before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 256 576 80 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box that just reaches in before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 256 576 81 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box above before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 160 64 144 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box outside of the page before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 2240 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a clip and a box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a clip in a clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a transform before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a transform with nothing before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a transform and a clear box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;fill 640 576 64 64 0,0,0,0 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a transform in a clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a clip in a transform before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, an empty clip in a transform before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box outside of a clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 384 384 192 192 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a round clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 192;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group in a clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group of 1 before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 1;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group of 0 before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group of 0.0003 before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.0003;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group of 0.0005 before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.0005;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, an empty group before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with a clear box before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 0,0,0,0 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with a clear box beside it before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;fill 64 576 64 64 0,0,0,0 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with a group of 0 before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;group 0;fill 640 576 64 64 11,31,36,1 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with an empty clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;clip 384 384 192 192 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with an empty clip outside before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;clip 32 384 256 192 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a group with a box outside of its clip before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;clip 384 384 192 192 0;fill 640 576 64 64 11,31,36,1 0;end;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a turned box beside it before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 0.6 0.8 -0.8 0.6 160 512;fill 0 0 160 96 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a turned box that nearly reaches it before	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 0.6 0.8 -0.8 0.6 216 512;fill 0 0 160 96 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+order, a box before two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, two, then a box	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a box before, in a group	move 0.03125 0 0 0.03125 0 0;group 0.6;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a box before, two groups	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+order, a box before a transform	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+order, a clip and a box before two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, two, then a clip and a box	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a clip and a box before, in a group	move 0.03125 0 0 0.03125 0 0;group 0.6;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a clip and a box before, two groups	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+order, a clip and a box before a transform	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;fill 640 576 64 64 11,31,36,1 0;move 1 0 0 1 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+order, a group before two	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;clip 333 290 954 715 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, two, then a group	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;clip 333 290 954 715 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a group before, in a group	move 0.03125 0 0 0.03125 0 0;group 0.6;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+order, a group before, two groups	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.6;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+order, a group before a transform	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;move 1 0 0 1 0 0;clip 336 304 960 704 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+round, order, a box in it before a box	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, order, a box before it	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;clip 336 304 960 704 192;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+round, order, a box in its corner before a box	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 192;fill 336 304 16 16 11,31,36,1 0;clip 336 304 960 704 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 0, upright	move 0.03125 0 0 0.03125 0 0;clip 340 308 932 658 0;move 1 0 0 1 8 32;clip 256 290 1022 700 0;clip 336 288 918 684 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 1, mirrored	move -0.03125 0 0 0.03125 56 0;clip 322 224 942 748 0;clip 322 296 942 684 0;clip 332 304 932 680 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 2, upright	move 0.03125 0 0 0.03125 0 0;clip 322 296 950 694 0;clip 256 290 1022 676 0;clip 328 308 952 672 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 3, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 304 920 676 0;clip 336 290 918 686 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 4, upright	move 0.03125 0 0 0.03125 0 0;clip 256 224 1004 760 0;clip 346 308 934 668 0;clip 256 308 1012 672 0;clip 320 300 1024 680 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 5, upright	move 0.03125 0 0 0.03125 0 0;clip 322 288 942 688 0;clip 340 290 940 694 0;clip 320 296 960 680 0;clip 320 290 952 702 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 6, upright	move 0.03125 0 0 0.03125 0 0;clip 336 288 932 768 0;group 0.7;clip 256 296 1008 670 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 7, upright	move 0.03125 0 0 0.03125 0 0;clip 336 308 936 658 0;clip 328 288 952 768 0;clip 332 296 928 684 0;clip 332 296 946 696 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 8, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 224 1004 768 0;clip 340 224 914 748 0;move 1 0 0 1 8 32;clip 328 314 1016 666 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 9, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 328 296 932 676 0;clip 346 290 932 694 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 10, upright	move 0.03125 0 0 0.03125 0 0;clip 336 304 932 752 0;clip 322 300 932 680 0;clip 346 290 922 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 11, upright	move 0.03125 0 0 0.03125 0 0;clip 322 224 956 832 0;clip 320 288 958 692 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 12, upright	move 0.03125 0 0 0.03125 0 0;clip 340 290 1004 682 0;move 1 0 0 1 0 0;clip 320 224 944 748 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 13, upright	move 0.03125 0 0 0.03125 0 0;clip 336 224 932 748 0;clip 332 314 946 658 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 14, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 346 296 934 696 0;group 0.7;clip 328 296 1016 676 0;clip 336 296 944 688 0;clip 256 308 998 668 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 15, upright	move 0.03125 0 0 0.03125 0 0;clip 336 288 936 696 0;clip 332 296 1012 696 0;clip 340 308 924 676 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 16, upright	move 0.03125 0 0 0.03125 0 0;clip 332 300 946 684 0;clip 346 288 998 704 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 17, mirrored	move -0.03125 0 0 0.03125 56 0;clip 328 288 940 702 0;clip 322 300 932 676 0;clip 336 290 936 702 0;group 0.7;clip 340 304 932 752 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 18, upright	move 0.03125 0 0 0.03125 0 0;clip 328 314 950 662 0;clip 346 296 922 688 0;clip 336 300 1008 690 0;group 0.7;clip 346 296 918 696 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 19, upright	move 0.03125 0 0 0.03125 0 0;clip 322 296 932 670 0;clip 336 224 942 748 0;clip 346 290 934 700 0;clip 340 296 1004 670 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 20, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 256 224 998 768 0;clip 332 304 936 676 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 21, upright	move 0.03125 0 0 0.03125 0 0;clip 336 300 936 690 0;move 1 0 0 1 8 32;clip 346 290 934 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 22, upright	move 0.03125 0 0 0.03125 0 0;clip 346 290 926 686 0;clip 332 296 932 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 23, upright	move 0.03125 0 0 0.03125 0 0;clip 332 288 928 684 0;clip 256 290 1024 700 0;clip 256 314 1088 670 0;clip 256 304 1024 676 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 24, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 224 938 748 0;clip 322 304 938 688 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 25, upright	move 0.03125 0 0 0.03125 0 0;clip 320 224 952 756 0;clip 328 224 936 756 0;group 1;clip 332 314 928 662 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 26, upright	move 0.03125 0 0 0.03125 0 0;clip 340 308 938 682 0;clip 340 308 1004 676 0;clip 256 288 1088 704 0;move 1 0 0 1 8 32;clip 332 296 946 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 27, mirrored	move -0.03125 0 0 0.03125 56 0;clip 328 304 1016 662 0;clip 332 288 922 768 0;clip 336 300 932 676 0;clip 328 304 950 686 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 28, mirrored	move -0.03125 0 0 0.03125 56 0;clip 336 296 942 696 0;move 1 0 0 1 8 32;clip 346 288 918 704 0;clip 328 314 926 662 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 29, mirrored	move -0.03125 0 0 0.03125 56 0;clip 320 296 958 670 0;clip 320 308 934 658 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 30, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 288 940 692 0;clip 328 224 926 752 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 31, mirrored	move -0.03125 0 0 0.03125 56 0;clip 340 290 932 702 0;clip 340 314 924 652 0;clip 320 300 944 680 0;clip 256 308 1088 664 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 32, upright	move 0.03125 0 0 0.03125 0 0;clip 332 224 932 756 0;clip 336 224 918 752 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 33, upright	move 0.03125 0 0 0.03125 0 0;clip 332 288 946 768 0;clip 332 290 948 682 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 34, mirrored	move -0.03125 0 0 0.03125 56 0;clip 340 304 932 668 0;clip 340 304 914 662 0;clip 332 288 940 704 0;clip 340 304 914 688 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 35, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 322 224 932 832 0;clip 328 304 936 686 0;clip 340 290 940 686 0;clip 332 296 946 684 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 36, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 322 304 946 686 0;group 0.7;clip 332 308 946 748 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 37, upright	move 0.03125 0 0 0.03125 0 0;clip 346 300 914 684 0;move 1 0 0 1 8 32;clip 328 308 952 672 0;clip 332 300 946 690 0;clip 328 224 940 768 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 38, upright	move 0.03125 0 0 0.03125 0 0;clip 332 304 946 672 0;clip 256 288 998 678 0;clip 340 288 914 696 0;clip 256 224 1012 760 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 39, upright	move 0.03125 0 0 0.03125 0 0;clip 346 296 922 684 0;clip 320 308 952 668 0;clip 332 290 1012 694 0;clip 340 224 914 756 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 40, upright	move 0.03125 0 0 0.03125 0 0;clip 256 224 1016 752 0;clip 328 288 952 678 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 41, mirrored	move -0.03125 0 0 0.03125 56 0;clip 346 224 932 766 0;clip 256 224 1024 756 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 42, upright	move 0.03125 0 0 0.03125 0 0;clip 320 308 940 682 0;group 1;clip 320 308 948 682 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 43, upright	move 0.03125 0 0 0.03125 0 0;clip 320 300 1024 684 0;clip 320 304 948 688 0;clip 332 290 946 700 0;clip 332 300 922 692 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 44, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 322 300 1022 666 0;clip 328 308 926 672 0;clip 340 290 928 690 0;clip 256 300 998 690 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 45, mirrored	move -0.03125 0 0 0.03125 56 0;clip 340 300 914 680 0;clip 256 224 1008 756 0;group 0.7;clip 322 314 956 670 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 46, upright	move 0.03125 0 0 0.03125 0 0;clip 322 224 942 832 0;group 0.7;clip 328 308 940 664 0;clip 332 290 928 676 0;clip 340 300 914 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 47, upright	move 0.03125 0 0 0.03125 0 0;clip 328 304 932 686 0;clip 332 224 936 768 0;group 0.7;clip 346 304 926 662 0;clip 332 308 946 672 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 48, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 332 296 940 684 0;move 1 0 0 1 8 32;clip 336 288 928 696 0;clip 322 304 946 688 0;clip 346 296 926 760 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 49, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 328 290 936 766 0;clip 256 224 1088 760 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 50, upright	move 0.03125 0 0 0.03125 0 0;clip 332 304 928 680 0;clip 336 290 932 682 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 51, upright	move 0.03125 0 0 0.03125 0 0;clip 336 300 924 692 0;clip 332 308 948 664 0;group 0.7;clip 256 290 1024 702 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 52, upright	move 0.03125 0 0 0.03125 0 0;clip 322 304 938 662 0;clip 346 300 918 666 0;group 1;clip 256 224 1012 766 0;clip 346 304 934 686 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 53, upright	move 0.03125 0 0 0.03125 0 0;clip 322 290 958 682 0;clip 346 300 998 692 0;clip 346 308 998 684 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 54, upright	move 0.03125 0 0 0.03125 0 0;clip 320 308 940 658 0;clip 320 288 944 688 0;clip 320 288 934 692 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 55, upright	move 0.03125 0 0 0.03125 0 0;clip 346 290 918 694 0;clip 332 304 948 676 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 56, upright	move 0.03125 0 0 0.03125 0 0;clip 340 314 932 742 0;clip 322 296 932 688 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 57, mirrored	move -0.03125 0 0 0.03125 56 0;clip 340 288 928 684 0;clip 336 314 918 652 0;clip 332 304 946 680 0;clip 328 290 932 700 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 58, mirrored	move -0.03125 0 0 0.03125 56 0;clip 328 308 1016 664 0;clip 322 300 942 684 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 59, upright	move 0.03125 0 0 0.03125 0 0;clip 328 296 950 676 0;move 1 0 0 1 0 0;clip 322 290 1022 690 0;clip 346 296 914 676 0;move 1 0 0 1 0 0;clip 320 304 948 686 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end;end
+boxes, by chance 60, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 296 940 694 0;clip 256 288 998 704 0;clip 320 224 958 832 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 61, upright	move 0.03125 0 0 0.03125 0 0;clip 256 308 998 676 0;clip 332 290 1012 700 0;clip 256 224 1008 766 0;clip 346 296 934 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 62, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 320 308 952 676 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 332 290 932 702 0;clip 322 314 932 652 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 63, upright	move 0.03125 0 0 0.03125 0 0;clip 346 308 922 664 0;fill 640 576 64 64 11,31,36,1 0;clip 320 304 958 668 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 224 928 768 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 64, mirrored	move -0.03125 0 0 0.03125 56 0;clip 256 304 1004 662 0;move 1 0 0 1 0 0;clip 346 296 932 760 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 65, upright	move 0.03125 0 0 0.03125 0 0;clip 332 290 1012 690 0;clip 256 300 1088 756 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 66, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 332 314 1012 676 0;clip 346 224 914 752 0;clip 346 290 926 694 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 67, upright	move 0.03125 0 0 0.03125 0 0;clip 328 300 950 666 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 328 314 1016 670 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 322 290 958 690 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;clip 336 314 932 678 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 68, upright	move 0.03125 0 0 0.03125 0 0;clip 256 308 998 672 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 340 314 928 676 0;clip 340 296 920 688 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 69, upright	move 0.03125 0 0 0.03125 0 0;clip 340 314 914 676 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;group 0.7;clip 322 288 958 688 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 70, mirrored	move -0.03125 0 0 0.03125 56 0;clip 320 224 944 768 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 256 314 1012 658 0;clip 256 290 1012 766 0;fill 640 576 64 64 11,31,36,1 0;clip 256 224 1088 760 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 71, mirrored	move -0.03125 0 0 0.03125 56 0;clip 256 304 1088 662 0;clip 332 288 940 768 0;clip 336 224 1008 756 0;group 0.7;clip 336 308 942 682 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 72, mirrored	move -0.03125 0 0 0.03125 56 0;clip 256 300 998 666 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;move 1 0 0 1 8 32;clip 336 296 928 684 0;fill 640 576 64 64 11,31,36,1 0;move 1 0 0 1 0 0;clip 346 308 908 664 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 73, mirrored	move -0.03125 0 0 0.03125 56 0;clip 256 288 1004 768 0;fill 640 576 64 64 11,31,36,1 0;clip 322 288 1022 696 0;move 1 0 0 1 0 0;clip 256 300 1004 692 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 74, upright	move 0.03125 0 0 0.03125 0 0;clip 346 224 932 768 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 332 296 936 760 0;clip 256 288 1088 684 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 75, mirrored	move -0.03125 0 0 0.03125 56 0;clip 256 288 1016 684 0;clip 332 308 932 664 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 76, upright	move 0.03125 0 0 0.03125 0 0;clip 328 300 940 666 0;group 0.7;clip 332 304 928 662 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 346 300 926 692 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 77, upright	move 0.03125 0 0 0.03125 0 0;clip 320 300 948 672 0;clip 320 288 960 692 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 322 314 1022 678 0;fill 640 576 64 64 11,31,36,1 0;clip 332 314 932 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 78, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 340 304 920 688 0;group 0.7;clip 256 308 1016 684 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 79, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 256 304 1022 680 0;clip 336 308 944 682 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 80, upright	move 0.03125 0 0 0.03125 0 0;clip 320 304 952 752 0;clip 256 296 1024 670 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 81, upright	move 0.03125 0 0 0.03125 0 0;clip 332 290 948 702 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;clip 322 308 938 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 82, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 256 304 1016 672 0;fill 640 576 64 64 11,31,36,1 0;clip 332 314 1012 658 0;move 1 0 0 1 0 0;clip 256 224 1024 760 0;clip 346 304 922 680 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 83, upright	move 0.03125 0 0 0.03125 0 0;clip 346 288 932 768 0;clip 340 296 932 688 0;clip 340 304 928 662 0;clip 320 304 944 752 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 84, upright	move 0.03125 0 0 0.03125 0 0;clip 346 288 914 688 0;clip 332 304 932 686 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 85, upright	move 0.03125 0 0 0.03125 0 0;clip 320 290 958 686 0;clip 256 224 1016 756 0;move 1 0 0 1 0 0;clip 322 290 938 766 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end
+boxes, by chance 86, upright	move 0.03125 0 0 0.03125 0 0;clip 332 288 936 702 0;clip 320 314 958 670 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 322 314 942 652 0;fill 640 576 64 64 11,31,36,1 0;move 1 0 0 1 8 32;clip 320 296 948 696 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end;end;end
+boxes, by chance 87, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 346 304 914 680 0;clip 340 304 938 672 0;clip 322 288 1022 702 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 88, upright	move 0.03125 0 0 0.03125 0 0;clip 332 300 932 666 0;clip 336 308 942 684 0;clip 328 296 944 676 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 89, upright	move 0.03125 0 0 0.03125 0 0;clip 320 224 960 768 0;group 1;clip 340 304 940 668 0;clip 340 314 920 676 0;move 1 0 0 1 0 0;fill 640 576 64 64 11,31,36,1 0;end;clip 346 308 934 676 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end;end
+boxes, by chance 90, mirrored	move -0.03125 0 0 0.03125 56 0;clip 328 300 936 666 0;clip 322 224 942 742 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end
+boxes, by chance 91, a quarter to the right	move 0 0.03125 -0.03125 0 50 -6;clip 346 224 908 742 0;clip 332 224 940 742 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 92, upright	move 0.03125 0 0 0.03125 0 0;clip 328 314 952 658 0;group 0.7;clip 336 300 932 672 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 93, upright	move 0.03125 0 0 0.03125 0 0;clip 256 304 1016 680 0;clip 332 296 922 684 0;move 1 0 0 1 8 32;clip 336 304 942 752 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 94, upright	move 0.03125 0 0 0.03125 0 0;clip 340 296 1004 694 0;clip 332 314 948 670 0;clip 336 304 960 704 0;fill 640 576 64 64 11,31,36,1 0;end;clip 256 288 1016 768 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end
+boxes, by chance 95, upright	move 0.03125 0 0 0.03125 0 0;clip 320 300 960 680 0;clip 340 288 932 696 0;move 1 0 0 1 0 0;clip 320 300 944 690 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 96, mirrored	move -0.03125 0 0 0.03125 56 0;clip 322 304 956 662 0;clip 332 296 932 670 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end
+boxes, by chance 97, upright	move 0.03125 0 0 0.03125 0 0;clip 336 288 918 688 0;clip 340 308 920 658 0;clip 332 304 928 686 0;clip 346 296 922 680 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+boxes, by chance 98, upright	move 0.03125 0 0 0.03125 0 0;clip 346 296 932 676 0;group 0.5;fill 640 576 64 64 11,31,36,1 0;end;clip 328 314 940 658 0;fill 640 576 64 64 11,31,36,1 0;clip 322 314 946 652 0;group 0.6;fill 192 192 640 960 200,40,90,0.7 0;fill 448 320 832 640 250,240,60,0.45 0;end;end;end;end;end
+boxes, by chance 99, mirrored	move -0.03125 0 0 0.03125 56 0;clip 320 314 960 742 0;group 1;clip 256 300 1004 666 0;clip 320 296 960 688 0;fill -1920 -1920 6400 6400 255,255,255,1 0;end;end;end;end;end
+images, alpha, 1, scales that cancel	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;image 8 8 37 24 alpha;end;end
+images, alpha, 1, scales that cancel in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 32 0 0 32 0 0;image 8 8 37 24 alpha;end;end;end
+images, alpha, 1, scales that cancel in a whole clip	move 0.03125 0 0 0.03125 0 0;clip 320 288 960 704 0;move 32 0 0 32 0 0;image 8 8 37 24 alpha;end;end;end
+images, alpha, 0.6, scales that cancel	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;group 0.6;image 8 8 37 24 alpha;end;end;end
+images, alpha, 0.6, scales that cancel in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 32 0 0 32 0 0;group 0.6;image 8 8 37 24 alpha;end;end;end;end
+images, alpha, 0.6, scales that cancel in a whole clip	move 0.03125 0 0 0.03125 0 0;clip 320 288 960 704 0;move 32 0 0 32 0 0;group 0.6;image 8 8 37 24 alpha;end;end;end;end
+images, even, 1, scales that cancel	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;image 4 4 48 36 even;end;end
+images, even, 1, scales that cancel in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 32 0 0 32 0 0;image 4 4 48 36 even;end;end;end
+images, even, 1, scales that cancel in a whole clip	move 0.03125 0 0 0.03125 0 0;clip 320 288 960 704 0;move 32 0 0 32 0 0;image 4 4 48 36 even;end;end;end
+images, even, 0.6, scales that cancel	move 0.03125 0 0 0.03125 0 0;move 32 0 0 32 0 0;group 0.6;image 4 4 48 36 even;end;end;end
+images, even, 0.6, scales that cancel in a clip	move 0.03125 0 0 0.03125 0 0;clip 336 304 960 704 0;move 32 0 0 32 0 0;group 0.6;image 4 4 48 36 even;end;end;end;end
+images, even, 0.6, scales that cancel in a whole clip	move 0.03125 0 0 0.03125 0 0;clip 320 288 960 704 0;move 32 0 0 32 0 0;group 0.6;image 4 4 48 36 even;end;end;end;end

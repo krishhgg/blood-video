@@ -1,0 +1,238 @@
+namespace bvideo.draw
+
+/// Cases without a round corner or a turned edge that are not equal, with their pixels and the largest difference.
+priv const CLIPS_MISSED: [(str, u64, u32); 17] = [
+    ("boxes, three with other parts, a quarter to the right", 1, 3)
+    ("order, a box that just reaches in before", 2, 1)
+    ("groups, two in a whole clip, a quarter to the right", 540, 1)
+    ("images, even at 384 384 768 576, 0.6, moved", 303, 1)
+    ("images, even at 384 384 768 576, 0.6, moved in a clip", 303, 1)
+    // The image itself ends inside of a pixel.
+    ("images, even at 336 384 768 576, 1, upright in a clip", 26, 1)
+    ("images, even at 336 384 768 576, 0.6, upright", 32, 1)
+    ("images, even at 336 384 768 576, 0.6, upright in a clip", 26, 1)
+    ("images, even at 384 304 768 576, 1, upright in a clip", 22, 1)
+    ("images, even at 384 304 768 576, 0.6, upright", 43, 1)
+    ("images, even at 384 304 768 576, 0.6, upright in a clip", 40, 1)
+    ("images, alpha at 336 384 768 576, 1, upright in a clip", 30, 1)
+    ("images, alpha at 336 384 768 576, 0.6, upright", 23, 1)
+    ("images, alpha at 336 384 768 576, 0.6, upright in a clip", 28, 1)
+    ("images, alpha at 384 304 768 576, 1, upright in a clip", 40, 1)
+    ("images, alpha at 384 304 768 576, 0.6, upright", 38, 1)
+    ("images, alpha at 384 304 768 576, 0.6, upright in a clip", 37, 1)
+]
+
+// No case has a text, so none of these numbers depends on glyphs.
+test "clips inside each other have the bytes of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/clips.png")?, image.Caps.default())?
+        let (cases, equal, missed) = (0u64, 0u64, 0u64)
+        // Of cases with turned edges and with round corners: how many, the pixels that differ, and the largest difference.
+        let (turned, round) = ([0u64, 0, 0], [0u64, 0, 0])
+        let all: Vec<u8> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/clips.tsv")?.lines() {
+            let field = line.split("\t")
+            let name = field[0]
+            let s = sheet()
+            s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
+            for (i, noisy) in [(0u8, "even"), (1, "alpha")] {
+                s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
+                s.drawer.add_picture(hash(i), noise(noisy)?)
+            }
+            let open: Vec<bvideo.contract.Command> = []
+            if field[1].contains("group 0") { add_part(mut s, "image 4 4 48 36 even", mut open)? }
+            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+            let frame = s.drawer.draw(s.list, [])?
+            let d = compare(frame.bytes, crop(want.pixels, want.w.to_u64(), [cases % 10 * 56, cases / 10 * 44, 56, 44]), 56, 44)
+            if d.pixels == 0 { equal += 1 }
+            if name.starts_with("edges, ") {
+                turned = [turned[0] + 1, turned[1] + d.pixels, std.num.max(turned[2], d.largest.to_u64())]
+            } else if name.starts_with("round, ") {
+                round = [round[0] + 1, round[1] + d.pixels, std.num.max(round[2], d.largest.to_u64())]
+            } else if CLIPS_MISSED.any({ m => m.0 == name && m.1 == d.pixels && m.2 == d.largest }) { missed += 1 } else { assert d.pixels == 0 }
+            all.push_bytes(frame.bytes)
+            cases += 1
+        }
+        assert cases == 485 && equal == 358 && missed == CLIPS_MISSED.len()
+        assert turned == [5, 458, 7]
+        assert round == [117, 3141, 62]
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "484ad31f55f5d66ffb6acce5bb02957ac7e00a256eb6066abce8aad5056f773a"
+    }
+}
+
+/// The pages of cells.tsv, with the pixels that differ and the largest difference.
+priv const PAGES: [(str, u64, u32); 29] = [
+    ("cell 4:12,27", 2, 1)
+    ("cell 2:15,30", 1, 1)
+    ("cell 1:11,9", 2, 14)
+    ("cell 3:16,9", 3, 14)
+    ("cell 2:10,21", 4, 24)
+    ("cell 2:14,16", 19, 56)
+    ("cell 4:13,30", 14, 2)
+    ("cell 2:14,21", 2, 6)
+    ("cell 3:4,24", 14, 13)
+    ("cell 3:1,25", 13, 6)
+    ("cell 4:7,3", 0, 0)
+    ("cell 3:17,19", 0, 0)
+    ("cell 4:13,16", 2, 1)
+    ("cell 1:12,4", 4, 11)
+    ("cell 4:17,3", 0, 0)
+    ("cell 1:6,3", 10, 2)
+    ("cell 1:6,10", 0, 0)
+    ("cell 2:1,5", 0, 0)
+    ("cell 3:4,6", 2, 3)
+    ("cell 4:17,11", 14, 1)
+    ("cell 1:15,29", 8, 11)
+    ("cell 4:9,26", 12, 14)
+    ("cell 1:0,15", 4, 37)
+    ("cell 4:6,24", 7, 29)
+    ("cell 1:5,30", 22, 25)
+    ("cell 3:17,8", 2, 25)
+    ("cell 2:8,30", 4, 16)
+    ("cell 2:2,5", 15, 16)
+    ("cell 4:13,20", 2, 13)
+]
+
+// Here the boxes of the page do not lie on whole pixels, and the list only has them after they were moved there.
+// A drawing that ends exactly where a clip begins must still be drawn: leaving it out gave up to 100 instead of 1.
+// The large differences that are left are in docs/drawing.md, "Pages with boxes between pixels". No page has a text.
+test "clips in pages differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/cells.png")?, image.Caps.default())?
+        let i = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/cells.tsv")?.lines() {
+            let field = line.split("\t")
+            let s = sheet()
+            s.list = small(20, 20, [fill(box(0.0, 0.0, 20.0, 20.0), 0xf6f1e7)])
+            s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) })
+            s.drawer.add_picture(hash(0), noise("even")?)
+            let open: Vec<bvideo.contract.Command> = []
+            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+            let d = compare(s.drawer.draw(s.list, [])?.bytes, crop(want.pixels, want.w.to_u64(), [i % 10 * 20, i / 10 * 20, 20, 20]), 20, 20)
+            let (name, pixels, largest) = PAGES[i]
+            assert name == field[0] && pixels == d.pixels && largest == d.largest
+            i += 1
+        }
+        assert i == PAGES.len()
+    }
+}
+
+/// The alpha of a pixel that two equal clips cover by half, if `between` comes between them. 128 if they are one
+/// clip, 64 if both count.
+priv fn half_twice(mut s: Sheet, between: Vec<bvideo.contract.Command>) -> u8 needs { std.tasks.Tasks } fails { Error } {
+    let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(10.5, 0.0, 20.0, 40.0), 0.0, 0.0, 0.0, 0.0) }
+    let commands: Vec<bvideo.contract.Command> = [cut.clone()]
+    for c in between { commands.push(c.clone()) }
+    commands.push(cut)
+    commands.push(fill(box(0.0, 0.0, 60.0, 40.0), WHITE))
+    commands.push(.PopClip)
+    commands.push(.PopClip)
+    s.list = bvideo.contract.DisplayList { width: 60, height: 40, resources: s.list.resources.clone(), commands }
+    pixel(s.drawer.draw(s.list, [])?, 10, 30)[3]
+}
+
+/// The shadow of a box whose left side is at `x`. Nobody can see it.
+priv fn clear_shadow(x: f32, move_by: f32, blur: f32, spread: f32) -> bvideo.contract.Command {
+    .BoxShadow { shape: rounded(box(x, 10.0, 8.0, 8.0), 0.0, 0.0, 0.0, 0.0), offset: at(move_by, 0.0), blur, spread, color: hex(0, 0.0), opaque_box: false }
+}
+
+// The clip ends at 30.5. These were tried in Chromium one by one, and are not in clips.tsv.
+test "a shadow between two clips counts as far as it can reach" {
+    provide { std.tasks.PoolTasks } {
+        let s = sheet()
+        assert half_twice(mut s, [])? == 128
+        // 1.5 times the blur, more by the spread, and moved by the offset.
+        assert half_twice(mut s, [clear_shadow(42.0, 0.0, 8.0, 0.0)])? == 64
+        assert half_twice(mut s, [clear_shadow(43.0, 0.0, 8.0, 0.0)])? == 128
+        assert half_twice(mut s, [clear_shadow(43.0, 0.0, 8.0, 1.0)])? == 64
+        assert half_twice(mut s, [clear_shadow(43.0, -1.0, 8.0, 0.0)])? == 64
+        assert half_twice(mut s, [clear_shadow(42.0, 1.0, 8.0, 0.0)])? == 128
+    }
+}
+
+test "a clear text between two clips counts" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (x, want) in [(14.0f64, 64u8), (34.0, 128)] {
+            let s = sheet()
+            s.list.commands = []
+            write(mut s, .Serif, 16.0, hex(0, 0.0), x, 20.0, "H")?
+            let text = s.list.commands.clone()
+            assert half_twice(mut s, text)? == want
+        }
+    }
+}
+
+test "in a clip, what is in a group that nobody can see does not count, also in a group inside of it" {
+    provide { std.tasks.PoolTasks } {
+        let s = sheet()
+        let dot = fill(box(15.0, 10.0, 2.0, 2.0), 0)
+        for (opacity, want) in [(0.0f32, 128u8), (0.0005, 64)] {
+            assert half_twice(mut s, [.PushLayer { opacity }, .PushLayer { opacity: 0.5 }, dot.clone(), .PopLayer, .PopLayer])? == want
+        }
+    }
+}
+
+test "a group uses a clip that was already used alone, and all around it" {
+    provide { std.tasks.PoolTasks } {
+        let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(10.5, 0.0, 20.0, 40.0), 0.0, 0.0, 0.0, 0.0) }
+        let dot = fill(box(15.0, 10.0, 2.0, 2.0), 0)
+        for (inside, want) in [([dot.clone(), dot.clone(), dot.clone()], 128u8), ([bvideo.contract.Command.PushLayer { opacity: 0.5 }, dot.clone(), .PopLayer], 64)] {
+            // The second clip is one with the first, and is used alone by the box.
+            let s = sheet()
+            let between: Vec<bvideo.contract.Command> = [cut.clone(), dot.clone()]
+            for c in inside { between.push(c.clone()) }
+            between.push(.PopClip)
+            assert half_twice(mut s, between)? == want
+        }
+    }
+}
+
+priv fn scale_by(k: f32) -> bvideo.contract.Command { .PushTransform { matrix: bvideo.contract.Transform { a: k, b: 0.0, c: 0.0, d: k, e: 0.0, f: 0.0 } } }
+
+test "clips without a common area stay empty under a transform" {
+    provide { std.tasks.PoolTasks } {
+        let turn: bvideo.contract.Command = .PushTransform { matrix: bvideo.contract.Transform { a: 0.6, b: 0.8, c: -0.8, d: 0.6, e: 0.0, f: 0.0 } }
+        // One beside the clip around it, and one without a width.
+        for (x, width) in [(50.0f32, 10.0f32), (20.0, 0.0)] {
+            for change in [scale_by(1.0), turn.clone()] {
+                let s = sheet()
+                let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(x, 0.0, width, 40.0), 0.0, 0.0, 0.0, 0.0) }
+                let all = fill(box(-90.0, -90.0, 200.0, 200.0), 0)
+                assert half_twice(mut s, [cut, change.clone(), .PushLayer { opacity: 0.5 }, all, .PopLayer, .PopTransform, .PopClip])? == 128
+            }
+        }
+    }
+}
+
+/// A clip in a group. There it counts by its box alone.
+priv fn grouped_clip(r: bvideo.contract.Rect) -> Vec<bvideo.contract.Command> {
+    [.PushLayer { opacity: 0.5 }, .PushClip { shape: rounded(r, 0.0, 0.0, 0.0, 0.0) }, .PopClip, .PopLayer]
+}
+
+test "very large, very small and flat transforms do not open an empty clip" {
+    provide { std.tasks.PoolTasks } {
+        let s = sheet()
+        // Together the two do nothing, and the box is far beside the clip. It would not be, if the second one were
+        // left out because of its large number.
+        let both: Vec<bvideo.contract.Command> = [scale_by(1e-20), scale_by(1e20)]
+        both.append_move(grouped_clip(box(1.2e21, 0.0, 1e20, 1e20)))
+        both.push(.PopTransform)
+        both.push(.PopTransform)
+        assert half_twice(mut s, both)? == 128
+        // Everything becomes one point, by one transform or only by six together. The clip lies around that point.
+        for (count, k, want) in [(1u64, 0.0f32, 128u8), (6, 1e-30, 128), (1, 0.5, 64)] {
+            let flat: Vec<bvideo.contract.Command> = [.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 20.0, f: 20.0 } }]
+            for _ in 0..count { flat.push(scale_by(k)) }
+            flat.append_move(grouped_clip(box(-5.0, -5.0, 9.0, 9.0)))
+            for _ in 0..count + 1 { flat.push(.PopTransform) }
+            assert half_twice(mut s, flat)? == want
+        }
+    }
+}
+
+test "a clip without an area is not joined with a round one" {
+    let none = frame_of(rounded(box(16777216.0, 0.0, 0.0, 9.0), 0.0, 0.0, 0.0, 0.0))
+    let tiny = Frame { from: Spot { x: 16777216.0, y: 1.0 }, to: Spot { x: 16777216.25, y: 2.0 }, radii: rounded(box(0.0, 0.0, 9.0, 9.0), 1.0, 1.0, 1.0, 1.0).radii }
+    assert merged(none, tiny) is .None && merged(tiny, none) is .None
+}
