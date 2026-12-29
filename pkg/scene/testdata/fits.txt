@@ -469,3 +469,9 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: right; width: 12.0px">F. <span style="letter-spacing: 0.25px">  </span> <span style="letter-spacing: 0.5px; font-size: 60%"> xTo </span> to</div></div>
 0,0,40960,23040 0,0,768,5184 1054,0,0,1728 0,2304,1347,960
 0,1,0,0,1054,1728 - - 1,3,0,2304,1347,960 1,2,0,3456,1183,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 10px"><span style="letter-spacing: 1px"><span style="letter-spacing: 2px">F. </span>xTo</span></div></div>
+0,0,40960,23040 0,0,640,4736 0,0,3141,4736 0,0,1683,2368
+0,1,0,0,1683,2368 0,2,0,2368,3141,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 40px"><span style="letter-spacing: 1px">F. <span style="letter-spacing: 2px"></span></span>xTo</div></div>
+0,0,40960,23040 0,0,2560,4736 502,0,1555,2368 2057,0,0,2368
+0,1,502,0,1555,2368 0,2,0,2368,2949,2368
