@@ -1,7 +1,6 @@
 /*
- * Blood Video's replacement for FreeBSD's math_private.h. The msun .c files next
- * to this one are unmodified; this header gives them what they need on any
- * 64-bit little-endian target and renames every public function to bv_*, so
+ * Blood Video's replacement for FreeBSD's math_private.h. It gives the msun .c
+ * files next to this one what they need on any 64-bit little-endian target and renames every public function to bv_*, so
  * nothing here can bind to the platform's own math library.
  */
 #ifndef BV_MATH_PRIVATE_H
@@ -38,6 +37,7 @@
 #define log1p bv_log1p
 #define log2 bv_log2
 #define pow bv_pow
+#define scalbn bv_scalbn
 #define sin bv_sin
 #define sinh bv_sinh
 #define tan bv_tan
@@ -110,6 +110,7 @@ double log10(double);
 double log1p(double);
 double log2(double);
 double pow(double, double);
+double scalbn(double, int);
 double sin(double);
 double sinh(double);
 double tan(double);

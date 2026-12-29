@@ -24,16 +24,29 @@
     ["hypot", Math.hypot],
     ["hypot3", (x, y) => Math.hypot(x, y, 1.5)],
     exact("%", (x, y) => x % y),
+    exact("% near 0", (x, y) => ((x % 1024) * 2 ** -1050) % ((y % 1024) * 2 ** -1060)),
     ...["sqrt", "floor", "ceil", "trunc", "round", "fround"].map((name) => exact(name, Math[name])),
     exact("f16round", Math.f16round ?? f16round),
     exact("clamp to byte", (x) => {
       byte[0] = Math.floor(x * 2) / 2; // halves show the rounding rule
       return byte[0];
     }),
+    exact("modf", (x) => (pauses(x) ? 1 : 0)),
     exact("pow near 0", (x, y) => (1.9 + Math.abs(x % 1) / 10) ** -(1080 + Math.abs(Math.floor(y) % 20))),
     exact("JSON.parse", (x, y) =>
       Number.isFinite(x) ? JSON.parse(x.toExponential(Math.floor(Math.abs(y)) % 21 || 0)) : 0),
   ];
+
+  /** Atomics.pause accepts whole numbers only. It is the one place where QuickJS calls modf. */
+  function pauses(x) {
+    if (!Atomics.pause) return Number.isInteger(x);
+    try {
+      Atomics.pause(x);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   /** For engines without Math.f16round, such as Node 22. */
   function f16round(x) {
