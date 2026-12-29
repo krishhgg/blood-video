@@ -5,8 +5,8 @@
  * quickjs.c calls libm by plain name: once per Math function, in Math.hypot,
  * and in js_math_pow, which serves both Math.pow and the ** operator. The
  * macros below redirect exactly those calls. floor, ceil, trunc, sqrt, fabs,
- * fmod, modf, frexp, scalbn and lrint stay with the platform: each has only
- * one correct result. check-determinism.sh fails if anything else appears.
+ * fmod, modf, frexp and lrint stay with the platform: the C standard or
+ * IEEE 754 allows one result only. check-determinism.sh fails if anything else appears.
  */
 /* -ffp-contract=off for this whole file; Blood does not accept the flag itself. */
 #pragma STDC FP_CONTRACT OFF
@@ -15,6 +15,10 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Before cutils.h, whose Float16 conversions call it. macOS's own rounds some subnormal results twice. */
+double bv_scalbn(double, int);
+#define scalbn(x, n) bv_scalbn(x, n)
 
 #include "../vendor/quickjs-ng/cutils.h"
 #include "../vendor/quickjs-ng/dtoa.h"

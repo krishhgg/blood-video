@@ -148,9 +148,28 @@ Writing is a third of the time. It is byte-by-byte JavaScript, so a native strin
 
 `-Os` made frames about 25% slower (8.98 ms against 7.18 ms, 5 runs each), so we use `-O2`.
 
+### JavaScriptCore, on a different machine
+
+**Do not compare these numbers with the tables above.** They come from an Apple M5 (10 cores, 32 GB, macOS 26.2), and the others from a Neoverse-V2 server. QuickJS-ng has not been measured on this Mac yet, so they do not show which engine is faster.
+
+`benchmarks/js/run-jsc.sh` runs the same scene in the system's JavaScriptCore, from source. Medians of 10 runs, with the lowest and highest in brackets where recorded. Other processes used about 11% of the cores, and 30% at most.
+
+| Runtimes | 150 frames, ms | ms per frame | process peak MiB |
+| ---: | ---: | ---: | ---: |
+| 1 | 325 (320 to 393) | 2.17 | 23.8 |
+| 4 | 102 (99 to 142) | 0.68 | 58.9 |
+| 8 | 92 (89 to 127) | 0.61 | 82.0 |
+| 16 | 106 (102 to 112) | 0.71 | 105.7 |
+
+| One runtime | p50 ms | p95 ms | max ms |
+| --- | ---: | ---: | ---: |
+| Next frame | 2.15 (2.12 to 2.19) | 2.33 (2.22 to 3.17) | 2.86 (2.74 to 3.78) |
+| Random jump | 2.22 (2.20 to 2.23) | 2.38 (2.33 to 2.70) | 2.88 (2.79 to 4.71) |
+
+Start-up: 1.41 ms to create a runtime, 3.09 ms to load the bundle and 6.05 ms for the first frame. The whole process took 18.7 ms.
+
 ### Not measured
 
-- **JavaScriptCore: pending.** `benchmarks/js/run-jsc.sh` measures it on a Mac. It is written but has not run yet.
 - **Hermes:** the prebuilt Linux programs are x86-64 only (0.13.0 command line tools, `hermes-compiler` 250829098.0.19) and do not run on this arm64 machine.
 - **Title card project:** it needs the video writing API, which does not exist here yet.
 
@@ -164,14 +183,16 @@ Fused multiply-add is off, by `#pragma STDC FP_CONTRACT OFF`. Blood does not acc
 
 The same script lists every system function that the compiled files use, and fails on one that we have not looked at. CI runs it on each platform. What the engine still takes from the system:
 
-- **Functions with one correct result:** `floor`, `ceil`, `trunc`, `fabs`, `sqrt`, `fmod` (the `%` operator), `modf`, `frexp`, `scalbn`, and `lrint` with the default rounding. The bit test below covers all but `modf`, which only checks an argument of `Atomics.pause`.
+- **Operations that a standard fixes for every input:** `sqrt`, `fabs`, `floor`, `ceil`, `trunc` and `lrint` are IEEE 754 operations. C11 Annex F requires the exact value from `fmod`, the `%` operator (F.10.7.1), `modf` (F.10.3.12) and `frexp` (F.10.3.4). `lrint` follows the rounding mode, which nothing here changes. The bit test below covers all of them.
 - **Functions that no result depends on:** memory, threads, debug printing and error messages. The host replaces the clocks, the UTC offset and the random bytes.
 
 QuickJS turns numbers into text and back with its own code, except that `JSON.parse` calls the system's `strtod`. We send that call to QuickJS's own parser too. It gave the same bits as glibc's `strtod` for 12 million numbers of up to 38 digits. Beyond 38 digits it ignores the rest, so a number almost exactly between two doubles can round the other way. JavaScript allows that, and number literals in QuickJS do the same.
 
+`scalbn` is not on that list, although it only multiplies by a power of two. The C standard leaves results that underflow open, and macOS 26.2 rounds some of them twice. That changed the last bit of 59 of 60,000 very small `pow` results, and the bit test found it. We ship FreeBSD's `scalbn`, which comes from musl. `check-determinism.sh` compares it with integer arithmetic in 2 million cases.
+
 **Limit:** when arithmetic such as `0 / 0` makes a NaN, its sign bit differs between x86-64 and arm64. JavaScript sees it only by reading a NaN's bytes through a typed array.
 
-`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. **macOS arm64 is pending:** the same test runs there in CI, but that job has not run yet. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
+`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. **macOS arm64 is pending:** on an Apple M5 every function matched except very small `pow` results, the `scalbn` fault above. The fixed version has not run there yet. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
 
 ### Compared with V8
 

@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Compiles the engine's C files as package.blood does, for this machine, and fails if
 # 1. one contains a fused multiply-add, which rounds differently from separate steps, or
-# 2. together they use a system function that is not on the list below.
-# Before you add a function here, make sure that it cannot change a result, or that it has only one correct result.
+# 2. together they use a system function that is not on the list below, or
+# 3. our scalbn is not exact.
+# Before you add a function here, make sure that it cannot change a result, or that a standard allows one result only
+# for every input, subnormal ones too. Add the second kind to fixtures/math-sweep.js, because systems have bugs.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# One correct result, which math_tests.blood checks on every platform.
-exact='floor ceil trunc fabs sqrt fmod modf frexp scalbn lrint'
-# Rounds to a whole number the same way everywhere. Only the memory statistics use it.
-exact+=' round'
+# Operations of IEEE 754: sqrt, abs, and rounding to a whole number. lrint follows the rounding mode, which nothing
+# here changes. Only the memory statistics use round.
+exact='sqrt fabs floor ceil trunc round lrint'
+# The C standard requires the exact value: C11 F.10.7.1, F.10.3.12 and F.10.3.4.
+# scalbn is not here. F.10.3.13 leaves results that underflow open, and macOS rounds some of them twice.
+exact+=' fmod modf frexp'
 memory='malloc calloc realloc free malloc_usable_size malloc_size
     memcpy memmove memset memcmp memchr bcmp bzero strlen strcmp strchr strrchr strstr
     __memcpy_chk __memmove_chk __memset_chk memset_pattern16'
@@ -71,5 +75,8 @@ if [ -n "$unknown" ]; then
     for name in $unknown; do echo "  $name"; done >&2
     failed=1
 fi
+clang $flags -o "$out/scalbn-check" fixtures/scalbn-check.c "$out/c_scalbn.c.o"
+"$out/scalbn-check" || failed=1
+
 [ "$failed" = 0 ] && echo "$(wc -l <<<"$sources" | tr -d ' ') files: no fused multiply-add, $(wc -l <"$out/used" | tr -d ' ') known system functions"
 exit "$failed"

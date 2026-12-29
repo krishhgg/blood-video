@@ -1,4 +1,4 @@
-// Compares our Math results with V8's, bit by bit. First: out/bench frames ../../pkg/js/fixtures/math-sweep.js 35 out/math.bin
+// Compares our Math results with V8's, bit by bit. First: out/bench frames ../../pkg/js/fixtures/math-sweep.js 37 out/math.bin
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

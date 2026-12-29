@@ -2,7 +2,7 @@
 namespace bvideo.js
 
 /// Order as in `fixtures/math-sweep.js`.
-const MATH_HASHES: [(str, u64); 35] = [
+const MATH_HASHES: [(str, u64); 37] = [
     ("sin", 0x5d9540730c66bc5a),
     ("cos", 0xdeb377fc23d6cd2b),
     ("tan", 0xda9fa7a877c73d02),
@@ -28,6 +28,7 @@ const MATH_HASHES: [(str, u64); 35] = [
     ("hypot", 0xbacd5b7c8bb5efd5),
     ("hypot3", 0xa4479201f22cf3fa),
     ("%", 0xb0a88b8a90e92d07),
+    ("% near 0", 0x1acdbc1ae22188da),
     ("sqrt", 0x1c5a1f8031acd76c),
     ("floor", 0xc92fd3580fe71175),
     ("ceil", 0xcb890ca9ef96f435),
@@ -36,6 +37,7 @@ const MATH_HASHES: [(str, u64); 35] = [
     ("fround", 0x9657b7f2bca96d2f),
     ("f16round", 0x7b454de80b454708),
     ("clamp to byte", 0x5db8f836a0d9ff49),
+    ("modf", 0x74c0a4c0e611f225),
     ("pow near 0", 0xe8b3a65f95f4a38a),
     ("JSON.parse", 0xa80a0fe401421476),
 ]
@@ -53,13 +55,18 @@ test "Math functions give identical bits on every platform" {
     provide { std.sys.Host, Engine } {
         let rt = open_with(std.sys.Fs.read_text("pkg/js/fixtures/math-sweep.js")?)?
         defer Runtime.close(move rt)
+        let differing: i64 = 0
         for i in 0..MATH_HASHES.len() {
             let (name, expected) = MATH_HASHES[i]
             let bits = rt.render(i.to_u32(), 0.0)?
             assert bits.len() == 480000
             let actual = hash(bits)
-            if actual != expected { std.sys.Stdio.eprintln("    (\"$name\", $actual),") }
-            assert actual == expected
+            if actual != expected {
+                std.sys.Stdio.eprintln("    (\"$name\", $actual),")
+                differing += 1
+            }
         }
+        // After the loop, so that one run reports every function that differs.
+        assert differing == 0
     }
 }
