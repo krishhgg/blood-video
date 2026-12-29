@@ -2,10 +2,12 @@
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_text.mjs random > pkg/scene/testdata/text.txt
+//   node pkg/scene/testdata/record_text.mjs edges 3 150 > pkg/scene/testdata/edges.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
-// The second one records the layouts of a file again. The first one takes more arguments: the seed
-// and the number of layouts.
+// The last one records the layouts of a file again. The others take the seed and the number of
+// layouts. "edges" makes boxes that are as wide as the text up to the end of one of its letters, or a
+// few 1/64 px more or less, with elements that start and end with spaces.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -81,16 +83,85 @@ function block(depth) {
   return `<div style="${out.join("; ")}">${inline(0)}</div>`;
 }
 
+const edgeWords = ["AV", "V", "P.", "To", "T", "ab", "x", "-", "x-y", "\u201cA\u201d", "\u2026", "a\u2014b", "W,", "Ty", "F.", "11", "the", "A-V", "Yo", "ab V"];
+const space = () => pick(["", " ", " "]);
+
+function edgeText(most) {
+  let out = "";
+  for (let n = 1 + Math.floor(next() * most); n > 0; n--) out += pick(edgeWords) + (n > 1 ? pick([" ", " ", " ", ""]) : "");
+  return out;
+}
+
+function edgeSpan(depth) {
+  const out = [];
+  const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+  add(0.4, "background-color", ["#eeeeee"]);
+  add(0.1, "box-shadow", ["0 0 0 transparent"]);
+  add(0.1, "background-image", ["linear-gradient(red, blue)"]);
+  add(0.1, "line-height", ["2"]);
+  add(0.12, "letter-spacing", ["1px", "-0.5px"]);
+  add(0.1, "font-weight", ["700"]);
+  add(0.1, "font-size", ["60%", "20px"]);
+  const extra = () => space() + (some(0.5) ? edgeText(1) + space() : "");
+  const inner = depth < 2 && some(0.35) ? extra() + edgeSpan(depth + 1) + extra() : space() + edgeText(2) + space();
+  return `<span style="${out.join("; ")}">${inner}</span>`;
+}
+
+/** The text and its box, with the width still to be set. */
+function edgeBlock() {
+  const out = [];
+  const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+  add(1, "font-family", ["'PT Serif'", "'PT Serif'", "'Poppins'"]);
+  add(1, "font-size", ["100px", "33.7px", "20px", "45px"]);
+  add(0.25, "background-color", ["#eeeeee"]);
+  add(0.4, "text-align", ["center", "right"]);
+  let inner = "";
+  for (let n = 2 + Math.floor(next() * 3); n > 0; n--) inner += some(0.55) ? edgeSpan(0) : space() + edgeText(2) + space();
+  return (width) => `<div style="${out.join("; ")}${width}">${inner}</div>`;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
-else for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
+else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
-for (const html of layouts) {
-  // Chromium remembers how it set the first text in a font, so each layout gets a new page.
+
+async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  return page;
+}
+
+if (process.argv[2] === "edges") {
+  const page = await open();
+  for (let n = Number(process.argv[4] ?? 150); n > 0; n--) {
+    const block = edgeBlock();
+    const ends = await page.evaluate((html) => {
+      document.body.innerHTML = html;
+      const ends = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walker.nextNode()) {
+        for (let i = 0; i < walker.currentNode.data.length; i++) {
+          range.setStart(walker.currentNode, i);
+          range.setEnd(walker.currentNode, i + 1);
+          for (const rect of range.getClientRects()) if (rect.width > 0) ends.push(rect.right * 64);
+        }
+      }
+      return ends;
+    }, block("; position: absolute; left: 0; top: 0; white-space: nowrap"));
+    const width = Math.max(1, Math.round(pick(ends)) + pick([-3, -2, -1, 0, 0, 1, 2, 3, -20, 40]));
+    // In a flex container without any width, the box gets its narrowest width.
+    const box = some(0.12) ? `<div style="display: flex; width: 0">${block("")}</div>` : block(`; width: ${width / 64}px`);
+    layouts.push(`<div style="position: relative; width: 640px; height: 360px">${box}</div>`);
+  }
+  await page.close();
+}
+
+for (const html of layouts) {
+  // Chromium remembers how it set the first text in a font, so each layout gets a new page.
+  const page = await open();
   const [boxes, text] = await page.evaluate(async (html) => {
     document.body.innerHTML = html;
     await Promise.all([...document.images].map((i) => i.decode()));

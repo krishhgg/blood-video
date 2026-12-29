@@ -59,6 +59,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         }
         if baseline.is_none() { baseline = .Some(base) }
         y += row.up + row.down
+        if write { check_reach(boxes, at, inside.y.abs() + y, mut l) }
     }
     if write {
         // What is left has no line of its own.
@@ -151,10 +152,13 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
                 // The narrowest width is measured without setting anything again.
                 ends[i].past = if is_free { seen } else if is_narrowest && seen == next { char_end(p.text, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
             }
-            let width = alone ?? width_of(p, faces, line.part, from, ends[i], mut l)?
+            let own = width_of(p, faces, line.part, from, ends[i], mut l)?
+            let width = alone ?? own
             is_too_long = width > most + 1
+            // The width of `width_alone` only helps if it is shorter by a pixel or more.
+            let is_near = own > most + 1 && own - width < PX
             // Every width is rounded up, and Chromium makes up for that with one unit.
-            ends[i].is_doubtful = is_too_long || !is_left && is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, mut l)?
+            ends[i].is_doubtful = is_too_long || is_near || is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
             if i == 0 || !ends[i].is_doubtful { break }
             // From here Chromium goes back to the same place.
             if !is_too_long && element_at(p, line.part, ends[i]) is .Some((_, true)) { break }
@@ -180,10 +184,20 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
     ends[i]
 }
 
-/// In lines that do not start at the left, Chromium goes back one more break if the space at this one
-/// starts an element and has room only as long as the text after it moves it.
-priv fn is_space_too_wide(p: Paragraph, faces: Vec<Face>, first: u64, end: End, room: i64, mut l: Layout) -> bool fails { TooComplex } {
+/// Whether a space at the end of a line keeps its effect on the text around it, which is in this part.
+/// It does not in lines that do not start at the left, and not in an element that `is_decorated`.
+/// While Chromium measures the narrowest width, that does not count.
+priv fn keeps_space(p: Paragraph, part: u64, is_left: bool, is_narrowest: bool) -> bool {
+    if !is_left { return false }
+    if is_narrowest { return true }
+    if p.parts[part] is .Text { look, .. } { !p.looks[look].is_decorated } else { true }
+}
+
+/// If the space at a break does not keep its effect and starts an element, Chromium goes back one more
+/// break if the space has room only as long as the text after it moves it.
+priv fn is_space_too_wide(p: Paragraph, faces: Vec<Face>, first: u64, end: End, room: i64, is_left: bool, is_narrowest: bool, mut l: Layout) -> bool fails { TooComplex } {
     let .Some((part, _)) = element_at(p, first, end) else { return false }
+    if keeps_space(p, part, is_left, is_narrowest) { return false }
     if p.pen[end.next] - p.pen[end.seen] > room * UNIT { return false }
     width_of(p, faces, part, end.seen, End { seen: end.next, past: end.next, reset: end.next, ..end }, mut l)? > room
 }
@@ -224,12 +238,12 @@ priv fn element_at(p: Paragraph, first: u64, end: End) -> Option<(u64, bool)> {
 /// is taken away with its effect, and so it is in the text of an element that `is_decorated`. Where a
 /// node ends there are exceptions. `is_whole` says that
 /// Chromium did not have to look for a break in the node: it fits with the space at its end, or it
-/// has no break. See also `is_set_alone`.
+/// has no break. See also `width_alone`.
 priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_left: bool, is_narrowest: bool, is_whole: bool) -> u64 {
     for i in first..p.parts.len() {
-        let .Text { look, from: a, to: b, .. } = p.parts[i] else { continue }
+        let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
         if b < next { continue }
-        let keeps = is_left && (is_narrowest || !p.looks[look].is_decorated)
+        let keeps = keeps_space(p, i, is_left, is_narrowest)
         if b == next && a < seen && seen < next && is_whole {
             return if keeps || is_alone(p, std.num.max(a, from) + 1, seen) { next } else { seen }
         }
@@ -250,15 +264,17 @@ priv fn ends_node(p: Paragraph, first: u64, end: End) -> bool {
 
 /// Chromium sets a line as if there was nothing after it if every place in it depends on the text
 /// around, so that there is none to go on from. That can make the line longer, but to see whether it
-/// fits, Chromium takes the width it has among the other text of its node, plus what the end of the
-/// node would be longer without the next one. This returns that width, or none for other lines.
+/// fits, Chromium takes the width it has among the other text of its node. If the rest of the node has
+/// no such place either, it adds what the end of the node would be longer without the next one. This
+/// returns that width, or none for other lines.
 priv fn width_alone(p: Paragraph, first: u64, from: u64, seen: u64, next: u64) -> Option<i64> {
     for i in first..p.parts.len() {
         let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
         if b < next && b < seen { continue }
         // The space can also be in another node than the last glyph.
         if a > from || !is_alone(p, from, next) { return .None }
-        return .Some(round_up(p.pen[seen] - p.pen[from] + p.ends[i]))
+        let longer = if is_alone(p, from, b) { p.ends[i] } else { 0 }
+        return .Some(round_up(p.pen[seen] - p.pen[from] + longer))
     }
     .None
 }
