@@ -341,6 +341,8 @@ Rounding makes drawing faster, because curves become fewer pieces. From the cach
 
 Every read is checked against the length of its table. A composite glyph can be drawn if it nests at most 8 deep and uses at most 512 parts, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
 
+Chromium does not load a font without `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `OS/2` or `post`, nor one in which one of them is empty or too short. It then uses the next font of the page. `parse` fails with `Malformed` for the same fonts. `needed.blood` has the rules for the tables of which `font` reads little or nothing. `testdata/capture_tables.mjs` records 1,168 fonts in Chromium 161.0.8219.4 on Linux x86-64: one with each table left out, cut to its different lengths, or with another number in its head. 1,004 are refused, and `needed_tests.blood` checks that `parse` gives the same answer for each.
+
 Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
 
 - a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.

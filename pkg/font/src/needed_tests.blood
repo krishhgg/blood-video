@@ -1,0 +1,49 @@
+namespace font
+
+// Each table of a font is left out, empty, cut to every length, or has another number in its head.
+test "a font loads without a part of its tables only if it does in Chromium" {
+    provide { std.sys.Host } {
+        let whole = std.sys.Fs.read("pkg/font/testdata/curves.ttf")?
+        let (loaded, refused) = (0u64, 0u64)
+        let off = ""
+        for row in std.sys.Fs.read_text("pkg/font/testdata/tables.tsv")?.lines() {
+            let p = row.split("\t")
+            let data = whole.clone()
+            let entry = entry_of(data, p[0])
+            let start = u32_be(data, entry + 8)
+            let part = data[start..start + u32_be(data, entry + 12)].to_vec()
+            let len = if p[1] == "-" { 0 } else { std.num.parse_u64(p[1])? }
+            while part.len() < len { part.push(0) }
+            if p[2] != "-" {
+                for edit in p[2].split(" ") {
+                    let e = edit.split(":")
+                    let (at, value) = (std.num.parse_u64(e[0])?, std.num.parse_u64(e[1])?)
+                    part[at] = (value >> 8).to_u8()
+                    part[at + 1] = (value & 255).to_u8()
+                }
+            }
+            let place = data.len()
+            for b in part[..len] { data.push(b) }
+            for i in 0..4u64 {
+                data[entry + 8 + i] = ((place >> (24 - 8 * i)) & 255).to_u8()
+                data[entry + 12 + i] = ((len >> (24 - 8 * i)) & 255).to_u8()
+            }
+            if p[1] == "-" { data[entry] = 0x78 }
+            let ours = try {
+                let f = parse(move data)?
+                let m = f.line_metrics(100 * ONE)?
+                let work = LINE_WORK
+                let width = advance_of(f, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
+                "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},${width * 64 / ONE}"
+            } catch {
+                Malformed { .. } => "refused",
+                Unsupported { feature: .CharacterMap, .. } => "refused",
+                _ => ?
+            }
+            if ours == "refused" { refused += 1 } else { loaded += 1 }
+            if ours != p[3] { off.push("${p[0]} ${p[1]} ${p[2]} ${p[3]} | $ours\n") }
+        }
+        assert off == ""
+        assert "$loaded $refused" == "164 1004"
+    }
+}

@@ -16,6 +16,13 @@ priv fn words(xs: [i64]) -> Vec<u8> {
     std.bytes.Bytes.into_vec(move out)
 }
 
+/// These words and then zeros, `count` in all.
+priv fn filled_words(first: [i64], count: u64) -> Vec<u8> {
+    let out = Vec.filled(count, 0i64)
+    for i in 0..first.len() { out[i] = first[i] }
+    words(out)
+}
+
 priv fn join(parts: Vec<Vec<u8>>) -> Vec<u8> {
     let out = std.bytes.Bytes.new()
     for p in parts { out.push_bytes(p) }
@@ -74,12 +81,14 @@ priv fn parts_with(glyphs: Vec<Vec<u8>>) -> Vec<Part> {
     [
         Part { tag: "head", body: words([1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 700, 0, 8, 2, 1, 0]) }
         Part { tag: "hhea", body: words([1, 0, 800, -200, 90, 600, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4]) }
-        Part { tag: "maxp", body: words([1, 0, 5]) }
+        Part { tag: "maxp", body: words([0, 0x5000, 5]) }
         Part { tag: "hmtx", body: words([600, 100, 600, 100, 400, 0, 450, 150, 0]) }
         Part { tag: "loca", body: std.bytes.Bytes.into_vec(move loca) }
         Part { tag: "glyf", body: std.bytes.Bytes.into_vec(move glyf) }
         Part { tag: "cmap", body: move cmap }
         Part { tag: "name", body: move name }
+        Part { tag: "OS/2", body: filled_words([0, 0, 400], 39) }
+        Part { tag: "post", body: filled_words([3], 16) }
     ]
 }
 

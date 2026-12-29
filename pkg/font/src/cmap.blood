@@ -25,6 +25,8 @@ priv fn find_char_map(d: [u8], t: Table) -> CharMap fails { Malformed, Unsupport
         }
     }
     if best == 0 { fail Unsupported { feature: .CharacterMap, tag: "cmap" } }
+    // Chromium does not load a font whose map says that it is longer than the table.
+    need(chosen.table, 0, if chosen.format == 12 { u32_at(d, chosen.table, 4)? } else { u16_at(d, chosen.table, 2)? })?
     chosen
 }
 

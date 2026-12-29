@@ -1,0 +1,67 @@
+namespace font
+
+// The tables without which Chromium does not load a font at all. It then sets the text in another font, so
+// `parse` refuses these too. Recorded in testdata/tables.tsv. The other parts of `parse` check `hmtx`, `loca`,
+// `glyf` and `cmap`.
+
+/// The names that every font has without listing them in `post`.
+priv const COMMON_NAMES: u64 = 258
+
+priv fn check_heads(d: [u8], head: Table, hhea: Table, maxp: Table) fails { Malformed } {
+    need(head, 0, 54)?
+    if u16_at(d, head, 0)? != 1 { fail malformed(head, 0, .BadValue) }
+    if u32_at(d, head, 12)? != 0x5F0F3CF5 { fail malformed(head, 12, .BadValue) }
+    if u16_at(d, head, 52)? != 0 { fail malformed(head, 52, .BadValue) }
+
+    need(hhea, 0, 36)?
+    if u16_at(d, hhea, 0)? != 1 { fail malformed(hhea, 0, .BadValue) }
+    if u16_at(d, hhea, 32)? != 0 { fail malformed(hhea, 32, .BadValue) }
+
+    let version = u16_at(d, maxp, 0)?
+    if version > 1 { fail malformed(maxp, 0, .BadValue) }
+    need(maxp, 0, if version == 1 { 32 } else { 6 })?
+}
+
+/// Later versions added numbers at the end. A table may end before them, but not inside of some.
+priv fn check_os2(d: [u8], t: Table) fails { Malformed } {
+    need(t, 0, 78)?
+    let version = u16_at(d, t, 0)?
+    if version > 5 { fail malformed(t, 0, .BadValue) }
+    if version >= 1 && t.len >= 84 { need(t, 0, 86)? }
+    if version == 5 && t.len >= 96 { need(t, 0, 100)? }
+}
+
+/// The text of the names has to start after the list and inside of the table.
+priv fn check_name(d: [u8], t: Table) fails { Malformed } {
+    let format = u16_at(d, t, 0)?
+    if format > 1 { fail malformed(t, 0, .BadValue) }
+    let end = 6 + 12 * u16_at(d, t, 2)?
+    // The second format also lists languages.
+    if format == 1 { end += 2 + 4 * u16_at(d, t, end)? }
+    let texts = u16_at(d, t, 4)?
+    if texts < end { fail malformed(t, 4, .BadValue) }
+    need(t, 0, texts)?
+}
+
+/// `glyphs` is how many the font has.
+priv fn check_post(d: [u8], t: Table, glyphs: u64) fails { Malformed } {
+    need(t, 0, 32)?
+    let version = u32_at(d, t, 0)?
+    if version == 0x10000 || version == 0x30000 { return }
+    if version != 0x20000 { fail malformed(t, 0, .BadValue) }
+    let count = u16_at(d, t, 32)?
+    if count == 0 { return }
+    if count != glyphs { fail malformed(t, 32, .BadValue) }
+    // The font's own names follow the list, each with its length before it.
+    let own = 0u64
+    let at = 34 + 2 * count
+    need(t, 0, at)?
+    while at < t.len {
+        at += 1 + u8_at(d, t, at)?
+        need(t, 0, at)?
+        own += 1
+    }
+    for i in 0..count {
+        if u16_at(d, t, 34 + 2 * i)? >= COMMON_NAMES + own { fail malformed(t, 34 + 2 * i, .BadValue) }
+    }
+}
