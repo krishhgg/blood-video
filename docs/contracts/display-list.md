@@ -45,7 +45,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
-| 35 | BoxShadow | `shape: RoundedRect`, `offset: Point`, `blur: f32`, `spread: f32`, `color: Color` |
+| 35 | BoxShadow | `shape: RoundedRect`, `offset: Point`, `blur: f32`, `spread: f32`, `color: Color`, `opaque_box: bool` |
 | 36 | FillRing | `outer: RoundedRect`, `inner: RoundedRect`, `color: Color` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
@@ -57,7 +57,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing or DrawImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
-- **BoxShadow** is a CSS outer shadow. The Gaussian's standard deviation is half of `blur`. Nothing is drawn inside `shape` itself.
+- **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
@@ -82,6 +82,41 @@ Every backend scales images in this way. It is what Chromium does, as far as its
 8. **The edges** of the image are those of a FillRect of `to`. A pixel with a coverage of 0 keeps its bytes.
 
 **The level jumps.** An image that shrinks slowly is suddenly read from a copy with half its size. One of 101 px does that when it gets below 51.5 px. Its fine detail changes in that frame. Browsers show the same jump, so we keep it.
+
+## Shadows
+
+Every backend blurs shadows in this way. It is what Chromium does, as far as its output shows. "The surface" is the picture, and `a b c d e f` is the product of all open transforms, as for images. `near(v)` is `floor(v + 1/2)`, and every coverage is a byte. All numbers are `f64`, without fused operations.
+
+1. **The shape.** Move `shape` by `offset`, and move each side out by `spread`, or in if that is negative. `RoundedRect.outside` does this, and fails if a number of the result does not fit an `f32`. If no width or no height is left, there is no shadow. A corner with a radius of 0 stays square. With a spread `s` above 0 a radius `r` becomes `r + s` if `r >= s`, else `r + s (1 - (1 - r/s)³ (1 - c³))`. `c` is the same for both radii of a corner: `min(1, 2 min(rx / width, ry / height))`, with the size of `shape`. So a circle stays a circle. This is the [outset-adjusted border radius](https://drafts.csswg.org/css-borders-4/#outset-adjusted-border-radius) of the draft of CSS Borders 4. CSS Backgrounds 3 has the same without `c`, and Chromium does not do that. With a negative spread a radius becomes `max(r + s, 0)`. Then `RoundedRect.reduced` applies.
+2. **The deviation** in surface pixels is `σ = min(128, blur / 2 * sqrt(sqrt(a² + b²) * sqrt(c² + d²)))`. It is the same in all directions, also under a transform that stretches in one direction only.
+3. **The method.** `N = ceil(6 σ)` and `H = floor(N / 2)`. The transform is upright if `b` and `c` are exactly 0, or `a` and `d`. In an upright shape the four sides on the surface are first rounded to 1/4096 px, because `f32` cannot hold most of them, and then to whole pixels with `near`. The rounding to 1/4096 px also comes first wherever steps 5 and 7 ask for whole pixels of an upright shape, for its size there, and for which centres lie inside of it. The outlines of fills do not have it. Take each direction on its own: `n` is the size of the box in whole pixels, and `m` is how many of its two sides `near` has moved into the shape: 0, 1 or 2. A side that was on a whole pixel has not moved.
+   - **Step 4** applies if `blur` is above 0, the transform is upright, all corners of the shape are square, and in both directions `m <= H` and `n > 2 H + 2 - 2 m`.
+   - **Steps 5 and 6** apply in all other cases.
+
+   The two differ by a few steps of 255. So the picture jumps if a box shrinks past the limit, and it also changes a little with `m` while a box moves slowly.
+4. **A large square shape.** The coverage is `near(across * down / 255)`. `across` depends on the column only, and `down` on the row in the same way. `Q(t)` is 0 up to -3/2, `(t + 3/2)³ / 6` up to -1/2, `1/2 + 3t/4 - t³/3` up to 1/2, `1 - (3/2 - t)³ / 6` up to 3/2, and then 1. `i` counts pixels from the first one of the box, which has `i = 0`.
+   - **If `m` is 0, or `N` is even and `m` is 1:** `E(d)` is 1 for `d >= max(H - 1, 0)`, 0 for `d < H - N`, and else `Q((d + 1/2) / (2 σ))`. The value is `ceil(255 (E(i) + E(n - 1 - i) - 1))`, or 0 if that is below 0.00003 before it is rounded.
+   - **Else** the blur is not symmetric. It is that of a small box of `M = 2 H + 3 - 2 m` pixels, in which one pixel is repeated. Take `j = i` for `i < H + 2 - m`, `j = i - n + M` for the last `H - m` pixels and those after the box, and `j = H + 2 - m` in between. With `v = j + H + 1/2 - 3 σ` the value is `floor(255 (Q(v / (2 σ)) - Q((v - M + N - 2 H) / (2 σ))))`.
+   - **The middle** of a direction begins `H + 2 - m` pixels after the start of the box and ends `H - m` pixels before its end. Where the middles of both directions meet, the coverage is 255.
+5. **The coverage of any other shape** is that of a fill, with these exceptions:
+   - The sides of an upright shape with a round corner are moved outwards to whole pixels, and the radii stay as they are, if `σ >= 1/3` and there is room for the blur. There is room if, in each direction, the size of the shape before that, rounded up, is at least `2 R + 2` plus the radii at both ends. Of two corners at one end the larger radius counts, rounded up. All of this is measured on the surface. `R` is how far the blur reaches, from step 6.
+   - An upright square shape with `σ > 0` is rounded like a turned one: its upper and lower ends go to 1/4 px and not to 1/256 px. This does not hold if it is small. It is small if it touches at most 32 columns, and at most 1024 pixels once that number of columns is rounded up to a multiple of 4.
+6. **The blur.** What is outside of the picture is blurred too, and its shadow can reach into the picture. Each of the two passes ends with one rounding to a byte, halves up.
+   - **`σ < 1/3`:** no blur, `R = 0`.
+   - **`σ < 2`:** first down, then across. The weights are `W(k) = I(|k|, t) / S` with `t = σ²`, the modified Bessel function `I(n, t) = sum over m of (t/2)^(2m+n) / (m! (m+n)!)`, and `S` its sum over all whole `k`. `R` is 1, or larger as long as `W(R) >= 0.01`. Divide the weights from `-R` to `R` by their sum.
+   - **Else:** first across, then down. Each pass is three averages in a row. With `d = floor(σ * 3 sqrt(2 π) / 4 + 1/2)` they are `d` pixels wide, all three if `d` is odd. If `d` is even, the last one has `d + 1`, and the first two are half a pixel off in opposite directions, so that the blur stays symmetric. `R` is half of the three widths together less 3. Add up without rounding between the averages. The byte is `(sum * w + 2^31) >> 32`, where `w` is `2^32` divided by the product of the three widths, rounded to the nearest whole number.
+7. **The cut along the box.** The shadow ends at the edge of `shape`. If `opaque_box` is true, it goes on under that edge and ends at a smaller box: each side of `shape` is 1 px further inside, in the box's own space and before all transforms, and each radius is `max(r - 1, 0)`. If `shape` is at most 2 px wide or high, nothing is cut. If all corners of `shape` itself are square, the coverage is 0 in every pixel whose centre lies inside the box where it ends, without a smooth edge. The corners of an upright box are taken as in step 3. Those of a turned or skewed one are rounded down to 1/64 px, and the place 1/128 px to the right of the centre decides. Else it is `near(k (255 - h) / 255)`, where `h` is the coverage of a fill of the box where it ends, also if no round corner is left there.
+8. **The colour** is blended with this coverage like that of a fill, after the clips.
+
+With `blur: 0`, `offset` 0 and `spread` 0 there is nothing to see, and nothing is drawn.
+
+**`opaque_box`** says a fact about the page: the box is filled with one opaque colour right after its shadows. It is true exactly if the `background-color` of the element has an alpha of 255 after rounding to a byte. So 0.999 is opaque and 0.998 is not.
+
+- These do not change it: `background-clip`, borders, padding, round corners, an image or a gradient over the colour, `opacity` of the element or around it, `overflow` and inset shadows.
+- An image, a gradient or an opaque border without such a colour is not enough.
+- All outer shadows of an element have the same value.
+
+It matters where the box covers a pixel only partly. With the shadow under it, that pixel is a mix of the box and its shadow. Without, the ground shines through as a light line.
 
 ## Not decided
 

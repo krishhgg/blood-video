@@ -1,0 +1,309 @@
+namespace bvideo.draw
+
+// How far from an edge or a corner a pixel still counts as next to it. This was fixed before the pictures
+// were compared.
+priv const BY_EDGE: f64 = 2.0
+priv const BY_CORNER: f64 = 4.0
+
+/// Where a pixel lies.
+@derive(Copy, Eq, Show)
+priv enum Place {
+    Away,
+    /// Next to a side of the box that has the shadow, or of a shadow without a blur.
+    Side,
+    /// Next to a round corner, of the box or of the shape that is blurred.
+    Corner,
+}
+
+/// One shadow of a case, to find its corners and sides. `cut` is where it ends: the box, or a smaller one.
+priv struct Placed { box: bvideo.contract.RoundedRect, cut: bvideo.contract.RoundedRect, cast: bvideo.contract.RoundedRect, back: Matrix, scale: f64, blur: f64 }
+
+/// Whether `(x, y)` is at most `by` from the part of `s` that a round corner takes.
+priv fn is_by_corner(s: bvideo.contract.RoundedRect, x: f64, y: f64, by: f64) -> bool {
+    let (r, c) = (s.rect, s.radii)
+    let (x0, y0) = (r.x.to_f64(), r.y.to_f64())
+    let (x1, y1) = (x0 + r.width.to_f64(), y0 + r.height.to_f64())
+    for (radius, right, bottom) in [(c.top_left, false, false), (c.top_right, true, false), (c.bottom_right, true, true), (c.bottom_left, false, true)] {
+        let (rx, ry) = (radius.x.to_f64(), radius.y.to_f64())
+        if rx == 0.0 || ry == 0.0 { continue }
+        let (left, top) = (if right { x1 - rx } else { x0 }, if bottom { y1 - ry } else { y0 })
+        if x >= left - by && x <= left + rx + by && y >= top - by && y <= top + ry + by { return true }
+    }
+    false
+}
+
+priv fn is_by_side(r: bvideo.contract.Rect, p: Spot, by: f64) -> bool {
+    let (dx, dy) = (std.f64.max(r.x.to_f64() - p.x, p.x - r.x.to_f64() - r.width.to_f64()), std.f64.max(r.y.to_f64() - p.y, p.y - r.y.to_f64() - r.height.to_f64()))
+    std.f64.max(dx, dy).abs() <= by
+}
+
+priv fn part_of(all: Vec<Placed>, x: u64, y: u64) -> Place {
+    let out = Place.Away
+    for s in all {
+        let p = place(s.back, Spot { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 })
+        let by = BY_CORNER / s.scale
+        if is_by_corner(s.box, p.x, p.y, by) || is_by_corner(s.cut, p.x, p.y, by) || is_by_corner(s.cast, p.x, p.y, by) { return .Corner }
+        let by = BY_EDGE / s.scale
+        // Without a blur the shape has sides too.
+        if is_by_side(s.box.rect, p, by) || is_by_side(s.cut.rect, p, by) || (s.blur * s.scale < 0.66 && is_by_side(s.cast.rect, p, by)) { out = .Side }
+    }
+    out
+}
+
+/// The shadows in a list, with the transforms around them.
+priv fn placed(list: bvideo.contract.DisplayList) -> Vec<Placed> {
+    let out: Vec<Placed> = []
+    let (matrix, outer) = (IDENTITY, IDENTITY)
+    for command in list.commands {
+        match command {
+            .PushTransform { matrix: inner } => { matrix = combine(matrix, inner) ?? outer },
+            .PopTransform => { matrix = outer },
+            .BoxShadow { shape, offset, blur, spread, opaque_box, .. } => {
+                if (try shape.outside(spread, offset)) is .Ok(cast) {
+                    out.push(Placed { box: shape, cut: if opaque_box { smaller(shape) } else { shape }, cast, back: inverse(matrix), scale: (matrix.a * matrix.d - matrix.b * matrix.c).abs().sqrt(), blur: blur.to_f64() })
+                }
+            },
+            _ => {},
+        }
+    }
+    out
+}
+
+priv fn differs_from_paper(a: [u8], i: u64) -> bool { a[i] != 246 || a[i + 1] != 241 || a[i + 2] != 231 }
+
+/// Which pixels the edges of the boxes themselves, or of the cuts, cover partly.
+priv fn own_edges(list: bvideo.contract.DisplayList) -> Vec<bool> needs { std.tasks.Tasks } fails { Error } {
+    let out = Vec.filled(160 * 120, false)
+    for i in 0..list.commands.len() {
+        if list.commands[i] is .BoxShadow { shape, opaque_box, .. } {
+            for edge in [shape, if opaque_box { smaller(shape) } else { shape }] {
+                let commands: Vec<bvideo.contract.Command> = []
+                // The transforms around it, and nothing else.
+                for command in list.commands[0..i] { if command is .PushTransform { .. } || command is .PopTransform { commands.push(command.clone()) } }
+                let ends = commands.fold(0i64, { n, c => if c is .PushTransform { .. } { n + 1 } else { n - 1 } })
+                commands.push(.FillRoundedRect { shape: edge, color: hex(0, 1.0) })
+                for _ in 0..ends { commands.push(.PopTransform) }
+                let f = draw_once(small(160, 120, commands), [])?
+                for k in 0..160 * 120u64 { if f.bytes[k * 4 + 3] > 0 && f.bytes[k * 4 + 3] < 255 { out[k] = true } }
+            }
+        }
+    }
+    out
+}
+
+// Cases in which 17 pixels away from the edge differ by 2 steps instead of 1.
+priv const MISSED: [str; 5] = ["random 18, turned", "random 25, turned", "spread 24 of flat corners, blur 8", "spread 30 of ellipse, blur 8", "spread 30 of half round, blur 8"]
+// Others with pixels next to a round corner that differ by more than 4 steps, and by how many.
+priv const MISSED_BY_CORNER: [(str, u64); 9] = [("random 11, turned", 5), ("random 66, turned", 6), ("random card 15", 6), ("random card 19", 5), ("random card 24", 5), ("random card 25", 11), ("random card 28", 9), ("random card 41", 5), ("box 250,250,250,0, radius 9", 6)]
+// The ones with an SSIM below 0.9995. All but the first have large elliptical corners without a blur.
+priv const LOW: [str; 7] = ["spread 21 of circle 40, blur 30", "spread 24 of flat corners, blur 0", "under a box, whole, radius 35/25", "under a box, between, radius 35/25", "under a box, uneven, radius 35/25", "under a box, quarter, radius 35/25", "under a box, turned, radius 35/25"]
+
+// No case has a text, so none of these numbers depends on glyphs.
+test "shadows look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/shadows.png")?, image.Caps.default())?
+        let (cases, equal) = (0u64, 0u64)
+        let all: Vec<u8> = []
+        // For the picked cases, the random ones, and the random ones with an opaque box: away, by a side, by a
+        // corner. Each has the pixels that either picture has changed, those that differ, those that differ by
+        // more than 1 step, and the largest difference.
+        // Next to a round corner with a blur of 12 px or more: all, those that differ by more than 4 steps, and
+        // those of them that no edge of a box covers partly.
+        let wide = [0u64, 0, 0]
+        let sums: [[[u64; 4]; 3]; 3] = [[[0; 4]; 3]; 3]
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/shadows.tsv")?.lines() {
+            let field = line.split("\t")
+            let s = sheet()
+            s.list = small(160, 120, [fill(box(0.0, 0.0, 160.0, 120.0), PAPER)])
+            let open: Vec<bvideo.contract.Command> = []
+            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+            let got = s.drawer.draw(s.list, [])?.bytes
+            let cell = crop(want.pixels, want.w.to_u64(), [cases % 12 * 160, cases / 12 * 120, 160, 120])
+            let d = compare(got, cell, 160, 120)
+            assert d.ssim >= (if LOW.any({ n => n == field[0] }) { 0.998 } else { 0.9995 }) && d.flat <= 1
+            if d.pixels == 0 { equal += 1 }
+            let shadows = placed(s.list)
+            let edges = own_edges(s.list)?
+            // The least blur of the case, in pixels of the surface.
+            let blur = std.f64.INFINITY
+            for one in shadows { blur = std.f64.min(blur, one.blur * one.scale) }
+            let set = if field[0].starts_with("random card") { 2u64 } else if field[0].starts_with("random") { 1 } else { 0 }
+            for i in 0..160 * 120u64 {
+                let gap = channel_gap(got, cell, i * 4).to_u64()
+                if gap == 0 && !differs_from_paper(cell, i * 4) { continue }
+                let where = part_of(shadows, i % 160, i / 160)
+                match where {
+                    .Away => if gap > 1 { assert gap == 2 && MISSED.any({ n => n == field[0] }) },
+                    .Side => {},
+                    // The line for wide blurs. The edge of the box itself is cut like any round corner.
+                    .Corner => if blur >= 12.0 && gap > 4 && !edges[i] { assert MISSED_BY_CORNER.any({ n => n.0 == field[0] && gap <= n.1 }) },
+                }
+                let place = match where { .Away => 0u64, .Side => 1, .Corner => 2 }
+                if where == .Corner && blur >= 12.0 {
+                    wide[0] += 1
+                    if gap > 4 { wide[1] += 1 }
+                    if gap > 4 && !edges[i] { wide[2] += 1 }
+                }
+                sums[set][place][0] += 1
+                if gap > 0 { sums[set][place][1] += 1 }
+                if gap > 1 { sums[set][place][2] += 1 }
+                sums[set][place][3] = std.num.max(sums[set][place][3], gap)
+            }
+            all.push_bytes(got)
+            cases += 1
+        }
+        assert cases == 346 && equal == 124
+        assert sums[0] == [[784073u64, 6299, 10, 2], [49315, 1548, 836, 228], [330740, 32643, 8454, 92]]
+        assert sums[1] == [[246743u64, 4084, 7, 2], [17314, 998, 163, 102], [51269, 8369, 1602, 52]]
+        assert sums[2] == [[116733u64, 1885, 0, 1], [22654, 1225, 378, 7], [89874, 8949, 2752, 50]]
+        assert wide == [165757u64, 482, 9]
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "9bb4e9e19ffee47a66a7b42a49e3539c1d4640d459432cca91a68b5fa0fdd645"
+    }
+}
+
+test "shadows" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        let open: Vec<bvideo.contract.Command> = []
+        // The first shadow of a box is on top, so it comes last.
+        for part in ["shadow 40 40 130 90 232,163,92,1 0 0 0 0 8", "fill 40 40 130 90 255,255,255,1 0"
+            "shadow 240 40 130 90 192,86,106,1 0 12 12 0 0", "fill 240 40 130 90 255,255,255,1 0"
+            "shadow 440 40 130 90 18,40,46,0.5 20 0 10 30 0", "fill 440 40 130 90 255,255,255,1 20"
+            "shadow 40 200 130 90 18,40,46,0.8 12 -8 6 12 -2", "fill 40 200 130 90 255,255,255,1 12"
+            "shadow 240 200 130 90 47,111,122,1 45 0 0 24 10", "fill 240 200 130 90 255,255,255,1 45"
+            "shadow 440 200 130 90 0,0,0,0.3 16 0 18 40 0", "shadow 440 200 130 90 0,0,0,0.3 16 0 2 4 0", "fill 440 200 130 90 255,255,255,1 16"] { add_part(mut s, part, mut open)? }
+        check_sheet("shadows", mut s, [])?
+    }
+}
+
+/// `count` shadows of round boxes that fill a picture of 2048 by 2048 px. `step` moves each one further.
+priv fn many(count: u64, step: f32) -> bvideo.contract.DisplayList {
+    small(2048, 2048, [bvideo.contract.Command.BoxShadow { shape: rounded(box(0.0, 0.0, 2048.0, 2048.0), 9.0, 9.0, 9.0, 9.0), offset: at(0.0, 0.0625 + step * i.to_f32()), blur: 0.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false } for i in 0..count])
+}
+
+/// The error before a list is drawn, or none.
+priv fn refusal(list: bvideo.contract.DisplayList) -> Option<Error> {
+    let drawer = Drawer.new(0, 0)
+    match try prepare(mut drawer, list, 0) { .Ok(_) => .None, .Err(e) => .Some(e) }
+}
+
+test "the shadows of a list have one limit, in bytes" {
+    // Each takes 2048 * 2048 bytes for the shape, for the first pass and for the result.
+    assert refusal(many(10, 0.03125)) == .None
+    assert refusal(many(11, 0.03125)) == .Some(Error.TooManyShadows { command: 10 })
+    // Equal ones count once.
+    assert refusal(many(1000, 0.0)) == .None
+    // The margin that the blur reads outside of the picture counts too: with a blur of 85 px on all sides.
+    let list = small(100, 100, [bvideo.contract.Command.BoxShadow { shape: rounded(box(-500.0, -500.0, 1000.0, 1000.0), 9.0, 9.0, 9.0, 9.0), offset: at(0.0, 0.0), blur: 60.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }])
+    let drawer = Drawer.new(0, 0)
+    let plan = prepare(mut drawer, list, 0)?
+    let reach = reach_of(30.0).to_u64()
+    assert bytes_for(plan.shadows[0]) == (100 + 2 * reach) * (100 + 2 * reach) + 100 * (100 + 2 * reach) + 100 * 100
+}
+
+test "a shadow that stays is kept for the next frame, and others are forgotten" {
+    provide { std.tasks.PoolTasks } {
+        let at_offset: fn(f32) -> bvideo.contract.Command = { y => bvideo.contract.Command.BoxShadow { shape: rounded(box(10.0, 10.0, 30.0, 20.0), 5.0, 5.0, 5.0, 5.0), offset: at(0.0, y), blur: 8.0, spread: 1.0, color: hex(0x12282e, 0.5), opaque_box: false } }
+        let d = Drawer.new(0, 0)
+        let first = d.draw(small(60, 50, [at_offset(3.0), at_offset(5.0)]), [])?.bytes
+        assert d.shadows.len() == 2
+        // A mark in the kept bytes shows whether they are used.
+        d.shadows[1].cover = .Columns { bytes: Vec.filled<u8>(60 * 50, 0) }
+        let second = d.draw(small(60, 50, [at_offset(5.0), at_offset(3.0)]), [])?.bytes
+        assert second == draw_once(small(60, 50, [at_offset(3.0)]), [])?.bytes
+        d.draw(small(60, 50, [at_offset(3.0)]), [])?
+        assert d.shadows.len() == 1
+        // The other one is made again.
+        assert d.draw(small(60, 50, [at_offset(3.0), at_offset(5.0)]), [])?.bytes == first
+        d.draw(small(60, 50, []), [])?
+        assert d.shadows.is_empty()
+    }
+}
+
+test "the limits between the ways to blur a shadow" {
+    // These come from captures that went over each limit in steps of 1 px. They are too many to keep them all.
+    let size: fn(i64, i64) -> Region = { w, h => Region { left: 5, top: 5, right: 5 + w, bottom: 5 + h } }
+    assert is_small(size(32, 32)) && !is_small(size(33, 4)) && !is_small(size(32, 33))
+    assert is_small(size(29, 32)) && !is_small(size(29, 33)) && is_small(size(4, 256)) && !is_small(size(3, 257))
+    // The deviation is 1.2, so `N` is 8 and `H` is 4.
+    for (n, large) in [(10.0f32, false), (11.0, true)] {
+        let wide = sketch(rounded(box(20.0, 20.0, n, 60.0), 0.0, 0.0, 0.0, 0.0), 2.4, IDENTITY, 200, 200)?
+        let high = sketch(rounded(box(20.0, 20.0, 60.0, n), 0.0, 0.0, 0.0, 0.0), 2.4, IDENTITY, 200, 200)?
+        if wide is .Some(w) && high is .Some(h) { assert (w.box is .Some(_)) == large && (h.box is .Some(_)) == large } else { assert false }
+    }
+    assert !is_large(Extent { from: 0, to: 9, inward: 2 }, 2) && is_large(Extent { from: 0, to: 9, inward: 1 }, 2)
+    let round = rounded(box(0.0, 0.0, 90.0, 90.0), 5.0, 5.0, 5.0, 5.0).radii
+    for (w, h, room) in [(20.0f64, 20.0f64, true), (19.01, 19.01, true), (19.0, 20.0, false), (20.0, 19.0, false)] { assert has_room(round, w, h, 4) == room }
+    assert reach_of(1.99) == 4 && reach_of(2.0) == 5
+}
+
+test "the ends of a large shadow" {
+    // Without a blur that reaches the next pixel, and with a value that is too small to round up to 1.
+    assert side(0.1, Extent { from: 0, to: 20, inward: 0 }, -1, 3) == [0, 255, 255]
+    assert side(32.0, Extent { from: 0, to: 400, inward: 0 }, -96, 2) == [0, 1]
+}
+
+test "shadows of one shape with another blur are not the same" {
+    let shadow: fn(f32) -> bvideo.contract.Command = { blur => bvideo.contract.Command.BoxShadow { shape: rounded(box(10.0, 10.0, 30.0, 20.0), 5.0, 5.0, 5.0, 5.0), offset: at(0.0, 3.0), blur, spread: 0.0, color: hex(0, 1.0), opaque_box: false } }
+    let drawer = Drawer.new(0, 0)
+    assert prepare(mut drawer, small(60, 50, [shadow(8.0), shadow(9.0), shadow(8.0)]), 0)?.shadows.len() == 2
+}
+
+test "a shadow that nobody can see costs nothing" {
+    let shape = rounded(box(10.0, 10.0, 30.0, 20.0), 0.0, 0.0, 0.0, 0.0)
+    let count: fn(bvideo.contract.RoundedRect, bvideo.contract.Point, f32, f32) -> u64 = { shape, offset, blur, spread =>
+        let drawer = Drawer.new(0, 0)
+        match try prepare(mut drawer, small(60, 50, [bvideo.contract.Command.BoxShadow { shape, offset, blur, spread, color: hex(0, 1.0), opaque_box: false }]), 0) { .Ok(plan) => plan.steps.len(), .Err(_) => 9 }
+    }
+    // Under its own box, smaller than nothing, and far away.
+    assert count(shape, at(0.0, 0.0), 0.0, 0.0) == 0 && count(shape, at(0.0, 0.0), 0.0, 1.0) == 1
+    assert count(shape, at(4.0, 0.0), 8.0, -10.0) == 0 && count(shape, at(4.0, 0.0), 8.0, -9.0) == 1
+    assert count(shape, at(1000000000.0, 0.0), 8.0, 0.0) == 0
+    // Not even the largest blur makes it wider than the limit of the deviation allows.
+    assert count(shape, at(500.0, 0.0), 100000000.0, 0.0) == 0
+}
+
+test "wild shadows neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let r = std.rand.seeded(seed)
+        for _ in 0..200 {
+            let m: [f32; 6] = [0.0; 6]
+            for v in mut m { v = plain((r.below(4001).to_f64() - 2000.0) / 1000.0 * [1.0f64, 1.0, 0.0, 0.00001, 10000.0][r.below(5)]) }
+            let radius = [0.0f32, 3.0, 1000.0][r.below(3)]
+            let list = small(23, 17, [
+                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                .BoxShadow { shape: rounded(box(wild(mut r), wild(mut r), wild(mut r).abs(), wild(mut r).abs()), radius, radius, 0.0, radius), offset: at(wild(mut r), wild(mut r)), blur: wild(mut r).abs(), spread: wild(mut r), color: hex(0xc0566a, 0.7), opaque_box: r.below(2) == 0 },
+                .PopTransform,
+            ])
+            match try draw_once(list, []) {
+                .Ok(f) => {
+                    for i in 0..23 * 17u64 {
+                        let alpha = f.bytes[i * 4 + 3]
+                        assert f.bytes[i * 4] <= alpha && f.bytes[i * 4 + 1] <= alpha && f.bytes[i * 4 + 2] <= alpha
+                    }
+                },
+                // Where `f32` cannot hold the shape.
+                .Err(e) => { assert e == Error.TooLarge { command: 1 } },
+            }
+        }
+    }
+}
+
+test "a shadow under an opaque box goes on for one pixel of the box" {
+    let (shape, none) = (rounded(box(10.0, 20.0, 30.0, 12.0), 6.0, 1.0, 0.5, 0.0), rounded(box(5.0, 6.0, 0.0, 9.0), 0.0, 0.0, 0.0, 0.0))
+    assert smaller(shape) == rounded(box(11.0, 21.0, 28.0, 10.0), 5.0, 0.0, 0.0, 0.0)
+    // Nothing is left of a slim one.
+    assert smaller(rounded(box(4.0, 5.0, 1.5, 11.0), 0.0, 0.0, 0.0, 0.0)) == none
+    // A box with round corners keeps its smooth cut, also where a radius of 1 px or less leaves a square corner.
+    assert hole_of(rounded(box(10.0, 20.0, 30.0, 12.0), 1.0, 1.0, 1.0, 1.0), true, IDENTITY, 60, 50).corners is .None
+    assert hole_of(rounded(box(10.0, 20.0, 30.0, 12.0), 0.0, 0.0, 0.0, 0.0), true, IDENTITY, 60, 50).corners is .Some(_)
+}
+
+test "a shadow with a radius that f32 cannot hold on the surface is an error" {
+    let far = bvideo.contract.Transform { a: 100000000000.0, b: 0.0, c: 0.0, d: 100000000000.0, e: 0.0, f: 0.0 }
+    let side = 40000000000000000000000000000.0f32
+    let r = 10000000000000000000000000000.0f32
+    let shadow = bvideo.contract.Command.BoxShadow { shape: rounded(box(0.0, 0.0, side, side), r, r, r, r), offset: at(0.0, 0.0), blur: 4.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }
+    provide { std.tasks.PoolTasks } { assert problem(small(60, 50, [.PushTransform { matrix: far }, shadow, .PopTransform])) == .Some(Error.TooLarge { command: 1 }) }
+}

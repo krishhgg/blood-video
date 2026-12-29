@@ -1,0 +1,446 @@
+namespace bvideo.draw
+
+// The blurred coverage of a box shadow. docs/contracts/display-list.md has the steps, "Shadows".
+
+/// Most memory for the shadows of one list, in bytes, with what is needed while they are made. Equal ones
+/// count once.
+pub const MAX_SHADOW_BYTES: u64 = 134217728
+
+/// The largest standard deviation. Chromium does not blur more either.
+priv const MAX_DEVIATION: f64 = 128.0
+
+/// What a shadow depends on: the numbers of its shape and matrix, the deviation and the size of the surface.
+@derive(Eq)
+priv struct ShadowKey { numbers: [f64; 21] }
+
+/// Whole pixels, also outside of the surface: columns `left..right` of rows `top..bottom`.
+@derive(Copy, Eq, Show)
+priv struct Region { left: i64, top: i64, right: i64, bottom: i64 }
+
+priv fn Region.width(r: Region) -> u64 { std.num.max(r.right - r.left, 0).to_u64() }
+priv fn Region.height(r: Region) -> u64 { std.num.max(r.bottom - r.top, 0).to_u64() }
+priv fn Region.is_empty(r: Region) -> bool { r.left >= r.right || r.top >= r.bottom }
+priv fn Region.meet(a: Region, b: Region) -> Region {
+    Region { left: std.num.max(a.left, b.left), top: std.num.max(a.top, b.top), right: std.num.min(a.right, b.right), bottom: std.num.min(a.bottom, b.bottom) }
+}
+priv fn Region.grown(r: Region, by: i64) -> Region { Region { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by } }
+
+/// A shadow that has a place, but no coverage yet.
+priv struct Sketch {
+    key: ShadowKey
+    shape: bvideo.contract.RoundedRect
+    matrix: Matrix
+    deviation: f64
+    /// The part on the surface.
+    seen: Region
+    /// The part of the shape that the blur reads for it. Empty for `box`.
+    read: Region
+    /// The columns and rows of a large upright box, which needs no blur.
+    box: Option<[Extent; 2]>
+    /// Whether an upright square shape keeps its corners. Else they go to quarters of rows, as those of all others.
+    fine: bool
+}
+
+/// The whole pixels from one side of a large box to the other. `inward` sides of the two were moved into the box.
+@derive(Copy, Eq, Show)
+priv struct Extent { from: i64, to: i64, inward: i64 }
+
+/// How the coverage lies in memory.
+priv enum Cover {
+    /// The coverage is the product of both, but full for all pixels in `middle`.
+    Sides { across: Vec<u8>, down: Vec<u8>, middle: Region },
+    Rows { bytes: Vec<u8> },
+    Columns { bytes: Vec<u8> },
+}
+
+priv struct Shadow { key: ShadowKey, seen: Region, cover: Cover }
+
+/// Prepares the shadow of `shape`. None if it is not on the surface. Fails if a radius on the surface does not fit
+/// an `f32`.
+priv fn sketch(shape: bvideo.contract.RoundedRect, blur: f32, m: Matrix, width: u32, height: u32) -> Option<Sketch> fails { bvideo.contract.TooFar } {
+    let r = shape.rect
+    if m.a * m.d == m.b * m.c || r.width <= 0.0 || r.height <= 0.0 { return .None }
+    // Half of the blur, times the geometric mean of the lengths that the sides of a unit square get.
+    let scale = ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt()
+    let deviation = std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION)
+    let (x0, y0) = (r.x.to_f64(), r.y.to_f64())
+    let (x1, y1) = (x0 + r.width.to_f64(), y0 + r.height.to_f64())
+    let first = place(m, Spot { x: x0, y: y0 })
+    let (low, high) = (first, first)
+    for corner in [Spot { x: x1, y: y0 }, Spot { x: x1, y: y1 }, Spot { x: x0, y: y1 }] {
+        let p = place(m, corner)
+        low = Spot { x: std.f64.min(low.x, p.x), y: std.f64.min(low.y, p.y) }
+        high = Spot { x: std.f64.max(high.x, p.x), y: std.f64.max(high.y, p.y) }
+    }
+    let surface = Region { left: 0, top: 0, right: width.to_i64(), bottom: height.to_i64() }
+    let square = all_square(shape)
+    let upright = is_axial(m)
+    let count = (deviation * 6.0).ceil().to_i64()
+    if square && upright && count > 0 {
+        let box: [Extent; 2] = [extent(low.x, high.x), extent(low.y, high.y)]
+        if is_large(box[0], count) && is_large(box[1], count) {
+            let seen = Region { left: box[0].from, top: box[1].from, right: box[0].to, bottom: box[1].to }.grown(count).meet(surface)
+            return if seen.is_empty() { .None } else { .Some(Sketch { key: key_of(shape, deviation, m, width, height), shape, matrix: m, deviation, seen, read: Region { left: 0, top: 0, right: 0, bottom: 0 }, box: .Some(box), fine: true }) }
+        }
+    }
+    let whole = whole_around(low.x, low.y, high.x, high.y)
+    let reach = reach_of(deviation)
+    let (cast, matrix) = if upright && !square && deviation * 3.0 >= 1.0 {
+        // A large one with round corners has its sides on whole pixels.
+        let wide = on_pixels(shape, m, whole)?
+        if has_room(wide.radii, high.x - low.x, high.y - low.y, reach) { (wide, IDENTITY) } else { (shape, m) }
+    } else { (shape, m) }
+    let seen = whole.grown(reach).meet(surface)
+    if seen.is_empty() { return .None }
+    .Some(Sketch { key: key_of(cast, deviation, matrix, width, height), shape: cast, matrix, deviation, seen, read: seen.grown(reach).meet(whole), box: .None, fine: deviation == 0.0 || is_small(whole) })
+}
+
+priv fn key_of(s: bvideo.contract.RoundedRect, deviation: f64, m: Matrix, width: u32, height: u32) -> ShadowKey {
+    let (r, c) = (s.rect, s.radii)
+    let short: [f32; 12] = [r.x, r.y, r.width, r.height, c.top_left.x, c.top_left.y, c.top_right.x, c.top_right.y, c.bottom_right.x, c.bottom_right.y, c.bottom_left.x, c.bottom_left.y]
+    let numbers: [f64; 21] = [0.0; 21]
+    for i in 0..12u64 { numbers[i] = short[i].to_f64() }
+    let long: [f64; 9] = [m.a, m.b, m.c, m.d, m.e, m.f, deviation, width.to_f64(), height.to_f64()]
+    for i in 0..9u64 { numbers[12 + i] = long[i] }
+    ShadowKey { numbers }
+}
+
+/// To a whole pixel, halves up.
+priv fn near(v: f64) -> i64 { to_whole((single(v) + 0.5).floor()) }
+
+priv fn extent(low: f64, high: f64) -> Extent {
+    let (a, b) = (single(low), single(high))
+    let (from, to) = (near(a), near(b))
+    Extent { from, to, inward: if from.to_f64() > a { 1i64 } else { 0 } + if to.to_f64() < b { 1i64 } else { 0 } }
+}
+
+/// Whether both ends of a blur fit between the sides. `count` is 6 deviations in whole pixels.
+priv fn is_large(e: Extent, count: i64) -> bool { count / 2 >= e.inward && e.to - e.from > count / 2 * 2 + 2 - e.inward * 2 }
+
+/// At most 32 columns, and 1024 pixels if the columns are rounded up to a multiple of 4.
+priv fn is_small(r: Region) -> bool { r.width() <= 32 && (r.width() + 3) / 4 * 4 * r.height() <= 1024 }
+
+/// Whether the blurs of opposite corners do not touch in a shape of this size.
+priv fn has_room(c: bvideo.contract.Radii, width: f64, height: f64, reach: i64) -> bool {
+    let most: fn(f32, f32) -> i64 = { a, b => std.num.max(a.to_f64().ceil().to_i64(), b.to_f64().ceil().to_i64()) }
+    let across = most(c.top_left.x, c.bottom_left.x) + most(c.top_right.x, c.bottom_right.x)
+    let down = most(c.top_left.y, c.top_right.y) + most(c.bottom_left.y, c.bottom_right.y)
+    let free = reach * 2 + 2
+    to_whole(single(width).ceil()) >= across + free && to_whole(single(height).ceil()) >= down + free
+}
+
+/// To 1/4096 px. The numbers of a list are `f32`, so a side that is meant to be on a whole pixel can be next to
+/// it, and is there again after this.
+priv fn single(v: f64) -> f64 { to_step(v, 4096.0) }
+
+/// The whole pixels that a box touches.
+priv fn whole_around(left: f64, top: f64, right: f64, bottom: f64) -> Region {
+    Region { left: to_whole(single(left).floor()), top: to_whole(single(top).floor()), right: to_whole(single(right).ceil()), bottom: to_whole(single(bottom).ceil()) }
+}
+
+
+priv fn all_square(s: bvideo.contract.RoundedRect) -> bool {
+    let c = s.radii
+    is_square(c.top_left) && is_square(c.top_right) && is_square(c.bottom_right) && is_square(c.bottom_left)
+}
+
+/// `s` after an upright `m`, with `sides` in place of its own.
+priv fn on_pixels(s: bvideo.contract.RoundedRect, m: Matrix, sides: Region) -> bvideo.contract.RoundedRect fails { bvideo.contract.TooFar } {
+    let c = s.radii
+    // By row and column on the surface.
+    let out: [[bvideo.contract.Point; 2]; 2] = [[c.top_left, c.top_left], [c.top_left, c.top_left]]
+    for (radius, x, y) in [(c.top_left, -1.0f64, -1.0f64), (c.top_right, 1.0, -1.0), (c.bottom_right, 1.0, 1.0), (c.bottom_left, -1.0, 1.0)] {
+        let column = if m.a * x + m.c * y > 0.0 { 1u64 } else { 0 }
+        let row = if m.b * x + m.d * y > 0.0 { 1u64 } else { 0 }
+        let (rx, ry) = (radius.x.to_f64(), radius.y.to_f64())
+        let p = bvideo.contract.Point { x: (m.a.abs() * rx + m.c.abs() * ry).to_f32(), y: (m.b.abs() * rx + m.d.abs() * ry).to_f32() }
+        if !(p.x < std.f32.INFINITY && p.y < std.f32.INFINITY) { fail bvideo.contract.TooFar {} }
+        out[row][column] = p
+    }
+    let rect = bvideo.contract.Rect { x: sides.left.to_f32(), y: sides.top.to_f32(), width: (sides.right - sides.left).to_f32(), height: (sides.bottom - sides.top).to_f32() }
+    bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii { top_left: out[0][0], top_right: out[0][1], bottom_right: out[1][1], bottom_left: out[1][0] })
+}
+
+/// The box that a shadow belongs to, or what is left of it if the shadow goes on under its edge. Nothing of the
+/// shadow is inside.
+priv struct Hole {
+    shape: Shape
+    /// The corners of a box without round ones. This cuts whole pixels away: those with their centre inside.
+    corners: Option<[Spot; 4]>
+}
+
+priv fn hole_of(box: bvideo.contract.RoundedRect, opaque_box: bool, m: Matrix, width: u32, height: u32) -> Hole {
+    let s = if opaque_box { smaller(box) } else { box }
+    let r = s.rect
+    let (x0, y0) = (r.x.to_f64(), r.y.to_f64())
+    let (x1, y1) = (x0 + r.width.to_f64(), y0 + r.height.to_f64())
+    let corners: [Spot; 4] = [place(m, Spot { x: x0, y: y0 }), place(m, Spot { x: x1, y: y0 }), place(m, Spot { x: x1, y: y1 }), place(m, Spot { x: x0, y: y1 })]
+    let upright = is_axial(m)
+    // Chromium has the corners of others on 1/64 px, rounded down, and decides 1/128 px to the right of the centre.
+    for p in mut corners { p = if upright { Spot { x: single(p.x), y: single(p.y) } } else { Spot { x: (p.x * 64.0).floor() / 64.0 - 0.0078125, y: (p.y * 64.0).floor() / 64.0 } } }
+    Hole { shape: outline(s, m, width, height), corners: if all_square(box) { .Some(corners) } else { .None } }
+}
+
+/// `s` without 1 px at each side. Nothing is left of one that is 2 px wide or high.
+priv fn smaller(s: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect {
+    let less: fn(f32, f32) -> f32 = { v, by => std.f32.max(v - by, 0.0) }
+    let inner: fn(bvideo.contract.Point) -> bvideo.contract.Point = { p => bvideo.contract.Point { x: std.f32.max(p.x - 1.0, 0.0), y: std.f32.max(p.y - 1.0, 0.0) } }
+    let (r, c) = (s.rect, s.radii)
+    let rect = bvideo.contract.Rect { x: r.x + 1.0, y: r.y + 1.0, width: less(r.width, 2.0), height: less(r.height, 2.0) }
+    bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii { top_left: inner(c.top_left), top_right: inner(c.top_right), bottom_right: inner(c.bottom_right), bottom_left: inner(c.bottom_left) })
+}
+
+/// The pixels of row `y` with their centre inside.
+priv fn centres(corners: [Spot; 4], y: u64, width: u64) -> (u64, u64) {
+    let middle = y.to_f64() + 0.5
+    let (low, high) = (std.f64.INFINITY, -std.f64.INFINITY)
+    for i in 0..4u64 {
+        let (p, q) = (corners[i], corners[(i + 1) % 4])
+        let (p, q) = if p.y <= q.y { (p, q) } else { (q, p) }
+        if p.y < middle && middle <= q.y {
+            let x = p.x + (q.x - p.x) * ((middle - p.y) / (q.y - p.y))
+            low = std.f64.min(low, x)
+            high = std.f64.max(high, x)
+        }
+    }
+    if low >= high { return (0, 0) }
+    let to: fn(f64, f64) -> u64 = { v, end => std.f64.clamp((v + 0.5).floor(), 0.0, end).to_u64() }
+    (to(low, width.to_f64()), to(high, width.to_f64()))
+}
+
+/// Far away from every surface it does not matter where something is.
+priv fn to_whole(v: f64) -> i64 { std.f64.clamp(v, -1000000.0, 1000000.0).to_i64() }
+
+/// Bytes for the coverage, and for what is needed on the way to it.
+priv fn bytes_for(s: Sketch) -> u64 {
+    if s.box is .Some(_) { return s.seen.width() + s.seen.height() }
+    s.read.width() * s.read.height() + pass_between(s).width() * pass_between(s).height() + s.seen.width() * s.seen.height()
+}
+
+/// What the first pass makes: the pixels that are read in one direction and seen in the other.
+priv fn pass_between(s: Sketch) -> Region {
+    if s.deviation < 2.0 { Region { left: s.read.left, top: s.seen.top, right: s.read.right, bottom: s.seen.bottom } } else { Region { left: s.seen.left, top: s.read.top, right: s.seen.right, bottom: s.read.bottom } }
+}
+
+/// The widths of the three averages for deviations from 2 on, as the SVG specification gives them for `feGaussianBlur`.
+priv fn widths(deviation: f64) -> [u64; 3] {
+    // 3 * sqrt(2 * pi) / 4
+    let d = (deviation * 1.8799712059732503 + 0.5).to_u64()
+    [d, d, if d % 2 == 0 { d + 1 } else { d }]
+}
+
+/// How many pixels away the blur reads.
+priv fn reach_of(deviation: f64) -> i64 {
+    if deviation < 2.0 { return (weights(deviation).len() - 1).to_i64() }
+    let w = widths(deviation)
+    ((w[0] + w[1] + w[2] - 3) / 2).to_i64()
+}
+
+/// Weights for a pixel and those 1, 2 and so on away, for deviations below 2. They are the discrete Gaussian
+/// kernel: `exp(-t) I(n, t)` with the modified Bessel function `I` and `t` the square of the deviation. All
+/// weights together are 1, so `exp(-t)` is 1 over the sum of `I`, and no function of a math library is needed.
+priv fn weights(deviation: f64) -> Vec<f64> {
+    if deviation * 3.0 < 1.0 { return [1.0] }
+    let t = deviation * deviation
+    let bessel: Vec<f64> = []
+    let first = 1.0f64
+    for n in 0..16u64 {
+        // The terms (t/2)^(2k+n) / (k! (k+n)!).
+        if n > 0 { first *= t / 2.0 / n.to_f64() }
+        let (term, sum) = (first, first)
+        for k in 1..24u64 {
+            term *= t / 2.0 * (t / 2.0) / (k * (k + n)).to_f64()
+            sum += term
+        }
+        bessel.push(sum)
+    }
+    let all = -bessel[0]
+    for v in bessel { all += 2.0 * v }
+    let count = 2u64
+    while count < 6 && bessel[count] / all >= 0.01 { count += 1 }
+    bessel.truncate(count)
+    let kept = -bessel[0]
+    for v in bessel { kept += 2.0 * v }
+    [v / kept for v in bessel]
+}
+
+/// Makes the coverage of a shadow. The bytes do not depend on the number of workers.
+priv fn make(s: Sketch) -> Shadow needs { std.tasks.Tasks } {
+    let (width, height) = (s.seen.width(), s.seen.height())
+    if s.box is .Some(box) {
+        let across = side(s.deviation, box[0], s.seen.left, width)
+        let down = side(s.deviation, box[1], s.seen.top, height)
+        let (columns, rows) = (middle_of(s.deviation, box[0]), middle_of(s.deviation, box[1]))
+        return Shadow { key: s.key.clone(), seen: s.seen, cover: Cover.Sides { across, down, middle: Region { left: columns.from, top: rows.from, right: columns.to, bottom: rows.to } } }
+    }
+    let mask = mask_of(s)
+    let mid = pass_between(s)
+    let (wide, high) = (s.read.width(), s.read.height())
+    let (dx, dy) = (s.seen.left - s.read.left, s.seen.top - s.read.top)
+    let cover = if s.deviation < 2.0 {
+        let w = weights(s.deviation)
+        let columns = Vec.filled<u8>(mid.width() * mid.height(), 0)
+        lines(mut columns, height, mask, wide, high, true, w, [0, 0, 0], dy)
+        let bytes = Vec.filled<u8>(width * height, 0)
+        lines(mut bytes, width, columns, height, wide, true, w, [0, 0, 0], dx)
+        Cover.Rows { bytes }
+    } else {
+        let w = widths(s.deviation)
+        let rows = Vec.filled<u8>(mid.width() * mid.height(), 0)
+        lines(mut rows, width, mask, wide, wide, false, [], w, dx)
+        let bytes = Vec.filled<u8>(width * height, 0)
+        lines(mut bytes, height, rows, width, high, true, [], w, dy)
+        Cover.Columns { bytes }
+    }
+    Shadow { key: s.key.clone(), seen: s.seen, cover }
+}
+
+/// The coverage of the shape without a blur, in the rows of `read`.
+priv fn mask_of(s: Sketch) -> Vec<u8> needs { std.tasks.Tasks } {
+    let (width, height) = (s.read.width(), s.read.height())
+    let out = Vec.filled<u8>(width * height, 0)
+    if s.read.is_empty() { return out }
+    let m = s.matrix
+    let moved = Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - s.read.left.to_f64(), f: m.f - s.read.top.to_f64() }
+    let shape = trace(s.shape, moved, width.to_u32(), height.to_u32(), s.fine)
+    std.tasks.par_for_chunks_mut(mut out, width * BAND) { band, mut rows =>
+        let cells = Vec.filled(width + 2, 0i64)
+        let line = Vec.filled<u8>(width, 0)
+        for i in 0..rows.len() / width {
+            let span = cover(shape, band * BAND + i, mut cells, mut line)
+            for x in span.from..span.to { rows[i * width + x] = line[x] }
+        }
+    }
+    out
+}
+
+/// Blurs along lines. `out` gets lines of `length` pixels, one after the other. The pixels of a line in `from`
+/// are next to each other, or `stride` apart if it is `turned`. There are `count` of them, and pixel 0 of a line
+/// in `out` is pixel `shift` in `from`. Outside of `from` everything is 0. It takes `weights`, or three averages
+/// of `boxes` if there are none. Each result is rounded to a byte.
+priv fn lines(mut out: Vec<u8>, length: u64, from: Vec<u8>, stride: u64, count: u64, turned: bool, weights: Vec<f64>, boxes: [u64; 3], shift: i64) needs { std.tasks.Tasks } {
+    if from.is_empty() { return }
+    std.tasks.par_for_chunks_mut(mut out, length * 16) { chunk, mut part =>
+        let line = Vec.filled<u8>(count, 0)
+        let room: [Vec<u64>; 3] = [[], [], []]
+        for i in 0..part.len() / length {
+            let at = chunk * 16 + i
+            for k in 0..count { line[k] = if turned { from[k * stride + at] } else { from[at * stride + k] } }
+            if weights.is_empty() { average(line, boxes, shift, mut room, mut part[i * length..(i + 1) * length]) } else { weigh(line, weights, shift, mut part[i * length..(i + 1) * length]) }
+        }
+    }
+}
+
+priv fn weigh(line: Vec<u8>, weights: Vec<f64>, shift: i64, mut out: [u8]) {
+    let reach = (weights.len() - 1).to_i64()
+    for k in 0..out.len() {
+        let sum = 0.0f64
+        for d in -reach..reach + 1 {
+            let i = k.to_i64() + shift + d
+            if i >= 0 && i < line.len().to_i64() { sum += line[i.to_u64()].to_f64() * weights[d.abs().to_u64()] }
+        }
+        out[k] = to_byte(sum)
+    }
+}
+
+/// Three averages, one after the other, with one rounding at the end. Pixel `t` of a running sum has the last pixels up to `t`.
+priv fn average(line: Vec<u8>, boxes: [u64; 3], shift: i64, mut room: [Vec<u64>; 3], mut out: [u8]) {
+    let reach = ((boxes[0] + boxes[1] + boxes[2] - 3) / 2).to_i64()
+    let end = shift + out.len().to_i64() + reach
+    if end <= 0 { return }
+    let all = boxes[0] * boxes[1] * boxes[2]
+    // 2^32 / all, to the nearest.
+    let scale = (4294967296 + all / 2) / all
+    let end = end.to_u64()
+    for v in mut room { if v.len() < end { v = Vec.filled<u64>(end, 0) } }
+    let (a, b, c) = (0u64, 0u64, 0u64)
+    for t in 0..end {
+        let v = if t < line.len() { line[t].to_u64() } else { 0 }
+        room[0][t] = v
+        a += v
+        if t >= boxes[0] { a -= room[0][t - boxes[0]] }
+        room[1][t] = a
+        b += a
+        if t >= boxes[1] { b -= room[1][t - boxes[1]] }
+        room[2][t] = b
+        c += b
+        if t >= boxes[2] { c -= room[2][t - boxes[2]] }
+        let k = t.to_i64() - reach - shift
+        if k >= 0 { out[k.to_u64()] = ((c * scale + 2147483648) >> 32).to_u8() }
+    }
+}
+
+/// Coverage along one side of a large box, for `length` pixels from `start` on.
+priv fn side(deviation: f64, box: Extent, start: i64, length: u64) -> Vec<u8> {
+    let count = (deviation * 6.0).ceil().to_i64()
+    let half = count / 2
+    let out: Vec<u8> = []
+    if box.inward + count % 2 < 2 {
+        // Of the pixel whose near end is `d` pixels inside of an edge.
+        let part: fn(i64, i64, i64, f64) -> f64 = { d, count, half, deviation => if d >= std.num.max(half - 1, 0) { 1.0 } else if d < half - count { 0.0 } else { spline((d.to_f64() + 0.5) / (deviation * 2.0)) } }
+        for x in start..start + length.to_i64() {
+            let v = 255.0 * (part(x - box.from, count, half, deviation) + part(box.to - 1 - x, count, half, deviation) - 1.0)
+            out.push(if v < 0.00003 { 0 } else { std.f64.min(v.ceil(), 255.0).to_u8() })
+        }
+        return out
+    }
+    // A smaller box with one pixel of it repeated. Its center is not that of the blur.
+    let middle = middle_of(deviation, box)
+    let size = half * 2 + 3 - box.inward * 2
+    let shift = half.to_f64() + 0.5 - deviation * 3.0
+    for x in start..start + length.to_i64() {
+        let d = if x < middle.from { x - box.from } else if x < middle.to { middle.from - box.from } else { x - box.to + size }
+        let v = 255.0 * (spline((d.to_f64() + shift) / (deviation * 2.0)) - spline(((d - size + count - half * 2).to_f64() + shift) / (deviation * 2.0)))
+        out.push(v.floor().to_u8())
+    }
+    out
+}
+
+/// The pixels between both ends of a blur. Where these columns and rows meet, a shadow is full.
+priv fn middle_of(deviation: f64, box: Extent) -> Extent {
+    let half = (deviation * 6.0).ceil().to_i64() / 2
+    Extent { from: box.from + half + 2 - box.inward, to: box.to - half + box.inward, inward: 0 }
+}
+
+/// The area below three averages of width 1 on top of each other, up to `t`.
+priv fn spline(t: f64) -> f64 {
+    if t <= -1.5 { return 0.0 }
+    if t >= 1.5 { return 1.0 }
+    if t < -0.5 { return (t + 1.5) * (t + 1.5) * (t + 1.5) / 6.0 }
+    if t > 0.5 { return 1.0 - (1.5 - t) * (1.5 - t) * (1.5 - t) / 6.0 }
+    0.5 + 0.75 * t - t * t * t / 3.0
+}
+
+/// Writes the coverage of row `y` of the surface, which has to be in `seen`, into the columns of `seen`.
+priv fn shadow_row(s: Shadow, y: u64, mut out: Vec<u8>) {
+    let (left, width, height) = (s.seen.left.to_u64(), s.seen.width(), s.seen.height())
+    let row = y - s.seen.top.to_u64()
+    match s.cover {
+        .Sides { across, down, middle } => {
+            let part = down[row].to_u32()
+            let within = y.to_i64() >= middle.top && y.to_i64() < middle.bottom
+            for i in 0..width {
+                let x = (left + i).to_i64()
+                out[left + i] = if within && x >= middle.left && x < middle.right { 255 } else { mul255(across[i].to_u32(), part).to_u8() }
+            }
+        },
+        .Rows { bytes } => { for i in 0..width { out[left + i] = bytes[row * width + i] } },
+        .Columns { bytes } => { for i in 0..width { out[left + i] = bytes[i * height + row] } },
+    }
+}
+
+/// Makes the shadows of a list in its order. Those of the last list are used again, and all others of it are forgotten.
+priv fn make_all(mut kept: Vec<Shadow>, sketches: Vec<Sketch>) needs { std.tasks.Tasks } {
+    let ready: Vec<Option<Shadow>> = []
+    for s in sketches {
+        let old = kept.find_index { k => k.key == s.key }
+        ready.push(if old is .Some(i) { (try kept.swap_remove(i)).ok() } else { .None })
+    }
+    kept.clear()
+    for i in 0..sketches.len() {
+        match ready[i].take() {
+            .Some(shadow) => kept.push(move shadow),
+            .None => kept.push(make(sketches[i])),
+        }
+    }
+}

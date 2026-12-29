@@ -15,14 +15,15 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs, images and opacity layers. Shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images and opacity layers.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
 ## Limits
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
-- **Layers.** Opacity layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count.
+- **Layers.** Opacity layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0.
+- **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -36,7 +37,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - Coverage and blending use whole numbers.
 - The picture is drawn in bands of 32 rows, in parallel. A row depends only on the list, so the number of threads and the band height change nothing.
 
-Tests pin the SHA-256 of five pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
+Tests pin the SHA-256 of six pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
 
 ## Drawing like Chromium
 
@@ -83,12 +84,46 @@ What counts as a drawing or a group inside:
 
 `capture_layers.mjs` records 433 drawings over noise, most of them in groups. 362 of them have the bytes of Chromium in every pixel. 26 others have texts, round corners, turned edges or gradients, which differ a little also without a group, and the opacity makes that smaller. The last 45 have images, and differ by 1 step in up to 58 pixels, except for the places between two weights below.
 
+### Shadows
+
+[The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.
+
+A shadow counts as a drawing in a group, also if its colour is clear. It always needs a layer, also if it is alone. So a box with its own shadow is two drawings. A shadow whose offset, blur and spread are all 0 does not count.
+
+`capture_shadows.mjs` records 346 cases of 160 by 120 px: 196 picked ones, 100 random ones without a box, and 50 random cards, whose box has an opaque colour. The random ones were recorded after the rules were written down. No case has a text. "Changed" are the pixels that differ from the ground in either picture or between the two. "By a side" is at most 2 px from a side of the box or of the cut, and "by a corner" at most 4 px from a round corner.
+
+| | Changed | Differ | By more than 1 step | Largest |
+| --- | --- | --- | --- | --- |
+| Picked, away from the box | 784,073 | 6,299 (0.80%) | 10 | 2 |
+| Picked, by a side | 49,315 | 1,548 | 836 | 228 |
+| Picked, by a corner | 330,740 | 32,643 | 8,454 | 92 |
+| Random, away from the box | 246,743 | 4,084 (1.66%) | 7 | 2 |
+| Random, by a side | 17,314 | 998 | 163 | 102 |
+| Random, by a corner | 51,269 | 8,369 | 1,602 | 52 |
+| Cards, away from the box | 116,733 | 1,885 (1.61%) | 0 | 1 |
+| Cards, by a side | 22,654 | 1,225 | 378 | 7 |
+| Cards, by a corner | 89,874 | 8,949 | 2,752 | 50 |
+
+124 cases have the bytes of Chromium. Flat areas differ by at most 1 step.
+
+The difference of 228 is one pixel of a turned box, see "The cut of a shadow along a turned box" below. The other large ones are at round corners without a blur, where the outline of every round corner differs. In 39 of the picked cases the box is not drawn, so that the end of the shadow under it shows. In a page it is hidden, except at the edge.
+
+- **Missed lines.** Away from the box, at least 99% of the changed pixels should be equal and none should differ by more than 1 step. The random cases have 98.34% and the cards 98.39%. 17 pixels in five cases differ by 2 steps: two turned ones, and three with a large spread and elliptical or unevenly round shapes.
+- **SSIM** should be 0.9995 or better for each case. Seven of the 346 have less. Six have elliptical corners of 20 by 4 px or 35 by 25 px without a blur, with 0.9983 to 0.9993. One is a circle with a spread of 21 px and a blur of 30 px, with 0.99948, although no pixel differs by more than 1 step.
+- **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 482 of 165,757 pixels differ by more. 473 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other nine differ by 5 to 11 steps.
+
 ### Known differences
 
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
+- **Shadows under a transform that stretches.** If a box is scaled by different factors, Chromium sometimes ends its shadow too early, with a hard edge. Where we saw it, the end was at 3 standard deviations of the unscaled blur. The edge had up to 28 steps at `scale(2, 0.3)`, and 2 to 10 at milder ones. We do not know the whole condition. The edge was there for `scale(2, 0.3)` around a box at whole pixels, and also around one at `left: 60px; top: 100.2px`. It was not there for `matrix(2, 0, 0, 0.3, 60, 100)` around a box at 0, 0, except inside a layer. We draw the whole shadow. Up to a stretch of 4 to 1 the pass lines for whole pages hold, with an SSIM of 0.9875 or better. From about 5 to 1 on they do not: SSIM is 0.973 to 0.983, and 0.949 if the picture is little more than the box.
+- **Large blurs of round boxes.** From a blur of 200 px on, Chromium's shadow has seams of up to 39 steps at the borders of its tiles. Ours has none.
+- **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 59 steps, as at round corners without a shadow.
+- **The cut of a shadow along a turned box.** A pixel whose centre is less than 0.02 px from the edge can be on the other side of it. Then it has all of the shadow or none. In most captures this happens to 1 to 4 pixels of a box. For a square that is turned by exactly 45 degrees, where many centres lie on the edge, it was 35.
 - **Slim images.** An image that lies inside of one row or one column of pixels covers 1 step less in Chromium than we draw. The same holds for a box.
 - **Scaled images in a clip.** If a transform scales an image to exactly its own size, and a clip that is a box ends inside of a pixel, the pixels at that edge can differ by 1 step.
+- **An image moved with its clip.** In the three captures of an image in a clip that is moved by 0.1 and 0.3 px, one pixel differs by up to 3 steps.
+- **Box clips inside each other.** If two of them end in the same pixel, we multiply their coverage. Chromium intersects the boxes first. For three clips that cover 0.5, 1 and 0.6 of a pixel we draw 77 of 255, and Chromium 128. This is a fault, and it will be fixed.
 - **Plain clips.** Two ways to blend a layer differ by at most 1 step, and Chromium chooses by the clips around it. Our rule for that is in "Opacity". Where it should choose wrongly, the steps add up: 25 layers with an opacity of 1% to 3% on top of each other differ by up to 25 steps on a dark ground.
 - **Places in images cut by a clip.** Chromium counts the columns of an image from the edge of a clip that is a box, and we count from the edge of the image. If a place falls exactly between two weights, this can change it. In 2 of 16 captures of scaled images in such clips one column differs, by up to 9 steps.
 - **Places in images on large pages.** Where a place in an upright image falls exactly between two weights of the filter, the last digit decides. That digit depends on where the picture stands on the page. For Chromium it is the place in the browser's own tile, as far as the captures show, and for us the place in the frame. So whole rows or columns of a scaled image can differ, and more on noise than on photos. On pages of up to 480 by 360 px it hardly happens: of 410,935 pixels of scaled noise none differs by more than 1 step, and 78 by 1. In the 62 upright cells of `images.png` one column of one cropped image differs, by up to 13 steps. On the page `image-translucent` seven columns differ by 1 step, and none if we count from the tile. We do not, because a frame must not depend on tiles.
@@ -110,10 +145,11 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | transform-nested | 0.99984 | 0 | 43 |
 | transform-text | 0.99994 | 0 | 61 |
 | text-colours | 0.99987 | 0 | 55 |
-| image-fixed | 0.99995 | 0 | 40 |
+| image-fixed | 0.99996 | 0 | 40 |
 | image-scaled | 0.99996 | 0 | 27 |
 | image-translucent | 0.99999 | 0 | 9 |
-| opacity | 0.99993 | 0 | 20 |
+| opacity | 0.99998 | 0 | 20 |
+| shadows | 0.99936 | 0 | 94 |
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9998 (turned by 6 degrees), 0.9997 (scaled by 2) and 0.9999 (moved by 0.4 px). The ten colours of `text-colours` have 0.9996 to 0.9997.
 
@@ -140,6 +176,20 @@ A JPEG of 4000 by 3000 px (4.8 MB) that covers 1920 by 1080. Release build, Linu
 | Turned, larger than half size | 49 ms | 47 ms | 8 ms | 7 to 12 ms |
 
 The whole program takes 73 MB. A frame needs no copy of its bytes: the 8.3 MB are drawn in place.
+
+## Speed of shadows
+
+The shadow of the title card's picture: 640 by 800 px, turned by 2 degrees, a radius of 36 px and a blur of 80 px, on an empty picture of 1920 by 1080. Release build, Linux arm64 with 16 cores, on a busy machine (load 17).
+
+| | 1 thread | 8 threads |
+| --- | --- | --- |
+| Shadow that moves in each frame | 13 to 14 ms | 2.5 to 7 ms |
+| Shadow that stays | 4 to 5 ms | 0.6 to 1 ms |
+| The same list without a shadow | 0.1 to 0.2 ms | 0.04 to 0.1 ms |
+
+A shadow is kept for the next frame and used again if the shape, the transform and the blur stay the same. Its colour may change. It is forgotten after a frame without it.
+
+The most work that a list can ask for is the limit of 128 MiB full of shadows. That took 0.3 to 1.7 s with 1 thread and 0.05 to 0.23 s with 8, at a load of 13. The slowest are those with a blur of just under 4 px.
 
 ## For the code that writes display lists
 
