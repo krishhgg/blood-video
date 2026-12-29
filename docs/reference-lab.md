@@ -53,7 +53,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 ### Translucent images
 
-`image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, and three times on top of itself. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+`image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, three times on top of itself, and shrunk to 0.7 and 0.3 of its size on coloured boxes. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
 
 ### Backgrounds under images
 
@@ -72,9 +72,9 @@ All 48 pages were captured on Linux arm64:
 | --- | --- | --- | --- | --- | --- |
 | `transform-text.png` | text under `scale(2)` | 766 | 1 | 0.9999998 | 0.99996 |
 | `image-scaled.png` | the rotated and scaled image | 11,797 | 9 | 0.9998 | 0.9952 |
-| `image-translucent.png` | all four translucent images | 14,730 | 15 | 0.9998 | 0.9919 |
+| `image-translucent.png` | all translucent images | 16,770 | 15 | 0.9998 | 0.9919 |
 
-In `image-translucent.png` the upright and the scaled image differ by 1 step, the three layers by up to 3, and the turned one by up to 15.
+In `image-translucent.png` the upright image and the three scaled ones differ by 1 step, the three layers by up to 3, and the turned one by up to 15.
 
 The title card frames 31 to 148 also differ on arm64, because they show a rotated and scaled image. Frames 0 to 30, frame 149 and all observed values were identical. That render was made before the frames had grey text edges.
 

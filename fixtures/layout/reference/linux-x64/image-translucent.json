@@ -1,13 +1,13 @@
 {
   "name": "image-translucent",
-  "width": 640,
+  "width": 760,
   "height": 360,
   "elements": [
     {
       "path": "root",
       "tag": "div",
       "display": "block",
-      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "box": { "x": 0, "y": 0, "width": 760, "height": 360 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0]
     },
@@ -78,6 +78,38 @@
       "tag": "img",
       "display": "block",
       "box": { "x": 340, "y": 210, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 570, "y": 40, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 594, "y": 58, "width": 112, "height": 84 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 570, "y": 210, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 626, "y": 252, "width": 48, "height": 36 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0]
     }
