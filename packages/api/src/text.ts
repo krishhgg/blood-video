@@ -12,7 +12,8 @@ export function listKey(texts: readonly string[]): string {
 
 /** The JSON of a value that was made from JSON. */
 export function jsonOf(value: unknown): string {
-  if (typeof value !== "object" || value === null) return stringify(value);
+  // The props go through this in every frame, and stringify is several times faster. Object.prototype is behind Array.prototype.
+  if (typeof value !== "object" || value === null || !("toJSON" in [])) return stringify(value);
   let text = "";
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) text += `${i === 0 ? "" : ","}${jsonOf(value[i])}`;
