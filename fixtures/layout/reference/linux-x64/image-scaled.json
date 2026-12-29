@@ -1,0 +1,76 @@
+{
+  "name": "image-scaled",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 50, "y": 50, "width": 160, "height": 200 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.3, 0, 0, 1.3, 0, 0)",
+      "transformOrigin": "80px 100px",
+      "paintedBounds": { "x": 26, "y": 20, "width": 208, "height": 260 }
+    },
+    {
+      "path": "root.0.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 50, "y": 50, "width": 160, "height": 200 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 26, "y": 20, "width": 208, "height": 260 }
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 280, "y": 60, "width": 160, "height": 200 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 280, "y": 60, "width": 160, "height": 200 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.14, 0, 0, 1.14, 0, 0)",
+      "transformOrigin": "80px 100px",
+      "paintedBounds": { "x": 268.79998779296875, "y": 46, "width": 182.4000244140625, "height": 228 }
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 470, "y": 90, "width": 130, "height": 170 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.997564, 0.0697565, -0.0697565, 0.997564, 8, 0)",
+      "transformOrigin": "65px 85px",
+      "paintedBounds": { "x": 472.2290344238281, "y": 85.67288208007812, "width": 141.54190063476562, "height": 178.65423583984375 }
+    },
+    {
+      "path": "root.2.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 470, "y": 90, "width": 136, "height": 170 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.06, 0, 0, 1.06, 0, 0)",
+      "transformOrigin": "68px 85px",
+      "paintedBounds": { "x": 467.80322265625, "y": 80.30070495605469, "width": 156.37890625, "height": 189.81712341308594 }
+    }
+  ]
+}

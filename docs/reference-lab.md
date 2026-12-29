@@ -8,6 +8,8 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
+| `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
@@ -31,6 +33,50 @@ npx remotion render TitleCard out/video.mp4 --concurrency=2
 ```
 
 The PT Serif copy avoids the letter pairs `fi` and `fl`, because that font replaces them with ligatures.
+
+## Layout references
+
+Each page has one `#root` element with a fixed size. `fonts.css` only makes the page work when you open it in a browser. The capture fails if any text was not drawn with the font file that its style asks for. That includes bold faked from the Regular file. It also fails if an image cannot be decoded.
+
+```sh
+npm --prefix tools/reference ci
+(cd tools/reference && npx playwright install --with-deps --only-shell chromium)
+node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
+```
+
+`verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
+
+To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
+
+### Backgrounds under images
+
+The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
+
+### Other machines
+
+- **Layout JSON must match exactly on Linux x64 and arm64.** A reviewer's arm64 capture of the first 41 pages gave the same JSON files byte for byte.
+- **Pictures may differ by 1 step of 255 where text is drawn under a scale transform.** In that capture, 40 of 41 pictures were identical. In `transform-text.png`, 766 pixels in the `scale(2)` text differed by 1 step.
+- The references are from x64. `verify-layout.mjs --against` needs every byte to match, so it reports that picture on arm64. Compare it there with a largest difference of 1.
+
+The six pages added after that capture have not been drawn on arm64 yet.
+
+### What the JSON holds
+
+All numbers are CSS pixels from the top left of `#root`. The browser reports layout in steps of 1/64 px.
+
+- `path`: the child indexes from `#root`, counting elements only and including `<br>`.
+- `box`: the border box before transforms. `padding` and `border` are top, right, bottom, left.
+- `transform`, `transformOrigin`, `paintedBounds`: present when a transform changes the element. `paintedBounds` is the upright rectangle around the transformed box.
+- `fragments`: one rectangle per line for an inline element.
+- `text[].lines[]`: the pieces of one text node, one entry per line. `y` and `height` cover the font's ascent and descent, not the CSS line height. The browser does not expose the line box itself.
+- `baseline`: computed as `y` plus the ascent that the browser reports for the font. It is not measured directly.
+- `glyphs[]`: one entry per character, from the browser's text range rectangles. Left edges round down and right edges round up to 1/64 px, so neighbours can overlap by one step. Spaces that collapse, or that end a wrapped line, have no entry. `text` holds the characters of the source, so a line break in the source stays `\n`, although it is drawn as a space.
+
+### Browser and text settings
+
+`environment.json` has the browser version, our flags, the full command line, the OS and the Node version. The captured version is Chrome Headless Shell 161.0.8219.4 from Playwright 1.66.1, at scale factor 1.
+
+No flag sets text contrast or gamma, so the browser's defaults apply. The capture records their effect. It draws the same words white on black and black on white, and lists the strength of matching pixels. On Linux, a pixel with strength 128 of 255 in white on black has 110 or 111 in black on white. So text is not blended by plain coverage, and dark text comes out lighter. `--disable-lcd-text` keeps edges grey, and the capture confirms that no pixel is coloured.
 
 ## Clean room
 

@@ -1,0 +1,63 @@
+{
+  "name": "percentages",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 320, "height": 90 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 106.65625, "height": 45 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 64, "y": 122, "width": 480, "height": 72 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 124, "y": 122, "width": 240, "height": 72 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 194, "width": 320, "height": 94 },
+      "padding": [32, 32, 32, 32],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 32, "y": 226, "width": 256, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}

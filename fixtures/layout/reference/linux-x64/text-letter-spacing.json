@@ -1,0 +1,358 @@
+{
+  "name": "text-letter-spacing",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": 0, "kerning": "auto", "ascent": 29, "descent": 8 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 3,
+              "width": 278.390625,
+              "height": 37,
+              "baseline": 32,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 24.28125 },
+                { "index": 1, "text": "a", "x": 24.265625, "width": 14.15625 },
+                { "index": 2, "text": "r", "x": 38.40625, "width": 10.765625 },
+                { "index": 3, "text": "r", "x": 49.15625, "width": 10.765625 },
+                { "index": 4, "text": "o", "x": 59.90625, "width": 15.171875 },
+                { "index": 5, "text": "w", "x": 75.0625, "width": 20.390625 },
+                { "index": 6, "text": " ", "x": 95.4375, "width": 6.828125 },
+                { "index": 7, "text": "B", "x": 102.25, "width": 17.234375 },
+                { "index": 8, "text": "e", "x": 119.46875, "width": 14.09375 },
+                { "index": 9, "text": "n", "x": 133.546875, "width": 16.65625 },
+                { "index": 10, "text": "d", "x": 150.1875, "width": 15.546875 },
+                { "index": 11, "text": ",", "x": 165.71875, "width": 6.828125 },
+                { "index": 12, "text": " ", "x": 172.53125, "width": 6.8125 },
+                { "index": 13, "text": "6", "x": 179.328125, "width": 14.9375 },
+                { "index": 14, "text": ":", "x": 194.25, "width": 9.171875 },
+                { "index": 15, "text": "4", "x": 203.40625, "width": 14.953125 },
+                { "index": 16, "text": "5", "x": 218.34375, "width": 14.9375 },
+                { "index": 17, "text": " ", "x": 233.265625, "width": 6.8125 },
+                { "index": 18, "text": "a", "x": 240.0625, "width": 14.15625 },
+                { "index": 19, "text": "m", "x": 254.203125, "width": 24.1875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 44, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": 2, "kerning": "auto", "ascent": 29, "descent": 10 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 46,
+              "width": 350.859375,
+              "height": 39,
+              "baseline": 75,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 26.109375 },
+                { "index": 1, "text": "a", "x": 26.09375, "width": 20.953125 },
+                { "index": 2, "text": "r", "x": 47.03125, "width": 12.453125 },
+                { "index": 3, "text": "r", "x": 59.46875, "width": 12.46875 },
+                { "index": 4, "text": "o", "x": 71.921875, "width": 19.9375 },
+                { "index": 5, "text": "w", "x": 91.84375, "width": 24.96875 },
+                { "index": 6, "text": " ", "x": 116.796875, "width": 9.484375 },
+                { "index": 7, "text": "B", "x": 126.265625, "width": 19.1875 },
+                { "index": 8, "text": "e", "x": 145.4375, "width": 19.375 },
+                { "index": 9, "text": "n", "x": 164.796875, "width": 19.9375 },
+                { "index": 10, "text": "d", "x": 184.71875, "width": 20.9375 },
+                { "index": 11, "text": ",", "x": 205.640625, "width": 7.5625 },
+                { "index": 12, "text": " ", "x": 213.1875, "width": 9.5 },
+                { "index": 13, "text": "6", "x": 222.671875, "width": 19.78125 },
+                { "index": 14, "text": ":", "x": 242.4375, "width": 7.984375 },
+                { "index": 15, "text": "4", "x": 250.40625, "width": 19.625 },
+                { "index": 16, "text": "5", "x": 270.015625, "width": 19.609375 },
+                { "index": 17, "text": " ", "x": 289.609375, "width": 9.484375 },
+                { "index": 18, "text": "a", "x": 299.078125, "width": 20.953125 },
+                { "index": 19, "text": "m", "x": 320.015625, "width": 30.84375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 88, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": -1, "kerning": "auto", "ascent": 29, "descent": 8 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 91,
+              "width": 258.390625,
+              "height": 37,
+              "baseline": 120,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 23.28125 },
+                { "index": 1, "text": "a", "x": 23.265625, "width": 13.15625 },
+                { "index": 2, "text": "r", "x": 36.40625, "width": 9.765625 },
+                { "index": 3, "text": "r", "x": 46.15625, "width": 9.765625 },
+                { "index": 4, "text": "o", "x": 55.90625, "width": 14.171875 },
+                { "index": 5, "text": "w", "x": 70.0625, "width": 19.390625 },
+                { "index": 6, "text": " ", "x": 89.4375, "width": 5.828125 },
+                { "index": 7, "text": "B", "x": 95.25, "width": 16.234375 },
+                { "index": 8, "text": "e", "x": 111.46875, "width": 13.09375 },
+                { "index": 9, "text": "n", "x": 124.546875, "width": 15.65625 },
+                { "index": 10, "text": "d", "x": 140.1875, "width": 14.546875 },
+                { "index": 11, "text": ",", "x": 154.71875, "width": 5.828125 },
+                { "index": 12, "text": " ", "x": 160.53125, "width": 5.8125 },
+                { "index": 13, "text": "6", "x": 166.328125, "width": 13.9375 },
+                { "index": 14, "text": ":", "x": 180.25, "width": 8.171875 },
+                { "index": 15, "text": "4", "x": 188.40625, "width": 13.953125 },
+                { "index": 16, "text": "5", "x": 202.34375, "width": 13.9375 },
+                { "index": 17, "text": " ", "x": 216.265625, "width": 5.8125 },
+                { "index": 18, "text": "a", "x": 222.0625, "width": 13.15625 },
+                { "index": 19, "text": "m", "x": 235.203125, "width": 23.1875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 132, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": 3.36, "kerning": "auto", "ascent": 29, "descent": 10 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 134,
+              "width": 378.0625,
+              "height": 39,
+              "baseline": 163,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 27.46875 },
+                { "index": 1, "text": "a", "x": 27.453125, "width": 22.3125 },
+                { "index": 2, "text": "r", "x": 49.75, "width": 13.8125 },
+                { "index": 3, "text": "r", "x": 63.546875, "width": 13.828125 },
+                { "index": 4, "text": "o", "x": 77.359375, "width": 21.296875 },
+                { "index": 5, "text": "w", "x": 98.640625, "width": 26.328125 },
+                { "index": 6, "text": " ", "x": 124.953125, "width": 10.859375 },
+                { "index": 7, "text": "B", "x": 135.796875, "width": 20.53125 },
+                { "index": 8, "text": "e", "x": 156.3125, "width": 20.734375 },
+                { "index": 9, "text": "n", "x": 177.03125, "width": 21.296875 },
+                { "index": 10, "text": "d", "x": 198.3125, "width": 22.3125 },
+                { "index": 11, "text": ",", "x": 220.609375, "width": 8.921875 },
+                { "index": 12, "text": " ", "x": 229.515625, "width": 10.84375 },
+                { "index": 13, "text": "6", "x": 240.34375, "width": 21.15625 },
+                { "index": 14, "text": ":", "x": 261.484375, "width": 9.34375 },
+                { "index": 15, "text": "4", "x": 270.8125, "width": 20.984375 },
+                { "index": 16, "text": "5", "x": 291.78125, "width": 20.953125 },
+                { "index": 17, "text": " ", "x": 312.71875, "width": 10.859375 },
+                { "index": 18, "text": "a", "x": 323.5625, "width": 22.296875 },
+                { "index": 19, "text": "m", "x": 345.84375, "width": 32.21875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 176, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": 0.35, "kerning": "auto", "ascent": 29, "descent": 8 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 179,
+              "width": 285.390625,
+              "height": 37,
+              "baseline": 208,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 24.640625 },
+                { "index": 1, "text": "a", "x": 24.625, "width": 14.5 },
+                { "index": 2, "text": "r", "x": 39.109375, "width": 11.109375 },
+                { "index": 3, "text": "r", "x": 50.203125, "width": 11.125 },
+                { "index": 4, "text": "o", "x": 61.3125, "width": 15.515625 },
+                { "index": 5, "text": "w", "x": 76.8125, "width": 20.75 },
+                { "index": 6, "text": " ", "x": 97.546875, "width": 7.171875 },
+                { "index": 7, "text": "B", "x": 104.703125, "width": 17.578125 },
+                { "index": 8, "text": "e", "x": 122.265625, "width": 14.453125 },
+                { "index": 9, "text": "n", "x": 136.703125, "width": 17 },
+                { "index": 10, "text": "d", "x": 153.6875, "width": 15.90625 },
+                { "index": 11, "text": ",", "x": 169.578125, "width": 7.171875 },
+                { "index": 12, "text": " ", "x": 176.734375, "width": 7.171875 },
+                { "index": 13, "text": "6", "x": 183.890625, "width": 15.28125 },
+                { "index": 14, "text": ":", "x": 199.15625, "width": 9.515625 },
+                { "index": 15, "text": "4", "x": 208.65625, "width": 15.296875 },
+                { "index": 16, "text": "5", "x": 223.9375, "width": 15.296875 },
+                { "index": 17, "text": " ", "x": 239.21875, "width": 7.15625 },
+                { "index": 18, "text": "a", "x": 246.359375, "width": 14.515625 },
+                { "index": 19, "text": "m", "x": 260.859375, "width": 24.53125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 220, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 28, "lineHeight": 44, "letterSpacing": 8, "kerning": "auto", "ascent": 29, "descent": 10 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 222,
+              "width": 470.859375,
+              "height": 39,
+              "baseline": 251,
+              "text": "Marrow Bend, 6:45 am",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 0, "width": 32.109375 },
+                { "index": 1, "text": "a", "x": 32.09375, "width": 26.953125 },
+                { "index": 2, "text": "r", "x": 59.03125, "width": 18.453125 },
+                { "index": 3, "text": "r", "x": 77.46875, "width": 18.46875 },
+                { "index": 4, "text": "o", "x": 95.921875, "width": 25.9375 },
+                { "index": 5, "text": "w", "x": 121.84375, "width": 30.96875 },
+                { "index": 6, "text": " ", "x": 152.796875, "width": 15.484375 },
+                { "index": 7, "text": "B", "x": 168.265625, "width": 25.1875 },
+                { "index": 8, "text": "e", "x": 193.4375, "width": 25.375 },
+                { "index": 9, "text": "n", "x": 218.796875, "width": 25.9375 },
+                { "index": 10, "text": "d", "x": 244.71875, "width": 26.9375 },
+                { "index": 11, "text": ",", "x": 271.640625, "width": 13.5625 },
+                { "index": 12, "text": " ", "x": 285.1875, "width": 15.5 },
+                { "index": 13, "text": "6", "x": 300.671875, "width": 25.78125 },
+                { "index": 14, "text": ":", "x": 326.4375, "width": 13.984375 },
+                { "index": 15, "text": "4", "x": 340.40625, "width": 25.625 },
+                { "index": 16, "text": "5", "x": 366.015625, "width": 25.609375 },
+                { "index": 17, "text": " ", "x": 391.609375, "width": 15.484375 },
+                { "index": 18, "text": "a", "x": 407.078125, "width": 26.953125 },
+                { "index": 19, "text": "m", "x": 434.015625, "width": 36.84375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 264, "width": 260, "height": 56 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 20, "lineHeight": 28, "letterSpacing": 3, "kerning": "auto", "ascent": 21, "descent": 7 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 264,
+              "width": 220.125,
+              "height": 28,
+              "baseline": 285,
+              "text": "Spacing changes",
+              "glyphs": [
+                { "index": 0, "text": "S", "x": 0, "width": 14.75 },
+                { "index": 1, "text": "p", "x": 14.734375, "width": 16.53125 },
+                { "index": 2, "text": "a", "x": 31.25, "width": 16.53125 },
+                { "index": 3, "text": "c", "x": 47.765625, "width": 15.15625 },
+                { "index": 4, "text": "i", "x": 62.90625, "width": 7.9375 },
+                { "index": 5, "text": "n", "x": 70.828125, "width": 15.8125 },
+                { "index": 6, "text": "g", "x": 86.625, "width": 16.546875 },
+                { "index": 7, "text": " ", "x": 103.15625, "width": 8.34375 },
+                { "index": 8, "text": "c", "x": 111.484375, "width": 15.15625 },
+                { "index": 9, "text": "h", "x": 126.625, "width": 15.828125 },
+                { "index": 10, "text": "a", "x": 142.4375, "width": 16.53125 },
+                { "index": 11, "text": "n", "x": 158.953125, "width": 15.8125 },
+                { "index": 12, "text": "g", "x": 174.75, "width": 16.53125 },
+                { "index": 13, "text": "e", "x": 191.265625, "width": 15.421875 },
+                { "index": 14, "text": "s", "x": 206.671875, "width": 13.453125 }
+              ]
+            },
+            {
+              "x": 0,
+              "y": 292,
+              "width": 216.53125,
+              "height": 28,
+              "baseline": 313,
+              "text": "where lines wrap",
+              "glyphs": [
+                { "index": 16, "text": "w", "x": 0, "width": 19.40625 },
+                { "index": 17, "text": "h", "x": 19.390625, "width": 15.8125 },
+                { "index": 18, "text": "e", "x": 35.1875, "width": 15.421875 },
+                { "index": 19, "text": "r", "x": 50.59375, "width": 10.46875 },
+                { "index": 20, "text": "e", "x": 61.046875, "width": 15.421875 },
+                { "index": 21, "text": " ", "x": 76.453125, "width": 8.359375 },
+                { "index": 22, "text": "l", "x": 84.796875, "width": 7.9375 },
+                { "index": 23, "text": "i", "x": 92.71875, "width": 7.921875 },
+                { "index": 24, "text": "n", "x": 100.625, "width": 15.828125 },
+                { "index": 25, "text": "e", "x": 116.4375, "width": 15.40625 },
+                { "index": 26, "text": "s", "x": 131.828125, "width": 13.453125 },
+                { "index": 27, "text": " ", "x": 145.265625, "width": 8.359375 },
+                { "index": 28, "text": "w", "x": 153.609375, "width": 19.421875 },
+                { "index": 29, "text": "r", "x": 173.015625, "width": 10.46875 },
+                { "index": 30, "text": "a", "x": 183.46875, "width": 16.53125 },
+                { "index": 31, "text": "p", "x": 199.984375, "width": 16.546875 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

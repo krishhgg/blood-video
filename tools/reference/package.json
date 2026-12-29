@@ -1,0 +1,16 @@
+{
+  "name": "blood-video-reference",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "install-browser": "playwright install --only-shell chromium",
+    "layout": "node capture-layout.mjs",
+    "verify": "node verify-layout.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}
