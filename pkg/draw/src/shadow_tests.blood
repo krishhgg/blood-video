@@ -307,3 +307,58 @@ test "a shadow with a radius that f32 cannot hold on the surface is an error" {
     let shadow = bvideo.contract.Command.BoxShadow { shape: rounded(box(0.0, 0.0, side, side), r, r, r, r), offset: at(0.0, 0.0), blur: 4.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }
     provide { std.tasks.PoolTasks } { assert problem(small(60, 50, [transform(far), shadow, .PopTransform])) == .Some(Error.TooLarge { command: 1 }) }
 }
+
+/// Boxes whose shadow has a side half way between two pixels, at 42,403 places on Linux x86-64.
+test "sides of a shadow half way between two pixels" {
+    provide { std.sys.Host } {
+        // Right and silent, right with a warning, wrong and silent, wrong with a warning.
+        let counts: [u64; 4] = [0; 4]
+        for row in std.sys.Fs.read_text("pkg/draw/testdata/shadow-ties.tsv")?.split("\n") {
+            if row == "" { continue }
+            let c = row.split("\t")
+            let number: fn(str) -> f64 = { s => std.num.parse_f64(s) ?? 0.0 }
+            let (down, last, scale, offset, length, moved, tie) = (c[0] == "y", c[1] == "last", number(c[2]), number(c[3]), number(c[4]), number(c[5]), number(c[6]))
+            for i in 0..c[7].len() {
+                let drawn = c[7].byte(i)
+                // Neither side: the picture was compared by itself, see docs/drawing.md.
+                if drawn == '?' { continue }
+                let p = (i * 3).to_f64()
+                let at_place = (p + moved).to_f32().to_f64()
+                let size = length.to_f32()
+                let (shape, shift, m): (bvideo.contract.RoundedRect, bvideo.contract.Point, [f64; 6]) = if down {
+                    (rounded(box(0.0, 0.0, 30.0, size), 0.0, 0.0, 0.0, 0.0), at(0.0, offset.to_f32()), [0.44999998807907104, 0.0, 0.0, scale, 8.25, at_place])
+                } else {
+                    (rounded(box(0.0, 0.0, size, 30.0), 0.0, 0.0, 0.0, 0.0), at(offset.to_f32(), 0.0), [scale, 0.0, 0.0, 0.44999998807907104, at_place, 8.25])
+                }
+                let cast = shape.outside(0.0, shift)?
+                let side = extents(cast.rect, Matrix { a: m[0], b: 0.0, c: 0.0, d: m[3], e: m[4], f: m[5] })[if down { 1u64 } else { 0 }]
+                let got = if last { side.to } else { side.from }
+                let high = (p + tie + 0.5).to_i64()
+                assert got == high || got == high - 1
+                let wrong = (got == high) != (drawn == '1')
+                let warned = is_shadow_unsure(shape, shift, 4.0, 0.0, m, if down { 720 } else { 1080 }, if down { 1080 } else { 720 })
+                counts[if wrong { 2u64 } else { 0 } + if warned { 1u64 } else { 0 }] += 1
+            }
+        }
+        assert counts == [30843, 515, 865, 10180]
+    }
+}
+
+test "which shadows can differ by a pixel" {
+    // The lower side is at 308.5. We draw it to 309, and the sum from the tile gives 308, as Chromium does.
+    let (scale, moved) = (0.44999998807907104f64, 256.29998779296875f64)
+    let unsure: fn(f32, f64, f32, u32) -> bool = { blur, moved, radius, height =>
+        is_shadow_unsure(rounded(box(0.0, 0.0, 30.0, 34.0), radius, radius, radius, radius), at(0.0, 82.0), blur, 0.0, [0.45, 0.0, 0.0, 0.44999998807907104, 8.25, moved], 200, height)
+    }
+    assert extents(box(0.0, 82.0, 30.0, 34.0), Matrix { a: 0.45, b: 0.0, c: 0.0, d: scale, e: 8.25, f: moved })[1].to == 309
+    assert unsure(4.0, moved, 0.0, 1080)
+    // Not if no side is near a tie, without a blur, with round corners, or below the picture.
+    assert !unsure(4.0, moved + 0.25, 0.0, 1080) && !unsure(0.0, moved, 0.0, 1080) && !unsure(4.0, moved, 5.0, 1080) && !unsure(4.0, moved, 0.0, 200)
+    // The same side of a taller box. In a picture of 290 rows only its upper end can be seen.
+    let tall: fn(u32) -> bool = { height => is_shadow_unsure(rounded(box(0.0, 0.0, 30.0, 116.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 4.0, 0.0, [0.45, 0.0, 0.0, 0.44999998807907104, 8.25, 256.29998779296875], 200, height) }
+    assert tall(1080) && !tall(290)
+    // Upright by a quarter turn, the same side is one of columns.
+    assert is_shadow_unsure(rounded(box(0.0, 0.0, 30.0, 34.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 82.0), 4.0, 0.0, [0.0, 0.45, scale, 0.0, moved, 8.25], 1080, 200)
+    // Nothing is told about a list that cannot be drawn.
+    assert !is_shadow_unsure(rounded(box(0.0, 0.0, 3.0e38, 30.0), 0.0, 0.0, 0.0, 0.0), at(3.0e38, 0.0), 4.0, 3.0e38, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], 200, 200)
+}
