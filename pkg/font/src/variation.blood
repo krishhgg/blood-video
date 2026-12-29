@@ -82,9 +82,13 @@ priv fn check_bend(d: [u8], t: Table, bends: u64) fails { Malformed } {
     if kept != 3 { fail malformed(t, 8, .BadValue) }
 }
 
-/// The lightest and the boldest weight, if the font has an axis for it.
+/// The lightest and the boldest weight, if the font has an axis for it. They are whole numbers from 1 to
+/// 1000, as in CSS. If none lies on the axis, both are the next one.
 pub fn Font.weight_range(f: Font) -> Option<(u32, u32)> {
-    f.axis.map({ move a => (floor_div(a.least + 65535, 65536).to_u32(), floor_div(a.most, 65536).to_u32()) })
+    let .Some(a) = f.axis else { return .None }
+    let low = std.num.max(1, std.num.min(floor_div(a.least + 65535, 65536), 1000))
+    let high = std.num.max(1, std.num.min(floor_div(a.most, 65536), 1000))
+    .Some((low.to_u32(), std.num.max(low, high).to_u32()))
 }
 
 /// The weight for text that asks for `wanted`, in a font face for the weights `from` to `to`: the
@@ -191,8 +195,10 @@ priv fn stored_change(d: [u8], t: Table, store: u64, list: u64, row: u64, weight
     let regions = store + u32_at(d, t, store + 2)?
     if u16_at(d, t, regions)? != 1 { fail malformed(t, regions, .BadValue) }
     if list >= u16_at(d, t, store + 6)? { return 0 }
-    let data = store + u32_at(d, t, store + 8 + 4 * list)?
-    if data + 6 > t.len { return 0 }
+    // An offset of 0 means that there is no such list.
+    let offset = u32_at(d, t, store + 8 + 4 * list)?
+    let data = store + offset
+    if offset == 0 || data + 6 > t.len { return 0 }
     let listed = u16_at(d, t, data + 4)?
     spend(mut work, 1 + listed, t, data)?
     if !list_usable(d, t, data, u16_at(d, t, regions + 2)?) { return 0 }

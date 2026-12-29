@@ -129,7 +129,8 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     check_glyphs(outlines, d)?
 
     let hvar: Option<Widths> = .None
-    if dir.find(HVAR) is .Some(t) {
+    // A font without an axis has no use for it.
+    if axis.is_some() && dir.find(HVAR) is .Some(t) {
         if t.len == 0 { fail malformed(t, 0, .Truncated) }
         hvar = .Some(read_widths(d, t))
     }

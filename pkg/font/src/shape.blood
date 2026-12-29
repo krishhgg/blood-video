@@ -42,6 +42,8 @@ priv const CHAR_WORK: u64 = 3_000
 
 /// Largest move of one glyph by all rules together, in font units.
 priv const MAX_SHIFT: i64 = 1073741824
+/// Widest glyph in font units, so that its product with any size stays inside 64 bits.
+priv const MAX_UNITS: i64 = 2147483647
 /// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
 priv const MAX_WIDTH: i64 = 72057594037927936
 
@@ -87,8 +89,9 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         }
         // No glyph is narrower than nothing.
         let units = std.num.max(0, advance_units(f, c.glyph)? + width_change(f, c.glyph, options.weight, mut work)?)
+        // Chromium's numbers overflow here, which only a damaged font can reach. Ours do much later.
+        if units > MAX_UNITS { fail OutOfRange.Position }
         let advance = advance_of(f, units, drawn_size(size))
-        // Chromium's numbers overflow here, which only a damaged font can reach.
         if options.weight.place != 0 && advance >= 32768 * ONE { fail OutOfRange.Position }
         // Text that is too small to draw has no width, not even a negative one.
         if drawn_size(size) > 0 { advance += scale(f, s.advance, size) }
