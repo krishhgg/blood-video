@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
+import { realPath } from "./real-path.ts";
 
 export interface Asset {
   /** Relative to the project root, with forward slashes. */
@@ -76,7 +77,7 @@ export interface PublicFiles {
 
 /** Every file below `folder`. Links are followed, except out of `root` or back into a folder that contains them. */
 export function walk(root: string, folder: string, found: PublicFiles = { files: [], folders: [], unreadable: [], outside: [] }, parents: readonly string[] = []): PublicFiles {
-  const real = realpathSync(folder);
+  const real = realPath(folder);
   if (parents.includes(real)) return found;
   found.folders.push(real);
   if (!isInside(root, real)) {
@@ -94,4 +95,4 @@ export function walk(root: string, folder: string, found: PublicFiles = { files:
 }
 
 /** The real location of a path that may not exist yet. */
-export const realLocation = (path: string): string => (existsSync(path) || path === dirname(path) ? realpathSync(path) : join(realLocation(dirname(path)), basename(path)));
+export const realLocation = (path: string): string => (existsSync(path) || path === dirname(path) ? realPath(path) : join(realLocation(dirname(path)), basename(path)));

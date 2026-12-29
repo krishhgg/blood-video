@@ -1,5 +1,6 @@
 // `<p {...props} key="k" />` is the one kind of JSX that esbuild turns into React.createElement(), as React asks,
-// and it leaves out the position. The source map still has it: only JSX maps such a call to a "<".
+// and it leaves out the position. The source map still has it. esbuild marks
+// each of these calls as pure and maps it to the "<" of its element.
 import { SourceMap, type SourceMapPayload } from "node:module";
 
 const PLACEHOLDER = '"blood-video:positions"';
@@ -22,11 +23,11 @@ export function addKeyedPositions(script: string, mapText: string): string {
   const sources = new Map(payload.sources.map((name, index) => [name, payload.sourcesContent[index]?.split("\n")]));
   const positions: [string, number, number][] = [];
   const lines = script.split("\n").map((text, line) =>
-    text.replace(/(\/\* @__PURE__ \*\/ )?\(0, \w+\.createElement\)\(/g, (call, pure: string | undefined, column: number) => {
-      const start = column + (pure?.length ?? 0);
-      const entry = map.findEntry(line, start);
-      if (!("originalSource" in entry) || entry.generatedLine !== line || entry.generatedColumn < column || entry.generatedColumn > start) return call;
+    text.replace(/\/\* @__PURE__ \*\/ \(0, \w+\.createElement\)\(/g, (call, column: number) => {
+      const entry = map.findEntry(line, column + call.indexOf("("));
+      if (!("originalSource" in entry)) return call;
       const { originalSource, originalLine, originalColumn } = entry;
+      // A call that the user marked as pure maps to its own name.
       if (sources.get(originalSource)?.[originalLine]?.[originalColumn] !== "<") return call;
       positions.push([originalSource, originalLine + 1, originalColumn + 1]);
       return `bloodVideoKeyedJsx(${positions.length - 1}, `.padEnd(call.length);

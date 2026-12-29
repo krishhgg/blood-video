@@ -20,7 +20,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
 
-The folder must be missing, empty or hold an earlier bundle. The bundler replaces that bundle's files and deletes nothing else.
+The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
 
 The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
@@ -35,7 +35,7 @@ The same project gives the same bytes in any folder. Files from this repository 
 
 ## Project root
 
-The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. For anything else, pass a larger folder with `--root`.
+The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
 
 ## What the writing API must provide
 

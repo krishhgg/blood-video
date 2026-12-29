@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { realPath } from "./real-path.ts";
 
 /**
  * What the bundler needs from the package that implements the writing API.
@@ -22,7 +23,7 @@ export interface ApiPackage extends ApiManifest {
 export function readApiPackage(path: string): ApiPackage {
   const manifestPath = join(path, "package.json");
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
-  const folder = realpathSync(path);
+  const folder = realPath(path);
   const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
   if (!manifest?.setup || !manifest.jsxRuntime || !manifest.provides?.["remotion"]) {
     throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime" and "provides" with an entry for "remotion".`);
@@ -30,7 +31,7 @@ export function readApiPackage(path: string): ApiPackage {
   const absolute = (file: string) => {
     const target = join(folder, file);
     if (!existsSync(target)) throw new Error(`${manifestPath}: "bloodVideo" names ${file}, which does not exist.`);
-    return realpathSync(target);
+    return realPath(target);
   };
   return {
     folder,

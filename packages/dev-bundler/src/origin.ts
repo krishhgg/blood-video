@@ -1,15 +1,10 @@
 // Where a file really comes from: the npm packages `remotion` and `@remotion/*`, or a place outside the project.
-// All paths are real paths.
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { isInside, toPosix } from "./assets.ts";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { isInside, realLocation, toPosix } from "./assets.ts";
+import { realPath } from "./real-path.ts";
 
-export interface NpmRemotion {
-  name: string;
-  folder: string;
-}
-
-/** A file that goes into the bundle, and the import that asked for it. */
+/** A file that goes into the bundle, and the import that asked for it. Both paths are real paths. */
 export interface Import {
   file: string;
   importer: string;
@@ -17,10 +12,27 @@ export interface Import {
   specifier: string;
 }
 
-/** Without regard to case, because macOS and Windows find `remotion` under any spelling. */
-export const REMOTION = /^(remotion|@remotion\/[^/]+)$/i;
+// Without regard to case, because macOS and Windows find `remotion` under any spelling.
+const NAME = /^(remotion|@remotion\/[^/]+)$/i;
+const FOLDER = /\/node_modules\/(remotion|@remotion\/[^/]+)$/i;
+const ON_THE_WAY = /^.*?\/node_modules\/(remotion|@remotion\/[^/]+)(?=\/|$)/i;
+const IN_NODE_MODULES = /\/node_modules\/(@[^/]+\/)?[^@/][^/]*$/;
 
 const above = (folder: string): string[] => [folder, ...(folder === dirname(folder) ? [] : above(dirname(folder)))];
+
+/** `path`, and what it becomes each time a link in it is followed. */
+function trail(path: string): string[] {
+  const link = above(path).findLast((step) => lstatSync(step, { throwIfNoEntry: false })?.isSymbolicLink());
+  return link === undefined ? [path] : [path, ...trail(join(resolve(dirname(link), readlinkSync(link)), relative(link, path)))];
+}
+
+function namesIn(folder: string): string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return []; // Missing, or not a folder.
+  }
+}
 
 function manifestName(folder: string): string {
   try {
@@ -32,50 +44,60 @@ function manifestName(folder: string): string {
 
 export class Origins {
   readonly #root: string;
-  /** Real folders of installed packages that code in this bundle can import by name. */
-  readonly #packages = new Set<string>();
-  /** Folders installed as remotion, whatever their manifest says. */
-  readonly #installed: NpmRemotion[] = [];
+  readonly #entry: string;
+  /** Packages that code in this bundle can import by name: the real folder, and the paths that lead there. */
+  readonly #installed = new Map<string, string[]>();
 
-  constructor(root: string, files: readonly string[], imports: readonly Import[]) {
+  constructor(root: string, entry: string, imports: readonly Import[]) {
     this.#root = root;
-    const folders = new Set([root, ...[...files, ...imports.map(({ importer }) => importer)].map(dirname)].flatMap(above));
-    for (const folder of folders) {
+    this.#entry = entry;
+    for (const folder of new Set([root, ...imports.map(({ importer }) => dirname(importer))].flatMap(above))) {
       const modules = join(folder, "node_modules");
-      if (!existsSync(modules)) continue;
-      const names = readdirSync(modules).flatMap((name) => (/^@remotion$/i.test(name) ? readdirSync(join(modules, name)).map((inner) => `${name}/${inner}`) : [name]));
-      for (const name of names.filter((name) => REMOTION.test(name) && existsSync(join(modules, name)))) {
-        this.#installed.push({ name: name.toLowerCase(), folder: realpathSync(join(modules, name)) });
+      const names = namesIn(modules).flatMap((name) => (name.startsWith("@") ? namesIn(join(modules, name)).map((inner) => join(name, inner)) : [name]));
+      for (const path of names.filter((name) => !name.startsWith(".")).map((name) => join(modules, name))) {
+        if (!existsSync(path)) continue;
+        const real = realPath(path);
+        this.#installed.set(real, [...(this.#installed.get(real) ?? []), ...trail(path).map(toPosix)]);
       }
     }
-    for (const { file, importer, specifier } of imports) {
-      const name = /^(@[^/]+\/)?[^@./#][^/]*/.exec(specifier)?.[0];
-      if (name === undefined) continue;
-      const modules = above(dirname(importer)).map((folder) => join(folder, "node_modules"));
-      const found = modules.map((folder) => join(folder, name)).find((folder) => existsSync(folder));
-      if (found !== undefined) this.#packages.add(realpathSync(found));
-      // The "browser" field of a package can put another package in place of the one it names.
-      const installed = /^.*\/node_modules\/(@[^/]+\/)?[^/]+(?=\/)/.exec(toPosix(file))?.[0];
-      if (installed !== undefined && modules.some((folder) => isInside(folder, file))) this.#packages.add(installed);
-    }
   }
 
-  remotion(file: string): NpmRemotion | null {
-    // Every manifest up to the package's own. A nested one may only say {"type": "module"}.
+  /** The npm remotion package that `file` belongs to. `written` is the path that led to it, before links are followed. */
+  remotion(file: string, written: string | null): string | null {
+    for (const path of written === null ? [] : trail(written)) {
+      const [folder, name] = ON_THE_WAY.exec(toPosix(path)) ?? [];
+      if (folder !== undefined && name !== undefined && !isInside(folder, this.#entry)) return name.toLowerCase();
+    }
+    // Up to the folder of the package. A manifest on the way may only say {"type": "module"}.
+    let named: string | null = null;
     for (const folder of above(dirname(file))) {
       // The project, and folders around it, may have any name.
-      if (isInside(folder, this.#root)) break;
-      const name = manifestName(folder);
-      if (REMOTION.test(name)) return { name: name.toLowerCase(), folder };
-      if (/(^|\/)node_modules(\/@[^/]+)?$/.test(toPosix(dirname(folder)))) break;
+      if (isInside(folder, this.#entry)) return null;
+      const paths = [toPosix(folder), ...(this.#installed.get(folder) ?? [])];
+      const name = paths.map((path) => FOLDER.exec(path)?.[1]).find((found) => found !== undefined);
+      if (name !== undefined) return name.toLowerCase();
+      const manifest = manifestName(folder);
+      if (NAME.test(manifest)) named ??= manifest.toLowerCase();
+      if (paths.some((path) => IN_NODE_MODULES.test(path))) return named;
     }
-    // The packages that remotion depends on are not remotion.
-    const isPartOf = (folder: string) => isInside(folder, file) && !toPosix(relative(folder, file)).split("/").includes("node_modules");
-    return this.#installed.find(({ folder }) => !isInside(folder, this.#root) && isPartOf(folder)) ?? null;
+    return null;
   }
 
-  /** The project root is the limit, except for packages that normal module resolution finds. */
-  isOutside(file: string): boolean {
-    return ![this.#root, ...this.#packages].some((folder) => isInside(folder, file));
+  /** The project root is the limit, except for installed packages that are not reached by a file path. */
+  isOutside(file: string, written: string | null, importer: string | null): boolean {
+    if (isInside(this.#root, file)) return false;
+    if (this.#package(file) === undefined) return true;
+    if (written === null || importer === null) return false;
+    // The "browser" field of a package can put another package in place of one of its own files.
+    const target = realLocation(written);
+    return ![this.#root, this.#package(importer)].some((folder) => folder !== undefined && isInside(folder, target));
+  }
+
+  #package(file: string): string | undefined {
+    return above(dirname(file)).find((folder) => this.#installed.has(folder));
   }
 }
+
+/** The path that an import names, or null if it names a package or an alias. */
+export const writtenPath = ({ importer, specifier }: Import): string | null =>
+  /^\.\.?(\/|$)/.test(specifier) || isAbsolute(specifier) ? resolve(dirname(importer), specifier) : null;

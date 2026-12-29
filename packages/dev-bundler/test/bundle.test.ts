@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createContext, runInContext } from "node:vm";
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
@@ -330,6 +330,22 @@ test("the npm package cannot come in by any other way", async (t) => {
       [[`${modules}/esm-dep/node_modules/remotion`, "../../fork"]],
       { code: "BV1003", file: "node_modules/esm-dep/index.js", line: 1, column: 15 },
     ],
+    [
+      "linked folder below the importer",
+      { ...importing("./sub/node_modules/remotion/index.js"), "project/vendor/fork/index.js": DECOY, "project/src/sub/node_modules/x/a": "" },
+      [["project/src/sub/node_modules/remotion", "../../../vendor/fork"]],
+    ],
+    [
+      "link in public/ to a linked folder elsewhere",
+      { "project/vendor/fork/index.js": DECOY, "project/sub/node_modules/@remotion/x/a": "" },
+      [["project/sub/node_modules/@remotion/r", "../../../vendor/fork"], ["project/public/r.js", "../sub/node_modules/@remotion/r/index.js"]],
+      { code: "BV1003", file: "public/r.js", line: 1, column: 1 },
+    ],
+    [
+      "package linked to a link that is remotion",
+      { ...importing("lib"), "project/vendor/fork/index.js": DECOY, "project/sub/node_modules/x/a": "" },
+      [["project/sub/node_modules/remotion", "../../vendor/fork"], [`${modules}/lib`, "../sub/node_modules/remotion"]],
+    ],
     ["link in public/", {}, [["project/public/r.js", "../node_modules/remotion/index.js"]], { code: "BV1003", file: "public/r.js", line: 1, column: 1 }],
     ["linked folder in public/", {}, [["project/public/r", "../node_modules/@remotion/shapes"]], { code: "BV1003", file: "public/r/index.js", line: 1, column: 1 }],
     [
@@ -377,6 +393,7 @@ test("files outside the project root are errors", async (t) => {
     ["absolute path", (temp) => title(`${temp}/shared/a`), [], inTitle],
     ["asset", () => title("../../shared/a.png"), [], inTitle],
     ["file next to an installed package", () => ({ ...title("../../node_modules/loose.js"), "node_modules/loose.js": "export default 1;" }), [], inTitle],
+    ["path to an installed package", () => ({ ...title("../../node_modules/lib/index.js"), ...npmPackage("lib", { "index.js": "export default 1;" }) }), [], inTitle],
     ["tsconfig alias", () => ({ ...title("shared/a"), "project/tsconfig.json": '{"compilerOptions":{"paths":{"@/*":["./src/*"],"shared/*":["../shared/*"]}}}' }), [], inTitle],
     ["linked source folder", () => title("./linked/a"), [["project/src/linked", "../../shared"]], inTitle],
     ["url() in CSS", () => ({ "project/src/styles/reset.css": "a { background: url(../../../shared/a.png) }" }), [], { code: "BV1020", file: "src/styles/reset.css", line: 1, column: 17 }],
@@ -417,7 +434,8 @@ test("files outside the project root are errors", async (t) => {
 test("installed packages may lie outside the project root", async (t) => {
   const temp = tempFolder(t);
   const root = installSample(join(temp, "apps/video"), {
-    "src/Title.tsx": 'import { a } from "@team/a";\nimport { hoisted } from "hoisted/deep/x.js";\nexport const Title = (_: { text: string }) => <i>{a}{hoisted}</i>;\n',
+    "src/Title.tsx": 'import { a } from "@team/a";\nimport { hoisted } from "hoisted/deep/x.js";\nimport c from "#c";\nexport const Title = (_: { text: string }) => <i>{a}{hoisted}{c}</i>;\n',
+    "package.json": '{"name":"video","imports":{"#c":"swaps"}}',
   });
   write(temp, {
     "packages/a/package.json": '{"name":"@team/a","main":"src/index.ts"}',
@@ -426,14 +444,15 @@ test("installed packages may lie outside the project root", async (t) => {
     "packages/b/index.js": 'exports.b = require("./lib/b.js");\n',
     "packages/b/lib/b.js": 'module.exports = "b";\n',
     ...npmPackage("hoisted", { "deep/x.js": 'export { default as hoisted } from "for-node";\n' }, { type: "module", browser: { "for-node": "for-browsers" } }),
-    ...npmPackage("for-browsers", { "index.js": 'export { default } from "./inner.js";\n', "inner.js": 'export default "h";\n' }, { type: "module" }),
+    ...npmPackage("swaps", { "index.js": 'export { default } from "./a.js";\n', "a.js": "throw 1;\n" }, { type: "module", browser: { "./a.js": "for-browsers/c.js" } }),
+    ...npmPackage("for-browsers", { "index.js": 'export { default } from "./inner.js";\n', "inner.js": 'export default "h";\n', "c.js": 'export default "c";\n' }, { type: "module" }),
   });
   mkdirSync(join(temp, "node_modules/@team"), { recursive: true });
   symlinkSync("../../packages/a", join(temp, "node_modules/@team/a"));
   symlinkSync("../packages/b", join(temp, "node_modules/b"));
   const result = succeeded(await run(root));
   const [fill] = frameInVm(text(result.files["bundle.js"]), 0) as [HostNode];
-  assert.deepEqual((fill.children[0] as HostNode).children, ["b", "h"]);
+  assert.deepEqual((fill.children[0] as HostNode).children, ["b", "h", "c"]);
 });
 
 test("an element with a key after a spread keeps its position", async (t) => {
@@ -478,6 +497,40 @@ const Places = ({ on }: { on?: boolean }) => {
   assert.match(script, /^\s*\(0, \w+\.createElement\)\("a"\);$/m, "calls that the user wrote stay as they are");
 });
 
+test("an element with a key after a spread keeps its position wherever it is", async (t) => {
+  const cases: [name: string, jsx: string, at: [line: number, column: number][]][] = [
+    ["only child", '<div><p {...p} key="1" /></div>', [[4, 6]]],
+    ["only child on its own line", '<div>\n  <p {...p} key="1" />\n</div>', [[5, 3]]],
+    ["first child", '<div><p {...p} key="1" /><i /></div>', [[4, 6]]],
+    ["first children on their own lines", '<div>\n  <p {...p} key="1" />\n  <p {...p} key="2" />\n</div>', [[5, 3], [6, 3]]],
+    ["in a fragment", '<><p {...p} key="1" /></>', [[4, 3]]],
+    ["first in a fragment", '<><p {...p} key="1" /><i /></>', [[4, 3]]],
+    ["nested", '<div><p {...p} key="1"><p {...p} key="2"><p {...p} key="3" /></p></p></div>', [[4, 6], [4, 24], [4, 42]]],
+    ["in a condition", 'yes ? <p {...p} key="1" /> : <i />', [[4, 7]]],
+    ["after an element in a condition", 'no ? <i /> : <p {...p} key="1" />', [[4, 14]]],
+    ["in map()", '<div>{[1, 2].map((n) => <p {...p} key={n} />)}</div>', [[4, 25], [4, 25]]],
+  ];
+  for (const [name, jsx, at] of cases) {
+    await t.test(name, async (t) => {
+      const title = `const p = { id: "p" };\nconst yes = p.id === "p", no = !yes;\nexport const Title = (_: { text: string }) => (\n${jsx}\n);\nvoid no;\n`;
+      const result = succeeded(await run(installSample(tempFolder(t), { "src/Title.tsx": title })));
+      const all = (node: HostNode | string): HostNode[] => (typeof node === "string" ? [] : [node, ...node.children.flatMap(all)]);
+      const found = frameInVm(text(result.files["bundle.js"]), 0).flatMap(all).filter(({ props }) => props["id"] === "p");
+      assert.deepEqual(found.map(({ source }) => source), at.map(([lineNumber, columnNumber]) => ({ fileName: "src/Title.tsx", lineNumber, columnNumber })));
+    });
+  }
+});
+
+test("calls of createElement that the user wrote stay as they are", async (t) => {
+  const title = `import { createElement } from "react";
+export const Title = ({ text }: { text: string }) => (
+  <div>{/* @__PURE__ */ createElement("u", null, text)}{text ? /* @__PURE__ */ createElement("u") : <i />}<b>{createElement("u")}</b></div>
+);
+`;
+  const script = text(succeeded(await run(installSample(tempFolder(t), { "src/Title.tsx": title }))).files["bundle.js"]);
+  assert.equal(script.match(/\(0, \w+\.createElement\)\("u"/g)?.length, 3);
+});
+
 test("names that only look like the npm package are fine", async (t) => {
   const temp = tempFolder(t);
   // The project and the repository around it may be called remotion, and tsconfig paths do not beat the redirect.
@@ -486,6 +539,52 @@ test("names that only look like the npm package are fine", async (t) => {
   const root = installSample(join(temp, "project"), { "package.json": '{"name":"remotion"}', "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }) });
   const result = succeeded(await run(root));
   assert.ok(result.inputs.every((input) => !input.path.includes("node_modules/remotion")));
+});
+
+// macOS and Windows find a file under any spelling. Linux does not, so the test needs such a disk.
+const anySpelling = existsSync(import.meta.filename.toUpperCase());
+test("a path with another spelling leads to the same file", { skip: !anySpelling && "this disk tells upper from lower case" }, async (t) => {
+  const root = installSample(tempFolder(t), {
+    "vendor/fork/index.js": DECOY,
+    "src/Title.tsx": 'import * as r from "../VENDOR/Fork/index.js";\nexport const Title = () => String(r);\n',
+  });
+  rmSync(join(root, "node_modules/remotion"), { recursive: true });
+  symlinkSync("../vendor/fork", join(root, "node_modules/remotion"));
+  assert.deepEqual((await run(root)).diagnostics.map(place), [{ code: "BV1003", file: "src/Title.tsx", line: 1, column: 20 }]);
+
+  write(root, { "src/Title.tsx": 'import a from "../PUBLIC/Mark.svg";\nexport const Title = () => <img src={a} />;\n' });
+  const { assets } = succeeded(await run(join(dirname(root), basename(root).toUpperCase())));
+  assert.deepEqual(assets.map(({ url }) => url).filter((url) => /mark/i.test(url)), ["/public/mark.svg"]);
+});
+
+test("projects and workspaces may be called remotion", async (t) => {
+  const named = '{"name":"remotion"}';
+  await t.test("a project below a larger root", async (t) => {
+    const temp = tempFolder(t);
+    const root = installSample(join(temp, "app"), { "package.json": named });
+    // npm links each workspace, the project too.
+    write(temp, { "package.json": "{}", "node_modules/x/a": "" });
+    symlinkSync("../app", join(temp, "node_modules/remotion"));
+    succeeded(await run(root, { root: temp, tsconfig: join(root, "tsconfig.json") }));
+  });
+  await t.test("a folder in the project", async (t) => {
+    const files = { "src/Title.tsx": 'import { a } from "../kit/a";\nexport const Title = () => <i>{a}</i>;\n', "kit/package.json": named, "kit/a.ts": 'export const a = "a";\n' };
+    succeeded(await run(installSample(tempFolder(t), files)));
+  });
+  await t.test("the folder around a workspace package", async (t) => {
+    const temp = tempFolder(t);
+    const root = installSample(join(temp, "app"), { "src/Title.tsx": 'import { a } from "@team/ui";\nexport const Title = () => <i>{a}</i>;\n', "node_modules/@team/x": "" });
+    write(temp, { "mono/package.json": named, "mono/ui/package.json": '{"name":"@team/ui","main":"index.js"}', "mono/ui/index.js": 'exports.a = "a";\n' });
+    symlinkSync("../../../mono/ui", join(root, "node_modules/@team/ui"));
+    succeeded(await run(root));
+  });
+});
+
+test("a file in the place of a folder of packages is no problem", async (t) => {
+  const root = installSample(tempFolder(t), { "src/node_modules": "" });
+  rmSync(join(root, "node_modules/@remotion"), { recursive: true });
+  write(root, { "node_modules/@remotion": "" });
+  succeeded(await run(root));
 });
 
 test("a package that npm installed inside remotion's folder is not remotion", async (t) => {
@@ -582,38 +681,79 @@ test("an output folder inside public/ is refused, also through a link", async (t
   succeeded(await run(root, { outFolder: join(temp, "linked-project/public-out") }));
 });
 
-test("only a folder that is missing, empty or holds a bundle is accepted, and nothing else in it is deleted", async (t) => {
+test("an output folder is replaced only if it is missing, empty or exactly a bundle", async (t) => {
   const temp = tempFolder(t);
-  const root = installSample(join(temp, "project"), { "public/old.txt": "old" });
-  const out = join(temp, "out");
-  const save = async () => writeBundle(succeeded(await run(root, { outFolder: out })), out);
-  const files = () => readdirSync(out, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length;
-  mkdirSync(out);
-  await save();
-  const before = files();
-  write(out, { "notes.txt": "mine", "assets/mine.png": "mine" });
-  rmSync(join(root, "public/old.txt"));
-  await save();
-  assert.equal(files(), before - 1 + 2, "the old asset is gone, and both added files are still there");
-  assert.equal(readFileSync(join(out, "notes.txt"), "utf8") + readFileSync(join(out, "assets/mine.png"), "utf8"), "minemine");
+  const first = succeeded(await run(installSample(join(temp, "first"), { "public/old.txt": "old" })));
+  const root = installSample(join(temp, "project"));
+  const second = succeeded(await run(root));
+  /** Every path below `folder`, with the contents of files. Links are not followed. */
+  const snapshot = (folder: string) =>
+    readdirSync(folder, { recursive: true, withFileTypes: true })
+      .map((entry) => join(entry.parentPath, entry.name))
+      .sort()
+      .map((path) => [path, lstatSync(path).isFile() ? readFileSync(path, "utf8") : ""]);
 
-  // A manifest that names other files does not get them deleted.
-  const json = readFileSync(join(out, "bundle.json"), "utf8");
-  write(temp, { "precious.txt": "mine" });
-  write(out, { "bundle.json": json.replace(/assets\/[0-9a-f]{64}\.svg/, "../precious.txt").replace(/assets\/[0-9a-f]{64}\.txt/, "notes.txt") });
-  await save();
-  assert.ok(existsSync(join(temp, "precious.txt")) && existsSync(join(out, "notes.txt")));
-
-  const refused: [string, Files][] = [["other files", { "a.txt": "" }], ["another bundle.json", { "bundle.json": '{"version":0}' }], ["a bundle.json that is not JSON", { "bundle.json": "x" }]];
-  for (const [name, contents] of refused) {
-    const folder = join(temp, name);
-    write(folder, contents);
-    assert.deepEqual((await run(root, { outFolder: folder })).diagnostics.map((d) => d.code), ["BV1018"], name);
-    const good = succeeded(await run(root));
-    assert.throws(() => writeBundle(good, folder), /something other than a bundle/);
-    assert.deepEqual(readdirSync(folder), Object.keys(contents));
+  const accepted = join(temp, "accepted/new/out");
+  writeBundle(first, accepted);
+  mkdirSync(join(temp, "accepted/empty"));
+  for (const out of [accepted, join(temp, "accepted/empty")]) {
+    succeeded(await run(root, { outFolder: out }));
+    writeBundle(second, out);
+    const names = readdirSync(out, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(out, join(entry.parentPath, entry.name)));
+    assert.deepEqual(names.sort(), [...Object.keys(second.files), ...second.copies.keys()].sort(), "nothing of the old bundle is left");
   }
-  assert.deepEqual((await run(root, { outFolder: join(root, "src/index.ts") })).diagnostics.map((d) => d.code), ["BV1018"], "a file");
+  assert.deepEqual(readdirSync(join(temp, "accepted")).sort(), ["empty", "new"]);
+  assert.deepEqual(readdirSync(join(temp, "accepted/new")), ["out"], "no temporary folder is left");
+
+  const asset = [...first.copies.keys()][0] ?? "";
+  const listed = (out: string) => join(out, asset);
+  const cases: [name: string, change: (out: string) => void][] = [
+    ["an extra file", (out) => writeFileSync(join(out, "notes.txt"), "mine")],
+    ["an extra file in assets/", (out) => writeFileSync(join(out, "assets/mine.png"), "mine")],
+    ["an extra empty folder", (out) => mkdirSync(join(out, "mine"))],
+    ["a missing file", (out) => rmSync(join(out, "bundle.js"))],
+    ["no bundle.json", (out) => rmSync(join(out, "bundle.json"))],
+    ["a bundle.json that is not JSON", (out) => writeFileSync(join(out, "bundle.json"), "x")],
+    ["a bundle.json that lists a file elsewhere", (out) => writeFileSync(join(out, "bundle.json"), readFileSync(join(out, "bundle.json"), "utf8").replace(asset, "../victim"))],
+    ["a folder with an asset's name", (out) => (rmSync(listed(out)), mkdirSync(listed(out)))],
+    ["an asset that is a link", (out) => (rmSync(listed(out)), symlinkSync(join(temp, "victim"), listed(out)))],
+    ["a script that is a link", (out) => (rmSync(join(out, "bundle.js")), symlinkSync(join(temp, "victim"), join(out, "bundle.js")))],
+    ["an extra link", (out) => symlinkSync(join(temp, "victim"), join(out, "assets/link"))],
+    ["assets/ is a link", (out) => (renameSync(join(out, "assets"), `${out}-assets`), symlinkSync(`${out}-assets`, join(out, "assets")))],
+    ["the folder is a link", (out) => (renameSync(out, `${out}-real`), symlinkSync(`${out}-real`, out))],
+    ["the folder is a link to an empty folder", (out) => (rmSync(out, { recursive: true }), mkdirSync(`${out}-empty`), symlinkSync(`${out}-empty`, out))],
+    ["a link that leads nowhere", (out) => (rmSync(out, { recursive: true }), symlinkSync("gone", out))],
+    ["a file", (out) => (rmSync(out, { recursive: true }), writeFileSync(out, "mine"))],
+    ["the golden files of the contract", (out) => (rmSync(out, { recursive: true }), cpSync(join(repository, "pkg/contract/golden"), out, { recursive: true }))],
+  ];
+  for (const [name, change] of cases) {
+    await t.test(name, async () => {
+      const place = join(temp, name.replaceAll(/\W/g, "-"));
+      const out = join(place, "out");
+      write(temp, { victim: "mine" });
+      writeBundle(first, out);
+      change(out);
+      const before = snapshot(place);
+      for (const path of [out, `${out}/`]) {
+        const { diagnostics } = await run(root, { outFolder: path });
+        assert.deepEqual(diagnostics.map((d) => d.code), ["BV1018"]);
+        assert.throws(() => writeBundle(second, path), /something other than a bundle/);
+      }
+      assert.deepEqual(snapshot(place), before);
+      assert.equal(readFileSync(join(temp, "victim"), "utf8"), "mine");
+    });
+  }
+});
+
+test("a bundle that cannot be written leaves the old one", async (t) => {
+  const temp = tempFolder(t);
+  const result = succeeded(await run(installSample(join(temp, "project"))));
+  const out = join(temp, "place/out");
+  writeBundle(result, out);
+  const before = readFileSync(join(out, "bundle.json"), "utf8");
+  assert.throws(() => writeBundle({ ...result, files: { ...result.files, "bundle.json": Buffer.from("new") }, copies: new Map([["assets/x", join(temp, "gone")]]) }, out), /ENOENT/);
+  assert.equal(readFileSync(join(out, "bundle.json"), "utf8"), before);
+  assert.deepEqual(readdirSync(join(temp, "place")), ["out"]);
 });
 
 test("source.file follows the contract, and is null when there is no file", async (t) => {

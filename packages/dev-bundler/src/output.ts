@@ -1,42 +1,58 @@
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { toPosix } from "./assets.ts";
 
-export const FILES = ["bundle.json", "bundle.js", "bundle.js.map", "styles.css"] as const;
-export type BundleFile = (typeof FILES)[number];
+export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles.css";
 
-const isFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
-
-/**
- * The files of the bundle in `folder` that a new one replaces, or null if the folder holds something else.
- * bundle.json is only believed about names that this bundler gives, so it cannot point at anything else.
- */
-export function replaceableFiles(folder: string): string[] | null {
-  if (!existsSync(folder)) return [];
+/** Whether `path` is missing, an empty folder, or a folder with exactly the files that its bundle.json lists. */
+export function isReplaceable(path: string): boolean {
+  const folder = resolve(path); // Without a final slash, which would follow a link.
+  const found = lstatSync(folder, { throwIfNoEntry: false });
+  if (found === undefined) return true;
+  if (!found.isDirectory()) return false;
+  if (readdirSync(folder).length === 0) return true;
   try {
-    const names = readdirSync(folder);
-    if (names.length === 0) return [];
-    if (names.includes("assets") && !isFolder(join(folder, "assets"))) return null;
-    const { version, script, source_map, assets } = JSON.parse(readFileSync(join(folder, "bundle.json"), "utf8")) as {
-      version: number;
-      script: { path: string };
-      source_map: { path: string };
+    const { script, source_map, stylesheets, assets } = JSON.parse(readFileSync(join(folder, "bundle.json"), "utf8")) as Record<"script" | "source_map", { path: string }> & {
+      stylesheets: { path: string }[];
       assets: { file: { path: string } }[];
     };
-    if (version !== 0 || script.path !== "bundle.js" || source_map.path !== "bundle.js.map") return null;
-    return [...FILES, ...assets.map(({ file }) => file.path).filter((path) => /^assets\/[0-9a-f]{64}(\.[a-z0-9]+)?$/.test(path))];
+    const files = new Set(["bundle.json", ...[script, source_map, ...stylesheets, ...assets.map(({ file }) => file)].map((file) => file.path)]);
+    const folders = new Set([...files].map((file) => dirname(file)));
+    const entries = readdirSync(folder, { recursive: true, withFileTypes: true }).map((entry) => ({ entry, name: toPosix(relative(folder, join(entry.parentPath, entry.name))) }));
+    // A link is neither a file nor a folder here.
+    return entries.every(({ entry, name }) => (entry.isFile() ? files.has(name) : entry.isDirectory() && folders.has(name))) && entries.filter(({ entry }) => entry.isFile()).length === files.size;
   } catch {
-    return null; // Not a folder, no bundle.json, or not one of ours.
+    return false; // No bundle.json, or not one of ours.
   }
 }
 
-export function writeBundle({ files, copies }: { files: Record<BundleFile, Uint8Array>; copies: ReadonlyMap<string, string> }, folder: string): void {
-  const old = replaceableFiles(folder);
-  if (old === null) throw new Error(`${folder} holds something other than a bundle.`);
-  // bundle.json goes last and comes back first, so that a run that stops halfway can be repeated.
-  for (const path of old.toReversed()) rmSync(join(folder, path), { force: true });
-  mkdirSync(join(folder, "assets"), { recursive: true });
-  // Readers check every file against bundle.json, so they notice one that is missing.
-  for (const name of FILES) writeFileSync(join(folder, name), files[name]);
-  // Shares the data instead of duplicating it where the file system can.
-  for (const [to, from] of copies) copyFileSync(from, join(folder, to), constants.COPYFILE_FICLONE);
+/** Writes a new folder beside `path` and then swaps the two, so nothing is written through an existing name. */
+export function writeBundle({ files, copies }: { files: Record<BundleFile, Uint8Array>; copies: ReadonlyMap<string, string> }, path: string): void {
+  const folder = resolve(path);
+  const refuse = () => new Error(`${path} holds something other than a bundle.`);
+  if (!isReplaceable(folder)) throw refuse();
+  mkdirSync(dirname(folder), { recursive: true });
+  const id = randomUUID();
+  const next = `${folder}.new-${id}`;
+  const old = `${folder}.old-${id}`;
+  try {
+    mkdirSync(next);
+    for (const [name, contents] of Object.entries(files)) writeFileSync(join(next, name), contents);
+    if (copies.size > 0) mkdirSync(join(next, "assets"));
+    // Shares the data instead of duplicating it where the file system can.
+    for (const [to, from] of copies) copyFileSync(from, join(next, to), constants.COPYFILE_FICLONE);
+    if (existsSync(folder)) renameSync(folder, old);
+    try {
+      // It may have changed while the new one was written.
+      if (!isReplaceable(old)) throw refuse();
+      renameSync(next, folder);
+    } catch (error) {
+      if (existsSync(old)) renameSync(old, folder);
+      throw error;
+    }
+  } finally {
+    rmSync(next, { recursive: true, force: true });
+  }
+  rmSync(old, { recursive: true, force: true });
 }

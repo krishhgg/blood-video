@@ -1,7 +1,7 @@
 // The phase 1 development bundler. esbuild does the parsing, linking and printing.
 // This file only decides where imports go and what is reported. A Blood bundler replaces it before release.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -10,8 +10,9 @@ import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { addKeyedPositions, KEYED_JSX } from "./keyed-jsx.ts";
-import { type Import, Origins } from "./origin.ts";
-import { type BundleFile, replaceableFiles } from "./output.ts";
+import { type Import, Origins, writtenPath } from "./origin.ts";
+import { type BundleFile, isReplaceable } from "./output.ts";
+import { realPath } from "./real-path.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -108,6 +109,7 @@ class OwnFiles {
 
 interface Context {
   root: string;
+  entry: string;
   publicFolder: string;
   api: ApiPackage;
   own: OwnFiles;
@@ -119,7 +121,8 @@ interface Context {
 
 function redirects({ root, publicFolder, api, own, assets, styleAssets }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
-  const useAsset = (file: string): Asset => {
+  const useAsset = (path: string): Asset => {
+    const file = realPath(path);
     const asset = assets.get(file) ?? describeAsset(root, publicFolder, file);
     assets.set(file, asset);
     return asset;
@@ -153,7 +156,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
 
       build.onResolve({ filter: /^react(\/|$)/ }, ({ path }) => {
         try {
-          return useOwn(realpathSync(requireFromApi.resolve(path)));
+          return useOwn(realPath(requireFromApi.resolve(path)));
         } catch {
           return failure({ code: "notFound", feature: path, message: "React does not have this entry point", fix: "Import from one that React documents." });
         }
@@ -195,7 +198,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
         }
         const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0) return { errors: found.errors };
-        styleAssets.push({ file: realpathSync(found.path), importer, specifier: path });
+        styleAssets.push({ file: realPath(found.path), importer: realPath(importer), specifier: path });
         if (!isImportableAsset(found.path)) {
           return failure({
             code: "fileType",
@@ -238,13 +241,13 @@ const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
 
 /** The last check on everything that goes into the output folder. It looks at real files, however they were reached. */
-function originProblems({ root, own, styleAssets }: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
+function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
   const isOwn = (input: string) => input.startsWith(`${OWN}:`);
   const files = new Map(
     Object.keys(inputs)
       .filter(isOnDisk)
       .sort(byText)
-      .map((input) => [input, realpathSync(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input))]),
+      .map((input) => [input, realPath(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input))]),
   );
   const ownFiles = new Set([...files].filter(([input]) => isOwn(input)).map(([, file]) => file));
   // Our own files may lie anywhere, but not when the project reaches them by a path.
@@ -255,32 +258,33 @@ function originProblems({ root, own, styleAssets }: Context, inputs: esbuild.Met
       if (file !== undefined && !(isOwn(path) && !isOwn(input))) uses.push({ file, importer, specifier: original ?? path, fromOwn: isOwn(input) });
     }
   }
-  const publicReal = new Map(publicFiles.map((file) => [file, realpathSync(file)]));
-  const origins = new Origins(root, [...files.values(), ...uses.map(({ file }) => file), ...publicReal.values()], uses);
-  const check = (file: string, fromOwn: boolean, feature: string, at: SourcePosition | null): Diagnostic[] => {
-    const remotion = origins.remotion(file);
-    if (remotion) {
-      return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion.name}", which must not be bundled`, `Import "${remotion.name}" by its name, not through an alias, a link or a file path.`, at)];
+  const origins = new Origins(root, entry, uses);
+  const check = (file: string, fromOwn: boolean, feature: string, at: SourcePosition | null, use: Import | null): Diagnostic[] => {
+    const written = use && writtenPath(use);
+    const remotion = origins.remotion(file, written);
+    if (remotion !== null) {
+      return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
     }
-    return !fromOwn && origins.isOutside(file) ? [outsideRoot(feature, at)] : [];
+    return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };
   const start = (file: string): SourcePosition => ({ file: toPosix(relative(root, file)), line: 1, column: 1 });
 
   const bad = new Map<string, Diagnostic>();
-  for (const [input, file] of files) for (const found of check(file, isOwn(input), start(file).file, start(file))) bad.set(file, found);
-  for (const { file, fromOwn } of uses) for (const found of check(file, fromOwn, start(file).file, start(file))) bad.set(file, found);
+  for (const [input, file] of files) for (const found of check(file, isOwn(input), start(file).file, start(file), null)) bad.set(file, found);
+  for (const use of uses) for (const found of check(use.file, use.fromOwn, start(use.file).file, start(use.file), use)) bad.set(use.file, found);
 
   const problems: Diagnostic[] = [];
-  for (const { file, importer, specifier, fromOwn } of uses) {
+  for (const use of uses) {
+    const { file, importer, specifier, fromOwn } = use;
     // Only the imports that lead into a bad package or folder, not the hundreds inside it.
     if (!bad.has(file) || bad.has(importer)) continue;
-    const written = new RegExp(`(url\\(\\s*["']?|["'])${literal(specifier)}`);
+    const pattern = new RegExp(`(url\\(\\s*["']?|["'])${literal(specifier)}`);
     const { file: name } = start(importer);
-    problems.push(...check(file, fromOwn, specifier, fromOwn ? null : (locate(name, readFileSync(importer, "utf8"), written)?.at ?? start(importer))));
+    problems.push(...check(file, fromOwn, specifier, fromOwn ? null : (locate(name, readFileSync(importer, "utf8"), pattern)?.at ?? start(importer)), use));
   }
   // An import with a pattern does not say which files it brought in.
   if (problems.length === 0) problems.push(...bad.values());
-  for (const [file, real] of publicReal) problems.push(...check(real, false, start(file).file, start(file)));
+  for (const file of publicFiles) problems.push(...check(realPath(file), false, start(file).file, start(file), { file, importer: file, specifier: file }));
   return problems;
 }
 
@@ -374,8 +378,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (!statSync(options.entry, { throwIfNoEntry: false })?.isFile()) {
     return fail(problem("badOption", options.entry, "this entry file does not exist", "Pass the file that calls registerRoot(), such as src/index.ts."));
   }
-  const entry = realpathSync(options.entry);
-  const root = options.root === undefined ? nearestPackageFolder(dirname(entry)) : existsSync(options.root) ? realpathSync(options.root) : null;
+  const entry = realPath(options.entry);
+  const root = options.root === undefined ? nearestPackageFolder(dirname(entry)) : existsSync(options.root) ? realPath(options.root) : null;
   if (root === null) {
     return fail(problem("badOption", options.root ?? "project root", "the project root was not found", "Add a package.json to the project, or pass an existing folder as the root."));
   }
@@ -392,8 +396,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
     return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
   }
-  if (options.outFolder !== undefined && replaceableFiles(options.outFolder) === null) {
-    return fail(problem("badOption", options.outFolder, "the output folder holds something other than a bundle", "Choose a new or empty folder, or one with an earlier bundle."));
+  if (options.outFolder !== undefined && !isReplaceable(options.outFolder)) {
+    return fail(problem("badOption", options.outFolder, "this is not a folder that holds a bundle and nothing else", "Choose a new or empty folder, or one with an unchanged earlier bundle."));
   }
 
   const api = readApiPackage(options.apiPackage ?? resolve(import.meta.dirname, "../../api"));
@@ -411,7 +415,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const context: Context = { root, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
+  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
   const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
   const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
   let built: esbuild.BuildResult<{ write: false; metafile: true }>;
