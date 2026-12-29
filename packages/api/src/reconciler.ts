@@ -1,8 +1,9 @@
 import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
-import { cancelReactWork, doReactWork, handOverToProject, planReactWork } from "./environment.ts";
-import { refuse } from "./problem.ts";
+import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh } from "./environment.ts";
+import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
+import { type Diagnostic, refuse } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { ID_PREFIX } from "./style.ts";
 import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
@@ -11,21 +12,14 @@ let commits = 0;
 /** Grows each time React changes the tree. */
 export const commitCount = (): number => commits;
 
-// The parts of React's own tree that we read. React has no function for this question. react-reconciler is pinned to one version.
-interface Fiber {
-  tag: number;
-  subtreeFlags: number;
-  memoizedState: unknown;
-  alternate: Fiber | null;
-  child: Fiber | null;
-  sibling: Fiber | null;
-}
+// The parts of React's own tree that we read. React has no function for these questions. react-reconciler is pinned to one version.
 interface Root {
   current: Fiber;
 }
 interface MountContainer extends Container {
   root: Root | null;
   mayWait: boolean;
+  hasMotion: boolean;
 }
 /** Set in a commit in which a <Suspense> hides or shows its children. */
 const VISIBILITY = 8192;
@@ -54,8 +48,12 @@ const reconciler = createReconciler({
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: true,
-  createInstance(type: string, props: Props) {
+  createInstance(type: string, props: Props, container: MountContainer, _context: null, fiber: Fiber) {
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
+    if (meetMotion(fiber)) {
+      container.hasMotion = true;
+      startNextFrameFresh();
+    }
     return new HostElement(type, props);
   },
   createTextInstance: (text: string) => new HostText(text),
@@ -133,7 +131,7 @@ const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
-  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false };
+  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false, hasMotion: false };
   /** An error boundary of the project has caught an error. It keeps showing that, although a later frame may be fine. */
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;
@@ -148,6 +146,10 @@ export class Mount {
   isWaiting(): boolean {
     if (this.container.mayWait) this.container.mayWait = hasFallback(this.container.root!.current);
     return this.container.mayWait;
+  }
+  /** To be asked when the frame is complete. */
+  motionProblems(): Diagnostic[] {
+    return this.container.hasMotion ? motionProblems(this.container.root!.current) : [];
   }
   render(element: ReactNode): void {
     reconciler.updateContainerSync(element, this.#root, null, null);

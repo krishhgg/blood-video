@@ -106,6 +106,14 @@ Anything else in this table's right column is reported when it is used. Other na
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
 - **Refs** have no DOM element. Reading anything from one is an error.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+- **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
+  - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
+  - `animate` with such values, if the component itself has `initial={false}`
+  - `initial` alone, and `whileHover` and the like, which need a person
+
+  `animate` in any other way, `whileInView` and `exit` are errors (BV3016). So is a value in `animate` or a shorthand that changes while the frame waits: render the component only when its values are known. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
+
+  The tests use version 15.0.3 of both packages. Version 11.18.2, 12.43.0, 13.5.1 and 14.14.0 of `framer-motion` gave the same in a short check. We know the components by an internal mark of the packages, and a test fails if a new version no longer has it.
 
 ### Repeatable frames
 
