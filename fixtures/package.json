@@ -1,0 +1,12 @@
+{
+  "name": "blood-video-fixtures",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["title-card", "refusals/audio-and-blur", "refusals/late-audio"],
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs",
+    "typecheck": "tsc --noEmit -p title-card && tsc --noEmit -p refusals/audio-and-blur && tsc --noEmit -p refusals/late-audio",
+    "media": "node scripts/make-media.mjs"
+  }
+}
