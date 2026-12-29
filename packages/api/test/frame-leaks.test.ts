@@ -1,0 +1,247 @@
+// What a frame does to the things that our environment owns must not reach another frame, of the same composition or of another one.
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import type { Diagnostic } from "../src/problem.ts";
+import { ask, type Host, Replayer, shuffled } from "./engine-host.ts";
+
+const PROJECT = `// @ts-nocheck
+  import { createElement as h, Fragment, useEffect, useState } from "react";
+  import { cancelRender, Composition, continueRender, delayRender, registerRoot, Sequence, useCurrentFrame } from "remotion";
+  const face = (name) => new FontFace(name, "url(/" + name + ".ttf)");
+  const shared = face("shared");
+  const added = face("added");
+  document.fonts.add(added);
+  const opened = delayRender("opened by a component");
+  setTimeout(() => continueRender(opened), 1);
+  let leaked = "clean";
+  const Text = () => h("p", { style: { fontFamily: "Display" } }, useCurrentFrame() + " " + leaked);
+  const Hold = () => { const [handle] = useState(() => delayRender("hold")); return () => continueRender(handle); };
+  /** The usual way: a component that is always there loads the font and holds the frame. */
+  const Loads = ({ name }) => {
+    const done = Hold();
+    useEffect(() => { const font = face(name); font.load().then(() => { document.fonts.add(font); done(); }); }, []);
+    return null;
+  };
+  const first = (component) => h(Sequence, { from: 0, durationInFrames: 1 }, h(component));
+  const Throws = () => { if (useCurrentFrame() === 0) throw new Error("no"); return null; };
+  const inEffect = (run) => () => { const f = useCurrentFrame(); useEffect(() => run(f), [f]); return h(Text); };
+  const onlyFirst = (run) => { const One = () => { useEffect(run, []); return null; }; return () => h(Fragment, null, h(Text), first(One)); };
+  const scenes = {
+    Plain: Text,
+    Always: () => h(Fragment, null, h(Loads, { name: "Display" }), h(Text)),
+    Sometimes: () => h(Fragment, null, h(Text), first(() => h(Loads, { name: "Display" }))),
+    SometimesAdds: onlyFirst(() => void document.fonts.add(face("Display"))),
+    ByFrame: inEffect((f) => { if (f === 0) document.fonts.add(face("Display")); }),
+    Deletes: onlyFirst(() => void document.fonts.delete(added)),
+    SharedStatus: () => { const [text, set] = useState(""); useEffect(() => set(shared.status), []); const f = useCurrentFrame(); useEffect(() => { if (f === 1) shared.load(); }, [f]); return h("p", null, text); },
+    Bad: onlyFirst(() => void face("bad").load().catch(() => {})),
+    BadThenThrows: () => { useEffect(() => void face("bad").load().catch(() => {}), []); return h(Fragment, null, h(Text), h(Throws)); },
+    Silent: () => { useEffect(() => void face("silent").load().then(() => (leaked = "polluted")), []); return h(Text); },
+    AsksThenThrows: () => { const f = useCurrentFrame(); useEffect(() => { if (f === 0) face("a").load().then(() => (leaked = "polluted")); }, [f]); const [bad, set] = useState(false); useEffect(() => { if (f === 0) set(true); }, [f]); if (bad && f === 0) throw new Error("no"); return h(Text); },
+    AddsThenThrows: () => { const f = useCurrentFrame(); useEffect(() => { if (f === 0) document.fonts.add(face("Display")); }, [f]); const [bad, set] = useState(false); useEffect(() => { if (f === 0) set(true); }, [f]); if (bad && f === 0) throw new Error("no"); return h(Text); },
+    // A clean-up function starts work when the tree is gone.
+    LateWork: onlyFirst(() => { const timer = setTimeout(() => {}, 9); return () => void Promise.resolve().then(() => { document.fonts.add(face("Display")); delayRender("late"); setTimeout(() => (leaked = "polluted"), 1); try { document.title; } catch {} }); }),
+    Timer: () => { const [text, set] = useState("on time"); const f = useCurrentFrame(); useEffect(() => void setTimeout(() => set("late"), 50), []); useEffect(() => { const one = delayRender("ten"); setTimeout(() => continueRender(one), f === 0 ? 10 : 100); }, [f]); return h("p", null, text); },
+    Interval: () => { const [n, set] = useState(0); const f = useCurrentFrame(); useEffect(() => void setInterval(() => set((old) => old + 1), 10), []); useEffect(() => { const one = delayRender("wait"); setTimeout(() => continueRender(one), 35 + 10 * f); }, [f]); return h("p", null, n); },
+    LeavesHold: () => { const f = useCurrentFrame(); useEffect(() => { if (f === 0) delayRender("never"); }, [f]); return h(Text); },
+    Cancels: () => { const f = useCurrentFrame(); useEffect(() => { if (f === 0) try { cancelRender("stop"); } catch {} }, [f]); return h(Text); },
+    Defines: inEffect((f) => { if (f === 0) for (const change of [() => Object.defineProperty(document, "title", { value: "mine" }), () => (document.fonts.add(added).mine = 1), () => delete document.fonts.add]) try { change(); } catch {} }),
+    Looks: () => { const [text, set] = useState(""); useEffect(() => { let title = "none"; try { title = document.title; } catch {} set(title + document.fonts.has(added) + document.fonts.has(shared)); }, []); return h("p", null, text); },
+  };
+  registerRoot(() => Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+`;
+const SCENES = [...PROJECT.matchAll(/^    ([A-Z]\w+): /gm)].map(([, name]) => name!);
+const loadFont = (url: string) => (url === "/bad.ttf" ? "no such file" : null);
+
+type Seen = { status: string; tree: unknown; fonts: string[]; asked: string[]; diagnostics: unknown };
+/** One runtime. The font "silent" is never answered. "added" is asked for while loading, so only by the first request. */
+function viewer(host: Host): (composition: string, at: number) => Promise<Seen> {
+  const replayer = new Replayer();
+  return async (composition, at) => {
+    const asked: string[] = [];
+    const { engine } = host;
+    const watched: Host = { ...host, engine: { ...engine, settleFont: (id, error) => void (asked.at(-1) === "/silent.ttf" || engine.settleFont(id, error)) }, loadFont: (url) => (asked.push(url), loadFont(url)) };
+    const result = await ask(watched, { kind: "frame", composition, props: "{}", frame: at });
+    const drawn = result.status === "frame";
+    return { status: result.status, tree: drawn ? replayer.apply(result.bytes).tree() : null, fonts: drawn ? result.fonts.map(({ url }) => url) : [], asked: asked.filter((url) => url !== "/added.ttf"), diagnostics: result.diagnostics };
+  };
+}
+
+async function scriptOf(project: string): Promise<string> {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  try {
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.ts"), project);
+    return await bundled(join(folder, "index.ts"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+const script = await scriptOf(PROJECT);
+
+const FRAMES = [0, 1, 2];
+const alone = new Map<string, Seen>();
+for (const scene of SCENES) for (const at of FRAMES) alone.set(`${scene} ${at}`, await viewer(await load(bareRealm(), script))(scene, at));
+
+test("the frames alone are what the cases are meant to show", () => {
+  const of = (key: string) => alone.get(key)!;
+  const codes = (key: string) => (of(key).diagnostics as { code: string }[]).map(({ code }) => code);
+  assert.deepEqual([0, 1].map((at) => of(`Always ${at}`).fonts), [["/added.ttf", "/Display.ttf"], ["/added.ttf", "/Display.ttf"]]);
+  for (const name of ["Sometimes", "SometimesAdds", "ByFrame"]) assert.deepEqual([0, 1].map((at) => of(`${name} ${at}`).fonts.length), [2, 1], name);
+  assert.deepEqual([0, 1].map((at) => of(`Deletes ${at}`).fonts.length), [0, 1]);
+  assert.deepEqual([codes("Bad 0"), codes("Bad 1"), codes("Silent 0"), codes("Silent 1"), codes("LeavesHold 0"), codes("Cancels 0")], [["BV4002"], [], ["BV4002"], ["BV4002"], ["BV3009"], ["BV3002"]]);
+  for (const name of ["AsksThenThrows", "AddsThenThrows", "BadThenThrows"]) assert.deepEqual([of(`${name} 0`).status, of(`${name} 1`).status === "frame" || name === "BadThenThrows"], ["failed", true], name);
+  assert.ok(![...alone.values()].some(({ tree }) => JSON.stringify(tree).includes("polluted")));
+});
+
+/** What a component has asked for or added by the end of a frame, if that is not obvious from the fonts of the frame alone. */
+const LEFT: Record<string, string> = { "LateWork 0": "Display", "AddsThenThrows 0": "Display", "AsksThenThrows 0": "a", "Silent 0": "silent", "Silent 1": "silent", "Silent 2": "silent" };
+/** Families that BV4003 has to name: a component had them before, this frame does not have them, and text in it could use them. */
+function forgotten(earlier: ReadonlySet<string>, scene: string, { status, fonts, tree }: Seen): string[] {
+  if (status !== "frame") return [];
+  // The text of most scenes sets "Display" itself, and the others set nothing.
+  if (JSON.stringify(tree).includes("Display")) return earlier.has("Display") && !fonts.includes("/Display.ttf") ? ["Display"] : [];
+  return [...earlier].filter((family) => !fonts.includes(`/${family}.ttf`) && !(scene === "Silent" && family === "silent"));
+}
+
+/**
+ * The scenes are written by hand, at least one for each thing in environment.ts and delay.ts that a component can change. The first two
+ * orders have every pair of neighbours in both directions, and the shuffled one has each frame three times. So this cannot find a
+ * leak that needs a longer sequence that is not in here, or one through something that no scene uses.
+ */
+const steps = SCENES.flatMap((scene) => FRAMES.map((at) => [scene, at] as const));
+const orders: Record<string, (readonly [string, number])[]> = {
+  "in order": steps,
+  backwards: steps.toReversed(),
+  "each scene before and after the plain one": SCENES.flatMap((scene) => [[scene, 0], ["Plain", 1], ["Looks", 1], [scene, 1], [scene, 0], [scene, 2]] as const),
+  shuffled: shuffled([...steps, ...steps, ...steps]),
+};
+for (const [name, order] of Object.entries(orders)) {
+  test(`a frame is the same as alone in a new runtime: ${name}`, async (t) => {
+    const quickjs = await quickJsRealm();
+    t.after(() => quickjs.dispose());
+    for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+      const show = viewer(await load(realm, script));
+      let before = "nothing";
+      const earlier = new Set<string>();
+      for (const [scene, at] of order) {
+        const what = `${engine}: ${scene} ${at} after ${before}`;
+        const expected = alone.get(`${scene} ${at}`)!;
+        const seen = await show(scene, at);
+        const refusals = (seen.diagnostics as Diagnostic[]).filter(({ code }) => code === "BV4003");
+        assert.deepEqual(refusals.map(({ feature }) => feature).sort(), forgotten(earlier, scene, expected).map((family) => `font ${family}`).sort(), what);
+        // Apart from that refusal, everything is the same.
+        assert.deepEqual({ ...seen, diagnostics: (seen.diagnostics as Diagnostic[]).filter((one) => !refusals.includes(one)) }, expected, what);
+        for (const url of expected.fonts) if (url !== "/added.ttf") earlier.add(url.slice(1, -4));
+        before = `${scene} ${at}`;
+        if (before in LEFT) earlier.add(LEFT[before]!);
+      }
+    }
+  });
+}
+
+test("a delayRender() from loading that a component ends is there again in the next frame", async (t) => {
+  const held = await scriptOf(`// @ts-nocheck
+    import { createElement as h, useEffect } from "react";
+    import { Composition, continueRender, delayRender, registerRoot, Sequence } from "remotion";
+    const top = delayRender("top");
+    const Ends = () => { useEffect(() => continueRender(top), []); return null; };
+    registerRoot(() => h(Composition, { id: "Held", component: () => h(Sequence, { from: 0, durationInFrames: 1 }, h(Ends)), width: 6, height: 4, fps: 30, durationInFrames: 9 }));
+  `);
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+    const show = viewer(await load(realm, held));
+    // Frame 1 alone waits for ever, so it must do so after frame 0 as well.
+    for (const at of [1, 0, 1, 0]) {
+      const { status, diagnostics } = await show("Held", at);
+      assert.deepEqual([status, (diagnostics as { code: string; feature: string }[]).map(({ code, feature }) => [code, feature])], at === 0 ? ["frame", []] : ["failed", [["BV3009", "top"]]], `${engine}, frame ${at}`);
+    }
+  }
+});
+
+const FONT_PROJECT = (code: string) => `// @ts-nocheck
+  import { createElement as h, useEffect, useState } from "react";
+  import { Composition, continueRender, delayRender, registerRoot, Sequence, useCurrentFrame } from "remotion";
+  const Loader = ({ load }) => { const [handle] = useState(() => delayRender("font")); useEffect(() => void load().then(() => continueRender(handle)), []); return null; };
+  const addFont = async () => { const font = new FontFace("My Font", "url(/my.ttf)"); await font.load(); document.fonts.add(font); };
+  const other = { style: { fontFamily: "Other" } };
+  const scenes = { ${code} };
+  registerRoot(() => Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+`;
+/** The codes of frames in one runtime, for each engine. */
+async function codesOf(project: string, scene: string, order: readonly number[]): Promise<string[][]> {
+  const made = await scriptOf(project);
+  const quickjs = await quickJsRealm();
+  try {
+    const seen: string[][][] = [];
+    for (const realm of [bareRealm(), quickjs]) {
+      const show = viewer(await load(realm, made));
+      const codes: string[][] = [];
+      for (const at of order) codes.push(((await show(scene, at)).diagnostics as Diagnostic[]).map(({ code, feature }) => `${code} ${feature}`));
+      seen.push(codes);
+    }
+    assert.deepEqual(seen[1], seen[0]);
+    return seen[0]!;
+  } finally {
+    quickjs.dispose();
+  }
+}
+const REFUSED = ["BV4003 font My Font"];
+
+test("a loader that remembers its work in a variable is refused from the second frame on, and not drawn without the font", async () => {
+  const project = FONT_PROJECT(`Remembers: (() => {
+    let loaded = false;
+    const load = async () => { if (loaded) return; loaded = true; await addFont(); };
+    return () => [h(Loader, { key: 1, load }), h("p", { key: 2, style: { fontFamily: "My Font" } }, useCurrentFrame())];
+  })()`);
+  assert.deepEqual(await codesOf(project, "Remembers", [3, 4, 3]), [[], REFUSED, REFUSED]);
+  assert.deepEqual(await codesOf(project, "Remembers", [4]), [[]]);
+  const show = viewer(await load(bareRealm(), await scriptOf(project)));
+  await show("Remembers", 3);
+  const [found] = (await show("Remembers", 4)).diagnostics as Diagnostic[];
+  assert.match(found!.message, /added this font in frame 3 of composition "Remembers"/);
+  assert.match(found!.fix, /at the top of a module/);
+  assert.equal(found!.severity, "error");
+});
+
+test("a font that every frame adds again is never refused", async () => {
+  const project = FONT_PROJECT(`Always: () => h("div", { className: "box" }, h(Loader, { load: addFont }), useCurrentFrame())`);
+  assert.deepEqual(await codesOf(project, "Always", [0, 1, 2, 0]), [[], [], [], []]);
+});
+
+test("a font that only some frames add is refused where a frame could use it, and nowhere else", async () => {
+  // Beside a title that is there in frame 0 only.
+  const beside: [name: string, beside: string, refused: boolean][] = [
+    ["Nothing", "null", false],
+    ["OtherFont", 'h("p", other, "text")', false],
+    ["LongerName", 'h("p", { style: { fontFamily: "My Font Mono, Not My Font" } }, "text")', false],
+    ["Shorthand", 'h("p", { style: { font: "20px Other" } }, "text")', false],
+    ["NoText", 'h("div", { style: { width: 5 } }, h("img", { src: "/a.png" }), " ")', false],
+    ["Named", 'h("p", { style: { fontFamily: "Other, \\"my  FONT\\"" } }, "text")', true],
+    ["NamedAround", 'h("div", { style: { fontFamily: "My Font" } }, h("p", other, "text"))', true],
+    ["InShorthand", 'h("p", { style: { font: "20px My Font" } }, "text")', true],
+    ["InShorthandWithoutSpace", 'h("p", { style: { font: "20px\\"My Font\\"" } }, "text")', true],
+    ["InVariable", 'h("p", { style: { "--title": "My Font", fontFamily: "Other" } }, "text")', true],
+    ["Attribute", 'h("svg", null, h("text", { fontFamily: "My Font", ...other }, "text"))', true],
+    ["Escaped", 'h("p", { style: { fontFamily: "My\\\\20 Font" } }, "text")', true],
+    ["Class", 'h("p", { className: "title", ...other }, "text")', true],
+    ["ClassWithoutText", 'h("div", { className: "box" })', true],
+    ["Unset", 'h("p", null, "text")', true],
+    ["OnlyAround", 'h("div", other, h("b", null, "text"))', true],
+    ["Inherits", 'h("p", { style: { fontFamily: "inherit" } }, "text")', true],
+    ["Variable", 'h("p", { style: { fontFamily: "var(--x)" } }, "text")', true],
+  ];
+  const title = 'h(Sequence, { from: 0, durationInFrames: 1, layout: "none" }, h(Loader, { load: addFont }), h("h1", { style: { fontFamily: "My Font" } }, "Title"))';
+  const project = FONT_PROJECT(beside.map(([name, code]) => `${name}: () => h("main", null, ${title}, ${code})`).join(",\n"));
+  for (const [name, , refused] of beside) assert.deepEqual(await codesOf(project, name, [1, 0, 1, 0, 2]), [[], [], refused ? REFUSED : [], [], refused ? REFUSED : []], name);
+});
+
+test("a font that is added and fails is reported once", async () => {
+  const project = FONT_PROJECT('Fails: () => { useEffect(() => void document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")), []); return h("p", null, "text"); }');
+  assert.deepEqual(await codesOf(project, "Fails", [0, 1]), [["BV4002 font Bad"], ["BV4002 font Bad"]]);
+});

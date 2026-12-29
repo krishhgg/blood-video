@@ -90,7 +90,8 @@ function read(given: string): number | null {
   if (!Number.isNaN(at.getTime()) && at.getUTCDate() !== day) return null; // February 30
   at.setUTCHours(hours, minutes, seconds, thousandths);
   // Beyond the first or last day that a Date can hold, V8 still reads a time whose zone brings it back, and QuickJS does not.
-  if (Number.isNaN(at.getTime()) && offset !== 0) return null;
+  // Both read the end of the day before the first one, which the steps above cannot.
+  if (Number.isNaN(at.getTime()) && (offset !== 0 || midnight)) return null;
   at.setUTCMinutes(minutes - offset);
   return at.getTime();
 }

@@ -2,10 +2,10 @@
 import { createElement, type ReactElement } from "react";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, failedFonts, fireLoadTimer, fireNextTimer, type FontRequest, keepNoted, pendingFonts, problemsWhileLoading, settleFont } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, settleFont, undoChanges } from "./environment.ts";
 import { type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
-import { find, LISTED, Scene, STAGE } from "./tree.ts";
+import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
 
 export type Request = { kind: "list" } | { kind: "frame"; composition: string; /** A JSON object. */ props: string; frame: number };
 
@@ -39,6 +39,8 @@ let settles = true;
 /** The project has asked for fonts while it loaded. Nothing is rendered until they are settled and what waits for them has run. */
 let stillLoading = false;
 let loaded = false;
+/** Promise jobs of a tree that is gone may still run, and must not change what the next one sees. */
+let leaving = false;
 /** The host has been given fonts, and has not settled any of them yet. */
 let unanswered = false;
 
@@ -47,13 +49,16 @@ function unmount() {
   mounted.mount.render(null);
   finishReactWork();
   mounted = null;
-  resetHolds(false);
+  forget();
+  leaving = true;
+}
+/** Puts everything that the environment owns back to where loading has left it. */
+function forget() {
+  resetHolds();
   dropTimers();
+  undoChanges();
   takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
 }
-
-/** True for every frame, so reported with every frame. */
-const lasting = () => [...problemsWhileLoading(), ...failedFonts()];
 
 function collect() {
   for (const found of takeNoted()) {
@@ -64,15 +69,18 @@ function collect() {
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
 function start(next: Request): void {
+  if (messageLost) throw new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
   request = next;
   diagnostics = [];
   thrown = null;
   unanswered = false;
   stillLoading ||= !loaded && pendingFonts().length > 0;
-  if (stillLoading) finished = false;
+  if (mounted && mounted.key !== keyOf(next)) unmount();
+  if (stillLoading || leaving) finished = false;
   else begin(next);
 }
-/** Loading is over, and the first render begins. */
+const keyOf = (one: Request) => (one.kind === "list" ? "" : JSON.stringify([one.composition, one.props]));
+/** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
   stillLoading = false;
   loaded = true;
@@ -80,16 +88,14 @@ function begin(next: Request): void {
   beginEvaluating();
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
-  if (messageLost) throw new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
   finished = false;
-  const key = next.kind === "list" ? "" : JSON.stringify([next.composition, next.props]);
-  if (mounted?.key !== key) {
-    unmount();
-    resetHolds(true);
-    mounted = { key, mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
+  if (!mounted) {
+    resetHolds();
+    mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: JSON.parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
+  setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${next.frame} of composition "${next.composition}"`);
   diagnostics = [];
   thrown = null; // Also what a clean-up function has thrown just now.
   mounted.mount.render(createElement(Playhead.Provider, { value: next.kind === "list" ? 0 : next.frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
@@ -101,7 +107,7 @@ function fail(...found: Diagnostic[]): Result {
   const stack = error instanceof Error ? (error.stack ?? null) : null;
   finished = true;
   unmount(); // React has dropped the tree, or its state cannot be trusted.
-  return { status: "failed", diagnostics: [...lasting(), ...diagnostics, ...found], stack };
+  return { status: "failed", diagnostics: [...problemsWhileLoading(), ...diagnostics, ...found], stack };
 }
 
 const fontName = ({ family, weight, style }: FontRequest) => `font ${family} ${weight} ${style}`;
@@ -118,7 +124,15 @@ function settle(id: number, error: string | null): void {
   unanswered = false;
 }
 
+/** To be called when the host has run all promise jobs and, if the last answer listed fonts, has settled at least one of them. */
 function poll(): Result {
+  if (!finished && request && leaving) {
+    // The host has run the promise jobs that were left.
+    leaving = false;
+    forget();
+    begin(request);
+    return waiting([], []);
+  }
   if (!finished && request && stillLoading) {
     keepNoted();
     const fonts = pendingFonts();
@@ -159,7 +173,7 @@ function poll(): Result {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     finished = true;
     diagnostics.push(...dropTimers());
-    return { status: "compositions", compositions, diagnostics: [...lasting(), ...diagnostics, ...repeated(compositions)] };
+    return { status: "compositions", compositions, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...repeated(compositions)] };
   }
   const [stage] = tops;
   const { composition, frame } = request;
@@ -175,10 +189,16 @@ function poll(): Result {
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));
   }
   finished = true;
+  const fontsToUse = addedFonts();
+  for (const { font, added, by } of missingFonts()) {
+    if (!couldUse(stage, [font.family])) continue;
+    diagnostics.push(problem("fontForgotten", `font ${font.family}`, `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame, which could use it, so the text could depend on the frames before`, "Load the font at the top of a module, outside the components."));
+  }
   diagnostics.push(...dropTimers());
-  // After a caught error React keeps what was shown instead, so the next frame starts from a fresh tree.
-  if (mounted.mount.caught || diagnostics.some(({ severity }) => severity === "error")) unmount();
-  return { status: "frame", bytes, fonts: addedFonts(), diagnostics: [...lasting(), ...diagnostics, ...problems] };
+  // The next frame starts from a fresh tree if this one could show in it. After a caught error React keeps what was shown instead.
+  // A tree that stays would not set a timer, add a font or open a hold again, but the next frame does if it is rendered alone.
+  if (mounted.mount.caught || hasChanges() || diagnostics.some(({ severity }) => severity === "error")) unmount();
+  return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }
 
 const repeated = (compositions: CompositionInfo[]) =>

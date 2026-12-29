@@ -98,6 +98,31 @@ export function find(parent: Container, tag: string): HostElement[] {
   return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
+/**
+ * Whether anything in the frame could be drawn with one of these fonts. Stylesheets are not visible from here, so any class counts, and
+ * so does text whose own element does not set a font. Layout knows the real family of each element and can make this exact later.
+ */
+export function couldUse(parent: Container, families: readonly string[]): boolean {
+  const names = families.map(plain);
+  // A backslash or a comment can hide a name.
+  const mentions = (property: string, value: string) =>
+    /\\|\/\*/.test(value) || value.split(",").map(plain).some((one) => names.some((name) => one === name || (property !== "font-family" && one.endsWith(` ${name}`))));
+  const isFont = (name: string) => name === "font-family" || name === "font" || name.startsWith("--");
+  const inside = (node: HostElement, setsFont: boolean): boolean =>
+    node.children.some((child) => {
+      if (child instanceof HostText) return !setsFont && child.text.trim() !== "";
+      if (child.tag === PROBLEM) return false;
+      const { className, style, attributes } = child.content;
+      if (className !== "" || mentions("font-family", attributes.get("font-family") ?? "")) return true;
+      if (style.names.some((name, at) => isFont(name) && mentions(name, style.values[at]!))) return true;
+      // "font: 20px" is not valid, and the others leave the choice to something else.
+      const own = style.names.some((name, at) => (name === "font-family" || (name === "font" && /\S\s+\S/.test(style.values[at]!))) && !/var\(|^\s*(inherit|initial|unset|revert|revert-layer)\s*$/i.test(style.values[at]!));
+      return inside(child, own);
+    });
+  return inside(parent as HostElement, false);
+}
+
 // React numbers useId() in the order in which components first appeared, which depends on the frames seen before.
 // In a message they are numbered from the top of the tree instead.
 const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;

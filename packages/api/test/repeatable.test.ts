@@ -72,7 +72,7 @@ test("what a text means as a date never depends on the time zone, and is what th
   assert.ok(read > 4 * 5000 && read < 4 * 10_000, `${read} read`);
 });
 test("a text that may mean different times is refused", () => {
-  for (const text of ["2020-06-01 10:00 (UTC)", "Jun 1, 2020 10:00 (PST)", "2020-02-30", "1/2/20", "5", "today 5", " 2020-06-01T10:00", "2020-06-01 10:00 MEZ", "2020-06-01 0:00 AM", "2020-06-01 13:00 PM", "2020-06-01 24:00", "2020-06-01T10:00:60Z", "2020-06-01T10:00+00:60", "2020-06-01T24:00:00.0001Z", "2020-06-01T24:01Z", "-271821-04-19T23:00:00-02:00", "+275760-09-13T01:00:00+01:00"]) assert.throws(() => new Date(text), { name: "Refusal" }, text);
+  for (const text of ["2020-06-01 10:00 (UTC)", "Jun 1, 2020 10:00 (PST)", "2020-02-30", "1/2/20", "5", "today 5", " 2020-06-01T10:00", "2020-06-01 10:00 MEZ", "2020-06-01 0:00 AM", "2020-06-01 13:00 PM", "2020-06-01 24:00", "2020-06-01T10:00:60Z", "2020-06-01T10:00+00:60", "2020-06-01T24:00:00.0001Z", "2020-06-01T24:01Z", "-271821-04-19T24:00:00Z", "-271821-04-19T23:00:00-02:00", "+275760-09-13T01:00:00+01:00"]) assert.throws(() => new Date(text), { name: "Refusal" }, text);
   assert.equal(new Date(" 2020-06 ").getTime(), RealDate.UTC(2020, 5));
   assert.equal(new Date("2020-06-01T24:00:00.000Z").getTime(), RealDate.UTC(2020, 5, 2));
   assert.equal(new Date("+275760-09-13T00:00Z").getTime(), 8.64e15);

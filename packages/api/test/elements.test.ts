@@ -194,12 +194,15 @@ test("Audio in a later Sequence is reported from its first frame", async () => {
 });
 
 test("a timer that is left never fires in a later frame", async () => {
-  const seen = async (at: number) => {
-    const { bytes, diagnostics } = await frame(host, "Leaves", at);
+  const seen = async (at: number, props = {}) => {
+    const { bytes, diagnostics } = await frame(host, "Leaves", at, props);
     return [textOf(replayer.apply(bytes).tree()), brief(diagnostics)];
   };
   assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
-  assert.deepEqual(await seen(1), ["on time", []]);
+  // In this frame a timer of its own fires, as it does without frame 0.
+  assert.deepEqual(await seen(1), ["late", []]);
+  assert.deepEqual(await seen(1, { alone: true }), ["late", []]);
+  assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
 });
 
 test("an unfinished frame names what it waits for", async () => {
@@ -208,13 +211,14 @@ test("an unfinished frame names what it waits for", async () => {
   assert.ok(waits.length > 0 && waits.every((on) => on.length === 0 || on.includes("timers")), JSON.stringify(waits));
 });
 
-test("a font is asked for by URL, and one that fails is an error in every frame", async () => {
+test("a font is asked for by URL, and one that fails is an error in every frame that asks for it", async () => {
+  for (const at of [0, 1, 0]) assert.deepEqual(brief((await frame(host, "BrokenFont", at)).diagnostics), [["BV4002", "error", "font My Font"]]);
+  assert.deepEqual(brief((await frame(host, "Changing", 1)).diagnostics), []);
+  fontUrls.length = 0;
   const good = await frame(host, "GoodFont", 0);
   assert.deepEqual(fontUrls, ["/public/good%20%281%29.ttf"]);
   assert.deepEqual(good.fonts.map(({ family, weight, url }) => [family, weight, url]), [["My Font", "700", fontUrls[0]]]);
   assert.deepEqual(good.diagnostics, []);
-  assert.deepEqual(brief((await frame(host, "BrokenFont", 0)).diagnostics), [["BV4002", "error", "font My Font"]]);
-  assert.deepEqual(brief((await frame(host, "Changing", 1)).diagnostics), [["BV4002", "error", "font My Font"]]);
 });
 
 test("a composition or a frame that does not exist", async () => {
