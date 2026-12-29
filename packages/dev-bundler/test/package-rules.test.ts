@@ -86,6 +86,10 @@ test("everything else of react-dom is an error, also in a dependency", async (t)
     ['export * from "react-dom";', "react-dom", "1:15"],
     ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; ReactDOM.flushSync(() => 1);\n  export * from "react-dom";', "react-dom", "3:17"],
     ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "2:27"],
+    // Only the first import that is used as a whole is named.
+    ['import * as A from "react-dom"; A.flushSync(() => 1);\nimport * as B from "react-dom"; out.push(B);', "react-dom", "2:20"],
+    ['import * as A from "react-dom"; A.flushSync(() => 1);\nout.push(`\nimport * as B from "react-dom";\n`);\nimport * as C from "react-dom"; out.push(C);', "react-dom", "5:20"],
+    ['import * as A from "react-dom"; out.push(A);\nexport * from "react-dom";', "react-dom", "1:20"],
     ['export * as ReactDOM from "react-dom";', "react-dom", "1:27"],
     ['import * as ReactDOM from "react-dom";\nexports.a = ReactDOM;', "react-dom", "1:27"],
     ['\uFEFFimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "1:27"],

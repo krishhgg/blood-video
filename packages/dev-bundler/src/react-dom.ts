@@ -14,24 +14,30 @@ export const reactDomFile = (implementation: string) => `export { ${PROVIDED.joi
 /**
  * Whether the file uses react-dom as a whole, as in `const { createPortal } = ReactDOM` or `export *`. Then esbuild cannot
  * tell the names. This bundles the file alone, with one more export in react-dom that nobody asks for by name. So it is in
- * the output only if the file needs everything. The answer is the position of the import, or null. `code` is the file's readable() text.
+ * the output only if the file needs everything. The answer is the position of the first import that does, or null. `code` is
+ * the file's readable() text.
  */
 export async function wholeImport(file: string, code: string): Promise<{ line: number; column: number } | null> {
+  const loader = loaderOf(file);
+  // esbuild prints each import on a line of its own, in one way of writing. There each gets a react-dom of its own.
+  const plain = await transform(code, { loader, jsx: "preserve", sourcemap: "external", tsconfigRaw: ANY_DECORATORS, logLevel: "silent" });
+  const lines = plain.code.split("\n").map((text, line) => text.replace(/^((?:im|ex)port .*from )"react-dom"/, `$1"${REACT_DOM}:${line}"`));
   const alone: Plugin = {
     name: "react-dom-alone",
     setup({ onResolve, onLoad }) {
       onResolve({ filter: /.*/ }, ({ path, namespace }) => {
         // Without side effects, and named below, so that a file with `exports` in it does not get an empty shell of it.
-        if (namespace === REACT_DOM) return { path: "mark", namespace: REACT_DOM, sideEffects: false };
-        return path === REACT_DOM ? { path: "names", namespace: REACT_DOM } : { path, external: true };
+        if (namespace === REACT_DOM) return { path, namespace: "mark", sideEffects: false };
+        return /^react-dom(:\d+)?$/.test(path) ? { path: path.slice(REACT_DOM.length + 1) || "0", namespace: REACT_DOM } : { path, external: true };
       });
+      onLoad({ filter: /.*/, namespace: "mark" }, () => ({ contents: "export const bloodVideoEverything = 1;" }));
       onLoad({ filter: /.*/, namespace: REACT_DOM }, ({ path }) => ({
-        contents: path === "mark" ? "export const bloodVideoEverything = 1;" : `export const ${PROVIDED.map((name) => `${name} = 1`).join(", ")};\nexport { bloodVideoEverything } from "mark";`,
+        contents: `export const ${PROVIDED.map((name) => `${name} = 1`).join(", ")};\nexport { bloodVideoEverything } from "${path}";`,
       }));
     },
   };
   const { metafile } = await build({
-    stdin: { contents: code, sourcefile: file, loader: loaderOf(file) },
+    stdin: { contents: lines.join("\n"), sourcefile: file, loader },
     bundle: true,
     write: false,
     metafile: true,
@@ -42,18 +48,12 @@ export async function wholeImport(file: string, code: string): Promise<{ line: n
     logLevel: "silent",
     plugins: [alone],
   });
-  if (!Object.values(metafile.outputs).some(({ inputs }) => (inputs[`${REACT_DOM}:mark`]?.bytesInOutput ?? 0) > 0)) return null;
-  return whereWhole(file, code);
-}
-
-/** The place of the `export *`, or else of the first import of an object. esbuild prints each on a line of its own, in one way of writing. */
-async function whereWhole(file: string, code: string): Promise<{ line: number; column: number }> {
-  const output = await transform(code, { loader: loaderOf(file), jsx: "preserve", sourcemap: "external", tsconfigRaw: ANY_DECORATORS, logLevel: "silent" });
-  const lines = output.code.split("\n");
-  const from = `from "${REACT_DOM}";`;
-  const line = [/^export \*/, /^import .*\* as /].map((start) => lines.findIndex((text) => start.test(text) && text.endsWith(from))).find((index) => index !== -1);
-  const start = { line: 1, column: 1 };
-  if (line === undefined) return start;
-  const entry = new SourceMap(JSON.parse(output.map) as SourceMapPayload).findEntry(line, (lines[line]?.length ?? 0) - from.length + "from ".length);
-  return "originalLine" in entry ? { line: entry.originalLine + 1, column: entry.originalColumn + 1 } : start;
+  const marked = Object.values(metafile.outputs).flatMap(({ inputs }) =>
+    Object.entries(inputs).flatMap(([path, { bytesInOutput }]) => (path.startsWith("mark:") && bytesInOutput > 0 ? [Number(path.slice("mark:".length))] : [])),
+  );
+  if (marked.length === 0) return null;
+  const line = Math.min(...marked);
+  const column = plain.code.split("\n")[line]?.lastIndexOf(`"${REACT_DOM}"`) ?? 0;
+  const entry = new SourceMap(JSON.parse(plain.map) as SourceMapPayload).findEntry(line, Math.max(column, 0));
+  return "originalLine" in entry ? { line: entry.originalLine + 1, column: entry.originalColumn + 1 } : { line: 1, column: 1 };
 }
