@@ -14,6 +14,19 @@ export async function bundled(entry: string): Promise<string> {
   if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
   return new TextDecoder().decode(result.files["bundle.js"]);
 }
+/** With the table of the lines that belong to packages, made from the comment with which esbuild begins each file. */
+export function withPackageLines(script: string): string {
+  const lines = script.split("\n");
+  const starts = lines.flatMap((line, index) => {
+    const [, file] = /^ *\/\/ (\S+\.(?:[cm]?js|[jt]sx?))$/.exec(line) ?? [];
+    return file === undefined ? [] : [{ first: index + 1, file }];
+  });
+  const table = [[1, starts[0]!.first - 1, null] as const, ...starts.flatMap(({ first, file }, index) => {
+    const name = file.startsWith("blood-video:") ? null : /^.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file)?.[1];
+    return name === undefined ? [] : [[first, (starts[index + 1]?.first ?? lines.length) - 1, name] as const];
+  })];
+  return `${script}\nglobalThis.__bloodVideoLines = ${JSON.stringify(table)};`;
+}
 export const fixture = (name: string) => join(import.meta.dirname, "../../../fixtures", name);
 
 interface Realm {

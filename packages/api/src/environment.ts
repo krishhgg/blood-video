@@ -1,4 +1,5 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
+import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { addNew, type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
@@ -9,7 +10,7 @@ const globals = globalThis as unknown as Record<string, unknown>;
 /** True once React and the project have loaded and frames are being evaluated. */
 let evaluating = false;
 let loadProblems: Diagnostic[] = [];
-/** From while the project loaded. They hold for every frame. */
+/** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
 /** Each problem once, however often it happened. */
 function keep(found: readonly Diagnostic[]): void {
@@ -43,6 +44,7 @@ export function undoChanges(): void {
   const [late] = takeNoted();
   if (late) throw new Error(`Undoing what a frame did ran code of the project that is not allowed: ${late.feature}. Load the bundle again.`);
   askedNow.clear();
+  frameTime = 0;
 }
 
 /** They all arrive here as the same request. */
@@ -169,6 +171,7 @@ export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
   keep(dropTimers());
+  takePackageLines();
   evaluating = true;
 }
 
@@ -190,18 +193,55 @@ export function doReactWork(): boolean {
 /** Called after React has loaded. From here on, timers and clocks belong to the project. */
 export function handOverToProject(): void {
   Object.assign(globals, { setTimeout: startTimer(false), clearTimeout: stopTimer, setInterval: startTimer(true), clearInterval: stopTimer });
-  globals["performance"] = { now: () => clock("performance.now()", 0) };
+  globals["performance"] = { now: () => clock("performance.now()") };
 }
 
 // ---- Values that would differ from run to run.
 
 const FROM_FRAME = "Calculate the value from useCurrentFrame(), or pass it in as a prop.";
 
-/** While a frame is evaluated this is an error. While the project loads the answer is the same in every run, so a warning is enough. */
-function clock<T>(feature: string, whileLoading: T): T {
-  if (evaluating) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", FROM_FRAME);
-  warnWhileLoading(feature, "while the project loads, the clock stands still at 1970-01-01T00:00:00Z", "Pass the time in as a prop if the video shows it.");
-  return whileLoading;
+/** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
+const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
+
+/** In milliseconds. */
+let frameTime = 0;
+export const setFrameTime = (time: number): void => void (frameTime = time);
+
+/** What packages have asked for. */
+const asked = new Set<string>();
+let answered = false;
+/**
+ * The warning stays for all later frames, because a package may ask only once and remember that it did. An animation library starts
+ * its clock once, and from then on an animation that runs by itself stands still without asking again.
+ */
+function answerPackage(what: string, message: string, fix: string): void {
+  if (!asked.has(what)) keep([problem("notRepeatable", what, message, fix, null, "warning")]);
+  asked.add(what);
+  if (answered) return;
+  answered = true;
+  // A component may keep the answer, and a later frame must get the same random numbers as if it were rendered alone.
+  const before = randomState;
+  undoAfterFrame(() => {
+    randomState = before;
+    answered = false;
+  });
+}
+const ITS_TIME = "Pass a date in as a prop. Set the time of an animation from useCurrentFrame(), for example with seek().";
+
+/**
+ * While a frame is evaluated this is an error in the project, which can calculate with the frame instead. A package cannot, so it gets the
+ * time of the frame. While the project loads the answer is the same in every run, so a warning is enough.
+ */
+function clock(feature: string): number {
+  if (!evaluating) {
+    warnWhileLoading(feature, "while the project loads, the clock stands still at 1970-01-01T00:00:00Z. If a package animates by itself, the picture is wrong", ITS_TIME);
+    return 0;
+  }
+  const name = callingPackage();
+  if (name === null) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", FROM_FRAME);
+  if (MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+  answerPackage(`the time in ${name}`, "this package asked for the time, and got the time of the frame, counted from 1970-01-01. If a date is shown, it is in 1970. If the package animates by itself, this picture is wrong", ITS_TIME);
+  return frameTime + now; // A package that waits for a timer must see that time has passed.
 }
 function warnWhileLoading(feature: string, message: string, fix: string) {
   if (!loadProblems.some((known) => known.feature === feature)) loadProblems = [...loadProblems, { ...problem("notRepeatable", feature, message, fix), severity: "warning" }];
@@ -209,8 +249,11 @@ function warnWhileLoading(feature: string, message: string, fix: string) {
 
 let randomState = 1;
 function random(feature: string): number {
-  if (evaluating) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", FROM_FRAME);
-  warnWhileLoading(feature, "while the project loads, it gives the same series of numbers in every run", "Write the numbers into the project if you want to choose them.");
+  if (evaluating) {
+    const name = callingPackage();
+    if (name === null) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", FROM_FRAME);
+    answerPackage(`random numbers in ${name}`, "this package asked for random numbers, and gets the same ones in every frame and every render. In a browser the picture would look a little different each time", "Give the package a fixed seed if it takes one.");
+  } else warnWhileLoading(feature, "while the project loads, it gives the same series of numbers in every run", "Write the numbers into the project if you want to choose them.");
   randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
   return randomState / 4294967296;
 }
@@ -515,7 +558,7 @@ export function installEnvironment(): void {
   globals["performance"] = { now: () => 0 };
 
   Math.random = () => random("Math.random()");
-  globals["Date"] = utcDates((feature) => clock(feature, 0));
+  globals["Date"] = utcDates(clock);
   refuseLocales();
   installProcess();
   // Also if the host has some of its own. Defined, because it may have them as getters.
