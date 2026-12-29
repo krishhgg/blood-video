@@ -211,6 +211,7 @@ pub struct Evaluation {
     /// A JSON array of diagnostics.
     pub diagnostics: str
     /// Every font that this frame may use, not only the new ones.
+    /// With the writing API they are in the order in which the project added them: with several files for one family, the last one wins.
     pub fonts: Vec<FontRequest>
     /// Of the error that the project threw, if it did. `diagnostics` then has an error too.
     pub stack: Option<str>

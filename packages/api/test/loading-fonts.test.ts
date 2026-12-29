@@ -122,6 +122,24 @@ test("a font can be answered while others are still loading", () =>
     assert.equal(answered.size, 2);
   }));
 
+test("the fonts of a frame are in the order in which the project added them", () => {
+  const code = `
+    const [a, b, c] = ["a", "b", "c"].map(face);
+    const loaded = Promise.all([c, b, a].map((font) => font.load()));
+    loaded.then(() => { for (const font of [a, b, c]) document.fonts.add(font); });
+    const Moves = () => { useEffect(() => { document.fonts.delete(a); document.fonts.add(a); document.fonts.add(b); }, []); return createElement("p"); };
+    registerRoot(() => [["Shows", Shows], ["Moves", Moves]].map(([id, component]) => createElement(Composition, { key: id, id, component, width: 6, height: 4, fps: 30, durationInFrames: 9 })));`;
+  return withProject(`import { useEffect } from "react";${code}`, async (open, engine) => {
+    const host = await open();
+    const fonts = async (composition: string, at: number) => (await frame(host, composition, at)).fonts.map(({ url }) => url);
+    assert.deepEqual(await fonts("Shows", 0), ["/a.ttf", "/b.ttf", "/c.ttf"], engine);
+    // Adding a font that is already there does not move it.
+    assert.deepEqual(await fonts("Moves", 0), ["/b.ttf", "/c.ttf", "/a.ttf"], engine);
+    assert.deepEqual(await fonts("Shows", 1), ["/a.ttf", "/b.ttf", "/c.ttf"], engine);
+    assert.deepEqual(await fonts("Moves", 1), ["/b.ttf", "/c.ttf", "/a.ttf"], engine);
+  });
+});
+
 test("without a call of registerRoot() the request still says so", () =>
   withProject('face("a").load();', async (open) => {
     const host = await open();
