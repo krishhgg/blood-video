@@ -104,6 +104,13 @@ const refused: Record<string, [run: () => unknown, code: string, feature: string
   Subtle: [() => crypto.subtle, "BV3007", "crypto.subtle"],
   IntlDate: [() => new Intl.DateTimeFormat("en-US").format(new Date(0)), "BV3007", "Intl.DateTimeFormat"],
   IntlNumber: [() => Intl.NumberFormat, "BV3007", "Intl.NumberFormat"],
+  IntlPlural: [() => new Intl.PluralRules("en"), "BV3007", "Intl.PluralRules"],
+  OldLanguage: [() => Intl.getCanonicalLocales("iw"), "BV3007", 'Intl.getCanonicalLocales("iw")'],
+  CloneDate: [() => structuredClone({ at: new Date(0) }), "BV3007", "structuredClone() of an object of a class"],
+  ChildCount: [() => document.childNodes.length, "BV3007", "document.childNodes.length"],
+  FirstChild: [() => document.childNodes[0], "BV3007", "document.childNodes.0"],
+  MakesElement: [() => document.createElement("p"), "BV3007", "document.createElement"],
+  LooksForAll: [() => document.all, "BV3007", "document.all"],
   NumberText: [() => (1234.5).toLocaleString(), "BV3007", "Number.toLocaleString()"],
   ListText: [() => [1234.5].toLocaleString(), "BV3007", "Number.toLocaleString()"],
   BigIntText: [() => 1234n.toLocaleString(), "BV3007", "BigInt.toLocaleString()"],
@@ -112,6 +119,12 @@ const refused: Record<string, [run: () => unknown, code: string, feature: string
   Compare: [() => "a".localeCompare("b"), "BV3007", "String.localeCompare()"],
   Upper: [() => "i".toLocaleUpperCase(), "BV3007", "String.toLocaleUpperCase()"],
 };
+
+test("a package that only looks at document learns what it would learn in a browser", () => {
+  takeNoted();
+  assert.deepEqual([document.compatMode, typeof document.childNodes], ["CSS1Compat", "object"]);
+  assert.deepEqual(takeNoted(), []);
+});
 
 /** Fails in frame 0, in a timer. */
 const inTimer = (run: () => void) => () => {
