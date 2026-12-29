@@ -111,6 +111,11 @@ for (const [name, make] of Object.entries(kinds)) {
     cases.set(`${name}\t${value}`, [name, value]);
   }
 }
+// Numbers need no space between them where a sign or a second dot starts the next one.
+const joined = (least, most) => some(least, most, () => pick([".5", ".25", "1", "1.5", "-.5", "+.5", "-2", "1e-1", ".5e-1", "0.5"]), "");
+for (let i = 0; i < 60; i++) {
+  for (const [name, value] of [["color", `${pick(["rgb", "hsl"])}(${joined(1, 4)})`], ["flex", joined(1, 3)]]) cases.set(`${name}\t${value}`, [name, value]);
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });

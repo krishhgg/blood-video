@@ -63,7 +63,7 @@ priv fn starts_number(b: [u8], i: u64) -> bool {
 priv fn number_end(b: [u8], from: u64) -> u64 {
     let i = from + 1
     while is_digit(peek_byte(b, i)) { i += 1 }
-    if b[i - 1] != '.' && peek_byte(b, i) == '.' && is_digit(peek_byte(b, i + 1)) {
+    if b[from] != '.' && peek_byte(b, i) == '.' && is_digit(peek_byte(b, i + 1)) {
         i += 1
         while is_digit(peek_byte(b, i)) { i += 1 }
     }
@@ -81,6 +81,15 @@ priv fn number_end(b: [u8], from: u64) -> u64 {
 priv fn lower(bytes: [u8]) -> str {
     let out = std.bytes.Bytes.with_capacity(bytes.len())
     for b in bytes { out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b }) }
+    out.into_str_lossy()
+}
+
+/// CSS reads the byte 0 as U+FFFD.
+priv fn without_zero(bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    for b in bytes {
+        if b == 0 { out.push_bytes("\u{FFFD}") } else { out.push_byte(b) }
+    }
     out.into_str_lossy()
 }
 
@@ -130,7 +139,7 @@ fn Values.read(text: str) -> Values fails { BadValue } {
                 end += 1
             }
             if end == b.len() { fail BadValue {} }
-            tokens.push(.Text(text[i + 1..end].clone()))
+            tokens.push(.Text(without_zero(b[i + 1..end])))
             i = end + 1
         } else {
             match c {
@@ -174,14 +183,4 @@ fn Values.take_word(mut v: Values, wanted: str) -> bool {
     let found = if v.tokens[v.at] is .Word { name, .. } { name == wanted } else { false }
     if found { v.at += 1 }
     found
-}
-
-/// The only token, which must be a word.
-fn Values.only_word(mut v: Values) -> str fails { BadValue } {
-    let word = match v.next()? {
-        .Word { name, .. } => name.clone(),
-        _ => fail BadValue {},
-    }
-    v.finish()?
-    word
 }
