@@ -55,6 +55,7 @@ function unmount() {
   if (!mounted) return;
   mounted.mount.render(null);
   finishReactWork();
+  thrown = null; // An error can hold elements. Whoever needs it has read it before.
   mounted = null;
   scene.leaveTree();
   forget();
