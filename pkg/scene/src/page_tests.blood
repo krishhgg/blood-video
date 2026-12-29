@@ -147,17 +147,29 @@ test "random blocks are as in Chromium" {
     provide { std.sys.Host } { assert compare("blocks.txt")? == (51, 0) }
 }
 
+test "random flex boxes are as in Chromium" {
+    // Refused are `align-content` and `align-self` as above, and kinds that docs/css.md lists.
+    provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
+}
+
+test "layouts that once differed are as in Chromium or refused" {
+    provide { std.sys.Host } { assert compare("reduced.txt")? == (76, 16) }
+}
+
 priv fn repeated(text: str, times: u64) -> str {
     let out = ""
     for _ in 0..times { out.push(text) }
     out
 }
 
-test "deep and wide trees are laid out" {
-    for style in ["", "position: absolute", "padding: 9e6px; margin: -9e6px"] {
+test "deep and wide trees are laid out or refused" {
+    for style in ["", "display: flex", "display: flex; flex-direction: column", "display: flex; flex-wrap: wrap; height: 50%", "position: absolute", "padding: 9e6px; margin: -9e6px"] {
         let open = "<div style=\"$style\">"
-        let (boxes, codes) = page("${repeated(open, 512)}${repeated("</div>", 512)}", 1920, 1080)?
-        assert boxes.len() == 512 && codes == []
+        for (depth, limited) in [(100u64, false), (512, style.contains("flex"))] {
+            let (boxes, codes) = page("${repeated(open, depth)}${repeated("</div>", depth)}", 1920, 1080)?
+            assert boxes.len() == depth
+            assert codes == [] || (limited && codes == ["BV5002"])
+        }
         let (boxes, codes) = page("$open${repeated("$open</div>", 5000)}</div>", 1920, 1080)?
         assert boxes.len() == 5001 && codes == []
     }
@@ -168,13 +180,11 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-/// Pages with text or flex boxes.
-priv const REFUSED: [str; 30] = [
-    "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis", "flex-column",
-    "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
-    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "opacity", "rounded-clip",
-    "text-align", "text-breaks", "text-colours", "text-in-flex", "text-inherited", "text-kerning",
-    "text-letter-spacing", "text-line-height", "text-sizes", "text-spans", "text-wrap", "transform-text",
+/// Pages with text.
+priv const REFUSED: [str; 15] = [
+    "flex-align-baseline", "opacity", "rounded-clip", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
+    "text-wrap", "transform-text",
 ]
 
 priv const PAGES: [str; 47] = [
@@ -194,4 +204,11 @@ test "the largest images and margins stay within the limits" {
     let laid = lay_out(t, [ImageFacts { url: "big", width: 0xFFFF_FFFF, height: 0xFFFF_FFFF }], 640, 360)
     for i in 1..laid.placed.len() { assert laid.placed[i].width <= MAX_UNITS && laid.placed[i].height <= MAX_UNITS }
     assert laid.placed[1].width == MAX_UNITS && laid.placed[4].width == MAX_UNITS
+}
+
+test "many boxes with huge margins and gaps do not overflow" {
+    for (own, item) in [("justify-content: space-between", "margin: 0 -1000000000%"), ("", "margin: 0 auto; width: 0; padding: 0; flex-basis: 0; margin-left: -1e6px"), ("justify-content: space-evenly; flex-wrap: wrap; column-gap: 9e6px", "margin: 0 -9e6px"), ("flex-direction: column; justify-content: space-around", "margin: -1000000000% 0")] {
+        let (boxes, codes) = page("<div style=\"display: flex; $own\">${repeated("<div style=\"$item\"></div>", 40000)}</div>", 640, 360)?
+        assert boxes.len() == 40001 && codes == []
+    }
 }

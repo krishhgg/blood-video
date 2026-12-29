@@ -1,7 +1,611 @@
-/// Flex containers. Not laid out yet, so they are reported.
+/// Flex containers, from CSS Flexible Box Layout section 9. Sizes are of border boxes. "Main" is
+/// the direction in which the items follow each other, and "cross" is the other one.
 namespace bvideo.scene
 
-priv fn flex(boxes: Vec<LayoutBox>, at: u64, write: bool, mut l: Layout) -> Filled {
-    if write { l.found.error("BV5001", "display: flex", "flex boxes are not laid out yet", boxes[at].source, "Use blocks or absolute boxes for now.") }
-    Filled {}
+priv struct Item {
+    at: u64
+    /// Before and after the item, in both directions. `auto` counts as 0.
+    main_margin: (i64, i64)
+    cross_margin: (i64, i64)
+    main_auto: (bool, bool)
+    cross_auto: (bool, bool)
+    /// The size to start from, and the same within the limits.
+    base: i64
+    wanted: i64
+    least: i64
+    most: Option<i64>
+    /// Border and padding, which do not shrink.
+    frame: i64
+    main: i64
+    main_at: i64
+    cross: i64
+    cross_at: i64
+    align: Align
+    is_stretched: bool
+    /// In a column, the width that its contents were measured with.
+    first: Option<i64> = .None
+    /// The basis is a length, and then percentages can refer to the size.
+    is_set: bool
+    baseline: Option<i64>
+}
+
+/// Some items next to each other.
+@derive(Copy)
+priv struct Line { from: u64, to: u64, cross: i64 = 0, at: i64 = 0, ascent: i64 = 0 }
+
+priv fn flex(boxes: Vec<LayoutBox>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+    let s = boxes[at].style
+    let column = s.direction.column
+    let items: Vec<Item> = []
+    for child in boxes[at].children {
+        if boxes[child].style.position == .Absolute {
+            if write {
+                l.placed[child].x = inside.x
+                l.placed[child].y = inside.y
+            }
+            continue
+        }
+        items.push(start_item(boxes, at, child, inside, mut l)?)
+    }
+    let main_gap = resolve_in(if column { s.row_gap } else { s.column_gap }, if column { base_height(inside) } else { .Some(inside.width) }) ?? 0
+    let cross_gap = resolve_in(if column { s.column_gap } else { s.row_gap }, if column { .Some(inside.width) } else { base_height(inside) }) ?? 0
+
+    // Lines, and the size of the container along them.
+    let room: Option<i64> = if column { inside.room } else { .Some(inside.width) }
+    let rows = split(items, if s.wrap == .NoWrap { .None } else { room }, main_gap)
+    let longest = 0i64
+    for line in rows { longest = std.num.max(longest, length_of(items, line, main_gap)) }
+    let main = if column { inside.height ?? between(longest, .Some(inside.least), inside.most) } else { inside.width }
+    for line in rows { share(boxes, mut items, line, main, main_gap, mut l)? }
+
+    for item in mut items { measure_cross(boxes, at, inside, column, mut item, mut l)? }
+
+    // The size of each line, and of all of them.
+    for line in mut rows { measure_line(items, s, mut line) }
+    let known: Option<i64> = if column { .Some(inside.width) } else { inside.height }
+    if s.wrap == .NoWrap && !rows.is_empty() { rows[0].cross = known ?? between(rows[0].cross, .Some(inside.least), inside.most) }
+    let used = cross_gap * std.num.max(rows.len().to_i64() - 1, 0)
+    for line in rows { used += line.cross }
+    let cross = known ?? between(used, .Some(inside.least), inside.most)
+    if s.wrap != .NoWrap {
+        let spread = spread_out(s.align_content ?? .Stretch, cross - used, rows.len(), s.wrap == .Reverse)
+        let y = spread.start
+        for i in 0..rows.len() {
+            rows[i].at = y + spread.before(i)
+            y += rows[i].cross + cross_gap
+            if (s.align_content ?? .Stretch) == .Stretch && cross > used {
+                let extra = (cross - used) / rows.len().to_i64()
+                rows[i].cross += extra
+                y += extra
+            }
+        }
+    }
+
+    for line in rows {
+        place_along(mut items, line, s, main, main_gap)
+        for i in line.from..line.to { place_across(boxes, line, at, inside, mut items[i], mut l)? }
+    }
+    if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !has_plain_columns(boxes, at, rows.len(), mut l)? {
+        l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width, or remove flex-wrap.")
+    }
+    if write { write_items(boxes, items, inside, s, main, cross, mut l)? }
+
+    let baseline: Option<i64> = .None
+    if !rows.is_empty() { baseline = .Some(first_baseline(boxes, at, items, rows[if s.wrap == .Reverse { rows.len() - 1 } else { 0 }], inside, main, cross, mut l)?) }
+    Filled { height: if column { main } else { cross }, across: used, lines: rows, baseline }
+}
+
+priv fn swapped<T: Copy>(pair: (T, T), swaps: bool) -> (T, T) { if swaps { (pair.1, pair.0) } else { pair } }
+
+priv fn start_item(boxes: Vec<LayoutBox>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> Item fails { TooComplex } {
+    let column = boxes[parent].style.direction.column
+    let s = boxes[at].style
+    let border = borders(s)
+    let padding = paddings(s, inside.width)
+    let margin = margins(s, inside.width)
+    let frame = if column { border.down() + padding.down() } else { border.across() + padding.across() }
+    let room: Option<i64> = if column { base_height(inside) } else { .Some(inside.width) }
+    let set = outer(if column { s.height } else { s.width }, room, s.border_box, frame)
+    let most = outer(if column { s.max_height } else { s.max_width }, room, s.border_box, frame)
+    // The reversed directions are mirror images.
+    let flips = boxes[parent].style.wrap == .Reverse
+    let flips_down = if column { boxes[parent].style.direction.reverse } else { flips }
+    let flips_across = if column { flips } else { boxes[parent].style.direction.reverse }
+    let down = swapped((margin.top, margin.bottom), flips_down)
+    let across = swapped((margin.left, margin.right), flips_across)
+    let down_auto = swapped((s.margin.a == .Auto, s.margin.c == .Auto), flips_down)
+    let across_auto = swapped((s.margin.d == .Auto, s.margin.b == .Auto), flips_across)
+    let align = s.align_self ?? boxes[parent].style.align_items
+    let from_basis = if s.basis == .Auto { set } else { outer(s.basis, room, s.border_box, frame) }
+    let item = Item {
+        at
+        main_margin: if column { down } else { across }
+        cross_margin: if column { across } else { down }
+        main_auto: if column { down_auto } else { across_auto }
+        cross_auto: if column { across_auto } else { down_auto }
+        base: 0, wanted: 0, least: frame, most, frame, main: 0, main_at: 0, cross: 0, cross_at: 0
+        align
+        is_stretched: false
+        is_set: from_basis.is_some()
+        baseline: .None
+    }
+
+    let limit_size = if column { s.min_height } else { s.min_width }
+    let is_loose = limit_size == .Auto && !s.clips
+    let narrow = 0i64
+    let wide = 0i64
+    if column && (from_basis.is_none() || is_loose) {
+        // The height that the contents have in the width that the item will get. Its own `height` does
+        // not count, not even for a share of it that an image in it takes.
+        let width = column_width(boxes, parent, item, inside, inside.width, .None, mut l)?
+        item.first = width
+        narrow = flow(boxes, at, Space { width, is_natural: true, base: inside.width, base_height: base_height(inside) }, false, mut l)?.height
+        wide = narrow
+    } else if !column {
+        let (a, b) = child_widths(boxes, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
+        narrow = a
+        wide = b
+    }
+    item.base = std.num.max(from_basis ?? wide, frame)
+    if is_loose {
+        // An item does not shrink below its contents, or below its own size if that is less.
+        item.least = std.num.max(std.num.min(between(std.num.min(narrow, set ?? narrow), .None, most), MAX_UNITS), frame)
+    } else {
+        item.least = std.num.max(outer(limit_size, room, s.border_box, frame) ?? 0, frame)
+    }
+    item.wanted = between(item.base, .Some(item.least), item.most)
+    item
+}
+
+/// The width of an item in a column, or none for an image that decides it itself. `height` is the
+/// height of its content box, if that is known, and `room` the space that it can take.
+priv fn column_width(boxes: Vec<LayoutBox>, parent: u64, item: Item, inside: Inside, room: i64, height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
+    let s = boxes[item.at].style
+    let frame = borders(s).across() + paddings(s, inside.width).across()
+    let free = room - item.cross_margin.0 - item.cross_margin.1
+    if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
+    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
+    if boxes[item.at].content is .Image { .. } { return .None }
+    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+}
+
+priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
+    let lines: Vec<Line> = []
+    if items.is_empty() { return lines }
+    let from = 0u64
+    let length = 0i64
+    for i in 0..items.len() {
+        let size = items[i].main_margin.0 + items[i].wanted + items[i].main_margin.1
+        if i > from && room is .Some(most) && length + gap + size > most {
+            lines.push(Line { from, to: i })
+            from = i
+            length = 0
+        }
+        length += size + if i > from { gap } else { 0 }
+    }
+    lines.push(Line { from, to: items.len() })
+    lines
+}
+
+priv fn length_of(items: Vec<Item>, line: Line, gap: i64) -> i64 {
+    let sum = gap * (line.to - line.from - 1).to_i64()
+    for i in line.from..line.to { sum += items[i].main_margin.0 + items[i].wanted + items[i].main_margin.1 }
+    sum
+}
+
+/// Section 9.7: makes the items of a line longer or shorter so that they fill it.
+priv fn share(boxes: Vec<LayoutBox>, mut items: Vec<Item>, line: Line, main: i64, gap: i64, mut l: Layout) -> () fails { TooComplex } {
+    let grows = length_of(items, line, gap) < main
+    let room = main - gap * (line.to - line.from - 1).to_i64()
+    for i in line.from..line.to { room -= items[i].main_margin.0 + items[i].main_margin.1 }
+    // Exact sizes, before they are rounded together at the end.
+    let sizes: Vec<f64> = []
+    let open: Vec<bool> = []
+    for i in line.from..line.to {
+        let item = items[i]
+        let s = boxes[item.at].style
+        let stays = if grows { s.grow == 0.0 || item.base > item.wanted } else { s.shrink == 0.0 || item.base < item.wanted }
+        sizes.push(item.wanted.to_f64())
+        open.push(!stays)
+    }
+    let first_free: Option<f64> = .None
+    while open.contains(true) {
+        spend(mut l, open.len())?
+        let free = room.to_f64()
+        let factors = 0.0f64
+        let weights = 0.0f64
+        for i in 0..open.len() {
+            let item = items[line.from + i]
+            let s = boxes[item.at].style
+            free -= if open[i] { item.base.to_f64() } else { sizes[i] }
+            if open[i] {
+                factors += if grows { s.grow } else { s.shrink }
+                weights += if grows { s.grow } else { s.shrink * (item.base - item.frame).to_f64() }
+            }
+        }
+        let first = first_free ?? free
+        first_free = .Some(first)
+        if factors < 1.0 && (first * factors).abs() < free.abs() { free = (first * factors).trunc() }
+        let excess = 0.0f64
+        let kinds: Vec<i64> = []
+        for i in 0..open.len() {
+            kinds.push(0)
+            if !open[i] { continue }
+            let item = items[line.from + i]
+            let s = boxes[item.at].style
+            let weight = if grows { s.grow } else { s.shrink * (item.base - item.frame).to_f64() }
+            let size = item.base.to_f64() + if weights > 0.0 { free * (weight / weights) } else { 0.0 }
+            let low = item.least.to_f64()
+            let high = if item.most is .Some(m) { std.f64.max(m.to_f64(), low) } else { size }
+            let held = std.f64.max(std.f64.min(size, high), low)
+            kinds[i] = if held > size { 1 } else if held < size { -1 } else { 0 }
+            excess += held - size
+            sizes[i] = held
+        }
+        for i in 0..open.len() {
+            if excess == 0.0 || (excess > 0.0 && kinds[i] == 1) || (excess < 0.0 && kinds[i] == -1) { open[i] = false }
+        }
+    }
+    let exact = 0.0f64
+    let done = 0i64
+    for i in 0..sizes.len() {
+        exact += sizes[i]
+        let size = limit((exact + 0.5).floor()) - done
+        items[line.from + i].main = std.num.max(size, 0)
+        done += size
+    }
+}
+
+/// The size across the line that an item has by itself.
+priv fn measure_cross(boxes: Vec<LayoutBox>, parent: u64, inside: Inside, column: bool, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
+    if column {
+        // The contents can refer to the final height, and that can change the width.
+        let is_definite = base_height(inside).is_some() || item.is_set
+        let height: Option<i64> = if is_definite { .Some(item.main - item.frame) } else { .None }
+        let width = column_width(boxes, parent, item, inside, inside.width, height, mut l)?
+        let space = Space { width, height: .Some(item.main), is_definite, base: inside.width, base_height: base_height(inside) }
+        item.cross = width ?? flow(boxes, item.at, space, false, mut l)?.width
+        return
+    }
+    let done = flow(boxes, item.at, Space { width: .Some(item.main), base: inside.width, base_height: base_height(inside) }, false, mut l)?
+    item.cross = done.height
+    item.baseline = done.baseline
+}
+
+/// Distance from the side where lines start. In a column the left sides are the baselines.
+priv fn above_baseline(item: Item, s: Style) -> i64 {
+    let baseline = item.baseline ?? if s.direction.column { 0 } else { item.cross }
+    if s.wrap == .Reverse { item.cross - baseline } else { baseline }
+}
+
+priv fn measure_line(items: Vec<Item>, s: Style, mut line: Line) {
+    // Both can be negative, because margins can.
+    let ascent = -MAX_UNITS
+    let descent = -MAX_UNITS
+    for i in line.from..line.to {
+        let item = items[i]
+        let size = item.cross_margin.0 + item.cross + item.cross_margin.1
+        if item.align == .Baseline && item.cross_auto == (false, false) {
+            let above = item.cross_margin.0 + above_baseline(item, s)
+            ascent = std.num.max(ascent, above)
+            descent = std.num.max(descent, size - above)
+        } else {
+            line.cross = std.num.max(line.cross, size)
+        }
+    }
+    line.ascent = ascent
+    line.cross = std.num.max(line.cross, ascent + descent)
+}
+
+/// Free space before the first of some things and between them.
+@derive(Copy)
+priv struct Spaces { start: i64, all: i64 = 0, parts: i64 = 1 }
+
+/// How much of the space between comes before number `i`, rounded to nearest. The whole parts are
+/// apart from the rest, so that no product overflows.
+fn Spaces.before(s: Spaces, i: u64) -> i64 {
+    let n = i.to_i64()
+    s.all / s.parts * n + (2 * (s.all % s.parts) * n + s.parts) / (2 * s.parts)
+}
+
+/// `is_reversed` if the start is at the right or at the bottom.
+priv fn spread_out(how: Spread, free: i64, count: u64, is_reversed: bool) -> Spaces {
+    let n = count.to_i64()
+    match how {
+        .Start | .Stretch => Spaces { start: 0 },
+        .End => Spaces { start: free },
+        .Center => Spaces { start: free / 2 },
+        .Between => if free <= 0 || n <= 1 { Spaces { start: 0 } } else { Spaces { start: 0, all: free, parts: n - 1 } },
+        // Without free space these start at the left or at the top.
+        _ if free <= 0 || n == 0 => Spaces { start: if is_reversed { free } else { 0 } },
+        .Around => Spaces { start: free / (2 * n), all: free, parts: n },
+        .Evenly => Spaces { start: free / (n + 1), all: free, parts: n + 1 },
+    }
+}
+
+priv fn place_along(mut items: Vec<Item>, line: Line, s: Style, main: i64, gap: i64) {
+    let count = line.to - line.from
+    let free = main - gap * (count - 1).to_i64()
+    let autos = 0i64
+    for i in line.from..line.to {
+        free -= items[i].main_margin.0 + items[i].main + items[i].main_margin.1
+        autos += if items[i].main_auto.0 { 1 } else { 0 }
+        autos += if items[i].main_auto.1 { 1 } else { 0 }
+    }
+    let takes_auto = autos > 0 && free > 0
+    let shares = Spaces { start: 0, all: if takes_auto { free } else { 0 }, parts: std.num.max(autos, 1) }
+    let taken = 0u64
+    let spread = if takes_auto { Spaces { start: 0 } } else { spread_out(s.justify, free, count, s.direction.reverse) }
+    let x = spread.start
+    for i in line.from..line.to {
+        taken += if items[i].main_auto.0 { 1 } else { 0 }
+        x += items[i].main_margin.0
+        items[i].main_at = x + shares.before(taken) + spread.before(i - line.from)
+        taken += if items[i].main_auto.1 { 1 } else { 0 }
+        x += items[i].main + items[i].main_margin.1 + gap
+    }
+}
+
+priv fn place_across(boxes: Vec<LayoutBox>, line: Line, at: u64, inside: Inside, mut item: Item, mut l: Layout) -> () fails { TooComplex } {
+    let parent = boxes[at].style
+    let s = boxes[item.at].style
+    let column = parent.direction.column
+    let border = borders(s)
+    let padding = paddings(s, inside.width)
+    let is_auto = item.cross_auto.0 || item.cross_auto.1
+    // A percentage of an unknown height does not count as `auto` here.
+    if item.align == .Stretch && !is_auto && (if column { s.width } else { s.height }) == .Auto {
+        item.is_stretched = true
+        let size = line.cross - item.cross_margin.0 - item.cross_margin.1
+        item.cross = if column {
+            fit_width(s, size, .Some(inside.width), border.across() + padding.across())
+        } else {
+            fit_height(s, size, base_height(inside), border.down() + padding.down())
+        }
+    }
+    if column && line.cross > inside.width && !item.is_stretched {
+        // In a line that is wider than the container, the item has more space than it was given.
+        let height: Option<i64> = if base_height(inside).is_some() || item.is_set { .Some(item.main - item.frame) } else { .None }
+        item.cross = column_width(boxes, at, item, inside, line.cross, height, mut l)? ?? item.cross
+    }
+    let free = line.cross - item.cross_margin.0 - item.cross - item.cross_margin.1
+    let shift = if is_auto {
+        if free <= 0 || !item.cross_auto.0 { 0 } else if item.cross_auto.1 { free / 2 } else { free }
+    } else {
+        match item.align {
+            .Stretch | .Start => 0,
+            .End => free,
+            .Center => if parent.wrap == .Reverse { free - free / 2 } else { free / 2 },
+            .Baseline => line.ascent - item.cross_margin.0 - above_baseline(item, parent),
+        }
+    }
+    item.cross_at = line.at + item.cross_margin.0 + shift
+}
+
+/// The space of an item when all sizes are final.
+priv fn item_space(item: Item, s: Style, inside: Inside) -> Space {
+    let base_height = base_height(inside)
+    if s.direction.column {
+        let is_definite = base_height.is_some() || item.is_set
+        let is_same = !is_definite && item.first == .Some(item.cross) && item.main == item.base
+        return Space { width: .Some(item.cross), height: .Some(item.main), is_definite, is_same, base: inside.width, base_height }
+    }
+    Space { width: .Some(item.main), height: if item.is_stretched { .Some(item.cross) } else { .None }, base: inside.width, base_height }
+}
+
+/// Whether there is an image anywhere in a box. With `is_share`, only one whose height or limit for
+/// it is in %.
+priv fn has_image(boxes: Vec<LayoutBox>, at: u64, is_share: bool, mut l: Layout) -> bool fails { TooComplex } {
+    spend(mut l, 1)?
+    for child in boxes[at].children {
+        let c = boxes[child].style
+        if c.position == .Absolute { continue }
+        if boxes[child].content is .Image { .. } {
+            if !is_share || c.height is .Set(.Percent(_)) || c.min_height is .Set(.Percent(_)) || c.max_height is .Set(.Percent(_)) { return true }
+        } else if has_image(boxes, child, is_share, mut l)? { return true }
+    }
+    false
+}
+
+/// Whether the width of this column with flex-wrap surely follows from its contents in the same way
+/// as in Chromium: it has as many columns as when its contents were measured, no image follows a
+/// share, and between its items there are no shares and no common baseline.
+priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: Layout) -> bool fails { TooComplex } {
+    let s = boxes[at].style
+    let count = 0u64
+    for child in boxes[at].children {
+        let c = boxes[child].style
+        if c.position == .Absolute { continue }
+        count += 1
+        if (c.align_self ?? s.align_items) == .Baseline || boxes[child].content is .Image { .. } { return false }
+        for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
+            if size is .Set(.Percent(_)) { return false }
+        }
+        for side in [c.padding.a, c.padding.b, c.padding.c, c.padding.d] {
+            if side is .Percent(_) { return false }
+        }
+    }
+    let has_gap = count > 1 && (s.row_gap is .Percent(_) || s.column_gap is .Percent(_))
+    !has_gap && l.columns[at] == columns && !has_image(boxes, at, true, mut l)?
+}
+
+/// Whether an item has a size across that is a share of the width of this box.
+priv fn shares_width(boxes: Vec<LayoutBox>, at: u64) -> bool {
+    if boxes[at].style.column_gap is .Percent(_) { return true }
+    for child in boxes[at].children {
+        let c = boxes[child].style
+        if c.position == .Absolute { continue }
+        for size in [c.width, c.min_width, c.max_width, c.margin.b, c.margin.d] {
+            if size is .Set(.Percent(_)) { return true }
+        }
+        if c.padding.b is .Percent(_) || c.padding.d is .Percent(_) { return true }
+    }
+    false
+}
+
+/// Whether a margin that is a share of a width may change the size of something in this box, or a
+/// padding that of an image. In a block, a margin only moves what is below it.
+priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fails { TooComplex } {
+    spend(mut l, 1)?
+    for child in boxes[at].children {
+        let c = boxes[child].style
+        let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
+        if !only_moves && (c.margin.a is .Set(.Percent(_)) || c.margin.c is .Set(.Percent(_))) { return true }
+        if boxes[child].content is .Image { .. } && (c.padding.a is .Percent(_) || c.padding.c is .Percent(_)) { return true }
+        if has_share_down(boxes, child, mut l)? { return true }
+    }
+    false
+}
+
+priv fn write_items(boxes: Vec<LayoutBox>, items: Vec<Item>, inside: Inside, s: Style, main: i64, cross: i64, mut l: Layout) -> () fails { TooComplex } {
+    let column = s.direction.column
+    for item in items {
+        if column && !boxes[item.at].knows_width && has_share_down(boxes, item.at, mut l)? {
+            // The width of the box was not known at first, and the margin follows it.
+            l.found.error("BV5001", "margin in %", "a margin or padding in % above or below something in this box changes a size, and the width of the box follows from its contents or from flex-wrap", boxes[item.at].source, "Give the margins in px, or give the box a width.")
+        }
+        let _ = flow(boxes, item.at, item_space(item, s, inside), true, mut l)?
+        let along = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
+        let across = if s.wrap == .Reverse { cross - item.cross_at - item.cross } else { item.cross_at }
+        l.placed[item.at].x = inside.x + if column { across } else { along }
+        l.placed[item.at].y = inside.y + if column { along } else { across }
+    }
+}
+
+/// The baseline of the container is that of an item on it, or else of the first item.
+priv fn first_baseline(boxes: Vec<LayoutBox>, at: u64, items: Vec<Item>, line: Line, inside: Inside, main: i64, cross: i64, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    if s.direction.column {
+        // The one at the top.
+        let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
+        let done = flow(boxes, item.at, item_space(item, s, inside), false, mut l)?
+        let top = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
+        return inside.y + top + (done.baseline ?? item.main)
+    }
+    // The first one at the left, as it ends up.
+    let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
+    let done = flow(boxes, item.at, item_space(item, s, inside), false, mut l)?
+    let baseline = done.baseline ?? item.cross
+    let along = item.cross_at + if s.wrap == .Reverse { item.cross - baseline } else { baseline }
+    for i in line.from..line.to {
+        if items[i].align == .Baseline && items[i].cross_auto == (false, false) {
+            along = line.at + line.ascent
+            break
+        }
+    }
+    inside.y + if s.wrap == .Reverse { cross - along } else { along }
+}
+
+/// Widths of the contents of a container, from section 9.9.
+priv fn flex_widths(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let s = boxes[at].style
+    let least = 0i64
+    let most = 0i64
+    let gap = resolve(s.column_gap, 0)
+    let wanted: Vec<i64> = []
+    let count = 0u64
+    for child in boxes[at].children {
+        if boxes[child].style.position == .Absolute { continue }
+        let (a, b) = outer_widths(boxes, at, child, height, mut l)?
+        let between = if count > 0 { gap } else { 0 }
+        count += 1
+        wanted.push(b)
+        most = if s.direction.column { std.num.max(most, b) } else { most + b + between }
+        least = if s.direction.column || s.wrap != .NoWrap { std.num.max(least, a) } else { least + a + between }
+    }
+    if s.direction.column && s.wrap != .NoWrap {
+        // As wide as the columns next to each other, when each item has all the space it wants.
+        let shares = shares_width(boxes, at)
+        let room = if height.is_some() { height } else { wrap_height(s, Space { base: 0, base_height: .None }, borders(s).down() + paddings(s, 0).down()) }
+        let inside = Inside { x: 0, y: 0, width: if shares { most } else { MAX_UNITS }, height, is_definite: height.is_some(), least: 0, most: .None, room }
+        let done = flex(boxes, at, inside, false, mut l)?
+        l.columns[at] = done.lines.len()
+        most = if shares { gap * (done.lines.len().to_i64() - 1) } else { done.across }
+        if shares {
+            for line in done.lines {
+                let widest = 0i64
+                for i in line.from..line.to { widest = std.num.max(widest, wanted[i]) }
+                most += widest
+            }
+        }
+    }
+    (least, most)
+}
+
+/// The widths that an item adds to a row. `set` is its own `width` and `high` the upper limit. An item
+/// that `gives` can become as narrow as its `frame`.
+priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, high: Option<i64>, gives: bool, frame: i64) -> (i64, i64) {
+    let basis = outer(s.basis, .None, s.border_box, frame)
+    // It keeps its size if it may not shrink, unless it starts from nothing.
+    let start = if s.basis == .Auto { set } else { basis }
+    let can_vanish = gives && !(wrap == .NoWrap && s.shrink == 0.0 && (start ?? 0) > frame)
+    let low = outer(s.min_width, .None, s.border_box, frame)
+    let lower = low
+    let is_loose = s.min_width == .Auto && !s.clips
+    if is_loose {
+        low = .Some(std.num.min(between(least, .None, high), set ?? least))
+        lower = if can_vanish { .Some(frame) } else { low }
+    }
+    let a = if can_vanish { frame } else { set ?? if gives && !is_loose { frame } else { least } }
+    let b = set ?? most
+    // An item that cannot grow or shrink keeps to its basis.
+    if basis is .Some(size) {
+        if s.grow == 0.0 { b = std.num.min(b, size) }
+        if s.shrink == 0.0 { b = std.num.max(b, size) }
+        if wrap == .NoWrap {
+            if s.grow == 0.0 { a = std.num.min(a, size) }
+            if s.shrink == 0.0 { a = std.num.max(a, size) }
+        }
+    }
+    (between(a, lower, high), between(b, low, high))
+}
+
+/// The height of the content box of an item that is stretched to a known height.
+priv fn stretched_height(s: Style, parent: Style, base_height: Option<i64>, base: i64) -> Option<i64> {
+    if parent.direction.column || parent.wrap != .NoWrap || s.height != .Auto || s.position == .Absolute { return .None }
+    if (s.align_self ?? parent.align_items) != .Stretch || s.margin.a == .Auto || s.margin.c == .Auto { return .None }
+    let down = borders(s).down() + paddings(s, base).down()
+    base_height.map({ move h => fit_height(s, h - margins(s, base).down(), base_height, down) - down })
+}
+
+/// Where a container puts an absolute box without insets: as if it were its only item. This is the
+/// distance of the border box from the content box.
+priv fn alone(s: Style, p: Placed, own_align: Option<Align>, done: Outcome, margin: Edges) -> (i64, i64) {
+    let free_x = p.width - p.border.across() - p.padding.across() - done.width - margin.across()
+    let free_y = p.height - p.border.down() - p.padding.down() - done.height - margin.down()
+    let along = if s.direction.column { free_y } else { free_x }
+    let across = if s.direction.column { free_x } else { free_y }
+    let align = own_align ?? s.align_items
+    let main = match s.justify {
+        .Start | .Stretch | .Between => 0,
+        .End => along,
+        .Center | .Around | .Evenly => along / 2,
+    }
+    let cross = match align {
+        .Start | .Stretch | .Baseline => 0,
+        .End => across,
+        .Center => across / 2,
+    }
+    if s.direction.reverse && s.justify != .Center { main = along - main }
+    if s.wrap == .Reverse && align != .Baseline && align != .Center { cross = across - cross }
+    if s.direction.column { (margin.left + cross, margin.top + main) } else { (margin.left + main, margin.top + cross) }
+}
+
+/// The space that a container leaves for the width of an absolute box without `left` and `right`.
+/// The box can grow away from the side that it is aligned to. `x` is where the content box starts.
+priv fn space_alone(s: Style, x: i64, width: i64, own_align: Option<Align>, area: Area) -> i64 {
+    let (at_start, at_end) = if s.direction.column {
+        let align = own_align ?? s.align_items
+        (align == .Start || align == .Stretch || align == .Baseline, align == .End)
+    } else {
+        (s.justify == .Start || s.justify == .Stretch || s.justify == .Between, s.justify == .End)
+    }
+    let is_reversed = if s.direction.column { s.wrap == .Reverse && (own_align ?? s.align_items) != .Baseline } else { s.direction.reverse }
+    let left = x - area.x
+    let right = area.width - left - width
+    if at_start || at_end {
+        if at_start != is_reversed { width + right } else { left + width }
+    } else {
+        width + 2 * std.num.min(left, right)
+    }
 }

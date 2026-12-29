@@ -28,6 +28,8 @@ priv struct LayoutBox {
     is_anonymous: bool
     /// An absolute box that would be inline without that.
     was_inline: bool
+    /// Its width is surely the same in every pass of a browser. See `mark_widths`.
+    knows_width: bool = false
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content
@@ -49,6 +51,7 @@ priv fn build(t: Tree, images: Vec<ImageFacts>, move found: Findings) -> Builder
     }
     b.boxes.push(move root)
     fill(t, images, 0, mut b)
+    mark_widths(mut b.boxes)
     b
 }
 
@@ -139,4 +142,33 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
     .Image { width: 0, height: 0 }
+}
+
+/// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,
+/// or that get the same one again. Children come after their parents.
+priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
+    let has_image = Vec.filled(boxes.len(), false)
+    for i in 0..boxes.len() {
+        let at = boxes.len() - 1 - i
+        for child in boxes[at].children {
+            if boxes[child].content is .Image { .. } || has_image[child] { has_image[at] = true }
+        }
+    }
+    boxes[0].knows_width = true
+    for at in 0..boxes.len() {
+        for child in boxes[at].children.clone() { boxes[child].knows_width = knows_width(boxes[child].style, boxes[at], has_image[child]) }
+    }
+}
+
+priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
+    let p = parent.style
+    let is_column = parent.content == .Flex && p.direction.column && s.position != .Absolute
+    if !parent.knows_width || (is_column && p.wrap != .NoWrap) {
+        let shares = s.min_width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)) || (s.border_box && (s.padding.b is .Percent(_) || s.padding.d is .Percent(_)))
+        return s.width is .Set(.Px(_)) && !shares
+    }
+    // The size of an image may count in one pass and not in another.
+    if s.width != .Auto || !has_image { return true }
+    if s.position == .Absolute { return s.inset.b != .Auto && s.inset.d != .Auto }
+    !is_column || ((s.align_self ?? p.align_items) == .Stretch && s.margin.b != .Auto && s.margin.d != .Auto)
 }
