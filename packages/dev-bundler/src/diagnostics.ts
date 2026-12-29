@@ -1,4 +1,4 @@
-// Diagnostics, version 0: docs/contracts/diagnostics.md. The codes below are listed in this package's README.
+// Diagnostics, version 0: docs/contracts/diagnostics.md. It also lists the codes below.
 import { builtinModules } from "node:module";
 import type { Message } from "esbuild";
 

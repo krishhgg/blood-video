@@ -14,4 +14,14 @@ export function registerRoot(Root: ComponentType) {
       </Frame.Provider>,
     );
   Object.assign(globalThis, { renderFrame });
+  // With a host, connect as pkg/js asks. The bytes are the test tree as JSON, not SceneOps.
+  const { bloodVideo } = globalThis as unknown as { bloodVideo?: { connect(project: object): void } };
+  bloodVideo?.connect({
+    compositions: () => [{ id: "Sample" }],
+    waitingFor: () => [],
+    evaluate: ({ frame }: { frame: number }) => ({
+      ops: Uint8Array.from(encodeURIComponent(JSON.stringify(renderFrame(frame))), (character) => character.charCodeAt(0)),
+      diagnostics: [],
+    }),
+  });
 }

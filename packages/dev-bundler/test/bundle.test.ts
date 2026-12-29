@@ -9,8 +9,9 @@ import { test, type TestContext } from "node:test";
 import { createContext, runInContext } from "node:vm";
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickjs-emscripten-core";
+import { CODES } from "../src/diagnostics.ts";
 import type { HostNode } from "./api-double/src/renderer.ts";
-import { type BundleOptions, type BundleResult, bundle, type Diagnostic, writeBundle } from "../src/bundle.ts";
+import { type BundleOptions, type BundleResult, bundle, type Diagnostic, formatDiagnostic, writeBundle } from "../src/bundle.ts";
 
 const sample = join(import.meta.dirname, "fixtures/sample-project");
 const apiPackage = join(import.meta.dirname, "api-double");
@@ -106,6 +107,32 @@ test("imports of remotion are redirected, proved by esbuild's input list", async
   assert.ok(paths.includes("blood-video:npm/react-reconciler/index.js"));
   assert.equal(paths.filter((path) => path.endsWith("react.production.js")).length, 1, "exactly one copy of React");
   assert.ok(!text(result.files["bundle.js"]).includes("DECOY"));
+  assert.ok(!paths.some((path) => path.includes("development")), "only the production build of React");
+});
+
+test("process.env.NODE_ENV is production", async (t) => {
+  const title = 'export const Title = (_: { text: string }) => <i>{process.env.NODE_ENV === "production" ? "yes" : "no"}</i>;\n';
+  const result = succeeded(await run(installSample(tempFolder(t), { "src/Title.tsx": title })));
+  const [fill] = frameInVm(text(result.files["bundle.js"]), 0) as [HostNode];
+  assert.deepEqual((fill.children[0] as HostNode).children, ["yes"]);
+});
+
+test("a bundle can connect to the host, once, while it loads", async (t) => {
+  const script = text(succeeded(await run(installSample(tempFolder(t)))).files["bundle.js"]);
+  interface Project {
+    compositions: unknown;
+    waitingFor: unknown;
+    evaluate(request: object): { ops: Uint8Array; diagnostics: unknown[] };
+  }
+  const connected: Project[] = [];
+  const context = createContext({ bloodVideo: { connect: (project: Project) => connected.push(project) }, process: { env: { NODE_ENV: "production" } } });
+  runInContext(script, context, { filename: "bundle.js" });
+  assert.equal(connected.length, 1);
+  const [project] = connected as [Project];
+  assert.deepEqual([typeof project.compositions, typeof project.waitingFor], ["function", "function"]);
+  const { ops } = project.evaluate({ composition: "Sample", frame: 5, props: {} });
+  assert.deepEqual(JSON.parse(decodeURIComponent(String.fromCharCode(...ops))), frameInVm(script, 5));
+  assert.deepEqual(JSON.parse(runInContext("JSON.stringify(process.env)", context) as string), { NODE_ENV: "production", REMOTION_TITLE: "from setup" });
 });
 
 test("the bundle renders in a vm context without DOM globals, with source positions", async (t) => {
@@ -417,6 +444,79 @@ test("an output folder inside public/ is refused, also through a link", async (t
     assert.deepEqual(result.diagnostics.map((d) => d.code), ["BV1018"], outFolder);
   }
   succeeded(await run(root, { outFolder: join(temp, "linked-project/public-out") }));
+});
+
+const repository = resolve(import.meta.dirname, "../../..");
+
+/**
+ * An API package whose exports are only markers: `Audio` is the text "Audio". Nothing renders.
+ * It is enough to bundle the projects in fixtures/, which need more of the API than the test double has.
+ */
+function markerApi(folder: string, names: string[]): string {
+  write(folder, {
+    "package.json": JSON.stringify({ bloodVideo: { setup: "./setup.js", jsxRuntime: "./jsx.js", provides: { remotion: "./index.js" } } }),
+    "setup.js": "export {};\n",
+    "jsx.js": 'export const Fragment = "Fragment";\nexport const jsxDEV = (type, props, key, isStatic, source) => ({ type, props, source });\n',
+    "index.js": `export const registerRoot = (Root) => { globalThis.Root = Root; };\nexport const staticFile = (name) => name;\n${names.map((name) => `export const ${name} = "${name}";\n`).join("")}`,
+  });
+  symlinkSync(join(repository, "node_modules"), join(folder, "node_modules"));
+  return folder;
+}
+
+test("the title card bundles", async (t) => {
+  const used = ["AbsoluteFill", "cancelRender", "Composition", "continueRender", "delayRender", "Easing", "Img", "interpolate", "Sequence", "spring", "useCurrentFrame", "useVideoConfig"];
+  const root = join(repository, "fixtures/title-card");
+  const result = succeeded(await run(root, { apiPackage: markerApi(tempFolder(t), used) }));
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(
+    result.inputs.map((input) => input.path).filter((path) => !path.startsWith("blood-video:")),
+    ["Credits.tsx", "Headline.tsx", "Opening.tsx", "Picture.tsx", "Root.tsx", "Summary.tsx", "TitleCard.tsx", "fonts.ts", "index.ts"].map((name) => `src/${name}`),
+  );
+  const fonts = ["OFL-PTSerif.txt", "OFL-Poppins.txt", "PT_Serif-Web-Bold.ttf", "PT_Serif-Web-Regular.ttf", "Poppins-Bold.ttf", "Poppins-Regular.ttf"];
+  assert.deepEqual(result.assets.map((asset) => asset.path), [...fonts.map((name) => `public/fonts/${name}`), "public/river.png"]);
+});
+
+for (const name of ["audio-and-blur", "late-audio"]) {
+  test(`the refusal project ${name} keeps the positions that must be reported`, async (t) => {
+    const root = join(repository, "fixtures/refusals", name);
+    const expected = JSON.parse(readFileSync(join(root, "expected.json"), "utf8")) as { unsupported: { feature: string; file: string; line: number; text: string }[] };
+    const names = ["AbsoluteFill", "Composition", "Sequence"];
+    const result = succeeded(await run(root, { apiPackage: markerApi(tempFolder(t), [...names, "Audio"]) }));
+
+    interface Element {
+      type: string;
+      props: { children?: Element | Element[]; component?: () => Element; style?: { filter?: string } };
+      source: { fileName: string; lineNumber: number; columnNumber: number };
+    }
+    const context = createContext({});
+    runInContext(text(result.files["bundle.js"]), context);
+    const all = (element: Element): Element[] => [element, ...[element.props.children ?? []].flat().flatMap(all)];
+    const elements = all((context["Root"] as () => Element)().props.component?.() as Element);
+    assert.ok(expected.unsupported.length > 0);
+    for (const { feature, file, line, text: written } of expected.unsupported) {
+      const element = elements.find(({ type, props }) => type === feature || `filter: ${props.style?.filter}` === feature);
+      assert.ok(element, feature);
+      assert.deepEqual([element.source.fileName, element.source.lineNumber], [file, line]);
+      const code = readFileSync(join(root, file), "utf8").split("\n")[line - 1] ?? "";
+      assert.ok(code.includes(written));
+      assert.equal(element.source.columnNumber, code.indexOf("<") + 1);
+    }
+
+    // If the API leaves Audio out, the import is refused before anything runs.
+    const refused = await run(root, { apiPackage: markerApi(tempFolder(t), names) });
+    assert.deepEqual(refused.diagnostics.map((d) => [d.feature, place(d)]), [["Audio", { code: "BV1002", file: "src/Root.tsx", line: 1, column: 24 }]]);
+  });
+}
+
+test("diagnostics print as in the contract's golden file", () => {
+  const golden = (name: string) => readFileSync(join(repository, "pkg/contract/golden", name), "utf8");
+  const { diagnostics } = JSON.parse(golden("diagnostics.json")) as { diagnostics: Diagnostic[] };
+  assert.equal(`${diagnostics.map(formatDiagnostic).join("\n")}\n`, golden("diagnostics.txt"));
+});
+
+test("every code is listed in the contract", () => {
+  const page = readFileSync(join(repository, "docs/contracts/diagnostics.md"), "utf8");
+  for (const code of Object.values(CODES)) assert.match(page, new RegExp(`^\\| ${code} \\| .+ \\|$`, "m"));
 });
 
 test("the command line writes the files and reports errors as text and JSON", async (t) => {

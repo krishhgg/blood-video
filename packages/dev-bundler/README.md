@@ -45,13 +45,15 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 }
 ```
 
-- `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also define `process.env`.
+- `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
 
-The code is compiled for ES2023 and React runs in production mode.
+The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
+
+The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
 
 ## Supported imports
 
@@ -63,27 +65,7 @@ The code is compiled for ES2023 and React runs in production mode.
 
 ## Diagnostics
 
-| Code | Meaning |
-| --- | --- |
-| BV1001 | `remotion` or `@remotion/*` import that we do not provide |
-| BV1002 | Name that our API does not export |
-| BV1003 | File of the npm package reached through an alias, a link or a file path |
-| BV1004 | Import not found |
-| BV1005 | Node built-in module |
-| BV1006 | `react-dom`, which needs a browser |
-| BV1007 | File type that cannot be imported |
-| BV1008 | Import suffix, such as `?raw` |
-| BV1009 | `import()` or `require()` with a computed path. A warning in a dependency, where it may never run. |
-| BV1010 | `import.meta` |
-| BV1011 | Top-level `await` |
-| BV1012 | JSX runtime other than React's |
-| BV1013 | Tailwind source that is not compiled |
-| BV1014 | `url(/…)` in CSS |
-| BV1015 | React major version that we do not support |
-| BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. `--ignore-bundler-settings` bundles without them, and the output may then differ. |
-| BV1017 | Code that does not parse |
-| BV1018 | Wrong bundler option |
-| BV1019 | Any other esbuild warning |
+The bundler reports BV1001 to BV1019, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 
