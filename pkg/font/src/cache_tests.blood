@@ -1,0 +1,24 @@
+namespace font
+
+test "a cached glyph is the drawn glyph" {
+    let f = parse(sample())?
+    let c = MaskCache.new(10_000)
+    let drawn = f.mask(2, 20 * ONE, 0, 0)?
+    for _ in 0..2 {
+        assert c.mask(7, f, 2, 20 * ONE, 0, 0)?.coverage == drawn.coverage
+        assert c.len() == 1 && c.bytes() == drawn.coverage.len() + ENTRY
+    }
+    c.mask(7, f, 2, 20 * ONE, ONE / 2, 0)?
+    c.mask(8, f, 2, 20 * ONE, 0, 0)?
+    assert c.len() == 3
+}
+
+test "the cache stays inside its limit" {
+    let f = parse(sample())?
+    let c = MaskCache.new(400)
+    for i in 10..30 {
+        c.mask(0, f, 1, i.to_i64() * ONE, 0, 0)?
+        // One mask larger than the limit is still kept, alone.
+        assert c.bytes() <= 400 || c.len() == 1
+    }
+}
