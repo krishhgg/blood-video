@@ -61,9 +61,12 @@ priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move found: Fi
     b
 }
 
+/// White space that collapses. Chromium draws a form feed like any other character.
+priv fn collapses(c: u32) -> bool { c == ' ' || c == '\n' || c == '\t' || c == '\r' }
+
 priv fn is_blank(text: str) -> bool {
     for c in text.chars() {
-        if c != ' ' && c != '\n' && c != '\t' { return false }
+        if !collapses(c) { return false }
     }
     true
 }

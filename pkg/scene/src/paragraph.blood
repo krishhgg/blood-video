@@ -94,7 +94,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if n.kind == .Text {
         let from = p.text.len()
         for c in n.text.chars() {
-            if c != ' ' && c != '\n' && c != '\t' { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
+            if !collapses(c) { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
         }
         if p.text.len() > from {
             p.parts.push(.Text { node: place, look, from, to: p.text.len(), is_apart: p.is_apart })
@@ -182,15 +182,22 @@ priv fn hex(c: u32) -> str {
     out
 }
 
-/// Chooses a face by the rules of CSS Fonts, and reads its measures.
+/// Chooses a face by the rules of CSS Fonts, and reads its measures. Only the first family counts:
+/// Chromium takes one that is not loaded from the computer, if it is there, and a generic one always.
 priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool {
     let s = look.style.text
     let names = ""
     for f in s.families { names.push(if names.is_empty() { f } else { ", $f" }) }
     let feature = "font-family: $names"
+    if s.families.is_empty() {
+        found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
+        return false
+    }
+    let family = s.families[0]
     let best: Option<(u64, u32)> = .None
     let is_double = false
-    for family in s.families {
+    let is_kind = holds(FONT_KINDS, family.lower())
+    if !is_kind {
         for i in 0..faces.len() {
             if !same_name(faces[i].family, family) { continue }
             let rank = distance(faces[i].weight, s.weight) + if faces[i].italic { 10000 } else { 0u32 }
@@ -200,11 +207,12 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
             }
             best = .Some((i, rank))
         }
-        if best.is_some() { break }
     }
     let .Some((at, _)) = best else {
-        let message = if s.families.is_empty() { "this text has no font, and the browser's own differs between computers" } else { "no loaded font has this name" }
-        found.error("BV4004", if s.families.is_empty() { "font-family" } else { feature }, message, look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
+        let (message, help) = if is_kind { ("\"$family\" stands for a font of the computer, which differs between computers", "Put a loaded font first.") } else {
+            ("\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", "Load a font file with this name, or put a loaded font first.")
+        }
+        found.error("BV4004", feature, message, look.source, help)
         return false
     }
     let face = faces[at]

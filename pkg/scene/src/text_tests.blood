@@ -12,11 +12,14 @@ test "text that we cannot set as Chromium does is refused" {
         let fonts = faces()?
         let box = "<div style=\"position: absolute; left: 0; top: 0\">x</div>"
         for (style, inner, report) in [
-            ("", "Text", ""), ("font-family: Arial, 'pt serif'", "Text", ""), ("font-family: Poppins, 'PT Serif'", "Text", ""),
+            ("", "Text", ""), ("font-family: 'pt serif', Arial, serif", "Text", ""), ("font-family: Poppins, 'PT Serif'", "Text", ""),
+            // Chromium takes a family that is not loaded from the computer, if it is there.
+            ("font-family: Arial, 'PT Serif'", "Text", "BV4004 font-family: Arial, PT Serif"),
+            ("font-family: Monospace, 'PT Serif'", "Text", "BV4004 font-family: Monospace, PT Serif"),
             ("font-family: Arial, Georgia", "Text", "BV4004 font-family: Arial, Georgia"),
             ("font-family: Arial", " <br style=\"display: none\" /> ", ""),
             ("", "fine <span style=\"font-family: Arial\">Text</span>", "BV4004 font-family: Arial"),
-            ("", "a 漢", "BV4006 text \"a 漢\""), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
+            ("", "a 漢", "BV4006 text \"a 漢\""), ("", "a ´", "BV5001 text with U+00B4"), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
             ("", "a <span style=\"padding: 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
@@ -26,15 +29,33 @@ test "text that we cannot set as Chromium does is refused" {
             // An absolute box, whose place or effect on the text can depend on the lines.
             ("", "a <div style=\"position: absolute; left: 0\">x</div>", "BV5001 position: absolute"),
             ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
+            ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", "BV5001 position: absolute"),
             ("", "a $box b", ""),
         ] {
             assert reports(fonts, style, inner)? == report
         }
+        // A family with the name of a kind of font does not replace it.
+        let named: Vec<Face> = []
+        for f in faces()? { named.push(Face { family: "serif", ..move f }) }
+        assert reports(named, "font-family: Serif", "Text")? == "BV4004 font-family: Serif"
         let (_, bare) = lay_out_page(fonts, "<div>Text</div>", 640, 360)?
         assert codes_of(bare) == ["BV4004", "BV5001"]
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
         assert reports(twice, "", "Text")? == "BV4005 font-family: PT Serif"
+    }
+}
+
+test "a carriage return is white space, and a form feed is not" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (inner, text) in [("A\r\nB", "A B"), ("A\rB", "A B"), ("\r\n A", "A"), ("\r\n<div>b</div>\r", "")] {
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'\">$inner</div>", 640, 360)?
+            let texts = std.text.join([b.paragraph.text.clone() for b in laid.boxes if b.paragraph.text != "b"], "")
+            assert texts == text
+            assert reports(fonts, "", inner)? == ""
+        }
+        assert reports(fonts, "", "A\u{C}B")?.starts_with("BV4006")
     }
 }
 

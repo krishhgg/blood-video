@@ -84,7 +84,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 
 Text is read and its font is chosen, but there are no lines yet, so every text is still refused with BV5001. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
-- **BV4004:** no loaded font has one of the names in `font-family`, or the text has no `font-family`.
+- **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
 - **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
 - **BV4006:** the font has no glyph for a character, or needs a font feature that is not supported.
 
