@@ -2,7 +2,7 @@ namespace font
 
 /// Vertical metrics of a font at one size, each rounded to a whole pixel the way browsers do.
 /// All are in 1/65536 px and measured away from the baseline.
-@derive(Copy, Eq)
+@derive(Copy, Eq, Show)
 pub struct LineMetrics {
     pub ascent: i64
     pub descent: i64

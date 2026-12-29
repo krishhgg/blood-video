@@ -27,15 +27,15 @@ priv enum Outcome {
     Replaces
 }
 
-priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: Vec<Rule>, all: [u64], mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], all: [u64], mut work: u64) -> Option<Hit> fails { Malformed } {
     for r in rules {
         let l = read_lookup(d, t, r.lookup)?
-        let seen = seen_by(d, gdef, l.flags, all)?
+        let seen = seen_by(d, t, gdef, l.flags, all, mut work)?
         let ids = [all[i] for i in seen]
         for i in 0..ids.len() {
             for s in 0..l.count {
                 let sub = read_subtable(d, t, l, s, 7)?
-                spend(mut work, 1, t, sub.at)?
+                spend(mut work, 4, t, sub.at)?
                 match try_rule(d, t, sub, ids, i, mut work)? {
                     .Differs => {},
                     .Keeps => break,
@@ -51,19 +51,24 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work:
     let at = sub.at
     let format = u16_at(d, t, at)?
     if sub.kind == 5 || sub.kind == 6 { return in_context(d, t, sub, format, ids, i, mut work)? }
-    let covered = coverage(d, t, at + u16_at(d, t, at + 2)?, ids[i])?
+    let covered = coverage(d, t, follow(d, t, at, at + 2)?, ids[i], mut work)?
     let .Some(index) = covered else { return .Differs }
     match sub.kind {
         1 => {
+            if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
+            if format == 2 && index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
             // A font may list a glyph and replace it with itself.
             let new = if format == 1 { (ids[i] + u16_at(d, t, at + 4)?) & 0xFFFF } else { u16_at(d, t, at + 6 + index * 2)? }
             if new != ids[i] { .Replaces } else { .Keeps }
         }
         4 => {
-            let set = at + u16_at(d, t, at + 6 + index * 2)?
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
+            let set = follow(d, t, at, at + 6 + index * 2)?
+            if set == 0 { return .Differs }
             for j in 0..u16_at(d, t, set)? {
-                spend(mut work, 1, t, set)?
-                let ligature = set + u16_at(d, t, set + 2 + j * 2)?
+                spend(mut work, 4, t, set)?
+                let ligature = part_at(d, t, set, set + 2 + j * 2)?
                 let parts = u16_at(d, t, ligature + 2)?
                 if parts > 0 && follows(d, t, ligature + 4, parts - 1, ids, i + 1, mut work)? { return .Replaces }
             }
@@ -102,8 +107,8 @@ priv fn stretch(d: [u8], t: Table, how: Match, at: u64, count: u64, ids: [u64], 
         let v = u16_at(d, t, at + k * 2)?
         let same = match how {
             .Id => v == id,
-            .Class { table } => class_of(d, t, table, id)? == v,
-            .Coverage { base } => coverage(d, t, base + v, id)?.is_some(),
+            .Class { table } => class_of(d, t, table, id, mut work)? == v,
+            .Coverage { base } => coverage(d, t, if v == 0 { 0 } else { base + v }, id, mut work)?.is_some(),
         }
         if !same { return false }
         pos += step
@@ -124,31 +129,31 @@ priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, ids: [u64], i:
         return acts(u16_at(d, t, at + 4)?)
     }
     if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
-    let .Some(covered) = coverage(d, t, at + u16_at(d, t, at + 2)?, ids[i])? else { return .Differs }
+    let .Some(covered) = coverage(d, t, follow(d, t, at, at + 2)?, ids[i], mut work)? else { return .Differs }
     let before = Match.Id
     let input = Match.Id
     let after = Match.Id
     let sets_at = at + 4
     let index = covered
     if format == 2 && chained {
-        before = .Class { table: at + u16_at(d, t, at + 4)? }
-        input = .Class { table: at + u16_at(d, t, at + 6)? }
-        after = .Class { table: at + u16_at(d, t, at + 8)? }
+        before = .Class { table: follow(d, t, at, at + 4)? }
+        input = .Class { table: follow(d, t, at, at + 6)? }
+        after = .Class { table: follow(d, t, at, at + 8)? }
         sets_at = at + 10
-        index = class_of(d, t, at + u16_at(d, t, at + 6)?, ids[i])?
+        index = class_of(d, t, follow(d, t, at, at + 6)?, ids[i], mut work)?
     } else if format == 2 {
-        let classes = at + u16_at(d, t, at + 4)?
+        let classes = follow(d, t, at, at + 4)?
         input = .Class { table: classes }
         sets_at = at + 6
-        index = class_of(d, t, classes, ids[i])?
+        index = class_of(d, t, classes, ids[i], mut work)?
     }
     if index >= u16_at(d, t, sets_at)? { return .Differs }
     let set_offset = u16_at(d, t, sets_at + 2 + index * 2)?
     if set_offset == 0 { return .Differs }
     let set = at + set_offset
     for j in 0..u16_at(d, t, set)? {
-        spend(mut work, 1, t, set)?
-        let rule = set + u16_at(d, t, set + 2 + j * 2)?
+        spend(mut work, 4, t, set)?
+        let rule = part_at(d, t, set, set + 2 + j * 2)?
         if chained {
             let outcome = chain(d, t, before, input, after, rule, 1, ids, i, mut work)?
             if outcome != .Differs { return outcome }
