@@ -126,6 +126,9 @@ const reconciler = createReconciler({
 // createReconciler() has loaded React's scheduler, which keeps the timers and the clock that it found.
 handOverToProject();
 
+/** Runs `change` and renders what it changed before it returns. Inside an effect React waits until the effect is over. */
+export const flushSync = <R>(change: () => R): R => reconciler.flushSyncFromReconciler(change);
+
 const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */

@@ -12,6 +12,7 @@
   "bloodVideo": {
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
+    "reactDom": "./src/react-dom.ts",
     "provides": {
       "remotion": "./src/index.ts"
     }

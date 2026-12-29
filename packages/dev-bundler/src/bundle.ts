@@ -9,10 +9,11 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
-import { CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
@@ -166,24 +167,28 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
         }
       });
 
-      build.onResolve({ filter: /^react-dom(\/|$)/ }, ({ path, namespace }) => {
+      build.onResolve({ filter: /^react-dom(\/|$)/ }, ({ path, namespace, kind }) => {
         if (namespace === OWN) return undefined;
+        // Of require() and import(), esbuild cannot tell which names are used. Code in a data: URL is in no file that could be checked.
+        if (path === REACT_DOM && kind === "import-statement" && namespace === "file") return { path: REACT_DOM, namespace: OWN };
         return failure({
           code: "needsBrowser",
           feature: path,
           message: "this package needs a browser, and Blood Video renders without one",
-          fix: "Return the elements from the component instead of rendering them yourself. If a dependency imports it, use one that does not need a browser.",
+          fix: BROWSER_FIX,
         });
       });
 
       // Everything our own files import stays in our namespace.
       build.onResolve({ filter: /.*/, namespace: OWN }, async ({ path, kind, resolveDir, pluginData }) => {
         if (pluginData === RESOLVING) return undefined;
+        if (path === api.reactDom) return useOwn(path);
         const found = await build.resolve(path, { kind, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
       build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
+      build.onLoad({ filter: /^react-dom$/, namespace: OWN }, () => ({ contents: reactDomFile(api.reactDom), resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readFileSync(file), loader: "default", resolveDir: dirname(file) };
@@ -239,7 +244,7 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:(entry|keyed-jsx)$)/.test(input);
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:(entry|keyed-jsx|react-dom)$)/.test(input);
 
 const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
@@ -268,6 +273,9 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
     const remotion = origins.remotion(file, written);
     if (remotion !== null) {
       return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
+    }
+    if (!fromOwn && origins.isReactDom(file)) {
+      return [problem("needsBrowser", feature, `this leads to the npm package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
     }
     return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };
@@ -336,6 +344,17 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
     ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
     severity: "warning" as const,
   }));
+}
+
+/** Files that use react-dom as a whole, so that nobody can tell what they take from it. */
+async function reactDomProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
+  const importers = Object.keys(inputs).filter((input) => inputs[input]?.imports.some(({ path }) => path === `${OWN}:${REACT_DOM}`)).sort(byText);
+  const found = await Promise.all(importers.map((input) => wholeImport(input, readFileSync(resolve(root, input), "utf8"))));
+  return importers.flatMap((input, index) => {
+    const at = found[index];
+    if (!at) return [];
+    return [problem("needsBrowser", REACT_DOM, `${ONLY_THESE}, and this file uses or exports the whole module, so the bundler cannot tell what is needed`, `Name the function in the import or export. ${BROWSER_FIX}`, { file: input, ...at })];
+  });
 }
 
 /** Settings for other bundlers. They are not applied, so the output could be wrong. */
@@ -560,6 +579,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         sourcemap: "external",
         format: "iife",
         platform: "browser",
+        // Like a video, a worker has no page. In a package that lists several builds, the first that fits is used.
+        // "module" is esbuild's own default, which a list replaces. "browser" comes from the platform.
+        conditions: ["worker", "module"],
         target: "es2023",
         jsx: "automatic",
         jsxDev: true,
@@ -574,6 +596,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           "unsupported-dynamic-import": "warning",
           "unsupported-require-call": "warning",
           "indirect-require": "warning",
+          // esbuild hides this one for dependencies.
+          "import-is-undefined": "warning",
           "empty-import-meta": "error",
           "css-syntax-error": "error",
           "unsupported-jsx-comment": "error",
@@ -608,10 +632,13 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
-  const messages = built.warnings.map((message) => {
+  const messages = built.warnings.flatMap((message) => {
     const diagnostic = fromEsbuild(message, "warning");
+    // Dependencies often look whether another package has some function.
+    const fromDependency = inDependency(diagnostic.source?.file ?? "");
+    if (fromDependency && message.id === "import-is-undefined" && diagnostic.code === CODES.suspiciousCode) return [];
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
-    return breaks && !inDependency(diagnostic.source?.file ?? "") ? { ...diagnostic, severity: "error" as const } : diagnostic;
+    return (breaks && !fromDependency) || diagnostic.code === CODES.needsBrowser ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
   const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
   const publicProblems = [
@@ -621,6 +648,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const first = outputOf(built);
   const diagnostics = [
     ...messages,
+    ...(await reactDomProblems(root, built.metafile.inputs)),
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...(await silentProblems(root, built.metafile.inputs)),

@@ -46,6 +46,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
   "bloodVideo": {
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
+    "reactDom": "./src/react-dom.ts",
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -53,11 +54,16 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
+- `reactDom` exports `flushSync` and `unstable_batchedUpdates`, as `react-dom` does.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
+
+A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
+
+`import { flushSync, unstable_batchedUpdates } from "react-dom"` works, also as `ReactDOM.flushSync` after `import * as ReactDOM`. Everything else is BV1006, in dependencies too: any other name, the default import, the module as an object, `export * from "react-dom"`, `require("react-dom")`, `import("react-dom")`, `react-dom/client`, and the npm package behind an alias or a file path.
 
 The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
 
@@ -83,6 +89,7 @@ The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed 
 
 - Elements that a dependency creates without JSX have no source position.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
+- The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
