@@ -33,6 +33,22 @@ Limits: 64 MiB for a message and 1,048,576 items in one list.
 
 The reader refuses anything it does not know: another version, an unknown number, a non-zero reserved field or bytes left over. It never skips a record, because a skipped record is a wrong picture. Numbers are never reused. The writer checks the same rules, so it cannot produce a message that the reader refuses.
 
+## Rules for JSON
+
+Every value has exactly one JSON text, so files can be compared and hashed as bytes:
+
+- Keys are in the documented order, and all are present. A missing value is `null`.
+- There are no spaces or line breaks between tokens, and no newline at the end.
+- Text is UTF-8. Characters are written as themselves. Only `"`, `\` and U+0000 to U+001F are escaped: `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r`, and `\u001f` with lowercase digits for the rest.
+- Integers are plain digits.
+- Text has no lone surrogates. Replace them with U+FFFD first.
+
+This is what JavaScript's `JSON.stringify` writes for an object whose keys were added in that order. The reader refuses any other form: it encodes what it read and compares the bytes. The examples on these pages have line breaks for reading only. A document is at most 16 MiB.
+
 ## Golden files
 
-`pkg/contract/golden/` holds one file per format. `make.py` in that folder writes them from these pages without using the Blood code, and the Blood tests compare the bytes in both directions. A writer in another language should build the values listed in `make.py` and produce the same bytes.
+`pkg/contract/golden/` holds one file per format. `make.py` in that folder writes them from these pages without using the Blood code, and the Blood tests compare the bytes in both directions. A writer in another language should build the values listed in `make.py` and produce the same bytes. This checks a JSON file with Node:
+
+```sh
+node -e 'const t = require("fs").readFileSync(process.argv[1], "utf8"); process.exit(JSON.stringify(JSON.parse(t)) === t ? 0 : 1)' pkg/contract/golden/diagnostics.json
+```

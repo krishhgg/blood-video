@@ -11,6 +11,8 @@ One message holds one frame's changes to the element tree, and the audio heard i
 
 The tree lasts from one message to the next. The first message builds it, and later ones change it.
 
+**The tree after a message depends only on what is rendered at that frame, never on how it got there.** A worker that starts at frame 100 must reach the same tree as one that came from frame 0. Only node ids may differ, so nothing may depend on their values.
+
 ## Operations
 
 An operation is a `u16` number, the `u32` id of the node it changes, then its fields in this order.
@@ -23,20 +25,25 @@ An operation is a `u16` number, the `u32` id of the node it changes, then its fi
 | 4 | Remove | | Remove the node and everything under it for good |
 | 32 | SetText | `text: str` | Replace the text of a text node |
 | 33 | SetClass | `class: str` | The whole `className`. Empty means none. |
-| 34 | SetStyle | `name: str`, `value: str` | Set one inline declaration and make it the last on the element |
+| 34 | SetStyle | `name: str`, `value: str` | Set one inline declaration. A name that is already set keeps its place and gets the new value. A new name goes last. |
 | 35 | RemoveStyle | `name: str` | |
 | 36 | SetAttribute | `name: str`, `value: str` | Any other attribute, such as `src` |
 | 37 | RemoveAttribute | `name: str` | |
+| 38 | SetSource | `source: Source?` | Replace the source position, when another JSX element now renders this node |
 
-`Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root and uses `/`. Lines and columns start at 1.
+`Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root. It is not empty, does not start with `/` and has no `\`. Lines and columns start at 1. Columns count UTF-16 code units, as JavaScript tools do.
 
 Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are unassigned.
 
 ## Rules
 
-- The sender chooses node ids and never reuses one. Id 0 is the root, which always exists and is only ever a `parent`.
+- The sender chooses node ids and never reuses one. Id 0 is the root, which always exists and is only ever a `parent`. An Insert may use 0 for `parent` and for `before`, but the node itself, its `parent` and a `before` other than 0 are three different nodes.
 - `tag` and `name` are never empty.
 - Style names are CSS names, such as `background-color` or `--accent`. Values are CSS text with units, such as `12px`. The JavaScript side does the conversion from React's names and numbers.
+- The order of declarations matters in CSS, for example between `background` and `background-color`. After every message, an element's declarations are in the same order as in its current style object. If setting values alone does not give that order, the sender removes the declarations that are out of place and sets them again.
+- Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
+- After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
+- `audio` lists every clip heard in this frame, not the changes since the last one.
 - The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes and that an insert makes no cycle, and report an error if not.
 
 ## Audio record
@@ -45,8 +52,8 @@ Provisional: the audio design is not settled. A clip that is heard in a frame ha
 
 | Field | Type | Meaning |
 |---|---|---|
-| `clip` | `str` | The same for the same clip in every frame, whichever frame is evaluated first |
-| `asset` | `str` | Asset URL, as listed in the bundle |
+| `clip` | `str` | Not empty. The same for the same clip in every frame, whichever frame is evaluated first. |
+| `asset` | `str` | Not empty. Asset URL, as listed in the bundle. |
 | `local_frame` | `u32` | Frames since the clip began |
 | `volume` | `f64` | Linear gain, 0 or more. 1 is unchanged. |
 | `playback_rate` | `f64` | More than 0 |

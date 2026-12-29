@@ -23,7 +23,7 @@ pub enum Error {
     Invalid { at: u64, why: str },
 }
 
-/// Position in the user's project. `file` is relative to the project root and uses `/`.
+/// Position in the user's project. `file` is relative to the project root and uses only `/`.
 /// `line` and `column` start at 1. Columns count UTF-16 units, as JavaScript tools do.
 @derive(Eq, Show, std.Json)
 @std.Json(deny_unknown_fields: true)
@@ -33,11 +33,11 @@ pub struct SourcePos {
     pub column: u32
 }
 
-pub fn SourcePos.is_valid(p: SourcePos) -> bool { !p.file.is_empty() && p.line > 0 && p.column > 0 }
+pub fn SourcePos.is_valid(p: SourcePos) -> bool {
+    !p.file.is_empty() && !p.file.starts_with("/") && !p.file.contains("\\") && p.line > 0 && p.column > 0
+}
 
 // Header: magic (4 bytes), version u16, reserved u16 = 0, total byte length u32.
-priv const HEADER_LEN: u64 = 12
-
 priv fn start_message(magic: [u8]) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     out.push_bytes(magic)
@@ -62,7 +62,6 @@ priv fn open_message(bytes: [u8], magic: [u8]) -> std.bytes.Reader fails { Error
     if found != VERSION { fail Error.UnsupportedVersion { found } }
     if get_u16(mut r)? != 0 { fail invalid(6, "reserved field is not zero") }
     let length = get_u32(mut r)?.to_u64()
-    if length < HEADER_LEN { fail invalid(8, "length is shorter than the header") }
     if length > bytes.len() { fail Error.Truncated { at: bytes.len() } }
     if length < bytes.len() { fail Error.TrailingBytes { at: length } }
     r
@@ -143,8 +142,7 @@ priv fn put_f64(mut out: std.bytes.Bytes, x: f64) -> () fails { Error } {
 
 priv fn put_bool(mut out: std.bytes.Bytes, x: bool) { out.push_byte(if x { 1 } else { 0 }) }
 
-priv fn put_str(mut out: std.bytes.Bytes, s: str) -> () fails { Error } {
-    if s.len() > MAX_MESSAGE { fail Error.TooLarge }
+priv fn put_str(mut out: std.bytes.Bytes, s: str) {
     out.push_u32_le(s.len().to_u32())
     out.push_str(s)
 }

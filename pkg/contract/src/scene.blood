@@ -3,6 +3,7 @@
 namespace bvideo.contract
 
 /// Changes that turn the previous frame's tree into this frame's tree, and the audio heard in it.
+/// The resulting tree depends only on what is rendered at `frame`, never on earlier frames.
 @derive(Eq, Show)
 pub struct SceneOps {
     pub frame: u32
@@ -25,12 +26,15 @@ pub enum Op {
     SetText { id: u32, text: str },
     /// The whole `className` string. Empty means no class.
     SetClass { id: u32, class: str },
-    /// Sets one inline declaration and makes it the last one on the element.
+    /// Sets one inline declaration. A name that is already set keeps its place, and a new name
+    /// goes last.
     SetStyle { id: u32, name: str, value: str },
     RemoveStyle { id: u32, name: str },
     /// Any other attribute, such as `src`.
     SetAttribute { id: u32, name: str, value: str },
     RemoveAttribute { id: u32, name: str },
+    /// Replaces the source position, when another JSX element now renders this node.
+    SetSource { id: u32, source: Option<SourcePos> },
 }
 
 /// One clip heard during this frame. Provisional: see `docs/contracts/audio-timeline.md`.
@@ -62,15 +66,13 @@ pub fn SceneOps.encode(scene: SceneOps) -> Vec<u8> fails { Error } {
     for op in scene.ops {
         let at = out.len()
         if !op_is_valid(op) { fail invalid(at, "operation breaks a rule") }
-        put_op(mut out, op)?
-        if out.len() > MAX_MESSAGE { fail Error.TooLarge }
+        put_op(mut out, op)
     }
     put_count(mut out, scene.audio.len())?
     for clip in scene.audio {
         let at = out.len()
         if !clip_is_valid(clip) { fail invalid(at, "audio record breaks a rule") }
         put_clip(mut out, clip)?
-        if out.len() > MAX_MESSAGE { fail Error.TooLarge }
     }
     finish_message(move out)?
 }
@@ -99,10 +101,8 @@ pub fn SceneOps.decode(bytes: [u8]) -> SceneOps fails { Error } {
 /// Checks one operation alone. Whether its ids exist is for the scene tree to check.
 priv fn op_is_valid(op: Op) -> bool {
     match op {
-        .Create { id, tag, source } => {
-            let placed = if source is .Some(p) { p.is_valid() } else { true }
-            id != 0 && !tag.is_empty() && placed
-        },
+        .Create { id, tag, source } => id != 0 && !tag.is_empty() && source_is_valid(source),
+        .SetSource { id, source } => id != 0 && source_is_valid(source),
         .Insert { parent, id, before } => id != 0 && id != parent && id != before && (before == 0 || before != parent),
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
@@ -110,26 +110,23 @@ priv fn op_is_valid(op: Op) -> bool {
     }
 }
 
+priv fn source_is_valid(source: Option<SourcePos>) -> bool { if source is .Some(p) { p.is_valid() } else { true } }
+
 priv fn clip_is_valid(c: AudioClip) -> bool {
     let ends_later = if c.trim_end is .Some(end) { end > c.trim_start } else { true }
     !c.clip.is_empty() && !c.asset.is_empty() && c.volume >= 0.0 && c.playback_rate > 0.0 && ends_later
 }
 
-priv fn put_op(mut out: std.bytes.Bytes, op: Op) -> () fails { Error } {
+priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
     match op {
         .Create { id, tag, source } => {
             put_code(mut out, 1, id)
-            put_str(mut out, tag)?
-            put_bool(mut out, source.is_some())
-            if source is .Some(p) {
-                put_str(mut out, p.file)?
-                out.push_u32_le(p.line)
-                out.push_u32_le(p.column)
-            }
+            put_str(mut out, tag)
+            put_source(mut out, source)
         },
         .CreateText { id, text } => {
             put_code(mut out, 2, id)
-            put_str(mut out, text)?
+            put_str(mut out, text)
         },
         .Insert { parent, id, before } => {
             put_code(mut out, 3, id)
@@ -139,31 +136,52 @@ priv fn put_op(mut out: std.bytes.Bytes, op: Op) -> () fails { Error } {
         .Remove { id } => put_code(mut out, 4, id),
         .SetText { id, text } => {
             put_code(mut out, 32, id)
-            put_str(mut out, text)?
+            put_str(mut out, text)
         },
         .SetClass { id, class } => {
             put_code(mut out, 33, id)
-            put_str(mut out, class)?
+            put_str(mut out, class)
         },
         .SetStyle { id, name, value } => {
             put_code(mut out, 34, id)
-            put_str(mut out, name)?
-            put_str(mut out, value)?
+            put_str(mut out, name)
+            put_str(mut out, value)
         },
         .RemoveStyle { id, name } => {
             put_code(mut out, 35, id)
-            put_str(mut out, name)?
+            put_str(mut out, name)
         },
         .SetAttribute { id, name, value } => {
             put_code(mut out, 36, id)
-            put_str(mut out, name)?
-            put_str(mut out, value)?
+            put_str(mut out, name)
+            put_str(mut out, value)
         },
         .RemoveAttribute { id, name } => {
             put_code(mut out, 37, id)
-            put_str(mut out, name)?
+            put_str(mut out, name)
+        },
+        .SetSource { id, source } => {
+            put_code(mut out, 38, id)
+            put_source(mut out, source)
         },
     }
+}
+
+priv fn put_source(mut out: std.bytes.Bytes, source: Option<SourcePos>) {
+    put_bool(mut out, source.is_some())
+    if source is .Some(p) {
+        put_str(mut out, p.file)
+        out.push_u32_le(p.line)
+        out.push_u32_le(p.column)
+    }
+}
+
+priv fn get_source(mut r: std.bytes.Reader) -> Option<SourcePos> fails { Error } {
+    if !get_bool(mut r)? { return .None }
+    let file = get_str(mut r)?
+    let line = get_u32(mut r)?
+    let column = get_u32(mut r)?
+    .Some(SourcePos { file, line, column })
 }
 
 priv fn put_code(mut out: std.bytes.Bytes, code: u16, id: u32) {
@@ -178,14 +196,7 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
     match code {
         1 => {
             let tag = get_str(mut r)?
-            let source: Option<SourcePos> = if get_bool(mut r)? {
-                let file = get_str(mut r)?
-                let line = get_u32(mut r)?
-                let column = get_u32(mut r)?
-                .Some(SourcePos { file, line, column })
-            } else {
-                .None
-            }
+            let source = get_source(mut r)?
             Op.Create { id, tag, source }
         },
         2 => Op.CreateText { id, text: get_str(mut r)? },
@@ -209,13 +220,14 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
             Op.SetAttribute { id, name, value }
         },
         37 => Op.RemoveAttribute { id, name: get_str(mut r)? },
+        38 => Op.SetSource { id, source: get_source(mut r)? },
         _ => fail invalid(at, "unknown operation number"),
     }
 }
 
 priv fn put_clip(mut out: std.bytes.Bytes, c: AudioClip) -> () fails { Error } {
-    put_str(mut out, c.clip)?
-    put_str(mut out, c.asset)?
+    put_str(mut out, c.clip)
+    put_str(mut out, c.asset)
     out.push_u32_le(c.local_frame)
     put_f64(mut out, c.volume)?
     put_f64(mut out, c.playback_rate)?

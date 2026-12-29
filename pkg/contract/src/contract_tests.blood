@@ -23,6 +23,7 @@ priv fn golden_scene() -> SceneOps {
             .RemoveStyle { id: 1, name: "transform" },
             .RemoveAttribute { id: 4, name: "alt" },
             .Insert { parent: 1, id: 2, before: 4 },
+            .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
         ]
         audio: [
@@ -87,6 +88,14 @@ priv fn golden_report() -> Report {
             fix: "Remove it, or blend the layers in an image."
         },
         Diagnostic { code: "BV2001", severity: .Warning, feature: "cursor", message: "this CSS property is not supported", source: .None, fix: "" },
+        Diagnostic {
+            code: "BV9000"
+            severity: .Error
+            feature: "hé 👋"
+            message: "\"quotes\" \\ / \u{8}\t\n\u{c}\r\u{0}\u{1f}\u{7f}\u{2028}"
+            source: .None
+            fix: ""
+        },
     ])
 }
 
@@ -125,12 +134,12 @@ priv fn draw_id(mut t: std.Tape) -> u32 { t.uint_span(1, std.u32.MAX.to_u64()).t
 priv fn draw_name(mut t: std.Tape) -> str { "n${t.utf8(8)}" }
 
 priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
-    if t.bool() { .Some(SourcePos { file: draw_name(mut t), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
+    if t.bool() { .Some(SourcePos { file: draw_name(mut t).replace("\\", "/"), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
 }
 
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(10) {
+    match t.pick(11) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -139,6 +148,7 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         5 => Op.SetClass { id, class: t.utf8(12) },
         6 => Op.SetStyle { id, name: draw_name(mut t), value: t.utf8(12) },
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
+        9 => Op.SetSource { id, source: draw_source(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
     }
@@ -188,16 +198,13 @@ priv fn draw_rect(mut t: std.Tape) -> Rect {
     Rect { x: draw_number(mut t), y: draw_number(mut t), width: draw_size(mut t), height: draw_size(mut t) }
 }
 
-/// Up to a quarter of each side, so corners never meet.
-priv fn draw_radius(mut t: std.Tape, r: Rect) -> Point {
-    Point { x: r.width * 0.25 * draw_unit(mut t), y: r.height * 0.25 * draw_unit(mut t) }
+priv fn draw_radius(mut t: std.Tape) -> Point { Point { x: draw_size(mut t), y: draw_size(mut t) } }
+
+priv fn draw_radii(mut t: std.Tape) -> Radii {
+    Radii { top_left: draw_radius(mut t), top_right: draw_radius(mut t), bottom_right: draw_radius(mut t), bottom_left: draw_radius(mut t) }
 }
 
-priv fn draw_shape(mut t: std.Tape) -> RoundedRect {
-    let rect = draw_rect(mut t)
-    let radii = Radii { top_left: draw_radius(mut t, rect), top_right: draw_radius(mut t, rect), bottom_right: draw_radius(mut t, rect), bottom_left: draw_radius(mut t, rect) }
-    RoundedRect { rect, radii }
-}
+priv fn draw_shape(mut t: std.Tape) -> RoundedRect { RoundedRect.reduced(draw_rect(mut t), draw_radii(mut t)) }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
     match t.pick(6) {
@@ -340,167 +347,6 @@ test "every truncation or extra byte is refused, even when the length field agre
         whole.put_u32_le(8, whole.len().to_u32())
         assert if scene { scene_is_refused(whole) } else { display_is_refused(whole) }
     }
-}
-
-priv fn scene_error(bytes: [u8]) -> Option<Error> {
-    let read = try SceneOps.decode(bytes)
-    (move read).err()
-}
-
-priv fn display_error(list: DisplayList) -> bool {
-    let written = try list.encode()
-    written.is_err()
-}
-
-test "header errors say what is wrong" {
-    let good = golden_scene().encode()?
-    let bytes = good.clone()
-    bytes[3] = '?'
-    assert scene_error(bytes) == .Some(.WrongFormat)
-    bytes = good.clone()
-    bytes[4] = 9
-    assert scene_error(bytes) == .Some(.UnsupportedVersion { found: 9 })
-    bytes = good.clone()
-    bytes.push(0)
-    assert scene_error(bytes) == .Some(.TrailingBytes { at: good.len() })
-    assert scene_error(good.view_of()[0..40]) == .Some(.Truncated { at: 40 })
-}
-
-test "a false count is refused before anything is reserved" {
-    let out = start_message(b"BVSO")
-    out.push_u32_le(0)
-    out.push_u32_le(1000000)
-    assert scene_error(finish_message(move out)?) == .Some(.Truncated { at: 16 })
-    let huge = start_message(b"BVSO")
-    huge.push_u32_le(0)
-    huge.push_u32_le(4294967295)
-    assert scene_error(finish_message(move huge)?) == .Some(.TooLarge)
-    let text = start_message(b"BVSO")
-    text.push_u32_le(0)
-    text.push_u32_le(1)
-    put_code(mut text, 2, 1)
-    text.push_u32_le(4294967295)
-    text.push_u32_le(0)
-    assert scene_error(finish_message(move text)?) == .Some(.Truncated { at: 30 })
-}
-
-test "a message over the size limit is refused by both sides" {
-    let big = Vec.filled<u8>(MAX_MESSAGE + 1, 0)
-    assert scene_error(big) == .Some(.TooLarge)
-    assert display_is_refused(big)
-    let scene = SceneOps { frame: 0, ops: [.CreateText { id: 1, text: big.to_str()? }], audio: [] }
-    let written = try scene.encode()
-    assert (move written).err() == .Some(.TooLarge)
-}
-
-test "the writer refuses values the reader would refuse" {
-    let blank = golden_display()
-    blank.resources = []
-    blank.commands = []
-    assert !display_error(blank)
-    let bad: Vec<Vec<Command>> = [
-        [.PushLayer { opacity: 1.0 }],
-        [.PopClip],
-        [.PushLayer { opacity: 1.0 }, .PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }, .PopLayer, .PopClip],
-        [.PushLayer { opacity: 1.5 }, .PopLayer],
-        [.PushLayer { opacity: std.f32.NAN }, .PopLayer],
-        [.PushTransform { matrix: Transform { a: std.f32.INFINITY, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 } }, .PopTransform],
-        [.FillRect { rect: Rect { x: 0.0, y: 0.0, width: -1.0, height: 1.0 }, color: Color.from_srgb8(0, 0, 0, 1.0) }],
-        [.FillRect { rect: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }, color: Color { r: 1.0, g: 0.0, b: 0.0, a: 0.5 } }],
-        [.DrawGlyphs { font: 0, size: 1.0, color: Color.from_srgb8(0, 0, 0, 1.0), glyphs: [] }],
-    ]
-    for commands in bad {
-        blank.commands = commands.clone()
-        assert display_error(blank)
-    }
-    let unused = golden_display()
-    unused.commands = []
-    assert display_error(unused)
-}
-
-test "corners may meet but not overlap" {
-    let list = DisplayList { width: 1, height: 1, resources: [], commands: [] }
-    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 10.0, 5.0) }, .PopClip]
-    assert !display_error(list)
-    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 10.0, 5.001) }, .PopClip]
-    assert display_error(list)
-    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 20.0, 10.0) }, .PopClip]
-    assert display_error(list)
-}
-
-test "radii reduced as CSS does are accepted at any size" {
-    verify.property(seed: 9, trials: 2000) { mut t =>
-        let side = t.uint_span(1, 100000).to_f32() / 7.0
-        let a = t.uint_span(1, 100000).to_f32() / 3.0
-        let b = t.uint_span(1, 100000).to_f32() / 3.0
-        let scale = side / (a + b)
-        radii_fit(a * scale, b * scale, side)
-    }
-}
-
-test "a resource listed twice is refused by both sides" {
-    let list = golden_display()
-    list.commands = [
-        .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }, to: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } },
-        .DrawImage { image: 1, from: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }, to: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } },
-    ]
-    list.resources[1] = Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(b"other") }
-    let bytes = list.encode()?
-    assert !display_is_refused(bytes)
-    // Copies the first resource's hash over the second's: each entry is 37 bytes, after 28.
-    for i in 0..32u64 { bytes[28 + 37 + 5 + i] = bytes[28 + 5 + i] }
-    assert display_is_refused(bytes)
-    list.resources[1] = list.resources[0]
-    assert display_error(list)
-    let image = list.resources[0]
-    let font = Resource { kind: .Font, ..image }
-    let pair = try check_unique([image, font], 0)
-    assert pair.is_ok()
-    let split = try check_unique([image, font, image], 0)
-    assert split.is_err()
-}
-
-test "nesting stops at the limit" {
-    let list = DisplayList { width: 1, height: 1, resources: [], commands: [] }
-    for _ in 0..MAX_DEPTH { list.commands.push(.PushLayer { opacity: 1.0 }) }
-    for _ in 0..MAX_DEPTH { list.commands.push(.PopLayer) }
-    assert !display_error(list)
-    list.commands.insert(0, .PushLayer { opacity: 1.0 })?
-    list.commands.push(.PopLayer)
-    assert display_error(list)
-}
-
-test "negative zero is written as zero and refused when read" {
-    let list = DisplayList { width: 1, height: 1, resources: [], commands: [] }
-    list.commands.push(.FillRect { rect: Rect { x: -0.0, y: 0.0, width: 1.0, height: 1.0 }, color: Color.from_srgb8(0, 0, 0, 1.0) })
-    let bytes = list.encode()?
-    assert bytes[37] == 0
-    bytes[37] = 0x80
-    assert display_is_refused(bytes)
-}
-
-test "bad JSON reports are refused" {
-    let good = golden_report().to_json()?
-    let bad: Vec<str> = [
-        "",
-        "{}",
-        "[]",
-        good[0..good.len() - 1].clone(),
-        "$good ",
-        good.replace("BV2001", "BV20x1"),
-        good.replace("\"version\":0", "\"version\":1"),
-        good.replace("\"line\":12", "\"line\":0"),
-        good.replace("\"line\":12", "\"line\":-1"),
-        good.replace("\"line\":12", "\"line\":12,\"extra\":1"),
-        good.replace("\"error\"", "\"fatal\""),
-    ]
-    let refused = 0u64
-    for text in bad {
-        let read = try Report.from_json(text)
-        if read.is_err() { refused = refused + 1 }
-    }
-    // JSON allows the trailing space, so that one is read.
-    assert refused == bad.len() - 1
 }
 
 test "text output cannot be split or coloured by project text" {

@@ -118,7 +118,6 @@ pub fn DisplayList.encode(list: DisplayList) -> Vec<u8> fails { Error } {
     for command in list.commands {
         rules.check(command, list.resources, out.len())?
         put_command(mut out, command)?
-        if out.len() > MAX_MESSAGE { fail Error.TooLarge }
     }
     rules.finish(list.resources, out.len())?
     finish_message(move out)?
@@ -186,7 +185,8 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             }
         },
         .BoxShadow { shape, blur, color, .. } => {
-            if !shape_is_valid(shape) || !(blur >= 0.0) { fail invalid(at, "size, radius or blur is negative") }
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !(blur >= 0.0) { fail invalid(at, "blur is negative") }
             check_color(color, at)?
         },
         .DrawImage { image, from, to } => {
@@ -239,8 +239,56 @@ priv fn shape_is_valid(s: RoundedRect) -> bool {
         && radii_fit(c.top_left.y, c.bottom_left.y, h) && radii_fit(c.top_right.y, c.bottom_right.y, h)
 }
 
-/// Allows one part in a million, because reducing radii to fit a side rounds each of them.
-priv fn radii_fit(a: f32, b: f32, side: f32) -> bool { a.to_f64() + b.to_f64() <= side.to_f64() * 1.000001 }
+priv fn radii_fit(a: f32, b: f32, side: f32) -> bool { a.to_f64() + b.to_f64() <= side.to_f64() }
+
+/// The shape CSS draws for these radii. If two radii overlap on any side, all eight shrink by the
+/// same factor until none do. Every writer must use this, so that equal shapes get equal bytes.
+pub fn RoundedRect.reduced(rect: Rect, radii: Radii) -> RoundedRect {
+    let Radii { top_left, top_right, bottom_right, bottom_left } = radii
+    let w = rect.width.to_f64()
+    let h = rect.height.to_f64()
+    let sides = [
+        (w, top_left.x.to_f64() + top_right.x.to_f64()),
+        (w, bottom_left.x.to_f64() + bottom_right.x.to_f64()),
+        (h, top_left.y.to_f64() + bottom_left.y.to_f64()),
+        (h, top_right.y.to_f64() + bottom_right.y.to_f64()),
+    ]
+    // The factor is side / sum for the side with the smallest quotient.
+    let side = 1.0f64
+    let sum = 1.0f64
+    for (length, wanted) in sides {
+        if wanted > length && length / wanted < side / sum {
+            side = length
+            sum = wanted
+        }
+    }
+    if side == sum { return RoundedRect { rect, radii } }
+    let out = Radii {
+        top_left: shrink(top_left, side, sum)
+        top_right: shrink(top_right, side, sum)
+        bottom_right: shrink(bottom_right, side, sum)
+        bottom_left: shrink(bottom_left, side, sum)
+    }
+    make_fit(mut out.top_left.x, mut out.top_right.x, rect.width)
+    make_fit(mut out.bottom_left.x, mut out.bottom_right.x, rect.width)
+    make_fit(mut out.top_left.y, mut out.bottom_left.y, rect.height)
+    make_fit(mut out.top_right.y, mut out.bottom_right.y, rect.height)
+    RoundedRect { rect, radii: out }
+}
+
+priv fn shrink(p: Point, side: f64, sum: f64) -> Point { Point { x: scale(p.x, side, sum), y: scale(p.y, side, sum) } }
+
+priv fn scale(x: f32, side: f64, sum: f64) -> f32 { (x.to_f64() * side / sum).to_f32() }
+
+/// Rounding to `f32` can push the sum of two radii just past the side. Lowering the larger one by
+/// one step is always enough.
+priv fn make_fit(mut a: f32, mut b: f32, side: f32) {
+    if radii_fit(a, b, side) { return }
+    if a > b { a = next_down(a) } else { b = next_down(b) }
+}
+
+/// The next smaller `f32`. Values that are not above zero are invalid here and stay as they are.
+priv fn next_down(x: f32) -> f32 { if x > 0.0 { std.f32.from_bits(x.to_bits() - 1) } else { x } }
 
 priv fn kind_code(kind: ResourceKind) -> u8 { match kind { .Image => 1, .Font => 2 } }
 

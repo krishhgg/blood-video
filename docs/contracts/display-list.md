@@ -26,7 +26,7 @@ A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 fo
 | `Color` | `r`, `g`, `b`, `a` |
 | `Transform` | `a`, `b`, `c`, `d`, `e`, `f`, as in CSS `matrix()` |
 
-The origin is the top left and y points down. Sizes and radii are never negative. The writer has already reduced radii that overlap, as CSS requires. Two radii on one side may exceed it only by rounding, at most one part in a million, and the reader refuses more.
+The origin is the top left and y points down. Sizes and radii are never negative. On each side, the two radii add up to no more than its length, compared as `f64`. The reader refuses radii that overlap. Use `RoundedRect.reduced` to make them fit. It shrinks all eight by one factor, as CSS does, and is the only place that does this, so equal shapes get equal bytes.
 
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 

@@ -50,6 +50,7 @@ def scene():
         u16(35) + u32(1) + text("transform"),
         u16(37) + u32(4) + text("alt"),
         insert(2, 1, 4),
+        u16(38) + u32(2) + u8(1) + text("src/Title.tsx") + u32(11) + u32(7),
         u16(4) + u32(4),
     ]
     audio = [
@@ -109,19 +110,28 @@ DIAGNOSTICS = [
         "source": None,
         "fix": "",
     },
+    {
+        "code": "BV9000",
+        "severity": "error",
+        "feature": "h\u00e9 \U0001f44b",
+        "message": "\"quotes\" \\ / \b\t\n\f\r\x00\x1f\x7f\u2028",
+        "source": None,
+        "fix": "",
+    },
 ]
 
 
 def main():
     (HERE / "scene.bin").write_bytes(scene())
     (HERE / "display.bin").write_bytes(display())
-    report = json.dumps({"version": 0, "diagnostics": DIAGNOSTICS}, separators=(",", ":"))
-    (HERE / "diagnostics.json").write_text(report)
-    (HERE / "diagnostics.txt").write_text(
+    report = json.dumps({"version": 0, "diagnostics": DIAGNOSTICS}, separators=(",", ":"), ensure_ascii=False)
+    (HERE / "diagnostics.json").write_bytes(report.encode())
+    (HERE / "diagnostics.txt").write_bytes((
         "src/Title.tsx:12:5: error[BV2001]: mix-blend-mode: this CSS property is not supported\n"
         "  fix: Remove it, or blend the layers in an image.\n"
         "warning[BV2001]: cursor: this CSS property is not supported\n"
-    )
+        "error[BV9000]: h\u00e9 \U0001f44b: \"quotes\" \\ / " + " " * 8 + "\u2028\n"
+    ).encode())
 
 
 if __name__ == "__main__":

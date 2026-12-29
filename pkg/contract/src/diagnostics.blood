@@ -14,7 +14,7 @@ pub enum Severity {
 @derive(Eq, Show, std.Json)
 @std.Json(deny_unknown_fields: true)
 pub struct Diagnostic {
-    /// `BV` and four digits. A code keeps its meaning forever.
+    /// `BV1000` to `BV9999`. A code keeps its meaning forever.
     pub code: str
     pub severity: Severity
     /// What the user wrote, such as `mix-blend-mode`.
@@ -38,17 +38,16 @@ pub const MAX_JSON: u64 = 16777216
 pub fn Report.new(move diagnostics: Vec<Diagnostic>) -> Report { Report { version: VERSION, diagnostics } }
 
 pub fn Diagnostic.is_valid(d: Diagnostic) -> bool {
-    let digits = d.code.len() == 6 && d.code.starts_with("BV")
+    let digits = d.code.len() == 6 && d.code.starts_with("BV") && d.code.byte(2) != '0'
     if digits {
         for i in 2..6u64 {
             if d.code.byte(i) < '0' || d.code.byte(i) > '9' { digits = false }
         }
     }
-    let placed = if d.source is .Some(p) { p.is_valid() } else { true }
-    digits && placed && !d.feature.is_empty() && !d.message.is_empty()
+    digits && source_is_valid(d.source) && !d.feature.is_empty() && !d.message.is_empty()
 }
 
-/// The JSON form, on one line.
+/// The JSON form. Its bytes follow the canonical JSON rule in `docs/contracts/README.md`.
 pub fn Report.to_json(report: Report) -> str fails { Error } {
     check_report(report)?
     let text = std.json.encode(report)
@@ -62,6 +61,7 @@ pub fn Report.from_json(text: str) -> Report fails { Error } {
         std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the report form"),
     }
     check_report(report)?
+    if std.json.encode(report) != text { fail invalid(0, "JSON is not in the canonical form") }
     report
 }
 

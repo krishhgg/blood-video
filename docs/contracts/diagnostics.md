@@ -4,10 +4,10 @@ A diagnostic says what cannot be rendered as written, where it is and how to fix
 
 | Field | Meaning |
 |---|---|
-| `code` | `BV` and four digits |
+| `code` | `BV1000` to `BV9999` |
 | `severity` | `error`: the output would be wrong or missing, so rendering stops. `warning`: the output is right. |
-| `feature` | What the user wrote, such as `mix-blend-mode` |
-| `message` | What is wrong with it |
+| `feature` | What the user wrote, such as `mix-blend-mode`. Not empty. |
+| `message` | What is wrong with it. Not empty. |
 | `source` | `file`, `line`, `column` as in [SceneOps](scene-ops.md), or none |
 | `fix` | What to change. Empty when no fix is known. |
 
@@ -22,7 +22,7 @@ The position is left out when there is none, and so is the fix line. Control cha
 
 ## JSON
 
-A report is one object on one line. The keys are always present and in this order. It is shown here with line breaks:
+A report follows [the JSON rules](README.md#rules-for-json). It is shown here with line breaks:
 
 ```json
 {
@@ -40,7 +40,7 @@ A report is one object on one line. The keys are always present and in this orde
 }
 ```
 
-`source` is `null` when there is no position. The reader refuses unknown keys, invalid codes and documents over 16 MiB.
+`source` is `null` when there is no position.
 
 ## Codes
 
@@ -53,6 +53,7 @@ A report is one object on one line. The keys are always present and in this orde
 | BV5000–5999 | layout and drawing |
 | BV6000–6999 | encoding and files |
 | BV7000–7999 | audio |
+| BV8000–8999 | not assigned |
 | BV9000–9999 | internal errors |
 
 A code keeps its meaning forever. Add yours here in the pull request that first reports it.
@@ -60,3 +61,5 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | Code | Meaning |
 |---|---|
 | BV2001 | CSS property not supported |
+
+The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.
