@@ -78,6 +78,23 @@ All numbers are CSS pixels from the top left of `#root`. The browser reports lay
 
 No flag sets text contrast or gamma, so the browser's defaults apply. The capture records their effect. It draws the same words white on black and black on white, and lists the strength of matching pixels. On Linux, a pixel with strength 128 of 255 in white on black has 110 or 111 in black on white. So text is not blended by plain coverage, and dark text comes out lighter. `--disable-lcd-text` keeps edges grey, and the capture confirms that no pixel is coloured.
 
+## Comparing pictures
+
+```sh
+node tools/reference/compare.mjs REFERENCE CANDIDATE \
+  --box title=130,250,920,280 --min-ssim 0.99 --max-difference 40 --diff out/diff.png --json out/result.json
+```
+
+`REFERENCE` and `CANDIDATE` are two PNG files, or two folders of frames with the same names. The limits above only show the syntax. They are not our pass line.
+
+- SSIM uses an 11x11 Gaussian window, sigma 1.5, on each channel. The result is the lowest channel. `worst window` is the lowest single window.
+- The largest channel difference and the share of changed pixels cover the whole picture, including the 5 px edge where SSIM is weakest.
+- **Give a box for every piece of text.** In the tests, an empty page with the right background colour scores above 0.9 on the whole frame and below 0.3 in the text box.
+- A missing or extra frame, another size, or a flat candidate always fails.
+- Exit codes: 0 passed, 1 failed, 2 could not compare, 3 no limit given.
+
+The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_sample_covariance=False`) to 12 decimal places on four of the layout pages.
+
 ## Clean room
 
 Remotion runs here as an installed program. Record its output, its version and the command. Do not open its package files, and do not paste its stack traces into this repository. See [CONTRIBUTING.md](../CONTRIBUTING.md).
