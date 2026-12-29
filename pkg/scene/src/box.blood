@@ -112,6 +112,9 @@ priv fn close_run(t: Tree, at: u64, mut run: Vec<u64>, mut b: Builder) {
 priv fn add(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, mut b: Builder) {
     let n = t.node(place)
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    if style.align_content.is_some() && content == .Blocks {
+        b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
+    }
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)

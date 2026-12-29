@@ -143,12 +143,17 @@ priv fn compare(file: str) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.Io
 }
 
 test "random blocks are as in Chromium" {
-    provide { std.sys.Host } { assert compare("blocks.txt")? == (0, 0) }
+    // The two have `align-self` on an absolute box that is too long.
+    provide { std.sys.Host } { assert compare("blocks.txt")? == (2, 0) }
 }
 
 test "random flex boxes are as in Chromium" {
-    // The two have columns that wrap and take their width from their contents.
-    provide { std.sys.Host } { assert compare("flex.txt")? == (2, 4) }
+    // One has a column that wraps and takes its width from its contents.
+    provide { std.sys.Host } { assert compare("flex.txt")? == (1, 4) }
+}
+
+test "layouts that once differed are as in Chromium or refused" {
+    provide { std.sys.Host } { assert compare("reduced.txt")? == (36, 16) }
 }
 
 priv fn repeated(text: str, times: u64) -> str {

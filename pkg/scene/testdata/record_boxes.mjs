@@ -3,15 +3,19 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
+//   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
-// More arguments: the seed, the number of layouts, and how deep they go.
+// The last one records the layouts of a file again. The others take more arguments: the seed, the
+// number of layouts, and how deep they go.
 //
 // Each layout takes two lines: the HTML, and x,y,width,height of every border box in 1/64 px, or -
 // for an element without a box. Uses the browser of the reference pages.
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
+const again = process.argv[2] === "again";
 const withFlex = process.argv[2] === "flex";
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
@@ -123,9 +127,10 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
-for (let i = 0; i < rules.length + count; i++) {
+const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
+for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
-  const html = `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? element(0, false) + element(0, false)}</div>`;
+  const html = pages[i] ?? `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? element(0, false) + element(0, false)}</div>`;
   const boxes = await page.evaluate(async (html) => {
     document.body.innerHTML = html;
     await Promise.all([...document.images].map((image) => image.decode()));
