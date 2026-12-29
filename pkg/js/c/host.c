@@ -19,6 +19,7 @@
 
 #include "../vendor/quickjs-ng/quickjs.h"
 #include "bv_limits.h"
+#include "bv_test.h"
 #include "bv_watch.h"
 #include "scene_writer.h"
 
@@ -1204,12 +1205,12 @@ static int32_t write_cache(Host *h, JSValueConst compiled, const uint8_t *source
     size_t count = bv_count_functions(compiled);
     BvCache *cache = malloc(sizeof *cache + count * sizeof(BvFunctionText) + code_len + source_len);
     if (!cache) {
-        return BVJS_OUT_OF_MEMORY;
+        return set_error(h, BVJS_OUT_OF_MEMORY, "no memory for the cache");
     }
     *cache = (BvCache){.count = count, .code_len = code_len, .source_len = source_len};
     if (!bv_find_function_texts(compiled, (const char *)source, source_len, cache->functions)) {
         free(cache);
-        return BVJS_TEXT_NOT_FOUND;
+        return set_error(h, BVJS_TEXT_NOT_FOUND, "a function is not in the source");
     }
     memcpy(code_of(cache), code, code_len);
     copy_bytes(source_of(cache), source, source_len);

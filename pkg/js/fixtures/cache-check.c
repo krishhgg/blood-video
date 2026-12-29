@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../c/bv_test.h"
 #include "../c/host.h"
 
 #define THREADS 8

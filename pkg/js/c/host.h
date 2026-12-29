@@ -1,5 +1,6 @@
-/* C side of bvideo.js. One host owns one QuickJS-ng runtime and context. It
- * creates no threads and takes no locks: any thread may call it, one at a time. */
+/* C side of bvideo.js. One host owns one QuickJS-ng runtime and context. Any
+ * thread may call it, one at a time. Caches belong to the process: any number of threads may use them at once,
+ * and one lock guards the list of them. Nothing here creates threads. */
 #ifndef BVJS_HOST_H
 #define BVJS_HOST_H
 
@@ -74,8 +75,6 @@ int32_t bvjs_load_source(uint64_t host, const uint8_t *name, size_t name_len,
                          const uint8_t *source, size_t source_len);
 /* Runtimes that have loaded the cache go on. Does nothing for a number that was closed. */
 void bvjs_cache_close(uint64_t cache);
-/* What is in a cache, for fixtures/host-check.c to compare. Returns its length. There is no call that takes these bytes. */
-uint64_t bvjs_cache_read(uint64_t cache, uint8_t *out, size_t out_len);
 int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
 /* The frame handler may return a promise. Rendering then runs timers in virtual time until it settles. */

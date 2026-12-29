@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../c/bv_test.h"
 #include "../c/host.h"
 #include "../vendor/quickjs-ng/quickjs.h"
 
@@ -327,6 +328,7 @@ static Call compile(const char *source, uint64_t memory_limit, long failing) {
         fail_when_writing = 0;
         fail_at = 0;
         CHECK((call.rc == BVJS_OK) == (cache != 0));
+        CHECK((call.rc == BVJS_OK) == (bvjs_output_len(host) == 0)); /* every error has a text */
         call.len = bvjs_cache_read(cache, NULL, 0);
         call.bytes = __real_malloc(call.len ? call.len : 1);
         CHECK(bvjs_cache_read(cache, call.bytes, call.len) == call.len);

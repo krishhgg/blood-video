@@ -2,10 +2,11 @@ namespace bvideo.bench.js
 
 const USAGE: str = "usage: bench split BUNDLE.js RUNTIMES [compiled|source] [FRAMES] | bench jump BUNDLE.js COUNT [compiled|source] | bench project-split BUNDLE.js COMPOSITION LENGTH RUNTIMES | bench project-jump BUNDLE.js COMPOSITION LENGTH COUNT | bench frames SCRIPT.js COUNT OUT"
 
-priv fn compile_once(name: str, source: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+/// As a renderer would: compile once in this process, then every runtime loads the result. Nothing keeps the source but the cache.
+priv fn compile_file(path: str) -> bvideo.js.Cache needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
     defer bvideo.js.Runtime.close(move rt)
-    rt.compile(name, source)?
+    rt.compile(path, std.sys.Fs.read_text(path)?)?
 }
 
 priv fn run(split: bool, bundle: Bundle, count: u64, total: u64, length: u64) -> Report needs { bvideo.js.Engine, std.tasks.Tasks } {
@@ -31,21 +32,19 @@ pub fn main() -> u8 {
             if args.len() == 4 && args[0] == "frames" {
                 dump_frames(args[1], std.num.parse_u64(args[2])?, args[3])?
             } else if args.len() >= 3 && args.len() <= 5 && (args[0] == "split" || args[0] == "jump") && (args.len() == 3 || args[3] == "compiled" || args[3] == "source") {
-                let source = std.sys.Fs.read_text(args[1])?
                 let count = std.num.parse_u64(args[2])?
                 let total = if args.len() == 5 { std.num.parse_u64(args[4])? } else { 150 }
                 let report = if args.len() >= 4 && args[3] == "compiled" {
-                    let cache = compile_once(args[1], source)?
+                    let cache = compile_file(args[1])?
                     defer bvideo.js.Cache.close(move cache)
                     run(args[0] == "split", Bundle { script: .Compiled { cache } }, count, total, FRAMES)
                 } else {
+                    let source = std.sys.Fs.read_text(args[1])?
                     run(args[0] == "split", Bundle { script: .Source { name: args[1], text: source } }, count, total, FRAMES)
                 }
                 std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
             } else if args.len() == 5 && (args[0] == "project-split" || args[0] == "project-jump") {
-                let source = std.sys.Fs.read_text(args[1])?
-                // As a renderer would: compile once in this process, then every runtime loads the result.
-                let cache = compile_once(args[1], source)?
+                let cache = compile_file(args[1])?
                 defer bvideo.js.Cache.close(move cache)
                 let bundle = Bundle { script: .Compiled { cache }, composition: .Some(args[2]) }
                 let length = std.num.parse_u64(args[3])?
