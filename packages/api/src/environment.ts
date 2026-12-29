@@ -18,26 +18,31 @@ function keep(found: readonly Diagnostic[]): void {
 // ---- What a frame changes in the state that loading has left. It is undone before another frame can see it.
 
 const changes: (() => void)[] = [];
+let undoing = false;
 /** Records how to undo a change. While the project loads there is nothing to undo. */
 export function undoAfterFrame(undo: () => void): void {
+  if (undoing) refuse("browserGlobal", "a change while a frame is undone", "it would never be undone itself", "Remove the Proxy that makes it.");
   if (evaluating) changes.push(undo);
 }
 export const hasChanges = (): boolean => changes.length > 0;
 export function undoChanges(): void {
-  const before = evaluating;
-  evaluating = false; // Undoing is not a change of a frame. Noting it would never end.
+  takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
+  undoing = true;
   try {
     // One that throws stays, so it throws again before each later frame.
     for (; changes.length > 0; changes.pop()) changes.at(-1)!();
   } finally {
-    evaluating = before;
+    undoing = false;
   }
+  // Only a Proxy of the project can run code of the project here. It may have caught the error.
+  const [late] = takeNoted();
+  if (late) throw new Error(`Undoing what a frame did ran code of the project that is not allowed: ${late.feature}. Load the bundle again.`);
   askedNow.clear();
 }
 
 /** They all arrive here as the same request. */
 const FREEZING = "Object.freeze(), Object.seal() or Object.preventExtensions()";
-/** From an object, and from the protected one itself, to the protected one. So process.env = process.env changes nothing. */
+/** From an object, and from the protected one itself, to the protected one. */
 const protectedOnes = new WeakMap<object, object>();
 /** An object that a frame may write to, but only for itself. What could not be undone is refused. */
 export function untilFrameEnds(name: string, target: object): object {
@@ -53,12 +58,13 @@ export function untilFrameEnds(name: string, target: object): object {
     // Also called for "=".
     defineProperty(_, part, property) {
       const before = Reflect.getOwnPropertyDescriptor(target, part);
+      const isEnv = name === "process" && part === "env";
+      if (isEnv && "value" in property) refuseToReplace("process.env", before?.value, property.value);
       // One that was fixed while the project loaded may still get another value, but not become read-only.
       const canUndo = property.configurable ?? before?.configurable ?? false ? true : before?.configurable === false && property.writable !== false;
       if (evaluating && !canUndo) refuseToStay("Object.defineProperty() without configurable: true");
       undoLater(part, before);
-      // process.env = { … }
-      return Reflect.defineProperty(target, part, part === "env" && isObject(property.value) ? { ...property, value: untilFrameEnds(`${name}.env`, property.value) } : property);
+      return Reflect.defineProperty(target, part, isEnv && isObject(property.value) ? { ...property, value: untilFrameEnds("process.env", property.value) } : property);
     },
     deleteProperty(_, part) {
       undoLater(part, Reflect.getOwnPropertyDescriptor(target, part));
@@ -71,6 +77,10 @@ export function untilFrameEnds(name: string, target: object): object {
   return made;
 }
 const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+/** Many packages write process.env = process.env || {}, which changes nothing. */
+function refuseToReplace(name: string, now: unknown, next: unknown): void {
+  if (evaluating && next !== now) refuse("browserGlobal", `${name} =`, "a frame cannot put another object here", "Set single values, such as process.env.NAME, or do it at the top of a module.");
+}
 
 // ---- Timers. There is no real time: a timer fires when nothing else is left to do and the frame is still waiting.
 // None outlives its frame, because it would then change a later one.
@@ -432,12 +442,14 @@ export function afterHostJobs(run: () => void): void {
 
 /** Without objects and functions, because the host and all frames would share those. */
 const plainValues = (from: object | null | undefined): object => Object.fromEntries(Object.entries(from ?? {}).filter(([, value]) => Object(value) !== value));
+/** A copy, because the object of the project stays as it is. Only `env` differs. */
 function protectedProcess(value: unknown): unknown {
-  if (!isObject(value)) return value;
+  if (!isObject(value) || protectedOnes.get(value) === value) return value;
+  const parts: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(value);
   const { env } = value as { env?: unknown };
-  if (!isObject(env)) return untilFrameEnds("process", value);
-  const own = untilFrameEnds("process.env", env);
-  return untilFrameEnds("process", Reflect.set(value, "env", own) ? value : { ...value, env: own });
+  if (isObject(env)) parts["env"] = { value: untilFrameEnds("process.env", env), writable: parts["env"]?.writable ?? true, enumerable: true, configurable: parts["env"]?.configurable ?? true };
+  const copy: object = Object.create(Object.getPrototypeOf(value) as object | null, parts);
+  return untilFrameEnds("process", Object.isExtensible(value) ? copy : Object.preventExtensions(copy));
 }
 /** The plain values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
 function installProcess(): void {
@@ -448,13 +460,12 @@ function installProcess(): void {
   let current = protectedProcess({ ...plainValues(others), env: plainValues(env) });
   Object.defineProperty(globals, "process", {
     get: () => current,
-    // A project may replace the whole object, for example with { ...process, browser: true }.
     set(value: unknown) {
-      const before = current;
-      undoAfterFrame(() => void (current = before));
+      refuseToReplace("process", current, value);
       current = protectedProcess(value);
     },
-    configurable: true,
+    // So that nothing can get past set().
+    configurable: false,
   });
 }
 

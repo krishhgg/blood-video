@@ -38,7 +38,7 @@ const PROJECT = `// @ts-nocheck
     SometimesAdds: onlyFirst(() => void document.fonts.add(face("Display"))),
     AddsTwo: onlyFirst(() => { document.fonts.add(face("Display")); document.fonts.add(face("Second")); }),
     Ready: () => { const done = Hold(); useEffect(() => void document.fonts.ready.then(done), []); return h(Text); },
-    Env: () => { const [text, set] = useState(""); const f = useCurrentFrame(); useEffect(() => { set(JSON.stringify([process.env, process.mine ?? null])); if (f === 0) { process.env.SHOWN = "leaked"; delete process.env.LOADED; process.mine = 1; } if (f === 1) process.env = { SHOWN: "replaced" }; }, [f]); return h("p", null, text); },
+    Env: () => { const [text, set] = useState(""); const f = useCurrentFrame(); useEffect(() => { set(JSON.stringify([process.env, process.mine ?? null])); if (f === 0) { process.env.SHOWN = "leaked"; delete process.env.LOADED; process.mine = 1; } if (f === 1) process.env.SHOWN = "replaced"; }, [f]); return h("p", null, text); },
     ByFrame: inEffect((f) => { if (f === 0) document.fonts.add(face("Display")); }),
     Deletes: onlyFirst(() => void document.fonts.delete(added)),
     SharedStatus: () => { const [text, set] = useState(""); useEffect(() => set(shared.status), []); const f = useCurrentFrame(); useEffect(() => { if (f === 1) shared.load(); }, [f]); return h("p", null, text); },
@@ -297,7 +297,9 @@ const STAYS: [name: string, loading: string, change: string, refused: string | n
   ["FreezeProcess", "", "Object.freeze(process)", `${FREEZING} on process`],
   ["AfterReplacing", 'process.env = { ...process.env, SET: "1" };', 'process.env.K = "x"; Object.freeze(process.env)', `${FREEZING} on process.env`],
   ["ChangeableGetter", "", 'Object.defineProperty(process.env, "K", { get: () => "x", configurable: true })', null],
-  ["Assignment", "", 'process.env.K = "x"; process.env.OLD = "y"; delete process.env.OLD; process.mine = 1; process.env = { K: "z" }', null],
+  ["Assignment", "", 'process.env.K = "x"; process.env.OLD = "y"; delete process.env.OLD; process.mine = 1', null],
+  ["Replacement", "", 'process.env.OLD = "y"; process.env = { K: "z" }', "process.env ="],
+  ["ReplacementOfProcess", "", 'process.env.OLD = "y"; process = { env: { K: "z" } }', "process ="],
   ["FixedWhileLoading", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'process.env.K = "x"', null],
   ["MadeReadOnly", 'Object.defineProperty(process.env, "K", { value: "k", writable: true });', 'Object.defineProperty(process.env, "K", { value: "x", writable: false })', "Object.defineProperty() without configurable: true on process.env"],
 ];
@@ -336,25 +338,24 @@ for (const [name, loading, change, refused] of STAYS) for (const [host, before] 
   });
 }
 
-/** Ways in which a protected object can get to a place where it would be protected again. Many packages have the third. */
-const DETOURS: Record<string, string> = {
-  itself: "process.env = process.env",
-  "by a name": "const e = process.env; process.env = e",
-  "or an empty one": "process.env = process.env || {}",
-  "process itself": "process = process",
-  "a new process": "globalThis.process = { ...process }",
-  "a new process with a new env, twice": "for (let i = 0; i < 2; i++) globalThis.process = { ...process, env: { ...process.env } }",
-  "a frozen process": 'globalThis.process = Object.freeze({ env: { OLD: "old" } })',
-  "inside another object": 'process.env = { OLD: "outer", inner: process.env }',
-  "Object.assign on process": "Object.assign(process, { env: process.env })",
-  "Object.assign on env": "Object.assign(process.env, process.env)",
-  "as a prototype": "process.env = Object.create(process.env)",
-  // These cannot be recognised.
-  "in a Proxy of the project": "process.env = new Proxy(process.env, {})",
-  "process in a Proxy of the project": "process = new Proxy(process, {})",
+/** What a project may do to process and process.env while it loads, and what is refused if a frame does it. The first six change nothing. */
+const DETOURS: Record<string, [code: string, refused: string | null]> = {
+  itself: ["process.env = process.env", null],
+  "by a name": ["const e = process.env; process.env = e", null],
+  "or an empty one": ["process.env = process.env || {}", null],
+  "process itself": ["process = process", null],
+  "Object.assign on process": ["Object.assign(process, { env: process.env })", null],
+  "Object.assign on env": ["Object.assign(process.env, process.env)", null],
+  "a new process": ["globalThis.process = { ...process }", "process ="],
+  "a new process with a new env, twice": ["for (let i = 0; i < 2; i++) globalThis.process = { ...process, env: { ...process.env } }", "process ="],
+  "a frozen env": ['globalThis.process = { env: Object.freeze({ OLD: "old" }) }', "process ="],
+  "inside another object": ['process.env = { OLD: "outer", inner: process.env }', "process.env ="],
+  "as a prototype": ["process.env = Object.create(process.env)", "process.env ="],
+  "a Proxy of the project": ["process.env = new Proxy({ ...process.env }, {})", "process.env ="],
+  "process in a Proxy of the project": ["process = new Proxy(process, {})", "process ="],
 };
-for (const [name, detour] of Object.entries(DETOURS)) for (const place of ["while loading", "in a frame"]) {
-  test(`protecting process twice changes nothing: ${name}, ${place}`, async () => {
+for (const [name, [detour, refused]] of Object.entries(DETOURS)) for (const place of ["while loading", "in a frame"]) {
+  test(`${name}, ${place}: a frame is the same as alone`, async () => {
     const project = await scriptOf(`${FONT_PROJECT(`Changes: () => {
       const f = useCurrentFrame();
       const [text, set] = useState("");
@@ -362,8 +363,8 @@ for (const [name, detour] of Object.entries(DETOURS)) for (const place of ["whil
         const look = () => JSON.stringify([process.env, process.env.OLD, process.mine ?? null]);
         const before = look();
         if (f !== 1) {
-          ${place === "in a frame" ? detour : ""};
-          for (const env of [process.env, process.env.inner ?? {}]) { env.K = "new " + f; env.OLD = "changed"; delete env.GONE; }
+          ${place === "in a frame" ? `try { ${detour}; } catch {}` : ""}
+          for (const env of [process.env, process.env.inner ?? {}]) try { env.K = "new " + f; env.OLD = "changed"; delete env.GONE; } catch {}
           process.mine = f;
         }
         set(before + look());
@@ -372,14 +373,14 @@ for (const [name, detour] of Object.entries(DETOURS)) for (const place of ["whil
     }`)}\nprocess.env.OLD = "old"; process.env.GONE = "still here"; ${place === "while loading" ? detour : ""};`);
     const alone = new Map<number, Seen>();
     for (const at of [0, 1, 2]) alone.set(at, await viewer(await load(bareRealm(), project))("Changes", at));
-    assert.match(JSON.stringify(alone.get(0)!.tree), /new 0/);
+    assert.match(JSON.stringify(alone.get(2)!.tree), /2\]"/);
     const quickjs = await quickJsRealm();
     try {
       for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
         const show = viewer(await load(realm, project));
         for (const at of [0, 1, 0, 2, 1]) {
           const seen = await show("Changes", at);
-          assert.deepEqual(seen.diagnostics, []);
+          assert.deepEqual((seen.diagnostics as Diagnostic[]).map(({ code, feature }) => `${code} ${feature}`), place === "in a frame" && refused && at !== 1 ? [`BV3007 ${refused}`] : [], `${engine}, frame ${at}`);
           assert.deepEqual(seen, alone.get(at), `${engine}, frame ${at}`);
         }
       }
@@ -388,6 +389,81 @@ for (const [name, detour] of Object.entries(DETOURS)) for (const place of ["whil
     }
   });
 }
+
+for (const place of ["while loading", "while loading and frozen", "in a frame"]) test(`the project's own objects stay as they are if one becomes process, ${place}`, async () => {
+  const assign = "globalThis.process = myProc";
+  const project = await scriptOf(`${FONT_PROJECT(`Looks: () => {
+    const f = useCurrentFrame();
+    const [text, set] = useState("");
+    useEffect(() => { ${place === "in a frame" ? `if (f === 0) try { ${assign}; } catch {}` : ""}; process.env.K = "x"; set([myProc.env === myEnv, Object.isFrozen(process), "K" in process.env, "K" in myEnv].join()); }, [f]);
+    return h("p", other, text);
+  }`)}
+    const myEnv = {};
+    const myProc = { env: myEnv };
+    ${place === "in a frame" ? "" : `${place.endsWith("frozen") ? "Object.freeze(myProc);" : ""} ${assign};`}`);
+  const quickjs = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), quickjs]) {
+      const show = viewer(await load(realm, project));
+      for (const at of [0, 1, 0]) {
+        const { tree, diagnostics } = await show("Looks", at);
+        // What a frame writes to process.env goes to the object of the project, if that is the one behind it, until the frame ends.
+        assert.ok(JSON.stringify(tree).includes(`true,${place.endsWith("frozen")},true,${place !== "in a frame"}`), JSON.stringify(tree));
+        assert.deepEqual((diagnostics as Diagnostic[]).map(({ feature }) => feature), place === "in a frame" && at === 0 ? ["process ="] : []);
+      }
+      assert.deepEqual((await show("Looks", 1)).status, "frame");
+    }
+  } finally {
+    quickjs.dispose();
+  }
+});
+
+test("process can only be replaced by an assignment", async () => {
+  const attempts = `[() => Object.defineProperty(globalThis, "process", { value: { env: { K: "x" } } }), () => Object.defineProperty(globalThis, "process", { get: () => 1 }), () => { "use strict"; delete globalThis.process; }].map((run) => { try { run(); return "silent"; } catch (error) { return error.name; } })`;
+  const project = await scriptOf(`${FONT_PROJECT(`Looks: () => {
+    const [text, set] = useState("");
+    useEffect(() => set([...first, ...${attempts}, process.env.K].join()), []);
+    return h("p", other, text);
+  }`)}\nconst first = ${attempts};`);
+  const quickjs = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), quickjs]) {
+      const show = viewer(await load(realm, project));
+      for (const at of [0, 1]) assert.ok(JSON.stringify((await show("Looks", at)).tree).includes(`"${Array(6).fill("TypeError").join()},"`));
+    }
+  } finally {
+    quickjs.dispose();
+  }
+});
+
+test("code of the project that runs while a frame is undone cannot change anything without a word", async () => {
+  // Every write to process.env goes through the Proxy, also the one that takes back what the frame wrote.
+  for (const [name, code] of Object.entries({
+    write: 'process.mine = "stays"',
+    "write and catch the error": 'try { process.mine = "stays"; } catch {}',
+    freeze: "Object.freeze(process)",
+    "random number": "globalThis.number = Math.random()",
+    "random number, and catch the error": "try { globalThis.number = Math.random(); } catch {}",
+  })) {
+    const project = await scriptOf(`${FONT_PROJECT('Writes: () => { const f = useCurrentFrame(); useEffect(() => { if (f === 0) { process.env.K = "x"; late = true; } }, [f]); return h("p", other, String(process.mine)); }')}
+      let late = false;
+      const act = () => { if (late) { late = false; ${code}; } };
+      process.env = new Proxy({}, {
+        defineProperty: (target, part, property) => (act(), Reflect.defineProperty(target, part, property)),
+        deleteProperty: (target, part) => (act(), Reflect.deleteProperty(target, part)),
+      });`);
+    const quickjs = await quickJsRealm();
+    try {
+      for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+        const host = await load(realm, project);
+        for (const frame of [0, 1, 0, 1]) await assert.rejects(ask(host, { kind: "frame", composition: "Writes", props: "{}", frame }), /a change while a frame is undone|Undoing what a frame did ran code of the project|Math\.random\(\): the value differs|Object\.freeze\(\).*on process: a frame cannot/, `${engine}: ${name}, frame ${frame}`);
+        assert.equal(realm.run('String(process.mine) + ("number" in globalThis) + Object.isFrozen(process)'), "undefinedfalsefalse", `${engine}: ${name}`);
+      }
+    } finally {
+      quickjs.dispose();
+    }
+  }
+});
 
 test("what the host brings is kept if it is a value, and replaced if a frame could change it", async () => {
   const project = await scriptOf(FONT_PROJECT(`Looks: () => {
@@ -438,12 +514,13 @@ test("console has the usual methods, and those of the host go on working", async
     const f = useCurrentFrame();
     return h("p", other, "returned: " + ${JSON.stringify(names)}.map((name) => typeof console[name]("a", f)).join());
   }`));
-  const quickjs = await quickJsRealm();
+  const opened: Awaited<ReturnType<typeof quickJsRealm>>[] = [];
+  const quickjs = async () => (opened.push(await quickJsRealm()), opened.at(-1)!);
   try {
-    for (const [engine, open] of [["V8", () => bareRealm()], ["QuickJS", () => quickjs]] as const) {
+    for (const [engine, open] of [["V8", bareRealm], ["QuickJS", quickjs]] as const) {
       // Without a console, and with one whose methods need their object, are not its own, and return something.
       for (const [has, before] of [["", "delete globalThis.console"], ["log,time,dir", "globalThis.said = []; globalThis.console = new (class { #to = said; log(...values) { this.#to.push(values.join()); return 1; } time() { return 2; } dir() { throw new Error('full'); } })()"]] as const) {
-        const realm = open();
+        const realm = await open();
         realm.run(`${before}; ""`);
         const { tree, diagnostics } = await viewer(await load(realm, project))("Says", 3);
         assert.ok(JSON.stringify(tree).includes(`returned: ${names.map(() => "undefined").join()}"`), `${engine}, host has ${has || "none"}`);
@@ -452,7 +529,7 @@ test("console has the usual methods, and those of the host go on working", async
       }
     }
   } finally {
-    quickjs.dispose();
+    for (const one of opened) one.dispose();
   }
 });
 

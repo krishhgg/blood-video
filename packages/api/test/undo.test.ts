@@ -11,25 +11,21 @@ test("an object is protected once", () => {
   assert.equal(untilFrameEnds("it", target), once);
 });
 
-test("undoing notes nothing, so it ends", () => {
+test("undoing ends, also if it runs code of the project", () => {
   beginEvaluating();
-  let changed = 0;
   const inner = untilFrameEnds("inner", { a: 1 });
-  // A Proxy of the project hides that there is a protected object behind it.
+  // A Proxy of the project hides that there is a protected object behind it, so taking back a change of `outer` is a new one of `inner`.
+  let writes = 0;
   const between = new Proxy(inner, {
     defineProperty(target, part, property) {
-      if (++changed > 9) throw new Error("this goes on for ever");
+      if (++writes > 9) throw new Error("this goes on for ever");
       return Reflect.defineProperty(target, part, property);
     },
   });
   const outer = untilFrameEnds("outer", between) as { a: number };
   outer.a = 2;
-  undoChanges();
-  assert.deepEqual([outer.a, changed, hasChanges()], [1, 2, false]);
-  outer.a = 3;
-  assert.ok(hasChanges(), "a change after that is noted again");
-  undoChanges();
-  assert.equal(outer.a, 1);
+  assert.throws(undoChanges, /a change while a frame is undone/);
+  assert.deepEqual([outer.a, hasChanges()], [1, true]);
 });
 
 test("undoing says so if it does not work, each time", () => {

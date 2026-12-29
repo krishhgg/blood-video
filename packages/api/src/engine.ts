@@ -65,7 +65,6 @@ function forget() {
   } catch (error) {
     throw (broken = error as Error);
   }
-  takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
 }
 
 function collect() {
