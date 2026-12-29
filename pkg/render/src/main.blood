@@ -44,6 +44,11 @@ priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signa
     std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
 }
 
+priv fn is_interrupted(signals: std.sys.SignalWatcher) -> bool needs { std.sys.Signals } {
+    let signal = std.sys.Signals.try_recv(signals) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
+    signal.is_some()
+}
+
 priv fn default_workers() -> u64 needs { std.tasks.Tasks } { std.num.clamp(std.tasks.Tasks.width() / 2, 1, 8) }
 
 /// Refuses a name that the result cannot take, before any work is done. A file with the name of a video
@@ -83,13 +88,13 @@ test "a result never takes the name of something else, but a video may replace a
 }
 
 /// PNG files in a new folder. The folder gets its name when all of them are there.
-priv fn pngs(job: Job, signals: std.sys.SignalWatcher, output: str) -> Summary
-    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks } fails { Stopped } {
+priv fn pngs(job: Job, stop: Stop, output: str) -> Summary
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { Stopped } {
     let .Some(folder) = job.pngs else { fail stopped(problem("BV9003", "render", "there is no folder for the frames", "")) }
     defer remove_all(folder)
     let sink = Sink.new(.None)
-    defer sink.close()
-    let summary = run_frames(job, signals, mut sink)?
+    defer sink.close(stop)
+    let summary = run_frames(job, stop, mut sink)?
     // This fails if somebody made something with the name and content meanwhile.
     std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
     summary
@@ -151,7 +156,17 @@ priv fn run(o: Options) -> Vec<Found> needs { bvideo.encode_mac.Apple, bvideo.js
     if is_interrupted(signals) { fail interrupted() }
     let (job, warnings) = prepared?
     let bundled = std.perf.now_ns()
-    let summary = if o.kind == .Png { pngs(job, signals, o.output)? } else { save_video(job, signals, o.output)? }
+    // From here on the guard reads the signals, because an encoder can keep this thread for ever.
+    let stop = Stop.new()
+    let left = Leftovers { output: o.output.clone(), bundle: folder.clone() }
+    let result: Result<Summary, Stopped> = scope {
+        let watching = fork { guard(stop, left, o.json) }
+        let done = try { if o.kind == .Png { pngs(job, stop, o.output)? } else { save_video(job, stop, o.output)? } }
+        stop.end()
+        std.tasks.Task.join_ok(move watching)
+        done
+    }
+    let summary = result?
     save_extras(o, job, summary, start, bundled)?
     collect(mut warnings, summary.found.clone())
     warnings

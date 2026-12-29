@@ -42,10 +42,12 @@ priv const MACOS: u8 = 1
 
 /// Opens the encoder of this system, then the file. This comes after the check, so that a missing
 /// encoder does not hide the problems of the project.
-fn Sink.open(mut sink: Sink, job: Job) -> ()
+fn Sink.open(mut sink: Sink, job: Job, stop: Stop) -> ()
     needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs } fails { Stopped } {
     let .Some(output) = sink.output else { return }
     let video = job.video
+    stop.enter()
+    defer stop.leave()
     if std.os.target_os() == MACOS {
         let time = time_of(job, job.first)?
         let bits = video.width.to_f64() * video.height.to_f64() * video.fps * BITS_PER_PIXEL
@@ -63,17 +65,38 @@ fn Sink.open(mut sink: Sink, job: Job) -> ()
 }
 
 /// Gives a frame to the encoder, and returns its memory.
-fn Sink.put(mut sink: Sink, job: Job, n: u32, move frame: Option<bvideo.contract.CpuFrame>) -> Vec<u8>
+fn Sink.put(mut sink: Sink, job: Job, stop: Stop, n: u32, move frame: Option<bvideo.contract.CpuFrame>) -> Vec<u8>
     needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
     if sink.file.is_empty() { return [] }
     let time = time_of(job, n)?
     let picture = to_frame(move frame)?
     let start = std.perf.now_ns()
-    if !sink.linux.is_empty() { sink.linux[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
-    if !sink.mac.is_empty() { sink.mac[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+    sink.encode(stop, picture, time)?
     sink.times.encode += std.perf.now_ns() - start
     sink.store()?
     memory_of(move picture)
+}
+
+fn Sink.encode(mut sink: Sink, stop: Stop, picture: bvideo.contract.Frame, time: bvideo.contract.FrameTime) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe } fails { Stopped } {
+    stop.enter()
+    defer stop.leave()
+    if !sink.linux.is_empty() { sink.linux[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+    if !sink.mac.is_empty() { sink.mac[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+}
+
+/// Ends the encoders. `store` still asks them for the track, so they are closed after it.
+fn Sink.drain(mut sink: Sink, stop: Stop) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe } fails { Stopped } {
+    stop.enter()
+    defer stop.leave()
+    if !sink.linux.is_empty() { let _ = sink.linux[0].finish(mut sink.packets) catch { x => fail media(x) } }
+    if !sink.mac.is_empty() { let _ = sink.mac[0].finish(mut sink.packets) catch { x => fail media(x) } }
+}
+
+fn Sink.close_encoders(mut sink: Sink, stop: Stop) needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe } {
+    stop.enter()
+    defer stop.leave()
+    while true { (sink.linux.pop() catch { std.NotFound { .. } => break }).close() }
+    while true { (sink.mac.pop() catch { std.NotFound { .. } => break }).close() }
 }
 
 /// Stores the packets. The encoder knows its track once the first packet exists.
@@ -92,32 +115,35 @@ fn Sink.store(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.open
     sink.times.write += std.perf.now_ns() - start
 }
 
-/// Writes the rest. The file gets its name here, and not before.
-fn Sink.finish(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
+/// Writes the rest. The file gets its name here, and not before. The encoders are closed first, so that
+/// the guard cannot end the process when the file is there already.
+fn Sink.finish(mut sink: Sink, stop: Stop) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
     let start = std.perf.now_ns()
-    if !sink.linux.is_empty() { let _ = sink.linux[0].finish(mut sink.packets) catch { x => fail media(x) } }
-    if !sink.mac.is_empty() { let _ = sink.mac[0].finish(mut sink.packets) catch { x => fail media(x) } }
+    sink.drain(stop)?
     sink.times.encode += std.perf.now_ns() - start
     sink.store()?
+    sink.close_encoders(stop)
+    if stop.is_asked() { fail interrupted() }
     let packed = std.perf.now_ns()
     if !sink.file.is_empty() { sink.file[0].finish() catch { x => fail media(x) } }
     sink.times.write += std.perf.now_ns() - packed
 }
 
 /// Deletes the file if it is not finished.
-fn Sink.close(move sink: Sink) needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } {
+fn Sink.close(move sink: Sink, stop: Stop) needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } {
+    sink.close_encoders(stop)
     let Sink { linux, mac, file, .. } = move sink
     for e in move linux { e.close() }
     for e in move mac { e.close() }
     for f in move file { f.close() }
 }
 
-priv fn save_video(job: Job, signals: std.sys.SignalWatcher, output: str) -> Summary
-    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+priv fn save_video(job: Job, stop: Stop, output: str) -> Summary
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
     let sink = Sink.new(.Some(output.clone()))
-    defer sink.close()
-    let summary = run_frames(job, signals, mut sink)?
-    sink.finish()?
+    defer sink.close(stop)
+    let summary = run_frames(job, stop, mut sink)?
+    sink.finish(stop)?
     summary.times.add(sink.times)
     summary
 }

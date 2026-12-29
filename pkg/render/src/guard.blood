@@ -1,0 +1,119 @@
+/// Ctrl-C, also while an encoder does not return.
+namespace bvideo.render
+
+/// How often the guard looks at the time.
+priv const TICK_NS: u64 = 20_000_000
+
+/// How long an encoder may still work after Ctrl-C, in ticks: 5 seconds.
+priv const PATIENCE: u64 = 250
+
+/// Ticks after which the user is told what the program waits for.
+priv const QUIET: u64 = 15
+
+/// What the writer and the guard tell each other.
+pub struct Stop {
+    /// Ctrl-C came.
+    priv asked: std.sync.Atomic<bool>
+    /// The writer is inside a call of an encoder. Nobody can interrupt that.
+    priv in_encoder: std.sync.Atomic<bool>
+    priv over: std.sync.Atomic<bool>
+}
+
+fn Stop.new() -> Stop { Stop { asked: std.sync.Atomic.new(false), in_encoder: std.sync.Atomic.new(false), over: std.sync.Atomic.new(false) } }
+
+fn Stop.is_asked(s: Stop) -> bool { s.asked.load(.SeqCst) }
+
+/// Around each call of an encoder. While it runs, the guard may end the process. So nothing between
+/// these two may give the output its name.
+fn Stop.enter(s: Stop) { s.in_encoder.store(true, .SeqCst) }
+
+fn Stop.leave(s: Stop) { s.in_encoder.store(false, .SeqCst) }
+
+fn Stop.end(s: Stop) { s.over.store(true, .SeqCst) }
+
+/// The files that a forced end has to delete.
+struct Leftovers {
+    output: str
+    /// The folder of the bundle.
+    bundle: str
+}
+
+/// Deletes the bundle and the writer's temporary files, which have the number of this process.
+priv fn Leftovers.remove(l: Leftovers) needs { std.sys.Fs, std.sys.Stdio } {
+    remove_all(l.bundle)
+    let (process, _) = std.sys.Fs.temp_seed(l.output)
+    let folder = std.path.parent(l.output) catch { std.NotFound { .. } => "." }
+    if folder.is_empty() { folder = "." }
+    let names = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return }
+    for entry in names { if entry.name.starts_with("bvideo-$process-") { remove_all(std.path.join(folder, entry.name)) } }
+}
+
+/// Reads the signals until `Stop.end`. After the first one the writer stops at its next look. If it is
+/// stuck in an encoder, this ends the process after a while, or at the next signal.
+fn guard(stop: Stop, left: Leftovers, as_json: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio } {
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => {
+        std.sys.Stdio.eprintln("Ctrl-C cannot be watched: ${kind.message()}")
+        stop.asked.store(true, .SeqCst)
+        return
+    } }
+    defer close_signals(move signals)
+    if watch(signals, stop, left, as_json) { std.sys.Process.exit(130) }
+}
+
+/// True if the process has to end, because an encoder is stuck. Then the temporary files are gone.
+priv fn watch(signals: std.sys.SignalWatcher, stop: Stop, left: Leftovers, as_json: bool) -> bool needs { std.sys.Fs, std.sys.Signals, std.sys.Stdio } {
+    let count = 0u64
+    let waited = 0u64
+    let is_told = false
+    while !stop.over.load(.SeqCst) {
+        let signal = std.sys.Signals.wait(signals, .Some(TICK_NS)) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
+        if signal.is_some() {
+            count += 1
+            stop.asked.store(true, .SeqCst)
+        } else if count > 0 { waited += 1 }
+        if count == 0 || !stop.in_encoder.load(.SeqCst) { continue }
+        if count > 1 || waited >= PATIENCE {
+            left.remove()
+            print([Found { frame: .None, diagnostic: problem("BV6021", "render", "stopped by the user, while the encoder did not return", "") }], as_json)
+            return true
+        }
+        if waited >= QUIET && !is_told && !as_json {
+            is_told = true
+            std.sys.Stdio.eprintln("Stopping: waiting up to 5 seconds for the encoder. Ctrl-C again ends the program at once.")
+        }
+    }
+    false
+}
+
+/// What `watch` says when these signals come while an encoder is stuck, and what is left in the folder.
+priv fn after_signals(sent: Vec<std.sys.Signal>) -> (bool, Vec<str>) needs { std.sys.Fs, std.sys.Signals, std.sys.Signals.TestControl, std.sys.Stdio } fails { std.sys.IoError } {
+    let (process, _) = std.sys.Fs.temp_seed("/v/out.mp4")
+    std.sys.Fs.make_dir_all("/v/bundle")?
+    for name in ["out.mp4", "bvideo-$process-1.media", "bvideo-other-1.media"] { std.sys.Fs.write("/v/$name", [7])? }
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    defer close_signals(move signals)
+    for s in sent { std.sys.Signals.Test.inject(s) }
+    let stop = Stop.new()
+    stop.enter()
+    if sent.is_empty() { stop.end() }
+    let must_end = watch(signals, stop, Leftovers { output: "/v/out.mp4", bundle: "/v/bundle" }, false)
+    let names = [e.name.clone() for e in std.sys.Fs.list("/v")?]
+    names.sort()
+    (must_end, names)
+}
+
+test "a stuck encoder ends the process, and only this process's temporary files go" {
+    for sent in [[std.sys.Signal.Int].to_vec(), [std.sys.Signal.Int, std.sys.Signal.Term].to_vec()] {
+        provide { std.sys.Host } { provide { std.sys.MemFs, std.sys.Signals.Test } {
+            let (must_end, names) = after_signals(sent)?
+            assert must_end && names == ["bvideo-other-1.media", "out.mp4"]
+        } }
+    }
+}
+
+test "without a signal the guard touches nothing" {
+    provide { std.sys.Host } { provide { std.sys.MemFs, std.sys.Signals.Test } {
+        let (must_end, names) = after_signals([])?
+        assert !must_end && names.len() == 4
+    } }
+}

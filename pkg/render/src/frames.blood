@@ -6,15 +6,10 @@ priv const LOOK_NS: u64 = 100_000_000
 
 priv fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", "")) }
 
-priv fn is_interrupted(signals: std.sys.SignalWatcher) -> bool needs { std.sys.Signals } {
-    let signal = std.sys.Signals.try_recv(signals) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
-    signal.is_some()
-}
-
 /// The next message of a worker. Looks for a signal while it waits.
-priv fn wait_for(out: std.sync.Channel<Message>, signals: std.sys.SignalWatcher) -> Message needs { std.sys.Signals } fails { Stopped } {
+priv fn wait_for(out: std.sync.Channel<Message>, stop: Stop) -> Message fails { Stopped } {
     while true {
-        if is_interrupted(signals) { fail interrupted() }
+        if stop.is_asked() { fail interrupted() }
         try { return out.recv_timeout(LOOK_NS)? } catch {
             std.sync.RecvTimeoutError.Timeout => continue,
             std.sync.RecvTimeoutError.Closed => fail stopped(problem("BV9003", "render", "a worker ended without a word", "")),
@@ -35,8 +30,8 @@ priv struct Summary {
 }
 
 /// Checks all frames, then gives them to `sink` in order. It gets none if the check found an error.
-priv fn run_frames(job: Job, signals: std.sys.SignalWatcher, mut sink: Sink) -> Summary
-    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+priv fn run_frames(job: Job, stop: Stop, mut sink: Sink) -> Summary
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
     // Each worker has a channel for its frames with one place, so that it waits for the writer, one
     // that says whether to render after the check, and one that brings pixel memory back to it.
     let outs: Vec<std.sync.Channel<Message>> = []
@@ -50,15 +45,15 @@ priv fn run_frames(job: Job, signals: std.sys.SignalWatcher, mut sink: Sink) -> 
     let result: Result<Summary, Stopped> = scope {
         let tasks = [fork { run_worker(k, job, outs[k], gos[k], backs[k]) } for k in 0..job.workers]
         let done = try {
-            let summary = after_check(job, outs, signals)?
-            sink.open(job)?
+            let summary = after_check(job, outs, stop)?
+            sink.open(job, stop)?
             for go in gos { let _ = go.send(true) }
             for n in job.first.to_u64()..job.last.to_u64() + 1 {
                 let k = (n - job.first.to_u64()) % job.workers
-                let _ = backs[k].try_send(sink.put(job, n.to_u32(), frame_of(n, job, outs[k], signals, mut summary)?)?)
+                let _ = backs[k].try_send(sink.put(job, stop, n.to_u32(), frame_of(n, job, outs[k], stop, mut summary)?)?)
             }
             for out in outs {
-                if wait_for(out, signals)? is .Done { times: more } { summary.times.add(more) }
+                if wait_for(out, stop)? is .Done { times: more } { summary.times.add(more) }
             }
             summary
         }
@@ -75,10 +70,10 @@ priv fn run_frames(job: Job, signals: std.sys.SignalWatcher, mut sink: Sink) -> 
 }
 
 /// Waits for the check of all workers, and lets them render if it found no error.
-priv fn after_check(job: Job, outs: Vec<std.sync.Channel<Message>>, signals: std.sys.SignalWatcher) -> Summary needs { std.sys.Fs, std.sys.Signals } fails { Stopped } {
+priv fn after_check(job: Job, outs: Vec<std.sync.Channel<Message>>, stop: Stop) -> Summary needs { std.sys.Fs } fails { Stopped } {
     let found: Vec<Found> = []
     for out in outs {
-        let message = wait_for(out, signals)?
+        let message = wait_for(out, stop)?
         match move message {
             .Checked { found: more } | .Failed { found: more } => collect(mut found, move more),
             _ => {},
@@ -92,8 +87,8 @@ priv fn after_check(job: Job, outs: Vec<std.sync.Channel<Message>>, signals: std
 }
 
 /// Waits for frame `n`, and notes its hash.
-priv fn frame_of(n: u64, job: Job, out: std.sync.Channel<Message>, signals: std.sys.SignalWatcher, mut summary: Summary) -> Option<bvideo.contract.CpuFrame> needs { std.sys.Signals } fails { Stopped } {
-    let message = wait_for(out, signals)?
+priv fn frame_of(n: u64, job: Job, out: std.sync.Channel<Message>, stop: Stop, mut summary: Summary) -> Option<bvideo.contract.CpuFrame> fails { Stopped } {
+    let message = wait_for(out, stop)?
     match move message {
         .Frame { number, hash, frame } => {
             assert number.to_u64() == n

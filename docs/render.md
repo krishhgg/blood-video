@@ -88,6 +88,8 @@ The command looks at the name of the output before it does any work.
 
 **Stopping.** The first failure, or Ctrl-C, sets one flag. Workers look at it between frames, the writer stops, and the temporary files are deleted. A worker inside JavaScript normally ends at the latest after the runtime's limit of 60 seconds. If the process is killed, temporary files can stay, but never the final name.
 
+**An encoder that does not return** cannot be interrupted: the call runs inside Apple's or Cisco's code. Therefore a task of its own reads Ctrl-C. While the writer is inside an encoder, that task says what the program waits for. After 5 seconds, or at the next Ctrl-C, it deletes the temporary files and ends the process with exit code 130. The encoder is closed before the video gets its name, so this never leaves a new video. Without Ctrl-C the program waits as long as the encoder does.
+
 ### Projects from strangers
 
 **`blood-video render` is for projects that you trust.** The JavaScript engine is not a security border: its code runs inside our process, and a mistake in it could give a project everything that the process can reach. A project from a stranger needs a closed-off process of its own.
