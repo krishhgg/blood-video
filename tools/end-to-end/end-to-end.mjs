@@ -1,6 +1,6 @@
 // Runs the finished program on whole projects, as a user does.
 //
-//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode]
 //
 //  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
 //    and a fix. No file appears, and a video that had the name stays as it was.
@@ -9,7 +9,8 @@
 //  - A video of the same project, and one whose frames are not opaque, pass tools/check-video.
 //
 // Without Cisco's OpenH264 library there is no video on Linux. The script then says that this part did
-// not run. On macOS a missing video is a failure.
+// not run. macOS uses the hardware encoder of the machine. A hanging encoder can take the whole system
+// down, so outside CI the videos are only made with --encode. There a missing video is a failure.
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile } from "node:child_process";
@@ -19,9 +20,9 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const root = resolve(import.meta.dirname, "../..");
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false }, encode: { type: "boolean", default: false } } });
 if (positionals.length !== 1) {
-  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update]");
+  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode]");
   process.exit(1);
 }
 const program = resolve(positionals[0]);
@@ -147,12 +148,16 @@ try {
     ...[1, 4, 8].map((workers) => part(`pixels of 90 frames with ${workers} ${workers === 1 ? "worker" : "workers"}`, () => frames(workers))),
   ]);
 
+  const mayEncode = process.platform !== "darwin" || options.encode || process.env.GITHUB_ACTIONS === "true";
   let without = false;
-  await part("looking for an encoder", async () => {
-    without = await hasNoEncoder();
-    return [];
-  });
-  if (without) skipped("The check of complete videos", "Cisco's OpenH264 library is not installed, and only the user can agree to its terms.");
+  if (mayEncode) {
+    await part("looking for an encoder", async () => {
+      without = await hasNoEncoder();
+      return [];
+    });
+  }
+  if (!mayEncode) skipped("The check of complete videos", "it uses this Mac's hardware encoder, and --encode was not given.");
+  else if (without) skipped("The check of complete videos", "Cisco's OpenH264 library is not installed, and only the user can agree to its terms.");
   else {
     await part("video of boxes", async () => {
       const [video, hashes] = [join(folder, "first.mp4"), join(folder, "hashes-video")];

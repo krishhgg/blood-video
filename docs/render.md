@@ -125,7 +125,7 @@ CI runs this on Linux x86-64, Linux arm64 and macOS arm64. macOS is left out for
 - The raw pixels of all 90 frames of `fixtures/first` must have the SHA-256 in `fixtures/first/frames.sha256`, with 1, 4 and 8 workers. All platforms compare with this one file. After a change that is meant to change pixels, `--update` writes it again.
 - The video of `fixtures/first` must pass `tools/check-video`. So must the video of `SeeThrough` in `fixtures/see-through`, whose frames are not opaque. It is compared with `OnBlack`, the same boxes on black.
 
-Linux has no encoder until somebody agrees to Cisco's terms. The videos are then left out, and the output and the CI run say so.
+Linux has no encoder until somebody agrees to Cisco's terms. The videos are then left out, and the output and the CI run say so. On a Mac, the videos use its hardware encoder, and one encoder that hangs can take the whole system down. Outside CI they are therefore only made with `--encode`.
 
 ## Open questions
 
