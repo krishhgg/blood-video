@@ -336,6 +336,59 @@ for (const [name, loading, change, refused] of STAYS) for (const [host, before] 
   });
 }
 
+/** Ways in which a protected object can get to a place where it would be protected again. Many packages have the third. */
+const DETOURS: Record<string, string> = {
+  itself: "process.env = process.env",
+  "by a name": "const e = process.env; process.env = e",
+  "or an empty one": "process.env = process.env || {}",
+  "process itself": "process = process",
+  "a new process": "globalThis.process = { ...process }",
+  "a new process with a new env, twice": "for (let i = 0; i < 2; i++) globalThis.process = { ...process, env: { ...process.env } }",
+  "a frozen process": 'globalThis.process = Object.freeze({ env: { OLD: "old" } })',
+  "inside another object": 'process.env = { OLD: "outer", inner: process.env }',
+  "Object.assign on process": "Object.assign(process, { env: process.env })",
+  "Object.assign on env": "Object.assign(process.env, process.env)",
+  "as a prototype": "process.env = Object.create(process.env)",
+  // These cannot be recognised.
+  "in a Proxy of the project": "process.env = new Proxy(process.env, {})",
+  "process in a Proxy of the project": "process = new Proxy(process, {})",
+};
+for (const [name, detour] of Object.entries(DETOURS)) for (const place of ["while loading", "in a frame"]) {
+  test(`protecting process twice changes nothing: ${name}, ${place}`, async () => {
+    const project = await scriptOf(`${FONT_PROJECT(`Changes: () => {
+      const f = useCurrentFrame();
+      const [text, set] = useState("");
+      useEffect(() => {
+        const look = () => JSON.stringify([process.env, process.env.OLD, process.mine ?? null]);
+        const before = look();
+        if (f !== 1) {
+          ${place === "in a frame" ? detour : ""};
+          for (const env of [process.env, process.env.inner ?? {}]) { env.K = "new " + f; env.OLD = "changed"; delete env.GONE; }
+          process.mine = f;
+        }
+        set(before + look());
+      }, [f]);
+      return h("p", other, text);
+    }`)}\nprocess.env.OLD = "old"; process.env.GONE = "still here"; ${place === "while loading" ? detour : ""};`);
+    const alone = new Map<number, Seen>();
+    for (const at of [0, 1, 2]) alone.set(at, await viewer(await load(bareRealm(), project))("Changes", at));
+    assert.match(JSON.stringify(alone.get(0)!.tree), /new 0/);
+    const quickjs = await quickJsRealm();
+    try {
+      for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+        const show = viewer(await load(realm, project));
+        for (const at of [0, 1, 0, 2, 1]) {
+          const seen = await show("Changes", at);
+          assert.deepEqual(seen.diagnostics, []);
+          assert.deepEqual(seen, alone.get(at), `${engine}, frame ${at}`);
+        }
+      }
+    } finally {
+      quickjs.dispose();
+    }
+  });
+}
+
 test("what the host brings is kept if it is a value, and replaced if a frame could change it", async () => {
   const project = await scriptOf(FONT_PROJECT(`Looks: () => {
     const f = useCurrentFrame();

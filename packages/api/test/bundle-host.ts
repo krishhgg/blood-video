@@ -28,7 +28,8 @@ export const nodeRealm = (): Realm => ({ run: (code) => String(runInThisContext(
 /** V8 with nothing but the language. */
 export function bareRealm(): Realm {
   const context = createContext(Object.create(null));
-  return { run: (code) => String(runInContext(code, context)), runJobs: nodeJobs };
+  // With a time limit, so that something endless is a failed test.
+  return { run: (code) => String(runInContext(code, context, { timeout: 20_000 })), runJobs: nodeJobs };
 }
 
 /** Another engine, also with nothing but the language. */

@@ -24,22 +24,32 @@ export function undoAfterFrame(undo: () => void): void {
 }
 export const hasChanges = (): boolean => changes.length > 0;
 export function undoChanges(): void {
-  // One that throws stays, so it throws again before each later frame.
-  for (; changes.length > 0; changes.pop()) changes.at(-1)!();
+  const before = evaluating;
+  evaluating = false; // Undoing is not a change of a frame. Noting it would never end.
+  try {
+    // One that throws stays, so it throws again before each later frame.
+    for (; changes.length > 0; changes.pop()) changes.at(-1)!();
+  } finally {
+    evaluating = before;
+  }
   askedNow.clear();
 }
 
 /** They all arrive here as the same request. */
 const FREEZING = "Object.freeze(), Object.seal() or Object.preventExtensions()";
+/** From an object, and from the protected one itself, to the protected one. So process.env = process.env changes nothing. */
+const protectedOnes = new WeakMap<object, object>();
 /** An object that a frame may write to, but only for itself. What could not be undone is refused. */
 export function untilFrameEnds(name: string, target: object): object {
+  const known = protectedOnes.get(target);
+  if (known) return known;
   const refuseToStay = (what: string) => refuse("browserGlobal", `${what} on ${name}`, "a frame cannot make a change here that stays, because later frames would see it", "Do it at the top of a module, or keep the value in the component.");
   const undoLater = (part: string | symbol, before: PropertyDescriptor | undefined) =>
     undoAfterFrame(() => {
       // Staying silent here would let later frames see the change.
       if (!(before ? Reflect.defineProperty(target, part, before) : Reflect.deleteProperty(target, part))) throw new Error(`What a frame did to ${name}.${String(part)} cannot be undone. Load the bundle again.`);
     });
-  return new Proxy(target, {
+  const made = new Proxy(target, {
     // Also called for "=".
     defineProperty(_, part, property) {
       const before = Reflect.getOwnPropertyDescriptor(target, part);
@@ -57,6 +67,8 @@ export function untilFrameEnds(name: string, target: object): object {
     setPrototypeOf: (_, prototype) => (evaluating ? refuseToStay("Object.setPrototypeOf()") : Reflect.setPrototypeOf(target, prototype)),
     preventExtensions: () => (evaluating ? refuseToStay(FREEZING) : Reflect.preventExtensions(target)),
   });
+  protectedOnes.set(target, made).set(made, made);
+  return made;
 }
 const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
 
@@ -420,13 +432,30 @@ export function afterHostJobs(run: () => void): void {
 
 /** Without objects and functions, because the host and all frames would share those. */
 const plainValues = (from: object | null | undefined): object => Object.fromEntries(Object.entries(from ?? {}).filter(([, value]) => Object(value) !== value));
+function protectedProcess(value: unknown): unknown {
+  if (!isObject(value)) return value;
+  const { env } = value as { env?: unknown };
+  if (!isObject(env)) return untilFrameEnds("process", value);
+  const own = untilFrameEnds("process.env", env);
+  return untilFrameEnds("process", Reflect.set(value, "env", own) ? value : { ...value, env: own });
+}
 /** The plain values that the host gave stay, but the objects are ours, so what a frame writes to them can be undone. */
-function ownProcess(): object {
+function installProcess(): void {
   const given = globals["process"] as { env?: object | null; versions?: { node?: string } } | null | undefined;
   // Node itself, for example its test runner, goes on using this one, and it cannot be replaced for the project alone.
-  if (given?.versions?.node !== undefined) return given;
+  if (given?.versions?.node !== undefined) return;
   const { env, ...others } = given ?? {};
-  return untilFrameEnds("process", { ...plainValues(others), env: untilFrameEnds("process.env", plainValues(env)) });
+  let current = protectedProcess({ ...plainValues(others), env: plainValues(env) });
+  Object.defineProperty(globals, "process", {
+    get: () => current,
+    // A project may replace the whole object, for example with { ...process, browser: true }.
+    set(value: unknown) {
+      const before = current;
+      undoAfterFrame(() => void (current = before));
+      current = protectedProcess(value);
+    },
+    configurable: true,
+  });
 }
 
 const CONSOLE = ["log", "info", "debug", "warn", "error", "trace", "assert", "dir", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd", "clear", "dirxml"];
@@ -459,9 +488,9 @@ export function installEnvironment(): void {
   Math.random = () => random("Math.random()");
   globals["Date"] = utcDates((feature) => clock(feature, 0));
   refuseLocales();
+  installProcess();
   // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
-    process: ownProcess(),
     console: ownConsole(),
     FontFace,
     document: only("document", { fonts: pageFonts }, NO_BROWSER, "Return the elements from the component instead."),
