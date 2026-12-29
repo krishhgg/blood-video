@@ -56,6 +56,9 @@ priv struct Paragraph {
     looks: Vec<Look> = []
     /// Whether a line may start at each byte.
     breaks: Vec<bool> = []
+    /// The same for the narrowest width. While Chromium measures that, the rules do not see what is
+    /// before the text node: `testdata/lines.txt`.
+    node_breaks: Vec<bool> = []
     /// The look of each byte.
     owners: Vec<u32> = []
     /// Where each byte is if everything is on one line, in 1/65536 px.
@@ -157,8 +160,13 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool
         if !find_font(faces, mut look, mut found) { is_good = false }
     }
     if !is_good { return false }
-    let (breaks, unknown) = breaks_of(p.text)
+    let (breaks, unknown) = breaks_of(p.text, [])
     p.breaks = move breaks
+    let starts: Vec<u64> = []
+    for part in p.parts {
+        if part is .Text { from, .. } { starts.push(from) }
+    }
+    p.node_breaks = breaks_of(p.text, starts).0
     p.pen = [0]
     p.is_joined = font.joined_bytes(p.text)
     let n = p.text.len()

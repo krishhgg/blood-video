@@ -6,7 +6,8 @@
 // Arguments are the seed and the number of random texts. Each text is in a box without width, so that
 // it breaks wherever it can. A line of the file has the text, then the places where its lines start,
 // counted in characters. Every kind of character stands next to every other one, every character we
-// know stands between letters, numbers and spaces, and the rest are random texts.
+// know stands between letters, numbers and spaces, signs stand before brackets and low quotes with a
+// number or a letter in them, and the rest are random texts.
 //
 // After them come texts in a box where the first characters fit, as many as the third column says. For
 // them the second column has only where the second line starts. What fits on a line can matter: "--·"
@@ -34,6 +35,7 @@ known.push(..."\u2007\u2010\u2011\u2012\u2013\u2014\u2018\u2019\u201a\u201b\u201
 const texts = [];
 for (const a of firsts) for (const b of firsts) texts.push(a + b);
 for (const c of known) texts.push(`a${c}a`, `0${c}0`, ` ${c} `, `a ${c}a${c} a`);
+for (const a of "$%+\\£€±#*") for (const b of "([{¡¿‚„") for (const c of ["1", ".1", ",a", "a"]) texts.push(a + b + c);
 const common = [..."aZ019 .,:;-/()\"'%$!?\u2013\u2014\u2019\u201c\u20ac\u00a3\u00e9\u00a0"];
 for (let n = Number(process.argv[3] ?? 3000); n > 0; n--) {
   let text = "";
