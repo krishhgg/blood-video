@@ -201,6 +201,7 @@ A cache is the compiled bundle, and loads about 8 times faster than the source. 
 
 1. Open a runtime only for compiling, call `compile`, and close it. On Linux with glibc, closing it gives the parser's memory back to the system.
 2. Then open the runtimes that render, on any threads, and `load` the cache in each. This may be at any time before `Cache.close`, also in several runtimes at once.
+   A thread from `std.sys.Thread.spawn` cannot borrow the cache. Give it `cache.key()`, and call `load_key`.
 3. Call `Cache.close` when no more runtimes will load it. Those that did go on.
 
 The process has the source and the compiled code once, however many runtimes load them. They do not count towards `memory_limit_bytes`, but what a runtime makes from them does. The limits of a runtime also hold for a cache that another runtime compiled. The memory is freed after `Cache.close`, when the last of these runtimes closes. `fn.toString()` returns the same text with and without a cache.

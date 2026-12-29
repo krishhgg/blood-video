@@ -123,10 +123,10 @@ test "functions have the same text with and without a cache" {
     }
 }
 
-priv fn load_and_close(mut rt: Runtime, move cache: Cache) -> u64 needs { Engine } fails { Error } {
+priv fn load_and_close(mut rt: Runtime, move cache: Cache) -> CacheKey needs { Engine } fails { Error } {
     defer Cache.close(move cache)
     rt.load(cache)?
-    cache.id
+    cache.key()
 }
 
 test "a runtime goes on after its cache was closed, and nobody else can load it" {
@@ -134,19 +134,17 @@ test "a runtime goes on after its cache was closed, and nobody else can load it"
         let first = Runtime.open(Config {})?
         defer Runtime.close(move first)
         let cache = compiled("bundle.js", "bloodVideo.onFrame(function f() { return new Uint8Array([String(f).length]) })")?
-        // The number that the closed cache had. Outside of this package, nobody can get it.
-        let id = load_and_close(mut first, move cache)?
+        let key = load_and_close(mut first, move cache)?
         assert first.render(0, 0.0)? == [58u8]
         let second = Runtime.open(Config {})?
         defer Runtime.close(move second)
-        assert Engine.load(second.host, id) == BAD_CACHE
-        assert output_text(second.host) == "the cache was closed"
-        Engine.cache_close(id)
+        assert (try second.load_key(key)) == .Err(.BadCache { reason: "the cache was closed" })
+        Engine.cache_close(key.id)
         // A new one does not get the number of an old one, and `second` can still be used.
         let next = second.compile("bundle.js", SOURCE)?
         defer Cache.close(move next)
-        assert next.id != id
-        assert Engine.load(second.host, id) == BAD_CACHE
+        assert next.key() != key
+        assert (try second.load_key(key)) == .Err(.BadCache { reason: "the cache was closed" })
         second.load(next)?
         assert second.render(4, 0.0)? == [8u8]
     }
