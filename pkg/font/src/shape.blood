@@ -203,5 +203,3 @@ priv fn apply_positions(f: Font, line: Runs, mut starters: Starters, plan: Plan,
     }
     .None
 }
-
-priv fn distance(a: i64, b: i64) -> i64 { if a > b { a - b } else { b - a } }

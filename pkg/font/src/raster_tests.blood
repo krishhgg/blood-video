@@ -1,0 +1,124 @@
+namespace font
+
+priv fn square(left: i64, top: i64, right: i64, bottom: i64) -> Vec<Spot> {
+    [Spot { x: left, y: top }, Spot { x: right, y: top }, Spot { x: right, y: bottom }, Spot { x: left, y: bottom }, Spot { x: left, y: top }]
+}
+
+test "a shape on whole pixels is solid" {
+    let m = fill(square(ONE, -2 * ONE, 4 * ONE, 0), [5])?
+    assert m.left == 1 && m.top == -2 && m.width == 3 && m.height == 2
+    assert m.coverage == [255, 255, 255, 255, 255, 255]
+}
+
+test "partial pixels get their exact share" {
+    // From (0.5, 0.25) to (2.25, 1.5).
+    let m = fill(square(ONE / 2, ONE / 4, 2 * ONE + ONE / 4, ONE + ONE / 2), [5])?
+    assert m.width == 3 && m.height == 2
+    // Areas 3/8, 3/4, 3/16 and 1/4, 1/2, 1/8.
+    assert m.coverage == [96, 191, 48, 64, 128, 32]
+}
+
+test "a slope covers the exact area under it" {
+    // A right triangle, 4 wide and 1 high, in one row: 1/8, 3/8, 5/8, 7/8.
+    let m = fill([Spot { x: 0, y: ONE }, Spot { x: 4 * ONE, y: 0 }, Spot { x: 4 * ONE, y: ONE }, Spot { x: 0, y: ONE }], [4])?
+    assert m.coverage == [32, 96, 159, 223]
+}
+
+test "direction does not matter and holes stay empty" {
+    let spots = square(0, 0, 3 * ONE, 3 * ONE)
+    // The hole runs the other way round.
+    for i in 0..5 { spots.push(square(ONE, ONE, 2 * ONE, 2 * ONE)[4 - i]) }
+    let m = fill(spots, [5, 10])?
+    assert m.coverage == [255, 255, 255, 255, 0, 255, 255, 255, 255]
+    spots.reverse()
+    assert fill(spots, [5, 10])?.coverage == m.coverage
+}
+
+test "overlapping parts fill as one shape" {
+    let spots = square(0, 0, 2 * ONE, ONE)
+    for p in square(ONE, 0, 3 * ONE, ONE) { spots.push(p) }
+    assert fill(spots, [5, 10])?.coverage == [255, 255, 255]
+}
+
+test "bands do not change the result" {
+    // 300 px wide and 600 high takes several bands. Every row of a slope is checked.
+    let w = 300i64
+    let m = fill([Spot { x: 0, y: 0 }, Spot { x: w * ONE, y: 600 * ONE }, Spot { x: 0, y: 600 * ONE }, Spot { x: 0, y: 0 }], [4])?
+    for y in 0..600 {
+        let sum = 0u64
+        for x in 0..300 { sum += m.coverage[y * 300 + x].to_u64() }
+        // The row's area is y / 2 + 1/4 px, and one or two pixels are rounded.
+        assert distance((sum * 4).to_i64(), 255 * (2 * y.to_i64() + 1)) <= 4
+    }
+}
+
+test "glyphs are placed around their origin" {
+    let f = parse(sample())?
+    // Glyph 1 is a box from (100, 0) to (500, 700). At 10 px it covers (1, 0) to (5, 7).
+    let m = f.mask(1, 10 * ONE, 0, 0)?
+    assert m.left == 1 && m.top == -7 && m.width == 4 && m.height == 7
+    assert m.coverage == Vec.filled(28, 255u8)
+    let moved = f.mask(1, 10 * ONE, ONE / 4, ONE / 2)?
+    assert moved.left == 1 && moved.top == -7 && moved.width == 5 && moved.height == 8
+    assert moved.coverage.slice(0, 5) == [96, 128, 128, 128, 32]
+}
+
+test "curves cover the area under a parabola" {
+    // Glyph 2 has its ends 400 units apart and its control point 400 up: area 400 * 400 / 3.
+    let m = parse(sample())?.mask(2, 1000 * ONE, 0, 0)?
+    let sum = 0u64
+    for c in m.coverage { sum += c.to_u64() }
+    let area = sum.to_f64() / 255.0
+    assert area > 53333.3 * 0.999 && area < 53333.3 * 1.001
+}
+
+test "glyphs without ink give an empty mask" {
+    let f = parse(sample())?
+    assert f.mask(4, 10 * ONE, 0, 0)?.coverage.is_empty()
+    assert f.mask(1, 0, 0, 0)?.coverage.is_empty()
+}
+
+priv fn refusal(size: i64, dx: i64, dy: i64) -> Option<OutOfRange> fails { Malformed, Unsupported } {
+    let f = parse(sample())?
+    try {
+        f.mask(1, size, dx, dy)?
+        .None
+    } catch {
+        OutOfRange.Size => .Some(.Size),
+        OutOfRange.Offset => .Some(.Offset),
+        OutOfRange.Position => .Some(.Position),
+        OutOfRange.Mask => .Some(.Mask),
+        _ => ?,
+    }
+}
+
+test "sizes, offsets and areas past the limits are refused" {
+    assert refusal(-1, 0, 0)? == .Some(.Size)
+    assert refusal(MAX_SIZE + 1, 0, 0)? == .Some(.Size)
+    assert refusal(ONE, ONE, 0)? == .Some(.Offset)
+    assert refusal(ONE, 0, -1)? == .Some(.Offset)
+    assert refusal(MAX_SIZE, 0, 0)? == .None
+    assert (try fill(square(0, 0, 8193 * ONE, 8192 * ONE), [5])).is_err()
+    assert (try fill(square(0, 0, 8192 * ONE, 64 * ONE), [5])).is_ok()
+}
+
+/// FNV-1a, enough to notice any changed byte.
+@overflow(wrap)
+priv fn mix(h: u64, v: u64) -> u64 { (h ^ v) * 1099511628211 }
+
+test "masks are the same on every platform" {
+    let f = parse(sample())?
+    let h = 14695981039346656037u64
+    for size in [12i64, 16, 48, 160] {
+        for glyph in 0..5 {
+            for step in 0..4 {
+                let offset = step.to_i64() * ONE / 4
+                let m = f.mask(glyph.to_u32(), size * ONE + 12345, offset, ONE - 1 - offset)?
+                h = mix(mix(mix(mix(h, m.left.to_u64()), m.top.to_u64()), m.width), m.height)
+                for c in m.coverage { h = mix(h, c.to_u64()) }
+            }
+        }
+    }
+    // CI runs this on Linux x86-64, Linux arm64 and macOS arm64.
+    assert h == 6419683669154852690
+}

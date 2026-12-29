@@ -1,0 +1,232 @@
+namespace font
+
+/// How much of each pixel a glyph covers, 0 to 255, row by row from the top.
+///
+/// `left` and `top` place the first pixel relative to the pixel the glyph's origin is in, with y
+/// pointing down, so `top` is usually negative. A glyph without ink has width and height 0.
+pub struct Mask {
+    pub left: i64
+    pub top: i64
+    pub width: u64
+    pub height: u64
+    pub coverage: Vec<u8>
+}
+
+/// Most pixels in one mask: 8192 by 8192.
+priv const MAX_AREA: u64 = 67108864
+/// Most straight pieces in one outline.
+priv const MAX_PIECES: u64 = 1048576
+/// Most work to fill one outline: steps from pixel to pixel, and pieces looked at per band.
+priv const MAX_STEPS: u64 = 33554432
+/// Farthest point from the origin, a million pixels. Keeps curve arithmetic inside 64 bits.
+priv const MAX_REACH: i64 = 68719476736
+/// Rows are filled in bands, so the working memory stays small for large glyphs.
+priv const BAND_CELLS: u64 = 65536
+/// Curves are split until the pieces are at most 1/256 px away from the true curve.
+priv const TOLERANCE: i64 = 256
+
+@derive(Copy)
+priv struct Spot {
+    x: i64
+    y: i64
+}
+
+/// Draws a glyph at `size` with its origin `dx`, `dy` inside a pixel, both from 0 to below `ONE`.
+///
+/// Coverage is the exact area of the outline inside each pixel, without hinting, contrast or gamma.
+/// Overlapping contours that turn the same way fill as one shape.
+pub fn Font.mask(f: Font, glyph: u32, size: i64, dx: i64, dy: i64) -> Mask fails { Malformed, OutOfRange } {
+    if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
+    if dx < 0 || dx >= ONE || dy < 0 || dy >= ONE { fail OutOfRange.Offset }
+    let outline = f.outline(glyph)?
+    let edges: Vec<Spot> = []
+    let ends: Vec<u64> = []
+    let first = 0u64
+    for end in outline.ends {
+        flatten(f, outline.points.view_of()[first..end], size, dx, dy, mut edges)?
+        ends.push(edges.len())
+        first = end
+    }
+    fill(edges, ends)?
+}
+
+/// Appends one closed contour as straight pieces in 1/65536 px, y down, ending where it starts.
+priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, mut out: Vec<Spot>) fails { OutOfRange } {
+    let n = points.len()
+    if n < 2 { return }
+    let spots = [place(f, p, size, dx, dy) for p in points]
+    for p in spots {
+        if distance(p.x, 0) > MAX_REACH || distance(p.y, 0) > MAX_REACH { fail OutOfRange.Mask }
+    }
+    // Start on the curve. If no point is on it, start halfway between the first two controls.
+    let start = 0u64
+    while start < n && !points[start].on_curve { start += 1 }
+    let pen = if start < n { spots[start] } else { middle(spots[n - 1], spots[0]) }
+    let from = if start < n { start + 1 } else { 0 }
+    let count = if start < n { n - 1 } else { n }
+    let home = pen
+    out.push(pen)
+    let control: Option<Spot> = .None
+    for k in 0..count {
+        let i = (from + k) % n
+        let p = spots[i]
+        if points[i].on_curve {
+            curve_to(mut out, pen, control, p)?
+            pen = p
+            control = .None
+        } else {
+            if control is .Some(c) {
+                let between = middle(c, p)
+                curve_to(mut out, pen, control, between)?
+                pen = between
+            }
+            control = .Some(p)
+        }
+    }
+    curve_to(mut out, pen, control, home)?
+}
+
+priv fn place(f: Font, p: Point, size: i64, dx: i64, dy: i64) -> Spot {
+    Spot { x: mul_div(p.x, size, f.units * UNIT) + dx, y: dy - mul_div(p.y, size, f.units * UNIT) }
+}
+
+priv fn middle(a: Spot, b: Spot) -> Spot {
+    Spot { x: floor_div(a.x + b.x, 2), y: floor_div(a.y + b.y, 2) }
+}
+
+priv fn curve_to(mut out: Vec<Spot>, a: Spot, control: Option<Spot>, b: Spot) fails { OutOfRange } {
+    if control is .Some(c) {
+        // A quadratic curve split into n equal steps strays from its pieces by at most bend / 4n².
+        let bend = std.num.max(distance(a.x - c.x, c.x - b.x), distance(a.y - c.y, c.y - b.y))
+        let n = 1i64
+        while n < 1024 && bend / (4 * n * n) > TOLERANCE { n *= 2 }
+        for i in 1..n {
+            let j = n - i
+            out.push(Spot {
+                x: floor_div(j * j * a.x + 2 * i * j * c.x + i * i * b.x, n * n)
+                y: floor_div(j * j * a.y + 2 * i * j * c.y + i * i * b.y, n * n)
+            })
+        }
+    }
+    out.push(b)
+    if out.len() > MAX_PIECES { fail OutOfRange.Mask }
+}
+
+priv fn distance(a: i64, b: i64) -> i64 { if a > b { a - b } else { b - a } }
+
+/// Fills closed contours. `ends[i]` is the index one past the last spot of contour `i`.
+priv fn fill(edges: Vec<Spot>, ends: Vec<u64>) -> Mask fails { OutOfRange } {
+    if edges.is_empty() { return Mask { left: 0, top: 0, width: 0, height: 0, coverage: [] } }
+    let low = edges[0]
+    let high = edges[0]
+    for p in edges {
+        low = Spot { x: std.num.min(low.x, p.x), y: std.num.min(low.y, p.y) }
+        high = Spot { x: std.num.max(high.x, p.x), y: std.num.max(high.y, p.y) }
+    }
+    let left = floor_div(low.x, ONE)
+    let top = floor_div(low.y, ONE)
+    let width = (floor_div(high.x + ONE - 1, ONE) - left).to_u64()
+    let height = (floor_div(high.y + ONE - 1, ONE) - top).to_u64()
+    if width == 0 || height == 0 { return Mask { left: 0, top: 0, width: 0, height: 0, coverage: [] } }
+    if width > MAX_AREA || height > MAX_AREA || width * height > MAX_AREA { fail OutOfRange.Mask }
+
+    let lines: Vec<Edge> = []
+    let steps = 0u64
+    let first = 0u64
+    for end in ends {
+        for i in first + 1..end {
+            let a = Spot { x: edges[i - 1].x - left * ONE, y: edges[i - 1].y - top * ONE }
+            let b = Spot { x: edges[i].x - left * ONE, y: edges[i].y - top * ONE }
+            if a.y == b.y { continue }
+            steps += (distance(a.x, b.x) / ONE + distance(a.y, b.y) / ONE).to_u64() + 2
+            lines.push(if a.y < b.y { Edge { a, b, sign: 1 } } else { Edge { a: b, b: a, sign: -1 } })
+        }
+        first = end
+    }
+    // One extra cell per row takes what spills over the right edge, which is always 0 in sum.
+    let stride = width + 1
+    let band = std.num.clamp(BAND_CELLS / stride, 1, height)
+    if steps + lines.len() * (height / band + 1) > MAX_STEPS { fail OutOfRange.Mask }
+    let coverage = Vec.with_capacity<u8>(width * height)
+    let cells = Vec.filled(stride * band, 0i64)
+    let from = 0u64
+    while from < height {
+        let to = std.num.min(from + band, height)
+        for e in lines { add_edge(e, from, to, stride, mut cells) }
+        for row in 0..to - from {
+            let sum = 0i64
+            for x in 0..stride {
+                sum += cells[row * stride + x]
+                cells[row * stride + x] = 0
+                if x < width { coverage.push(to_coverage(sum)) }
+            }
+        }
+        from = to
+    }
+    Mask { left, top, width, height, coverage }
+}
+
+/// A sloped or upright line. `a` is its upper end and `sign` tells which way the contour ran.
+@derive(Copy)
+priv struct Edge {
+    a: Spot
+    b: Spot
+    sign: i64
+}
+
+/// The full area of a pixel, doubled: 2 * ONE * ONE.
+priv const FULL: i64 = 8589934592
+
+priv fn to_coverage(doubled: i64) -> u8 {
+    let area = if doubled < 0 { -doubled } else { doubled }
+    if area >= FULL { return 255 }
+    ((area * 255 + FULL / 2) / FULL).to_u8()
+}
+
+/// Adds an edge's effect on rows `from` to `to`.
+///
+/// Each row's cells hold differences: the running sum from the left gives twice the signed area
+/// that the outline covers in each pixel. An edge changes the pixels it crosses in part and every
+/// pixel to their right in full, which takes at most two cells per crossed pixel.
+priv fn add_edge(e: Edge, from: u64, to: u64, stride: u64, mut cells: Vec<i64>) {
+    let dx = e.b.x - e.a.x
+    let dy = e.b.y - e.a.y
+    let row = std.num.max(e.a.y / ONE, from.to_i64())
+    let last = std.num.min((e.b.y - 1) / ONE, to.to_i64() - 1)
+    if row > last { return }
+    let y = std.num.max(e.a.y, row * ONE)
+    let x = e.a.x + floor_div(dx * (y - e.a.y), dy)
+    while row <= last {
+        let y_end = std.num.min(e.b.y, (row + 1) * ONE)
+        let x_end = if y_end == e.b.y { e.b.x } else { e.a.x + floor_div(dx * (y_end - e.a.y), dy) }
+        let base = (row - from.to_i64()).to_u64() * stride
+        add_in_row(mut cells, base, x, x_end, y_end - y, e.sign)
+        x = x_end
+        y = y_end
+        row += 1
+    }
+}
+
+/// Adds the part of an edge inside one row, `height` tall, going from `x0` to `x1`.
+priv fn add_in_row(mut cells: Vec<i64>, base: u64, x0: i64, x1: i64, height: i64, sign: i64) {
+    let low = std.num.min(x0, x1)
+    let high = std.num.max(x0, x1)
+    let cell = low / ONE
+    // An edge that ends exactly on a pixel border belongs to the pixel on its left.
+    let last = if high > low { (high - 1) / ONE } else { cell }
+    let x = low
+    let done = 0i64
+    while cell <= last {
+        let x_end = std.num.min(high, (cell + 1) * ONE)
+        let reached = if cell == last { height } else { height * (x_end - low) / (high - low) }
+        let part = (reached - done) * sign
+        // Twice the mean distance from the pixel's left border.
+        let inset = x + x_end - 2 * cell * ONE
+        let at = base + cell.to_u64()
+        cells[at] += part * (2 * ONE - inset)
+        if inset > 0 { cells[at + 1] += part * inset }
+        x = x_end
+        done = reached
+        cell += 1
+    }
+}

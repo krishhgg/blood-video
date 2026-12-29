@@ -18,13 +18,17 @@ pub struct Malformed {
     pub problem: Problem
 }
 
-/// A size or position that this package refuses to compute.
+/// A size, offset, position or mask that this package refuses to compute.
 @derive(Copy, Eq, Show)
 pub enum OutOfRange {
     /// Sizes run from 0 to `MAX_SIZE`.
     Size
+    /// Offsets run from 0 up to, but not including, `ONE`.
+    Offset
     /// The font moves a glyph, or stretches the line, by an absurd distance.
     Position
+    /// The glyph would cover more pixels, or take more work to fill, than the limit.
+    Mask
 }
 
 /// Something browsers handle and this package does not yet.

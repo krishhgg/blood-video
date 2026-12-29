@@ -11,7 +11,7 @@ priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
         Malformed { table, problem, .. } => "$table $problem",
         Unsupported { feature, at, tag, .. } => "$feature $at $tag",
         OutOfRange.Position => "position",
-        OutOfRange.Size => "range",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Mask => "range",
     }
 }
 
