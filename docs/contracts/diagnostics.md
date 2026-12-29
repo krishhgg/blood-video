@@ -100,5 +100,13 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4002 | Font that could not be loaded |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
+| BV2002 | CSS value not supported |
+| BV2003 | Class on an element, while style sheets are not applied |
+| BV3020 | Element not supported |
+| BV3021 | Attribute not supported |
+| BV5001 | Layout of this kind not supported |
+| BV5002 | Layout takes too many steps |
+| BV5003 | Image missing, or not among the loaded files |
+| BV9002 | Scene message does not fit the element tree |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

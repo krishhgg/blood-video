@@ -1,0 +1,354 @@
+/// Sizes and positions of boxes, from the rules in CSS 2.2 chapters 8 to 10 and CSS Box Sizing.
+namespace bvideo.scene
+
+/// Boxes that one frame may lay out or measure, for each box that it has. Ordinary pages need fewer
+/// than five. Flex boxes in flex boxes measure their contents again and again.
+priv const WORK_PER_BOX: u64 = 100
+priv const LEAST_WORK: u64 = 100_000
+
+@derive(Copy)
+priv struct TooComplex {}
+
+/// Where a box ended up, from the top left of the border box of the box that contains it.
+@derive(Eq, Show)
+pub struct Placed {
+    pub x: i64 = 0
+    pub y: i64 = 0
+    /// Size of the border box.
+    pub width: i64 = 0
+    pub height: i64 = 0
+    pub border: Edges = Edges {}
+    pub padding: Edges = Edges {}
+}
+
+/// The space that a box gets.
+@derive(Copy, Eq)
+priv struct Space {
+    /// Width of the border box, if the parent decides it.
+    width: Option<i64> = .None
+    height: Option<i64> = .None
+    /// Whether the height that the parent decided is one that percentages can refer to.
+    is_definite: bool = true
+    /// Asks for the height of the contents, whatever `height` and its limits are.
+    is_natural: bool = false
+    /// The box keeps the size that it had when its contents were measured.
+    is_same: bool = false
+    /// Size of the containing block. The height may depend on this box, and is then unknown.
+    base: i64
+    base_height: Option<i64>
+}
+
+/// What a parent has to know about a box.
+priv struct Outcome {
+    width: i64
+    height: i64
+    /// The margins that meet at its top and bottom, its own and those of its first or last children.
+    top: Strut
+    bottom: Strut
+    /// Nothing keeps its top and bottom margins apart.
+    is_through: bool
+    /// Distance from the top to the baseline of the first line.
+    baseline: Option<i64>
+}
+
+priv struct Layout {
+    placed: Vec<Placed>
+    /// Results of measuring each box, by the space it had.
+    measured: Vec<Vec<(Space, Outcome)>>
+    /// The narrowest and the widest useful width of each content box, for the last height asked.
+    widths: Vec<Option<(Option<i64>, (i64, i64))>>
+    /// The height that percentages in the children of each box refer to.
+    heights: Vec<Option<i64>>
+    work: u64
+    /// How many lines a column with flex-wrap had when its contents were measured.
+    columns: Vec<u64>
+    found: Findings
+}
+
+priv fn spend(mut l: Layout, steps: u64) -> () fails { TooComplex } {
+    if l.work < steps { fail TooComplex {} }
+    l.work -= steps
+}
+
+priv fn borders(s: Style) -> Edges {
+    Edges { top: s.border.a.width.to_i64() * PX, right: s.border.b.width.to_i64() * PX, bottom: s.border.c.width.to_i64() * PX, left: s.border.d.width.to_i64() * PX }
+}
+
+/// Percentages are of the width, on all four sides.
+priv fn paddings(s: Style, base: i64) -> Edges {
+    let p = s.padding
+    Edges { top: resolve(p.a, base), right: resolve(p.b, base), bottom: resolve(p.c, base), left: resolve(p.d, base) }
+}
+
+/// `auto` counts as 0.
+priv fn margins(s: Style, base: i64) -> Edges {
+    let m = s.margin
+    Edges { top: offset(m.a, base) ?? 0, right: offset(m.b, base) ?? 0, bottom: offset(m.c, base) ?? 0, left: offset(m.d, base) ?? 0 }
+}
+
+/// None for `auto`.
+priv fn offset(size: Size, base: i64) -> Option<i64> {
+    match size { .Auto => .None, .Set(length) => .Some(resolve(length, base)) }
+}
+
+priv fn offset_in(size: Size, base: Option<i64>) -> Option<i64> {
+    match size { .Auto => .None, .Set(length) => resolve_in(length, base) }
+}
+
+/// The border box that a `width` or `height` asks for, or none if the contents decide it. `frame` is
+/// the border and padding on both sides.
+priv fn outer(size: Size, base: Option<i64>, is_border_box: bool, frame: i64) -> Option<i64> {
+    let .Set(length) = size else { return .None }
+    let .Some(value) = resolve_in(length, base) else { return .None }
+    .Some(if is_border_box { std.num.max(value, frame) } else { limited(value + frame) })
+}
+
+/// The smaller limit wins over the larger one.
+priv fn between(value: i64, least: Option<i64>, most: Option<i64>) -> i64 {
+    let v = if most is .Some(m) { std.num.min(value, m) } else { value }
+    if least is .Some(m) { std.num.max(v, m) } else { v }
+}
+
+priv fn fit_width(s: Style, width: i64, base: Option<i64>, frame: i64) -> i64 {
+    let limits = between(width, outer(s.min_width, base, s.border_box, frame), outer(s.max_width, base, s.border_box, frame))
+    std.num.max(limits, frame)
+}
+
+priv fn fit_height(s: Style, height: i64, base: Option<i64>, frame: i64) -> i64 {
+    let limits = between(height, outer(s.min_height, base, s.border_box, frame), outer(s.max_height, base, s.border_box, frame))
+    std.num.max(limits, frame)
+}
+
+/// Lays out one box. With `write` it also records where the box and everything in it goes, which
+/// happens once for each box. Without, it only measures.
+priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: Layout) -> Outcome fails { TooComplex } {
+    spend(mut l, 1)?
+    if !write {
+        for (known, outcome) in l.measured[at] {
+            if known == space { return outcome.clone() }
+        }
+    }
+    let s = boxes[at].style
+    let border = borders(s)
+    let padding = paddings(s, space.base)
+    let margin = margins(s, space.base)
+    let frame = Edges { top: border.top + padding.top, right: border.right + padding.right, bottom: border.bottom + padding.bottom, left: border.left + padding.left }
+
+    let set_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, frame.down()) }
+    let width = 0i64
+    let known_height = if space.height.is_some() { space.height } else { set_height.map({ move h => fit_height(s, h, space.base_height, frame.down()) }) }
+    if boxes[at].content is .Image { width: natural_width, height: natural_height } {
+        let (w, h) = image_size(s, true, natural_width, natural_height, space, .Some(space.base), border, padding)
+        width = w
+        known_height = .Some(h)
+    } else if space.width is .Some(w) {
+        width = w
+    } else {
+        let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? space.base - margin.left - margin.right
+        width = fit_width(s, wanted, .Some(space.base), frame.across())
+    }
+    let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
+    let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
+    let inside = Inside {
+        x: frame.left
+        y: frame.top
+        width: std.num.max(width - frame.across(), 0)
+        height: known_height.map({ move h => std.num.max(h - frame.down(), 0) })
+        is_definite: space.height.is_none() || space.is_definite
+        least: if space.is_natural { 0 } else { least }
+        most: if space.is_natural { Option<i64>.None } else { most }
+        room: .None
+    }
+    inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
+    if write {
+        l.placed[at].border = border
+        l.placed[at].padding = padding
+        l.placed[at].width = width
+        l.heights[at] = base_height(inside)
+    }
+
+    let filled = match boxes[at].content {
+        .Blocks => stack(boxes, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
+        .Flex => flex(boxes, at, inside, write, mut l)?,
+        .Lines => lines(boxes, at, write, mut l),
+        .Image { .. } => Filled {},
+    }
+
+    // Margins of the first and last child move out through a side without border or padding.
+    let holds = boxes[at].isolated || boxes[at].content != .Blocks
+    let open_top = !holds && frame.top == 0
+    let open_bottom = !holds && frame.bottom == 0 && known_height.is_none()
+    let is_flat = open_top && frame.bottom == 0 && filled.is_through && (known_height ?? 0) == 0 && inside.least == 0
+    let top = Strut.of(margin.top)
+    let bottom = Strut.of(margin.bottom)
+    let content = filled.height
+    if open_top { top = top.join(filled.top) }
+    if !(open_top && filled.is_through) {
+        if open_bottom { bottom = bottom.join(filled.bottom) } else { content += filled.bottom.sum() }
+    }
+    let natural = limited(std.num.max(content, 0) + frame.down())
+    let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }
+    // Where a limit cuts in, the margin of the last child does not reach the outside.
+    if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
+    if write { l.placed[at].height = height }
+    // Of a box that clips, the baseline stays inside.
+    let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
+    let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
+    if !write { l.measured[at].push((space, outcome.clone())) }
+    outcome
+}
+
+/// Where the items of a column wrap while only its contents are measured: at the height that the
+/// box asks for. A limit in % does not count here.
+priv fn wrap_height(s: Style, space: Space, frame: i64) -> Option<i64> {
+    let least = outer(s.min_height, .None, s.border_box, frame)
+    let most = outer(s.max_height, .None, s.border_box, frame)
+    let wanted = outer(s.height, space.base_height, s.border_box, frame)
+    let height = if wanted.is_some() { wanted } else { most }
+    height.map({ move h => std.num.max(between(h, least, most) - frame, 0) })
+}
+
+/// The content box, from the top left of the border box.
+priv struct Inside {
+    x: i64
+    y: i64
+    width: i64
+    /// None if the contents decide it.
+    height: Option<i64>
+    is_definite: bool
+    /// Limits for a height that the contents decide.
+    least: i64
+    most: Option<i64>
+    /// Where the items of a column wrap.
+    room: Option<i64>
+}
+
+/// The height that percentages in the children refer to.
+priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+
+/// What the contents of a box take up. The margins that could move out are not part of the height.
+priv struct Filled {
+    height: i64 = 0
+    /// The lines of a flex box next to each other.
+    across: i64 = 0
+    lines: Vec<Line> = []
+    top: Strut = Strut {}
+    bottom: Strut = Strut {}
+    /// There is nothing but margins, all of them in both `top` and `bottom`.
+    is_through: bool = false
+    baseline: Option<i64> = .None
+}
+
+priv fn scaled(length: i64, from: i64, to: i64) -> i64 { if from == 0 { 0 } else { limit(length.to_f64() * to.to_f64() / from.to_f64()) } }
+
+/// The border box of an image. A side that is not set follows from the other one, and so do the
+/// limits, from CSS 2.2 section 10.4. `base` is what percentages of the width refer to.
+/// Without `is_limited` the `width` of the image and the limits for it do not count.
+priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_height: i64, space: Space, base: Option<i64>, border: Edges, padding: Edges) -> (i64, i64) {
+    let across = border.across() + padding.across()
+    let down = border.down() + padding.down()
+    let own_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, down) }
+    let set_width = if space.width.is_some() { space.width } else { outer(if is_limited { s.width } else { .Auto }, base, s.border_box, across).map({ move w => fit_image(s, is_limited, w, base, across) }) }
+    let set_height = if space.height.is_some() { space.height } else { own_height.map({ move h => fit_height(s, h, space.base_height, down) }) }
+    if set_width is .Some(w) {
+        if set_height is .Some(h) { return (w, h) }
+        let height = scaled(w - across, natural_width, natural_height) + down
+        return (w, if space.is_natural { height } else { fit_height(s, height, space.base_height, down) })
+    }
+    if set_height is .Some(h) {
+        return (fit_image(s, is_limited, scaled(h - down, natural_height, natural_width) + across, base, across), h)
+    }
+    // Both sides are free. If a limit changes one, the other changes with it as far as its limits
+    // allow.
+    let width = natural_width + across
+    let height = natural_height + down
+    let fit_w = fit_image(s, is_limited, width, base, across)
+    let fit_h = if space.is_natural { height } else { fit_height(s, height, space.base_height, down) }
+    let from_h = scaled(fit_h - down, natural_height, natural_width) + across
+    let from_w = scaled(fit_w - across, natural_width, natural_height) + down
+    let is_narrower = fit_w < width
+    let is_wider = fit_w > width
+    let is_lower = fit_h < height
+    let is_higher = fit_h > height
+    let by_width = if is_narrower && is_lower { from_w <= fit_h } else if is_wider && is_higher { from_w >= fit_h } else { fit_w != width }
+    if by_width {
+        let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
+        // Rounding the height changes the width again, by less than one unit.
+        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+    }
+    (fit_image(s, is_limited, from_h, base, across), fit_h)
+}
+
+priv fn fit_image(s: Style, is_limited: bool, width: i64, base: Option<i64>, frame: i64) -> i64 {
+    if is_limited { fit_width(s, width, base, frame) } else { std.num.max(width, frame) }
+}
+
+/// Puts the children below each other. With `holds` the margin above the first one stays inside.
+priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+    let y = 0i64
+    let top = Strut {}
+    let strut = Strut {}
+    let is_first = true
+    let baseline: Option<i64> = .None
+    for child in boxes[at].children {
+        let s = boxes[child].style
+        let pending = is_first && !holds
+        if s.position == .Absolute {
+            // Where it would be in the flow. It matters if no inset is set.
+            if write {
+                l.placed[child].x = inside.x
+                l.placed[child].y = inside.y + y + if pending { 0 } else { strut.sum() }
+            }
+            continue
+        }
+        let done = flow(boxes, child, Space { base: inside.width, base_height: base_height(inside) }, write, mut l)?
+        strut = strut.join(done.top)
+        let place = y + if pending { 0 } else { strut.sum() }
+        if write {
+            let margin = margins(s, inside.width)
+            let free = inside.width - done.width - margin.left - margin.right
+            let left = margin.left
+            if s.margin.d == .Auto && free > 0 { left += if s.margin.b == .Auto { free / 2 } else { free } }
+            l.placed[child].x = inside.x + left
+            l.placed[child].y = inside.y + place
+        }
+        if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
+        if done.is_through {
+            strut = strut.join(done.bottom)
+            continue
+        }
+        if pending { top = strut }
+        is_first = false
+        y = place + done.height
+        strut = done.bottom
+    }
+    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline }
+}
+
+/// The boxes of a frame and where they are.
+pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub found: Findings }
+
+/// Lays out a tree in a frame of this size, in pixels.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, width: u32, height: u32) -> Laid {
+    let Builder { boxes, found } = build(t, images, Findings { list: [] })
+    let n = boxes.len()
+    let empty: Vec<(Space, Outcome)> = []
+    let l = Layout {
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0)
+        work: std.num.max(n * WORK_PER_BOX, LEAST_WORK), found: move found
+    }
+    let w = limited(width.to_i64() * PX)
+    let h = limited(height.to_i64() * PX)
+    let done = try {
+        let _ = flow(boxes, 0, Space { width: .Some(w), height: .Some(h), base: w, base_height: .Some(h) }, true, mut l)?
+        finish(boxes, 0, 0, 0, Area { x: 0, y: 0, width: w, height: h }, mut l)?
+        true
+    } catch {
+        TooComplex { .. } => false,
+    }
+    if !done {
+        l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
+    }
+    let Layout { placed, found, .. } = move l
+    Laid { boxes, placed, found }
+}

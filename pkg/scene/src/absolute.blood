@@ -1,0 +1,98 @@
+/// Boxes out of the flow, from CSS 2.2 sections 10.3.7 and 10.6.4, and `position: relative`.
+namespace bvideo.scene
+
+/// A padding box that absolute boxes refer to, from the top left of the frame.
+@derive(Copy)
+priv struct Area { x: i64, y: i64, width: i64, height: i64 }
+
+/// Lays out the absolute boxes in a box whose own size is final, and shifts the relative ones.
+/// (`x`, `y`) is where the box is in the frame.
+priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
+    let p = l.placed[at].clone()
+    let own = Area {
+        x: x + p.border.left, y: y + p.border.top, width: p.width - p.border.across(), height: p.height - p.border.down()
+    }
+    let s = boxes[at].style
+    let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
+    for child in boxes[at].children {
+        match boxes[child].style.position {
+            .Static => {},
+            .Relative => {
+                let i = boxes[child].style.inset
+                let width = p.width - p.border.across() - p.padding.across()
+                l.placed[child].x += offset(i.d, width) ?? -(offset(i.b, width) ?? 0)
+                l.placed[child].y += offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0)
+            },
+            .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
+        }
+        finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
+    }
+}
+
+/// Where a box starts in an area, in one direction. None if no inset says so. `before` and `after`
+/// are the insets, and `size` is the size of the border box. A box that is too long for its `auto`
+/// margins sticks out on both sides, or only on the right if `keeps_left`.
+priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, margin: (i64, i64), is_auto: (bool, bool), align: Option<Align>, keeps_left: bool) -> Option<i64> {
+    if before is .Some(b) {
+        let .Some(a) = after else { return .Some(b + margin.0) }
+        let free = std.num.max(room - b - a, 0) - size - margin.0 - margin.1
+        if is_auto.0 && is_auto.1 { return .Some(b + if free > 0 || !keeps_left { free / 2 } else { 0 }) }
+        if is_auto.0 { return .Some(b + free) }
+        let start = b + margin.0
+        let .Some(how) = align else { return .Some(start) }
+        if is_auto.1 { return .Some(start) }
+        return .Some(start + match how { .End => free, .Center => free / 2, _ => 0 })
+    }
+    after.map({ move a => room - a - margin.1 - size })
+}
+
+priv fn place_absolute(boxes: Vec<LayoutBox>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
+    let s = boxes[at].style
+    let border = borders(s)
+    let padding = paddings(s, area.width)
+    let margin = margins(s, area.width)
+    let across = border.across() + padding.across()
+    let down = border.down() + padding.down()
+    let (top, right) = (offset(s.inset.a, area.height), offset(s.inset.b, area.width))
+    let (bottom, left) = (offset(s.inset.c, area.height), offset(s.inset.d, area.width))
+    let is_image = boxes[at].content is .Image { .. }
+
+    let set_width = outer(s.width, .Some(area.width), s.border_box, across)
+    let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
+    let align = s.align_self ?? Align.Stretch
+    let height: Option<i64> = .None
+    if top.is_some() && bottom.is_some() && (!is_image || s.align_self.is_some()) && s.height == .Auto && align == .Stretch {
+        height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
+    }
+    let width: Option<i64> = if is_image {
+        .None
+    } else if set_width is .Some(w) {
+        .Some(fit_width(s, w, .Some(area.width), across))
+    } else if left.is_some() && right.is_some() {
+        .Some(fit_width(s, free, .Some(area.width), across))
+    } else {
+        let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
+        let widths = child_widths(boxes, at, inner, .Some(area.height), .Some(area.width), mut l)?
+        if left.is_none() && right.is_none() {
+            // The space starts where the box would be in the flow.
+            let start = x + l.placed[at].x
+            let p = l.placed[parent]
+            let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
+            free = std.num.max(room, 0) - margin.across()
+        }
+        .Some(fit_width(s, shrink_to_fit(widths, free), .Some(area.width), across))
+    }
+    let done = flow(boxes, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
+
+    let in_flow = if boxes[parent].content == .Flex { alone(boxes[parent].style, l.placed[parent], s.align_self, done, margin) } else { (margin.left, margin.top) }
+    let (rest_x, rest_y) = (l.placed[at].x + in_flow.0, l.placed[at].y + in_flow.1)
+    let room = std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0)
+    if s.align_self.is_some() && top.is_some() && bottom.is_some() && s.margin.a != .Auto && s.margin.c != .Auto && done.height + margin.down() > room {
+        // Browsers move such a box back in a way that depends on the parent too.
+        l.found.error("BV5001", "align-self", "this absolute box is longer than the space between `top` and `bottom`", boxes[at].source, "Remove `align-self`, `top` or `bottom`.")
+    }
+    let new_x = solve(area.width, left, right, done.width, (margin.left, margin.right), (s.margin.d == .Auto, s.margin.b == .Auto), .None, true)
+    let new_y = solve(area.height, top, bottom, done.height, (margin.top, margin.bottom), (s.margin.a == .Auto, s.margin.c == .Auto), s.align_self, false)
+    l.placed[at].x = new_x.map({ move v => v + area.x - x }) ?? rest_x
+    l.placed[at].y = new_y.map({ move v => v + area.y - y }) ?? rest_y
+}
