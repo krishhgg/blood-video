@@ -6,7 +6,13 @@
 // Arguments are the seed and the number of random texts. Each text is in a box without width, so that
 // it breaks wherever it can. A line of the file has the text, then the places where its lines start,
 // counted in characters. Every kind of character stands next to every other one, every character we
-// know stands between letters, numbers and spaces, and the rest are random texts.
+// know stands between letters, numbers and spaces, signs stand before brackets and low quotes with a
+// number or a letter in them, and the rest are random texts.
+//
+// After them come texts in a box where the first characters fit, as many as the third column says. For
+// them the second column has only where the second line starts. What fits on a line can matter: "--·"
+// breaks before the dot only if both hyphens are on the line. A hyphen stands before every character we
+// know, with eight kinds of text before it, and the rest are random texts again.
 import { pathToFileURL } from "node:url";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
@@ -29,6 +35,7 @@ known.push(..."\u2007\u2010\u2011\u2012\u2013\u2014\u2018\u2019\u201a\u201b\u201
 const texts = [];
 for (const a of firsts) for (const b of firsts) texts.push(a + b);
 for (const c of known) texts.push(`a${c}a`, `0${c}0`, ` ${c} `, `a ${c}a${c} a`);
+for (const a of "$%+\\£€±#*") for (const b of "([{¡¿‚„") for (const c of ["1", ".1", ",a", "a"]) texts.push(a + b + c);
 const common = [..."aZ019 .,:;-/()\"'%$!?\u2013\u2014\u2019\u201c\u20ac\u00a3\u00e9\u00a0"];
 for (let n = Number(process.argv[3] ?? 3000); n > 0; n--) {
   let text = "";
@@ -36,34 +43,54 @@ for (let n = Number(process.argv[3] ?? 3000); n > 0; n--) {
   texts.push(text);
 }
 
+const fitted = [];
+for (const c of known) for (const before of ["a", "1", "a ", "(", ")", "-", "?", ""]) fitted.push([`${before}-${c}a`, before.length + 1]);
+for (let n = Number(process.argv[3] ?? 3000) / 2; n > 0; n--) {
+  let text = "";
+  for (let k = 4 + Math.floor(next() * 6); k > 0; k--) text += pick(next() < 0.6 ? common : known);
+  fitted.push([text, 2 + Math.floor(next() * (text.length - 2))]);
+}
+
 const browser = await launch();
 const page = await browser.newPage();
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
 await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())));
-for (let i = 0; i < texts.length; i += 1000) {
-  const starts = await page.evaluate((list) => {
-    document.documentElement.lang = "en";
-    document.body.replaceChildren(...list.map((text) => {
-      const box = document.createElement("div");
-      box.style.cssText = "position: absolute; width: 0; font-family: Poppins; font-size: 20px; line-height: 20px";
-      box.textContent = text;
-      return box;
-    }));
-    const range = document.createRange();
-    return [...document.body.children].map((box) => {
-      const out = [];
-      let y = null;
-      [...box.textContent].forEach((char, at) => {
-        range.setStart(box.firstChild, at);
-        range.setEnd(box.firstChild, at + 1);
-        const rect = [...range.getClientRects()].filter((r) => r.width > 0).at(-1);
-        if (!rect || char === " ") return;
-        if (y !== null && rect.y > y + 1) out.push(at);
-        y = rect.y;
-      });
-      return out;
+const record = (list) => page.evaluate((list) => {
+  document.documentElement.lang = "en";
+  document.body.replaceChildren(...list.map(([text]) => {
+    const box = document.createElement("div");
+    box.style.cssText = "position: absolute; width: 0; font-family: Poppins; font-size: 20px; line-height: 20px; font-kerning: none";
+    box.textContent = text;
+    return box;
+  }));
+  const range = document.createRange();
+  const boxes = [...document.body.children];
+  const select = (box, from, to) => {
+    range.setStart(box.firstChild, from);
+    range.setEnd(box.firstChild, to);
+    return range;
+  };
+  for (const box of boxes) box.style.whiteSpace = "nowrap";
+  const widths = boxes.map((box, i) => list[i][1] && select(box, 0, list[i][1]).getBoundingClientRect().width + 0.1);
+  boxes.forEach((box, i) => {
+    box.style.whiteSpace = "normal";
+    box.style.width = `${widths[i] ?? 0}px`;
+  });
+  return boxes.map((box, i) => {
+    const out = [];
+    let y = null;
+    [...box.textContent].forEach((char, at) => {
+      const rect = [...select(box, at, at + 1).getClientRects()].filter((r) => r.width > 0).at(-1);
+      if (!rect || char === " ") return;
+      if (y !== null && rect.y > y + 1) out.push(at);
+      y = rect.y;
     });
-  }, texts.slice(i, i + 1000));
-  starts.forEach((list, k) => console.log(`${texts[i + k]}\t${list.join(",")}`));
+    return list[i][1] ? out.slice(0, 1) : out;
+  });
+}, list);
+const all = [...texts.map((text) => [text]), ...fitted];
+for (let i = 0; i < all.length; i += 1000) {
+  const part = all.slice(i, i + 1000);
+  (await record(part)).forEach((list, k) => console.log([part[k][0], list.join(","), ...part[k].slice(1)].join("\t")));
 }
 await browser.close();

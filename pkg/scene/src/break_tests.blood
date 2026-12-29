@@ -6,21 +6,35 @@ test "lines break where they do in Chromium" {
         let wrong: Vec<str> = []
         for line in std.sys.Fs.read_text("pkg/scene/testdata/breaks.tsv")?.lines() {
             let part = line.split("\t")
-            let (breaks, unknown) = breaks_of(part[0])
+            let (breaks, unknown) = breaks_of(part[0], [])
+            // With a third column, that many characters fit on the first line, and without it none.
+            let fits = if part.len() > 2 { std.num.parse_u64(part[2])? } else { 0 }
             // Spaces at the start take no place, so nothing breaks after them.
             let starts = ""
-            let (at, n, is_blank) = (0u64, 0u64, true)
+            let (at, n, from, is_blank) = (0u64, 0u64, 0u64, true)
+            // Characters up to here, without the spaces after them, which can lie outside of the box.
+            let shown = 0u64
+            let last: Option<u64> = .None
             for char in part[0].chars() {
-                if breaks[at] && !is_blank { starts.push(if starts.is_empty() { "$n" } else { ",$n" }) }
-                if char != ' ' { is_blank = false }
-                at = char_end(part[0], at)
+                if breaks[at] && !is_blank && !keeps_hyphen(part[0], from, at) {
+                    if fits == 0 {
+                        starts.push(if starts.is_empty() { "$n" } else { ",$n" })
+                        from = at
+                    } else if shown <= fits || last.is_none() { last = .Some(n) }
+                }
                 n += 1
+                if char != ' ' {
+                    is_blank = false
+                    shown = n
+                }
+                at = char_end(part[0], at)
             }
+            if last is .Some(start) && shown > fits { starts = "$start" }
             if unknown is .Some(_) || starts != part[1] { wrong.push(line.clone()) }
             count += 1
         }
         assert wrong == []
-        assert count == 5044
+        assert count == 9732
     }
 }
 
