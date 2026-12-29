@@ -215,6 +215,11 @@ priv fn Arm.way(arm: Arm, t: f64) -> Spot {
     if size_of(near) > 1e-9 * size { unit(near) } else if size_of(far) > 0.0 { unit(far) } else { Spot { x: 1.0, y: 0.0 } }
 }
 
+/// For thin lines, which are in another file.
+priv fn point_on(arm: Arm, t: f64) -> Spot { arm.at(t) }
+
+priv fn way_on(arm: Arm, t: f64) -> Spot { arm.way(t) }
+
 /// A point of the side of a line: to the left or the right of the way by `half`, which can be negative.
 priv fn beside(p: Spot, way: Spot, half: f64) -> Spot { Spot { x: p.x - way.y * half, y: p.y + way.x * half } }
 

@@ -123,6 +123,7 @@ priv fn paths_of_all_kinds() -> bvideo.contract.DisplayList {
     commands.push(.PopClip)
     commands.push(line_along(["M20,130", "C-30,60,90,-40,60,80", "Q100,10,180,120", "L185,20", "Z"], 9.0, .Round, .Round))
     commands.push(line_along(["M90,20", "L190,75", "L85,80"], 6.0, .Square, .Miter))
+    commands.push(line_along(["M20,125", "C-30,60,90,-40,60,80", "Q100,10,180,120", "L185,20", "L3,140", "L30,2", "Z"], 0.7, .Round, .Round))
     small(200, 150, commands)
 }
 
@@ -153,7 +154,7 @@ test "many places are sorted like few" {
 
 /// What a path alone on a surface costs, or its error.
 priv fn cost_of(path: Vec<bvideo.contract.Segment>, height: u32) -> (u64, u64) fails { Error } {
-    let all = Edges { list: [], pieces: 0, work: 0 }
+    let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
     let _ = trace_path(path, .NonZero, IDENTITY, 8, height, Area { left: 0, top: 0, right: 8, bottom: height.to_u64() }, mut all, 3)?
     (all.pieces, all.work)
 }
@@ -163,7 +164,7 @@ test "the straight pieces of all paths of a frame are counted, also level ones" 
     let level = [if i % 2 == 0 { bvideo.contract.Segment.Line { to: at(1.0, 0.0) } } else { bvideo.contract.Segment.Line { to: at(0.0, 0.0) } } for i in 0..62500u64]
     let path: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }]
     path.append_move(move level)
-    let all = Edges { list: [], pieces: 0, work: 0 }
+    let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
     let room = Area { left: 0, top: 0, right: 1, bottom: 1 }
     for i in 0..16u64 { let _ = trace_path(path, .NonZero, IDENTITY, 1, 1, room, mut all, i)? }
     assert all.pieces == MAX_PIECES && all.work == 0 && all.list.is_empty()
@@ -221,7 +222,7 @@ test "wild paths neither crash nor leave a colour stronger than its alpha" (seed
             let k = [1.0f32, 0.1, 0.001, 0.0000001][r.below(4)]
             // Every subpath is closed, also after the cut: as much goes down as up.
             let m = Matrix { a: k.to_f64(), b: 0.5 * k.to_f64(), c: -k.to_f64(), d: k.to_f64(), e: 5.0, f: 3.0 }
-            let all = Edges { list: [], pieces: 0, work: 0 }
+            let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
             if (try trace_path(path, .NonZero, m, 23, 17, Area { left: 2, top: 3, right: 20, bottom: 12 }, mut all, 0)).is_ok() {
                 let down = 0i64
                 for e in all.list { down += e.sign * (e.by - e.ay) }

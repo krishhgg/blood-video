@@ -84,6 +84,8 @@ pub const BAND: u64 = 32
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
     Path { path: Filled, color: Rgba },
+    /// A thin line, in a colour without alpha.
+    Thin { line: Thin, color: Rgba, alpha: u8 },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
@@ -100,7 +102,7 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, edges: Vec<Edge> }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, edges: Vec<Edge>, thin: Vec<Piece> }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -150,7 +152,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     let culls: Vec<Bounds> = []
     let shadows: Vec<Sketch> = []
     let shadow_bytes = 0u64
-    let edges = Edges { list: [], pieces: 0, work: 0 }
+    let edges = Edges { list: [], thin: [], pieces: 0, work: 0 }
     let groups: Vec<Group> = []
     // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
@@ -243,11 +245,17 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if !dashes.is_empty() { fail Error.Unsupported { command: i, why: "dashes are not drawn yet" } }
                 // Under a transform that flattens nothing is drawn.
                 let is_flat = flattens(matrix)
-                if !is_flat && is_thin(width, matrix) { fail Error.Unsupported { command: i, why: "strokes of at most 1 px are not drawn yet" } }
-                let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
-                let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, edges.pieces, i)? }
-                let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
-                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+                if !is_flat && is_thin(width, matrix) {
+                    if is_unsure_width(width, matrix) { fail Error.Unsupported { command: i, why: "thin lines under a transform that stretches are not drawn yet" } }
+                    let line = trace_thin(path, width, cap, matrix, w, h, mut edges, i)?
+                    let .Solid { color } = paint
+                    steps.push(Step.Thin { line, color: without_alpha(color), alpha: rgba(color, 1.0).a })
+                } else {
+                    let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
+                    let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, edges.pieces, i)? }
+                    let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
+                    steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+                }
             },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
@@ -286,7 +294,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         }
         if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
     }
-    Plan { steps, ink, shadows, edges: edges.list }
+    Plan { steps, ink, shadows, edges: edges.list, thin: edges.thin }
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
@@ -329,6 +337,7 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
         .Path { path, .. } => (path.area, true),
+        .Thin { line, .. } => (line.area, true),
         .Image { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
@@ -368,6 +377,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
         .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
+        .Thin { line, color, alpha } => Step.Thin { line, color, alpha: if list.commands[command] is .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity).a } } else { alpha } },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }
@@ -503,6 +513,15 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
             start_walk(mut s.walk, path)
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
                 let span = clipped(cover_path(path, plan.edges, y, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
+                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
+            }
+        },
+        .Thin { line, color, alpha } => {
+            let area = line.area
+            if area.bottom <= top || area.top >= top + count { return }
+            start_thin_walk(mut s.walk, line)
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                let span = clipped(cover_thin(line, plan.thin, y, alpha, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
                 blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
             }
         },

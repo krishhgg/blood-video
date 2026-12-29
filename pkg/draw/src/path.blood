@@ -19,8 +19,8 @@ priv const LINES: u64 = 16
 priv const MANY: u64 = 32
 priv const HEIGHTS: u64 = 7
 
-/// The edges of all paths of a frame, and what they cost.
-priv struct Edges { list: Vec<Edge>, pieces: u64, work: u64 }
+/// The edges of all paths of a frame, the pieces of all thin lines, and what they cost together.
+priv struct Edges { list: Vec<Edge>, thin: Vec<Piece>, pieces: u64, work: u64 }
 
 /// A path on the surface. Its edges are `from..to` in the list of the frame, from top to bottom by upper end.
 priv struct Filled {
