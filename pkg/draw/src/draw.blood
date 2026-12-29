@@ -1,0 +1,236 @@
+/// Draws a display list to RGBA pixels on the CPU.
+///
+/// The list is first prepared: transforms are applied and every shape becomes edges on the surface.
+/// Then bands of rows are drawn, each on its own. A pixel depends only on the list, never on the band
+/// or the thread, so any number of workers gives the same bytes.
+namespace bvideo.draw
+
+@derive(Eq, Show)
+pub enum Error {
+    /// The list uses something that this backend cannot draw yet. Nothing was drawn.
+    Unsupported { feature: str, command: u64 },
+    /// Transforms multiply to a number above 1e12.
+    TooLarge { command: u64 },
+    /// The surface is empty or a side is over 32,768 pixels.
+    Size { width: u32, height: u32 },
+    /// The clips that are open here would take more than `MAX_CLIP_BYTES`.
+    TooManyClips { command: u64 },
+    /// The list names a font that was not added.
+    Missing { resource: u64 },
+    /// A glyph cannot be drawn: the font is damaged, or the text is too large.
+    Glyph { command: u64, why: str },
+    /// The glyphs up to here would take more than `MAX_INK_BYTES`.
+    TooMuchText { command: u64 },
+}
+
+/// Draws lists with the fonts it was given. Keep one for a whole video, so that glyphs are drawn once.
+pub struct Drawer {
+    priv fonts: Vec<LoadedFont>
+    priv masks: font.MaskCache
+}
+
+priv struct LoadedFont { sha256: [u8; 32], face: u32, font: font.Font }
+
+/// `cache` limits the bytes of glyph masks that are kept. It never changes a pixel.
+pub fn Drawer.new(cache: u64) -> Drawer { Drawer { fonts: [], masks: font.MaskCache.new(cache) } }
+
+/// Adds the font that a list names by the SHA-256 of its file.
+pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: font.Font) { d.fonts.push(LoadedFont { sha256, face, font }) }
+
+/// Most memory for clips that are open at the same time, for each worker. A clip takes `BAND` bytes for
+/// each column of the surface, so 136 can be open at 3840 columns and 273 at 1920.
+pub const MAX_CLIP_BYTES: u64 = 16777216
+
+/// Rows in one band. More would need more memory for clips, fewer would repeat more work.
+pub const BAND: u64 = 32
+
+priv enum Step {
+    Fill { shape: Shape, paint: Paint },
+    Glyphs { text: Text },
+    Ring { outer: Shape, inner: Shape, color: Rgba },
+    PushClip { shape: Shape },
+    PopClip,
+}
+
+/// A list that is ready to be drawn.
+priv struct Plan { steps: Vec<Step>, ink: Ink }
+
+/// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
+/// the result, so one buffer can serve every frame.
+///
+/// The frame has no padding. Its alpha is `Opaque` if every pixel is, else `Premultiplied`. Bands run
+/// on the caller's `Tasks`.
+pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
+    let bytes = move into
+    let plan = prepare(mut d, list, MAX_INK_BYTES)?
+    let stride = list.width.to_u64() * 4
+    let size = stride * list.height.to_u64()
+    if bytes.len() != size { bytes = Vec.filled<u8>(size, 0) }
+    let width = list.width.to_u64()
+    std.tasks.par_for_chunks_mut(mut bytes, stride * BAND) { band, mut rows => draw_band(plan, width, band * BAND, mut rows) }
+    let opaque = is_opaque(bytes)
+    bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: if opaque { .Opaque } else { .Premultiplied }, width: list.width, height: list.height }
+        planes: [bvideo.contract.Plane { offset: 0, stride }]
+        bytes
+    }
+}
+
+priv fn is_opaque(bytes: [u8]) -> bool {
+    for i in 0..bytes.len() / 4 {
+        if bytes[i * 4 + 3] != 255 { return false }
+    }
+    true
+}
+
+priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64) -> Plan fails { Error } {
+    let (w, h) = (list.width, list.height)
+    if w == 0 || h == 0 || w > bvideo.contract.MAX_SIDE || h > bvideo.contract.MAX_SIDE { fail Error.Size { width: w, height: h } }
+    let steps: Vec<Step> = []
+    let ink = Ink { bytes: [], places: Map.new(), limit: ink_limit }
+    let matrix = IDENTITY
+    let outer: Vec<Matrix> = []
+    let clips = 0u64
+    for i in 0..list.commands.len() {
+        match list.commands[i] {
+            .PushTransform { matrix: inner } => {
+                outer.push(matrix)
+                let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
+                matrix = next
+            },
+            .PopTransform => { matrix = outer.pop() ?? IDENTITY },
+            .PushClip { shape } => {
+                clips += 1
+                if clips * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
+                steps.push(Step.PushClip { shape: outline(shape, matrix, w, h) })
+            },
+            .PopClip => {
+                clips -= 1
+                steps.push(Step.PopClip)
+            },
+            .FillRect { rect, color } => {
+                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h)
+                steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color) } })
+            },
+            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color) } }),
+            .FillRing { outer: around, inner, color } => {
+                steps.push(Step.Ring { outer: outline(around, matrix, w, h), inner: outline(inner, matrix, w, h), color: rgba(color) })
+            },
+            .FillLinearGradient { shape, start, end, stops } => {
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix) })
+            },
+            .PushLayer { .. } | .PopLayer => fail Error.Unsupported { feature: "opacity layers", command: i },
+            .BoxShadow { .. } => fail Error.Unsupported { feature: "box shadows", command: i },
+            .DrawImage { .. } => fail Error.Unsupported { feature: "images", command: i },
+            .DrawGlyphs { font: resource, size, color, glyphs } => {
+                let number = d.find_font(list.resources, resource.to_u64())?
+                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, size, color, glyphs, matrix, w, h)? } catch {
+                    InkFull { .. } => fail Error.TooMuchText { command: i },
+                    font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
+                    _ => fail Error.Glyph { command: i, why: "the text is too large" },
+                }
+                steps.push(Step.Glyphs { text })
+            },
+        }
+    }
+    Plan { steps, ink }
+}
+
+priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
+    let wanted = resources[i]
+    for k in 0..d.fonts.len() {
+        if d.fonts[k].sha256 == wanted.sha256 && d.fonts[k].face == wanted.face { return k }
+    }
+    fail Error.Missing { resource: i }
+}
+
+priv const CORNER: bvideo.contract.Point = bvideo.contract.Point { x: 0.0, y: 0.0 }
+priv const SQUARE: bvideo.contract.Radii = bvideo.contract.Radii { top_left: CORNER, top_right: CORNER, bottom_right: CORNER, bottom_left: CORNER }
+
+/// All open clips together, for the rows of one band.
+priv struct Mask {
+    spans: Vec<Span>
+    /// One byte for each pixel. Only those inside a row's span count.
+    coverage: Vec<u8>
+}
+
+/// Draws all steps on the rows that start at `top`. `rows` are the bytes of the band.
+priv fn draw_band(plan: Plan, width: u64, top: u64, mut rows: [u8]) {
+    for b in mut rows { b = 0 }
+    let count = rows.len() / (width * 4)
+    let cells = Vec.filled(width + 2, 0i64)
+    let coverage = Vec.filled<u8>(width, 0)
+    let hole_coverage = Vec.filled<u8>(width, 0)
+    let colors = Vec.filled<u8>(width * 4, 0)
+    let clips: Vec<Mask> = []
+    for step in plan.steps {
+        match step {
+            .PushClip { shape } => {
+                let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
+                for i in 0..count {
+                    let span = clipped(cover(shape, top + i, mut cells, mut coverage), clips, i, width, mut coverage)
+                    for x in span.from..span.to { mask.coverage[i * width + x] = coverage[x] }
+                    mask.spans.push(span)
+                }
+                clips.push(move mask)
+            },
+            .PopClip => { clips.truncate(clips.len() - 1) },
+            .Ring { outer, inner, color } => {
+                for y in std.num.max(outer.top, top)..std.num.min(outer.bottom, top + count) {
+                    let i = y - top
+                    let around = cover(outer, y, mut cells, mut coverage)
+                    let hole = cover(inner, y, mut cells, mut hole_coverage)
+                    for x in std.num.max(hole.from, around.from)..std.num.min(hole.to, around.to) {
+                        coverage[x] = if coverage[x] > hole_coverage[x] { coverage[x] - hole_coverage[x] } else { 0 }
+                    }
+                    // Left and right of the hole. The pixels inside it stay as they are.
+                    let middle = std.num.clamp(hole.full_from, around.from, around.to)
+                    let after = std.num.clamp(hole.full_to, middle, around.to)
+                    for (from, to) in [(around.from, middle), (after, around.to)] {
+                        let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, i, width, mut coverage)
+                        blend_solid(mut rows, i * width * 4, color, coverage, span)
+                    }
+                }
+            },
+            .Fill { shape, paint } => {
+                for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                    let i = y - top
+                    let span = clipped(cover(shape, y, mut cells, mut coverage), clips, i, width, mut coverage)
+                    let start = i * width * 4
+                    match paint {
+                        .Solid { color } => blend_solid(mut rows, start, color, coverage, span),
+                        .Linear { gradient } => {
+                            shade(gradient, y, span.from, span.to, mut colors)
+                            blend_row(mut rows, start, colors, coverage, span)
+                        },
+                    }
+                }
+            },
+            .Glyphs { text } => {
+                for s in text.stamps {
+                    for y in std.num.max(s.top, top)..std.num.min(s.top + s.height, top + count) {
+                        let from = s.from + (y - s.top) * s.width
+                        for x in 0..s.width { coverage[s.left + x] = plan.ink.bytes[from + x] }
+                        let end = s.left + s.width
+                        let span = clipped(Span { from: s.left, to: end, full_from: end, full_to: end }, clips, y - top, width, mut coverage)
+                        blend_solid(mut rows, (y - top) * width * 4, text.color, coverage, span)
+                    }
+                }
+            },
+        }
+    }
+}
+
+/// Multiplies the coverage of a row with that of the open clips.
+priv fn clipped(span: Span, clips: Vec<Mask>, row: u64, width: u64, mut coverage: Vec<u8>) -> Span {
+    if clips.is_empty() { return span }
+    let mask = clips[clips.len() - 1]
+    let clip = mask.spans[row]
+    let from = std.num.max(span.from, clip.from)
+    let to = std.num.min(span.to, clip.to)
+    for x in from..to {
+        // Where the clip covers a pixel completely there is nothing to multiply.
+        if x < clip.full_from || x >= clip.full_to { coverage[x] = mul255(coverage[x].to_u32(), mask.coverage[row * width + x].to_u32()).to_u8() }
+    }
+    Span { from, to, full_from: std.num.max(span.full_from, clip.full_from), full_to: std.num.min(span.full_to, clip.full_to) }
+}

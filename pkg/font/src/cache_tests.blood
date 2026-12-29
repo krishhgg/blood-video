@@ -29,6 +29,15 @@ test "the cache stays inside its limit" {
     }
 }
 
+test "the cache refuses a negative size, as a font does" {
+    let f = parse(sample())?
+    let c = MaskCache.new(1_000_000)
+    let black = Tone.of(0, 0, 0)
+    let by_font = try { f.mask(2, -20 * ONE, 0, 0, black)?.width } catch { OutOfRange.Size => 1000, _ => ? }
+    let by_cache = try { c.mask(0, f, 2, -20 * ONE, 0, 0, black)?.width } catch { OutOfRange.Size => 1000, _ => ? }
+    assert by_font == 1000 && by_cache == 1000 && c.len() == 0
+}
+
 test "colours share masks where they look the same" {
     let f = parse(sample())?
     let c = MaskCache.new(1_000_000)
@@ -41,4 +50,24 @@ test "colours share masks where they look the same" {
     // Above 256 px the colour does not matter.
     for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 1, 0, 0, Tone.of(v, v, v))? }
     assert c.len() == 3
+}
+
+priv fn turned(size: f64, degrees: f64) -> Turn {
+    let (s, c) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
+    Turn { a: px(c * size), b: px(s * size), c: px(-s * size), d: px(c * size) }
+}
+
+test "an em of 256 px is small at every angle, and a longer one is not" {
+    for i in 0..3600 {
+        let degrees = i.to_f64() / 10.0
+        assert turned(256.0, degrees).is_small()
+        assert !turned(256.001, degrees).is_small()
+    }
+    // Upright text needs no allowance.
+    assert Turn.upright(MAX_MASK_SIZE).is_small() && !Turn.upright(MAX_MASK_SIZE + 1).is_small()
+    // Both directions count, also when only their length is too much.
+    let (short, long) = (100 * ONE, 200 * ONE)
+    assert !Turn { a: short, b: 0, c: long, d: long }.is_small()
+    assert !Turn { a: long, b: long, c: 0, d: short }.is_small()
+    assert Turn { a: short, b: short, c: short, d: short }.is_small()
 }

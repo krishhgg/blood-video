@@ -15,7 +15,7 @@ priv enum Rounding {
 
 /// Chromium keeps the height of a glyph that is a single upright rectangle, such as a hyphen, if it
 /// spans 3 to 32 pixel columns.
-priv fn keeps_heights(f: Font, outline: Outline, size: i64, dx: i64) -> bool {
+priv fn keeps_heights(f: Font, outline: Outline, turn: Turn, dx: i64) -> bool {
     let p = outline.points.view_of()
     if outline.ends.len() != 1 || p.len() != 4 { return false }
     let left = std.i64.MAX
@@ -25,7 +25,7 @@ priv fn keeps_heights(f: Font, outline: Outline, size: i64, dx: i64) -> bool {
         let after = p[(i + 2) % 4]
         let turns = (p[i].x == next.x && next.y == after.y) || (p[i].y == next.y && next.x == after.x)
         if !p[i].on_curve || !turns { return false }
-        let x = place(f, p[i], size, dx, 0, .Points).x
+        let x = place(f, p[i], turn, dx, 0, .Points).x
         left = std.num.min(left, x)
         right = std.num.max(right, x)
     }

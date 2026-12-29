@@ -317,13 +317,12 @@ pub fn RoundedRect.has_ring(outer: RoundedRect, top: f32, right: f32, bottom: f3
     check_border([top, right, bottom, left])?
     let (w, h) = (outer.rect.width, outer.rect.height)
     if fills(w, left, right) || fills(h, top, bottom) { return true }
-    let r = inner_radii(outer.radii, top, right, bottom, left)
-    // The numbers are rounded to `f32`, which moves a sum by less than this part of the box.
-    let fits: fn(f32, f32, f32, f32, f32) -> bool = { a, b, length, before, after =>
-        a.to_f64() + b.to_f64() + before.to_f64() + after.to_f64() <= length.to_f64() * (1.0 + 1.0 / 4194304.0)
-    }
-    fits(r.top_left.x, r.top_right.x, w, left, right) && fits(r.bottom_left.x, r.bottom_right.x, w, left, right)
-        && fits(r.top_left.y, r.bottom_left.y, h, top, bottom) && fits(r.top_right.y, r.bottom_right.y, h, top, bottom)
+    // What a corner takes from its two sides: its radius, or only the border if the inside is sharp.
+    let used: fn(Point, f32, f32) -> Point = { p, x, y => if p.x > x && p.y > y { p } else { Point { x, y } } }
+    let r = outer.radii
+    let (a, b) = (used(r.top_left, left, top), used(r.top_right, right, top))
+    let (d, c) = (used(r.bottom_left, left, bottom), used(r.bottom_right, right, bottom))
+    radii_fit(a.x, b.x, w) && radii_fit(d.x, c.x, w) && radii_fit(a.y, d.y, h) && radii_fit(b.y, c.y, h)
 }
 
 priv fn check_border(widths: [f32; 4]) -> () fails { BadBorder } {
@@ -357,7 +356,8 @@ priv fn inner_side(from: f32, length: f32, before: f32, after: f32) -> (f32, f32
 /// The largest `f32` that is not above `x`.
 priv fn round_down(x: f64) -> f32 {
     let near = x.to_f32()
-    if near.to_f64() <= x { return near }
+    // NaN comes back too: its bits may not have a next number.
+    if !(near.to_f64() > x) { return near }
     if near > 0.0 { next_down(near) } else { std.f32.from_bits(near.to_bits() + 1) }
 }
 

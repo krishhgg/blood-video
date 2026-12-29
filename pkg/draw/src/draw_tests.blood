@@ -1,0 +1,436 @@
+namespace bvideo.draw
+
+// One test for each rule, on small pictures whose right pixels follow from the display list page.
+
+priv const WHITE: u32 = 0xffffff
+
+priv fn small(width: u32, height: u32, move commands: Vec<bvideo.contract.Command>) -> bvideo.contract.DisplayList {
+    bvideo.contract.DisplayList { width, height, resources: [], commands }
+}
+
+/// The four bytes of a pixel.
+priv fn pixel(f: bvideo.contract.CpuFrame, x: u64, y: u64) -> [u8; 4] {
+    let i = y * f.planes[0].stride + x * 4
+    [f.bytes[i], f.bytes[i + 1], f.bytes[i + 2], f.bytes[i + 3]]
+}
+
+/// Alpha of a row.
+priv fn alphas(f: bvideo.contract.CpuFrame, y: u64) -> Vec<u8> { [pixel(f, x, y)[3] for x in 0..f.picture.width.to_u64()] }
+
+test "a multiplication is not fused with an addition" {
+    // The exact square of 1 + 2^-27 ends in 2^-54, which an f64 cannot hold and a fused step would keep.
+    let x = std.f64.black_box(1.0000000074505806)
+    let y = std.f64.black_box(-1.0000000149011612)
+    assert x * x + y == 0.0
+}
+
+test "an empty list is a clear picture" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(small(3, 2, []), [9, 9, 9])?
+        f.check()?
+        assert f.bytes == Vec.filled<u8>(24, 0)
+        assert f.picture.alpha == .Premultiplied
+    }
+}
+
+test "old pixels in the buffer are cleared, and the buffer is used again" {
+    provide { std.tasks.PoolTasks } {
+        let list = small(2, 1, [fill(box(0.0, 0.0, 1.0, 1.0), 0x102030)])
+        let f = draw_once(list, Vec.filled<u8>(8, 77))?
+        assert f.bytes == [16, 32, 48, 255, 0, 0, 0, 0]
+    }
+}
+
+test "only a picture without any clear pixel is opaque" {
+    provide { std.tasks.PoolTasks } {
+        assert draw_once(small(3, 40, [fill(box(0.0, 0.0, 3.0, 40.0), WHITE)]), [])?.picture.alpha == .Opaque
+        assert draw_once(small(3, 40, [fill(box(0.0, 0.0, 3.0, 39.9), WHITE)]), [])?.picture.alpha == .Premultiplied
+    }
+}
+
+test "upright edges cover by their area in 1/256" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(small(4, 3, [fill(box(0.8, 0.4, 2.4, 1.6), WHITE)]), [])?
+        assert alphas(f, 0) == [30, 154, 154, 30]
+        assert alphas(f, 1) == [51, 255, 255, 51]
+        assert alphas(f, 2) == [0, 0, 0, 0]
+    }
+}
+
+test "a slim box inside one pixel" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(small(3, 1, [fill(box(1.25, 0.0, 0.5, 1.0), WHITE)]), [])?
+        assert alphas(f, 0) == [0, 128, 0]
+    }
+}
+
+test "colours blend over what is there, on encoded values" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(small(1, 1, [
+            fill(box(0.0, 0.0, 1.0, 1.0), 0xc86400),
+            .FillRect { rect: box(0.0, 0.0, 1.0, 1.0), color: hex(0x0000ff, 0.2) },
+        ]), [])?
+        assert pixel(f, 0, 0) == [160, 80, 51, 255]
+        let g = draw_once(small(1, 1, [.FillRect { rect: box(0.0, 0.0, 1.0, 1.0), color: hex(0xff8000, 0.5) }]), [])?
+        assert pixel(g, 0, 0) == [128, 64, 0, 128]
+    }
+}
+
+test "shapes far outside the surface" {
+    provide { std.tasks.PoolTasks } {
+        let huge = box(-300000000000000000000000000000000000000.0, -5.0, 300000000000000000000000000000000000000.0, 7.0)
+        let f = draw_once(small(3, 3, [
+            fill(huge, WHITE),
+            fill(box(50.0, 0.0, 9.0, 9.0), WHITE),
+            fill(box(0.0, -9.0, 9.0, 9.0), WHITE),
+            fill_rounded(rounded(box(-100000.0, 1.0, 100001.0, 100000.0), 40000.0, 0.0, 0.0, 40000.0), WHITE),
+        ]), [])?
+        assert alphas(f, 0) == [0, 0, 0]
+        assert alphas(f, 1) == [255, 0, 0]
+        assert alphas(f, 2) == [255, 0, 0]
+        // Turned, so that every edge has to be cut at the borders.
+        let g = draw_once(small(3, 3, [rotate(45.0, 0.0, 0.0), fill(box(-100000000.0, -100000000.0, 200000000.0, 200000000.0), WHITE), .PopTransform]), [])?
+        assert g.bytes == Vec.filled<u8>(36, 255)
+        // So huge that an f64 cannot tell pixels apart along an edge. The cuts must still end on the borders.
+        for degrees in [17.0f64, 107.0, 197.0, 287.0] {
+            let h = draw_once(small(3, 3, [rotate(degrees, 0.0, 0.0), fill(box(-17000000000000000000000000000000000000.0, -23000000000000000000000000000000000000.0, 51000000000000000000000000000000000000.0, 60000000000000000000000000000000000000.0), WHITE), .PopTransform]), [])?
+            assert h.bytes == Vec.filled<u8>(36, 255)
+        }
+    }
+}
+
+test "the inner transform comes first, and a pop brings back the outer one" {
+    provide { std.tasks.PoolTasks } {
+        let double = bvideo.contract.Transform { a: 2.0, b: 0.0, c: 0.0, d: 2.0, e: 0.0, f: 0.0 }
+        let right = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 1.0, f: 0.0 }
+        let unit = box(0.0, 0.0, 1.0, 1.0)
+        let f = draw_once(small(6, 3, [
+            .PushTransform { matrix: double }, .PushTransform { matrix: right }, fill(unit, WHITE), .PopTransform, .PopTransform,
+            fill(box(5.0, 2.0, 1.0, 1.0), WHITE),
+        ]), [])?
+        assert alphas(f, 0) == [0, 0, 255, 255, 0, 0]
+        assert alphas(f, 2) == [0, 0, 0, 0, 0, 255]
+        // All six numbers count: this maps (x, y) to (2y + 1, x).
+        let turned = bvideo.contract.Transform { a: 0.0, b: 1.0, c: 2.0, d: 0.0, e: 1.0, f: 0.0 }
+        let g = draw_once(small(6, 3, [.PushTransform { matrix: turned }, fill(box(1.0, 0.0, 1.0, 2.0), WHITE), .PopTransform]), [])?
+        assert alphas(g, 0) == [0, 0, 0, 0, 0, 0]
+        assert alphas(g, 1) == [0, 255, 255, 255, 255, 0]
+    }
+}
+
+test "a transform that flattens everything draws nothing" {
+    provide { std.tasks.PoolTasks } {
+        let flat = bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 1.0, f: 0.0 }
+        let f = draw_once(small(3, 2, [
+            .PushTransform { matrix: flat },
+            fill(box(0.0, 0.0, 2.0, 2.0), WHITE),
+            .FillLinearGradient { shape: rounded(box(0.0, 0.0, 2.0, 2.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(2.0, 0.0), stops: [stop(0.0, WHITE, 1.0), stop(1.0, 0, 1.0)] },
+            .PopTransform,
+        ]), [])?
+        assert f.bytes == Vec.filled<u8>(24, 0)
+    }
+}
+
+priv fn clip(x: f32, width: f32) -> bvideo.contract.Command { bvideo.contract.Command.PushClip { shape: rounded(box(x, 0.0, width, 1.0), 0.0, 0.0, 0.0, 0.0) } }
+
+test "clips multiply, also with each other, and end at their pop" {
+    provide { std.tasks.PoolTasks } {
+        let all = box(0.0, 0.0, 6.0, 1.0)
+        let f = draw_once(small(6, 1, [clip(0.5, 4.0), clip(0.0, 3.6), clip(0.4, 9.0), fill(all, WHITE), .PopClip, .PopClip, .PopClip]), [])?
+        assert alphas(f, 0) == [77, 255, 255, 154, 0, 0]
+        let g = draw_once(small(6, 1, [clip(1.0, 4.0), clip(0.0, 2.0), .PopClip, fill(all, WHITE), .PopClip]), [])?
+        assert alphas(g, 0) == [0, 255, 255, 255, 255, 0]
+        // Nothing is left where two clips do not meet.
+        let h = draw_once(small(6, 1, [clip(0.0, 2.0), clip(4.0, 2.0), fill(all, WHITE), .PopClip, .PopClip]), [])?
+        assert h.bytes == Vec.filled<u8>(24, 0)
+        // A clip uses the transform that is current at its push.
+        let shift = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 3.0, f: 0.0 }
+        let k = draw_once(small(6, 1, [.PushTransform { matrix: shift }, clip(0.0, 1.0), fill(box(-3.0, 0.0, 6.0, 1.0), WHITE), .PopClip, .PopTransform]), [])?
+        assert alphas(k, 0) == [0, 0, 0, 255, 0, 0]
+    }
+}
+
+priv fn stripe(from: f32, to: f32, move stops: Vec<bvideo.contract.Stop>) -> bvideo.contract.DisplayList {
+    small(8, 1, [.FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(from, 0.0), end: at(to, 0.0), stops }])
+}
+
+priv fn reds(f: bvideo.contract.CpuFrame) -> Vec<u8> { [pixel(f, x, 0)[0] for x in 0..f.picture.width.to_u64()] }
+
+test "gradients take the colour at each pixel's centre" {
+    provide { std.tasks.PoolTasks } {
+        assert reds(draw_once(stripe(0.0, 8.0, [stop(0.0, 0, 1.0), stop(1.0, 0x800000, 1.0)]), [])?) == [8, 24, 40, 56, 72, 88, 104, 120]
+        // The first and the last colour go on outside the stops.
+        assert reds(draw_once(stripe(2.0, 6.0, [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]), [])?) == [16, 16, 24, 40, 56, 72, 80, 80]
+        assert reds(draw_once(stripe(0.0, 8.0, [stop(0.25, 0x100000, 1.0), stop(0.75, 0x500000, 1.0)]), [])?) == [16, 16, 24, 40, 56, 72, 80, 80]
+        // From right to left.
+        assert reds(draw_once(stripe(6.0, 2.0, [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]), [])?) == [80, 80, 72, 56, 40, 24, 16, 16]
+    }
+}
+
+test "two stops at one offset make a hard edge, and the later colour starts on it" {
+    provide { std.tasks.PoolTasks } {
+        let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(0.3125, 0x100000, 1.0), stop(0.3125, 0x500000, 1.0), stop(1.0, 0x500000, 1.0)]
+        assert reds(draw_once(stripe(0.0, 8.0, move stops), [])?) == [16, 16, 80, 80, 80, 80, 80, 80]
+    }
+}
+
+test "a gradient without length has its last colour" {
+    provide { std.tasks.PoolTasks } {
+        assert reds(draw_once(stripe(3.0, 3.0, [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]), [])?) == Vec.filled<u8>(8, 80)
+    }
+}
+
+test "gradients blend colours that are multiplied by alpha" {
+    provide { std.tasks.PoolTasks } {
+        // Half way from clear blue to full red there is half of the red and no blue.
+        let f = draw_once(stripe(0.0, 8.0, [stop(0.0, 0x0000ff, 0.0), stop(1.0, 0xff0000, 1.0)]), [])?
+        assert pixel(f, 3, 0) == [112, 0, 0, 112]
+        assert pixel(f, 7, 0) == [239, 0, 0, 239]
+    }
+}
+
+test "a gradient follows the transform" {
+    provide { std.tasks.PoolTasks } {
+        let quarter_turn = bvideo.contract.Transform { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 1.0, f: 0.0 }
+        let list = small(1, 8, [
+            .PushTransform { matrix: quarter_turn },
+            .FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(8.0, 0.0), stops: [stop(0.0, 0, 1.0), stop(1.0, 0x800000, 1.0)] },
+            .PopTransform,
+        ])
+        let f = draw_once(list, [])?
+        assert [pixel(f, 0, y)[0] for y in 0..8u64] == [8, 24, 40, 56, 72, 88, 104, 120]
+    }
+}
+
+/// A picture with every kind of step, over several bands. Its numbers are written out, so that no
+/// function that could differ between machines takes part.
+priv fn mixed() -> bvideo.contract.DisplayList {
+    small(200, 150, [
+        .FillLinearGradient { shape: rounded(box(0.0, 0.0, 200.0, 150.0), 0.0, 0.0, 0.0, 0.0), start: at(10.0, 0.0), end: at(170.0, 150.0), stops: [stop(0.0, 0x17414a, 1.0), stop(0.48, 0x102d35, 1.0), stop(1.0, 0xe8a35c, 1.0)] },
+        .PushTransform { matrix: bvideo.contract.Transform { a: 0.9781476, b: 0.20791169, c: -0.20791169, d: 0.9781476, e: 20.0, f: -7.0 } },
+        .PushClip { shape: rounded(box(20.0, 20.0, 130.0, 90.0), 30.0, 12.5, 0.0, 45.0) },
+        fill(box(0.0, 0.0, 200.0, 70.0), 0xc0566a),
+        .PushClip { shape: rounded(box(40.5, 30.25, 60.0, 60.0), 30.0, 30.0, 30.0, 30.0) },
+        .FillLinearGradient { shape: rounded(box(30.0, 30.0, 90.0, 60.0), 8.0, 8.0, 8.0, 8.0), start: at(30.0, 30.0), end: at(120.0, 60.0), stops: [stop(0.0, 0x2f6f7a, 0.2), stop(0.5, 0xf6f1e7, 1.0), stop(0.5, 0x7c9a5e, 0.9), stop(1.0, 0x000000, 0.4)] },
+        .PopClip,
+        .PopClip,
+        .FillRoundedRect { shape: rounded(box(90.0, 60.0, 80.0, 70.0), 9.0, 20.0, 33.0, 2.0), color: hex(0xffffff, 0.3) },
+        .PopTransform,
+    ])
+}
+
+test "every band height gives the same bytes" {
+    let list = mixed()
+    let drawer = Drawer.new(0)
+    let plan = prepare(mut drawer, list, 0)?
+    let whole = Vec.filled<u8>(200 * 150 * 4, 0)
+    draw_band(plan, 200, 0, mut whole)
+    for rows in [1u64, 7, 32, 149] {
+        let bytes: Vec<u8> = []
+        let top = 0u64
+        while top < 150 {
+            let count = std.num.min(rows, 150 - top)
+            let band = Vec.filled<u8>(200 * count * 4, 99)
+            draw_band(plan, 200, top, mut band)
+            bytes.push_bytes(band)
+            top += count
+        }
+        assert bytes == whole
+    }
+}
+
+test "all machines and any number of threads give these bytes" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(mixed(), [])?
+        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "c648a1b7c1767392e2d8e909e79e00b3c62e1377123f644f51e75987c5f8cf96"
+        assert draw_once(mixed(), [])?.bytes == f.bytes
+    }
+}
+
+/// A number that is often whole, zero, tiny or huge.
+priv fn wild(mut r: std.rand.Rng) -> f32 {
+    let base = (r.below(4001).to_f64() - 2000.0) / 10.0
+    let scale = [1.0f64, 1.0, 1.0, 0.0, 0.000001, 1000.0, 1000000000.0, 100000000000000000000000000000000.0][r.below(8)]
+    plain(base * scale)
+}
+
+test "wild shapes and transforms neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let r = std.rand.seeded(seed)
+        for _ in 0..200 {
+            let shape = rounded(box(wild(mut r), wild(mut r), wild(mut r).abs(), wild(mut r).abs()), wild(mut r).abs(), wild(mut r).abs(), 0.0, wild(mut r).abs())
+            let m: [f32; 6] = [0.0; 6]
+            for v in mut m { v = plain((r.below(4001).to_f64() - 2000.0) / 1000.0 * [1.0f64, 1.0, 0.0, 0.00001, 10000.0][r.below(5)]) }
+            let stops: Vec<bvideo.contract.Stop> = []
+            for i in 0..4u64 { stops.push(stop(i.to_f32() / 3.0, r.below(16777216).to_u32(), r.below(1001).to_f32() / 1000.0)) }
+            let f = draw_once(small(23, 17, [
+                .PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] } },
+                .PushClip { shape: rounded(box(wild(mut r), wild(mut r), 9.0, wild(mut r).abs()), 2.0, 0.0, 3.0, 1.0) },
+                .FillLinearGradient { shape, start: at(wild(mut r), wild(mut r)), end: at(wild(mut r), 0.0), stops: stops.clone() },
+                .PopClip,
+                .FillLinearGradient { shape, start: at(wild(mut r), wild(mut r)), end: at(wild(mut r), 0.0), stops },
+                .PopTransform,
+            ]), [])?
+            for i in 0..23 * 17u64 {
+                let alpha = f.bytes[i * 4 + 3]
+                assert f.bytes[i * 4] <= alpha && f.bytes[i * 4 + 1] <= alpha && f.bytes[i * 4 + 2] <= alpha
+            }
+        }
+    }
+}
+
+/// The error of a list, or none.
+priv fn problem(list: bvideo.contract.DisplayList) -> Option<Error> needs { std.tasks.Tasks } {
+    match try draw_once(list, []) { .Ok(_) => .None, .Err(e) => .Some(e) }
+}
+
+test "what cannot be drawn yet is reported" {
+    provide { std.tasks.PoolTasks } {
+        let black = hex(0, 1.0)
+        let nothing = box(0.0, 0.0, 0.0, 0.0)
+        let shape = rounded(nothing, 0.0, 0.0, 0.0, 0.0)
+        let first = fill(nothing, 0)
+        for (command, feature) in [
+            (bvideo.contract.Command.PushLayer { opacity: 1.0 }, "opacity layers"),
+            (bvideo.contract.Command.BoxShadow { shape, offset: at(0.0, 0.0), blur: 0.0, spread: 0.0, color: black }, "box shadows"),
+            (bvideo.contract.Command.DrawImage { image: 0, from: nothing, to: nothing }, "images"),
+        ] {
+            assert problem(small(1, 1, [first.clone(), command.clone()])) == .Some(Error.Unsupported { feature: feature.clone(), command: 1 })
+        }
+    }
+}
+
+test "sizes and transforms that are too large are refused" {
+    provide { std.tasks.PoolTasks } {
+        assert problem(small(0, 1, [])) == .Some(Error.Size { width: 0, height: 1 })
+        assert problem(small(1, 32769, [])) == .Some(Error.Size { width: 1, height: 32769 })
+        let grow = bvideo.contract.Transform { a: 10000000.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+        assert problem(small(1, 1, [.PushTransform { matrix: grow }, .PopTransform])) == .None
+        assert problem(small(1, 1, [.PushTransform { matrix: grow }, .PushTransform { matrix: grow }, .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 1 })
+    }
+}
+
+priv fn push(matrix: bvideo.contract.Transform) -> bvideo.contract.Command { bvideo.contract.Command.PushTransform { matrix } }
+
+test "a transform that flattens draws nothing, although rounding would give the shape an area" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(0.0, 0.0, 100.0, 100.0), 40.0, 0.0, 0.0, 0.0)
+        let run: Vec<bvideo.contract.Stop> = [stop(0.0, WHITE, 1.0), stop(1.0, WHITE, 1.0)]
+        // The first has a determinant of exactly 0. The next two are flat inside, and their
+        // products are not exactly flat. The last is flat only as a whole.
+        let one = bvideo.contract.Transform { a: 1.0, b: 0.75, c: 2.0, d: 1.5, e: 10.125, f: 10.1875 }
+        let steep = bvideo.contract.Transform { a: 1.5224609375, b: 0.8994140625, c: 1.4986724853515625, d: 0.8853607177734375, e: 40.0, f: 20.0 }
+        let thin = bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 40.0, f: 0.0 }
+        let none = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+        let cases: Vec<Vec<bvideo.contract.Command>> = [[push(one)], [rotate(30.0, 0.0, 0.0), rotate(20.0, 0.0, 0.0), push(steep)], [rotate(30.0, 0.0, 0.0), push(thin), rotate(10.0, 0.0, 0.0)], vanishing()]
+        for before in cases {
+            let after: Vec<bvideo.contract.Command> = [.PopTransform for _ in 0..before.len()]
+            let shapes = before.clone()
+            shapes.push(fill_rounded(shape, WHITE))
+            shapes.push(.FillLinearGradient { shape, start: at(0.0, 0.0), end: at(100.0, 30.0), stops: run.clone() })
+            shapes.append_cloned(after)
+            assert draw_once(small(300, 300, shapes), [])?.bytes == Vec.filled<u8>(360000, 0)
+            // A flat clip hides everything.
+            let clipped = before.clone()
+            let inside: Vec<bvideo.contract.Command> = [.PushClip { shape }, .PopClip, .PushClip { shape }, .PushTransform { matrix: none }, fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE), .PopTransform, .PopClip]
+            clipped.append_move(move inside)
+            clipped.append_cloned(after)
+            assert draw_once(small(300, 300, clipped), [])?.bytes == Vec.filled<u8>(360000, 0)
+        }
+    }
+}
+
+/// Each of these can be turned back, but together their numbers become too small for an f64, and
+/// everything falls on a line.
+priv fn vanishing() -> Vec<bvideo.contract.Command> {
+    let out: Vec<bvideo.contract.Command> = [rotate(37.0, 0.0, 0.0)]
+    for _ in 0..10 { out.push(push(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0e-35, e: 0.0, f: 0.0 })) }
+    out.push(push(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 2.0, d: 1.0, e: 0.0, f: 0.0 }))
+    out
+}
+
+/// Corners from 60 to 20 million px, elliptical, mirrored and turned, of which only a part is on the surface.
+priv fn large_corners() -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = []
+    let place = 0u64
+    for (radius, wide) in [(60.0f32, 1.0f32), (90.0, 0.5), (400.0, 1.0), (3000.0, 2.0), (70000.0, 1.0), (7000000.0, 1.0), (20000000.0, 0.25)] {
+        for (x, y) in [(1.0f32, 1.0f32), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            // The point of the arc at 45 degrees is on the surface.
+            let near = place.to_f32() * 5.0 + 10.0
+            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: x * 0.96, b: x * 0.28, c: y * -0.28, d: y * 0.96, e: near, f: 85.0 } })
+            let (rx, ry) = (radius * wide, radius)
+            let corner = at(rx, ry)
+            let shape = bvideo.contract.RoundedRect { rect: box(-0.292893218813 * rx, -0.292893218813 * ry, rx * 2.0, ry * 2.0), radii: bvideo.contract.Radii { top_left: corner, top_right: corner, bottom_right: corner, bottom_left: corner } }
+            commands.push(.FillRoundedRect { shape, color: hex(0x123456 * (place + 1).to_u32() % 0x1000000, 0.4) })
+            commands.push(.PopTransform)
+            place += 1
+        }
+    }
+    small(170, 170, commands)
+}
+
+test "a corner that is partly on the surface keeps its curve" {
+    provide { std.tasks.PoolTasks } {
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "61e592fb351094395af4458bc7dad199535d63a8a8cf9d9c1b17729e1840cf0f"
+    }
+}
+
+test "a corner costs what is visible of it" {
+    // Drawn completely it would have more than a million points.
+    let radius = at(50000000000000000000.0, 50000000000000000000.0)
+    for (start, limit) in [(0.0f64, 100u64), (-14644660940672624000.0, 3000)] {
+        for flip in [false, true] {
+            let spots: Vec<Spot> = []
+            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, Spot { x: 64.0, y: 64.0 })
+            assert spots.len() >= 4 && spots.len() <= limit
+        }
+    }
+}
+
+/// Twice `count` clips, one inside the other. Those that are closed again do not count.
+priv fn open(count: u64, width: u32) -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = []
+    for _ in 0..2 {
+        for _ in 0..count { commands.push(clip(0.0, 9.0)) }
+        commands.push(fill(box(0.0, 0.0, 1.0, 1.0), WHITE))
+        for _ in 0..count { commands.push(.PopClip) }
+    }
+    small(width, 1, commands)
+}
+
+test "clips that are open together have one limit, in bytes" {
+    provide { std.tasks.PoolTasks } {
+        assert problem(open(136, 3840)) == .None
+        assert problem(open(137, 3840)) == .Some(Error.TooManyClips { command: 136 })
+        // As deep as a list can be.
+        assert problem(open(1024, 512)) == .None
+        assert problem(open(1024, 513)) == .Some(Error.TooManyClips { command: 1022 })
+    }
+}
+
+test "the part of a gradient is found from any other part" {
+    let parts: Vec<Part> = [Part { from: v, start: FLAT, slope: FLAT } for v in [0.2f64, 0.2, 0.5, 0.5, 0.9, 0.9]]
+    for (t, part) in [(-1.0e200f64, 0u64), (0.1, 0), (0.2, 1), (0.4, 1), (0.5, 3), (0.89, 3), (0.9, 5), (1.0e200, 5)] { assert part_at(parts, t) == part }
+    provide { std.tasks.PoolTasks } {
+        // Many stops between two pixels, in both directions.
+        let stops: Vec<bvideo.contract.Stop> = [stop(i.to_f32() / 1024.0, if i % 128 < 64 { 0x100000 } else { 0x500000 }, 1.0) for i in 0..1025u64]
+        assert reds(draw_once(stripe(0.0, 16.0, stops.clone()), [])?) == [16, 80, 16, 80, 16, 80, 16, 80]
+        assert reds(draw_once(stripe(16.0, 0.0, move stops), [])?) == [80, 16, 80, 16, 80, 16, 80, 16]
+    }
+}
+
+test "a gradient too steep for its numbers has its last colour" {
+    provide { std.tasks.PoolTasks } {
+        // 1e-45 long, seen through a transform that makes it 1e-83 px.
+        let commands: Vec<bvideo.contract.Command> = []
+        let tiny = bvideo.contract.Transform { a: 1.0e-38, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+        for _ in 0..5 { commands.push(.PushTransform { matrix: tiny }) }
+        commands.push(.FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(1.0e-45, 0.0), stops: [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)] })
+        for _ in 0..5 { commands.push(.PopTransform) }
+        assert draw_once(small(8, 1, commands), [])?.bytes == Vec.filled<u8>(32, 0)
+    }
+    let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
+    assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep) is .Solid { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep) is .Linear { .. }
+}
