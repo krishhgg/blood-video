@@ -418,7 +418,13 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
             let (start, added) = (pen, 0i64)
             while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
                 let g = run.glyphs[at]
-                let space = if from + g.at < line.reset { k.spacing } else { p.looks[line.reset_look].spacing }
+                let around = if from + g.at < line.reset { look } else { line.reset_look }
+                let space = p.looks[around].spacing
+                // Chromium limits a letter to 32,768 px, and breaks text with letters below 0 elsewhere.
+                if space != 0 && (g.advance + space < 0 || g.advance + space >= 32768 * font.ONE) {
+                    found.error("BV5001", "letter-spacing: ${(space.to_f64() / 655.36).round() / 100.0}px", "with it a letter ends before it starts, or is wider than 32,768 px", p.looks[around].source, "Use a value nearer to 0.")
+                    return false
+                }
                 out[i].glyphs.push(font.Glyph { id: g.id, at: from + g.at - out[i].from, x: g.x - start + added, y: g.y, advance: g.advance + space })
                 pen += g.advance
                 added += space

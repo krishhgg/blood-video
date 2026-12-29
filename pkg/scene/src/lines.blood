@@ -45,6 +45,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         if write && p.is_split && (line.start < p.text.len() || row.width > inside.width) {
             l.found.error("BV5001", "position: absolute", "a box in the middle of a text is supported only if the text fits on one line", p.box_source, "Put the box before or after the text, and not into an inline element.")
         }
+        if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
         let free = std.num.max(inside.width - row.width, 0)
         let x = inside.x + align_by(s.align, free)
         let base = inside.y + y + row.up

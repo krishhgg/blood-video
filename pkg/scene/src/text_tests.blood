@@ -101,6 +101,11 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"b\" />", "BV5001 <img> among text"),
+            // Letters that end before they start, or are wider than Chromium allows.
+            ("font-family: Poppins; letter-spacing: -4px", "iiii", ""), ("font-family: Poppins; letter-spacing: -6px", "iiii", "BV5001 letter-spacing: -6.0px"),
+            ("", "A <span style=\"letter-spacing: -20px\">aaaa</span>", "BV5001 letter-spacing: -20.0px"),
+            ("letter-spacing: 32767px", "a", "BV5001 letter-spacing: 32767.0px"),
+            ("letter-spacing: 32000px; white-space: nowrap", repeated("AV ", 400), "BV5001 layout"),
             // An absolute box, whose place or effect on the text can depend on the lines.
             ("", "a <div style=\"position: absolute; left: 0\">x</div>", "BV5001 position: absolute"),
             ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),

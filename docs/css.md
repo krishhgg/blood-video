@@ -96,13 +96,14 @@ These are refused with BV5001:
 | Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
 | An absolute box between two pieces of text or inside an inline element, if the text needs more than one line | Put the box before or after the text, and not into an inline element. |
+| `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
 
 Known differences from Chromium:
 
 - **1/64 px:** Chromium adds up the widths of a long text in 32 bits, in an order that we have not found. About one of 10,000 random layouts has a text that is 1/64 px wider or narrower for that.
-- **Letter spacing in a line that just fits:** if the room ends within 2/64 px of the last glyph, that glyph can have the distance it has in the middle of a text instead of the one at an end. We saw this in one of 50,000 random layouts. It moved the glyph by 0.8 px.
+- **A line that just fits:** if the room ends within 2/64 px of the last glyph, or of the space after it, that glyph can have the distance it has in the middle of a text instead of the one at an end. We saw this in one of 50,000 random layouts, and it moved the glyph by 0.8 px. In an element whose `letter-spacing` differs from the one around it, it moves by the difference of the two, which can be several pixels.
 
 The place of a break was the same in all of them.
 
