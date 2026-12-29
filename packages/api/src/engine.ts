@@ -38,6 +38,7 @@ function check(): void {
 let selected: { id: string; props: Record<string, unknown> } | null = null;
 let rootElement: ReactElement | null = null;
 let thrown: { error: unknown } | null = null;
+const { parse } = JSON;
 let diagnostics: Diagnostic[] = [];
 let finished = true;
 let settles = true;
@@ -98,7 +99,7 @@ function begin(next: Request): void {
   if (!mounted) {
     resetHolds();
     mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
-    selected = next.kind === "list" ? null : { id: next.composition, props: JSON.parse(next.props) as Record<string, unknown> };
+    selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${next.frame} of composition "${next.composition}"`);
@@ -109,7 +110,7 @@ function begin(next: Request): void {
 }
 function fail(...found: Diagnostic[]): Result {
   collect();
-  const { error } = thrown ?? {};
+  const error = thrown?.error;
   const stack = error instanceof Error ? (error.stack ?? null) : null;
   finished = true;
   unmount(); // React has dropped the tree, or its state cannot be trusted.

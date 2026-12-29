@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addNew, type Diagnostic, note, problem, takeNoted } from "../src/problem.ts";
 import { jsonOf, listKey } from "../src/text.ts";
 
 test("the JSON of props is that of JSON.stringify, also with a toJSON on the prototypes", () => {
@@ -13,6 +14,29 @@ test("the JSON of props is that of JSON.stringify, also with a toJSON on the pro
       Reflect.deleteProperty(prototype, "toJSON");
     }
   }
+});
+
+test("a toJSON that comes with another prototype of Array.prototype is not used either", () => {
+  Object.setPrototypeOf(Array.prototype, Object.create(Object.prototype, { toJSON: { value: () => "gone" } }) as object);
+  try {
+    assert.equal(jsonOf([{ a: [1] }]), '[{"a":[1]}]');
+  } finally {
+    Object.setPrototypeOf(Array.prototype, Object.prototype);
+  }
+});
+
+test("a setter for the first index does not take a report", () => {
+  const found = problem("notRepeatable", "x", "y", "z");
+  const list: Diagnostic[] = [];
+  Object.defineProperty(Object.prototype, "0", { configurable: true, get: () => undefined, set: () => {} });
+  try {
+    note(found);
+    addNew(list, found);
+    addNew(list, { ...found });
+  } finally {
+    Reflect.deleteProperty(Object.prototype, "0");
+  }
+  assert.deepEqual([takeNoted(), list], [[found], [found]]);
 });
 
 test("different lists have different keys", () => {

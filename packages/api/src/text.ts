@@ -1,7 +1,11 @@
 // Texts that stand for a value. JSON.stringify asks every object and array for toJSON, also one that a project has put on
 // Array.prototype or Object.prototype, and then different values could get the same text. That would mix up styles, fonts or compositions.
-const { keys } = Object;
+const { getPrototypeOf, hasOwn, keys, prototype: objects } = Object;
+const { isArray, prototype: arrays } = Array;
 const { stringify } = JSON;
+
+/** Whether arrays and plain objects have no toJSON but their own. */
+const noneAdded = () => getPrototypeOf(arrays) === objects && !hasOwn(arrays, "toJSON") && !hasOwn(objects, "toJSON");
 
 /** Different lists have different texts. */
 export function listKey(texts: readonly string[]): string {
@@ -12,10 +16,10 @@ export function listKey(texts: readonly string[]): string {
 
 /** The JSON of a value that was made from JSON. */
 export function jsonOf(value: unknown): string {
-  // The props go through this in every frame, and stringify is several times faster. Object.prototype is behind Array.prototype.
-  if (typeof value !== "object" || value === null || !("toJSON" in [])) return stringify(value);
+  // The props go through this in every frame, and stringify is several times faster.
+  if (typeof value !== "object" || value === null || noneAdded()) return stringify(value);
   let text = "";
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     for (let i = 0; i < value.length; i++) text += `${i === 0 ? "" : ","}${jsonOf(value[i])}`;
     return `[${text}]`;
   }

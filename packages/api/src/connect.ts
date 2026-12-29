@@ -29,12 +29,14 @@ export interface Project {
 // looks for "then" in it and in its prototypes, so a getter on Object.prototype would get the result and could change it. No
 // promise here carries a result that has a prototype or could inherit "then".
 const { defineProperty } = Object;
+const OwnPromise = Promise;
 
 /** `afterJobs` calls back when the engine has no promise jobs left. */
 export function projectFor(afterJobs: (run: () => void) => void): Project {
   let waitingFor: string[] = [];
-  let answer: Exclude<Result, { status: "waiting" }>;
-  const jobsDone = () => new Promise<void>((resolve) => afterJobs(resolve));
+  type Answer = Exclude<Result, { status: "waiting" }>;
+  let answer: Answer | null = null;
+  const jobsDone = () => new OwnPromise<void>((resolve) => afterJobs(resolve));
 
   /** Puts the result in `answer`. */
   async function settle(request: Request): Promise<void> {
@@ -55,11 +57,18 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     }
   }
 
+  /** Forgets it too, because it holds the bytes of the picture. They would take memory until the next one is done. */
+  function takeAnswer(): Answer {
+    const taken = answer!;
+    answer = null;
+    return taken;
+  }
+
   return {
     waitingFor: () => waitingFor,
     async compositions() {
       await settle({ kind: "list" });
-      const result = answer;
+      const result = takeAnswer();
       if (result.status !== "compositions") throw new Error(texts(result.diagnostics));
       const errors = result.diagnostics.filter(({ severity }) => severity === "error");
       if (errors.length > 0) throw new Error(texts(errors));
@@ -68,7 +77,7 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     },
     async evaluate({ composition, frame, props }) {
       await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
-      const result = answer;
+      const result = takeAnswer();
       if (result.status === "frame") return { __proto__: null, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
       return { __proto__: null, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
     },

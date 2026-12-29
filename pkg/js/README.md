@@ -64,7 +64,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 ## Memory
 
-`memory_limit_bytes` covers what the engine holds while JavaScript runs. It does not cover the parser, because QuickJS-ng's parser can read past a buffer after a failed allocation. The parser also works for `eval` and `new Function`. So three rules limit it:
+`memory_limit_bytes` covers what the engine holds while JavaScript runs. The JSON of a result counts too. It does not cover the parser. The parser also works for `eval` and `new Function`. So three rules limit it:
 
 - **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB. Our largest bundle, with React and not minified, has 0.6 MB.
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
