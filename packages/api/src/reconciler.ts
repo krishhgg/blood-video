@@ -37,8 +37,9 @@ let priority = 0;
 /** What a ref gets. There is no DOM element, so using it is reported instead of giving undefined. */
 function publicInstance(node: HostNode): object {
   const tag = node instanceof HostElement ? node.tag : "text";
+  const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
-    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", node instanceof HostElement ? node.source : null);
+    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
   return new Proxy({}, { get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();

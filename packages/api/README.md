@@ -111,7 +111,9 @@ Anything else in this table's right column is reported when it is used. Other na
   - `animate` with such values, if the component itself has `initial={false}`
   - `initial` alone, and `whileHover` and the like, which need a person
 
-  `animate` in any other way, `whileInView` and `exit` are errors (BV3016). So is a value in `animate` or a shorthand that changes while the frame waits: render the component only when its values are known. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
+  `animate` in any other way, `whileInView` and `exit` are errors (BV3016). So is an `initial` other than `false` on a child that follows the `animate` of its parent. **A prop that changes while the frame waits is an error too**, except for a few that the packages read each time, such as `children`, `className` and most of `style`. Render the component only when its values are known, and define functions outside the component, because a new function counts as a change. In `<MotionConfig isStatic>` nothing moves and everything is read each time, so only `exit` is an error. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
+
+  Hooks and functions such as `useMotionValue`, `useSpring`, `useTime` and `animate()` ask for the time, so they stop with BV3008. The packages turn `initial={{ opacity: 0 }}` into 0.001 by themselves.
 
   The tests use version 15.0.3 of both packages. Version 11.18.2, 12.43.0, 13.5.1 and 14.14.0 of `framer-motion` gave the same in a short check. We know the components by an internal mark of the packages, and a test fails if a new version no longer has it.
 
