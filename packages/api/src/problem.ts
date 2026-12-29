@@ -87,7 +87,7 @@ const PlainError = Error;
 
 /** The error to throw for a problem that has been noted or kept. */
 export function refusal(found: Diagnostic): Error {
-  const error = new PlainError(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+  const error = new PlainError(`${found.feature}: ${found.message}${found.fix === "" ? "" : `. ${found.fix}`}`);
   defineProperty(error, "name", { __proto__: null, value: "Refusal", writable: true, enumerable: true, configurable: true } as PropertyDescriptor);
   refusals.set(error, found);
   return error;

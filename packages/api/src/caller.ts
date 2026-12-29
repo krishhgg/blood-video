@@ -67,10 +67,14 @@ export function callingPackage(): string | null {
   return null;
 }
 
-/** The name of the package whose code has thrown the error, or null for the project. undefined if that cannot be told. */
+/** The name of the package whose code has thrown the error, or has called what threw it in our code. null is the project. undefined if that cannot be told. */
 export function throwerOf({ stack }: Error): string | null | undefined {
-  const [top] = placesIn(String(stack));
-  if (table.length === 0 || top === undefined || top.file !== placesIn(stackText())[0]?.file) return undefined;
-  const owner = ownerOf(top.line);
-  return owner === null ? undefined : (owner ?? null);
+  if (table.length === 0) return undefined;
+  const bundle = placesIn(stackText())[0]?.file;
+  for (const { file, line } of placesIn(String(stack))) {
+    if (file !== bundle) return undefined;
+    const owner = ownerOf(line);
+    if (owner !== null) return owner ?? null;
+  }
+  return undefined;
 }

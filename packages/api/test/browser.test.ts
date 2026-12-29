@@ -81,6 +81,10 @@ for (const [name, [part, message]] of Object.entries(loadCases)) {
     await inBoth((realm) => assert.throws(() => realm.run(stopped), (error: Error) => error.name === "ReferenceError" && error.message.startsWith(`BV3007: ${part}: ${message}. `)));
   });
 }
+test("a part that we refuse is named in the same form, with the package", async () => {
+  const stopped = await entry("load-refused.js");
+  await inBoth((realm) => assert.throws(() => realm.run(stopped), (error: Error) => /^BV3007: Intl\.Segmenter: .*, and the npm package "test-page" uses it\. /.test(error.message)));
+});
 test("a misspelled variable stops the bundle with the error of the engine", async () => {
   const stopped = await entry("load-misspelled.js");
   await inBoth((realm) => assert.throws(() => realm.run(stopped), /ReferenceError: '?windw'? is not defined/));

@@ -1,6 +1,6 @@
 // Says which part of the browser is missing when code uses a global that only a browser has. Nothing is put in its place.
 import { throwerOf } from "./caller.ts";
-import { type Diagnostic, problem } from "./problem.ts";
+import { type Diagnostic, problem, refusalOf } from "./problem.ts";
 
 /**
  * Globals of a browser page or a worker, from https://developer.mozilla.org/en-US/docs/Web/API and the pages Window and WorkerGlobalScope
@@ -46,6 +46,7 @@ SVGGradientElement SVGGraphicsElement SVGImageElement SVGLineElement SVGLinearGr
 SVGPolylineElement SVGRadialGradientElement SVGRectElement SVGSVGElement SVGStopElement SVGStyleElement SVGSymbolElement SVGTSpanElement SVGTextContentElement SVGTextElement
 SVGTextPathElement SVGTextPositioningElement SVGUseElement SVGViewElement`;
 
+const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by === null ? ", and the project's own code uses it" : `, and the npm package "${by}" uses it`);
 const OwnReferenceError = ReferenceError;
 
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
@@ -55,13 +56,15 @@ export function missingBrowserPart(error: unknown): Diagnostic | null {
   const [, name] = /^'?([\w$]+)'? is not defined$/.exec(String(error.message)) ?? [];
   if (name === undefined || name in globalThis || !NAMES.split(/\s+/).includes(name)) return null;
   const by = throwerOf(error);
-  const who = by === undefined ? "" : by === null ? ", and the project's own code uses it" : `, and the npm package "${by}" uses it`;
   const fix = typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : `Check typeof ${name} before using it. If this is a variable or a component of your own, declare or import it.`;
-  return problem("browserGlobal", name, `this part of the browser does not exist here${who}`, fix);
+  return problem("browserGlobal", name, `this part of the browser does not exist here${whoUses(by)}`, fix);
 }
 
 /** For an error that stops the bundle while it loads. The host has only its message, so that gets the whole report. */
 export function explainLoadError(error: unknown): void {
   const found = missingBrowserPart(error);
-  if (found !== null) Reflect.set(error as Error, "message", `${found.code}: ${found.feature}: ${found.message}. ${found.fix}`);
+  const text = ({ code, feature, message, fix }: Diagnostic, who = "") => `${code}: ${feature}: ${message}${who}${fix === "" ? "" : `. ${fix}`}`;
+  const refused = refusalOf(error);
+  if (found !== null) Reflect.set(error as Error, "message", text(found));
+  else if (refused !== null) Reflect.set(error as Error, "message", text(refused, whoUses(throwerOf(error as Error))));
 }
