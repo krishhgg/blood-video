@@ -218,7 +218,7 @@ priv fn half_twice(mut s: Sheet, between: Vec<bvideo.contract.Command>) -> u8 ne
 
 /// The shadow of a box whose left side is at `x`. Nobody can see it.
 priv fn clear_shadow(x: f32, move_by: f32, blur: f32, spread: f32) -> bvideo.contract.Command {
-    .BoxShadow { shape: rounded(box(x, 10.0, 8.0, 8.0), 0.0, 0.0, 0.0, 0.0), offset: at(move_by, 0.0), blur, spread, color: hex(0, 0.0), opaque_box: false }
+    .BoxShadow { shape: rounded(box(x, 10.0, 8.0, 8.0), 0.0, 0.0, 0.0, 0.0), offset: at(move_by, 0.0), blur, spread, color: hex(0, 0.0), opaque_box: false, unrounded: box(x, 10.0, 8.0, 8.0) }
 }
 
 // The clip ends at 30.5. These were tried in Chromium one by one, and are not in clips.tsv.

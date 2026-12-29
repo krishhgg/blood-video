@@ -80,7 +80,7 @@ pub enum Command {
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of the box `shape`. Nothing is drawn inside of it. `opaque_box` says that the box is
     /// filled with one opaque colour right after its shadows. Then the shadow goes on for 1 px under its edge.
-    BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color, opaque_box: bool },
+    BoxShadow { shape: RoundedRect, offset: Point, blur: f32, spread: f32, color: Color, opaque_box: bool, unrounded: Rect },
     /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
     /// `outer`, and may be empty.
     FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
@@ -192,8 +192,9 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
                 if i > 0 && !(stops[i].offset >= stops[i - 1].offset) { fail invalid(at, "gradient stops are out of order") }
             }
         },
-        .BoxShadow { shape, blur, color, .. } => {
+        .BoxShadow { shape, blur, color, unrounded, .. } => {
             if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !rect_is_valid(unrounded) { fail invalid(at, "size is negative") }
             if !(blur >= 0.0) { fail invalid(at, "blur is negative") }
             check_color(color, at)?
         },
@@ -469,7 +470,7 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
                 put_color(mut out, stop.color)?
             }
         },
-        .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
+        .BoxShadow { shape, offset, blur, spread, color, opaque_box, unrounded } => {
             out.push_u16_le(35)
             put_shape(mut out, shape)?
             put_point(mut out, offset)?
@@ -477,6 +478,7 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_f32(mut out, spread)?
             put_color(mut out, color)?
             put_bool(mut out, opaque_box)
+            put_rect(mut out, unrounded)?
         },
         .FillRing { outer, inner, color } => {
             out.push_u16_le(36)
@@ -552,7 +554,8 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let spread = get_f32(mut r)?
             let color = get_color(mut r)?
             let opaque_box = get_bool(mut r)?
-            Command.BoxShadow { shape, offset, blur, spread, color, opaque_box }
+            let unrounded = get_rect(mut r)?
+            Command.BoxShadow { shape, offset, blur, spread, color, opaque_box, unrounded }
         },
         36 => {
             let outer = get_shape(mut r)?

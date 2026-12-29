@@ -423,10 +423,12 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
     }
+    let raw = p.raw(at, Edges {}, Edges {})
+    let unrounded = bvideo.contract.Rect { x: f(raw.left), y: f(raw.top), width: f(raw.right - raw.left), height: f(raw.bottom - raw.top) }
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
         let c = s.shadows[s.shadows.len() - 1 - i]
-        p.commands.push(.BoxShadow { shape, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), spread: f(c.spread), color: c.color, opaque_box: is_opaque(s.background) })
+        p.commands.push(.BoxShadow { shape, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), spread: f(c.spread), color: c.color, opaque_box: is_opaque(s.background), unrounded })
     }
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)

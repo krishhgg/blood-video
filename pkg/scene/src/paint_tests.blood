@@ -388,6 +388,26 @@ test "a shadow knows whether its box is filled with an opaque colour" {
     }
 }
 
+test "a shadow has its box from before it is rounded to pixels" {
+    let r: fn(f32, f32, f32, f32) -> bvideo.contract.Rect = { x, y, width, height => bvideo.contract.Rect { x, y, width, height } }
+    for (style, rounded, unrounded) in [
+        ("left: 10px; top: 20px; width: 90px; height: 60px", r(10.0, 20.0, 90.0, 60.0), r(10.0, 20.0, 90.0, 60.0))
+        ("left: 10.25px; top: 20.5px; width: 90.5px; height: 60.25px", r(10.0, 21.0, 91.0, 60.0), r(10.25, 20.5, 90.5, 60.25))
+        ("left: -10.25px; top: 0; width: 90px; height: 60px", r(-10.0, 0.0, 90.0, 60.0), r(-10.25, 0.0, 90.0, 60.0))
+        // The border belongs to the box, and the spread does not.
+        ("left: 0; top: 0; width: 90.5px; height: 60px; border: 2px solid #000", r(0.0, 0.0, 95.0, 64.0), r(0.0, 0.0, 94.5, 64.0))
+        // A box that is only moved keeps its fraction of a pixel, and a scaled one does not.
+        ("left: 10.25px; top: 0; width: 90.5px; height: 60px; transform: translateX(5px)", r(0.0, 0.0, 91.0, 60.0), r(0.25, 0.0, 90.5, 60.0))
+        ("left: 10.25px; top: 0; width: 90.5px; height: 60px; transform: scale(1.3)", r(0.0, 0.0, 91.0, 60.0), r(0.0, 0.0, 90.5, 60.0))
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; box-shadow: 3px 4px 0 5px #000; $style\"></div>"))?
+        let found: Vec<(bvideo.contract.Rect, bvideo.contract.Rect)> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .BoxShadow { shape, unrounded, .. } { found.push((shape.rect, unrounded)) } }
+        assert "$style: $found" == "$style: [($rounded, $unrounded)]"
+    }
+}
+
 test "what nobody can see is not reported" {
     provide { std.sys.Host } {
         let fonts = faces()?

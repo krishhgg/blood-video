@@ -217,6 +217,9 @@ test "sizes are not negative" {
     let square = shape(0.0, 0.0, 1.0, 1.0, 0.0)
     assert list_verdict([], [shadow(square, 0.0)])? == "ok"
     assert list_verdict([], [shadow(square, -1.0)])? == "blur is negative"
+    for (width, height, verdict) in [(0.0f32, 0.0f32, "ok"), (-0.5, 1.0, "size is negative"), (1.0, -0.5, "size is negative")] {
+        assert list_verdict([], [.BoxShadow { shape: square, offset: Point { x: 0.0, y: 0.0 }, blur: 0.0, spread: 0.0, color: black(), opaque_box: false, unrounded: Rect { width, height, ..square.rect } }])? == verdict
+    }
     assert list_verdict([font("a")], [draw_text(0)])? == "ok"
     assert list_verdict([font("a")], [.DrawGlyphs { font: 0, size: -1.0, color: black(), glyphs: [] }])? == "font size is negative"
 }
@@ -470,7 +473,7 @@ priv fn gradient(shape: RoundedRect, move stops: Vec<Stop>) -> Command {
 }
 
 priv fn shadow(shape: RoundedRect, blur: f32) -> Command {
-    Command.BoxShadow { shape, offset: Point { x: 0.0, y: 0.0 }, blur, spread: 0.0, color: black(), opaque_box: false }
+    Command.BoxShadow { shape, offset: Point { x: 0.0, y: 0.0 }, blur, spread: 0.0, color: black(), opaque_box: false, unrounded: shape.rect }
 }
 
 priv fn clip_shape_verdict(shape: RoundedRect) -> str fails { Error } { list_verdict([], [.PushClip { shape }, .PopClip])? }
@@ -566,7 +569,7 @@ priv fn color_verdicts(color: Color) -> str fails { Error } {
     let commands: Vec<Command> = [
         .FillRoundedRect { shape: square, color },
         gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
-        .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color, opaque_box: false },
+        .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color, opaque_box: false, unrounded: square.rect },
         .FillRing { outer: square, inner: square, color },
     ]
     for c in commands {
