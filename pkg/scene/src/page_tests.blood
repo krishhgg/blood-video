@@ -244,6 +244,9 @@ test "boxes that reach further than Chromium can add up are refused" {
         "<div style=\"position: absolute; left: -10000000px; right: -10000000px; margin: 0 -10000000px\"></div>",
         "<div style=\"position: absolute; top: -10000000px; bottom: -10000000px; margin: -10000000px 0\"></div>",
         "<div style=\"margin: 0 -9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"></div></div></div>",
+        // A relative box that goes back to where it would have been.
+        "<div style=\"position: relative; width: 640px; height: 360px\">${repeated("<div style=\"padding-left: 8500000px\">", 3)}<div style=\"margin-left: 10000000px; position: relative; left: -10000000px; width: 10px; height: 10px\"></div>${repeated("</div>", 4)}",
+        "<div style=\"position: relative; width: 640px; height: 360px\">${repeated("<div style=\"padding-top: 8500000px\">", 3)}<div style=\"margin-top: 10000000px; position: relative; top: -10000000px; width: 10px; height: 10px\"></div>${repeated("</div>", 4)}",
     ] {
         assert page(html, 640, 360)?.1 == ["BV5001"]
     }

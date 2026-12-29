@@ -15,18 +15,21 @@ priv fn finish(boxes: Vec<LayoutBox>, at: u64, x: i64, y: i64, area: Area, mut l
     let s = boxes[at].style
     let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
     for child in boxes[at].children {
+        // `left` and `top` can take back what the flow has added up, so they count by themselves.
+        let shift = (0i64, 0i64)
         match boxes[child].style.position {
             .Static => {},
             .Relative => {
                 let i = boxes[child].style.inset
                 let width = p.width - p.border.across() - p.padding.across()
-                l.placed[child].x += offset(i.d, width) ?? -(offset(i.b, width) ?? 0)
-                l.placed[child].y += offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0)
+                shift = (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0))
             },
             .Absolute => place_absolute(boxes, at, child, x, y, inner, mut l)?,
         }
-        check_reach(boxes, child, x.abs() + l.placed[child].x.abs(), mut l)
-        check_reach(boxes, child, y.abs() + l.placed[child].y.abs(), mut l)
+        check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
+        check_reach(boxes, child, y.abs() + l.placed[child].y.abs() + shift.1.abs(), mut l)
+        l.placed[child].x += shift.0
+        l.placed[child].y += shift.1
         finish(boxes, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
 }
