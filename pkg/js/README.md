@@ -25,7 +25,7 @@ bloodVideo.connect({
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. `WeakRef` and `FinalizationRegistry` show when memory is freed, and that can depend on earlier frames. Nothing reports this, so do not let the output depend on them.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 
@@ -58,6 +58,8 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 There may be worse code that we did not find. To run projects from strangers, choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
 The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+
+**A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
 
 ## Threads
 

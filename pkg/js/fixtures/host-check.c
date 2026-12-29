@@ -2,7 +2,7 @@
  * check-memory.sh builds and runs it. `blood test --asan` does not look for leaks.
  *
  * Each bundle runs once with enough memory. Then it runs again and again: with every
- * allocation after parsing failing in turn, and with a little more memory each time. A call may then
+ * allocation after parsing failing in turn, and with a little more memory each time, MEMORY_STEP bytes. A call may then
  * fail, but if it returns BVJS_OK its output must be the same as in the first run. Compiling is
  * checked in the same way, with every allocation after parsing and with every 16 bytes of memory. */
 #include <limits.h>
@@ -17,6 +17,11 @@
 #include "../vendor/quickjs-ng/quickjs.h"
 
 static int failures;
+
+/* Every allocation is a multiple of 8 bytes. -DMEMORY_STEP=8 tries every limit that can matter. */
+#ifndef MEMORY_STEP
+#define MEMORY_STEP 64
+#endif
 
 #define CHECK(condition) \
     do { \
@@ -44,6 +49,7 @@ static int32_t load(uint64_t host, const char *source, const uint8_t *cache, siz
 static long allocations;
 static long fail_at; /* 0 = never */
 static bool fail_after; /* also every later one */
+static long compile_allocations; /* since the parser was done */
 static long fail_when_writing; /* what fail_at becomes when the parser is done, 0 = nothing */
 
 static bool fails(void) {
@@ -93,6 +99,8 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame(async () => { await new Promise(() => {}) })",
     "bloodVideo.onFrame(async () => { await new Promise((r) => setTimeout(r, 5000)) })",
     "bloodVideo.onFrame(() => [1])",
+    "bloodVideo.onFrame(() => { Promise.reject('nobody looks'); return new Promise(() => {}) })",
+    "bloodVideo.onFrame(() => { Promise.reject('nobody looks'); return new Promise((r) => setTimeout(r, 5000)) })",
     "bloodVideo.onFrame(() => { const e = new Error('no stack'); Object.defineProperty(e, 'stack', { get() { throw 1 } }); throw e })",
     "bloodVideo.onFrame(() => { throw { toString() { throw 1 } } })",
     "bloodVideo.onFrame((f) => { bloodVideo.onFrame(() => new Uint8Array(2)); return new Uint8Array(1) })",
@@ -103,6 +111,13 @@ static const char *const BUNDLES[] = {
     "bloodVideo.connect({ compositions: () => { const a = []; a.toJSON = () => undefined; return a }, evaluate: async () => { await new Promise(() => {}) }, waitingFor: () => ['\\u4e2d'.repeat(400)] })",
     "bloodVideo.connect({ compositions: () => { throw 1 }, evaluate: () => 1, waitingFor: () => [] })",
     "bloodVideo.connect({ compositions: () => ['x'.repeat(30000)], evaluate: () => ({ ops: new Uint8Array(30000), diagnostics: ['y'.repeat(30000)] }), waitingFor: () => [] })",
+    "const project = { compositions: () => [], evaluate: () => new Promise(() => {}), waitingFor: () => [] }; bloodVideo.connect(project); delete project.waitingFor",
+    "bloodVideo.onFrame((f) => { const out = new Uint8Array(3); const p = Promise.resolve(); p.then(() => { out[0] = 1 }); p.then(() => { out[1] = 2 }).then(() => { out[2] = 3 }); queueMicrotask(() => { out[f]++ }); try { null.x } catch {} return out })",
+    "bloodVideo.onFrame(async (f) => { const out = new Uint8Array(2); let go; new Promise((r) => { go = r }).then(() => { out[0] = 1 }); setTimeout(() => { go(); try { null.x } catch {} }, 5); await new Promise((r) => setTimeout(r, 9)); return out })",
+    "bloodVideo.onFrame((f) => { const out = new Uint8Array(2); const seen = new FinalizationRegistry((v) => { out[v] = 1 }); seen.register({}, f); const weak = new WeakRef({}); out[1 - f] = weak.deref() ? 3 : 2; return out })",
+    "const seen = new FinalizationRegistry(() => { throw 'finalizer' }); bloodVideo.onFrame((f) => { seen.register({}, 1); return new Uint8Array(1) })",
+    "bloodVideo.onFrame((f) => { queueMicrotask(() => { throw 'job' }); return new Uint8Array(1) })",
+    "bloodVideo.onFrame(async (f) => { const seen = []; const slow = async (n) => { for (let i = 0; i < n; i++) await null; seen.push(n); return n }; const all = await Promise.all([3, 1, 2].map(slow)); const raced = await Promise.race([slow(2), slow(1)]); for await (const n of (async function* () { yield 7; yield 8 })()) seen.push(n); return new Uint8Array([...all, raced, ...seen]) })",
     "syntax error",
     "",
 };
@@ -224,7 +239,9 @@ static void compare(const char *what, size_t bundle, uint64_t amount, const Run 
     for (int i = 0; i < run->count && i < full->count; i++) {
         const Call *a = &full->calls[i];
         const Call *b = &run->calls[i];
-        if (b->rc != BVJS_OK && ran_the_bundle(b->rc)) {
+        /* Too little memory must not look like a frame that waits for ever. */
+        bool waits = (b->rc == BVJS_STALLED || b->rc == BVJS_WAIT_LIMIT) && b->rc != a->rc;
+        if (b->rc != BVJS_OK && ran_the_bundle(b->rc) && !waits) {
             return;
         }
         if (a->rc != b->rc || a->len != b->len || memcmp(a->bytes, b->bytes, a->len) != 0) {
@@ -265,7 +282,7 @@ static void check_bundle(size_t i) {
             }
         }
     }
-    for (uint64_t limit = memory_to_open(); limit < full.memory + 8192; limit += 480) {
+    for (uint64_t limit = memory_to_open(); limit < full.memory + 8192; limit += MEMORY_STEP) {
         if (run_bundle(BUNDLES[i], limit, 0, false, &run)) {
             compare("memory limit", i, limit, &full, &run);
             free_run(&run);
@@ -283,11 +300,17 @@ static Call compile(const char *source, uint64_t memory_limit, long failing) {
     if (host != 0) {
         fail_when_writing = failing;
         call.rc = bvjs_compile(host, bytes("t.js"), 4, bytes(source), strlen(source));
+        compile_allocations = allocations;
         fail_when_writing = 0;
         fail_at = 0;
         call.len = bvjs_output_len(host);
         call.bytes = __real_malloc(call.len ? call.len : 1);
         bvjs_output_read(host, call.bytes, call.len);
+        if (failing > 0) {
+            /* Nothing ran, so the runtime is still good. */
+            CHECK(load(host, "bloodVideo.onFrame(() => new Uint8Array(1))", NULL, 0) == BVJS_OK);
+            CHECK(bvjs_render(host, 0, 0) == BVJS_OK);
+        }
         bvjs_close(host);
     }
     return call;
@@ -309,7 +332,7 @@ static void check_compiling(size_t i) {
         return; /* a syntax error */
     }
     free(compile(BUNDLES[i], 0, LONG_MAX).bytes);
-    long count = allocations; /* since the parser was done */
+    long count = compile_allocations;
     CHECK(count > 5);
     for (int all = 0; all < 2; all++) {
         fail_after = all;

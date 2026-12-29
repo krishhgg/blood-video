@@ -90,7 +90,53 @@ static inline void *bv_copy(void *to, const void *from, size_t len) {
 #undef memcpy
 #define memcpy(to, from, len) bv_copy(to, from, len)
 
+/*
+ * QuickJS-ng ignores some failed allocations. It then drops a promise job, for example, and the frame
+ * looks complete without it. So note every one, and let the host fail the call.
+ *
+ * All its memory comes from three functions. These macros redirect the calls, which start with
+ * (rt, (ctx->rt or (s->ctx->rt. They leave the functions themselves alone, which start with
+ * (JSRuntime *rt. Any other form does not compile.
+ */
+static void *bv_checked(JSRuntime *rt, void *memory, size_t size) {
+    if (!memory && size > 0) {
+        bv_note_out_of_memory(rt);
+    }
+    return memory;
+}
+static void *bv_malloc_rt(JSRuntime *rt, size_t size) {
+    return bv_checked(rt, js_malloc_rt(rt, size), size);
+}
+static void *bv_calloc_rt(JSRuntime *rt, size_t count, size_t size) {
+    return bv_checked(rt, js_calloc_rt(rt, count, size), count && size);
+}
+static void *bv_realloc_rt(JSRuntime *rt, void *old, size_t size) {
+    void *memory = js_realloc_rt(rt, old, size);
+    /* js_array_constructor makes the block of `length` smaller and does not expect that to fail.
+     * The old block is still valid and large enough. */
+    if (!memory && size > 0 && old && size <= js_malloc_usable_size_rt(rt, old)) {
+        return old;
+    }
+    return bv_checked(rt, memory, size);
+}
+#define js_malloc_rt(first, ...) BV_MALLOC_##first, __VA_ARGS__)
+#define BV_MALLOC_JSRuntime js_malloc_rt(JSRuntime
+#define BV_MALLOC_rt bv_malloc_rt(rt
+#define BV_MALLOC_ctx bv_malloc_rt(ctx
+#define js_calloc_rt(first, ...) BV_CALLOC_##first, __VA_ARGS__)
+#define BV_CALLOC_JSRuntime js_calloc_rt(JSRuntime
+#define BV_CALLOC_rt bv_calloc_rt(rt
+#define BV_CALLOC_ctx bv_calloc_rt(ctx
+#define js_realloc_rt(first, ...) BV_REALLOC_##first, __VA_ARGS__)
+#define BV_REALLOC_JSRuntime js_realloc_rt(JSRuntime
+#define BV_REALLOC_rt bv_realloc_rt(rt
+#define BV_REALLOC_ctx bv_realloc_rt(ctx
+#define BV_REALLOC_s bv_realloc_rt(s
+
 #include "../vendor/quickjs-ng/quickjs.c"
+#undef js_malloc_rt
+#undef js_calloc_rt
+#undef js_realloc_rt
 
 /* QuickJS seeds Math.random() once per context and has no call to seed it again. */
 void bv_set_random_state(JSContext *ctx, uint64_t state) {
@@ -118,6 +164,7 @@ static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input,
                                      flags | JS_EVAL_FLAG_COMPILE_ONLY, scope_idx);
     if (limits->memory > 0 && memory->malloc_size > limits->memory) {
         limits->passed = true;
+        limits->ran_out = true;
         JS_FreeValue(ctx, code);
         code = JS_ThrowOutOfMemory(ctx); /* JavaScript cannot catch this error */
     }
