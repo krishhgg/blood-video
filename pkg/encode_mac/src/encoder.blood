@@ -524,6 +524,10 @@ pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) needs 
 }
 
 /// Encode the next picture. GPU work on a surface must be complete. Finished packets go to `out`.
+///
+/// With CPU frames, this waits while the encoder holds `surfaces` pictures, until its next packet. It
+/// fails after `STALL_MS`, 5 seconds, without one. With surfaces, `acquire` does that waiting. Both
+/// also wait for the GPU to convert the picture to NV12, which has no time limit.
 pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     if frame is .Gpu { frame: g } {
         e.rules.take_back(g)?
