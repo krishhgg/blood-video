@@ -128,6 +128,9 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame((f) => { const w = new bloodVideo.SceneWriter(f); const at = { file: 'a/\\u4e2d.tsx', line: 1, column: 2 }; w.create(1, 'div', at); w.createText(2, 'half \\ud83d pair'); w.insert(2, 1, 0); w.setSource(1, null); w.setStyle(1, 'left', `${f}px`); w.setAttribute(1, 'alt', ''); w.setText(2, 'x'.repeat(9000)); w.removeStyle(1, 'left'); w.removeAttribute(1, 'alt'); w.setClass(1, 'c'); w.remove(2); return w.finish() })",
     "bloodVideo.onFrame((f) => { const w = new bloodVideo.SceneWriter(f); w.createText(1, 'x'.repeat(5000)); let ops; try { ops = w.finish() } catch { try { w.remove(1) } catch { return new Uint8Array(1) } } return ops })",
     "const unused = new bloodVideo.SceneWriter(0); bloodVideo.onFrame((f) => { const lost = new bloodVideo.SceneWriter(f); lost.o = lost; lost.createText(1, 'never finished'); const w = new bloodVideo.SceneWriter(f); for (const bad of [() => w.insert(1, 1, 0), () => w.setSource(1, { file: '/a' }), () => w.setSource(1, { file: 'a', line: 1, get column() { throw 1 } }), () => w.setStyle(1, 'a', 5)]) try { bad() } catch {} return w.finish() })",
+    "bloodVideo.onFrame(async (f) => { const all = await Array.fromAsync([f]); for (const [n] of Iterator.zip([[1]])) all.push(n); for (const { a } of Iterator.zipKeyed({ a: [2] })) all.push(a); return new Uint8Array(all) })",
+    "bloodVideo.onFrame((f) => { const o = {}; const much = 'x'.repeat(400000); for (let i = 0; i < 40; i++) o['k' + i] = i; return new Uint8Array([Object.keys(o).length, much.length]) })",
+    "class A { x = 1 } bloodVideo.onFrame((f) => { const p = { f }; const twins = [{ a: 1 }, { a: 1 }]; Object.setPrototypeOf(twins[0], p); class B extends A {} return new Uint8Array([twins[0].f, new B().x]) })",
     "syntax error",
     "",
     "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
@@ -493,6 +496,22 @@ static void blocks_that_stay_large_do_no_harm(void) {
     free_run(&run);
 }
 
+/* After a failed allocation, host.c collects no garbage until the call is over. The next one must collect again. */
+static void collects_again(void) {
+    BvjsConfig config = defaults();
+    uint64_t host = bvjs_open(&config);
+    fail_when_writing = 1;
+    CHECK(bvjs_compile(host, bytes("t.js"), 4, bytes("1"), 1) != BVJS_OK);
+    fail_when_writing = 0;
+    fail_at = 0;
+    CHECK(load(host, "bloodVideo.onFrame(() => { for (let i = 0; i < 30000; i++) { const a = {}; a.a = a } return new Uint8Array(1) })", NULL, 0) == BVJS_OK);
+    CHECK(bvjs_render(host, 0, 0) == BVJS_OK);
+    BvjsStats stats;
+    bvjs_stats(host, &stats);
+    CHECK(stats.heap_allocated_bytes < 1000000); /* all of them take over 3 MB */
+    bvjs_close(host);
+}
+
 int main(int argc, char **argv) {
     if (argc > 1) {
         size_t bundle = (size_t)atoi(argv[1]);
@@ -510,6 +529,7 @@ int main(int argc, char **argv) {
     small_stacks_do_not_overflow();
     check_opening();
     blocks_that_stay_large_do_no_harm();
+    collects_again();
     printf("host: %d failures\n", failures);
     return failures != 0;
 }

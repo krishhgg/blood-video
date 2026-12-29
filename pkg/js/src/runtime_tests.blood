@@ -464,3 +464,40 @@ test "WeakRef and FinalizationRegistry otherwise behave as the language says" {
         assert rt.render(0, 0.0)?.len() == 0
     }
 }
+
+/// Raises the memory limit in small steps until the call works.
+test "without memory, a call ends with an error and the process goes on" {
+    provide { Engine } {
+        let cases = [
+            (100000u64, "await Array.fromAsync([1])"),
+            (100000u64, "[...Iterator.zip([[1]])]"),
+            (100000u64, "[...Iterator.zipKeyed({ a: [1] })]"),
+            (500000u64, "const o = {}; const much = 'x'.repeat(400000); for (let i = 0; i < 400; i++) o['k' + i] = i"),
+        ]
+        for (start, body) in cases {
+            let failed = 0u32
+            let done = false
+            for step in 0u64..400u64 {
+                let limit = start + step * 512
+                let rt = match try Runtime.open(Config { memory_limit_bytes: limit }) {
+                    .Ok(open) => open,
+                    .Err(_) => continue,
+                }
+                defer Runtime.close(move rt)
+                let error = match try { rt.load("test.js", "bloodVideo.onFrame(async () => { ${body}; return new Uint8Array(1) })")?; rt.render(0, 0.0)?.len() } {
+                    .Ok(_) => "",
+                    .Err(e) => "$e",
+                }
+                assert rt.stats().heap_allocated_bytes <= limit
+                if error == "" {
+                    done = true
+                    break
+                }
+                assert error.contains("out of memory") || error == "Error.OutOfMemory"
+                assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+                failed += 1
+            }
+            assert done && failed > 10
+        }
+    }
+}
