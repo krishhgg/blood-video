@@ -7,7 +7,7 @@ let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
 rt.load("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
-let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics
+let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
@@ -18,16 +18,18 @@ A bundled project connects once, while it loads:
 bloodVideo.connect({
   // The list that Runtime.compositions returns as JSON, or a promise of it
   compositions({ props }) {},
-  // { ops: Uint8Array, diagnostics: [] }, or a promise of it while still waiting
+  // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
   waitingFor() {},
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
+
+`fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. **Whoever draws a frame must load every one first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 

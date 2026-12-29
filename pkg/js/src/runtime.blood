@@ -176,6 +176,30 @@ pub fn Runtime.render(mut rt: Runtime, frame: u32, time_ms: f64) -> Vec<u8> need
     take_output(rt.host)
 }
 
+/// A font file that the text of a frame may use. JavaScript was told that it is loaded, and nobody has
+/// loaded it yet. Whoever draws the frame must load every one, and stop with an error if one fails.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true, rename_all: "camelCase")
+pub struct FontRequest {
+    /// The bundle's own number for it.
+    pub id: u64
+    pub family: str
+    /// As in the bundle's asset list.
+    pub url: str
+    /// These four are CSS text, such as `400` or `U+0000-00FF`.
+    pub weight: str
+    pub style: str
+    pub stretch: str
+    pub unicode_range: str
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields: true)
+priv struct Details {
+    fonts: Vec<FontRequest>
+    stack: Option<str>
+}
+
 /// One evaluated frame of a connected bundle.
 @derive(Eq, Show)
 pub struct Evaluation {
@@ -183,6 +207,10 @@ pub struct Evaluation {
     pub ops: Vec<u8>
     /// A JSON array of diagnostics.
     pub diagnostics: str
+    /// Every font added so far, not only the new ones.
+    pub fonts: Vec<FontRequest>
+    /// Of the error that the project threw, if it did. `diagnostics` then has an error too.
+    pub stack: Option<str>
 }
 
 /// The bundle's compositions as a JSON array. `props` is JSON: a project can compute its length and
@@ -197,7 +225,12 @@ pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u3
     check(rt.host, Engine.evaluate(rt.host, std.bytes.of_str(composition), std.bytes.of_str(props), frame, time_ms))?
     let raw = Vec.filled<u8>(Engine.diagnostics_len(rt.host), 0)
     let _ = Engine.diagnostics_read(rt.host, mut raw)
-    Evaluation { ops: take_output(rt.host), diagnostics: decode_text(raw) }
+    let raw_details = Vec.filled<u8>(Engine.details_len(rt.host), 0)
+    let _ = Engine.details_read(rt.host, mut raw_details)
+    let details = try { std.json.decode<Details>(decode_text(raw_details))? } catch {
+        std.json.Bad { .. } => fail Error.BadFrameResult { reason: "evaluate() must return fonts as a list of font requests, and stack as text or null" },
+    }
+    Evaluation { ops: take_output(rt.host), diagnostics: decode_text(raw), fonts: details.fonts, stack: details.stack }
 }
 
 pub fn Runtime.stats(rt: Runtime) -> Stats needs { Engine } {
