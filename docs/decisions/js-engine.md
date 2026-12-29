@@ -72,7 +72,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
 | Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
-| Memory of the process, 8 runtimes | 50 MB | 49.5 MB: pass, with little room, [and only in this case](#memory-with-the-writing-api) | 22.0 MB: pass |
+| Memory of the process, 8 runtimes | 50 MB | 49.6 MB: pass, with little room, [and only in this case](#memory-with-the-writing-api) | 22.0 MB: pass |
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
