@@ -53,6 +53,31 @@ test "lines match Chromium in glyphs, advances, width and height" {
     }
 }
 
+test "glyphs in a page are as wide as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts: Vec<Font> = []
+        for i in 0..4 { fonts.push(reference_font(i)?) }
+        let wrong: Vec<str> = []
+        let checked = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/widths.tsv")?.lines() {
+            let p = row.split("\t")
+            let size = page_size(std.num.parse_f64(p[1])? / 100.0)
+            let text = ""
+            for _ in 0..std.num.parse_u64(p[3])? { text.push(p[4]) }
+            let width = fonts[std.num.parse_u64(p[0])?].shape(text, size, ShapeOptions { in_page: true })?.width
+            // Chromium adds up in 32 bits, and rounds up to 1/64 px.
+            if (to_px(width).to_f32().to_f64() * 64.0).ceil().to_i64() != std.num.parse_i64(p[2])? { wrong.push("$row: ${width * 100 / STEP}") }
+            checked += 1
+        }
+        assert wrong == []
+        assert checked == 408
+        assert page_size(8.4) == px(8.39) && page_size(13.3) == px(13.3)
+        assert drawn_size(px(13.3)) == 851 * STEP && drawn_size(px(300.12)) == px(300.12)
+        // Text below 1/64 px has no width, although the pairs come closer together.
+        assert fonts[2].shape("AVAV", px(0.015), ShapeOptions { in_page: true })?.width == 0
+    }
+}
+
 test "ligatures and fractions in PT Serif are reported" {
     provide { std.sys.Host } {
         let serif = reference_font(2)?
