@@ -1,0 +1,60 @@
+namespace bvideo.draw
+
+// The rules are in docs/fonts.md, "What a renderer does".
+
+/// The part of a glyph that is on the surface. Its coverage is in the step's `ink`, row by row.
+@derive(Copy)
+priv struct Stamp { left: u64, top: u64, width: u64, height: u64, from: u64 }
+
+/// Glyphs of one colour.
+priv struct Text { stamps: Vec<Stamp>, ink: Vec<u8>, color: Rgba }
+
+/// Glyphs farther away than this from the surface cannot reach it, because `font` limits an outline
+/// to a million pixels.
+priv const FAR: f64 = 16777216.0
+/// A baseline that rises less than this for each unit counts as level.
+priv const LEVEL: f64 = 0.00048828125
+
+/// Draws the masks of a run of glyphs, or takes them from the cache, and keeps what is on the surface.
+priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.OutOfRange } {
+    let tone = font.Tone.from_premultiplied(color.r, color.g, color.b, color.a)
+    let out = Text { stamps: [], ink: [], color: rgba(color) }
+    let em = size.to_f64()
+    let turn = font.Turn { a: font.px(m.a * em), b: font.px(m.b * em), c: font.px(m.c * em), d: font.px(m.d * em) }
+    // Along the baseline a quarter of a pixel, and across it a whole one if the baseline is level or
+    // upright on the screen.
+    let small = turn.is_small()
+    let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
+    let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
+    for g in glyphs {
+        let p = place(m, Spot { x: g.x.to_f64(), y: g.y.to_f64() })
+        if !(p.x.abs() < FAR && p.y.abs() < FAR) { continue }
+        let x = to_fixed(p.x)
+        let y = to_fixed(p.y)
+        if small {
+            x = floor_div(x + step_x / 2, step_x) * step_x
+            y = floor_div(y + step_y / 2, step_y) * step_y
+        }
+        let (column, row) = (floor_div(x, ONE), floor_div(y, ONE))
+        let mask = masks.mask_turned(number, f, g.id, turn, x - column * ONE, y - row * ONE, tone)?
+        out.keep(mask, column, row, width.to_i64(), height.to_i64())
+    }
+    out
+}
+
+/// Copies the part of a mask that is on the surface.
+priv fn Text.keep(mut t: Text, mask: font.Mask, column: i64, row: i64, width: i64, height: i64) {
+    let left = column + mask.left
+    let top = row + mask.top
+    let from_x = std.num.max(left, 0)
+    let from_y = std.num.max(top, 0)
+    let to_x = std.num.min(left + mask.width.to_i64(), width)
+    let to_y = std.num.min(top + mask.height.to_i64(), height)
+    if from_x >= to_x || from_y >= to_y { return }
+    let count = (to_x - from_x).to_u64()
+    t.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: count, height: (to_y - from_y).to_u64(), from: t.ink.len() })
+    for y in from_y..to_y {
+        let at = (y - top).to_u64() * mask.width + (from_x - left).to_u64()
+        t.ink.push_bytes(mask.coverage[at..at + count])
+    }
+}

@@ -19,7 +19,7 @@ priv const ENTRY: u64 = 128
 priv struct MaskKey {
     font: u32
     glyph: u32
-    size: i64
+    turn: Turn
     dx: i64
     dy: i64
     /// Eight values, so text in many colours shares masks. Always the same above the size where
@@ -34,14 +34,14 @@ pub fn MaskCache.bytes(c: MaskCache) -> u64 { c.bytes }
 
 pub fn MaskCache.len(c: MaskCache) -> u64 { c.masks.len() }
 
-/// The same as `f.mask`, from the cache if it was drawn before. `font` is a number that
+/// The same as `f.mask_turned`, from the cache if it was drawn before. `font` is a number that
 /// the caller gives each font file, such as its id in the display list. Regular and Bold need
 /// different ones: the cache cannot tell them apart by itself.
-pub fn MaskCache.mask(mut c: MaskCache, font: u32, f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -> view Mask from { c } fails { Malformed, OutOfRange } {
-    let key = MaskKey { font, glyph, size, dx, dy, tone: if size > MAX_MASK_SIZE { Tone { curve: 0 } } else { tone } }
+pub fn MaskCache.mask_turned(mut c: MaskCache, font: u32, f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone) -> view Mask from { c } fails { Malformed, OutOfRange } {
+    let key = MaskKey { font, glyph, turn, dx, dy, tone: if turn.is_small() { tone } else { Tone { curve: 0 } } }
     let found = c.places.lookup(key)
     if found is .Some(i) { return c.masks[i] }
-    let m = f.mask(glyph, size, dx, dy, tone)?
+    let m = f.mask_turned(glyph, turn, dx, dy, tone)?
     let cost = m.coverage.len() + ENTRY
     if c.bytes + cost > c.limit {
         c.places = Map.new()
@@ -52,4 +52,9 @@ pub fn MaskCache.mask(mut c: MaskCache, font: u32, f: Font, glyph: u32, size: i6
     c.places.insert(key, c.masks.len())
     c.masks.push(move m)
     c.masks[c.masks.len() - 1]
+}
+
+/// The same as `f.mask`, from the cache if it was drawn before.
+pub fn MaskCache.mask(mut c: MaskCache, font: u32, f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -> view Mask from { c } fails { Malformed, OutOfRange } {
+    c.mask_turned(font, f, glyph, Turn.upright(size), dx, dy, tone)?
 }

@@ -1,0 +1,195 @@
+namespace bvideo.draw
+
+test "transform-text" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        let black = hex(0x000000, 1.0)
+        add(mut s, rotate(6.0, 198.8046875, 54.0))
+        write(mut s, .Poppins, 36.0, black, 30.0, 66.0, "Turned six degrees")?
+        add(mut s, .PopTransform)
+        add(mut s, turn(2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 30.0, 150.0))
+        write(mut s, .Serif, 24.0, black, 30.0, 175.0, "Scaled by two")?
+        add(mut s, .PopTransform)
+        add(mut s, turn(1.0, 0.0, 0.0, 1.0, 0.0, 0.4, 0.0, 0.0))
+        write(mut s, .Serif, 30.0, black, 30.0, 281.0, "Moved by a part of a pixel")?
+        add(mut s, .PopTransform)
+        check_sheet("transform-text", mut s, [[20, 5, 370, 100], [25, 150, 300, 70], [25, 245, 360, 50]])?
+    }
+}
+
+test "text-colours" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        let crops: Vec<[u64; 4]> = []
+        let rows: [(u32, u32, f32); 10] = [
+            (0xffffff, 0x000000, 1.0), (0x000000, 0xffffff, 1.0), (0xffffff, 0x808080, 1.0), (0x000000, 0x808080, 1.0), (0x2f6f7a, 0xf6f1e7, 1.0),
+            (0xe8a35c, 0x12282e, 1.0), (0xffffff, 0xff0000, 1.0), (0x000000, 0x00ff00, 1.0), (0xffffff, 0x0000ff, 1.0), (0xffffff, 0x000000, 0.5),
+        ]
+        for i in 0..10u64 {
+            let (back, front, alpha) = rows[i]
+            let top = i * 33
+            add(mut s, fill(box(0.0, top.to_f32(), 640.0, 33.0), back))
+            let line = top.to_f64() + 22.0
+            write(mut s, .Poppins, 20.0, hex(front, alpha), 0.0, line, "Hamburg 0123 ")?
+            write(mut s, .Serif, 20.0, hex(front, alpha), 148.1875, line, "Hamburg 0123")?
+            write(mut s, .Poppins, 13.0, hex(front, alpha), 283.53125, line, "Hamburg 0123 every word")?
+            crops.push([0, top, 456, 33])
+        }
+        check_sheet("text-colours", mut s, crops)?
+    }
+}
+
+/// Text that is upright, turned, cut off by the surface and by a round clip.
+priv fn mixed_text(shift: f32) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    let x = shift.to_f64()
+    write(mut s, .Poppins, 60.0, hex(0x2f6f7a, 1.0), -20.0 + x, 30.0, "Off the edges of the picture")?
+    write(mut s, .Serif, 60.0, hex(0xc0566a, 0.5), 300.0, 375.0 + x, "Below the last row")?
+    add(mut s, .PushClip { shape: rounded(box(40.0, 60.0, 300.0, 200.0), 60.0, 60.0, 60.0, 60.0) })
+    add(mut s, rotate(20.0 + x, 200.0, 150.0))
+    write(mut s, .SerifBold, 44.0, hex(0x12282e, 1.0), 10.0, 150.0, "Turned and clipped")?
+    add(mut s, .PopTransform)
+    add(mut s, .PopClip)
+    s
+}
+
+test "the cache, the order of frames and the number of threads change no byte" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let sheets = [mixed_text(0.0)?, mixed_text(0.3)?, mixed_text(1.6)?]
+        // Without a cache.
+        let want: Vec<Vec<u8>> = []
+        for i in 0..3u64 {
+            sheets[i].drawer.masks = font.MaskCache.new(0)
+            want.push(sheets[i].drawer.draw(sheets[i].list, [])?.bytes.clone())
+        }
+        assert want[0] != want[1] && want[1] != want[2]
+        // One that holds everything, and one that empties itself many times in each frame.
+        for limit in [10000000u64, 6000] {
+            sheets[0].drawer.masks = font.MaskCache.new(limit)
+            for i in [2u64, 0, 1, 1, 0, 2] {
+                assert sheets[0].drawer.draw(sheets[i].list, [])?.bytes == want[i]
+            }
+        }
+        // The same on every machine. BLOOD_THREADS sets the number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "b7f194484b6834cca66055360bc5c6defedc295bd9c501747ea6a2505b2de8ed"
+    }
+}
+
+test "text is cut at the surface and at a clip" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The letter covers this whole surface, whose corner is inside its stem.
+        let s = sheet()
+        write(mut s, .PoppinsBold, 2000.0, hex(0xffffff, 1.0), -300.0, 500.0, "I")?
+        let text = s.list.commands.pop()?
+        let list = bvideo.contract.DisplayList { width: 4, height: 1, resources: s.list.resources.clone(), commands: [
+            fill(box(0.0, 0.0, 4.0, 1.0), 0x000000)
+            .PushClip { shape: rounded(box(1.0, 0.0, 1.5, 1.0), 0.0, 0.0, 0.0, 0.0) }
+            text
+            .PopClip
+        ] }
+        let f = s.drawer.draw(list, [])?
+        assert [f.bytes[i * 4] for i in 0..4u64] == [0, 255, 128, 0]
+    }
+}
+
+/// The error of a page, or none.
+priv fn trouble(mut s: Sheet) -> Option<Error> needs { std.tasks.Tasks } {
+    match try s.drawer.draw(s.list, []) { .Ok(_) => .None, .Err(e) => .Some(e) }
+}
+
+test "glyphs far away draw nothing" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        write(mut s, .Poppins, 20.0, hex(0, 1.0), 10.0, 30.0, "a")?
+        let near = s.drawer.draw(s.list, [])?.bytes.clone()
+        for x in [-3.0e38f32, -1.0e9, 1.0e9, 3.0e38] {
+            for (x, y) in [(x, 30.0f32), (10.0f32, x)] {
+                s.list.commands.push(.DrawGlyphs { font: 0, size: 20.0, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id: 60, x, y }] })
+            }
+        }
+        assert s.drawer.draw(s.list, [])?.bytes == near
+    }
+}
+
+test "text that cannot be drawn is an error" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        write(mut s, .Poppins, 20.0, hex(0, 1.0), 10.0, 30.0, "a")?
+        assert trouble(mut s) == .None
+        // The page's own fill is command 0. No font can be drawn 8,200 px high.
+        add(mut s, turn(1.0, 0.0, 0.0, 410.0, 0.0, 0.0, 0.0, 0.0))
+        write(mut s, .Poppins, 20.0, hex(0, 1.0), 10.0, 30.0, "a")?
+        assert trouble(mut s) == .Some(Error.Glyph { command: 3, why: "the text is too large" })
+        // Far past what a 64-bit number of 1/65536 px can hold.
+        s.list.commands[3] = turn(1.0, 0.0, 0.0, 1.0e9, 0.0, 0.0, 0.0, 0.0)
+        add(mut s, .DrawGlyphs { font: 0, size: 1.0e30, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id: 1, x: 0.0, y: 0.0 }] })
+        assert trouble(mut s) == .Some(Error.Glyph { command: 4, why: "the text is too large" })
+        // The file is the same, but the list wants another face of it.
+        s.list.resources[0].face = 1
+        assert trouble(mut s) == .Some(Error.Missing { resource: 0 })
+        s.list.resources[0].face = 0
+        s.list.resources[0].sha256[31] ^= 1
+        assert trouble(mut s) == .Some(Error.Missing { resource: 0 })
+    }
+}
+
+test "wild transforms of text neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let r = std.rand.seeded(seed)
+        let s = sheet()
+        s.list = bvideo.contract.DisplayList { width: 37, height: 41, resources: [], commands: [] }
+        // From far below one unit to far above what a font allows, of both signs, and zero.
+        let sizes = [0.0f64, 1.0e-30, 0.0004, 0.3, 1.0, 7.0, 300.0, 1.0e12]
+        let wild = [sizes[r.below(8)] * (if r.below(2) == 0 { 1.0 } else { -1.0 }) for _ in 0..4]
+        add(mut s, turn(plain(wild[0]).to_f64(), plain(wild[1]).to_f64(), plain(wild[2]).to_f64(), plain(wild[3]).to_f64(), 0.0, 0.0, 0.0, 0.0))
+        write(mut s, .Serif, 24.0, hex(0xc0566a, 0.7), 3.0, 20.0, "Wild")?
+        add(mut s, .PopTransform)
+        match try s.drawer.draw(s.list, []) {
+            .Ok(f) => {
+                for i in 0..37 * 41u64 { assert f.bytes[i * 4] <= f.bytes[i * 4 + 3] }
+            },
+            .Err(e) => assert e is .Glyph { .. } || e is .TooLarge { .. },
+        }
+    }
+}
+
+// testdata/capture_turned.mjs records the picture and the list of what is on it.
+test "glyphs under a transform are placed and drawn as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/turned.png")?, image.Caps.default())?
+        let bytes = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        let sha256 = std.crypto.sha256(bytes)
+        let f = font.parse(move bytes)?
+        let (r, big_r, hyphen) = (f.glyph_id('r')?, f.glyph_id('R')?, f.glyph_id('-')?)
+        let d = Drawer.new(1000000)
+        d.add_font(sha256, 0, move f)
+        let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, want.w.to_f32(), want.h.to_f32()), 0x0b1f24)]
+        let cases = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/turned.tsv")?.lines() {
+            let field = line.split("\t")
+            let (m, size, x, y) = (floats(field[2]), floats(field[1])[0], floats(field[3])[0], floats(field[4])[0])
+            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: x, f: y } })
+            commands.push(.DrawGlyphs { font: 0, size, color: hex(0xf4ead8, 1.0), glyphs: [bvideo.contract.Glyph { id: if field[0] == "r" { r } else if field[0] == "-" { hyphen } else { big_r }, x: 0.0, y: 0.0 }] })
+            commands.push(.PopTransform)
+            cases += 1
+        }
+        let frame = d.draw(bvideo.contract.DisplayList { width: want.w, height: want.h, resources: [bvideo.contract.Resource { kind: .Font, face: 0, sha256 }], commands }, [])?
+        for i in 0..cases {
+            // The red channel, from 11 on the page to 244 in the text.
+            let gap = 0u64
+            let ink = 0u64
+            for y in 0..256u64 {
+                for x in 0..256u64 {
+                    let at = ((i / 6 * 256 + y) * want.w.to_u64() + i % 6 * 256 + x) * 4
+                    let (a, b) = (frame.bytes[at].to_i64(), want.pixels[at].to_i64())
+                    gap += (a - b).abs().to_u64()
+                    ink += (b - 11).to_u64()
+                }
+            }
+            // At 0.0005 from upright a difference of 1/64 px in an edge moves its height by 1/4 px.
+            let limit = if i / 2 == 14 { 0.027 } else { 0.012 }
+            assert gap.to_f64() <= ink.to_f64() * limit
+        }
+        assert cases == 46
+    }
+}

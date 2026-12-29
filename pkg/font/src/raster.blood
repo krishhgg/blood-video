@@ -50,30 +50,63 @@ pub fn Font.mask(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -
     draw(f, glyph, size, dx, dy, tone, Look {})?
 }
 
+/// The size of text on the screen, and how it is turned, skewed, mirrored or stretched. One em along the text goes `a` pixels to the right
+/// and `b` down, and one em down from the baseline goes `c` to the right and `d` down. All are in
+/// 1/65536 px. 
+@derive(Copy, Eq, Hash, Show)
+pub struct Turn { pub a: i64, pub b: i64, pub c: i64, pub d: i64 }
+
+/// Upright text at `size`.
+pub fn Turn.upright(size: i64) -> Turn { Turn { a: size, b: 0, c: 0, d: size } }
+
+/// Whether one em is at most 256 px long in both directions. Chromium changes contrast, and moves
+/// glyphs to fractions of a pixel that repeat, only up to there.
+pub fn Turn.is_small(t: Turn) -> bool {
+    for v in [t.a, t.b, t.c, t.d] {
+        // Also keeps the squares inside 64 bits.
+        if v < -MAX_MASK_SIZE || v > MAX_MASK_SIZE { return false }
+    }
+    let most = MAX_MASK_SIZE * MAX_MASK_SIZE
+    t.a * t.a + t.b * t.b <= most && t.c * t.c + t.d * t.d <= most
+}
+
+/// The same as `mask` for turned, skewed, mirrored or stretched text.
+pub fn Font.mask_turned(f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone) -> Mask fails { Malformed, OutOfRange } {
+    draw_turned(f, glyph, turn, dx, dy, tone, Look {})?
+}
+
 /// Exact area coverage, changed by the steps that `look` turns on.
 priv fn draw(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
-    if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
+    if size < 0 { fail OutOfRange.Size }
+    draw_turned(f, glyph, Turn.upright(size), dx, dy, tone, look)?
+}
+
+priv fn draw_turned(f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
+    let Turn { a, b, c, d } = turn
+    for v in [a, b, c, d] {
+        if v < -MAX_SIZE || v > MAX_SIZE { fail OutOfRange.Size }
+    }
     if dx < 0 || dx >= ONE || dy < 0 || dy >= ONE { fail OutOfRange.Offset }
     let outline = f.outline(glyph)?
-    let rounding: Rounding = if !look.rounding { .Off } else if keeps_heights(f, outline, size, dx) { .Points } else { .Heights }
+    let rounding: Rounding = if !look.rounding { .Off } else if b == 0 && c == 0 && keeps_heights(f, outline, turn, dx) { .Points } else { .Heights }
     let edges: Vec<Spot> = []
     let ends: Vec<u64> = []
     let first = 0u64
     for end in outline.ends {
-        flatten(f, outline.points.view_of()[first..end], size, dx, dy, rounding, mut edges)?
+        flatten(f, outline.points.view_of()[first..end], turn, dx, dy, rounding, mut edges)?
         ends.push(edges.len())
         first = end
     }
     let m = fill(edges, ends)?
-    if look.contrast && size <= MAX_MASK_SIZE { apply_tone(mut m.coverage, tone) }
+    if look.contrast && turn.is_small() { apply_tone(mut m.coverage, tone) }
     m
 }
 
 /// Appends one closed contour as straight pieces in 1/65536 px, y down, ending where it starts.
-priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, rounding: Rounding, mut out: Vec<Spot>) fails { OutOfRange } {
+priv fn flatten(f: Font, points: [Point], turn: Turn, dx: i64, dy: i64, rounding: Rounding, mut out: Vec<Spot>) fails { OutOfRange } {
     let n = points.len()
     if n < 2 { return }
-    let spots = [place(f, p, size, dx, dy, rounding) for p in points]
+    let spots = [place(f, p, turn, dx, dy, rounding) for p in points]
     for p in spots {
         if distance(p.x, 0) > MAX_REACH || distance(p.y, 0) > MAX_REACH { fail OutOfRange.Mask }
     }
@@ -105,9 +138,11 @@ priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, rounding:
     join_to(mut out, pen, control, home, rounding)?
 }
 
-priv fn place(f: Font, p: Point, size: i64, dx: i64, dy: i64, rounding: Rounding) -> Spot {
-    let x = mul_div(p.x, size, f.units * UNIT)
-    let y = mul_div(p.y, size, f.units * UNIT)
+priv fn place(f: Font, p: Point, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot {
+    // The font's y points up.
+    let em = f.units * UNIT
+    let x = mul_div(p.x, turn.a, em) - mul_div(p.y, turn.c, em)
+    let y = mul_div(p.y, turn.d, em) - mul_div(p.x, turn.b, em)
     if rounding != .Off {
         x = to_step(x, ONE / 64)
         y = to_step(y, ONE / 64)

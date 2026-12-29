@@ -141,15 +141,15 @@ The two steps were worked out from Chromium's output for shapes that are not let
 
 Every backend must do the same, on the CPU, and only upload the masks:
 
-1. **Size:** font size times the scale of all transforms. 24 px text scaled by 2 is drawn like 48 px text.
-2. **Position:** apply the transforms to the glyph's origin. Round y to a whole pixel, halves up, and pass 0 for `dy`. Up to `font.MAX_MASK_SIZE` round x to a quarter pixel, halves up, and pass the part inside the pixel as `dx`. Above that size do not round x.
+1. **Size:** font size times the scale of all transforms. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
+2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Do not round larger text. Pass the parts inside the pixel as `dx` and `dy`.
 3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
-4. **Mask:** `MaskCache.mask(font, f, glyph, size, dx, dy, tone)`. The key is font, glyph, size, dx, dy and now the tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
+4. **Mask:** `MaskCache.mask_turned(font, f, glyph, turn, dx, dy, tone)`, or `mask` with a size for upright text. The key is font, glyph, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
 5. **Blend:** the colour with the mask as plain coverage, on sRGB values. Add no gamma or contrast.
 
 The mask is computed with integers and tables only. `from_premultiplied` turns the four floats into integers with an exact step first. The display list needs no new field.
 
-Rotated, skewed or unevenly scaled text cannot be drawn from these masks, and has not been compared.
+The rules for turned, skewed, mirrored and stretched text are measured with 46 drawings of single glyphs in Poppins. `pkg/draw/testdata/capture_turned.mjs` records them. See docs/drawing.md for the results.
 
 On an opaque page Chromium uses coloured subpixel antialiasing unless it is started with `--disable-lcd-text`. All numbers here use that flag.
 
@@ -201,7 +201,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 | Ink misses | 77 | 57 | 1 | **0** |
 | Worst ink | 9.2% | 8.2% | 5.0% | **4.6%** |
 
-37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. The rotated text was not compared, nor the two pages that draw text with opacity or a rounded clip.
+37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
 `reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 628, 317 and 31 times. The 31 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
 
