@@ -25,7 +25,7 @@ bloodVideo.connect({
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. `WeakRef` and `FinalizationRegistry` show when memory is freed, and that can depend on earlier frames. Nothing reports this, so do not let the output depend on them.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
 

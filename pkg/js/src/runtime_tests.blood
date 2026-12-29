@@ -341,3 +341,69 @@ test "eval and new Function see the variables that JavaScript says they see" {
         assert rt.render(3, 0.0)? == [5u8, 1u8, 4u8, 9u8, 7u8, 3u8]
     }
 }
+
+// Three targets that can be freed, one before a frame and two in it, and a registry that counts them.
+const WEAK: str = """
+    let calls = 0;
+    const registry = new FinalizationRegistry(() => { calls++ });
+    let target = {};
+    const early = new WeakRef(target);
+    registry.register(target, 1);
+    const ring = () => { const o = {}; o.o = o; registry.register(o, 1); return new WeakRef(o) };
+    const late = ring();
+    bloodVideo.onFrame((frame) => {
+        const own = ring();
+        if (frame === 1) target = null;
+        for (let i = 0; i < 9000; i++) { const o = {}; o.o = o }
+        return new Uint8Array([early, late, own].map((weak) => weak.deref() ? 1 : 0).concat(calls));
+    });
+    """
+
+test "weak references do not show what earlier frames did to memory" {
+    provide { Engine } {
+        for order in [[0u32, 1u32, 2u32], [2u32, 1u32, 0u32]] {
+            let rt = open_with(WEAK)?
+            defer Runtime.close(move rt)
+            for frame in order {
+                let fresh = open_with(WEAK)?
+                defer Runtime.close(move fresh)
+                assert rt.render(frame, 0.0)? == [1u8, 1u8, 1u8, 0u8]
+                assert fresh.render(frame, 0.0)? == [1u8, 1u8, 1u8, 0u8]
+            }
+        }
+    }
+}
+
+// The output is the numbers of the checks that are false.
+const WEAK_CLASSES: str = """
+    const o = {}, s = Symbol(), F = FinalizationRegistry, f = () => {};
+    const no = (call) => { try { call() } catch (e) { return e instanceof TypeError } return false };
+    const r = new F(f);
+    class W extends WeakRef {}
+    class R extends F {}
+    const checks = [
+        String(new WeakRef(o)) + new F(f) === '[object WeakRef][object FinalizationRegistry]',
+        WeakRef.length === 1 && F.length === 1 && F.prototype.register.length === 2,
+        new WeakRef(o).deref() === o && new WeakRef(s).deref() === s,
+        new WeakRef(o) instanceof WeakRef && r instanceof F,
+        new W(o) instanceof W && new W(o).deref() === o,
+        new R(f) instanceof R && new R(f).unregister(o) === false,
+        [undefined, 1, 'x', Symbol.for('x')].every((bad) => no(() => new WeakRef(bad)) && no(() => r.register(bad, 2))),
+        [undefined, 1, 'x', Symbol.for('x')].every((bad) => no(() => r.unregister(bad))),
+        no(() => r.register(o, 1, 1)) && no(() => r.register(o, o)),
+        no(() => WeakRef(o)) && no(() => F(f)) && no(() => new F({})),
+        no(() => WeakRef.prototype.deref.call(r)),
+        no(() => F.prototype.register.call({}, o, 1)) && no(() => F.prototype.unregister.call({}, o)),
+        r.register(o, 1, o) === undefined && r.register({}, 1, o) === undefined,
+        r.unregister(o) === true && r.unregister(o) === false && r.unregister(s) === false,
+    ];
+    bloodVideo.onFrame(() => Uint8Array.from(checks.flatMap((ok, i) => ok ? [] : [i])));
+    """
+
+test "WeakRef and FinalizationRegistry otherwise behave as the language says" {
+    provide { Engine } {
+        let rt = open_with(WEAK_CLASSES)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)?.len() == 0
+    }
+}
