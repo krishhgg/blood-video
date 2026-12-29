@@ -331,6 +331,15 @@ test "a ring depends on the shape of the box, not on its size" {
     }
 }
 
+test "a box that is not a number does not stop the program" {
+    // The bits of this NaN are the largest number there is.
+    let nan = std.f32.from_bits(4294967295)
+    let outer = shape(nan, nan, 30.0, 40.0, 8.0)
+    let inner = outer.inside(1.0, 1.0, 1.0, 1.0)?
+    // The writer refuses it.
+    assert inner.rect.x.is_nan() && (try list_verdict([], [ring(outer, inner)])) is .Err(_)
+}
+
 test "a border width must be a length" {
     let outer = shape(10.0, 20.0, 30.0, 40.0, 8.0)
     for i in 0..4u64 {
