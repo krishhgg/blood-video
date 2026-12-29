@@ -117,7 +117,7 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 
 - **Files:** `pkg/js/vendor/quickjs-ng/`, unmodified
 - **Source:** https://github.com/quickjs-ng/quickjs at tag `v0.19.0`
-- **Licence:** MIT
+- **Licence:** MIT, except `libunicode-table.h`, whose data has the Unicode License V3
 
 ```text
 The MIT License (MIT)
@@ -146,9 +146,55 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
+`quickjs-c-atomics.h` has the same licence and its own copyright: Copyright (c) 2023 Marcin Kolny.
+
+`libunicode-table.h`:
+
+```text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+```
+
 ## FDLIBM, as maintained in FreeBSD
 
-- **Files:** `pkg/js/vendor/fdlibm/*.c` and `k_log.h`, unmodified except `k_exp.c`, which leaves out the unused complex function `__ldexp_cexp`. `math_private.h` there is ours.
+- **Files:** `pkg/js/vendor/fdlibm/*.c` and `k_log.h`, unmodified except three. `k_exp.c` leaves out the unused complex function `__ldexp_cexp`. `e_pow.c` and `e_rem_pio2.c` each do one left shift as unsigned. `math_private.h` there is ours.
 - **Source:** https://github.com/freebsd/freebsd-src at tag `release/14.2.0`, commit `c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7`, folder `lib/msun/src`
 - **Licence:** FDLIBM notice for every file except `k_exp.c`, which is BSD-2-Clause, and `s_scalbn.c`, which is MIT and comes from musl
 
@@ -215,8 +261,8 @@ SOFTWARE.
 
 ## React, React Reconciler and Scheduler
 
-- **Files:** inside the built benchmark script `benchmarks/js/bundles/scene500.js`
-- **Source:** npm packages `react` 19.3.1, `react-reconciler` 0.34.0 and `scheduler`, pinned in `benchmarks/js/scene/package-lock.json`
+- **Files:** inside the built benchmark scripts `benchmarks/js/bundles/scene500.js` and `benchmarks/js/bundles/order-check.js`. esbuild 0.28.2 (MIT, https://github.com/evanw/esbuild) built both.
+- **Source:** npm packages `react` 19.3.1, `react-reconciler` 0.34.0 and `scheduler` 0.28.0, pinned in `benchmarks/js/scene/package-lock.json`
 - **Licence:** MIT
 
 ```text
