@@ -43,7 +43,7 @@ priv fn read_style(declarations: Vec<Named>, move start: Style, mut found: Findi
                 v.finish()?
             } catch {
                 BadValue { .. } => found.error("BV2002", "${d.name}: ${d.value}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for ${d.name}."),
-                UnknownProperty { .. } => found.error("BV2001", d.name, "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+                UnknownProperty { .. } => found.error("BV2001", "${d.name}: ${d.value}", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
             }
         }
     }

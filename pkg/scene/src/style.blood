@@ -85,8 +85,8 @@ pub struct TextStyle {
     pub align: TextAlign = .Left
     pub wraps: bool = true
     pub kerning: bool = true
-    /// The nearest `lang` attribute.
-    pub language: Option<str> = .None
+    /// The nearest `lang` attribute. The pages of a Remotion project are in English.
+    pub language: Option<str> = .Some("en")
 }
 
 pub struct Style {
@@ -97,7 +97,8 @@ pub struct Style {
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None
     /// `box-sizing: border-box`
-    pub border_box: bool = false
+    /// The pages of a Remotion project have this for every element, unlike a browser's own default.
+    pub border_box: bool = true
     pub width: Size = .Auto
     pub height: Size = .Auto
     /// `auto` counts as 0.

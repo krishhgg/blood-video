@@ -25,6 +25,8 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         let name = tag[0..tag.find(" ") ?? tag.len()].clone()
         id += 1
         ops.push(.Create { id, tag: name.clone(), source: .None })
+        // These pages have the default of the browser.
+        ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" })
         // Names and values take turns between the quotes.
         let parts: Vec<str> = []
         let attributes = tag[name.len()..].clone()
