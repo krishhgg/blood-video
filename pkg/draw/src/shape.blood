@@ -220,6 +220,8 @@ priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
     }
     let done = 0.0
     for (t, upright, border) in places {
+        // Nothing is left of the curve.
+        if done >= 1.0f64 { break }
         let (part, after) = halves(rest, std.f64.min(1.0, std.f64.max(0.0, (t - done) / (1.0 - done))))
         let end = if upright { Spot { x: part.2.x, y: border } } else { Spot { x: border, y: part.2.y } }
         pen.add_part((part.0, part.1, end), room)

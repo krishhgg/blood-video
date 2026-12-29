@@ -248,7 +248,7 @@ That inner points are rounded from the upper end was checked with curves that we
 
 The first row holds curves that turn and curves that do not, upright, turned, mirrored, skewed and stretched. The rule is closer in each of these groups. A curve that turns is measured from the upper end of each part: with the upper end of the whole curve the sum is 281,672. Two more curves have an inner point that lies above the lower end before rounding, but already slightly below the rounded one. Moving it up to the rounded end, as we do, gives a sum of 28, and leaving it out 310.
 
-These sums are older than the rule for long pieces, which end on whole rows. That rule comes from curves of shapes in `pkg/draw`, and glyphs follow it too. On the same recordings on Linux x86-64, without it and with it:
+These sums are older than the rule for long pieces, which end on whole rows. That rule was found with curves of shapes on Linux arm64, in two runs whose pictures are not in this repository. `testdata/curves.bin` shows it for glyphs: 690 of the 1,418 inner points of its curves follow a step of at least 2 px, and the steps closest to that limit are 1.998 and 2.002 px. It has no example of two details. No point lies exactly 2 px below the one before it, which we take as long, and none that goes to a whole row lies exactly between two, which we move down. On the same recordings on Linux x86-64, without it and with it:
 
 | Drawings | Number | Pixels off by more than 2 steps | Largest difference | Sum of all differences |
 | --- | --- | --- | --- | --- |
