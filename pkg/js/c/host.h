@@ -26,7 +26,7 @@
 
 typedef struct BvjsConfig {
     uint64_t max_stack_bytes;
-    uint64_t memory_limit_bytes; /* 0 = no limit. The parser may take more, see README.md. */
+    uint64_t memory_limit_bytes; /* 0 = no limit. The parser may take more, and one block may go over by its rounding, see README.md. */
     uint64_t max_source_bytes;   /* also for eval() and new Function(), 0 = BVJS_MAX_SOURCE */
     uint64_t random_seed;
     double epoch_ms;
@@ -42,6 +42,10 @@ typedef struct BvjsStats {
     uint64_t object_count;
     uint64_t stack_limit_bytes;
     uint64_t used_inputs; /* BVJS_USED_* and BVJS_LEFT_* since open */
+    /* The most that was in use beyond memory_limit_bytes after a block was made, and what that block took beyond its size.
+     * The first is never larger. For tests. */
+    uint64_t over_limit_bytes;
+    uint64_t block_rounding_bytes;
 } BvjsStats;
 
 /* Clocks count nanoseconds in 64 bits, so times outside these bounds are refused, NaN included. */

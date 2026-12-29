@@ -33,7 +33,8 @@ pub struct RawConfig {
     run_limit_ms: f64
 }
 
-/// Memory held by one runtime. `heap_allocated_bytes` includes allocator rounding.
+/// Memory held by one runtime. `heap_allocated_bytes` includes allocator rounding. So it can be over `Config.memory_limit_bytes`,
+/// but only by the rounding of one block.
 @repr(C) @derive(Copy, Eq, Show)
 pub struct Stats {
     pub heap_used_bytes: u64 = 0
@@ -42,6 +43,9 @@ pub struct Stats {
     /// JavaScript stack available on the thread that made the last call.
     pub stack_limit_bytes: u64 = 0
     priv used_inputs: u64 = 0
+    /// The most that was in use beyond the memory limit after a block was made, and what that block took beyond its size.
+    priv over_limit_bytes: u64 = 0
+    priv block_rounding_bytes: u64 = 0
 }
 
 /// True if the bundle called `Math.random()` since the runtime opened. Values kept from an earlier

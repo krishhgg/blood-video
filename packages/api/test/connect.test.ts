@@ -10,10 +10,14 @@ const timers: (() => void)[] = [];
 let project!: Project;
 /** How often the API made a writer of the host. */
 let made = 0;
+/** What had happened each time that the API said that loading is over. */
+const told: { loaded: string[]; rendered: number }[] = [];
+let rendered = 0;
 Object.assign(globalThis, {
   setTimeout: (run: () => void) => timers.push(run),
   bloodVideo: {
     connect: (given: Project) => void (project = given),
+    loaded: () => void told.push({ loaded: [...loaded], rendered }),
     SceneWriter: function (frame: number) {
       made++;
       return new ScriptWriter(frame);
@@ -73,7 +77,7 @@ const loaded: string[] = [];
 setTimeout(() => void Promise.resolve().then(() => setTimeout(() => loaded.push("second"), 20)), 1000);
 setInterval(() => loaded.push("tick"), 20_000);
 // Later than the script itself, as a project may do it.
-setTimeout(() => registerRoot(() => Object.entries({ Font, Broken, Audio, Forgets, Busy, Styles, Catches }).map(([id, component]) => h(Composition, { key: id, id, component, ...size }))), 5);
+setTimeout(() => registerRoot(() => (rendered++, Object.entries({ Font, Broken, Audio, Forgets, Busy, Styles, Catches }).map(([id, component]) => h(Composition, { key: id, id, component, ...size })))), 5);
 
 /** Has every message so far, as each one builds on the ones before. */
 const replayer = new Replayer();
@@ -92,6 +96,8 @@ test("a project cannot reach what the host offers", () => {
 test("lists and evaluates through bloodVideo.connect()", async () => {
   assert.deepEqual((await settle(project.compositions({ props: {} }))).map(({ id }) => id), ["Font", "Broken", "Audio", "Forgets", "Busy", "Styles", "Catches"]);
   assert.deepEqual(loaded, ["second", "tick"]);
+  const once = [{ loaded: ["second", "tick"], rendered: 0 }];
+  assert.deepEqual(told, once, "after the timers of the project, before its first component");
   const evaluate = async (composition: string, frame: number) => {
     const { diagnostics, fonts, stack } = await evaluated(composition, frame);
     return { tree: replayer.tree(), codes: diagnostics.map(({ code }) => code), fonts: fonts.map(({ url }) => url), stack };
@@ -108,6 +114,8 @@ test("lists and evaluates through bloodVideo.connect()", async () => {
   assert.ok(turns > 2000 && turns < 10_000, `${turns} turns`);
   assert.deepEqual((await evaluate("Font", 4)).tree[0]!.children, [{ text: "4" }]);
   assert.deepEqual(project.waitingFor(), []);
+  assert.deepEqual(told, once, "only once");
+  assert.ok(rendered > 1);
 });
 
 test("a project cannot take the result out of a promise", async () => {

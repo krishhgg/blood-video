@@ -472,8 +472,11 @@ test "without memory, a call ends with an error and the process goes on" {
             (100000u64, "await Array.fromAsync([1])"),
             (100000u64, "[...Iterator.zip([[1]])]"),
             (100000u64, "[...Iterator.zipKeyed({ a: [1] })]"),
+            (100000u64, "const all = []; for (let i = 0; i < 4; i++) all.push(new Uint8Array(20001))"),
+            (100000u64, "new Uint8Array(70001)"),
             (500000u64, "const o = {}; const much = 'x'.repeat(400000); for (let i = 0; i < 400; i++) o['k' + i] = i"),
         ]
+        let over = 0u32
         for (start, body) in cases {
             let failed = 0u32
             let done = false
@@ -488,7 +491,13 @@ test "without memory, a call ends with an error and the process goes on" {
                     .Ok(_) => "",
                     .Err(e) => "$e",
                 }
-                assert rt.stats().heap_allocated_bytes <= limit
+                // One block may go over the limit by its rounding, and none after it.
+                let stats = rt.stats()
+                assert stats.heap_allocated_bytes <= limit + stats.over_limit_bytes
+                assert stats.over_limit_bytes <= stats.block_rounding_bytes
+                if stats.over_limit_bytes > 0 {
+                    over += 1
+                }
                 if error == "" {
                     done = true
                     break
@@ -499,5 +508,6 @@ test "without memory, a call ends with an error and the process goes on" {
             }
             assert done && failed > 10
         }
+        assert over > 0
     }
 }
