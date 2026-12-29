@@ -432,6 +432,7 @@ function only(name: string, known: object, message: string, fix: string): object
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
+    ownKeys: () => refuse("browserGlobal", `the list of what is in ${name}`, message, fix),
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });

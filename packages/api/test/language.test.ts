@@ -33,6 +33,24 @@ test("structuredClone() refuses what is not plain data, at any depth", () => {
   assert.equal(refusal(() => cloned({ a: Symbol("s") })), "structuredClone() of a symbol");
 });
 
+test("structuredClone() leaves out what a getter has deleted by then", () => {
+  const make = () => {
+    const one = { get first() { delete (one as { second?: number }).second; return 1; }, second: 2, third: 3 };
+    return one;
+  };
+  assert.deepStrictEqual(cloned(make()), structuredClone(make()));
+  assert.deepEqual(Object.keys(cloned(make()) as object), ["first", "third"]);
+});
+
+test("structuredClone() takes empty options and refuses others", () => {
+  for (const options of [undefined, null, {}, { transfer: undefined }, { transfer: [] }]) assert.deepEqual(cloned({ a: 1 }, options), structuredClone({ a: 1 }, options as never));
+  const buffer = new ArrayBuffer(8);
+  for (const options of [{ transfer: [buffer] }, { transfer: [1] }, { transfer: 5 }, { transfer: null }, 5, "text"]) assert.equal(refusal(() => cloned({ a: 1 }, options)), "structuredClone() with options");
+  assert.equal(buffer.byteLength, 8);
+  assert.throws(() => cloned(...([] as unknown as [unknown])), TypeError);
+  assert.throws(() => (structuredClone as () => unknown)(), TypeError);
+});
+
 test("Intl.getCanonicalLocales() gives what Node gives, or refuses", () => {
   const letters = [..."abcdefghijklmnopqrstuvwxyz"];
   const pairs = letters.flatMap((a) => letters.map((b) => a + b));

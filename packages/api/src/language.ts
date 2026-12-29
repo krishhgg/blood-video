@@ -2,7 +2,11 @@
 import { refuse } from "./problem.ts";
 
 /** https://html.spec.whatwg.org/multipage/structured-data.html#dom-structuredclone, for what JSON could hold, undefined, bigints and loops. */
-export function structuredClone(value: unknown): unknown {
+export function structuredClone(value?: unknown, options?: unknown): unknown {
+  if (arguments.length === 0) throw new TypeError("structuredClone() needs a value");
+  // A browser takes the listed objects away from the caller, and throws if there is something else in the list.
+  const transfer = Object(options) === options ? (options as { transfer?: unknown }).transfer : (options ?? undefined);
+  if (transfer !== undefined && !(Array.isArray(transfer) && transfer.length === 0)) refuse("browserGlobal", "structuredClone() with options", "nothing can be transferred here", "Leave the options out.");
   const copies = new Map<object, object>();
   const copy = (one: unknown): unknown => {
     if (typeof one === "function" || typeof one === "symbol") return refuseClone(`a ${typeof one}`);
@@ -14,7 +18,10 @@ export function structuredClone(value: unknown): unknown {
     if (prototype !== (isList ? Array.prototype : Object.prototype) && (isList || prototype !== null)) return refuseClone("an object of a class");
     const made: object = isList ? new Array(one.length) : {};
     copies.set(one, made);
-    for (const name of Object.keys(one)) Object.defineProperty(made, name, { value: copy((one as Record<string, unknown>)[name]), writable: true, enumerable: true, configurable: true });
+    for (const name of Object.keys(one)) {
+      if (!Object.hasOwn(one, name)) continue; // A getter before it has deleted it.
+      Object.defineProperty(made, name, { value: copy((one as Record<string, unknown>)[name]), writable: true, enumerable: true, configurable: true });
+    }
     return made;
   };
   return copy(value);
