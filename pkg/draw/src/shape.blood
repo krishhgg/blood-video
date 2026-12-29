@@ -27,6 +27,8 @@ priv struct Shape {
     /// The rows it touches.
     top: u64
     bottom: u64
+    /// Whether coverage goes to the nearest byte, as for a clip that is a box. Else it is rounded down.
+    nearest: bool
 }
 
 /// Which pixels of one row are covered. All in `full_from..full_to` are covered completely, and
@@ -45,7 +47,7 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
     let c = r.radii
     // A box with upright sides keeps its place, to 1/256 px.
     let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
-    let exact = !square.contains(false) && ((m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 && m.d == 0.0))
+    let exact = !square.contains(false) && is_axial(m)
     let spots: Vec<Spot> = []
     let size = Spot { x: width.to_f64(), y: height.to_f64() }
     // Clockwise from the left end of the top left corner. A corner goes from one side to the next.
@@ -53,6 +55,32 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
     add_corner(mut spots, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact, size)
     add_corner(mut spots, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact, size)
     add_corner(mut spots, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact, size)
+    joined(move spots, size, false)
+}
+
+/// Whether upright sides stay upright or become level.
+priv fn is_axial(m: Matrix) -> bool { (m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 && m.d == 0.0) }
+
+/// The outline of a clip. One that is a box on the surface too is rounded in another way than a filled box:
+/// if all four sides are on whole pixels after rounding to 1/4 px, they stay there. Else only the heights are
+/// rounded to 1/4 px.
+priv fn outline_of_clip(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape {
+    let c = r.radii
+    if !(is_axial(m) && is_square(c.top_left) && is_square(c.top_right) && is_square(c.bottom_right) && is_square(c.bottom_left)) { return outline(r, m, width, height) }
+    let (x, y) = (r.rect.x.to_f64(), r.rect.y.to_f64())
+    let (p, q) = (place(m, Spot { x, y }), place(m, Spot { x: x + r.rect.width.to_f64(), y: y + r.rect.height.to_f64() }))
+    let whole = true
+    for v in [p.x, p.y, q.x, q.y] {
+        let near = to_step(v, 4.0)
+        if near != near.floor() { whole = false }
+    }
+    let to_side: fn(f64, bool) -> f64 = { v, whole => if whole { to_step(v, 4.0) } else { (v * 256.0).floor() / 256.0 } }
+    let (left, right, top, bottom) = (to_side(p.x, whole), to_side(q.x, whole), to_step(p.y, 4.0), to_step(q.y, 4.0))
+    joined([Spot { x: left, y: top }, Spot { x: right, y: top }, Spot { x: right, y: bottom }, Spot { x: left, y: bottom }], Spot { x: width.to_f64(), y: height.to_f64() }, true)
+}
+
+/// The shape with these corners, as far as it is on a surface of `size`.
+priv fn joined(move spots: Vec<Spot>, size: Spot, nearest: bool) -> Shape {
     let inside = cut(move spots, size.x, size.y)
     let edges: Vec<Edge> = []
     let n = inside.len()
@@ -63,12 +91,12 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
         if py < qy { edges.push(Edge { ax: px, ay: py, bx: qx, by: qy, sign: 1 }) }
         if py > qy { edges.push(Edge { ax: qx, ay: qy, bx: px, by: py, sign: -1 }) }
     }
-    if edges.is_empty() { return Shape { edges, top: 0, bottom: 0 } }
+    if edges.is_empty() { return Shape { edges, top: 0, bottom: 0, nearest } }
     edges.sort_by { a, b => a.ay.cmp(b.ay) }
     let bottom = 0i64
     for e in edges { bottom = std.num.max(bottom, e.by) }
     let top = edges[0].ay / ONE
-    Shape { edges, top: top.to_u64(), bottom: ((bottom + ONE - 1) / ONE).to_u64() }
+    Shape { edges, top: top.to_u64(), bottom: ((bottom + ONE - 1) / ONE).to_u64(), nearest }
 }
 
 @inline
@@ -272,14 +300,14 @@ priv fn cover(s: Shape, y: u64, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
     let sum = 0i64
     for x in left.from..std.num.min(left.to, width) {
         sum += cells[x]
-        out[x] = to_coverage(sum)
+        out[x] = to_coverage(sum, s.nearest)
     }
-    let middle = to_coverage(sum)
+    let middle = to_coverage(sum, s.nearest)
     let (middle_from, middle_to) = (std.num.min(left.to, width), std.num.min(right.from, width))
     for x in middle_from..middle_to { out[x] = middle }
     for x in middle_to..std.num.min(right.to, width) {
         sum += cells[x]
-        out[x] = to_coverage(sum)
+        out[x] = to_coverage(sum, s.nearest)
     }
     for x in left.from..left.to { cells[x] = 0 }
     for x in right.from..right.to { cells[x] = 0 }
@@ -310,11 +338,11 @@ priv fn floor_div(a: i64, b: i64) -> i64 {
     if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
 }
 
-/// 1/256 px each, rounded down. A whole pixel is 255.
+/// 1/256 px each, rounded down, or 1/255 px each to the nearest. A whole pixel is 255.
 @inline
-priv fn to_coverage(doubled: i64) -> u8 {
+priv fn to_coverage(doubled: i64, nearest: bool) -> u8 {
     let area = if doubled < 0 { -doubled } else { doubled }
-    std.num.min(area / (FULL / 256), 255).to_u8()
+    if nearest { std.num.min((area * 255 + FULL / 2) / FULL, 255).to_u8() } else { std.num.min(area / (FULL / 256), 255).to_u8() }
 }
 
 /// Adds a piece inside one row that goes from `x0` to `x1`. `height` is negative for an edge going up.

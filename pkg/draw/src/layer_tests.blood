@@ -1,0 +1,226 @@
+namespace bvideo.draw
+
+/// `r,g,b,a` as CSS writes it.
+priv fn rgba_of(field: str) -> bvideo.contract.Color {
+    let v = numbers(field)
+    bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
+}
+
+/// Adds one part of a drawing as testdata/capture_layers.mjs writes it. `open` has what `end` closes.
+priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let word = part.split(" ")
+    let v = [(std.num.parse_f64(w) ?? 0.0).to_f32() for w in word[1..word.len()]]
+    match word[0] {
+        "group" => {
+            add(mut s, .PushLayer { opacity: v[0] })
+            open.push(.PopLayer)
+        },
+        "move" => {
+            add(mut s, .PushTransform { matrix: bvideo.contract.Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] } })
+            open.push(.PopTransform)
+        },
+        "clip" => {
+            add(mut s, .PushClip { shape: rounded(box(v[0], v[1], v[2], v[3]), v[4], v[4], v[4], v[4]) })
+            open.push(.PopClip)
+        },
+        "end" => if (try open.pop()) is .Ok(end) { add(mut s, end) },
+        "text" => write(mut s, .Poppins, v[2].to_f64(), rgba_of(word[4]), v[0].to_f64(), v[1].to_f64(), word[5])?,
+        "image" => {
+            let (number, w, h) = if word[5] == "alpha" { (1u32, 37.0f32, 24.0f32) } else { (0u32, 48.0f32, 36.0f32) }
+            add(mut s, .DrawImage { image: number, from: box(0.0, 0.0, w, h), to: box(v[0], v[1], v[2], v[3]) })
+        },
+        "crop" => add(mut s, .DrawImage { image: if word[9] == "alpha" { 1u32 } else { 0 }, from: box(v[4], v[5], v[6], v[7]), to: box(v[0], v[1], v[2], v[3]) }),
+        "run" => {
+            let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
+            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0] + v[2], v[1]), stops: ends })
+        },
+        kind => {
+            let r = v[5]
+            let shape = rounded(box(v[0], v[1], v[2], v[3]), r, r, r, r)
+            let color = rgba_of(word[5])
+            if kind == "ring" { add(mut s, .FillRing { outer: shape, inner: shape.inside(v[6], v[6], v[6], v[6]) ?? shape, color }) } else { add(mut s, .FillRoundedRect { shape, color }) }
+        },
+    }
+}
+
+// Texts, round corners, turned edges and gradients differ a little from Chromium also without a group. The
+// cases with one of these are listed here, and all others have to be equal.
+priv const NEARLY: [str; 11] = ["round fill", "ring", "fill in a round clip", "turned", "round clip around", "group in a clip", "only", "text", "translucent text", "run", "translucent run"]
+
+/// Images that differ in a few pixels for another reason than the group, with the most pixels and steps:
+/// those inside one row or column of pixels, scaled ones that a clip cuts off inside of a pixel, and those with a
+/// place that falls exactly between two weights (docs/drawing.md, "Places in images").
+priv fn allowance(name: str) -> Option<(u64, u32)> {
+    for (start, pixels, steps) in [("part 8 8 0.5 ", 18u64, 1u32), ("part 8.25 8 0.5 ", 18, 1), ("part 8 8 20 0.25 ", 18, 1), ("clip moved by 0.1 0.3", 1, 3), ("image 8 8 30 20 alpha in 10 9 30 22", 19, 9)] {
+        if name.starts_with(start) { return .Some((pixels, steps)) }
+    }
+    if name.starts_with("clip ") && name.contains(" in eighths, image") { .Some((58, 1)) } else { .None }
+}
+
+test "groups with an opacity have the bytes of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/layers.png")?, image.Caps.default())?
+        let (cases, equal) = (0u64, 0u64)
+        let all: Vec<u8> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/layers.tsv")?.lines() {
+            let field = line.split("\t")
+            let s = sheet()
+            s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
+            for (i, name) in [(0u8, "even"), (1, "alpha")] {
+                s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
+                s.drawer.add_picture(hash(i), noise(name)?)
+            }
+            let open: Vec<bvideo.contract.Command> = []
+            add_part(mut s, "image 4 4 48 36 even", mut open)?
+            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+            let frame = s.drawer.draw(s.list, [])?
+            let d = compare(frame.bytes, crop(want.pixels, want.w.to_u64(), [cases % 10 * 56, cases / 10 * 44, 56, 44]), 56, 44)
+            if allowance(field[0]) is .Some((pixels, steps)) {
+                assert d.pixels <= pixels && d.largest <= steps
+                if d.pixels == 0 { equal += 1 }
+            } else if NEARLY.any({ n => field[0].starts_with(n) }) {
+                // Gradients differ by the dither in many pixels, and the others at their edges.
+                assert d.largest <= 2 || (d.pixels <= 190 && d.largest <= 49 && d.ssim >= 0.99)
+            } else {
+                assert d.pixels == 0
+                equal += 1
+            }
+            all.push_bytes(frame.bytes)
+            cases += 1
+        }
+        assert cases == 433 && equal == 362
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "f7f08eaa19afd3b5979e1be1339929770728befcc8719160752dde740dc78cb5"
+    }
+}
+
+test "opacity" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        let open: Vec<bvideo.contract.Command> = []
+        for part in ["group 0.5", "fill 20 20 150 120 47,111,122,1 0", "fill 100 80 150 120 192,86,106,1 0", "end"
+            "group 0.5", "fill 320 20 150 120 47,111,122,1 0", "end", "group 0.5", "fill 400 80 150 120 192,86,106,1 0", "end"
+            "group 0.8", "fill 340 240 200 90 124,154,94,1 0", "group 0.25", "fill 340 240 100 50 18,40,46,1 0", "end", "end"
+            "group 0", "fill 580 20 40 40 18,40,46,1 0", "end"] { add_part(mut s, part, mut open)? }
+        add(mut s, .PushLayer { opacity: 0.35 })
+        write(mut s, .Serif, 48.0, hex(0x12282e, 1.0), 20.0, 298.0, "Quiet water")?
+        add(mut s, .PopLayer)
+        check_sheet("opacity", mut s, [[15, 245, 265, 70]])?
+    }
+}
+
+/// `count` groups inside each other, twice, around one box.
+priv fn stacked(count: u64, width: u32) -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = []
+    for _ in 0..2 {
+        for _ in 0..count { commands.push(.PushLayer { opacity: 0.9 }) }
+        commands.push(fill(box(0.0, 0.0, 1.0, 1.0), WHITE))
+        for _ in 0..count { commands.push(.PopLayer) }
+    }
+    small(width, 1, commands)
+}
+
+test "layers inside each other have one limit, in bytes" {
+    provide { std.tasks.PoolTasks } {
+        // Exactly 32 layers fit, and the inner group needs none.
+        assert problem(stacked(33, 4096)) == .None
+        assert problem(stacked(34, 4096)) == .Some(Error.TooManyLayers { command: 0 })
+        assert problem(stacked(35, 3840)) == .None
+        assert problem(stacked(36, 3840)) == .Some(Error.TooManyLayers { command: 0 })
+        // As deep as a list can be.
+        assert problem(stacked(1024, 128)) == .None
+        assert problem(stacked(1024, 129)) == .Some(Error.TooManyLayers { command: 6 })
+        // One that cannot be seen costs nothing.
+        let hidden = stacked(36, 3840)
+        for i in [0u64, 73] { hidden.commands[i] = .PushLayer { opacity: 0.0 } }
+        assert problem(hidden) == .None
+    }
+}
+
+/// `is_plain` as docs/drawing.md says it, from all edges of all clips.
+priv fn is_plain_slowly(shapes: Vec<Shape>, area: Area, height: u64, uncut: bool) -> bool {
+    let (top, bottom) = ((std.num.max(area.top, 1) - 1).to_i64() * ONE, std.num.min(area.bottom + 1, height).to_i64() * ONE)
+    let (boxes, straight) = (true, true)
+    for shape in shapes {
+        // The rows that both sides cover.
+        let covered = 0i64
+        for e in shape.edges {
+            let whole = e.ax % ONE == 0
+            if e.ax != e.bx || !whole || e.ay % ONE != 0 || e.by % ONE != 0 { boxes = false }
+            let (from, to) = (std.num.max(e.ay, top), std.num.min(e.by, bottom))
+            if from >= to { continue }
+            covered += to - from
+            let beside = e.ax <= area.left.to_i64() * ONE || e.ax >= area.right.to_i64() * ONE
+            if e.ax != e.bx || !(beside || whole && !uncut) { straight = false }
+        }
+        if covered != 2 * (bottom - top) { straight = false }
+    }
+    boxes || straight
+}
+
+test "the sides of clips say the same as all of their edges" (seed: u64) {
+    let r = std.rand.seeded(seed)
+    let plain = [0u64, 0]
+    for _ in 0..3000 {
+        let shapes: Vec<Shape> = []
+        let sides = NO_SIDES
+        let room = Area { left: 0, top: 0, right: 40, bottom: 40 }
+        for _ in 0..1 + r.below(3) {
+            // In halves of a pixel, often beyond the surface.
+            let at_half: fn(u64) -> f32 = { v => v.to_f32() / 2.0 }
+            let (x, y) = (at_half(r.below(40)) - 8.0, at_half(r.below(40)) - 8.0)
+            let radius: [f32; 4] = [0.0; 4]
+            for v in mut radius { v = [0.0f32, 0.0, 3.0, 8.0][r.below(4)] }
+            let turned = [IDENTITY, IDENTITY, IDENTITY, Matrix { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 40.0, f: 0.0 }, Matrix { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 6.0, f: -2.0 }][r.below(5)]
+            let shape = outline_of_clip(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3]), turned, 40, 40)
+            room = common(room, area_of(shape, 40))
+            sides = within(sides, sides_of(shape))
+            shapes.push(shape)
+        }
+        let (left, top) = (r.below(36), r.below(36))
+        let area = Area { left, top, right: left + 1 + r.below(40 - left), bottom: top + 1 + r.below(40 - top) }
+        // A group outside of the clips is not drawn at all.
+        if is_empty(common(area, room)) { continue }
+        for uncut in [false, true] {
+            let slow = is_plain_slowly(shapes, area, 40, uncut)
+            assert is_plain(sides, area, 40, uncut) == slow
+            plain[if slow { 1u64 } else { 0 }] += 1
+        }
+    }
+    assert plain[0] > 200 && plain[1] > 200
+}
+
+test "alpha and opacity are multiplied in f32" {
+    // In f64 both products end just below a half: 0.7 * 255, and 25 * 0.7.
+    assert rgba(hex(0xffffff, 0.7), 1.0).a == 179 && rgba(hex(0xffffff, 0.7), 0.9).a == 161
+    assert rgba(hex(0xffffff, 25.0 / 255.0), 0.7).a == 18
+}
+
+/// Whether one clip, of 100 by 100 px, is plain for these rows and columns.
+priv fn plain_for(clip: bvideo.contract.RoundedRect, area: Area, uncut: bool) -> bool {
+    is_plain(sides_of(outline_of_clip(clip, IDENTITY, 100, 100)), area, 100, uncut)
+}
+
+test "a clip is plain if it only cuts at whole pixels near the group" {
+    let area = Area { left: 20, top: 20, right: 60, bottom: 50 }
+    let square: fn(f32, f32, f32, f32) -> bvideo.contract.RoundedRect = { x, y, w, h => rounded(box(x, y, w, h), 0.0, 0.0, 0.0, 0.0) }
+    // Round at the top only, or at the bottom only. One more row has to be straight.
+    for (y, plain) in [(12.0f32, true), (13.0, false)] {
+        assert plain_for(rounded(box(0.0, y - 1.0, 100.0, 80.0), 8.0, 8.0, 0.0, 0.0), area, false) == plain
+        assert plain_for(rounded(box(0.0, 0.0, 100.0, 71.0 - y), 0.0, 0.0, 8.0, 8.0), area, false) == plain
+    }
+    // At the edges of the surface there is no row more.
+    assert plain_for(rounded(box(0.5, -20.0, 90.0, 140.0), 8.0, 8.0, 8.0, 8.0), Area { left: 20, top: 0, right: 60, bottom: 100 }, false)
+    // A box on whole pixels may cut anything. Others not on the rows, and only at whole columns.
+    assert plain_for(square(30.0, 30.0, 10.0, 10.0), area, false) && plain_for(square(30.0, 30.0, 10.0, 10.0), area, true)
+    assert !plain_for(square(30.0, 30.5, 10.0, 9.5), area, false) && !plain_for(square(30.0, 30.0, 10.0, 9.5), area, false)
+    let sides = rounded(box(30.0, 0.0, 20.0, 100.0), 4.0, 4.0, 4.0, 4.0)
+    assert plain_for(sides, area, false) && !plain_for(sides, area, true)
+    for (x, w, plain) in [(20.5f32, 60.0f32, false), (10.0, 49.5, false), (19.5, 60.0, true), (10.0, 50.5, true)] { assert plain_for(square(x, 0.0, w, 100.0), area, false) == plain }
+}
+
+test "an image is shown as it is only at its own size on whole pixels" {
+    let as_is: fn(f64, f64, f64, f64) -> bool = { a, d, e, f => is_as_is(View { picture: 0, copy: .None, map: Matrix { a, b: 0.0, c: 0.0, d, e, f }, part: Cut { x: 0, y: 0, width: 4, height: 4 } }) }
+    assert as_is(1.0, 1.0, -3.0, 5.0)
+    assert !as_is(0.5, 1.0, 0.0, 0.0) && !as_is(1.0, -1.0, 0.0, 0.0) && !as_is(1.0, 1.0, 0.5, 0.0) && !as_is(1.0, 1.0, 0.0, 0.5)
+}

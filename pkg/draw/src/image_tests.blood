@@ -194,17 +194,21 @@ test "an upright picture does not touch what it does not cover" {
 
 test "nothing changes a pixel with a coverage of 0" {
     let span = Span { from: 0, to: 1, full_from: 1, full_to: 1 }
-    for there in 0..256u64 {
-        for alpha in [1u8, 128, 255] {
-            let v = there.to_u8()
-            let source: Vec<u8> = [0, alpha, 0, alpha]
-            let row: Vec<u8> = [v, v, v, 255]
-            let before = row.clone()
-            blend_picture(mut row, 0, source, [0], span, true)
-            blend_picture(mut row, 0, source, [0], span, false)
-            blend_row(mut row, 0, source, [0], span)
-            blend_solid(mut row, 0, Rgba { r: 0, g: alpha, b: 0, a: alpha }, [0], span)
-            assert row == before
+    for v in 0..256u64 {
+        // An opaque background, and one that is as strong as its alpha allows.
+        for back in [255u8, v.to_u8()] {
+            for alpha in [1u8, 128, 255] {
+                let source: Vec<u8> = [0, alpha, 0, alpha]
+                let row: Vec<u8> = [v.to_u8(), v.to_u8(), 0, back]
+                let before = row.clone()
+                for either in [true, false] {
+                    blend_picture(mut row, 0, source, [0], span, either)
+                    blend_layer(mut row, 0, mut source.clone(), 90, [0], span, either)
+                }
+                blend_row(mut row, 0, source, [0], span)
+                blend_solid(mut row, 0, Rgba { r: 0, g: alpha, b: 0, a: alpha }, [0], span)
+                assert row == before
+            }
         }
     }
 }

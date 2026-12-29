@@ -5,28 +5,30 @@
 ```blood
 let drawer = bvideo.draw.Drawer.new(32_000_000, 500_000_000)   // bytes of glyphs and of pictures to keep
 drawer.add_font(sha256, 0, move font)                // for each font in the list's resources
-drawer.add_picture(sha256, move picture)             // for each picture, from bvideo.picture.decode
+drawer.add_picture(sha256, move picture)             // for each picture, as bvideo.picture.decode returns it
 let frame = provide { std.tasks.PoolTasks } { drawer.draw(list, move buffer)? }
 ```
 
-Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictures are made smaller once. What it keeps never changes a pixel, whatever the limits and the order of the frames. It always keeps the last mask, also with a limit of 0. The second limit counts the pictures and their smaller copies. The copies that were not used for the longest time go first, before the next frame. The pictures themselves stay, even if they are over the limit alone. A list that names a font or a picture that was not added fails with `Missing`.
+Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictures are made smaller once. What it keeps never changes a pixel, whatever the limits and the order of the frames. It always keeps the last mask, also with a limit of 0. The second limit counts the pictures and their smaller copies. The copies that were not used for the longest time go first, before the next frame. The pictures themselves stay, even if they are over the limit alone. A list that names a font or a picture that was not added fails with `Missing`. Pictures have to be multiplied by alpha: no colour may be above the alpha of its pixel. `bvideo.picture.decode` makes only such pictures, also from damaged files. `add_picture` does not check it, and one made by hand in another way gives wrong colours.
 
 `frame` is the `CpuFrame` of [media.md](contracts/media.md): 8 bits per channel, multiplied by alpha, without padding. The pixels are drawn in place in `buffer`, so handing them to an encoder needs no copy. Its alpha is marked `Opaque` when every pixel is.
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs and images. Opacity layers and shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs, images and opacity layers. Shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
 ## Limits
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
+- **Layers.** Opacity layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
 - **Stops.** The time for a pixel of a gradient grows with the logarithm of the number of stops.
+- **Groups.** A clip is looked at once, when it opens, and a group takes the same time below any number of clips.
 
 ## The same bytes everywhere
 
@@ -34,7 +36,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - Coverage and blending use whole numbers.
 - The picture is drawn in bands of 32 rows, in parallel. A row depends only on the list, so the number of threads and the band height change nothing.
 
-Tests pin the SHA-256 of four pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
+Tests pin the SHA-256 of five pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
 
 ## Drawing like Chromium
 
@@ -42,6 +44,7 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 
 - **Coverage** is the area of the outline in each pixel, in 1/256 and rounded down. A whole pixel is 255.
 - **Upright boxes** without round corners have their corners rounded to 1/256 px, halves up.
+- **Clips that are boxes** are rounded in another way. If all four sides are on whole pixels after rounding to 1/4 px, they stay there. So a box moved by 0.1 px cuts nothing off. Else the sides keep their place, rounded down to 1/256 px, and the upper and lower ends go to 1/4 px. The coverage of a pixel goes to the nearest byte. The 72 captures with fills in such clips have the bytes of Chromium.
 - **Every other outline** has the height of its points rounded to 1/4 px, halves up. A rounded box that is moved by 0.4 px therefore moves by 0.5 px vertically.
 - **One colour** is blended with whole numbers. Alpha becomes a byte `A`, and each channel the byte `S = round(c * A / 255)`, where `c` is the CSS colour. With the coverage `k`, the source is `S * (k + 1) >> 8` and `A * (k + 1) >> 8`. What is there counts `there * (256 - alpha) >> 8`. This rounds down, and the loss adds up in a stack of layers. The rule was found by trying formulas against captures, not from source.
 - **Upright images**, also mirrored or turned by 180 degrees, are blended with one rounding, down: `(color * (k + 1) + there * (256 - floor(alpha * (k + 1) / 255))) >> 8`. A covered pixel has `k = 255`. This holds for `k > 0` only: with 0 the formula could still take one step from the pixel, so leave it as it is. [Scaling images](contracts/display-list.md#scaling-images) has the filter.
@@ -55,10 +58,39 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 
 The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. Over the 80 sheared corners it is 0.043 px. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
 
+### Opacity
+
+An opacity `o` between 0 and 1 becomes the byte `round(255 o)`. If that is 0, nothing is drawn. Else the weight is `w`, the byte plus 1. All of this was found by trying formulas against captures from Linux x86-64.
+
+**One drawing alone** in its group gets the opacity directly, and there is no layer. This holds for a box, a ring, a gradient and an image. It does not hold for text, or if a transform, a clip or another group is inside. Everything else gets a layer.
+
+What counts as a drawing or a group inside:
+
+- **Not drawings that nobody can see:** clear ones except for text, and those that lie outside of the picture or of the box around a clip that is open there.
+- **But a gradient counts, even if all of its stops are clear.** So does a ring without width. We draw these as if they could be seen, and Chromium does the same for the clear gradient. If a gradient has `start == end`, it counts as one colour, the last one, and then it does not count if that is clear.
+- **Not a group with an opacity of 1, or one with nothing in it that counts.** What is inside a group with an opacity of 1 belongs to the group around it.
+- **Not a group with an opacity below 0.0004.** From there up to 0.00196 its byte is 0 and nothing of it is drawn, but the group around it gets a layer.
+
+- **One colour**: the alpha byte `A` becomes `round(A o)`. The division by 255 and the product are in `f32`: 0.7 and 0.9 give 161, and `f64` would give 160. Then it is blended as above.
+- **A gradient**: its colours are multiplied by `o` before anything is rounded.
+- **A whole image at its own size, or at that of its smaller copy, on whole pixels**, not mirrored, not a part of the image, and under transforms that only move: `(color * w + there * (256 - floor(alpha * w / 255))) >> 8`.
+- **Other upright images**: first `color * w >> 8` and the same for alpha, then as above. If each pixel of the image, or of its smaller copy, still falls exactly on one of the frame, pixels that the image covers only partly are rounded once more: `C = color * (k + 1) >> 8`, the same for alpha, and then `C + (there * (256 - alpha) >> 8)`.
+- **All other images**: first `(color * (w - 1) + 255) >> 8` and the same for alpha, then as above.
+
+**A layer** is blended like a whole image at its own size. If a clip around it is not plain, it is blended like the other upright images, over its whole area. The same holds for such an image.
+
+**Plain clips** are, first, those that are all boxes on whole pixels. Second, clips whose sides run straight down along all rows of the layer, and along one row more above and below. They may cut the layer off at a whole pixel, but no column of the layer may be covered partly. They may not cut off an image. So a round clip far away from the layer is plain, and one whose corners reach its rows is not.
+
+`capture_layers.mjs` records 433 drawings over noise, most of them in groups. 362 of them have the bytes of Chromium in every pixel. 26 others have texts, round corners, turned edges or gradients, which differ a little also without a group, and the opacity makes that smaller. The last 45 have images, and differ by 1 step in up to 58 pixels, except for the places between two weights below.
+
 ### Known differences
 
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
+- **Slim images.** An image that lies inside of one row or one column of pixels covers 1 step less in Chromium than we draw. The same holds for a box.
+- **Scaled images in a clip.** If a transform scales an image to exactly its own size, and a clip that is a box ends inside of a pixel, the pixels at that edge can differ by 1 step.
+- **Plain clips.** Two ways to blend a layer differ by at most 1 step, and Chromium chooses by the clips around it. Our rule for that is in "Opacity". Where it should choose wrongly, the steps add up: 25 layers with an opacity of 1% to 3% on top of each other differ by up to 25 steps on a dark ground.
+- **Places in images cut by a clip.** Chromium counts the columns of an image from the edge of a clip that is a box, and we count from the edge of the image. If a place falls exactly between two weights, this can change it. In 2 of 16 captures of scaled images in such clips one column differs, by up to 9 steps.
 - **Places in images on large pages.** Where a place in an upright image falls exactly between two weights of the filter, the last digit decides. That digit depends on where the picture stands on the page. For Chromium it is the place in the browser's own tile, as far as the captures show, and for us the place in the frame. So whole rows or columns of a scaled image can differ, and more on noise than on photos. On pages of up to 480 by 360 px it hardly happens: of 410,935 pixels of scaled noise none differs by more than 1 step, and 78 by 1. In the 62 upright cells of `images.png` one column of one cropped image differs, by up to 13 steps. On the page `image-translucent` seven columns differ by 1 step, and none if we count from the tile. We do not, because a frame must not depend on tiles.
 - **Last digits in turned images.** Our numbers are more exact than Chromium's. Inside a turned or skewed image 1 or 2 pixels of 100 differ, by 1 step.
 - **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
@@ -81,6 +113,7 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | image-fixed | 0.99995 | 0 | 40 |
 | image-scaled | 0.99996 | 0 | 27 |
 | image-translucent | 0.99999 | 0 | 9 |
+| opacity | 0.99993 | 0 | 20 |
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
 

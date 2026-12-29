@@ -1,0 +1,167 @@
+namespace bvideo.draw
+
+// Opacity for a group. Chromium does not make a layer if the group shows only one thing: it gives the
+// opacity to that thing, which rounds differently. docs/drawing.md has the rules.
+
+/// Most memory for layers that lie inside each other, for each worker. A layer takes 4 * `BAND` bytes
+/// for each column of the surface, so 34 can be open at 3840 columns and 68 at 1920.
+pub const MAX_LAYER_BYTES: u64 = 16777216
+
+/// Pixels of the surface: columns `left..right` of rows `top..bottom`.
+@derive(Copy, Eq, Show)
+priv struct Area { left: u64, top: u64, right: u64, bottom: u64 }
+
+priv const NO_AREA: Area = Area { left: 0, top: 0, right: 0, bottom: 0 }
+
+priv fn is_empty(a: Area) -> bool { a.left >= a.right || a.top >= a.bottom }
+
+/// The smallest area with both.
+priv fn both(a: Area, b: Area) -> Area {
+    if is_empty(a) { return b }
+    if is_empty(b) { return a }
+    Area { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) }
+}
+
+/// What two areas share.
+priv fn common(a: Area, b: Area) -> Area {
+    Area { left: std.num.max(a.left, b.left), top: std.num.max(a.top, b.top), right: std.num.min(a.right, b.right), bottom: std.num.min(a.bottom, b.bottom) }
+}
+
+/// The pixels that a shape can touch.
+priv fn area_of(s: Shape, width: u32) -> Area {
+    if s.top >= s.bottom { return NO_AREA }
+    let (left, right) = (s.edges[0].ax, s.edges[0].ax)
+    for e in s.edges {
+        left = std.num.min(left, std.num.min(e.ax, e.bx))
+        right = std.num.max(right, std.num.max(e.ax, e.bx))
+    }
+    let side = width.to_i64()
+    Area { left: std.num.clamp(left / ONE, 0, side).to_u64(), top: s.top, right: std.num.clamp((right + ONE - 1) / ONE, 0, side).to_u64(), bottom: s.bottom }
+}
+
+priv fn area_of_text(t: Text) -> Area {
+    let all = NO_AREA
+    for s in t.stamps { all = both(all, Area { left: s.left, top: s.top, right: s.left + s.width, bottom: s.top + s.height }) }
+    all
+}
+
+/// A group while the list is read.
+priv struct Group {
+    opacity: f32
+    /// Its `PushLayer` in the list.
+    command: u64
+    /// Where its steps begin.
+    step: u64
+    /// What the clips around it leave, and how many of those there are.
+    room: Area
+    fences: u64
+    area: Area
+    /// How many things can be seen, and the command and the step of the last one.
+    seen: u64
+    last: (u64, u64)
+    /// Whether it needs a layer even with one thing in it.
+    real: bool
+    /// Layers inside each other, without this one.
+    depth: u64
+}
+
+/// The weight of a layer in 1/256. None if it cannot be seen.
+priv fn weight_of(opacity: f32) -> Option<u32> {
+    let byte = to_byte((opacity * 255.0).to_f64()).to_u32()
+    if byte == 0 { .None } else { .Some(byte + 1) }
+}
+
+/// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, clips: u64 }
+
+/// Draws a row of colours with an opacity over the row that begins at `start`. If the clips are `plain`, a pixel
+/// is covered completely or not at all, and everything is rounded once. Else the opacity is rounded first.
+priv fn blend_layer(mut rows: [u8], start: u64, mut colors: Vec<u8>, weight: u32, coverage: Vec<u8>, span: Span, plain: bool) {
+    if !plain {
+        fade(mut colors, weight, span, true)
+        blend_picture(mut rows, start, colors, coverage, span, true)
+        return
+    }
+    for x in span.from..span.to {
+        if coverage[x] == 0 { continue }
+        let left = 256 - colors[x * 4 + 3].to_u32() * weight / 255
+        for c in x * 4..x * 4 + 4 { rows[start + c] = ((colors[c].to_u32() * weight + rows[start + c].to_u32() * left) >> 8).to_u8() }
+    }
+}
+
+/// Multiplies colours with an opacity. Upright and other pictures round differently, as in `blend_picture`.
+priv fn fade(mut colors: Vec<u8>, weight: u32, span: Span, upright: bool) {
+    if weight == 256 { return }
+    for k in span.from * 4..span.to * 4 { colors[k] = (if upright { colors[k].to_u32() * weight >> 8 } else { (colors[k].to_u32() * (weight - 1) + 255) >> 8 }).to_u8() }
+}
+
+/// Where one or more clips cut straight down, in 1/65536 px.
+@derive(Copy, Eq, Show)
+priv struct Sides {
+    /// Whether all of them are boxes on whole pixels.
+    whole: bool
+    /// The rows in which both sides of all of them are upright.
+    top: i64
+    bottom: i64
+    /// Their innermost sides in these rows, and the innermost of those that lie inside of a pixel.
+    left: i64
+    right: i64
+    soft_left: i64
+    soft_right: i64
+}
+
+priv const FAR_AWAY: i64 = 1000000000000
+priv const NO_SIDES: Sides = Sides { whole: true, top: -FAR_AWAY, bottom: FAR_AWAY, left: -FAR_AWAY, right: FAR_AWAY, soft_left: -FAR_AWAY, soft_right: FAR_AWAY }
+
+/// The sides of one shape. It is convex, so its upright sides are where it is widest.
+priv fn sides_of(shape: Shape) -> Sides {
+    if shape.edges.is_empty() { return Sides { whole: true, top: 0, bottom: 0, ..NO_SIDES } }
+    let (left, right, whole) = (FAR_AWAY, -FAR_AWAY, true)
+    for e in shape.edges {
+        left = std.num.min(left, std.num.min(e.ax, e.bx))
+        right = std.num.max(right, std.num.max(e.ax, e.bx))
+        if e.ax != e.bx || e.ax % ONE != 0 || e.ay % ONE != 0 || e.by % ONE != 0 { whole = false }
+    }
+    let rows: [(i64, i64); 2] = [(FAR_AWAY, -FAR_AWAY); 2]
+    for e in shape.edges {
+        if e.ax != e.bx { continue }
+        for (i, side) in [(0u64, left), (1, right)] {
+            if e.ax == side { rows[i] = (std.num.min(rows[i].0, e.ay), std.num.max(rows[i].1, e.by)) }
+        }
+    }
+    Sides {
+        whole
+        top: std.num.max(rows[0].0, rows[1].0)
+        bottom: std.num.min(rows[0].1, rows[1].1)
+        left, right
+        soft_left: if left % ONE == 0 { -FAR_AWAY } else { left }
+        soft_right: if right % ONE == 0 { FAR_AWAY } else { right }
+    }
+}
+
+priv fn within(a: Sides, b: Sides) -> Sides {
+    Sides {
+        whole: a.whole && b.whole
+        top: std.num.max(a.top, b.top)
+        bottom: std.num.min(a.bottom, b.bottom)
+        left: std.num.max(a.left, b.left)
+        right: std.num.min(a.right, b.right)
+        soft_left: std.num.max(a.soft_left, b.soft_left)
+        soft_right: std.num.min(a.soft_right, b.soft_right)
+    }
+}
+
+/// An open clip: what it and those around it leave of the surface, and the sides of it and of those around it
+/// that belong to the same layer. Adding them up here keeps the time for a group the same for any number of clips.
+priv struct Fence { area: Area, sides: Sides }
+
+/// Whether Chromium takes these clips as a plain cut for something in `area`. A box on whole pixels always is
+/// one. All others have to go straight down beside `area` and one row more at both ends, and may cover a part
+/// of a pixel only outside of its columns. If `uncut`, they may not cut off columns either.
+priv fn is_plain(clips: Sides, area: Area, height: u64, uncut: bool) -> bool {
+    if clips.whole { return true }
+    let (top, bottom) = ((std.num.max(area.top, 1) - 1).to_i64() * ONE, std.num.min(area.bottom + 1, height).to_i64() * ONE)
+    if clips.top > top || clips.bottom < bottom { return false }
+    let (left, right) = (area.left.to_i64() * ONE, area.right.to_i64() * ONE)
+    clips.soft_left <= left && clips.soft_right >= right && (!uncut || clips.left <= left && clips.right >= right)
+}
