@@ -109,6 +109,8 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `Freeze` | Everything |
 | `Track` | The timing of a `Sequence`. It draws nothing itself. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `useDelayRender` | The three functions above |
+| `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
 | `Audio` | Always refused, at the place where it is written |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
