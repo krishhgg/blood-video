@@ -163,14 +163,32 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
 - **Shadows under a transform that stretches.** In a group Chromium cuts them off with a hard edge, and so do we, see [the contract](contracts/display-list.md#pure-scales). On a page of 48 boxes with stretches of up to 50 to 1, half of them in a pure scale, the 36 square boxes differ by at most 1 step, except for two: one with a stretch of 10 to 1 by up to 16 steps in 18 pixels close to the box, for a reason that we do not know, and one with 20 to 1 by 2 steps. The 12 boxes with round corners differ by up to 27.
 - **Large blurs of round boxes.** From a blur of 200 px on, Chromium's shadow has seams of up to 39 steps at the borders of its tiles. Ours has none.
-- **Shadows between two pixels.** If a side of a blurred shadow with square corners lies almost exactly half way between two pixels, the last digit decides, and the shadow can be 1 px longer or shorter than in Chromium. This happens under a slow zoom or a move by half pixels. Chromium adds from its tiles, and we add from the top or the left of the picture, because our frames must not depend on tiles. `is_shadow_unsure` in `pkg/draw` compares both sums for the four sides that can be seen. If they give another pixel, the caller should warn that the picture may differ. `capture_shadow_ties.mjs` records 144 small boxes, scaled and turned by 180 degrees, at 45,674 places on Linux x86-64, always with one side on such a tie:
+- **Shadows between two pixels.** If a side of a blurred shadow with square corners lies almost exactly half way between two pixels, the last digit decides, and the shadow can be 1 px longer or shorter than in Chromium. This happens under a slow zoom or a move by half pixels. [The contract](contracts/display-list.md#shadows) has the sum. Chromium adds from its tiles, and we add from the top or the left of the picture, because our frames must not depend on tiles. `is_shadow_unsure` in `pkg/draw` compares both for the sides that can be seen. If they give another pixel, the caller should warn that the picture may differ. It also returns true for such a side if transforms lie inside of each other, because Chromium rounds their product at each step, and the product alone does not say where.
 
-  | | No warning | Warning |
+  `capture_shadow_sums.mjs` records 2,200 boxes in which everything varies: direction, scale, mirror, place, size, spread, offset, blur, and 550 of them with a scale in a scale. `capture_shadow_ties.mjs` records 144 boxes at 45,674 places, all at 0 in their transform, without a spread and with one blur. Both ran on Linux x86-64, and arm64 gives the same files. One side is always on a tie. How often we take Chromium's pixel, and whether there is a warning:
+
+  | | Right, silent | Right, warned | Wrong, silent | Wrong, warned |
+  |---|---|---|---|---|
+  | 1,542 boxes, one transform | 1,392 | 2 | **0** | 148 |
+  | 499 boxes, a scale in a scale | 0 | 434 | **0** | 65 |
+  | 144 boxes, 42,403 places | 32,563 | 11 | **12** | 9,817 |
+  | The other 3,271 of these places | 3,027 | 4 | **68** | 172 |
+
+  In the 3,271 places the recording could not tell the side, so their pixels were compared with ours once, and they are equal if none differs by more than 1 step. In 15 of the 68 the side is a pixel off. In the other 53 it is where Chromium has it, and only single values next to it differ: by up to 12 steps in 37 of them, and by up to 140 in the rest. We do not know the reason. So of all 45,674 places 80 are wrong without a warning, 27 of them by a pixel. The files have no pixels. 158 of the 2,200 boxes could not be told either and were not compared, and 1 is too narrow for its blur.
+
+  How the sum was found: `H` is `floor(ceil(6 σ) / 2)`. Each form was compared with 2,042 boxes and with the 42,403 places, counted from tiles of 254 px. For the scales inside of each other, the product was rounded to 32 bits at each step. The table has the places where a form does not give Chromium's pixel:
+
+  | Form | Boxes | Places |
   |---|---|---|
-  | As in Chromium | 33,867 | 524 |
-  | Not as in Chromium | **940** | 10,343 |
+  | The exact sum | 618 | 7,708 |
+  | Place with the offset, then the size: `f32(f32(f32(s (p + o)) + f32(t)) + f32(s z))` | 127 | 26 |
+  | Side with the offset: `f32(f32(s (v + o)) + f32(t))` | 94 | 1,366 |
+  | Offset to the move, then the side: `f32(f32(s v) + f32(f32(s o) + f32(t)))` | 25 | 24 |
+  | The same, then `ceil(3 σ)` px in `f32` | 1 | 22 |
+  | The same, then `ceil(6 σ)` px in `f32` | 7 | 104 |
+  | **The same, then `H` px in `f32`** | **0** | **7** |
 
-  So 2.1% of the places on a tie are wrong without a warning, and we do not know why. The file has no pixels. It says for 42,403 places on which side Chromium drew the edge, and that is what the table counts. The other 3,271 have a `?`, because the recording could not tell the side. Their pixels were compared with ours once, and they count as equal if none differs by more than 1 step. Linux arm64 gives the same file. Not measured: shadows with round corners, small ones that are blurred in another way, and transforms inside of each other.
+  With tiles of 256 px the last form is wrong at 126 of the places. A recording of 144 other boxes on Linux arm64, made before this form was found, has 42,888 places. With 254 px it is wrong at 3 of them. Not looked at: shadows with round corners, and small ones that are blurred in another way.
 - **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 63 steps, as at round corners without a shadow.
 - **The cut of a shadow along a turned box.** A pixel whose centre is less than 0.02 px from the edge can be on the other side of it. Then it has all of the shadow or none. In most captures this happens to 1 to 4 pixels of a box. For a square that is turned by exactly 45 degrees, where many centres lie on the edge, it was 35.
 - **Slim images.** An image that lies inside of one row or one column of pixels covers 1 step less in Chromium than we draw. The same holds for a box.
