@@ -124,7 +124,22 @@ It changes `child.type`, which projects compare, and it hides components that ar
 | Gaps, stack, buffers and what parsing left behind | 1.7 |
 | **Added to the process by each runtime** | **7.4** |
 
-The parts count each block of memory for the function that asked for it. Loading from a cache instead of the source saves about 1 MB for each runtime. The process then peaks at 54.9 MB. That is the next step to try, after the native writer. The limit stays at 50 MB.
+The parts count each block of memory for the function that asked for it.
+
+**What brings it down.** The peak of the whole process with 8 runtimes, 500 moving elements and the writing API at commit 21167a6e, in MB. The test program is in C. Each step includes the ones above it. The table shows the median of 4 to 6 runs, which differ by up to 1 MB:
+
+| Step | Peak |
+| --- | ---: |
+| Every runtime loads the source | 62 |
+| One runtime compiles, and all load its cache | 56 |
+| The memory of the parser goes back to the system | 53.3 |
+| The native writer gives its bytes away instead of copying them | 52.6 |
+| `fn.toString()` works with a cache: one copy of the source for the process | 53.1 |
+| *Not merged:* the writing API keeps equal source positions and lists of style names once | 49.3 |
+
+`bench project-split`, which is written in Blood, peaks at 62.5 MB before all this, at 53.2 MB without the last step and at 49.5 MB with it. **So without the last step, the limit of 50 MB is still missed.** These numbers are from Linux on arm64 with glibc. We have not measured macOS.
+
+What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
 **V8 with the same bundle**, one isolate, in Node 22.24.0, 300 frames with loading:
 

@@ -163,8 +163,10 @@ let cache = rt.compile("bundle.js", source)?
 other.load("bundle.js", source, .Some(cache))?
 ```
 
-A cache is the compiled bundle, and loads about 8 times faster. `load` still takes the source and refuses a cache that is damaged, or comes from another name, source or QuickJS-ng version (`BadCache`). Load from the source then.
+A cache is the compiled bundle, and loads about 8 times faster. `load` still takes the source and refuses a cache that is damaged, or comes from another name, source, QuickJS-ng version or version of this package (`BadCache`). Load from the source then.
 
 QuickJS-ng trusts a cache completely, and the checks do not stop a forged one: it can take over the process. So `load` takes only a `Cache`, never plain bytes. `Cache.from_trusted_bytes` turns a saved one back. Use it only for a file that nobody else can write. If you cannot be sure of that, load from the source.
 
-Function source text is not in the cache, so `fn.toString()` does not return it.
+**Use a cache if a process has several runtimes of one bundle.** Without one, every runtime parses the bundle and keeps copies of its text. Compile in a runtime of its own and close it: on Linux with glibc, that also gives the parser's memory back to the system.
+
+`fn.toString()` returns the same text with and without a cache. For that, the process keeps one copy of the source of each bundle that a runtime has loaded from a cache. This copy does not count towards `memory_limit_bytes`. It is gone when the last of these runtimes closes.

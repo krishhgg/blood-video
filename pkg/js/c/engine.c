@@ -139,7 +139,12 @@ static int bv_add_weak_classes(JSContext *ctx);
 #define BV_WEAK_JSContext JS_AddIntrinsicWeakRef(JSContext
 #define BV_WEAK_ctx bv_add_weak_classes(ctx
 
+/* Renames the engine's function where it is defined. Its method table then uses ours, at the end of this file. */
+static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
+#define js_function_toString(...) bv_own_text_to_string(__VA_ARGS__)
+
 #include "../vendor/quickjs-ng/quickjs.c"
+#undef js_function_toString
 #undef JS_AddIntrinsicWeakRef
 #undef js_malloc_rt
 #undef js_calloc_rt
@@ -329,4 +334,107 @@ static int bv_add_weak_classes(JSContext *ctx) {
     }
     return bv_add_weak_class(ctx, JS_CLASS_FINALIZATION_REGISTRY, "FinalizationRegistry", bv_new_registry, registry,
                              countof(registry));
+}
+
+/*
+ * Source text. The engine copies it into each function, and again into the function around it. A cache
+ * leaves it out, and fn.toString() would then return something else than without a cache. So a function
+ * from a cache has a number in `source_len`, and `source` stays NULL. The number leads to the text in one
+ * copy of the bundle that all runtimes share.
+ */
+
+static JSFunctionBytecode *bv_code_of(JSValueConst value) {
+    return JS_VALUE_GET_TAG(value) == JS_TAG_FUNCTION_BYTECODE ? JS_VALUE_GET_PTR(value) : NULL;
+}
+
+uint32_t bv_count_functions(JSValueConst code) {
+    JSFunctionBytecode *b = bv_code_of(code);
+    uint32_t count = b != NULL;
+    for (int i = 0; b && i < b->cpool_count; i++) {
+        count += bv_count_functions(b->cpool[i]);
+    }
+    return count;
+}
+
+/* `around` is the text of the function around it. Returns the next free place, or NULL. */
+static BvFunctionText *bv_find_texts(JSFunctionBytecode *b, const char *source, BvFunctionText around,
+                                     uint32_t *from, BvFunctionText *out) {
+    BvFunctionText *own = out++;
+    *own = (BvFunctionText){0};
+    if (b->source && b->source_len > 0) {
+        const char *end = source + around.start + around.len;
+        size_t len = (size_t)b->source_len;
+        /* Functions mostly come in the order of the source. If the same text is there twice, either will do. */
+        const char *found = memmem(source + *from, (size_t)(end - source) - *from, b->source, len);
+        if (!found) {
+            found = memmem(source + around.start, around.len, b->source, len);
+        }
+        if (!found) {
+            return NULL;
+        }
+        *own = (BvFunctionText){(uint32_t)(found - source), (uint32_t)len};
+        *from = own->start;
+        around = *own;
+    }
+    uint32_t inside = around.start;
+    for (int i = 0; i < b->cpool_count; i++) {
+        JSFunctionBytecode *inner = bv_code_of(b->cpool[i]);
+        if (inner && !(out = bv_find_texts(inner, source, around, &inside, out))) {
+            return NULL;
+        }
+    }
+    return out;
+}
+
+bool bv_find_function_texts(JSValueConst code, const char *source, size_t source_len, BvFunctionText *out) {
+    uint32_t from = 0;
+    return bv_find_texts(bv_code_of(code), source, (BvFunctionText){0, (uint32_t)source_len}, &from, out) != NULL;
+}
+
+static uint32_t bv_number_from(JSFunctionBytecode *b, const BvLoadedTexts *texts, uint32_t at) {
+    if (texts->functions[at].len > 0) {
+        b->source_len = (int)(texts->first + at);
+    }
+    at++;
+    for (int i = 0; i < b->cpool_count; i++) {
+        JSFunctionBytecode *inner = bv_code_of(b->cpool[i]);
+        if (inner) {
+            at = bv_number_from(inner, texts, at);
+        }
+    }
+    return at;
+}
+
+void bv_number_functions(JSValueConst code, const BvLoadedTexts *texts) {
+    bv_number_from(bv_code_of(code), texts, 0);
+}
+
+static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    JSObject *p = JS_IsObject(this_val) ? JS_VALUE_GET_OBJ(this_val) : NULL;
+    if (p && js_class_has_bytecode(p->class_id)) {
+        const JSFunctionBytecode *b = p->u.func.function_bytecode;
+        uint32_t number = (uint32_t)b->source_len;
+        if (!b->source && number > 0) {
+            const BvLoadedTexts *texts = bv_limits(ctx)->texts;
+            while (texts->first > number) {
+                texts = texts->next;
+            }
+            const BvFunctionText *text = &texts->functions[number - texts->first];
+            return JS_NewStringLen(ctx, texts->source + text->start, text->len);
+        }
+    }
+    return bv_own_text_to_string(ctx, this_val, argc, argv);
+}
+
+uint64_t bv_text_not_held(JSRuntime *rt) {
+    uint64_t bytes = 0;
+    struct list_head *el;
+    list_for_each(el, &rt->gc_obj_list) {
+        JSGCObjectHeader *header = list_entry(el, JSGCObjectHeader, link);
+        if (JS_GC_TYPE(header) == JS_GC_OBJ_TYPE_FUNCTION_BYTECODE) {
+            const JSFunctionBytecode *b = (JSFunctionBytecode *)header;
+            bytes += b->source ? 0 : (uint64_t)b->source_len;
+        }
+    }
+    return bytes;
 }

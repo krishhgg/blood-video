@@ -122,6 +122,7 @@ static const char *const BUNDLES[] = {
     "const unused = new bloodVideo.SceneWriter(0); bloodVideo.onFrame((f) => { const lost = new bloodVideo.SceneWriter(f); lost.o = lost; lost.createText(1, 'never finished'); const w = new bloodVideo.SceneWriter(f); for (const bad of [() => w.insert(1, 1, 0), () => w.setSource(1, { file: '/a' }), () => w.setSource(1, { file: 'a', line: 1, get column() { throw 1 } }), () => w.setStyle(1, 'a', 5)]) try { bad() } catch {} return w.finish() })",
     "syntax error",
     "",
+    "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
 };
 #define BUNDLE_COUNT (sizeof BUNDLES / sizeof BUNDLES[0])
 static const char PROPS[] = "{\"title\": \"T \xe4\xb8\xad\"}";

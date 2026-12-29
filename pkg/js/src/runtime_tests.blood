@@ -76,6 +76,43 @@ test "a cache runs like its source and keeps stack positions" {
     }
 }
 
+/// Every kind of function, some inside others, one text twice, and text that is not ASCII.
+const TEXTS: str = """
+const twice = [(a) => a + 1, (a) => a + 1], é = function named(x = () => "ü👋") { return [x, () => { return () => x }] };
+class A { static s = () => 1; #p = 2; constructor() { this.f = () => this.#p } get g() { return 1 } async *m() {} static { this.t = function () {} } }
+class B extends A {} class C { x = 1 }
+const o = { m() { return () => 2 }, get p() { return 3 }, ["c" + 1]: async () => {}, *gen() { yield function* () {} } };
+function late() { return eval("(function (q) { return q })") }
+const all = [...twice, é, é()[0], é()[1], é()[1](), A, B, C, A.s, A.t, new A().f, A.prototype.m, Object.getOwnPropertyDescriptor(A.prototype, "g").get,
+  o.m, o.m(), Object.getOwnPropertyDescriptor(o, "p").get, o.c1, o.gen, o.gen().next().value, late, late(), new Function("z", "return z"), Math.max, all_];
+function all_() {}
+const text = all.map(String).join("|") + new Error("here").stack;
+bloodVideo.onFrame(() => Uint8Array.from(unescape(encodeURIComponent(text)), (c) => c.charCodeAt(0)));
+"""
+
+test "functions have the same text with and without a cache" {
+    provide { Engine } {
+        let plain = Runtime.open(Config {})?
+        defer Runtime.close(move plain)
+        plain.load("texts.js", TEXTS)?
+        let expected = plain.render(0, 0.0)?
+        assert std.text.from_utf8(expected)?.contains("ü👋")
+        let cache = plain.compile("texts.js", TEXTS)?
+        let other = "bloodVideo.other = function other() { return 5 }"
+        let other_cache = plain.compile("other.js", other)?
+        for _ in 0..2 {
+            let cached = Runtime.open(Config {})?
+            defer Runtime.close(move cached)
+            // A second bundle in the same runtime must not move the texts of the first.
+            cached.load("texts.js", TEXTS, .Some(cache))?
+            cached.load("other.js", other, .Some(other_cache))?
+            assert cached.render(0, 0.0)? == expected
+            cached.load("last.js", "const o5 = String(bloodVideo.other); bloodVideo.onFrame(() => Uint8Array.from(o5, (c) => c.charCodeAt(0)))")?
+            assert std.text.from_utf8(cached.render(0, 0.0)?)? == "function other() { return 5 }"
+        }
+    }
+}
+
 priv fn cache_error(mut rt: Runtime, name: str, source: str, bytes: [u8]) -> str needs { Engine } fails { Error } {
     let cache = Cache.from_trusted_bytes(bytes.to_vec())
     try {
@@ -101,7 +138,7 @@ test "a damaged, stale or foreign cache is refused" {
         assert cache_error(mut rt, "a.js", "1 + 1", flipped)? == "length or checksum does not match"
         let older = cache.clone()
         older[5] = 18
-        assert cache_error(mut rt, "a.js", "1 + 1", older)? == "not compiled by this QuickJS-ng version"
+        assert cache_error(mut rt, "a.js", "1 + 1", older)? == "not compiled by this version"
         assert cache_error(mut rt, "a.js", "1 + 2", cache)? == "compiled from another name or source"
         assert cache_error(mut rt, "b.js", "1 + 1", cache)? == "compiled from another name or source"
         // The same bytes, split differently between name and source.
