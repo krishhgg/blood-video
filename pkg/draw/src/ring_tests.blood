@@ -1,15 +1,5 @@
 namespace bvideo.draw
 
-/// The padding box of a border, with the radii that CSS gives it.
-priv fn inside_border(outer: bvideo.contract.RoundedRect, w: Vec<f32>) -> bvideo.contract.RoundedRect {
-    let (b, r) = (outer.rect, outer.radii)
-    let less: fn(bvideo.contract.Point, f32, f32) -> bvideo.contract.Point = { p, x, y => at(std.f32.max(p.x - x, 0.0), std.f32.max(p.y - y, 0.0)) }
-    bvideo.contract.RoundedRect.reduced(
-        box(b.x + w[3], b.y + w[0], b.width - w[1] - w[3], b.height - w[0] - w[2])
-        bvideo.contract.Radii { top_left: less(r.top_left, w[3], w[0]), top_right: less(r.top_right, w[1], w[0]), bottom_right: less(r.bottom_right, w[1], w[2]), bottom_left: less(r.bottom_left, w[3], w[2]) }
-    )
-}
-
 // testdata/capture_rings.mjs records the picture and the list of what is on it.
 test "rounded borders look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
@@ -23,8 +13,8 @@ test "rounded borders look as in Chromium" {
             commands.push(turn(m[0].to_f64(), m[1].to_f64(), m[2].to_f64(), m[3].to_f64(), 0.0, 0.0, b[0].to_f64() + b[2].to_f64() / 2.0, b[1].to_f64() + b[3].to_f64() / 2.0))
             // The rule for the background in docs/drawing.md.
             let half = [if alpha == 1.0 { v / 2.0 } else { 0.0 } for v in w]
-            if back > 0.0 { commands.push(.FillRoundedRect { shape: inside_border(outer, half), color: hex(0xc0566a, back) }) }
-            commands.push(.FillRing { outer, inner: inside_border(outer, w), color: hex(0xf4ead8, alpha) })
+            if back > 0.0 { commands.push(.FillRoundedRect { shape: outer.inside(half[0], half[1], half[2], half[3])?, color: hex(0xc0566a, back) }) }
+            commands.push(.FillRing { outer, inner: outer.inside(w[0], w[1], w[2], w[3])?, color: hex(0xf4ead8, alpha) })
             commands.push(.PopTransform)
             cases += 1
         }
