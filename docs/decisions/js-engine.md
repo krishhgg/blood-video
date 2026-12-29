@@ -160,9 +160,18 @@ QuickJS calls the platform's math library, and those round differently. We compi
 
 FDLIBM and not Blood's `std.f64`, because Blood has no `asinh`, `acosh` or `atanh`, and because V8 also derives from FDLIBM, so results stay close to what authors see in Chrome.
 
-Fused multiply-add is off, by `#pragma STDC FP_CONTRACT OFF`. Blood does not accept the flag `-ffp-contract=off`. `pkg/js/check-no-fma.sh` compiles the engine for arm64 and finds no fused instruction. Without the pragma, FDLIBM's `k_sin.c` alone has 8.
+Fused multiply-add is off, by `#pragma STDC FP_CONTRACT OFF`. Blood does not accept the flag `-ffp-contract=off`. `pkg/js/check-determinism.sh` compiles the engine and finds no fused instruction. Without the pragma, FDLIBM's `k_sin.c` alone has 8.
 
-`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. **macOS arm64 is pending:** the same test runs there in CI, but that job has not run yet. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
+The same script lists every system function that the compiled files use, and fails on one that we have not looked at. CI runs it on each platform. What the engine still takes from the system:
+
+- **Functions with one correct result:** `floor`, `ceil`, `trunc`, `fabs`, `sqrt`, `fmod` (the `%` operator), `modf`, `frexp`, `scalbn`, and `lrint` with the default rounding. The bit test below covers all but `modf`, which only checks an argument of `Atomics.pause`.
+- **Functions that no result depends on:** memory, threads, debug printing and error messages. The host replaces the clocks, the UTC offset and the random bytes.
+
+QuickJS turns numbers into text and back with its own code, except that `JSON.parse` calls the system's `strtod`. We send that call to QuickJS's own parser too. It gave the same bits as glibc's `strtod` for 12 million numbers of up to 38 digits. Beyond 38 digits it ignores the rest, so a number almost exactly between two doubles can round the other way. JavaScript allows that, and number literals in QuickJS do the same.
+
+**Limit:** when arithmetic such as `0 / 0` makes a NaN, its sign bit differs between x86-64 and arm64. JavaScript sees it only by reading a NaN's bytes through a typed array.
+
+`pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. **macOS arm64 is pending:** the same test runs there in CI, but that job has not run yet. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
 
 ### Compared with V8
 

@@ -5,17 +5,19 @@
  * quickjs.c calls libm by plain name: once per Math function, in Math.hypot,
  * and in js_math_pow, which serves both Math.pow and the ** operator. The
  * macros below redirect exactly those calls. floor, ceil, trunc, sqrt, fabs,
- * fmod and lrint stay with the platform: IEEE 754 defines their results
- * exactly, so they cannot differ.
+ * fmod, modf, frexp, scalbn and lrint stay with the platform: each has only
+ * one correct result. check-determinism.sh fails if anything else appears.
  */
 /* -ffp-contract=off for this whole file; Blood does not accept the flag itself. */
 #pragma STDC FP_CONTRACT OFF
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../vendor/quickjs-ng/cutils.h"
+#include "../vendor/quickjs-ng/dtoa.h"
 #include "host.h"
 
 /* One NaN for every platform: x86-64 and arm64 generate different sign bits. */
@@ -43,6 +45,17 @@ BV_MATH1(log) BV_MATH1(log1p) BV_MATH1(log2) BV_MATH1(log10)
 BV_MATH1(cbrt)
 BV_MATH2(atan2) BV_MATH2(pow) BV_MATH2(hypot)
 
+/*
+ * JSON.parse is the one place that reads a number with the C library, whose
+ * rounding is not guaranteed and which follows the locale. Use the parser that
+ * reads number literals instead. The caller has already checked the syntax.
+ */
+static double bv_js_strtod(const char *str) {
+    JSATODTempMem tmp;
+    return js_atod(str, NULL, 10, 0, &tmp);
+}
+
+#define strtod(str, end) bv_js_strtod(str)
 #define sin(x) bv_js_sin(x)
 #define cos(x) bv_js_cos(x)
 #define tan(x) bv_js_tan(x)
