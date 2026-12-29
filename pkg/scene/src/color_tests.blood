@@ -1,0 +1,90 @@
+namespace bvideo.scene
+
+/// As `getComputedStyle` writes it. The browser rounds alpha to two or three digits.
+priv fn matches(c: bvideo.contract.Color, text: str) -> bool fails { std.Malformed } {
+    let from = if text.starts_with("rgba(") { 5u64 } else { 4u64 }
+    let numbers = text[from..text.len() - 1].clone()
+    let n = [std.num.parse_f64(part.trim())? for part in numbers.split(",")]
+    let alpha = if n.len() == 4 { n[3] } else { 1.0 }
+    if (c.a.to_f64() - alpha).abs() > 0.005 { return false }
+    if c.a == 0.0 { return c.r == 0.0 && c.g == 0.0 && c.b == 0.0 }
+    let exact = bvideo.contract.Color.from_srgb8(n[0].to_u8(), n[1].to_u8(), n[2].to_u8(), c.a)
+    exact == c
+}
+
+/// The colour, if the whole text is one that is supported.
+priv fn color_of(text: str) -> Option<bvideo.contract.Color> {
+    try {
+        let v = Values.read(text)?
+        let c = read_color(mut v, bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0))?
+        v.finish()?
+        .Some(c)
+    } catch {
+        BadValue { .. } => .None,
+    }
+}
+
+test "colours are those of Chromium" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let checked = 0u64
+        let refused = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/css.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "color" { continue }
+            if color_of(p[1]) is .Some(c) {
+                if p[2] == "0" || !matches(c, p[3])? { wrong.push(line.clone()) }
+                checked += 1
+            } else if p[2] == "1" {
+                // Saturation or lightness above 100% is the only gap.
+                assert p[1].contains("hsl")
+                refused += 1
+            }
+        }
+        assert wrong == []
+        assert (checked, refused) == (321, 21)
+    }
+}
+
+test "every name is a colour, and parts of names are not" {
+    assert NAMED.split(" ").len() == 2 * 148
+    for bad in ["", "ed", "f0f8ff", "ff0000", "red ", "white ff", "00ffff"] { assert named_color_of(bad).is_none() }
+    assert color_of("tan") == color_of("#d2b48c") && color_of("red") == color_of("#f00")
+    assert color_of("CurrentColor") == color_of("rgb(1, 2, 3)")
+}
+
+priv fn named_color_of(name: str) -> Option<bvideo.contract.Color> {
+    let found = try named_color(name)
+    (move found).ok()
+}
+
+test "colours that are not read" {
+    for bad in ["hsl(0 101% 50%)", "hsl(0, 50%, 101%)", "rgb(none 1 2)", "color(srgb 1 0 0)", "oklch(1 0 0)", "rgb(1, 2 3)", "rgb(1 2, 3)", "rgb(1 2 3, 1)", "rgb(1, 2, 3 / 1)", "#12", "#12345", "#ggg", "rgb(1, 2, 3", "red red", "rgb(from red r g b)", "canvas"] {
+        assert color_of(bad).is_none()
+    }
+}
+
+/// The tokens of a value, or one empty word if it is refused.
+priv fn tokens(text: str) -> Vec<Token> {
+    let read = try Values.read(text)
+    (move read).ok().map({ move v => v.tokens }).unwrap_or([.Word { name: "", source: "" }])
+}
+
+test "text is cut into tokens" {
+    assert tokens("1 +.5e1 -2E-1 1.0 1.") == [.Word { name: "", source: "" }]
+    assert tokens("1 +.5e1 -2E-1 1.0") == [
+        Token.Number { value: 1.0, whole: true }, .Number { value: 5.0, whole: false }, .Number { value: -0.2, whole: false }, .Number { value: 1.0, whole: false },
+    ]
+    assert tokens("1e 1em 1e3em 5%2PX") == [
+        Token.Dimension { number: 1.0, unit: "e" }, .Dimension { number: 1.0, unit: "em" }, .Dimension { number: 1000.0, unit: "em" },
+        .Percent(5.0), .Dimension { number: 2.0, unit: "px" },
+    ]
+    assert tokens("Ab-c/-d,#0Af'x y'\"'\" F(G)") == [
+        Token.Word { name: "ab-c", source: "Ab-c" }, .Slash, .Word { name: "-d", source: "-d" }, .Comma, .Hash("0af"), .Text("x y"), .Text("'"),
+        .Open("f"), .Word { name: "g", source: "G" }, .Close,
+    ]
+    for bad in ["'a", "'a\\'", "'a\nb'", "a!", "/* a */", "(1)", "a;b", "\\61", "1e99", "10000000001"] { assert tokens(bad) == [.Word { name: "", source: "" }] }
+    assert tokens("10000000000").len() == 1
+    assert tokens(std.text.repeat(" ", 65536)).is_empty()
+    assert tokens(std.text.repeat(" ", 65537)).len() == 1
+}
