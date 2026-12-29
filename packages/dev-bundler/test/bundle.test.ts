@@ -568,6 +568,11 @@ test("projects and workspaces may be called remotion", async (t) => {
     symlinkSync("../app", join(temp, "node_modules/remotion"));
     succeeded(await run(root, { root: temp, tsconfig: join(root, "tsconfig.json") }));
   });
+  await t.test("a project that lies in such a folder itself", async (t) => {
+    // esbuild does not apply tsconfig paths in node_modules.
+    const files = { "src/Root.tsx": readFileSync(join(sample, "src/Root.tsx"), "utf8").replace("@/Title", "./Title") };
+    succeeded(await run(installSample(join(tempFolder(t), "node_modules/remotion/app"), files)));
+  });
   await t.test("a folder in the project", async (t) => {
     const files = { "src/Title.tsx": 'import { a } from "../kit/a";\nexport const Title = () => <i>{a}</i>;\n', "kit/package.json": named, "kit/a.ts": 'export const a = "a";\n' };
     succeeded(await run(installSample(tempFolder(t), files)));
@@ -744,6 +749,48 @@ test("an output folder is replaced only if it is missing, empty or exactly a bun
       assert.equal(readFileSync(join(temp, "victim"), "utf8"), "mine");
     });
   }
+});
+
+test("an output path below a file is an error", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, { "file.txt": "mine" });
+  for (const outFolder of [join(temp, "file.txt/out"), join(temp, "file.txt/new/out")]) {
+    const { diagnostics } = await run(root, { outFolder });
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.feature]), [["BV1018", outFolder]]);
+    assert.match(diagnostics[0]?.fix ?? "", /Choose a new or empty folder/);
+  }
+  assert.equal(readFileSync(join(temp, "file.txt"), "utf8"), "mine");
+});
+
+test("what happens to the output folder during the write is not lost", async (t) => {
+  const temp = tempFolder(t);
+  const result = succeeded(await run(installSample(join(temp, "project"))));
+  const place = join(temp, "place");
+  const out = join(place, "out");
+  writeBundle(result, out);
+  const before = readFileSync(join(out, "bundle.json"), "utf8");
+  /** Runs `action` after the first check and before the swap: while the assets are copied. */
+  const writeWhile = (action: () => void) => {
+    const copies = new Map(result.copies);
+    const entries = function* () {
+      yield* result.copies;
+      action();
+    };
+    copies[Symbol.iterator] = entries as () => MapIterator<[string, string]>;
+    writeBundle({ files: { ...result.files, "bundle.json": Buffer.from("new") }, copies }, out);
+  };
+
+  // The new folder disappears, so the second rename fails.
+  const removeNew = () => readdirSync(place).filter((name) => name.startsWith("out.new-")).forEach((name) => rmSync(join(place, name), { recursive: true }));
+  assert.throws(() => writeWhile(removeNew), /ENOENT.*rename/);
+  assert.deepEqual(readdirSync(place), ["out"]);
+  assert.equal(readFileSync(join(out, "bundle.json"), "utf8"), before);
+
+  assert.throws(() => writeWhile(() => writeFileSync(join(out, "late.txt"), "mine")), /something other than a bundle/);
+  assert.deepEqual(readdirSync(place), ["out"]);
+  assert.equal(readFileSync(join(out, "late.txt"), "utf8"), "mine");
+  assert.equal(readFileSync(join(out, "bundle.json"), "utf8"), before);
 });
 
 test("a bundle that cannot be written leaves the old one", async (t) => {

@@ -8,11 +8,11 @@ export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles
 /** Whether `path` is missing, an empty folder, or a folder with exactly the files that its bundle.json lists. */
 export function isReplaceable(path: string): boolean {
   const folder = resolve(path); // Without a final slash, which would follow a link.
-  const found = lstatSync(folder, { throwIfNoEntry: false });
-  if (found === undefined) return true;
-  if (!found.isDirectory()) return false;
-  if (readdirSync(folder).length === 0) return true;
   try {
+    const found = lstatSync(folder, { throwIfNoEntry: false });
+    if (found === undefined) return true;
+    if (!found.isDirectory()) return false;
+    if (readdirSync(folder).length === 0) return true;
     const { script, source_map, stylesheets, assets } = JSON.parse(readFileSync(join(folder, "bundle.json"), "utf8")) as Record<"script" | "source_map", { path: string }> & {
       stylesheets: { path: string }[];
       assets: { file: { path: string } }[];
@@ -23,7 +23,7 @@ export function isReplaceable(path: string): boolean {
     // A link is neither a file nor a folder here.
     return entries.every(({ entry, name }) => (entry.isFile() ? files.has(name) : entry.isDirectory() && folders.has(name))) && entries.filter(({ entry }) => entry.isFile()).length === files.size;
   } catch {
-    return false; // No bundle.json, or not one of ours.
+    return false; // No bundle.json, not one of ours, or a path below a file.
   }
 }
 
