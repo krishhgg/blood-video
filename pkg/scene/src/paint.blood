@@ -69,8 +69,6 @@ priv struct Painter {
     base: u64
     /// Groups with an opacity that are open.
     layers: u64 = 0
-    /// How often something was painted that can be seen.
-    seen: u64 = 0
 }
 
 /// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
@@ -168,12 +166,69 @@ fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
 /// Whether a box is painted after the text of the boxes around it, or before them if it is negative.
 fn Painter.is_raised(p: Painter, at: u64) -> bool { p.boxes[at].style.position != .Static || p.is_context(at) }
 
-/// The raised boxes in a box that belong to its context, with their z-index, in document order.
-fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
-    for child in p.boxes[at].children {
-        if p.is_raised(child) { out.push((p.layer(child) ?? 0, child)) }
-        if !p.is_context(child) { p.raised(child, mut out) }
+/// What is painted after the text around it, or before: a box, or an inline element with an opacity, which
+/// starts at this part of the lines in the box `at`.
+@derive(Copy)
+priv enum Raised { Box { at: u64 }, Element { at: u64, part: u64 } }
+
+/// What is raised in a box and belongs to its context, with the z-index, in document order.
+fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, Raised)>) {
+    if p.boxes[at].content == .Lines { return p.raised_in(at, 0, p.boxes[at].paragraph.parts.len(), mut out) }
+    for child in p.boxes[at].children { p.add_raised(child, mut out) }
+}
+
+fn Painter.add_raised(p: Painter, child: u64, mut out: Vec<(i64, Raised)>) {
+    if p.is_raised(child) { out.push((p.layer(child) ?? 0, .Box { at: child })) }
+    if !p.is_context(child) { p.raised(child, mut out) }
+}
+
+/// The same for some parts of the lines in a box.
+fn Painter.raised_in(p: Painter, at: u64, from: u64, to: u64, mut out: Vec<(i64, Raised)>) {
+    let part = from
+    while part < to {
+        match p.boxes[at].paragraph.parts[part] {
+            .Image { box, .. } | .Box { box, .. } => p.add_raised(box, mut out),
+            _ => if p.is_faded(at, part) {
+                // An opacity makes a context, on the level of `z-index: 0`.
+                out.push((0, .Element { at, part }))
+                part = p.end_of_element(at, part)
+                continue
+            },
+        }
+        part += 1
     }
+}
+
+/// Whether an inline element with an opacity starts at this part.
+fn Painter.is_faded(p: Painter, at: u64, part: u64) -> bool {
+    let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { return false }
+    p.boxes[at].paragraph.looks[look].style.opacity < 1.0
+}
+
+/// The part after the end of the inline element that starts at `part`.
+fn Painter.end_of_element(p: Painter, at: u64, part: u64) -> u64 {
+    let end = part + 1
+    let depth = 1u64
+    while end < p.boxes[at].paragraph.parts.len() && depth > 0 {
+        match p.boxes[at].paragraph.parts[end] { .Open { .. } => depth += 1, .Close { .. } => depth -= 1, _ => {} }
+        end += 1
+    }
+    end
+}
+
+/// The parts of the lines that are painted together: those of a box, or with `element` those of the inline
+/// element that starts there. Without the elements with an opacity in them.
+fn Painter.own_parts(p: Painter, at: u64, element: Option<u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let part = element ?? 0
+    let to = if element is .Some(e) { p.end_of_element(at, e) } else { p.boxes[at].paragraph.parts.len() }
+    while part < to {
+        if p.is_faded(at, part) && element != .Some(part) { part = p.end_of_element(at, part) } else {
+            out.push(part)
+            part += 1
+        }
+    }
+    out
 }
 
 /// A stacking context.
@@ -182,7 +237,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     if p.boxes[at].style.opacity == 0.0 { return }
     let outer = p.enter(at)
     p.decorate(images, at)
-    let raised: Vec<(i64, u64)> = []
+    let raised: Vec<(i64, Raised)> = []
     p.raised(at, mut raised)
     raised.sort_by { a, b => a.0.cmp(b.0) }
     for (z, child) in raised { if z < 0 { p.raise(images, faces, child) } }
@@ -192,14 +247,41 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.leave(at, outer)
 }
 
-fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
-    let before = p.seen
-    if p.is_context(at) { p.context(images, faces, at) } else { p.atom(images, faces, at) }
-    if p.seen > before { for source in p.boxes[at].faded_by.clone() { p.refuse_inline_opacity(source) } }
+fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, what: Raised) {
+    match what {
+        .Box { at } => if p.is_context(at) { p.context(images, faces, at) } else { p.atom(images, faces, at) },
+        .Element { at, part } => p.element(images, faces, at, part),
+    }
 }
 
-fn Painter.refuse_inline_opacity(mut p: Painter, source: Option<bvideo.contract.SourcePos>) {
-    p.found.error("BV5010", "opacity", "it is not supported on an inline element", source, "Make the element a flex item, or put the opacity on an element around it or in it.")
+/// An inline element with an opacity. All of its lines are one group, with the boxes in it.
+fn Painter.element(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, part: u64) {
+    let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { return }
+    let opacity = p.boxes[at].paragraph.looks[look].style.opacity
+    if opacity == 0.0 { return }
+    p.clip_to(p.clips_of_lines(at), at)
+    let before = p.base
+    p.base = p.open.len()
+    p.commands.push(.PushLayer { opacity: f(opacity) })
+    p.layers += 1
+    p.check_depth(at, "opacity")
+    let raised: Vec<(i64, Raised)> = []
+    p.raised_in(at, part + 1, p.end_of_element(at, part), mut raised)
+    raised.sort_by { a, b => a.0.cmp(b.0) }
+    for (z, child) in raised { if z < 0 { p.raise(images, faces, child) } }
+    p.text(images, faces, at, .Some(part))
+    for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
+    while p.open.len() > p.base { p.close_clip() }
+    p.commands.push(.PopLayer)
+    p.layers -= 1
+    p.base = before
+}
+
+/// Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
+fn Painter.clips_of_lines(p: Painter, at: u64) -> Vec<u64> {
+    let clips = p.sites[at].clips.clone()
+    if p.boxes[at].style.clips { clips.push(at) }
+    clips
 }
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
@@ -224,7 +306,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
-        .Lines => return p.text(images, faces, at),
+        .Lines => return p.text(images, faces, at, .None),
         _ => {},
     }
     let is_flex = p.boxes[at].content == .Flex
@@ -439,7 +521,6 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     p.clip_to(p.sites[at].clips.clone(), at)
     let has_background = s.background.a > 0.0 && !p.is_covered(images, at)
     if !p.is_decoration_seen(at, has_background) { return }
-    if p.is_on_page(p.reach(at)) { p.seen += 1 }
     let shape = p.shape(at)
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
@@ -767,7 +848,6 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         if across - l < w.to_f64() || down - t < h.to_f64() { return }
         p.push_clip(at, "<img>", less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l))
     }
-    if p.is_on_page(raw) { p.seen += 1 }
     let number = p.resource(.Image, images[image].sha256)
     if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {
@@ -794,23 +874,19 @@ priv struct LineItem { baseline: i64, part: u64, kind: ItemKind, i: u64, color: 
 @derive(Copy, Eq)
 priv enum ItemKind { Text, Background, Image }
 
-/// The lines of a box. In each line, an inline element paints its background and then what is in it.
-fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
-    let items = p.items(at)
+/// The lines of a box, or what of them is in an inline element with an opacity, see `own_parts`. In each line,
+/// an inline element paints its background and then what is in it.
+fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, element: Option<u64>) {
+    let parts = p.own_parts(at, element)
+    let items = p.items(at, parts)
     if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
-    // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
-    let clips = p.sites[at].clips.clone()
-    if p.boxes[at].style.clips { clips.push(at) }
-    p.clip_to(clips, at)
+    p.clip_to(p.clips_of_lines(at), at)
     if !p.is_seen(at, EVERYWHERE) { return }
-    p.check_inline(at, items)
+    p.check_inline(at, parts, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
         if item.kind == .Image {
-            let child = p.lines[at].images[item.i].box
-            let before = p.seen
-            p.atom(images, faces, child)
-            if p.seen > before { for source in p.boxes[child].faded_by.clone() { p.refuse_inline_opacity(source) } }
+            p.atom(images, faces, p.lines[at].images[item.i].box)
             continue
         }
         if item.kind == .Background {
@@ -819,12 +895,9 @@ fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
             let (w, h) = (extent(x + fragment.x, fragment.width), extent(y + fragment.y, fragment.height))
             let raw = p.place_of(at, fragment)
             if !p.is_seen(at, outward(raw)) || !p.is_seen(at, Extent { left: left.to_f64(), top: top.to_f64(), right: (left + w).to_f64(), bottom: (top + h).to_f64() }) { continue }
-            if p.is_on_page(raw) { p.seen += 1 }
             p.fill(left.to_f64(), top.to_f64(), w.to_f64(), h.to_f64(), item.color)
             continue
         }
-        // Glyphs can reach out of their line, so for text the place does not count.
-        if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
         // In an element with a box of its own, the baseline is on a whole pixel before any transform. Elsewhere
@@ -856,25 +929,17 @@ fn Painter.place_of(p: Painter, at: u64, part: Fragment) -> Extent {
 }
 
 /// Reports what inline elements have that is not supported, if it can be seen.
-fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
-    let parts = p.boxes[at].paragraph.parts.clone()
-    for part in 0..parts.len() {
-        let .Open { look, .. } = parts[part] else { continue }
+fn Painter.check_inline(mut p: Painter, at: u64, parts: Vec<u64>, items: Vec<LineItem>) {
+    for part in parts {
+        let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { continue }
         let s = p.boxes[at].paragraph.looks[look].style.clone()
         let source = p.boxes[at].paragraph.looks[look].source.clone()
         // Text and backgrounds from here to the end of the element.
-        let end = part + 1
-        let depth = 1u64
-        while end < parts.len() && depth > 0 {
-            if parts[end] is .Open { .. } { depth += 1 }
-            if parts[end] is .Close { .. } { depth -= 1 }
-            end += 1
-        }
+        let end = p.end_of_element(at, part)
         let is_there = false
         for item in items {
             if item.part >= part && item.part < end && item.color.a > 0.0 && (item.kind == .Text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
         }
-        if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
         if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
         for i in 0..p.lines[at].fragments.len() {
             let fragment = p.lines[at].fragments[i]
@@ -892,12 +957,11 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
     }
 }
 
-/// What can be seen in the lines of a box, in the order in which it is painted.
-fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
+/// What can be seen in these parts of the lines of a box, in the order in which it is painted.
+fn Painter.items(p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
     let out: Vec<LineItem> = []
-    let parts = p.boxes[at].paragraph.parts.clone()
-    for part in 0..parts.len() {
-        match parts[part] {
+    for part in parts {
+        match p.boxes[at].paragraph.parts[part] {
             // Clear text too, because it counts for the clips around it.
             .Text { node, .. } => {
                 for i in 0..p.lines[at].pieces.len() {

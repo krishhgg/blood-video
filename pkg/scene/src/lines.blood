@@ -690,7 +690,7 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
     for i in first..end.stop {
         match p.parts[i] {
             .Text { from, .. } | .Image { from, .. } => if from >= end.seen { return .None },
-            .Box { at, source } => if at == end.seen { return .Some(source) },
+            .Box { at, source, .. } => if at == end.seen { return .Some(source) },
             _ => {},
         }
     }

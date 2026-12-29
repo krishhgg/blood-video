@@ -28,8 +28,8 @@ priv struct Look {
     /// element, wherever the line starts.
     is_decorated: bool
     /// Whether it has a box on each of its lines, also where it has nothing. That is so with a
-    /// decoration, without visible text, right around an image, and around an element whose font reaches
-    /// higher or lower.
+    /// decoration or an opacity, without visible text, right around an image, and around an element whose
+    /// font reaches higher or lower.
     has_box: bool
     /// Place in the list of faces of the first file that is for the space. It gives the element its
     /// height.
@@ -58,8 +58,8 @@ priv enum Part {
     Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
     /// An image, its place in the list of boxes and among the images here. The text has an `OBJECT` for it.
     Image { look: u64, from: u64, to: u64, box: u64, nth: u64 },
-    /// An absolute box, and its place in `box_sources`.
-    Box { at: u64, source: u64 },
+    /// An absolute box, its place in `box_sources` and in the list of boxes.
+    Box { at: u64, source: u64, box: u64 },
     /// An inline element starts. It is empty if there is no text in it.
     Open { look: u64, at: u64, is_empty: bool },
     Close { at: u64 },
@@ -171,8 +171,8 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
-        place_box(n, mut p)
-        add_among(t, images, faces, at, place, look, p, move s, mut b)
+        place_box(n, b.boxes.len(), mut p)
+        add(t, images, faces, at, place, move s, mut b)
         return
     }
     if n.text == "br" {
@@ -182,7 +182,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if n.text == "img" && s.display == .Inline {
         let box = b.boxes.len()
         place_image(box, look, mut p)
-        add_among(t, images, faces, at, place, look, p, move s, mut b)
+        add(t, images, faces, at, place, move s, mut b)
         b.boxes[box].is_in_element = look > 0
         return
     }
@@ -213,9 +213,9 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
 }
 
 /// An absolute box starts here.
-priv fn place_box(n: Node, mut p: Paragraph) {
+priv fn place_box(n: Node, box: u64, mut p: Paragraph) {
     p.is_apart = !p.text.is_empty()
-    p.parts.push(.Box { at: p.text.len(), source: p.box_sources.len() })
+    p.parts.push(.Box { at: p.text.len(), source: p.box_sources.len(), box })
     p.box_sources.push(n.source.clone())
 }
 
@@ -230,21 +230,9 @@ priv fn place_image(box: u64, look: u64, mut p: Paragraph) {
 
 priv fn open_look(n: Node, place: u64, parent: u64, move style: Style, mut p: Paragraph) -> u64 {
     let is_decorated = is_decorated(style)
-    p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box: is_decorated })
+    let has_box = is_decorated || style.opacity < 1.0
+    p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box })
     p.looks.len() - 1
-}
-
-/// Adds a box that is in an inline element of this look.
-priv fn add_among(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, p: Paragraph, move s: Style, mut b: Builder) {
-    // What is around the box here is not a box, so it counts for as long as this one is added.
-    let outside = b.boxes[at].faded_by.clone()
-    let around = look
-    while around > 0 {
-        if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
-        around = p.looks[around].parent
-    }
-    add(t, images, faces, at, place, move s, mut b)
-    b.boxes[at].faded_by = outside
 }
 
 /// Finds the fonts and the possible breaks. False if something is reported.
