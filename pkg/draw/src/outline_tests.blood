@@ -32,7 +32,7 @@ test "boxes, corners, and turned and sheared boxes cover each row as in Chromium
                 // Shears. An edge that is almost level turns 1/100 px of height into 1/5 px of width.
                 let steep = m[0] == 1.0 && m[2] == 0.0
                 let flat = m[0] == 20.0
-                assert error <= if steep { 0.027 } else if flat { 0.46 } else { 0.078 }
+                assert error <= if steep { 0.026 } else if flat { 0.122 } else { 0.071 }
                 sum_of_shears += error
                 continue
             }
@@ -41,11 +41,11 @@ test "boxes, corners, and turned and sheared boxes cover each row as in Chromium
             let upright = m[0] * m[1] == 0.0
             let single = r[0] == 0.0 && !square
             let ellipse = r[1] != r[5]
-            let limit = if square && upright { 0.0 } else if square { 0.022 } else if single { 0.05 } else if ellipse { 0.27 } else { 0.106 }
+            let limit = if square && upright { 0.0 } else if square { 0.022 } else if single { 0.043 } else if ellipse { 0.084 } else { 0.06 }
             assert error <= limit
             sum_of_errors += error
         }
-        assert cases == 128
-        assert sum_of_errors / 48.0 <= 0.041 && sum_of_shears / 80.0 <= 0.0435
+        assert cases == 176
+        assert sum_of_errors / 48.0 <= 0.0252 && sum_of_shears / 128.0 <= 0.0282
     }
 }

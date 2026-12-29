@@ -85,7 +85,7 @@ test "small shapes cover the pixels that they cover in Chromium" {
         assert lines.len() == 288
         // The kinds of shapes, and the largest mean difference of an edge pixel, in 1/255. Round corners
         // have more, because Chromium follows a curve in another way.
-        for (kind, name, limit) in [(0u64, "round", 2.8f64), (1, "turned", 2.1), (2, "turned round", 3.8), (3, "almost level", 1.9)] {
+        for (kind, name, limit) in [(0u64, "round", 2.1f64), (1, "turned", 2.1), (2, "turned round", 2.3), (3, "almost level", 1.9)] {
             let (count, sum) = (0u64, 0u64)
             for page in [kind, kind + 4] {
                 let commands: Vec<bvideo.contract.Command> = []

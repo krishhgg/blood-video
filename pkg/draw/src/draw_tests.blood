@@ -249,7 +249,7 @@ test "every band height gives the same bytes" {
 test "all machines and any number of threads give these bytes" {
     provide { std.tasks.PoolTasks } {
         let f = draw_once(mixed(), [])?
-        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "c648a1b7c1767392e2d8e909e79e00b3c62e1377123f644f51e75987c5f8cf96"
+        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "d6fe4a5bb4810d901ef3ade1e86cffb42a41e54fccb6abc890106052511a3745"
         assert draw_once(mixed(), [])?.bytes == f.bytes
     }
 }
@@ -362,7 +362,7 @@ priv fn large_corners() -> bvideo.contract.DisplayList {
 
 test "a corner that is partly on the surface keeps its curve" {
     provide { std.tasks.PoolTasks } {
-        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "61e592fb351094395af4458bc7dad199535d63a8a8cf9d9c1b17729e1840cf0f"
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "822d14e3cca0581ead0cae89277070d5870974131418d421b742863362066b49"
     }
 }
 
