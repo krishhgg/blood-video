@@ -72,7 +72,7 @@ The scene above does little besides moving nodes. This one is a bundle with Reac
 | Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
 | Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
 | Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
-| Memory of the process, 8 runtimes | 50 MB | 49.6 MB: pass, with little room, [and only in this case](#memory-with-the-writing-api) | 22.0 MB: pass |
+| Memory of the process, 8 runtimes | 50 MB | 47.7 MB: pass, [but only in this case](#memory-with-the-writing-api) | 22.3 MB: pass |
 
 **The title card times are out of date.** In them, a frame in order sends 313 bytes on average. Since commit 45679f4 of the writing API, a frame after one in which a component added a font builds its tree again. So the title card now sends all of it in every frame, 4,215 bytes on average. We have not measured that time with the native writer yet.
 
@@ -112,7 +112,7 @@ It changes `child.type`, which projects compare, and it hides components that ar
 
 ### Memory with the writing API
 
-**Where the memory goes**, for each runtime in the scene where all 500 move, before the steps below:
+**Where the memory went**, for each runtime in the scene where all 500 move, before the steps below:
 
 | Part | MB |
 | --- | ---: |
@@ -139,7 +139,7 @@ The parts count each block of memory for the function that asked for it.
 | `fn.toString()` works with a cache: one copy of the source for the process | 53.1 |
 | The writing API keeps equal source positions and lists of style names once | 49.3 |
 
-The same with `bench project-split`, which is written in Blood, and the writing API of today. Median of 12 runs, with the lowest and highest in brackets, in MB:
+The same with `bench project-split`, which is written in Blood, and the writing API at that time. Median of 12 runs, with the lowest and highest in brackets, in MB:
 
 | | 500 elements, all moving | Title card |
 | --- | ---: | ---: |
@@ -148,13 +148,17 @@ The same with `bench project-split`, which is written in Blood, and the writing 
 | With the steps in the host only | 53.2 (53.1 to 53.2) | 22.0 (21.9 to 22.0) |
 | **With both** | **49.5 (49.4 to 49.5)** | **22.0 (22.0 to 22.0)** |
 
-**It takes both to stay under 50 MB, and only 0.5 MB is left.** So the pass holds only for this case:
+**Today the peak is 47.7 MB** with 300 frames and 47.6 MB with 150 (10 runs each, all within 0.01 MB). The title card needs 22.3 MB. Two later changes count here: elements share their empty lists and keep their source position in their props, which saves 2.2 MB. The check for changed built-in objects takes 0.2 MB.
+
+**It takes the steps in the host and in the writing API to stay under 50 MB, and 2.3 MB is left.** So the pass holds only for this case:
 
 - Linux on arm64 with glibc. We have not measured macOS.
 - 500 elements and 8 runtimes.
 - The renderer compiles the bundle once and gives every runtime the cache. `bench project-split` does that. If every runtime loads the source, the limit is missed.
 
 About 15 of the 16 processors were busy during these runs. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
+
+**What belongs to React:** its records of the elements take 1.7 MB in each runtime, so 13 MB of the 47.7 MB with 8 runtimes. We cannot make this part smaller without a change in React or in the engine. For comparison, our API takes 1.0 MB in each runtime after a frame, and the elements and styles of the project 0.6 MB.
 
 What does not help: a garbage collection after loading finds nothing to free. In this scene there is no garbage between frames either. The instructions of the bytecode take 0.8 MB in all 8 runtimes together, so sharing them would save at most 0.7 MB. Removing the line tables would save 0.4 MB, and errors would lose their positions.
 
