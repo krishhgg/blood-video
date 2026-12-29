@@ -92,9 +92,9 @@ priv fn own_edges(list: bvideo.contract.DisplayList) -> Vec<bool> needs { std.ta
 }
 
 // Cases in which 9 pixels away from the edge differ by 2 steps instead of 1.
-priv const MISSED: [str; 3] = ["random 18, turned", "random 25, turned", "spread 30 of ellipse, blur 8"]
+priv const MISSED: [str; 2] = ["random 18, turned", "random 25, turned"]
 // Others with pixels next to a round corner that differ by more than 4 steps, and by how many.
-priv const MISSED_BY_CORNER: [(str, u64); 5] = [("random 66, turned", 6), ("random card 15", 6), ("random card 19", 5), ("random card 24", 5), ("random card 41", 5)]
+priv const MISSED_BY_CORNER: [(str, u64); 2] = [("random card 15", 6), ("random card 41", 5)]
 // The only one with an SSIM below 0.9995. It has large elliptical corners without a blur.
 priv const LOW: str = "under a box, uneven, radius 35/25"
 
@@ -153,12 +153,12 @@ test "shadows look as in Chromium" {
             cases += 1
         }
         assert cases == 346 && equal == 124
-        assert sums[0] == [[784060u64, 4789, 2, 2], [49315, 1544, 836, 228], [330679, 25771, 6443, 63]]
-        assert sums[1] == [[246736u64, 3364, 7, 2], [17314, 978, 163, 102], [51248, 6451, 1143, 69]]
-        assert sums[2] == [[116728u64, 1193, 0, 1], [22654, 1212, 379, 7], [89872, 7137, 2360, 50]]
-        assert wide == [165746u64, 270, 5]
+        assert sums[0] == [[784023u64, 2937, 0, 1], [49315, 1500, 836, 228], [330660, 16409, 4780, 63]]
+        assert sums[1] == [[246709u64, 2564, 7, 2], [17314, 976, 163, 102], [51222, 4668, 527, 46]]
+        assert sums[2] == [[116709u64, 916, 0, 1], [22654, 1212, 379, 7], [89871, 5789, 1608, 35]]
+        assert wide == [165733u64, 75, 2]
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "1213ab2c7686fcd76f75c103cbf7b771501bf487e58582702c8832afa4384358"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "8955216f80f7b0cea1c86730f98c64a58f7ee6246d48ac81885643198cc18f1a"
     }
 }
 

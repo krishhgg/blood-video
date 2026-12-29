@@ -302,7 +302,7 @@ priv fn mask_of(s: Sketch) -> Vec<u8> needs { std.tasks.Tasks } {
     if s.read.is_empty() { return out }
     let m = s.matrix
     let moved = Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - s.read.left.to_f64(), f: m.f - s.read.top.to_f64() }
-    let shape = trace(frame_of(s.shape), moved, width.to_u32(), height.to_u32(), s.fine)
+    let shape = trace(frame_of(s.shape), moved, width.to_u32(), height.to_u32(), s.fine, .None)
     std.tasks.par_for_chunks_mut(mut out, width * BAND) { band, mut rows =>
         let cells = Vec.filled(width + 2, 0i64)
         let line = Vec.filled<u8>(width, 0)

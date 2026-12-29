@@ -174,7 +174,8 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color, 1.0) } }),
             .FillRing { outer: around, inner, color } => {
-                steps.push(Step.Ring { outer: outline(around, matrix, w, h), inner: outline(inner, matrix, w, h), color: rgba(color, 1.0) })
+                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h)
+                steps.push(Step.Ring { outer: outside, inner: hole, color: rgba(color, 1.0) })
             },
             .FillLinearGradient { shape, start, end, stops } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix, 1.0) })

@@ -249,7 +249,7 @@ test "every band height gives the same bytes" {
 test "all machines and any number of threads give these bytes" {
     provide { std.tasks.PoolTasks } {
         let f = draw_once(mixed(), [])?
-        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "d6fe4a5bb4810d901ef3ade1e86cffb42a41e54fccb6abc890106052511a3745"
+        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "f7213b840b6fe5da34bc712b023829b3ecb87e19ee838cab6fdea33bc0bb2643"
         assert draw_once(mixed(), [])?.bytes == f.bytes
     }
 }
@@ -362,7 +362,7 @@ priv fn large_corners() -> bvideo.contract.DisplayList {
 
 test "a corner that is partly on the surface keeps its curve" {
     provide { std.tasks.PoolTasks } {
-        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "822d14e3cca0581ead0cae89277070d5870974131418d421b742863362066b49"
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "64870cff2cf5af845aa8d1dc3303da058d87d7d390a599acdcd3ac3eed2e566a"
     }
 }
 
@@ -372,7 +372,7 @@ test "a corner costs what is visible of it" {
     for (start, limit) in [(0.0f64, 100u64), (-14644660940672624000.0, 3000)] {
         for flip in [false, true] {
             let spots: Vec<Spot> = []
-            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, Spot { x: 64.0, y: 64.0 })
+            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, .None, Spot { x: 64.0, y: 64.0 })
             assert spots.len() >= 4 && spots.len() <= limit
         }
     }

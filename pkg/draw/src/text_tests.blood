@@ -71,7 +71,7 @@ test "the cache, the order of frames and the number of threads change no byte" {
             }
         }
         // The same on every machine. BLOOD_THREADS sets the number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "6ba0ec72efefbbc1875da793247d44adb30a027842dd5fdb1f0868538f5d0744"
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "b6d605cfe613a3169745607424d0fefc321f1d590e316089a015359a80c7a313"
     }
 }
 

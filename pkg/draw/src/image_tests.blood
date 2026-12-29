@@ -43,9 +43,9 @@ test "pictures are scaled, turned and cut as in Chromium" {
             for v in frame.bytes { all.push(v) }
             cases += 1
         }
-        assert cases == 72 && over <= 185 && beside == 0
+        assert cases == 72 && over <= 167 && beside == 0
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "ebf31b77af9c55e3dad589b82ac141299cf19dfb883d119b0b7b53425fc27300"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "341cdbf9f45367edd6ee6557d543aecfe5ccb63830c214602371962e605523c5"
     }
 }
 
