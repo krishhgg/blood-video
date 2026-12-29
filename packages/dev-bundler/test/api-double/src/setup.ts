@@ -8,3 +8,4 @@ Object.assign(globalThis, {
   setTimeout: host.setTimeout ?? (() => 0),
   clearTimeout: host.clearTimeout ?? (() => {}),
 });
+export {};

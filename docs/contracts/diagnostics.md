@@ -68,7 +68,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1006 | `react-dom`, which needs a browser |
 | BV1007 | File type that cannot be imported |
 | BV1008 | Import suffix, such as `?raw` |
-| BV1009 | `import()` or `require()` with a computed path. A warning in a dependency, where it may never run. |
+| BV1009 | `import()` or `require()` with a computed path. If the bundler cannot tell which files it loads, this is a warning in a dependency, where it may never run. If it finds an ES module that a CommonJS file cannot load this way, it is always an error. |
 | BV1010 | `import.meta` |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
@@ -108,5 +108,6 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
+| BV9003 | The development bundler contradicts itself |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

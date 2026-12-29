@@ -170,6 +170,32 @@ test("a delayRender() from loading that a component ends is there again in the n
   }
 });
 
+test("a component that sets an undeclared name fails, and no other frame sees the name", async (t) => {
+  const undeclared = await scriptOf(`// @ts-nocheck
+    import { createElement as h } from "react";
+    import { Composition, registerRoot, useCurrentFrame } from "remotion";
+    const Counts = () => {
+      const frame = useCurrentFrame();
+      const before = typeof seen === "undefined" ? "nothing" : seen;
+      if (frame === 3) seen = "frame 3";
+      return h("p", null, "sees " + before);
+    };
+    registerRoot(() => h(Composition, { id: "Undeclared", component: Counts, width: 6, height: 4, fps: 30, durationInFrames: 9 }));
+  `);
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", quickjs]] as const) {
+    const show = viewer(await load(realm, undeclared));
+    const failed = await show("Undeclared", 3);
+    const [problem, ...others] = failed.diagnostics as Diagnostic[];
+    assert.deepEqual([failed.status, problem?.code, others], ["failed", "BV3001", []], engine);
+    assert.match(problem?.message ?? "", /ReferenceError: '?seen'? is not defined/, engine);
+    const after = await show("Undeclared", 5);
+    assert.deepEqual([after.status, after.diagnostics], ["frame", []], engine);
+    assert.match(JSON.stringify(after.tree), /sees nothing/, engine);
+  }
+});
+
 const FONT_PROJECT = (code: string) => `// @ts-nocheck
   import { createElement as h, useEffect, useState } from "react";
   import { Composition, continueRender, delayRender, registerRoot, Sequence, useCurrentFrame } from "remotion";
