@@ -348,10 +348,11 @@ test "an encoder error in the middle of a video is repeated by every later call"
                 // Take what is ready first, so that the ring has room for one more record.
                 while e.received < e.sent { let _ = take_output(mut e, 5000)? }
                 e.sent += 1
-                output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, if mode == 0 { -12902 } else { 0 }, 0, .None)
+                output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .Some(std.ffi.Ptr.from_raw<u8>(e.sent)), if mode == 0 { -12902 } else { 0 }, 0, .None)
             }
             assert (try { e.encode(.Gpu { frame: fourth }, 3, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
-            if mode != 2 { assert (e.broken ?? "").contains(if mode == 0 { "status -12902" } else { "dropped" }) }
+            // The fourth picture is number 3.
+            if mode != 2 { assert (e.broken ?? "") == (if mode == 0 { "encode picture 3: status -12902" } else { "the encoder dropped picture 3" }) }
             // The packets from before the error are not lost.
             if mode != 2 { assert out.len() == 3 }
             assert (try { e.encode(.Gpu { frame: fifth }, 4, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
@@ -359,6 +360,24 @@ test "an encoder error in the middle of a video is repeated by every later call"
             assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
             assert (try { let _ = e.track()?; "none" } catch { e => code_of(e) }) == "failed"
             e.release(held)?
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the encoder returns the number of each picture, also with B-frames" {
+    provide { Apple, std.Unsafe } {
+        for reorder in [false, true] {
+            // Room for every record, so that none is overwritten.
+            let .Some(e) = open_or_skip(Config { reorder, surfaces: 8, ..CPU }, .Hardware)? else { return }
+            defer e.close()
+            let out: Vec<bvideo.contract.Packet> = []
+            for n in 0i64..8i64 { e.encode(cpu_frame(SMALL, .I420, n.to_u64()), n, 1, mut out)? }
+            let _ = e.finish(mut out)?
+            assert out.len() == 8
+            // Records and packets are both in decode order.
+            for i in 0..out.len() { assert e.context.read_at(CTX_RECORDS + i * RECORD_WORDS + 2) == out[i].pts.to_u64() + 1 }
         }
     }
 }

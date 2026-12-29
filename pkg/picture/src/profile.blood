@@ -1,0 +1,122 @@
+namespace bvideo.picture
+
+/// Most bytes of an unpacked colour profile. Those for screens and cameras have a few thousand.
+priv const MAX_PROFILE: u64 = 4194304
+
+/// Most tags in a profile. Those we have seen have 9 to 17.
+priv const MAX_TAGS: u64 = 100
+
+/// From the light of a profile, whose white is always D50, to that of sRGB's red, green and blue. It
+/// follows from the definition of sRGB, adapted to D50 with Bradford's matrix and rounded, as Little
+/// CMS writes it. The numbers of HP's profile, which most files have, differ a little and still pass.
+priv const TO_SRGB: [[f64; 3]; 3] = [
+    [3.13427431, -1.61727402, -0.49073480],
+    [-0.97879557, 1.91616160, 0.03345405],
+    [0.07197855, -0.22898989, 1.40574837],
+]
+
+/// A profile that is shorter than its head, or than it says, is damaged. One that says less than it
+/// has is not: we read it, and show the pixels that Chromium shows or refuse it.
+priv fn check_length(profile: [u8]) fails { Error } {
+    if profile.len() < 132 || u32_at(profile, 0) > profile.len() { fail Error.Damaged }
+}
+
+/// Whether an ICC profile that `check_length` has passed describes sRGB, so that nothing has to be
+/// converted. Every program rounds in its own way, so each of the 16.7 million colours has to come out
+/// within half a step of 255 in each channel. A channel is its own part plus what the other two add, so
+/// their extremes are enough.
+///
+/// Only profiles made of three curves and three colours count.
+priv fn is_srgb(profile: [u8]) -> bool {
+    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") || !starts_with(profile, 36, b"acsp") { return false }
+    let count = u32_at(profile, 128)
+    if count > MAX_TAGS || 132 + count * 12 > profile.len() { return false }
+    // Tables and codes that replace the curves and the colours.
+    for i in 0..count {
+        let at = 132 + i * 12
+        if starts_with(profile, at, b"A2B") || starts_with(profile, at, b"D2B") || starts_with(profile, at, b"cicp") { return false }
+    }
+    // The colour of each channel, and the light of its 256 levels.
+    let colors: Vec<[f64; 3]> = []
+    let levels: Vec<f64> = []
+    for (color, shape) in [(b"rXYZ", b"rTRC"), (b"gXYZ", b"gTRC"), (b"bXYZ", b"bTRC")] {
+        let (.Some(xyz), .Some(tag)) = (find_tag(profile, color), find_tag(profile, shape)) else { return false }
+        if !starts_with(xyz, 0, b"XYZ ") || xyz.len() < 20 { return false }
+        colors.push([fixed(xyz, 8), fixed(xyz, 12), fixed(xyz, 16)])
+        for i in 0..256u64 {
+            let .Some(v) = curve(tag, i.to_f64() / 255.0) else { return false }
+            if !v.is_finite() { return false }
+            levels.push(v)
+        }
+    }
+    // What each level of each channel adds to sRGB's red, green and blue.
+    let light: Vec<[f64; 3]> = []
+    for i in 0..768u64 {
+        let c = colors[i / 256]
+        let out: [f64; 3] = [0.0; 3]
+        for k in 0..3u64 { out[k] = (TO_SRGB[k][0] * c[0] + TO_SRGB[k][1] * c[1] + TO_SRGB[k][2] * c[2]) * levels[i] }
+        light.push(out)
+    }
+    // The light half a step below each level, and above the last one.
+    let edges = [srgb_light((i.to_f64() - 0.5) / 255.0) for i in 0..257u64]
+    for i in 0..3u64 {
+        // The least and the most that the other two channels can add, at any of their levels.
+        let (least, most) = (0.0f64, 0.0f64)
+        for other in 0..3u64 {
+            if other == i { continue }
+            let (low, high) = (light[other * 256][i], light[other * 256][i])
+            for v in 1..256u64 {
+                low = std.f64.min(low, light[other * 256 + v][i])
+                high = std.f64.max(high, light[other * 256 + v][i])
+            }
+            least += low
+            most += high
+        }
+        for v in 0..256u64 {
+            let own = light[i * 256 + v][i]
+            // Values outside of 0 to 255 are cut off, so any will do past the ends. Huge numbers of a crafted
+            // profile can cancel to NaN. No comparison with it is true, so only a true one may pass.
+            if (v > 0 && !(own + least >= edges[v])) || (v < 255 && !(own + most <= edges[v + 1])) { return false }
+        }
+    }
+    true
+}
+
+priv fn srgb_light(v: f64) -> f64 { if v <= 0.04045 { v / 12.92 } else { std.f64.pow((v + 0.055) / 1.055, 2.4) } }
+
+/// A copy of the data of a tag, found in the table at byte 128, which is all there.
+priv fn find_tag(profile: [u8], name: [u8]) -> Option<Vec<u8>> {
+    for i in 0..u32_at(profile, 128) {
+        let at = 132 + i * 12
+        if !starts_with(profile, at, name) { continue }
+        let (from, len) = (u32_at(profile, at + 4), u32_at(profile, at + 8))
+        if from > profile.len() || len > profile.len() - from { return .None }
+        return .Some(profile[from..from + len].to_vec())
+    }
+    .None
+}
+
+/// A signed number with 16 bits after the point.
+priv fn fixed(data: [u8], at: u64) -> f64 {
+    let n = u32_at(data, at).to_i64()
+    (if n >= 2147483648 { n - 4294967296 } else { n }).to_f64() / 65536.0
+}
+
+/// The light that a `curv` or `para` tag gives for `v`, or none if the tag is damaged.
+priv fn curve(tag: [u8], v: f64) -> Option<f64> {
+    if tag.len() < 12 { return .None }
+    if starts_with(tag, 0, b"curv") {
+        let n = u32_at(tag, 8)
+        if n > (tag.len() - 12) / 2 { return .None }
+        if n == 0 { return .Some(v) }
+        if n == 1 { return .Some(std.f64.pow(v, u16_at(tag, 12).to_f64() / 256.0)) }
+        let place = v * (n - 1).to_f64()
+        let i = std.num.min(place.floor().to_u64(), n - 2)
+        let (low, high) = (u16_at(tag, 12 + i * 2).to_f64(), u16_at(tag, 14 + i * 2).to_f64())
+        return .Some((low + (high - low) * (place - i.to_f64())) / 65535.0)
+    }
+    // sRGB is written as kind 3: (a v + b) ^ g from d on, and c v below.
+    if !starts_with(tag, 0, b"para") || u16_at(tag, 8) != 3 || tag.len() < 32 { return .None }
+    let (g, a, b, c, d) = (fixed(tag, 12), fixed(tag, 16), fixed(tag, 20), fixed(tag, 24), fixed(tag, 28))
+    .Some(if v >= d { std.f64.pow(a * v + b, g) } else { c * v })
+}

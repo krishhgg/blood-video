@@ -1,0 +1,478 @@
+namespace bvideo.picture
+
+// testdata/make_files.py writes the pictures, and testdata/capture_files.mjs records how Chromium
+// shows them, as SHA-256 of the pixels on a black and on a white page.
+
+priv fn file(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/picture/testdata/files/$name")? }
+
+/// The pixels without alpha, as on a page of one grey.
+priv fn on_page(p: Picture, grey: u32) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for i in 0..p.pixels.len() / 4 {
+        for c in 0..3u64 { out.push_byte((p.pixels[i * 4 + c].to_u32() + grey * (255 - p.pixels[i * 4 + 3].to_u32()) / 255).to_u8()) }
+    }
+    out
+}
+
+priv fn refused(name: str) -> str {
+    let colors: Vec<str> = ["gamma-100000.png", "primaries-gamma.png", "cicp-other.png", "icc-other.png", "icc-other-over-srgb.png", "icc-other.jpg", "icc-other-in-two.jpg"
+        "icc-other-first.png", "gamma-other-first.png", "wrong-icc-then-gamma.png", "wrong-srgb-over-gamma.png", "srgb-4-over-gamma.png", "srgb-empty-over-gamma.png", "srgb-long-over-gamma.png"]
+    if colors.contains(name) { return "colours other than sRGB" }
+    if name == "ycck.jpg" || name.starts_with("cmyk") { return "CMYK pictures" }
+    if name == "animated.png" { return "animated PNG pictures" }
+    if name == "webp.webp" { return "WebP pictures" }
+    if name == "gif.gif" { return "GIF pictures" }
+    ""
+}
+
+test "every picture has the bytes that Chromium shows, or is refused" {
+    provide { std.sys.Host } {
+        let (shown, not_shown) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/picture/testdata/files.tsv")?.lines() {
+            let field = line.split("\t")
+            let bytes = file(field[0])?
+            let why = refused(field[0])
+            if why != "" {
+                for e in [(try image_info(bytes)).err(), (try decode(bytes)).err()] { assert e is .Some(.Unsupported { feature, .. }) && feature == why }
+                not_shown += 1
+                continue
+            }
+            let p = decode(bytes)?
+            assert image_info(bytes)? == p.info
+            let got = "${field[0]}\t${p.info.width}\t${p.info.height}\t${std.enc.hex_str(std.crypto.sha256(on_page(p, 0)))}\t${std.enc.hex_str(std.crypto.sha256(on_page(p, 255)))}"
+            assert got == line
+            shown += 1
+        }
+        assert shown == 110 && not_shown == 20
+    }
+}
+
+test "opaque is what the format says, not what the pixels are" {
+    provide { std.sys.Host } {
+        for name in ["rgb.png", "grey16.png", "palette8.png", "444.jpg", "grey.jpg"] { assert image_info(file(name)?)?.opaque }
+        for name in ["rgba.png", "rgba-all-opaque.png", "grey-alpha.png", "rgb-key.png", "palette-all-opaque.png"] { assert !image_info(file(name)?)?.opaque }
+    }
+}
+
+/// How a file fails, or "ok".
+priv fn verdict(bytes: [u8]) -> str {
+    match try decode(bytes) {
+        .Ok(_) => "ok",
+        .Err(.Damaged) => "damaged",
+        .Err(.TooLarge { .. }) => "too large",
+        .Err(.Unsupported { feature, .. }) => feature,
+    }
+}
+
+/// Replaces bytes and corrects the checksum of the chunk whose data is at `chunk` with this length.
+priv fn patched(bytes: Vec<u8>, at: u64, new: [u8], chunk: u64, len: u64) -> Vec<u8> {
+    let out = bytes.clone()
+    for i in 0..new.len() { out[at + i] = new[i] }
+    let sum = std.hash.crc32(out[chunk - 4..chunk + len])
+    for i in 0..4u64 { out[chunk + len + i] = (sum >> (24 - 8 * i.to_u32()) & 255).to_u8() }
+    out
+}
+
+test "a file that is cut off anywhere is refused" {
+    provide { std.sys.Host } {
+        for name in ["palette-short-alpha.png", "rgba16-interlaced.png", "icc-srgb.png", "exif-6.jpg", "420-progressive.jpg", "icc-srgb-in-two.jpg"] {
+            let bytes = file(name)?
+            assert verdict(bytes) == "ok"
+            // Every length up to the pixels, then in steps.
+            let n = 0u64
+            while n < bytes.len() {
+                assert verdict(bytes[0..n]) != "ok"
+                n += if n < 300 { 1 } else { 37 }
+            }
+            assert verdict(bytes[0..bytes.len() - 1]) != "ok"
+        }
+    }
+}
+
+test "a wrong checksum is refused" {
+    provide { std.sys.Host } {
+        // One byte in each chunk, and in the checksum of each.
+        for name in ["palette-short-alpha-last.png", "palette8.png"] {
+            let bytes = file(name)?
+            let at = 8u64
+            let in_head = true
+            while at < bytes.len() {
+                let c = chunk_at(bytes, at)?
+                if starts_with(bytes, c.at - 4, b"IDAT") { in_head = false }
+                for i in [c.at, c.next - 1] {
+                    if i == c.at && c.len == 0 { continue }
+                    let bad = bytes.clone()
+                    bad[i] ^= 1
+                    assert verdict(bad) == "damaged"
+                    if in_head { assert (try image_info(bad)).err() == .Some(Error.Damaged) }
+                }
+                at = c.next
+            }
+        }
+    }
+}
+
+test "a file cannot promise more pixels than it can hold" {
+    provide { std.sys.Host } {
+        let png = file("rgb.png")?
+        // 41 by 27 becomes 8192 by 8192, 8193 by 8192 and the largest of all.
+        assert verdict(patched(png, 16, [0, 0, 32, 0, 0, 0, 32, 0], 16, 13)) == "damaged"
+        assert verdict(patched(png, 16, [0, 0, 32, 1, 0, 0, 32, 0], 16, 13)) == "too large"
+        assert verdict(patched(png, 16, [127, 255, 255, 255, 127, 255, 255, 255], 16, 13)) == "too large"
+        assert verdict(patched(png, 16, [0, 0, 0, 0, 0, 0, 0, 27], 16, 13)) == "damaged"
+        // Refused before memory is taken for it.
+        assert (try png_end(patched(png, 16, [0, 0, 32, 0, 0, 0, 32, 0], 16, 13))).err() == .Some(Error.Damaged)
+        // `image_info` knows exactly what is too much to unpack: 8192 by 8191 with alpha, one row more,
+        // and half of that with 16 bits. The last ones have 268,435,456 bytes, and one row more, and
+        // 268,435,457 bytes in the passes of an interlaced file.
+        for (name, wide, high, fits) in [
+            ("rgba.png", 8192u32, 8191u32, true), ("rgba.png", 8192, 8192, false), ("rgba16.png", 8192, 4095, true), ("rgba16-interlaced.png", 8192, 4096, false),
+            ("rgb.png", 1, 67108864, true), ("rgb.png", 2, 33554432, true), ("rgba.png", 1, 53687091, true), ("rgba.png", 1, 53687092, false), ("rgb16-as-interlaced", 22369621, 2, false), ("rgb16-as-interlaced", 22369620, 2, true),
+        ] {
+            let size: Vec<u8> = []
+            size.push_u32_be(wide)
+            size.push_u32_be(high)
+            let big = patched(file(if name == "rgb16-as-interlaced" { "rgb16.png" } else { name })?, 16, size, 16, 13)
+            if name == "rgb16-as-interlaced" { big = patched(big, 28, [1], 16, 13) }
+            let info = try image_info(big)
+            if fits { assert info is .Ok(_) } else { assert info.err() == .Some(Error.TooLarge { width: wide, height: high }) }
+            assert verdict(big) == if fits { "damaged" } else { "too large" }
+        }
+        // More rows of pixels than the size says.
+        assert verdict(patched(png, 23, [26], 16, 13)) == "damaged"
+        assert verdict(patched(png, 23, [28], 16, 13)) == "damaged"
+        let jpeg = file("420.jpg")?
+        let at = 2u64
+        while jpeg[at + 1] != 0xc0 { at += 2 + u16_at(jpeg, at + 2) }
+        for (size, why) in [([32u8, 0, 32, 0], "damaged"), ([255, 255, 255, 255], "too large"), ([0, 0, 0, 64], "damaged"), ([0, 48, 0, 0], "damaged")] {
+            let bad = jpeg.clone()
+            for i in 0..4u64 { bad[at + 5 + i] = size[i] }
+            assert verdict(bad) == why
+        }
+    }
+}
+
+/// The file with a chunk of its own before the one at `at`.
+priv fn with_chunk(bytes: Vec<u8>, at: u64, name: [u8], data: [u8]) -> Vec<u8> {
+    let named: Vec<u8> = name.to_vec()
+    named.push_bytes(data)
+    let out: Vec<u8> = bytes[0..at].to_vec()
+    out.push_u32_be(data.len().to_u32())
+    out.push_bytes(named)
+    out.push_u32_be(std.hash.crc32(named))
+    out.push_bytes(bytes[at..bytes.len()])
+    out
+}
+
+/// A picture with this data in its iCCP chunk.
+priv fn with_profile(data: [u8]) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { with_chunk(file("rgb.png")?, 33, b"iCCP", data) }
+
+test "a profile cannot grow without a limit" {
+    provide { std.sys.Host } {
+        // 64 MiB of zeros, packed.
+        let data: Vec<u8> = b"x\x00\x00".to_vec()
+        data.push_bytes(std.compress.deflate.deflate_zlib(Vec.filled<u8>(67108864, 0)))
+        assert verdict(with_profile(data)?) == "damaged"
+    }
+}
+
+test "a damaged profile is refused, whatever it says" {
+    provide { std.sys.Host } {
+        let profile = profile_with(power_curve(2.4), [])
+        let packed = std.compress.deflate.deflate_zlib(profile)
+        let good: Vec<u8> = b"x\x00\x00".to_vec()
+        good.push_bytes(packed)
+        assert verdict(with_profile(good)?) == "ok"
+        // Bytes after its end do not matter, in Chromium either.
+        let longer = good.clone()
+        longer.push_bytes(b"more")
+        assert verdict(with_profile(longer)?) == "ok"
+        for n in 0..good.len() { assert verdict(with_profile(good[0..n])?) == "damaged" }
+        // Another way to pack, no zlib header, and a wrong checksum of the unpacked data.
+        for (at, value) in [(2u64, 1u8), (3, 0), (good.len() - 1, good[good.len() - 1] ^ 1)] {
+            let bad = good.clone()
+            bad[at] = value
+            assert verdict(with_profile(bad)?) == "damaged"
+        }
+        assert verdict(with_profile(good[1..good.len()])?) == "damaged"
+        // Shorter than it says.
+        let cut: Vec<u8> = b"x\x00\x00".to_vec()
+        cut.push_bytes(std.compress.deflate.deflate_zlib(profile[0..profile.len() - 1]))
+        assert verdict(with_profile(cut)?) == "damaged"
+    }
+}
+
+test "a picture has one palette, and many of them take no memory" {
+    provide { std.sys.Host } {
+        let png = file("palette-short.png")?
+        let palette = chunk_at(png, 33)?
+        let twice = with_chunk(png, 33, b"PLTE", png[palette.at..palette.at + palette.len])
+        assert verdict(twice) == "damaged" && (try image_info(twice)).err() == .Some(Error.Damaged)
+        // After pixels of 200 KB, 8,000 palettes. Copying all that comes before each would take 2 GB.
+        let pixels = chunk_at(png, palette.next)?
+        let bomb: Vec<u8> = with_chunk(png[0..palette.next].to_vec(), palette.next, b"IDAT", Vec.filled<u8>(200000, 0))
+        let tiny = with_chunk([], 0, b"PLTE", [1, 2, 3])
+        for _ in 0..8000 { bomb.push_bytes(tiny) }
+        bomb.push_bytes(png[pixels.next..png.len()])
+        assert full_palette(bomb)?.len() < bomb.len() + 1000
+        assert verdict(bomb) == "damaged"
+    }
+}
+
+/// `plain.jpg` with segments for these parts of a profile: number, count and data.
+priv fn with_parts(parts: Vec<(u8, u8, Vec<u8>)>) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let plain = file("420.jpg")?
+    let out: Vec<u8> = plain[0..2].to_vec()
+    for (number, count, data) in parts {
+        out.push_bytes(b"\xff\xe2")
+        let len = data.len() + 16
+        out.push_bytes([(len >> 8).to_u8(), (len & 255).to_u8()])
+        out.push_bytes(b"ICC_PROFILE\x00")
+        out.push_bytes([number, count])
+        out.push_bytes(data)
+    }
+    out.push_bytes(plain[2..plain.len()])
+    out
+}
+
+test "the parts of a profile in a JPEG are all there, each once" {
+    provide { std.sys.Host } {
+        let p = profile_with(power_curve(2.4), [])
+        let (a, b) = (p[0..200].to_vec(), p[200..p.len()].to_vec())
+        assert verdict(with_parts([(1, 1, p.clone())])?) == "ok"
+        assert verdict(with_parts([(2, 2, b.clone()), (1, 2, a.clone())])?) == "ok"
+        for (number, count) in [(1u8, 2u8), (1, 0), (0, 1), (2, 1)] { assert verdict(with_parts([(number, count, p.clone())])?) == "damaged" }
+        assert verdict(with_parts([(1, 1, p.clone()), (1, 1, p.clone())])?) == "damaged"
+        assert verdict(with_parts([(1, 2, a.clone()), (2, 3, b.clone())])?) == "damaged"
+        assert verdict(with_parts([(1, 3, a.clone()), (3, 3, b.clone())])?) == "damaged"
+        assert verdict(with_parts([(1, 2, a.clone()), (1, 2, a.clone()), (2, 2, b.clone())])?) == "damaged"
+        // One byte less than it says, and shorter than a head although it says 0.
+        assert verdict(with_parts([(1, 1, p[0..p.len() - 1].to_vec())])?) == "damaged"
+        let head: Vec<u8> = [0, 0, 0, 0]
+        head.push_bytes(p[4..131])
+        assert verdict(with_parts([(1, 1, head)])?) == "damaged"
+        // Zeros at the end count for the limit of 4 MiB.
+        let long = p.clone()
+        long.push_bytes(Vec.filled<u8>(MAX_PROFILE - p.len(), 0))
+        for more in [0u64, 1] {
+            let parts: Vec<(u8, u8, Vec<u8>)> = []
+            for i in 0..65u64 { parts.push(((i + 1).to_u8(), 65, long[i * 64528..std.num.min((i + 1) * 64528, long.len())].to_vec())) }
+            assert verdict(with_parts(parts)?) == if more == 0 { "ok" } else { "damaged" }
+            long.push_byte(0)
+        }
+    }
+}
+
+test "damaged files neither crash nor give a picture of another size" (seed: u64) {
+    provide { std.sys.Host } {
+        let r = std.rand.seeded(seed)
+        for name in ["exif-6-alpha.png", "palette-short-alpha-last.png", "icc-srgb-over-gamma.png", "rgba16-interlaced.png", "icc-srgb-in-two.jpg", "420-progressive.jpg", "exif-5.jpg", "restart.jpg", "ycck.jpg"] {
+            let bytes = file(name)?
+            for _ in 0..6 {
+                let bad = bytes.clone()
+                for _ in 0..1 + r.below(4) { bad[r.below(bad.len())] = r.below(256).to_u8() }
+                // Correct checksums let the damage through to the next check.
+                if name.ends_with(".png") { repair(mut bad) }
+                if (try decode(bad)) is .Ok(p) { assert p.pixels.len() == p.info.width.to_u64() * p.info.height.to_u64() * 4 }
+            }
+        }
+    }
+}
+
+priv fn repair(mut bytes: Vec<u8>) {
+    let at = 8u64
+    while (try chunk_at(bytes, at)) is .Ok(c) {
+        let sum = std.hash.crc32(bytes[c.at - 4..c.at + c.len])
+        for i in 0..4u64 { bytes[c.at + c.len + i] = (sum >> (24 - 8 * i.to_u32()) & 255).to_u8() }
+        at = c.next
+    }
+}
+
+test "a CMYK picture is refused with advice that helps" {
+    provide { std.sys.Host } {
+        assert (try image_info(file("cmyk.jpg")?)).err() == .Some(Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to sRGB in an image editor and save it again." })
+    }
+}
+
+test "an unknown file is refused by name" {
+    assert verdict([]) == "this kind of file"
+    assert verdict(b"<svg xmlns=") == "this kind of file"
+    assert (try image_info(b"GIF89a")).err() == .Some(Error.Unsupported { feature: "GIF pictures", fix: "Save it as an ordinary PNG or JPEG file." })
+}
+
+/// The colours of sRGB as Little CMS writes them, in 1/65536.
+priv const COLORS: [([u8; 4], [i64; 3]); 3] = [(b"rXYZ", [28576, 14581, 912]), (b"gXYZ", [25239, 46983, 6361]), (b"bXYZ", [9375, 3972, 46787])]
+
+priv fn color_tag(xyz: [i64; 3]) -> Vec<u8> {
+    let data: Vec<u8> = b"XYZ \x00\x00\x00\x00".to_vec()
+    for v in xyz { data.push_u32_be((v & 0xffffffff).to_u32()) }
+    data
+}
+
+/// A profile with these tags, and sRGB's colours and `curve` unless a tag has their name.
+priv fn profile_with(curve: [u8], extra: Vec<(str, Vec<u8>)>) -> Vec<u8> {
+    let tags: Vec<(str, Vec<u8>)> = extra.clone()
+    for (name, xyz) in COLORS { tags.push((std.text.from_utf8(name.to_vec()) ?? "", color_tag(xyz))) }
+    for name in ["rTRC", "gTRC", "bTRC"] { tags.push((name.clone(), curve.to_vec())) }
+    let out = Vec.filled<u8>(16, 0)
+    out.push_bytes(b"RGB XYZ ")
+    out.push_bytes(Vec.filled<u8>(12, 0))
+    out.push_bytes(b"acsp")
+    out.push_bytes(Vec.filled<u8>(88, 0))
+    out.push_u32_be(tags.len().to_u32())
+    let at = 132 + tags.len() * 12
+    for (name, data) in tags {
+        out.push_bytes(std.bytes.of_str(name))
+        out.push_u32_be(at.to_u32())
+        out.push_u32_be(data.len().to_u32())
+        at += data.len()
+    }
+    for (_, data) in tags { out.push_bytes(data) }
+    let size = out.len()
+    for i in 0..4u64 { out[i] = (size >> (24 - 8 * i.to_u32()) & 255).to_u8() }
+    out
+}
+
+/// A `para` tag of kind 3 with sRGB's numbers and this power.
+priv fn power_curve(power: f64) -> Vec<u8> {
+    let out: Vec<u8> = b"para\x00\x00\x00\x00\x00\x03\x00\x00".to_vec()
+    for v in [power, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045] { out.push_u32_be((v * 65536.0).round().to_u32()) }
+    out
+}
+
+/// A curve with a number for each level, `lower` steps too dark at the levels 1 to 13.
+priv fn dark_table(lower: f64) -> Vec<u8> {
+    let out: Vec<u8> = b"curv\x00\x00\x00\x00\x00\x00\x01\x00".to_vec()
+    for i in 0..256u64 {
+        let level = i.to_f64() - (if i > 0 && i < 14 { lower } else { 0.0 })
+        let v = (srgb_light(level / 255.0) * 65535.0).round().to_u64()
+        out.push_bytes([(v >> 8).to_u8(), (v & 255).to_u8()])
+    }
+    out
+}
+
+/// Tags with these three colours.
+priv fn colored(r: [i64; 3], g: [i64; 3], b: [i64; 3]) -> Vec<(str, Vec<u8>)> { [("rXYZ", color_tag(r)), ("gXYZ", color_tag(g)), ("bXYZ", color_tag(b))] }
+
+test "HP's numbers for sRGB pass, and a curve that is wrong at one level does not" {
+    assert is_srgb(profile_with(power_curve(2.4), colored([28578, 14581, 912], [25241, 46981, 6362], [9376, 3972, 46799])))
+    let curve = dark_table(0.0)
+    assert is_srgb(profile_with(curve, []))
+    curve[12 + 200] += 2
+    assert !is_srgb(profile_with(curve, []))
+    let unmarked = profile_with(power_curve(2.4), [])
+    unmarked[36] = 0
+    assert !is_srgb(unmarked)
+}
+
+test "small errors of a profile may not add up in a dark colour next to bright ones" {
+    // Each channel takes a little from the others, and the dark levels are a little too dark. Greys and
+    // coarse mixtures stay within half a step, but 1, 255, 255 moves by a whole one.
+    assert is_srgb(profile_with(dark_table(0.45), []))
+    assert !is_srgb(profile_with(dark_table(0.45), colored([28573, 14577, 907], [25236, 46981, 6357], [9370, 3967, 46786])))
+    // The same with a little more from the others.
+    assert !is_srgb(profile_with(dark_table(0.0), colored([28582, 14590, 921], [25247, 46987, 6370], [9384, 3983, 46792])))
+}
+
+test "a crafted profile whose numbers cancel to NaN is not sRGB" {
+    // (0 v + 1000) ^ 102.5 is about 3e307 at every level. Times these colours it is infinite, with both signs.
+    let huge: Vec<u8> = b"para\x00\x00\x00\x00\x00\x03\x00\x00".to_vec()
+    for v in [102.5f64, 0.0, 1000.0, 0.0, 0.0] { huge.push_u32_be((v * 65536.0).to_u32()) }
+    assert curve(huge, 0.5) is .Some(v) && v > 1.0e307 && v.is_finite()
+    assert !is_srgb(profile_with(huge, colored([34614000, 50955000, 53148000], [19201000, 10609000, -45875000], [-53815000, -61564000, -7273000])))
+}
+
+test "only the curves of sRGB count as sRGB" {
+    let good = power_curve(2.4)
+    assert is_srgb(profile_with(good, []))
+    assert !is_srgb(profile_with(power_curve(2.3), []))
+    // No curve, and a plain power of 2.2.
+    assert !is_srgb(profile_with(b"curv\x00\x00\x00\x00\x00\x00\x00\x00", []))
+    assert !is_srgb(profile_with(b"curv\x00\x00\x00\x00\x00\x00\x00\x01\x02\x33", []))
+    // The same numbers in a formula of another kind.
+    let other = good.clone()
+    other[9] = 4
+    assert !is_srgb(profile_with(other, []))
+    // Tables for all three colours at once, and a code for the colours, replace the curves.
+    for name in ["A2B0", "A2B1", "A2B2", "D2B0", "D2B3", "cicp"] {
+        assert !is_srgb(profile_with(good, [(name.clone(), b"mft2".to_vec())]))
+        // Also as the very last tag that is read.
+        let many: Vec<(str, Vec<u8>)> = [("text", []) for _ in 0..93]
+        assert is_srgb(profile_with(good, many))
+        many.push((name.clone(), b"mft2".to_vec()))
+        assert !is_srgb(profile_with(good, many))
+    }
+    assert !is_srgb(profile_with(good, [("text", []) for _ in 0..95]))
+}
+
+/// A curve as a table of `n` numbers, each `extra` larger than sRGB's at levels from `from` on.
+priv fn table(n: u64, from: u64, extra: i64) -> Vec<u8> {
+    let out: Vec<u8> = b"curv\x00\x00\x00\x00".to_vec()
+    out.push_u32_be(n.to_u32())
+    for i in 0..n {
+        let v = (srgb_light(i.to_f64() / (n - 1).to_f64()) * 65535.0).round().to_i64()
+        let w = if i >= from { std.num.clamp(v + extra, 0, 65535) } else { v }
+        out.push_bytes([(w >> 8).to_u8(), (w & 255).to_u8()])
+    }
+    out
+}
+
+test "a profile may differ from sRGB by less than half a step" {
+    assert is_srgb(profile_with(table(256, 0, 0), []))
+    // A dark step is 20 of 65535 here.
+    assert is_srgb(profile_with(table(256, 1, 8), [])) && is_srgb(profile_with(table(256, 1, -8), []))
+    assert !is_srgb(profile_with(table(256, 1, 11), [])) && !is_srgb(profile_with(table(256, 1, -11), []))
+    // The numbers of HP's profile, with either kind of curve.
+    let common: Vec<(str, Vec<u8>)> = [("rXYZ", color_tag([28578, 14581, 912])), ("gXYZ", color_tag([25241, 46981, 6362])), ("bXYZ", color_tag([9376, 3972, 46799]))]
+    assert is_srgb(profile_with(table(1024, 0, 0), common)) && is_srgb(profile_with(power_curve(2.4), common))
+    // 0.001 more or less in one number gives mixtures of two colours up to 10 steps more.
+    for (name, xyz) in COLORS {
+        for i in 0..3u64 {
+            for change in [65i64, -65] {
+                let other = xyz
+                other[i] += change
+                assert !is_srgb(profile_with(power_curve(2.4), [(std.text.from_utf8(name.to_vec()) ?? "", color_tag(other))]))
+            }
+        }
+    }
+    // Blue and green with 0.00025 more of X: 2.6 steps.
+    for (name, x) in [("gXYZ", [25255i64, 46983, 6361]), ("bXYZ", [9391, 3972, 46787])] { assert !is_srgb(profile_with(power_curve(2.4), [(name.clone(), color_tag(x))])) }
+}
+
+test "a curve that is not a number is not sRGB" {
+    // (a v + b) ^ g with a negative base.
+    for (a, b) in [(1.0f64 / 1.055, -1.0f64), (-1.0, 0.0)] {
+        let bad = power_curve(2.4)
+        for (at, v) in [(16u64, a), (20, b), (28, 0.0)] {
+            let bits = ((v * 65536.0).round().to_i64() & 0xffffffff).to_u32()
+            for i in 0..4u64 { bad[at + i] = (bits >> (24 - 8 * i.to_u32()) & 255).to_u8() }
+        }
+        assert curve(bad, 0.5) is .Some(v) && !v.is_finite()
+        assert !is_srgb(profile_with(bad, []))
+        for name in ["rTRC", "gTRC", "bTRC"] { assert !is_srgb(profile_with(power_curve(2.4), [(name.clone(), bad.clone())])) }
+    }
+}
+
+test "a damaged profile is not sRGB and does not crash" {
+    let good = power_curve(2.4)
+    // Curves and colours that are cut off, and a table that is longer than its tag.
+    for n in 0..32u64 { assert !is_srgb(profile_with(good[0..n], [])) }
+    for n in 0..20u64 { assert !is_srgb(profile_with(good, [("rXYZ", Vec.filled<u8>(n, 0)), ("gXYZ", b"XYZ ".to_vec())])) }
+    assert !is_srgb(profile_with(good, [("rXYZ", b"XYZ \x00\x00\x00\x00\x00\x00".to_vec())]))
+    assert !is_srgb(profile_with(b"curv\x00\x00\x00\x00\x00\x00\x00\x09\x00\x00\x00\x00", []))
+    assert !is_srgb(profile_with(b"curv\x00\x00\x00\x00\xff\xff\xff\xff\x00\x00\x00\x00", []))
+    let whole = profile_with(good, [])
+    for n in 0..whole.len() { assert !is_srgb(whole[0..n]) }
+}
+
+test "an orientation counts only if it is all there" {
+    let data: Vec<u8> = b"II*\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00".to_vec()
+    assert exif_turn(data) == Turn { swaps: true, mirror_x: true, mirror_y: false }
+    for n in 0..data.len() { assert exif_turn(data[0..n]) == UPRIGHT }
+    // Another tag, another type, and two numbers instead of one.
+    for i in [10u64, 12, 14] {
+        let other = data.clone()
+        other[i] = 2
+        assert exif_turn(other) == UPRIGHT
+    }
+}
