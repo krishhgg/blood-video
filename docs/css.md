@@ -18,7 +18,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
 | Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `transparent`, `currentcolor` |
 
-Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others.
+Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
 
 ## Properties
 
@@ -30,7 +30,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `padding` and its sides | length, `%` |
 | `width`, `height`, `min-width`, `min-height` | length, `%`, `auto` |
 | `max-width`, `max-height` | length, `%`, `none` |
-| `box-sizing` | `content-box`, `border-box` |
+| `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
@@ -71,6 +71,10 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | An item in a column that has to shrink below its own `height` and holds an image without a height in px | Set `flex-shrink: 0` on the item, or give the image a height. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+
+## What elements start with
+
+Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser.
 
 ## How it is checked
 
