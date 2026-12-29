@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 48 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -18,7 +18,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 
 Each refusal project has an `expected.json` with the feature, its first frame, and the file and line that a pre-render check should report.
 
-The river picture and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
+The river picture, the lantern (`fixtures/layout/lantern.png`) and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
 
 You need Node 22.18 or newer. From the repository root:
 
@@ -51,6 +51,10 @@ node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layou
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
+### Translucent images
+
+`image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, and three times on top of itself. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+
 ### Backgrounds under images
 
 The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
@@ -59,15 +63,18 @@ The browser does not paint a background that an opaque image covers completely. 
 
 **Linux x64 is the reference.** `--against` needs every byte to match, so on arm64 it reports the pictures below.
 
-A reviewer captured all 47 pages on Linux arm64:
+All 48 pages were captured on Linux arm64:
 
-- **Layout JSON must match exactly on Linux x64 and arm64.** All 47 JSON files did.
-- 45 of the 47 pictures were identical. Two differed:
+- **Layout JSON must match exactly on Linux x64 and arm64.** All 48 JSON files did.
+- 45 of the 48 pictures were identical. Three differed:
 
 | Picture | Where | Pixels | Largest difference | SSIM | Worst window |
 | --- | --- | --- | --- | --- | --- |
 | `transform-text.png` | text under `scale(2)` | 766 | 1 | 0.9999998 | 0.99996 |
 | `image-scaled.png` | the rotated and scaled image | 11,797 | 9 | 0.9998 | 0.9952 |
+| `image-translucent.png` | all four translucent images | 14,730 | 15 | 0.9998 | 0.9919 |
+
+In `image-translucent.png` the upright and the scaled image differ by 1 step, the three layers by up to 3, and the turned one by up to 15.
 
 The title card frames 31 to 148 also differ on arm64, because they show a rotated and scaled image. Frames 0 to 30, frame 149 and all observed values were identical. That render was made before the frames had grey text edges.
 
