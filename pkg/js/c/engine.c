@@ -215,9 +215,8 @@ uint64_t bv_random_state(const JSContext *ctx) {
 }
 
 /*
- * The parser does not check every allocation: after a failed one it can read past the end of its
- * bytecode buffer. So the memory limit does not apply while it runs. What it can take beyond the
- * limit depends on the size of the source, which is limited instead. README.md has the numbers.
+ * The memory limit does not apply while the parser runs. What it can take beyond the limit depends on
+ * the size of the source, which is limited instead. README.md has the numbers.
  */
 static JSValue bv_eval(JSContext *ctx, JSValueConst this_obj, const char *input, size_t input_len,
                        const char *filename, int line, int flags, int scope_idx) {
