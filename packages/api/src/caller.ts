@@ -6,11 +6,17 @@ type Lines = readonly [first: number, last: number, name: string | null];
 const globals = globalThis as unknown as { __bloodVideoLines?: readonly Lines[] };
 const EngineError = Error as unknown as { new (): Error; stackTraceLimit?: unknown; prepareStackTrace?: unknown };
 let table: readonly Lines[] = [];
+let isTaken = false;
 /** Of each line that has been looked up. undefined is the project. */
 const known = new Map<number, string | null | undefined>();
 
-/** Once, when the whole bundle has run. The project does not see the table afterwards. */
+/**
+ * When the whole bundle has run, because its last statement sets the table. Only the first call counts, so nothing that the project puts
+ * there later is used, and the project does not see the table afterwards.
+ */
 export function takePackageLines(): void {
+  if (isTaken) return;
+  isTaken = true;
   table = globals.__bloodVideoLines ?? [];
   delete globals.__bloodVideoLines;
 }

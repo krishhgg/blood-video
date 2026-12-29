@@ -122,7 +122,7 @@ function primitive(value: unknown): unknown {
 
 type Parts = [year: number, month: number, ...rest: number[]];
 
-/** Changes the engine's own dates to UTC, and returns the `Date` for projects. `clock` answers questions about the time now. */
+/** Changes the engine's own dates to UTC, and returns the `Date` for projects. `clock` answers questions about the time now, and may give parts of a millisecond. */
 export function utcDates(clock: (feature: string) => number): DateConstructor {
   const RealDate = Date;
   const shared = RealDate.prototype as unknown as Record<string, unknown>;
@@ -157,7 +157,7 @@ export function utcDates(clock: (feature: string) => number): DateConstructor {
     const simple = primitive(given);
     return typeof simple === "string" ? parse(simple) : simple;
   };
-  const known: Record<string | symbol, unknown> = { now: () => clock("Date.now()"), parse: (text: unknown) => parse(String(text)) };
+  const known: Record<string | symbol, unknown> = { now: () => Math.trunc(clock("Date.now()")), parse: (text: unknown) => parse(String(text)) };
   const ours = new Proxy(RealDate, {
     construct: (target, args: unknown[], self) => Reflect.construct(target, [valueOf(args)], self) as object,
     apply: (target) => new target(clock("Date()")).toString(),

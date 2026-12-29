@@ -69,6 +69,15 @@ test("a package gets the time of the frame, and the time of its timers passes", 
     assert.deepEqual(seen, ["1000", "0", "2000", "1050", "50"]);
   }));
 
+test("Date.now() is a whole number, as in a browser, and performance.now() is not cut", () =>
+  inBoth(async (show) => {
+    const clocks = async (scene: string, at: number) => (await show(scene, at)).text!.split(",").map(Number);
+    assert.deepEqual(await clocks("Clocks", 1), [33, 33, 1000 / 30]);
+    assert.deepEqual(await clocks("Clocks", 2), [66, 66, 2000 / 30]); // Not rounded to 67.
+    assert.deepEqual(await clocks("Clocks24", 1), [41, 41, 1000 / 24]);
+    assert.equal((await show("Whole", 1)).text, "true,33"); // BigInt() throws for anything that is not whole.
+  }));
+
 test("random numbers are the same in every frame, and one warning is enough", () =>
   inBoth(async (show) => {
     const first = await show("Random", 7);
@@ -144,11 +153,36 @@ test("Error is left as it was found", async () => {
   }
 });
 
-test("the table is out of the project's sight", async () => {
-  const realm = bareRealm();
-  const show = await viewer(script, realm);
-  await show("Silent", 0);
-  assert.equal(realm.run('String("__bloodVideoLines" in globalThis)'), "false");
+test("the project never sees the table, also not while it loads, and cannot put another one there", async () => {
+  const quickjs = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), quickjs]) {
+      const show = await viewer(script, realm);
+      assert.equal(realm.run('String("__bloodVideoLines" in globalThis)'), "false");
+      assert.equal((await show("Saw", 0)).text, "job: false,timer: false");
+      assert.deepEqual((await show("OwnCaught", 0)).said, ["error BV3008 performance.now()"]);
+    }
+  } finally {
+    quickjs.dispose();
+  }
+  for (const later of ["Promise.resolve().then(own)", "setTimeout(own, 0)"]) {
+    await inBoth(async (show) => {
+      assert.deepEqual((await show("OwnTime", 0)).said, ["error BV3008 Date.now()"]);
+      assert.deepEqual((await show("Random", 0)).said, [RANDOM("lodash")]);
+    }, `${script}\nconst own = () => { globalThis.__bloodVideoLines = [[1, 1e9, "mine"]]; }; ${later};`);
+  }
+});
+
+test("a frame that begins before any promise job has run also knows the packages", async () => {
+  const quickjs = await quickJsRealm();
+  try {
+    quickjs.run(`${script}\nbloodVideo.start({ kind: "frame", composition: "Random", props: "{}", frame: 0 }); ""`);
+    await quickjs.runJobs();
+    const said = JSON.parse(quickjs.run("JSON.stringify(bloodVideo.poll().diagnostics.map(({ severity, feature }) => `${severity} ${feature}`))")) as string[];
+    assert.ok(said.includes("warning random numbers in lodash"), said.join());
+  } finally {
+    quickjs.dispose();
+  }
 });
 
 test("1, 4 and 8 workers give the same frames in any order, and together the same report", async () => {

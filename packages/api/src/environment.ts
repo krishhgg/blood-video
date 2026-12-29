@@ -171,7 +171,7 @@ export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
   keep(dropTimers());
-  takePackageLines();
+  takePackageLines(); // If the host has not run the promise jobs yet.
   evaluating = true;
 }
 

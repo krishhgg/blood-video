@@ -2,7 +2,7 @@
 import { createElement, type ReactElement } from "react";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
@@ -96,6 +96,7 @@ function begin(next: Request): void {
   finished = true; // Until nothing below can throw any more.
   beginEvaluating();
   if (first) tellLoaded?.();
+  setFrameTime(0); // Until a composition sets its own.
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
   finished = false;

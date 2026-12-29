@@ -25,7 +25,7 @@ export function withPackageLines(script: string): string {
     const name = file.startsWith("blood-video:") ? null : /^.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file)?.[1];
     return name === undefined ? [] : [[first, (starts[index + 1]?.first ?? lines.length) - 1, name] as const];
   })];
-  return `${script}\nglobalThis.__bloodVideoLines = ${JSON.stringify(table)};`;
+  return `${script}\nObject.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });`;
 }
 export const fixture = (name: string) => join(import.meta.dirname, "../../../fixtures", name);
 

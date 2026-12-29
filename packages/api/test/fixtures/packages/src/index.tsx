@@ -5,7 +5,7 @@ import { animate, motion, useMotionValue, useSpring, useTime } from "motion/reac
 import { type ComponentType, useEffect, useMemo, useReducer, useState } from "react";
 import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
 import rough from "roughjs";
-import { tween } from "test-tween";
+import { clocks, tween } from "test-tween";
 
 const Text = ({ children }: { children: unknown }) => <p>{String(children)}</p>;
 /** Shows what a function gives. */
@@ -19,6 +19,17 @@ const later = (run: (done: (text: unknown) => void) => void) => () => {
 };
 const box = () => ({ x: 0 });
 
+/** Whether code that runs while the project loads can reach the bundler's table. If so, it gives every line to a package. */
+const saw: string[] = [];
+const reach = (from: string) => {
+  const { __bloodVideoLines: table } = globalThis as { __bloodVideoLines?: unknown[] };
+  saw.push(`${from}: ${table !== undefined}`);
+  table?.unshift([1, 1e9, "mine"]);
+};
+void Promise.resolve().then(() => reach("job"));
+setTimeout(() => reach("timer"), 0);
+
+const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
 const cases: Record<string, ComponentType> = {
   // Of a package.
   TweenSeek: () => {
@@ -82,6 +93,9 @@ const cases: Record<string, ComponentType> = {
     const settings = Error as unknown as { stackTraceLimit: number; prepareStackTrace: () => string };
     return <Text>{[_.now() * 0 + settings.stackTraceLimit, settings.prepareStackTrace()]}</Text>;
   },
+  Clocks,
+  Whole: gives(() => [_.now() === dayjs().valueOf(), BigInt(_.now())]),
+  Saw: gives(() => saw),
   // Has the packages and asks for nothing.
   Silent: () => <p style={{ opacity: _.clamp(useCurrentFrame() / 30, 0, 1) }}>{dayjs("2020-06-01").year()}</p>,
 };
@@ -90,6 +104,7 @@ const Given = ({ time }: { time: number }) => <Text>{time}</Text>;
 registerRoot(() => (
   <>
     {Object.entries(cases).map(([id, component]) => <Composition key={id} id={id} component={component} width={6} height={4} fps={30} durationInFrames={90} />)}
+    <Composition id="Clocks24" component={Clocks} width={6} height={4} fps={24} durationInFrames={90} />
     {"rootAsks" in globalThis && <Composition id="Given" component={Given as never} defaultProps={{ time: _.now() } as never} width={6} height={4} fps={30} durationInFrames={90} />}
   </>
 ));
