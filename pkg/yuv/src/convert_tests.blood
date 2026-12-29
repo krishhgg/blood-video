@@ -1,0 +1,166 @@
+namespace bvideo.yuv
+
+/// Whether `code` is `round(offset + num / den)`, where `round(x)` is `floor(x + 1/2)`. This is the
+/// definition, with everything multiplied by `2 * den`: code <= x + 1/2 < code + 1.
+@inline
+priv fn is_rounded(code: u8, offset: i64, num: i64, den: i64) -> bool {
+    let low = 2 * den * (code.to_i64() - offset)
+    let x = 2 * num + den
+    low <= x && x < low + 2 * den
+}
+
+/// Checks the three codes of a colour whose channels are sums of eight, or of one for luma.
+///
+/// Y = 16 + 219 S / (255 * 10000), Cb = 128 + 224 (B - S/10000) / (255 * 1.8556), and the same for
+/// Cr with R and 1.5748. All parts are multiplied by 10000 to be whole numbers.
+@inline
+priv fn chroma_is_exact(cb: u8, cr: u8, r: i64, g: i64, b: i64) -> bool {
+    let s = 2126 * r + 7152 * g + 722 * b
+    is_rounded(cb, 128, 224 * (10000 * b - s), 8 * 255 * 18556) && is_rounded(cr, 128, 224 * (10000 * r - s), 8 * 255 * 15748)
+}
+
+test "every one of the 16,777,216 colours is exact" {
+    for r in 0u32..256u32 {
+        for g in 0u32..256u32 {
+            for b in 0u32..256u32 {
+                let (x, y, z) = (r.to_i64(), g.to_i64(), b.to_i64())
+                assert is_rounded(luma(r, g, b), 16, 219 * (2126 * x + 7152 * y + 722 * z), 2550000)
+                let (x8, y8, z8) = (x * 8, y * 8, z * 8)
+                assert chroma_is_exact(chroma_blue(x8, y8, z8), chroma_red(x8, y8, z8), x8, y8, z8)
+            }
+        }
+    }
+}
+
+test "filtered chroma is exact between whole colours" {
+    // Every sum of eight for blue and red, against a spread of the others: 6 million colours.
+    for a in 0i64..2041i64 {
+        for c in 0i64..52i64 {
+            for g in 0i64..52i64 {
+                let (other, green) = (c * 40, g * 40)
+                assert chroma_is_exact(chroma_blue(other, green, a), chroma_red(other, green, a), other, green, a)
+                assert chroma_is_exact(chroma_blue(a, green, other), chroma_red(a, green, other), a, green, other)
+            }
+        }
+    }
+}
+
+test "the table in media.md" {
+    for ((r, g, b), want) in [
+        ((0u32, 0u32, 0u32), (16u8, 128u8, 128u8)), ((128, 128, 128), (126, 128, 128)), ((255, 255, 255), (235, 128, 128)),
+        ((255, 0, 0), (63, 102, 240)), ((0, 255, 0), (173, 42, 26)), ((0, 0, 255), (32, 240, 118)), ((15, 23, 42), (35, 137, 124)),
+    ] {
+        let (r8, g8, b8) = (r.to_i64() * 8, g.to_i64() * 8, b.to_i64() * 8)
+        assert (luma(r, g, b), chroma_blue(r8, g8, b8), chroma_red(r8, g8, b8)) == want
+    }
+}
+
+/// The macOS encoder has the same formula, so both must give these stored values.
+test "two red columns after a black one have the chroma of media.md" {
+    let row: Vec<u8> = [0, 0, 0, 255, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255]
+    let bytes = row.clone()
+    bytes.push_bytes(row)
+    let made = to_i420(bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width: 4, height: 2 },
+        planes: [bvideo.contract.Plane { offset: 0, stride: 16 }],
+        bytes,
+    }, [])?
+    assert made.bytes == [16, 16, 63, 63, 16, 16, 63, 63, 128, 109, 128, 212]
+}
+
+/// A picture of random pixels, with padding and an offset that hold 77.
+priv fn random_frame(mut t: std.Tape, format: bvideo.contract.PixelFormat) -> bvideo.contract.CpuFrame {
+    let width = 2 + 2 * t.pick(6)
+    let height = 2 + 2 * t.pick(4)
+    let stride = width * 4 + t.pick(3) * 5
+    let offset = t.pick(9)
+    let bytes = Vec.filled<u8>(offset + stride * height, 77)
+    for y in 0..height {
+        for x in 0..width * 4 { bytes[offset + y * stride + x] = t.pick(256).to_u8() }
+    }
+    bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format, color: .Srgb, alpha: .Opaque, width: width.to_u32(), height: height.to_u32() },
+        planes: [bvideo.contract.Plane { offset, stride }],
+        bytes,
+    }
+}
+
+priv fn pixel(f: bvideo.contract.CpuFrame, x: u64, y: u64) -> (i64, i64, i64) {
+    let at = f.planes[0].offset + y * f.planes[0].stride + x * 4
+    let swap = f.picture.format is .Bgra8
+    let first = f.bytes[at].to_i64()
+    let third = f.bytes[at + 2].to_i64()
+    (if swap { third } else { first }, f.bytes[at + 1].to_i64(), if swap { first } else { third })
+}
+
+test "each sample takes the pixels that the filter names" {
+    verify.property(seed: 7, trials: 400) { mut t =>
+        let f = random_frame(mut t, if t.bool() { .Rgba8 } else { .Bgra8 })
+        let made = try to_i420(f, [1, 2, 3])
+        let .Some(out) = (move made).ok() else { return false }
+        let w = f.picture.width.to_u64()
+        let h = f.picture.height.to_u64()
+        let good = out.bytes.len() == w * h * 3 / 2 && (try out.check()).is_ok()
+        for y in 0..h {
+            for x in 0..w {
+                let (r, g, b) = pixel(f, x, y)
+                if out.bytes[y * w + x] != luma(r.to_u32(), g.to_u32(), b.to_u32()) { good = false }
+            }
+        }
+        for cy in 0..h / 2 {
+            for cx in 0..w / 2 {
+                let (r, g, b) = (0i64, 0i64, 0i64)
+                for y in [cy * 2, cy * 2 + 1] {
+                    for (x, weight) in [(std.u64.saturating_sub(cx * 2, 1), 1i64), (cx * 2, 2), (cx * 2 + 1, 1)] {
+                        let (pr, pg, pb) = pixel(f, x, y)
+                        r += pr * weight
+                        g += pg * weight
+                        b += pb * weight
+                    }
+                }
+                let at = cy * w / 2 + cx
+                if !chroma_is_exact(out.bytes[out.planes[1].offset + at], out.bytes[out.planes[2].offset + at], r, g, b) { good = false }
+            }
+        }
+        good
+    }
+}
+
+test "a buffer of any size gives the same picture, and one of the right size is used again" {
+    verify.property(seed: 11, trials: 60) { mut t =>
+        let f = random_frame(mut t, .Rgba8)
+        let .Some(fresh) = (try to_i420(f, [])).ok() else { return false }
+        let size = fresh.bytes.len()
+        let large = try to_i420(f, Vec.filled<u8>(size + 1 + t.pick(9), 99))
+        // Room beyond its length marks the buffer, because new memory would not have it.
+        let exact = Vec.with_capacity<u8>(size + 1000)
+        for _ in 0..size { exact.push(99) }
+        let again = try to_i420(f, move exact)
+        let .Some(from_large) = (move large).ok() else { return false }
+        let .Some(from_exact) = (move again).ok() else { return false }
+        from_large == fresh && from_exact == fresh && from_exact.bytes.cap() >= size + 1000
+    }
+}
+
+priv fn convert_error(f: bvideo.contract.CpuFrame) -> Option<bvideo.contract.MediaError> {
+    let made = try to_i420(f, [])
+    (move made).err()
+}
+
+test "pictures that cannot be converted are refused" {
+    let good = bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width: 2, height: 2 },
+        planes: [bvideo.contract.Plane { offset: 0, stride: 8 }],
+        bytes: Vec.filled<u8>(16, 0),
+    }
+    assert convert_error(good) == .None
+    let even = bvideo.contract.MediaError.Invalid { why: "this pixel format needs an even width and height" }
+    assert convert_error(bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { width: 1, ..good.picture }, ..good.clone() }) == .Some(even.clone())
+    assert convert_error(bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { height: 1, ..good.picture }, ..good.clone() }) == .Some(even)
+    let see_through = bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { alpha: .Premultiplied, ..good.picture }, ..good.clone() }
+    assert convert_error(see_through) == .Some(bvideo.contract.MediaError.Unsupported { why: "H.264 has no alpha, so the picture must be opaque" })
+    let short = bvideo.contract.CpuFrame { bytes: Vec.filled<u8>(15, 0), ..good.clone() }
+    assert convert_error(short) == .Some(bvideo.contract.MediaError.Invalid { why: "plane ends outside the buffer" })
+    let made = to_i420(good, [])?
+    assert convert_error(made) == .Some(bvideo.contract.MediaError.Unsupported { why: "only RGB pictures can be converted to I420" })
+}
