@@ -443,6 +443,8 @@ test "the opacity of an inline element around an absolute box is reported" {
                 "<span style=\"$faded\"><div style=\"$place\">a</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"height: 9px; background-color: #f00\"></div></div></span>"
                 "<span style=\"$faded\"><div style=\"$place\">$red</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"position: relative; height: 9px; background-color: #f00\"></div></div></span>"
                 "<span style=\"$faded\"><div style=\"$place\"><span>$red</span></div></span>", "<span style=\"$faded\"><div style=\"$place; opacity: 0.5\">$red</div></span>"
+                // In lines that get a box of their own, because a block is beside them.
+                "<span style=\"$faded\"><div style=\"$place\"><div></div><span>$red</span></div></span>"
                 // It is not cut off with the text beside it.
                 "<div style=\"width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
             ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: BV5010 opacity" }
@@ -457,6 +459,12 @@ test "the opacity of an inline element around an absolute box is reported" {
                 // The background of the letters, cut off.
                 "<div style=\"position: relative; width: 20px; height: 20px; overflow: hidden\"><span style=\"$faded\"><div style=\"$place; color: transparent\"><span style=\"background-color: #f00\">a</span></div></span></div>"
             ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
+            // An image.
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: relative; width: 300px; height: 140px\"><span style=\"$faded\"><img src=\"a.png\" style=\"$place\" /></span></div>"))?
+            let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 8, height: 8 }]
+            let painted = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+            assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5010 opacity"]
             // A box beside the element, or in a flex item, is not lost.
             assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
             assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
