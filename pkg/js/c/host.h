@@ -18,6 +18,7 @@
 #define BVJS_RUN_LIMIT 9
 #define BVJS_NOT_CONNECTED 10
 #define BVJS_FAILED 11
+#define BVJS_TEXT_NOT_FOUND 12 /* a fault of ours: bvjs_compile did not find a function in the source */
 
 #define BVJS_USED_RANDOM 1u
 #define BVJS_USED_DATE 2u

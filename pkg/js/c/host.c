@@ -1150,26 +1150,34 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     return end_turn(h, finish(h, failed ? -1 : run_load_timers(h)));
 }
 
-/* Header, functions and code. NULL if there is no memory, or if a text is not in the source, which cannot happen. */
-static uint8_t *write_cache(JSValueConst compiled, const uint8_t *name, size_t name_len, const uint8_t *source,
-                            size_t source_len, const uint8_t *code, size_t code_len, size_t *len) {
+/* Header, functions and code, in h->owned. */
+static int32_t write_cache(Host *h, JSValueConst compiled, const uint8_t *name, size_t name_len, const uint8_t *source,
+                           size_t source_len, const uint8_t *code, size_t code_len) {
     size_t count = bv_count_functions(compiled);
     size_t table = count * sizeof(BvFunctionText);
-    *len = CACHE_HEADER + 8 + table + code_len;
-    uint8_t *cache = malloc(*len);
+    size_t len = CACHE_HEADER + 8 + table + code_len;
+    uint8_t *cache = malloc(len);
     BvFunctionText *functions = malloc(table);
-    if (cache && functions && bv_find_function_texts(compiled, (const char *)source, source_len, functions)) {
+    int32_t rc = BVJS_OK;
+    if (!cache || !functions) {
+        rc = BVJS_OUT_OF_MEMORY;
+    } else if (!bv_find_function_texts(compiled, (const char *)source, source_len, functions)) {
+        rc = BVJS_TEXT_NOT_FOUND;
+    }
+    if (rc == BVJS_OK) {
         uint8_t *rest = cache + CACHE_HEADER;
         put_u64(rest, count);
         memcpy(rest + 8, functions, table);
         memcpy(rest + 8 + table, code, code_len);
-        cache_header(cache, name, name_len, source, source_len, rest, *len - CACHE_HEADER);
+        cache_header(cache, name, name_len, source, source_len, rest, len - CACHE_HEADER);
+        h->owned = cache;
+        h->view = cache;
+        h->output_len = len;
     } else {
         free(cache);
-        cache = NULL;
     }
     free(functions);
-    return cache;
+    return rc;
 }
 
 int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
@@ -1199,16 +1207,10 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
         }
         return take_exception(h);
     }
-    size_t len = 0;
-    h->owned = write_cache(compiled, name, name_len, source, source_len, code, code_len, &len);
+    rc = write_cache(h, compiled, name, name_len, source, source_len, code, code_len);
     JS_FreeValue(ctx, compiled);
     js_free(ctx, code);
-    if (!h->owned) {
-        return BVJS_OUT_OF_MEMORY;
-    }
-    h->view = h->owned;
-    h->output_len = len;
-    return BVJS_OK;
+    return rc;
 }
 
 /* ---- frames ---- */

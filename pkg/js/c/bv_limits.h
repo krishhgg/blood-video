@@ -39,6 +39,9 @@ void bv_note_out_of_memory(JSRuntime *rt);
 /* engine.c. Applies the limits to everything that is parsed, also by eval() and new Function(). */
 void bv_protect_parser(JSContext *ctx);
 
+/* engine.c. As js_realloc_rt, but it notes a failure, and making a block smaller never fails. */
+void *bv_resize(JSRuntime *rt, void *memory, size_t size);
+
 /* engine.c. A cache has no source text, so these keep it for fn.toString(). Functions are numbered as they are nested. */
 uint32_t bv_count_functions(JSValueConst code);
 /* Fills `out`, which has room for all. False if a text is not in the source. */

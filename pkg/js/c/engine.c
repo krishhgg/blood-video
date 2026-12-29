@@ -119,6 +119,9 @@ static void *bv_realloc_rt(JSRuntime *rt, void *old, size_t size) {
     }
     return bv_checked(rt, memory, size);
 }
+void *bv_resize(JSRuntime *rt, void *memory, size_t size) {
+    return bv_realloc_rt(rt, memory, size);
+}
 #define js_malloc_rt(first, ...) BV_MALLOC_##first, __VA_ARGS__)
 #define BV_MALLOC_JSRuntime js_malloc_rt(JSRuntime
 #define BV_MALLOC_rt bv_malloc_rt(rt
@@ -356,6 +359,16 @@ uint32_t bv_count_functions(JSValueConst code) {
     return count;
 }
 
+static const char *bv_find(const char *from, const char *end, const char *text, size_t len) {
+    while ((size_t)(end - from) >= len && (from = memchr(from, text[0], (size_t)(end - from) - len + 1))) {
+        if (memcmp(from, text, len) == 0) {
+            return from;
+        }
+        from++;
+    }
+    return NULL;
+}
+
 /* `around` is the text of the function around it. Returns the next free place, or NULL. */
 static BvFunctionText *bv_find_texts(JSFunctionBytecode *b, const char *source, BvFunctionText around,
                                      uint32_t *from, BvFunctionText *out) {
@@ -365,9 +378,9 @@ static BvFunctionText *bv_find_texts(JSFunctionBytecode *b, const char *source, 
         const char *end = source + around.start + around.len;
         size_t len = (size_t)b->source_len;
         /* Functions mostly come in the order of the source. If the same text is there twice, either will do. */
-        const char *found = memmem(source + *from, (size_t)(end - source) - *from, b->source, len);
+        const char *found = bv_find(source + *from, end, b->source, len);
         if (!found) {
-            found = memmem(source + around.start, around.len, b->source, len);
+            found = bv_find(source + around.start, end, b->source, len);
         }
         if (!found) {
             return NULL;

@@ -1,5 +1,6 @@
 /* bloodVideo.SceneWriter: writes SceneOps, version 0, as docs/contracts/scene-ops.md defines it.
  * It has no field for a float, so no NaN can reach the bytes. */
+#include "bv_limits.h"
 #include "scene_writer.h"
 
 #include <stdbool.h>
@@ -298,7 +299,7 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
 
 static void *resize_bytes(JSRuntime *rt, void *opaque, void *bytes, size_t size) {
     (void)opaque;
-    return js_realloc_rt(rt, bytes, size); /* 0 frees them */
+    return bv_resize(rt, bytes, size); /* 0 frees them */
 }
 
 /* A Uint8Array that takes over the block, made as small as the message. A copy would need both at once. */
@@ -330,15 +331,12 @@ static JSValue js_finish(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     }
     JSValue result = JS_NULL;
     if (!w->too_large) {
-        if (!grow(ctx, w, AUDIO_LIST)) {
-            return JS_EXCEPTION;
-        }
-        add_u32(w, 0);
-        put_u32(w->bytes + 8, (uint32_t)w->len);
-        put_u32(w->bytes + 16, w->ops);
-        result = give_bytes(ctx, w);
-        if (JS_IsException(result)) {
-            return result;
+        result = JS_EXCEPTION;
+        if (grow(ctx, w, AUDIO_LIST)) {
+            add_u32(w, 0);
+            put_u32(w->bytes + 8, (uint32_t)w->len);
+            put_u32(w->bytes + 16, w->ops);
+            result = give_bytes(ctx, w);
         }
     }
     w->finished = true;
