@@ -74,7 +74,7 @@ test "glyphs are as wide as in Chromium" {
         assert page_size(8.4) == px(8.39) && page_size(13.3) == px(13.3)
         assert drawn_size(px(13.3)) == 851 * STEP && drawn_size(px(300.12)) == px(300.12)
         // A negative size is refused, however small.
-        for v in [-0.005f64, -0.0001, -1.0] {
+        for v in [-0.005f64, -0.0001, -1.0, -0.000001] {
             let size = page_size(v)
             assert size < 0 && drawn_size(size) == size
             assert try { fonts[2].shape("A", size, ShapeOptions {})?.width } catch { OutOfRange.Size => 1000, _ => ? } == 1000

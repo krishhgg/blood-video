@@ -9,6 +9,10 @@ pub struct ImageFacts {
     pub url: str
     pub width: u32
     pub height: u32
+    /// Its file has no way to store alpha.
+    pub opaque: bool = false
+    /// Of the bytes of the file. The display list names images by it.
+    pub sha256: [u8; 32] = [0; 32]
 }
 
 @derive(Copy, Eq, Show)
@@ -18,8 +22,8 @@ priv enum Content {
     Flex,
     /// Text and what is among it.
     Lines,
-    /// The natural size of the image.
-    Image { width: i64, height: i64 },
+    /// The natural size of the image, and its place in the list of images.
+    Image { width: i64, height: i64, image: u64 },
 }
 
 priv struct LayoutBox {
@@ -28,6 +32,7 @@ priv struct LayoutBox {
     is_anonymous: bool
     /// An absolute box that would be inline without that.
     was_inline: bool
+    is_flex_item: bool = false
     /// Its width is surely the same in every pass of a browser. See `mark_widths`.
     knows_width: bool = false
     source: Option<bvideo.contract.SourcePos>
@@ -39,26 +44,32 @@ priv struct LayoutBox {
     children: Vec<u64>
     /// For `Lines`, the places of the children in the tree.
     inline: Vec<u64>
+    paragraph: Paragraph
 }
 
 priv struct Builder { boxes: Vec<LayoutBox>, found: Findings }
 
 /// The box at 0 is the root, as large as the frame.
-priv fn build(t: Tree, images: Vec<ImageFacts>, move found: Findings) -> Builder {
+priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move found: Findings) -> Builder {
     let b = Builder { boxes: [], found: move found }
     let root = LayoutBox {
-        place: ROOT, is_anonymous: false, was_inline: false, source: .None, style: Style { display: .Block, position: .Relative }, content: .Blocks, isolated: true, children: [], inline: []
+        place: ROOT, is_anonymous: false, was_inline: false, source: .None, style: Style { display: .Block, position: .Relative }, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
     b.boxes.push(move root)
-    fill(t, images, 0, mut b)
+    fill(t, images, faces, 0, mut b)
     mark_widths(mut b.boxes)
     b
 }
 
-priv fn is_blank(text: str) -> bool { text.trim_view().is_empty() }
+priv fn is_blank(text: str) -> bool {
+    for c in text.chars() {
+        if c != ' ' && c != '\n' && c != '\t' { return false }
+    }
+    true
+}
 
 /// Makes the children of a box that holds blocks or flex items.
-priv fn fill(t: Tree, images: Vec<ImageFacts>, at: u64, mut b: Builder) {
+priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
     let is_flex = b.boxes[at].content == .Flex
     let made: Vec<(u64, Style)> = []
     let has_block = false
@@ -72,49 +83,58 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, at: u64, mut b: Builder) {
         }
         let style = style_of(n, b.boxes[at].style.text, mut b.found)
         if style.display == .None { continue }
-        if is_flex && style.position != .Absolute && style.display == .Inline { style.display = .Block }
+        if is_flex && n.text != "br" && style.position != .Absolute && style.display == .Inline { style.display = .Block }
         if style.position != .Absolute {
             if style.display == .Inline { has_line = true } else { has_block = true }
         }
         made.push((place, move style))
     }
     if has_line && !has_block && !is_flex {
-        // Only an absolute box has a box of its own here.
         b.boxes[at].content = .Lines
-        for (place, style) in move made {
-            b.boxes[at].inline.push(place)
-            if style.position == .Absolute { add(t, images, at, place, move style, mut b) }
+        for (place, _) in made { b.boxes[at].inline.push(place) }
+        paragraph(t, images, faces, at, mut b)
+        return
+    }
+    let run: Vec<(u64, Style)> = []
+    for (place, style) in move made {
+        let is_out = style.position == .Absolute
+        if is_out && !is_flex && has_line { refuse_in_text(style, t.node(place).source, mut b.found) }
+        // In a flex box, text before and after an absolute box is two items.
+        if if is_out { !is_flex && !run.is_empty() } else { style.display == .Inline } {
+            run.push((place, move style))
+            continue
+        }
+        if is_flex || !is_out { close_run(t, images, faces, at, mut run, mut b) }
+        add(t, images, faces, at, place, move style, mut b)
+    }
+    close_run(t, images, faces, at, mut run, mut b)
+}
+
+/// Puts loose text, inline elements and the absolute boxes among them into a box of their own. If
+/// there is only white space, the absolute boxes stay where they are.
+priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut run: Vec<(u64, Style)>, mut b: Builder) {
+    let blank = true
+    let inline: Vec<u64> = []
+    for (place, style) in run {
+        let n = t.node(place)
+        if style.position != .Absolute && (n.kind != .Text || !is_blank(n.text)) { blank = false }
+        inline.push(place)
+    }
+    let taken = std.mem.take(mut run)
+    if blank {
+        for (place, style) in move taken {
+            if style.position == .Absolute { add(t, images, faces, at, place, move style, mut b) }
         }
         return
     }
-    let run: Vec<u64> = []
-    for (place, style) in move made {
-        if style.display == .Inline && style.position != .Absolute {
-            run.push(place)
-            continue
-        }
-        if style.position != .Absolute { close_run(t, at, mut run, mut b) }
-        add(t, images, at, place, move style, mut b)
-    }
-    close_run(t, at, mut run, mut b)
-}
-
-/// Puts loose text and inline elements into a box of their own, unless it is only white space.
-priv fn close_run(t: Tree, at: u64, mut run: Vec<u64>, mut b: Builder) {
-    let blank = true
-    for place in run {
-        let n = t.node(place)
-        if n.kind != .Text || !is_blank(n.text) { blank = false }
-    }
-    let inline = std.mem.take(mut run)
-    if blank { return }
     let style = Style { text: b.boxes[at].style.text.clone(), display: .Block }
     let isolated = b.boxes[at].content == .Flex
     b.boxes[at].children.push(b.boxes.len())
-    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, was_inline: false, source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline })
+    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, was_inline: false, source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
+    paragraph(t, images, faces, b.boxes.len() - 1, mut b)
 }
 
-priv fn add(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, mut b: Builder) {
+priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, place: u64, move style: Style, mut b: Builder) {
     let n = t.node(place)
     // Every absolute box is a block, but its place in the flow is still that of what it was.
     let was_inline = style.display == .Inline
@@ -126,22 +146,23 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move styl
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, source: n.source.clone(), style, content, isolated, children: [], inline: [] })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     if content is .Image { .. } { return }
-    fill(t, images, at, mut b)
+    fill(t, images, faces, at, mut b)
 }
 
 priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> Content {
     for a in n.attributes {
         if a.name != "src" { continue }
-        for image in images {
-            if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX) } }
+        for place in 0..images.len() {
+            let image = images[place]
+            if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
         }
         found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
-        return .Image { width: 0, height: 0 }
+        return .Image { width: 0, height: 0, image: 0 }
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
-    .Image { width: 0, height: 0 }
+    .Image { width: 0, height: 0, image: 0 }
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

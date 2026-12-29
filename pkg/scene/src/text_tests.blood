@@ -1,0 +1,58 @@
+namespace bvideo.scene
+
+/// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style, apart from
+/// that lines are not laid out yet.
+priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
+    let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
+    std.text.join(["${d.code} ${d.feature}" for d in laid.found.list if d.feature != "text"], ", ")
+}
+
+test "text that we cannot set as Chromium does is refused" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "<div style=\"position: absolute; left: 0; top: 0\">x</div>"
+        for (style, inner, report) in [
+            ("", "Text", ""), ("font-family: Arial, 'pt serif'", "Text", ""), ("font-family: Poppins, 'PT Serif'", "Text", ""),
+            ("font-family: Arial, Georgia", "Text", "BV4004 font-family: Arial, Georgia"),
+            ("font-family: Arial", " <br style=\"display: none\" /> ", ""),
+            ("", "fine <span style=\"font-family: Arial\">Text</span>", "BV4004 font-family: Arial"),
+            ("", "a 漢", "BV4006 text \"a 漢\""), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
+            ("", "a <span style=\"padding: 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
+            ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
+            ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
+            ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
+            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
+            ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"b\" />", "BV5001 <img> among text"),
+            // An absolute box, whose place or effect on the text can depend on the lines.
+            ("", "a <div style=\"position: absolute; left: 0\">x</div>", "BV5001 position: absolute"),
+            ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
+            ("", "a $box b", ""),
+        ] {
+            assert reports(fonts, style, inner)? == report
+        }
+        let (_, bare) = lay_out_page(fonts, "<div>Text</div>", 640, 360)?
+        assert codes_of(bare) == ["BV4004", "BV5001"]
+        let twice = faces()?
+        for f in move fonts { twice.push(move f) }
+        assert reports(twice, "", "Text")? == "BV4005 font-family: PT Serif"
+    }
+}
+
+test "the face for a weight is chosen as CSS says" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Only the regular file.
+        let regular: Vec<Face> = [fonts.remove(2)?]
+        for (weight, report) in [("100", ""), ("500", ""), ("599", ""), ("600", "BV4005 font-weight: 600"), ("900", "BV4005 font-weight: 900")] {
+            assert reports(regular, "font-weight: $weight", "Text")? == report
+        }
+        // An upright file comes before an italic one.
+        let both = faces()?
+        for f in move regular { both.insert(2, Face { italic: true, ..move f })? }
+        assert reports(both, "", "Text")? == ""
+        // CSS Fonts 4, 5.2: from 400 to 500 first up to 500, else the nearer side first.
+        for (wanted, order) in [(300u32, [300u32, 200, 100, 400, 700]), (400, [400, 450, 500, 300, 600]), (450, [450, 500, 400, 100, 600]), (500, [500, 400, 300, 600, 700]), (700, [700, 800, 900, 600, 500])] {
+            for i in 1..order.len() { assert distance(order[i - 1], wanted) < distance(order[i], wanted) }
+        }
+    }
+}

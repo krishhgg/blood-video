@@ -1,0 +1,421 @@
+/// The text of a box that holds lines: white space, fonts and possible breaks, before the width is
+/// known.
+namespace bvideo.scene
+
+/// A font file that text may use.
+pub struct Face {
+    pub family: str
+    /// 1 to 1000
+    pub weight: u32
+    pub italic: bool
+    /// Of the bytes of the file. The display list names fonts by it.
+    pub sha256: [u8; 32]
+    pub font: font.Font
+}
+
+/// How an element sets its text.
+priv struct Look {
+    place: u64
+    /// Look of the element around it.
+    parent: u64
+    source: Option<bvideo.contract.SourcePos>
+    /// All of it, because the painter needs more than layout.
+    style: Style
+    /// Place in the list of faces.
+    face: u64 = 0
+    /// In 1/65536 px, as `font` has it, and so is the spacing.
+    size: i64 = 0
+    spacing: i64 = 0
+    ascent: i64 = 0
+    descent: i64 = 0
+    /// How far a line reaches from the baseline because of this element.
+    up: i64 = 0
+    down: i64 = 0
+}
+
+/// `at`, `from` and `to` are bytes of the paragraph's text.
+@derive(Copy)
+priv enum Part {
+    /// Text of one node. After an absolute box it `is_apart`: glyphs do not reach across.
+    Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
+    /// An inline element starts. It is empty if there is no text in it.
+    Open { look: u64, at: u64, is_empty: bool },
+    Close { at: u64 },
+    /// White space without effect. It still counts for the height of the line that it ends.
+    Blank { at: u64 },
+}
+
+priv struct Paragraph {
+    /// Without the white space that has no effect. "\n" is a <br>.
+    text: str = ""
+    parts: Vec<Part> = []
+    /// The first one is that of the box.
+    looks: Vec<Look> = []
+    /// Whether a line may start at each byte.
+    breaks: Vec<bool> = []
+    /// The look of each byte.
+    owners: Vec<u32> = []
+    /// Where each byte is if everything is on one line, in 1/65536 px.
+    pen: Vec<i64> = []
+    /// Whether the glyphs before each byte are the same if the text ends there.
+    is_safe: Vec<bool> = []
+    /// For each part with text, how much wider it is if nothing comes after it.
+    ends: Vec<i64> = []
+    /// Whether an absolute box comes after the last text so far.
+    is_apart: bool = false
+    /// Whether an absolute box is between the text or in an inline element, and where the last is.
+    is_split: bool = false
+    box_source: Option<bvideo.contract.SourcePos> = .None
+}
+
+/// Whether the place of an absolute box depends on what is around it.
+priv fn stays_in_flow(s: Style) -> bool {
+    (s.inset.a == .Auto && s.inset.c == .Auto) || (s.inset.b == .Auto && s.inset.d == .Auto)
+}
+
+priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    if stays_in_flow(s) {
+        found.error("BV5001", "position: absolute", "a box among text whose place depends on that text is not supported", source, "Set `top` or `bottom`, and `left` or `right`.")
+    }
+}
+
+/// Reads the inline elements and text nodes of the box at `at`.
+priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
+    let p = Paragraph {}
+    p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone() })
+    for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
+    // Without text there is no line, and the fonts do not matter.
+    if !p.text.is_empty() && !prepare(faces, mut p, mut b.found) { p = Paragraph {} }
+    b.boxes[at].paragraph = move p
+}
+
+priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
+    let n = t.node(place)
+    if n.kind == .Text {
+        let from = p.text.len()
+        for c in n.text.chars() {
+            if c != ' ' && c != '\n' && c != '\t' { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
+        }
+        if p.text.len() > from {
+            p.parts.push(.Text { node: place, look, from, to: p.text.len(), is_apart: p.is_apart })
+            if p.is_apart { p.is_split = true }
+            p.is_apart = false
+        } else {
+            p.parts.push(.Blank { at: from })
+        }
+        return
+    }
+    let s = style_of(n, p.looks[look].style.text, mut b.found)
+    if s.display == .None { return }
+    if s.position == .Absolute {
+        refuse_in_text(s, n.source, mut b.found)
+        p.is_apart = !p.text.is_empty()
+        if look > 0 { p.is_split = true }
+        p.box_source = n.source.clone()
+        add(t, images, faces, at, place, move s, mut b)
+        return
+    }
+    if n.text == "br" {
+        p.text.push("\n")
+        return
+    }
+    if n.text == "img" || s.display != .Inline {
+        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
+        return
+    }
+    if s.position != .Static || s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
+        b.found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
+    }
+    if s.text.wraps != p.looks[0].style.text.wraps {
+        b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
+    }
+    let own = p.looks.len()
+    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone() })
+    let (open, from) = (p.parts.len(), p.text.len())
+    p.parts.push(.Open { look: own, at: from, is_empty: false })
+    if p.is_apart { p.is_split = true }
+    for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
+    p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
+    p.parts.push(.Close { at: p.text.len() })
+}
+
+/// Finds the fonts and the possible breaks. False if something is reported.
+priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool {
+    let is_good = true
+    for look in mut p.looks {
+        if !find_font(faces, mut look, mut found) { is_good = false }
+    }
+    if !is_good { return false }
+    let (breaks, unknown) = breaks_of(p.text)
+    p.breaks = move breaks
+    p.pen = [0]
+    let n = p.text.len()
+    p.is_safe = Vec.filled(p.text.len() + 1, true)
+    let pen = 0i64
+    let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
+    for s in shaped {
+        let .Text { look, to, .. } = p.parts[s.part] else { continue }
+        while p.owners.len() < to { p.owners.push(look.to_u32()) }
+        for g in s.glyphs {
+            for _ in p.pen.len()..s.from + g.at + 1 { p.pen.push(pen) }
+            pen += g.advance
+        }
+    }
+    while p.pen.len() <= p.text.len() { p.pen.push(pen) }
+    if unknown is .Some(c) {
+        // Most of these are refused by the font already.
+        found.error("BV5001", "text with U+${hex(c)}", "we do not know where a line may break at this character", p.looks[0].source, "Remove the character.")
+        return false
+    }
+    find_safe(faces, mut p)
+    find_ends(faces, mut p)
+    true
+}
+
+priv fn hex(c: u32) -> str {
+    let digits = "0123456789ABCDEF"
+    let out = ""
+    for i in 0..6u32 {
+        let d = ((c >> (20 - 4 * i)) & 15).to_u64()
+        if d > 0 || i > 1 || !out.is_empty() { out.push(digits[d..d + 1]) }
+    }
+    out
+}
+
+/// Chooses a face by the rules of CSS Fonts, and reads its measures.
+priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool {
+    let s = look.style.text
+    let names = ""
+    for f in s.families { names.push(if names.is_empty() { f } else { ", $f" }) }
+    let feature = "font-family: $names"
+    let best: Option<(u64, u32)> = .None
+    let is_double = false
+    for family in s.families {
+        for i in 0..faces.len() {
+            if !same_name(faces[i].family, family) { continue }
+            let rank = distance(faces[i].weight, s.weight) + if faces[i].italic { 10000 } else { 0u32 }
+            if best is .Some((_, r)) {
+                if r < rank { continue }
+                is_double = r == rank
+            }
+            best = .Some((i, rank))
+        }
+        if best.is_some() { break }
+    }
+    let .Some((at, _)) = best else {
+        let message = if s.families.is_empty() { "this text has no font, and the browser's own differs between computers" } else { "no loaded font has this name" }
+        found.error("BV4004", if s.families.is_empty() { "font-family" } else { feature }, message, look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
+        return false
+    }
+    let face = faces[at]
+    if is_double {
+        found.error("BV4005", feature, "two loaded files have this family, weight and style", look.source, "Load only one of them.")
+        return false
+    }
+    if s.weight >= 600 && face.weight < 600 {
+        found.error("BV4005", "font-weight: ${s.weight}", "\"${face.family}\" is loaded only up to weight ${face.weight}, and artificial bold is not supported", look.source, "Load the bold file, or use a lower weight.")
+        return false
+    }
+    look.face = at
+    look.size = font.page_size(s.size)
+    // Chromium cuts it to 1/65536 px.
+    look.spacing = (s.letter_spacing * 65536.0).to_i64()
+    // The height of a line does not know the cut to 1/64 px.
+    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.size))) else {
+        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+        return false
+    }
+    look.ascent = m.ascent / UNIT
+    look.descent = m.descent / UNIT
+    let height = match s.line_height {
+        .Normal => m.normal_height() / UNIT,
+        // The browser counts in 32 bits, so a product just below a whole unit reaches it.
+        .Times(n) => units(n * rounded(s.size) + 0.00001),
+        .Px(px) => units(rounded(px)),
+    }
+    // Half of what is left goes above, cut to a unit and then rounded down to a whole pixel.
+    look.up = look.ascent + ((height - look.ascent - look.descent) / 2).div_floor(PX) * PX
+    look.down = height - look.up
+    true
+}
+
+/// Units of `font` in one of layout.
+priv const UNIT: i64 = 1024
+
+/// A length of `font` in units of layout. Chromium adds up widths in 32 bits and rounds them up.
+priv fn round_up(length: i64) -> i64 { (font.to_px(length).to_f32().to_f64() * 64.0).ceil().to_i64() }
+
+/// How far a weight is from the wanted one, in the order that CSS Fonts looks for them.
+priv fn distance(weight: u32, wanted: u32) -> u32 {
+    let (above, below) = (std.num.max(weight, wanted) - wanted, wanted - std.num.min(weight, wanted))
+    if wanted < 400 { return if weight <= wanted { below } else { 1000 + above } }
+    if wanted > 500 { return if weight >= wanted { above } else { 1000 + below } }
+    if weight < wanted { 1000 + below } else if weight <= 500 { above } else { 2000 + above }
+}
+
+priv fn same_name(a: str, b: str) -> bool { a == b || a.lower() == b.lower() }
+
+/// What one text node has on a line. The width is in layout units.
+priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, width: i64, exact: i64 }
+
+/// Whether two texts next to each other get their glyphs together, as if they were one.
+priv fn is_same_font(a: Look, b: Look) -> bool {
+    let s = a.style.text
+    let t = b.style.text
+    a.face == b.face && a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.weight == t.weight && s.kerning == t.kerning && s.language == t.language
+}
+
+/// Where a line ends, without the space at its end, and where the next one starts.
+@derive(Copy)
+priv struct End {
+    seen: u64
+    /// Where the text ends that the last glyph depends on.
+    past: u64
+    next: u64
+    /// Where glyphs start that have the letter spacing of another look, and which.
+    reset: u64
+    reset_look: u64
+    /// Whether the line is too long, also if only because of the space at its end.
+    is_over: bool
+    /// Whether Chromium looks for an earlier break than this one.
+    is_doubtful: bool
+    /// Whether the line has the `is_kept` of its start.
+    is_kept: bool
+    /// Whether the text or a forced break ends here.
+    is_last: bool
+}
+
+/// The glyphs of a line from `from`, which is in part `first`. The text up to `past` can move them,
+/// but gets none. None if a font cannot set the text, which is reported.
+priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, mut found: Findings) -> Option<Vec<Shaped>> {
+    let (to, past) = (line.seen, line.past)
+    let out: Vec<Shaped> = []
+    let (start, is_cut) = (from, false)
+    // The look of the text since `start`, where it ends, and how much of `out` is finished.
+    let last: Option<u64> = .None
+    let (end, done) = (from, 0u64)
+    for i in first..p.parts.len() {
+        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else { continue }
+        if a >= past { break }
+        if last is .Some(l) {
+            if a != end || is_apart || is_cut || !is_same_font(p.looks[l], p.looks[look]) {
+                if !shape_run(p, faces, l, start, end, line, done, mut out, mut found) { return .None }
+                done = out.len()
+                start = a
+                last = .Some(look)
+            }
+            is_cut = false
+        } else {
+            last = .Some(look)
+            start = std.num.max(a, from)
+            is_cut = !line.is_kept && is_alone(p, from, b)
+        }
+        if a < to { out.push(Shaped { part: i, from: std.num.max(a, from), to: std.num.min(b, to), glyphs: [], width: 0, exact: 0 }) }
+        end = std.num.min(b, past)
+    }
+    if last is .Some(l) {
+        if !shape_run(p, faces, l, start, end, line, done, mut out, mut found) { return .None }
+    }
+    .Some(out)
+}
+
+/// The width of a part of the text if there is nothing around it. None if the font cannot set it.
+priv fn width_between(faces: Vec<Face>, p: Paragraph, k: Look, from: u64, to: u64) -> Option<i64> {
+    try {
+        let run = faces[k.face].font.shape(p.text[from..to], k.size, options_of(k))?
+        .Some(run.width + k.spacing * run.glyphs.len().to_i64())
+    } catch {
+        font.Unsupported { .. } | font.Malformed { .. } => .None
+        font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => .None
+    }
+}
+
+priv fn find_ends(faces: Vec<Face>, mut p: Paragraph) {
+    p.ends = Vec.filled(p.parts.len(), 0)
+    for i in 0..p.parts.len() {
+        let .Text { look, from, to, .. } = p.parts[i] else { continue }
+        if to == p.text.len() { continue }
+        let at = to - 1
+        while at > from && !p.is_safe[at] { at -= 1 }
+        // If the font cannot set it, that is reported when a line ends there.
+        if width_between(faces, p, p.looks[look], at, to) is .Some(width) { p.ends[i] = width - p.pen[to] + p.pen[at] }
+    }
+}
+
+/// Finds out for each byte whether the glyphs before it are the same if the text ends there. That
+/// is so if the character before it is as wide as alone.
+priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
+    p.is_safe = Vec.filled(p.text.len() + 1, false)
+    p.is_safe[0] = true
+    // For each character, the look it was measured with, and its width. `kind_of` knows no others.
+    let widths: Vec<(u32, i64)> = Vec.filled(0x2600, (0xFFFF_FFFF, 0))
+    let at = 0u64
+    for char in p.text.chars() {
+        let c = code(char).to_u64()
+        let from = at
+        at = char_end(p.text, from)
+        if c == 0x0A {
+            p.is_safe[at] = true
+            continue
+        }
+        let look = p.owners[from]
+        let k = p.looks[look.to_u64()]
+        if widths[c].0 != look {
+            // -1 is never the width: alone the font cannot set it, so the text around it matters.
+            let width = width_between(faces, p, k, from, at) ?? -1
+            widths[c] = (look, width)
+        }
+        p.is_safe[at] = widths[c].1 == p.pen[at] - p.pen[from]
+    }
+}
+
+/// A browser places the glyphs of all text first. In a node that has a break, it does so again from
+/// where the line or the node starts to the next place that no rule of the font reaches across. If
+/// there is none up to `to`, the text behind it no longer moves the last glyph.
+priv fn is_alone(p: Paragraph, from: u64, to: u64) -> bool {
+    for at in from..to {
+        if p.is_safe[at] { return false }
+    }
+    true
+}
+
+priv fn char_end(text: str, at: u64) -> u64 {
+    let end = at + 1
+    while end < text.len() && (text.byte(end) & 0xC0) == 0x80 { end += 1 }
+    end
+}
+
+priv fn options_of(k: Look) -> font.ShapeOptions {
+    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
+}
+
+/// Shapes text of one font, and gives the glyphs to the nodes from `first` on.
+priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
+    let k = p.looks[look]
+    let message = try {
+        let run = faces[k.face].font.shape(p.text[from..to], k.size, options_of(k))?
+        // The next glyph, and where it is without letter spacing.
+        let (at, pen) = (0u64, 0i64)
+        for i in first..out.len() {
+            let (start, added) = (pen, 0i64)
+            while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
+                let g = run.glyphs[at]
+                let space = if from + g.at < line.reset { k.spacing } else { p.looks[line.reset_look].spacing }
+                out[i].glyphs.push(font.Glyph { id: g.id, at: from + g.at - out[i].from, x: g.x - start + added, y: g.y, advance: g.advance + space })
+                pen += g.advance
+                added += space
+                at += 1
+            }
+            out[i].exact = pen + added - start
+            out[i].width = round_up(out[i].exact)
+        }
+        return true
+    } catch {
+        font.Unsupported { feature, at, codepoint, tag } => font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message(),
+        font.Malformed { .. } => "the font file is damaged",
+        font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => "the text is too long or too large",
+    }
+    let text = p.text[from..to]
+    found.error("BV4006", "text \"${text.trim_view()}\"", "\"${faces[k.face].family}\" cannot set it: $message", k.source, "Change the text or the font.")
+    false
+}
