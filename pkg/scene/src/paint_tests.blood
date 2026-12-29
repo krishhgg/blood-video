@@ -179,15 +179,15 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // Its last row, from 280 px down, has turned boxes.
                 let turned = 280 * page.width.to_u64() * 4
                 if name == "shadow-edges" && (different(pixels[0..turned], wanted[0..turned], 2) > 0 || different(pixels[turned..pixels.len()], wanted[turned..wanted.len()], 10) > 0) { wrong.push("$name: the edge between a box and its shadow is wrong\n") }
-                // Both halves have shadows that a browser ends with a hard edge, and we do not. In the upper
-                // one it is weaker, and the round corners are off by more.
+                // A few pixels close to the boxes are off, and round corners. A shadow without its hard edge
+                // is off by up to 29.
                 let lower = 180 * page.width.to_u64() * 4
-                if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 28) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 30) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
+                if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 15) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 16) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
                 // Edges of letters and round corners are up to 51 off, and text that is not cut off by far more.
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
-                // Not right yet: Chromium cuts a scaled box as a whole, and we cut each of its layers. Once the
-                // drawing does the same, this page needs a limit of 2.
-                if name == "scaled-clips" && (different(pixels, wanted, 62) > 0 || different(pixels, wanted, 60) == 0) { wrong.push("$name: the largest difference is not 62 any more\n") }
+                if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
+                // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
+                if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
                 for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }
@@ -537,6 +537,28 @@ test "a warning does not take the place of an error" {
     for i in 1..MAX_FINDINGS + 5 { found.error("BV5010", "error $i", "m", .None, "") }
     found.warning("BV5013", "one more", "m", .None, "")
     assert found.list.len() == MAX_FINDINGS && found.list.all { d => d.severity == .Error }
+}
+
+/// `pure_scale` of the first transform that a page paints, as text.
+priv fn painted_scale(style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 100px; height: 80px; background-color: #000; $style\"></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    // The writer refuses a wrong one.
+    assert (try painted.list.encode()) is .Ok(_)
+    for command in painted.list.commands { if command is .PushTransform { pure_scale, .. } { return "$pure_scale" } }
+    "no transform"
+}
+
+test "an element is told to be only scaled if it is" {
+    for transform in ["scale(1.2)", "scale(1.2, 1)", "scale(0.5, 3)", "scaleX(-1)", "rotate(180deg)", "matrix(1.2, 0, 0, 1.2, 0, 0)", "scale(1.2) scale(0.9)", "scale(1.2) translate(0px)", "translate(5px, 10%) translate(-5px, -8px) scale(1.2)"] {
+        assert "$transform ${painted_scale("transform: $transform")?}" == "$transform true"
+        // Its place and its origin do not count.
+        assert "$transform ${painted_scale("transform: $transform; position: absolute; left: 40.3px; top: 30.7px; transform-origin: 10% 7.3px")?}" == "$transform true"
+    }
+    for transform in ["scale(1)", "scale(1.00000001)", "scale(2) scale(0.5)", "translate(5px) scale(1.2)", "scale(1.2) translate(1px)", "scale(1.2) translate(10%, 0)", "matrix(1.2, 0, 0, 1.2, 0, 0.5)", "rotate(5deg)", "rotate(90deg) scale(1.2)", "skewX(10deg)", "rotate(10deg) rotate(20deg) rotate(-30deg) scale(1.2)"] {
+        assert "$transform ${painted_scale("transform: $transform")?}" == "$transform false"
+    }
 }
 
 /// The matrix of the first transform that a page paints.

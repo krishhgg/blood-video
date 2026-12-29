@@ -111,7 +111,7 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 ## Painting
 
-`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform or an opacity below 1 holds its layers together. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
+`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
 
 `overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
 
@@ -125,13 +125,12 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 
 | Known difference | How far off |
 |---|---|
-| **A scaled element that `overflow: hidden` cuts at an edge between two pixels.** Chromium cuts all layers of the element at once, and we cut each one. It shows in a line of one pixel, where a background lies under a border or something else. The drawing can do it, but the painter does not tell it yet which elements are only scaled: it always sends `pure_scale: false`. An element that is only moved is right, and so is a cut on a whole pixel. | 62 |
-| Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 51 |
+| The edges of turned and skewed boxes | 43 |
+| Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 45 |
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
 | Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
-| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 44 |
-| A blurred shadow on whole pixels, stretched by up to 4 to 1. A browser ends it with a hard edge. Above 4 to 1 there is a warning, see below. | 15 |
+| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
 
 What is laid out but cannot be painted exactly is refused with BV5010:
@@ -151,7 +150,7 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
-| A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with a stretch from 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. A browser sometimes ends such a shadow with a hard edge. |
+| A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -163,7 +162,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 62 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 63 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 

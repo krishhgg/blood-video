@@ -70,9 +70,10 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 | --- | --- |
 | `scale(1.2)`, `scale(1.2, 1)`, `scale(0)` | `scale(1)`, `scale(2) scale(0.5)` |
 | `scaleX(-1)`, `matrix(1.2, 0, 0, 1.2, 0, 0)` | `translate(5px) scale(1.2)`, any other move |
-| `scale(1.2) scale(0.9)`, `scale(1.2) translate(0px)` | turns and skews |
+| `scale(1.2) scale(0.9)`, `scale(1.2) translate(0px)` | all other turns, and skews |
+| `rotate(180deg)`, which is `scale(-1)` | |
 
-An element with `left`, `top` or another origin, or in another transform, has the same value as without. A message with `pure_scale: true` and a `b` or `c` that is not 0, or with `a = d = 1`, is refused. A move in the matrix is allowed.
+An element with `left`, `top` or another origin, or in another transform, has the same value as without. The half turn is measured in `fixtures/layout/pure-scales.html`: at a clip between two pixels Chromium gives it the pixels of `scaleX(-1)`, and not those of a box without a transform. A message with `pure_scale: true` and a `b` or `c` that is not 0, or with `a = d = 1`, is refused. A move in the matrix is allowed.
 
 **What a backend does.** From this PushTransform to its PopTransform everything is a group: it is drawn to a clear surface, and that is then composited once, with an opacity of 1. The clips that are open around the element cover the result once, instead of each drawing. So a background and a border that end at such a clip inside of a pixel leave no seam there. This also holds without a clip around, because the steps of 255 are rounded in another way. A group in which only one drawing can be seen, and no transform, clip or layer is opened, needs no surface of its own. That drawing keeps its transform, also for the colours of a gradient.
 

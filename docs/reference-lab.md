@@ -8,7 +8,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
-| `fixtures/layout/*.html` | 62 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 63 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -79,7 +79,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 ### Shadows that are stretched
 
-`stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. On whole pixels the browser ends such a shadow with a hard edge, and we do not. In the upper half this is up to 14 of 255, at exactly 4 to 1, and 29 in the lower one. The round corners in the upper half are up to 27 off.
+`stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. The browser ends a shadow with a hard edge if the element is only scaled. We do too, and differ by up to 16 of 255 in a few pixels, and by 29 without that edge.
 
 ### Text in a box that hides its overflow
 
@@ -87,7 +87,9 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 ### Scaled boxes that are cut off
 
-`scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. Scaled boxes at a cut between two pixels are not right yet, see [css.md](css.md#painting). So the test holds the largest difference, 62 of 255, and fails when it gets larger or smaller.
+`scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
+
+`pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
 ### Images in groups with an opacity
 

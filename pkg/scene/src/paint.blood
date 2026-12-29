@@ -234,8 +234,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
         // Also if one of them is not a number.
         if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
-        // `pure_scale` is not told yet. The table in docs/css.md has what differs because of this.
-        p.commands.push(.PushTransform { matrix: m, pure_scale: false })
+        p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
     }
     if s.opacity < 1.0 {
@@ -374,6 +373,14 @@ fn Painter.matrix(p: Painter, at: u64) -> bvideo.contract.Transform {
     bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(start.start_x.to_f64() + place(m[4], m[0], m[2], x, y)), f: f(start.start_y.to_f64() + place(m[5], m[1], m[3], x, y)) }
 }
 
+/// Whether the transform of an element only scales it. Its place and its origin do not count.
+fn Painter.is_pure_scale(p: Painter, at: u64) -> bool {
+    let (w, h) = (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0)
+    let m = product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], p.boxes[at].style.transform, w, h)
+    // A scale by almost 1 is 1 in the 32 bits of the list.
+    m[1] == 0.0 && m[2] == 0.0 && m[4] == 0.0 && m[5] == 0.0 && !(single(m[0]) == 1.0 && single(m[3]) == 1.0)
+}
+
 /// One coordinate of where the corner of a box goes, if its transform sends (0, 0) to `n` and has the origin
 /// (x, y). Chromium computes this with 32 bits, and adds the start of the box afterwards. Where a line of
 /// text ends on half a pixel, this decides to which side it goes.
@@ -414,7 +421,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if p.is_on_page(p.reach(at)) { p.seen += 1 }
     let shape = p.shape(at)
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
-        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: a browser can end it with a hard edge", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
+        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
     }
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
