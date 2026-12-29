@@ -1,0 +1,189 @@
+// Whole projects through the development bundler, in Node, in a bare V8 context and in QuickJS.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { bundle } from "@blood-video/dev-bundler";
+import { bareRealm, bundled, fixture, load, nodeRealm, quickJsRealm } from "./bundle-host.ts";
+import { dateTexts } from "./date-texts.ts";
+import { ask, frame, type Host, type ReplayedNode, Replayer, shuffled } from "./engine-host.ts";
+
+const FRAMES = 150;
+const all = Array.from({ length: FRAMES }, (_, i) => i);
+const titleCard = await bundled(join(fixture("title-card"), "src/index.ts"));
+
+async function messages(host: Host, frames: readonly number[]): Promise<Uint8Array[]> {
+  const sent: Uint8Array[] = [];
+  for (const at of frames) {
+    const { bytes, diagnostics } = await frame(host, "TitleCard", at);
+    assert.deepEqual(diagnostics, [], `frame ${at}`);
+    sent.push(bytes);
+  }
+  return sent;
+}
+function trees(frames: readonly number[], sent: Uint8Array[]): Map<number, ReplayedNode[]> {
+  const replayer = new Replayer();
+  return new Map(frames.map((at, index) => [at, replayer.apply(sent[index]!).tree()]));
+}
+const bare = async () => load(bareRealm(), titleCard);
+const inOrder = await messages(await bare(), all);
+const expected = trees(all, inOrder);
+
+test("the title card has 150 frames without a diagnostic, and it moves", () => {
+  assert.equal(inOrder.length, FRAMES);
+  assert.ok(new Set([...expected.values()].map((tree) => JSON.stringify(tree))).size > 100);
+  const text = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? text(node.children!)).join(" ");
+  assert.match(text(expected.get(100)!), /The.*River.*Keeps.*Its.*Own.*Time/s);
+});
+
+// The Math functions that engines round differently. The Blood engine replaces them after the bundle could have kept the old ones,
+// so this does the same, with functions that are only good enough to be equal everywhere.
+const SHARED_MATH = `{
+  const exp = (x) => { let sum = 1, term = 1; const small = x / 1024; for (let i = 1; i < 12; i++) sum += term *= small / i; for (let i = 0; i < 10; i++) sum *= sum; return sum; };
+  const sin = (x) => { x -= Math.round(x / 6.283185307179586) * 6.283185307179586; let sum = x, term = x; for (let i = 1; i < 16; i++) sum += term *= -x * x / (2 * i * (2 * i + 1)); return sum; };
+  Object.assign(Math, { exp, sin, cos: (x) => sin(x + 1.5707963267948966), pow: (x, y) => { let result = 1; for (let i = 0; i < y; i++) result *= x; return result; } });
+}`;
+test("QuickJS sends the same bytes as V8 when both have the same Math", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  const theirs = await messages(await load(quickjs, titleCard, SHARED_MATH), all);
+  const ours = await messages(await load(bareRealm(), titleCard, SHARED_MATH), all);
+  assert.deepEqual(theirs, ours);
+  assert.notDeepEqual(ours, inOrder, "the replaced functions were used");
+});
+
+// What a plain engine lacks or does in its own way: dates and their texts, random values while loading, timers while loading, and Math.pow.
+const HABITS = `
+  import { createElement } from "react";
+  import { Composition, Easing, registerRoot, useCurrentFrame } from "remotion";
+  const texts = ["2020-06-01", "2020-06-01T10:00", "2020-06-01T10:00:00+02:00", "June 1, 2020", "Jun 1 2020 10:00", "2020-06-01 10:00", "1 June 2020 10:00 GMT+0200", "6/1/2020"];
+  const id = crypto.randomUUID();
+  let late = "";
+  Promise.resolve().then(() => setTimeout(() => (late = "late"), 5));
+  const Habits = () => {
+    const f = useCurrentFrame();
+    const dates = [...texts.map((text) => new Date(text)), new Date(2020, f, 1, 5), new Date(0)];
+    return createElement("p", null, JSON.stringify([id, late, dates.map((date) => [String(date), date.getHours(), date.getTimezoneOffset()]), Easing.exp(f / 7), Easing.poly(3)(f / 7)]));
+  };
+  registerRoot(() => createElement(Composition, { id: "Habits", component: Habits, width: 6, height: 4, fps: 30, durationInFrames: 9 }));
+`;
+test("dates, random values and timers are the same in V8 and in QuickJS, in any time zone", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  const zone = process.env["TZ"];
+  const quickjs = await quickJsRealm();
+  t.after(() => {
+    rmSync(folder, { recursive: true, force: true });
+    quickjs.dispose();
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "index.ts"), HABITS);
+  const script = await bundled(join(folder, "index.ts"));
+  const seen: string[][] = [];
+  for (const [realm, TZ] of [[bareRealm(), "America/Los_Angeles"], [bareRealm(), "Asia/Kolkata"], [quickjs, "UTC"]] as const) {
+    process.env["TZ"] = TZ;
+    const host = await load(realm, script, SHARED_MATH);
+    const replayer = new Replayer();
+    const shown: string[] = [];
+    for (const at of [0, 5, 8]) {
+      const { bytes, diagnostics } = await frame(host, "Habits", at);
+      assert.deepEqual(diagnostics.map(({ code, feature }) => [code, feature]), [["BV3008", "crypto.randomUUID()"]]);
+      shown.push(JSON.stringify(replayer.apply(bytes).tree()));
+    }
+    seen.push(shown);
+  }
+  assert.match(seen[0]![0]!, /late.*Mon Jun 01 2020 10:00:00 GMT\+0000/);
+  // Frame 5. The shared pow() gives 1 for a power that is not positive. An operator in its place would give 0.138.
+  const [{ children: [{ text }] }] = JSON.parse(seen[0]![1]!) as [{ children: [{ text: string }] }];
+  assert.equal((JSON.parse(text) as unknown[])[3], 1, "Easing.exp() uses the shared pow()");
+  assert.deepEqual(seen[1], seen[0]);
+  assert.deepEqual(seen[2], seen[0]);
+});
+
+test("a text means the same date in V8 and in QuickJS, in any time zone", async (t) => {
+  const zone = process.env["TZ"];
+  const quickjs = await quickJsRealm();
+  t.after(() => {
+    quickjs.dispose();
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+  const texts = dateTexts(5000);
+  // Only the dates, without the rest of the package, so that each text can be refused.
+  const dates = stripTypeScriptTypes(readFileSync(join(import.meta.dirname, "../src/dates.ts"), "utf8")).replace(/^import .*$/m, "").replace("export function", "function");
+  const RAW = 'String(Date.parse("2020-06-01 10:00"))';
+  const READ = `{
+    const refuse = () => { throw "refused"; };
+    ${dates}
+    const Ours = utcDates(() => 0);
+    globalThis.readDates = (texts) => JSON.stringify(texts.map((text) => { try { return [Ours.parse(text), new Ours(text).getTime(), String(new Ours(text))]; } catch (error) { if (error !== "refused") throw error; return error; } }));
+  }`;
+  const seen: string[] = [];
+  for (const realm of [bareRealm(), quickjs]) {
+    const raw = new Set<string>();
+    for (const [i, TZ] of ["America/Los_Angeles", "Asia/Kolkata", "UTC"].entries()) {
+      process.env["TZ"] = TZ;
+      raw.add(realm.run(RAW));
+      if (i === 0) realm.run(`${READ}\n;""`);
+      seen.push(realm.run(`readDates(${JSON.stringify(texts)})`));
+    }
+    assert.equal(raw.size, 3, "the engine itself reads three different times");
+  }
+  const read = (JSON.parse(seen[0]!) as unknown[]).filter((one) => one !== "refused").length;
+  assert.ok(read > 1000 && read < 4000, `${read} read`);
+  for (const [i, one] of seen.entries()) assert.ok(one === seen[0], `run ${i} reads the same dates`);
+});
+
+for (const [name, order] of Object.entries({ reversed: all.toReversed(), shuffled: shuffled(all), "from frame 100": all.slice(100), "every seventh": all.filter((at) => at % 7 === 0) })) {
+  test(`the title card has the same trees ${name}`, async () => {
+    for (const [at, tree] of trees(order, await messages(await bare(), order))) assert.deepEqual(tree, expected.get(at), `frame ${at}`);
+  });
+}
+
+for (const name of ["audio-and-blur", "late-audio"]) {
+  test(`${name}: Audio is reported at its first frame, file and line`, async () => {
+    const folder = fixture(`refusals/${name}`);
+    const { composition, unsupported } = JSON.parse(readFileSync(join(folder, "expected.json"), "utf8")) as { composition: string; unsupported: { feature: string; firstFrame: number; file: string; line: number; text: string }[] };
+    const wanted = unsupported.filter(({ feature }) => feature === "Audio");
+    assert.equal(wanted.length, 1);
+    const [{ feature, firstFrame, file, line, text }] = wanted as [(typeof wanted)[0]];
+    const host = await load(bareRealm(), await bundled(join(folder, "src/index.ts")));
+    const column = readFileSync(join(folder, file), "utf8").split("\n")[line - 1]!.indexOf(text) + 1;
+    for (let at = 0; at < 60; at++) {
+      const { diagnostics } = await frame(host, composition, at);
+      assert.deepEqual(diagnostics.map((found) => [found.severity, found.feature, found.source]), at < firstFrame ? [] : [["error", feature, { file, line, column }]], `frame ${at}`);
+    }
+  });
+}
+
+test("the compositions of a project can be listed", async () => {
+  const result = await ask(await bare(), { kind: "list" });
+  assert.ok(result.status === "compositions" && result.compositions.length === 1);
+  const [{ id, width, height, fps, durationInFrames, diagnostics }] = result.compositions as [(typeof result.compositions)[0]];
+  assert.deepEqual({ id, width, height, fps, durationInFrames, diagnostics }, { id: "TitleCard", width: 1920, height: 1080, fps: 30, durationInFrames: FRAMES, diagnostics: [] });
+});
+
+test("an import that we do not have is named, not undefined", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  const names = ["Series", "Loop", "OffthreadVideo", "random", "Html5Audio"];
+  const codes = async (code: string) => {
+    writeFileSync(join(folder, "index.ts"), code);
+    const { ok, diagnostics } = await bundle({ entry: join(folder, "index.ts") });
+    assert.equal(ok, false);
+    return diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
+  };
+  assert.deepEqual(await codes('import "@remotion/media";\n'), [["BV1001", "error", "@remotion/media"]]);
+  const found = await codes(names.map((name) => `import { ${name} } from "remotion";\nconsole.log(${name});\n`).join(""));
+  assert.deepEqual(found.map(([code, severity]) => [code, severity]), names.map(() => ["BV1002", "error"]));
+  for (const [index, name] of names.entries()) assert.match(found[index]![2]!, new RegExp(`\\b${name}\\b`));
+});
+
+// Last, because the bundle replaces the clock of this process.
+test("Node and a context without Node's globals send the same bytes", async () => {
+  assert.deepEqual(await messages(await load(nodeRealm(), titleCard), all), inOrder);
+});
