@@ -1,6 +1,6 @@
 Package {
     name: "bvideo.draw"
-    deps: [Dep { name: "bvideo.contract" }, Dep { name: "font" }]
+    deps: [Dep { name: "bvideo.contract" }, Dep { name: "font" }, Dep { name: "bvideo.picture" }]
     test_deps: [Dep { name: "image", source: .Blood }]
     caps: []
     test_caps: [.Fs, .Scheduler]

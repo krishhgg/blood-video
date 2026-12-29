@@ -3,18 +3,19 @@
 `pkg/draw` turns a [display list](contracts/display-list.md) into RGBA pixels.
 
 ```blood
-let drawer = bvideo.draw.Drawer.new(32_000_000)      // bytes of glyphs to keep
+let drawer = bvideo.draw.Drawer.new(32_000_000, 500_000_000)   // bytes of glyphs and of pictures to keep
 drawer.add_font(sha256, 0, move font)                // for each font in the list's resources
+drawer.add_picture(sha256, move picture)             // for each picture, from bvideo.picture.decode
 let frame = provide { std.tasks.PoolTasks } { drawer.draw(list, move buffer)? }
 ```
 
-Keep one `Drawer` for a video, so that repeated glyphs are drawn once. The cache never changes a pixel, whatever its size and the order of the frames. It always keeps the last mask, also with a limit of 0. A list that names a font that was not added fails with `Missing`.
+Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictures are made smaller once. What it keeps never changes a pixel, whatever the limits and the order of the frames. It always keeps the last mask, also with a limit of 0. The second limit counts the pictures and their smaller copies. The copies that were not used for the longest time go first, before the next frame. The pictures themselves stay, even if they are over the limit alone. A list that names a font or a picture that was not added fails with `Missing`.
 
 `frame` is the `CpuFrame` of [media.md](contracts/media.md): 8 bits per channel, multiplied by alpha, without padding. The pixels are drawn in place in `buffer`, so handing them to an encoder needs no copy. Its alpha is marked `Opaque` when every pixel is.
 
 ## What it draws
 
-Solid fills, linear gradients, rounded rectangles, rings, transforms, clips and glyphs. Opacity layers, shadows and images are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
+Solid fills, linear gradients, rounded rectangles, rings, transforms, clips, glyphs and images. Opacity layers and shadows are not there yet. A list that uses them fails with `Unsupported`, which names the feature and the command, and nothing is drawn.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -22,6 +23,8 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
+- **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
+- **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
 - **Stops.** The time for a pixel of a gradient grows with the logarithm of the number of stops.
 
@@ -31,28 +34,34 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - Coverage and blending use whole numbers.
 - The picture is drawn in bands of 32 rows, in parallel. A row depends only on the list, so the number of threads and the band height change nothing.
 
-Tests pin the SHA-256 of three pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
+Tests pin the SHA-256 of four pictures, and CI runs them on Linux x86-64, Linux arm64 and macOS arm64.
 
 ## Drawing like Chromium
 
-Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its output. No renderer's code was read. The captures ran on Linux arm64. The 48 boxes, the turned glyphs and all rounded borders but one are the same on Linux x86-64, the reference for this project. `pkg/draw/testdata/capture_outlines.mjs` records 48 boxes and 80 sheared corners, and `outline_tests.blood` compares the covered width of every row.
+Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its output. No renderer's code was read. The reference is Linux x86-64. The captures of images are from there. The others ran on Linux arm64 first, and the outlines, the turned glyphs, the shapes and all rounded borders but one are the same on x86-64. `pkg/draw/testdata/capture_outlines.mjs` records 48 boxes and 80 sheared corners, and `outline_tests.blood` compares the covered width of every row.
 
 - **Coverage** is the area of the outline in each pixel, in 1/256 and rounded down. A whole pixel is 255.
 - **Upright boxes** without round corners have their corners rounded to 1/256 px, halves up.
 - **Every other outline** has the height of its points rounded to 1/4 px, halves up. A rounded box that is moved by 0.4 px therefore moves by 0.5 px vertically.
 - **One colour** is blended with whole numbers. Alpha becomes a byte `A`, and each channel the byte `S = round(c * A / 255)`, where `c` is the CSS colour. With the coverage `k`, the source is `S * (k + 1) >> 8` and `A * (k + 1) >> 8`. What is there counts `there * (256 - alpha) >> 8`. This rounds down, and the loss adds up in a stack of layers. The rule was found by trying formulas against captures, not from source.
+- **Upright images**, also mirrored or turned by 180 degrees, are blended with one rounding, down: `(color * (k + 1) + there * (256 - floor(alpha * (k + 1) / 255))) >> 8`. A covered pixel has `k = 255`. This holds for `k > 0` only: with 0 the formula could still take one step from the pixel, so leave it as it is. [Scaling images](contracts/display-list.md#scaling-images) has the filter.
+- **All other images** are first reduced to the covered part, `(color * k + 255) >> 8` and the same for alpha, and then blended to the nearest step: `color + round(there * (255 - alpha) / 255)`.
 - **Gradients** are blended to the nearest step.
 - **A round corner** becomes quadratic curves: one up to a radius of 4.12 px, and twice as many each time the radius is four times larger. An ellipse counts as a circle whose radius is the root mean square of its two radii. Under a transform the length of the sum of its two half axes counts, seen from the corner. A shear can make them almost cancel out, and then a long, flat corner is only one curve. Chromium does the same: `outlines.tsv` has 80 sheared corners, and this rule fits them better than five others that we tried.
 - **A curve** becomes 2 straight pieces if it bends less than 3.75 px, and twice as many each time the bend is four times larger. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first.
 - **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
 
-`capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.8 to 3.8 if they are round.
+`capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte, on Linux arm64 and x86-64. So are white with each opacity from 0 to 1 in steps of 0.01, and on x86-64 also 40 stacks of 1 to 25 translucent images. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.8 to 3.8 if they are round.
 
 The mean error of a row's covered width over the 48 boxes is below 0.041 px, and 0 for upright boxes. Over the 80 sheared corners it is 0.043 px. The worst single box is a flat ellipse of 60 by 20 px radius, with 0.27 px.
 
 ### Known differences
 
-- **Dither.** Chromium adds a pattern of 1 step of 255 to gradients. We do not, so gradients differ by up to 2 steps.
+- **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
+- **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
+- **Places in images on large pages.** Where a place in an upright image falls exactly between two weights of the filter, the last digit decides. That digit depends on where the picture stands on the page. For Chromium it is the place in the browser's own tile, as far as the captures show, and for us the place in the frame. So whole rows or columns of a scaled image can differ, and more on noise than on photos. On pages of up to 480 by 360 px it hardly happens: of 410,935 pixels of scaled noise none differs by more than 1 step, and 78 by 1. In the 62 upright cells of `images.png` one column of one cropped image differs, by up to 13 steps. On the page `image-translucent` seven columns differ by 1 step, and none if we count from the tile. We do not, because a frame must not depend on tiles.
+- **Last digits in turned images.** Our numbers are more exact than Chromium's. Inside a turned or skewed image 1 or 2 pixels of 100 differ, by 1 step.
+- **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
 - **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. This depends on the browser's tiles and not on the page, so we do not copy it.
 - **Curves of small corners.** Single pixels at round corners differ by up to 85 steps of 255. Most of their straight pieces are the same, but Chromium ends some of them in another place.
 - **More curves for radii of 66 to 110 px.** The captures do not show clearly where Chromium changes from 4 to 8 curves. The two choices differ by less than 0.05 px in the mean row.
@@ -69,6 +78,9 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 | transform-nested | 0.99984 | 0 | 43 |
 | transform-text | 0.99975 | 0 | 63 |
 | text-colours | 0.99937 | 0 | 61 |
+| image-fixed | 0.99995 | 0 | 40 |
+| image-scaled | 0.99996 | 0 | 27 |
+| image-translucent | 0.99999 | 0 | 9 |
 
 Boxes around lines of text have to reach 0.95. The three lines of `transform-text` have 0.9995 (turned by 6 degrees), 0.9988 (scaled by 2) and 0.9989 (moved by 0.4 px). The ten colours of `text-colours` have 0.9985 to 0.9988.
 
@@ -76,11 +88,31 @@ Rounded borders, 58 boxes in `testdata/rings.png`: SSIM is 0.995 or better for e
 
 The picture is from x86-64. On arm64 Chrome draws one box differently: the last one, turned by 0.2 rad with a translucent border of 4 px on an opaque background. There 23 pixels differ by 1 step of 255.
 
+`capture_images.mjs` records 72 cells of 72 by 60 px with small images of noise, which shows every wrong weight. They are scaled by 0.1 to 1.5, turned, skewed, mirrored, cut like `object-fit: cover`, some are 1 px high or wide, and one shrinks past half its size in nine steps. SSIM is 0.9989 or better for each. In all cells together 220 pixels differ by more than 2 steps, on round corners, on the edges of turned images, and in the one column above. A second file has the edges of 600 images that are moved by a part of a pixel, and a third has pixels of 300 images with one colour that are turned. Our blending gives the bytes of Chromium for all of them.
+
+Chromium on Linux arm64 does not draw images as on x86-64. In the first 60 cells, 11 differ: turned and skewed images by up to 21 steps, and a translucent one by 1. In a stack of 25 translucent images it is up to 9 steps. We draw what x86-64 shows, with the same bytes on every machine.
+
 For 46 single glyphs under 24 transforms, the sum of all differences is at most 1.2% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.7%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 
+## Speed of images
+
+A JPEG of 4000 by 3000 px (4.8 MB) that covers 1920 by 1080. Release build, Linux arm64 with 16 cores, on a busy machine (load 32). The time of the first frame includes the smaller copy. Reading the file takes 92 to 96 ms before that.
+
+| | First frame, 1 thread | Later frames, 1 thread | First, 8 threads | Later, 8 threads |
+| --- | --- | --- | --- | --- |
+| Still | 56 ms | 38 to 41 ms | 25 ms | 7 to 17 ms |
+| Slow zoom | 57 ms | 38 to 39 ms | 30 ms | 7 to 13 ms |
+| Turned, larger than half size | 49 ms | 47 ms | 8 ms | 7 to 12 ms |
+
+The whole program takes 73 MB. A frame needs no copy of its bytes: the 8.3 MB are drawn in place.
+
 ## For the code that writes display lists
+
+For images, the part `from` of `DrawImage` has to lie in the image. Leave out a background that an opaque image fully covers, because it would show as a dark fringe at round corners. Every command of a list is drawn.
+
+A turn by a multiple of 180 degrees needs exact zeros in its matrix. `sin(pi)` is 1.2e-16 on a computer, which is not 0 in `f32` either, and an image counts as upright only with zeros.
 
 A border on a rounded box is a `FillRing` between the border box and the padding box. Make the padding box with `RoundedRect.inside`. Report the border as unsupported if `RoundedRect.has_ring` says no. Chromium does not paint the background out to the edge of an opaque one, because it would show as a fringe at the corners:
 

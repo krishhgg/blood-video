@@ -161,7 +161,7 @@ test "glyphs under a transform are placed and drawn as in Chromium" {
         let sha256 = std.crypto.sha256(bytes)
         let f = font.parse(move bytes)?
         let (r, big_r, hyphen) = (f.glyph_id('r')?, f.glyph_id('R')?, f.glyph_id('-')?)
-        let d = Drawer.new(1000000)
+        let d = Drawer.new(1000000, 0)
         d.add_font(sha256, 0, move f)
         let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, want.w.to_f32(), want.h.to_f32()), 0x0b1f24)]
         let cases = 0u64

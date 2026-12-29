@@ -1,0 +1,291 @@
+namespace bvideo.draw
+
+// The filter is that of docs/contracts/display-list.md: a smaller copy with halved sides if one is
+// large enough, then the four pixels around each place. The weights go in steps of 1/16 if the picture
+// is upright, and are exact if it is turned or skewed.
+
+/// A part of a picture, in whole pixels.
+@derive(Copy, Eq, Hash, Show)
+priv struct Cut { x: u64, y: u64, width: u64, height: u64 }
+
+/// RGBA pixels, multiplied by alpha, without padding.
+priv struct Raster { width: u64, height: u64, pixels: Vec<u8> }
+
+priv struct Loaded { sha256: [u8; 32], raster: Raster }
+
+/// `cut` of a picture, with sides `level` times halved.
+@derive(Copy, Eq, Hash)
+priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
+
+/// `used` is the last frame that needed it.
+priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
+
+/// The pictures of a drawer, and smaller copies of them. `limit` is for what is kept between frames,
+/// and `most` for the copies of one frame, which have `in_use` bytes so far.
+priv struct Album { pictures: Vec<Loaded>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+
+/// The copies for one frame take more than `most`.
+@derive(Copy)
+priv struct AlbumFull {}
+
+/// Most memory for the smaller copies that one list needs. That of a picture of 8192 by 8192 has 64 MiB.
+pub const MAX_COPY_BYTES: u64 = 268435456
+
+/// Where the pixels of a drawn picture come from. `map` leads from the surface to the raster, of which
+/// only `part` may be read.
+priv struct View { picture: u64, copy: Option<u64>, map: Matrix, part: Cut }
+
+priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+
+priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
+    let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
+    a.pictures.push(Loaded { sha256, raster: Raster { width, height, pixels: move picture.pixels } })
+}
+
+priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.pictures.find_index { p => p.sha256 == sha256 } }
+
+/// Starts a frame, and forgets the copies that are over the limit, those used last at the end.
+priv fn trim(mut a: Album) {
+    a.frame += 1
+    a.in_use = 0
+    let bytes = 0u64
+    for p in a.pictures { bytes += p.raster.pixels.len() }
+    for c in a.copies { bytes += c.raster.pixels.len() }
+    if bytes <= a.limit { return }
+    let frame = a.frame
+    a.copies.sort_by_key { c => frame - c.used }
+    while bytes > a.limit && (try a.copies.pop()) is .Ok(c) { bytes -= c.raster.pixels.len() }
+    a.places = Map.new()
+    for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
+}
+
+/// Whether `from` lies in the picture. Less than 1/64 px outside is only rounding.
+priv fn holds(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
+    let r = a.pictures[number].raster
+    let inside: fn(f32, f32, u64) -> bool = { at, length, side => at.to_f64() >= -0.015625 && at.to_f64() + length.to_f64() <= side.to_f64() + 0.015625 }
+    inside(from.x, from.width, r.width) && inside(from.y, from.height, r.height)
+}
+
+/// Finds or makes the pixels for drawing the part `from` on `to`. None if nothing can be seen of it.
+priv fn view_of(mut a: Album, number: u64, from: bvideo.contract.Rect, to: bvideo.contract.Rect, m: Matrix) -> Option<View> fails { AlbumFull } {
+    let (width, height) = (a.pictures[number].raster.width, a.pictures[number].raster.height)
+    let (x, y) = (round32(to.width.to_f64() / from.width.to_f64()), round32(to.height.to_f64() / from.height.to_f64()))
+    let (e, f) = (to.x.to_f64() - from.x.to_f64() * x, to.y.to_f64() - from.y.to_f64() * y)
+    let forward = Matrix { a: m.a * x, b: m.b * x, c: m.c * y, d: m.d * y, e: m.a * e + m.c * f + m.e, f: m.b * e + m.d * f + m.f }
+    let back = short_inverse(forward)
+    for v in [back.a, back.b, back.c, back.d, back.e, back.f] {
+        if !(v.abs() <= MAX_MATRIX) { return .None }
+    }
+    let (left, right) = whole(from.x, from.width, width)
+    let (top, bottom) = whole(from.y, from.height, height)
+    let cut = Cut { x: left, y: top, width: right - left, height: bottom - top }
+    // The length of a pixel's sides on the surface.
+    let (wide, high) = ((forward.a * forward.a + forward.b * forward.b).sqrt(), (forward.c * forward.c + forward.d * forward.d).sqrt())
+    let (wide, high) = (pixels_of(wide * cut.width.to_f64()), pixels_of(high * cut.height.to_f64()))
+    // Chromium shows nothing of a picture that is less than half a pixel wide or high.
+    if wide < 1.0 || high < 1.0 { return .None }
+    let level = level_for(cut, wide, high)
+    // Without a copy, places count from the corner of the picture.
+    let (copy, part, dx, dy): (Option<u64>, Cut, f64, f64) = if level == 0 { (.None, cut, 0.0, 0.0) } else {
+        let copy = copy_of(mut a, CopyKey { picture: number, cut, level })?
+        (.Some(copy), all_of(a.copies[copy].raster), left.to_f64(), top.to_f64())
+    }
+    let (sx, sy) = (part.width.to_f64() / cut.width.to_f64(), part.height.to_f64() / cut.height.to_f64())
+    let map = short(Matrix { a: back.a * sx, b: back.b * sy, c: back.c * sx, d: back.d * sy, e: (back.e - dx) * sx, f: (back.f - dy) * sy })
+    .Some(View { picture: number, copy, map, part })
+}
+
+/// The inverse in f32. Its offsets come from the factors as they are after that.
+priv fn short_inverse(m: Matrix) -> Matrix {
+    let i = short(inverse(m))
+    short(Matrix { a: i.a, b: i.b, c: i.c, d: i.d, e: -(m.e * i.a + m.f * i.c), f: -(m.e * i.b + m.f * i.d) })
+}
+
+/// Each number as f32.
+priv fn short(m: Matrix) -> Matrix { Matrix { a: round32(m.a), b: round32(m.b), c: round32(m.c), d: round32(m.d), e: round32(m.e), f: round32(m.f) } }
+
+priv fn round32(v: f64) -> f64 { v.to_f32().to_f64() }
+
+/// The whole pixels that a part of a side touches.
+priv fn whole(at: f32, length: f32, side: u64) -> (u64, u64) {
+    let limit = side.to_f64()
+    let start = std.f64.clamp(at.to_f64().floor(), 0.0, limit - 1.0)
+    (start.to_u64(), std.f64.clamp((at.to_f64() + length.to_f64()).ceil(), start + 1.0, limit).to_u64())
+}
+
+/// A length on the surface in whole pixels, halves up.
+priv fn pixels_of(length: f64) -> f64 { (length + 0.5).floor() }
+
+/// How often the sides can be halved while both stay as large as on the surface, `w` by `h` pixels.
+priv fn level_for(cut: Cut, w: f64, h: f64) -> u64 {
+    let level = 0u64
+    while halved(cut.width, level) > 1 || halved(cut.height, level) > 1 {
+        if halved(cut.width, level + 1).to_f64() < w || halved(cut.height, level + 1).to_f64() < h { break }
+        level += 1
+    }
+    level
+}
+
+/// `side / 2^level`, rounded up.
+priv fn halved(side: u64, level: u64) -> u64 { (side + (1u64 << level) - 1) >> level }
+
+/// The copy with these sides. What a frame may use does not depend on what was kept from others.
+priv fn copy_of(mut a: Album, key: CopyKey) -> u64 fails { AlbumFull } {
+    let kept = a.places.lookup(key)
+    if kept is .Some(i) && a.copies[i].used == a.frame { return i }
+    let (width, height) = (halved(key.cut.width, key.level), halved(key.cut.height, key.level))
+    let bytes = width * height * 4
+    if a.in_use + bytes > a.most { fail AlbumFull {} }
+    a.in_use += bytes
+    if kept is .Some(i) {
+        a.copies[i].used = a.frame
+        return i
+    }
+    let raster = shrink(a.pictures[key.picture].raster, key.cut, width, height)
+    a.copies.push(Smaller { key, raster, used: a.frame })
+    a.places.insert(key, a.copies.len() - 1)
+    a.copies.len() - 1
+}
+
+/// `cut` of a raster in a new size, which is not larger. It is halved as often as its area is at least
+/// 4 times that of the new size, and then stretched.
+priv fn shrink(from: Raster, cut: Cut, width: u64, height: u64) -> Raster {
+    let (area, goal) = (cut.width * cut.height, width * height * 4)
+    if area < goal { return stretch(from, cut, width, height) }
+    let now = halve(from, cut)
+    goal *= 4
+    while area >= goal {
+        now = halve(now, all_of(now))
+        goal *= 4
+    }
+    if now.width == width && now.height == height { now } else { stretch(now, all_of(now), width, height) }
+}
+
+priv fn all_of(r: Raster) -> Cut { Cut { x: 0, y: 0, width: r.width, height: r.height } }
+
+/// Half of each side, rounded down, but a side of 1 stays. A pixel is the mean of 2 in each direction, or
+/// of 3 with weights 1, 2, 1 if that side is odd. The mean is rounded down.
+priv fn halve(from: Raster, cut: Cut) -> Raster {
+    let (width, height) = (std.num.max(cut.width / 2, 1), std.num.max(cut.height / 2, 1))
+    let pixels = Vec.filled<u8>(width * height * 4, 0)
+    let odd: fn(u64) -> u64 = { side => if side > 1 { side % 2 } else { 0 } }
+    let (odd_x, odd_y) = (odd(cut.width), odd(cut.height))
+    // The only pixel of a side of 1 counts twice, which is the same.
+    let (next, below) = (if cut.width > 1 { 4u64 } else { 0 }, if cut.height > 1 { from.width * 4 } else { 0 })
+    let shift = (2 + odd_x + odd_y).to_u32()
+    for y in 0..height {
+        for x in 0..width {
+            let at = (y * width + x) * 4
+            let start = ((cut.y + y * 2) * from.width + cut.x + x * 2) * 4
+            for c in 0..4u64 {
+                let sum = 0u32
+                for j in 0..2 + odd_y {
+                    let row = start + j * below + c
+                    let line = from.pixels[row].to_u32() + (from.pixels[row + next].to_u32() << odd_x.to_u32()) + (if odd_x == 1 { from.pixels[row + 8].to_u32() } else { 0 })
+                    sum += if odd_y == 1 && j == 1 { line * 2 } else { line }
+                }
+                pixels[at + c] = (sum >> shift).to_u8()
+            }
+        }
+    }
+    Raster { width, height, pixels }
+}
+
+/// The new size, read between the pixels at the centre of each new one, to the nearest step.
+priv fn stretch(from: Raster, cut: Cut, width: u64, height: u64) -> Raster {
+    let pixels = Vec.filled<u8>(width * height * 4, 0)
+    let columns = [between_pixels(x, cut.width, width) for x in 0..width]
+    let whole = 4 * width * height
+    for y in 0..height {
+        let (y0, y1, down) = between_pixels(y, cut.height, height)
+        let (upper, lower) = ((cut.y + y0) * from.width + cut.x, (cut.y + y1) * from.width + cut.x)
+        for x in 0..width {
+            let (x0, x1, right) = columns[x]
+            let at = (y * width + x) * 4
+            for c in 0..4u64 {
+                let a = from.pixels[(upper + x0) * 4 + c].to_u64() * (2 * width - right) + from.pixels[(upper + x1) * 4 + c].to_u64() * right
+                let b = from.pixels[(lower + x0) * 4 + c].to_u64() * (2 * width - right) + from.pixels[(lower + x1) * 4 + c].to_u64() * right
+                pixels[at + c] = ((a * (2 * height - down) + b * down + whole / 2) / whole).to_u8()
+            }
+        }
+    }
+    Raster { width, height, pixels }
+}
+
+/// The two old pixels around the centre of new pixel `i`, and the weight of the second in parts of
+/// `2 * new`.
+priv fn between_pixels(i: u64, old: u64, new: u64) -> (u64, u64, u64) {
+    let place = (2 * i + 1) * old - new
+    let first = place / (2 * new)
+    (first, std.num.min(first + 1, old - 1), place % (2 * new))
+}
+
+/// Writes the colours of the pixels `from..to` of row `y`. `first` is where the picture begins in this row,
+/// without clips.
+priv fn read(a: Album, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
+    if view.copy is .Some(i) { read_row(a.copies[i].raster, view, y, first, from, to, mut out) } else { read_row(a.pictures[view.picture].raster, view, y, first, from, to, mut out) }
+}
+
+/// Whether columns stay upright and rows level. A turn by 180 degrees and a mirrored picture count too.
+priv fn is_upright(m: Matrix) -> bool { m.b == 0.0 && m.c == 0.0 }
+
+priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
+    let m = view.map
+    let (left, top) = (view.part.x.to_f64(), view.part.y.to_f64())
+    let (right, bottom) = (left + view.part.width.to_f64() - 1.0, top + view.part.height.to_f64() - 1.0)
+    let row = y.to_f64() + 0.5
+    let upright = is_upright(m)
+    // The place of the first pixel in f32, and exact steps from there. This decides the places that fall
+    // exactly between two weights as Chromium does.
+    let start = round32(round32(m.a * (first.to_f64() + 0.5)) + m.e)
+    let level = round32(round32(m.d * row) + m.f)
+    for x in from..to {
+        let (across, down) = if upright { (start + m.a * (x - first).to_f64(), level) } else {
+            let column = x.to_f64() + 0.5
+            (m.a * column + m.c * row + m.e, m.b * column + m.d * row + m.f)
+        }
+        let (u, v) = (std.f64.clamp(across - 0.5, left, right), std.f64.clamp(down - 0.5, top, bottom))
+        let (x0, y0) = (u.to_u64(), v.to_u64())
+        let upper = (y0 * r.width + x0) * 4
+        let next = if x0 + 1 < r.width { 4u64 } else { 0 }
+        let lower = if y0 + 1 < r.height { upper + r.width * 4 } else { upper }
+        if upright {
+            let (across, down) = (((u * 16.0).to_u64() & 15).to_u32(), ((v * 16.0).to_u64() & 15).to_u32())
+            for c in 0..4u64 {
+                let a = r.pixels[upper + c].to_u32() * (16 - across) + r.pixels[upper + next + c].to_u32() * across
+                let b = r.pixels[lower + c].to_u32() * (16 - across) + r.pixels[lower + next + c].to_u32() * across
+                out[x * 4 + c] = ((a * (16 - down) + b * down) >> 8).to_u8()
+            }
+        } else {
+            let (across, down) = (u - x0.to_f64(), v - y0.to_f64())
+            for c in 0..4u64 {
+                let a = r.pixels[upper + c].to_f64() * (1.0 - across) + r.pixels[upper + next + c].to_f64() * across
+                let b = r.pixels[lower + c].to_f64() * (1.0 - across) + r.pixels[lower + next + c].to_f64() * across
+                out[x * 4 + c] = (a * (1.0 - down) + b * down + 0.5).to_u8()
+            }
+        }
+    }
+}
+
+/// Draws the colours in `source`, which begin with column 0, over the pixels of the row that begins at
+/// `start`. The two ways to round are those of Chromium for upright pictures and for all others.
+priv fn blend_picture(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec<u8>, span: Span, upright: bool) {
+    for x in span.from..span.to {
+        let alpha = source[x * 4 + 3].to_u32()
+        if alpha == 255 && x >= span.full_from && x < span.full_to {
+            // The same bytes as below, only faster.
+            for c in x * 4..x * 4 + 4 { rows[start + c] = source[c] }
+            continue
+        }
+        let part = coverage[x].to_u32()
+        // The rule for upright pictures would still change a pixel that the shape does not cover.
+        if part == 0 { continue }
+        if upright {
+            let left = 256 - alpha * (part + 1) / 255
+            for c in x * 4..x * 4 + 4 { rows[start + c] = ((source[c].to_u32() * (part + 1) + rows[start + c].to_u32() * left) >> 8).to_u8() }
+        } else {
+            let left = 255 - ((alpha * part + 255) >> 8)
+            for c in x * 4..x * 4 + 4 { rows[start + c] = (((source[c].to_u32() * part + 255) >> 8) + mul255(rows[start + c].to_u32(), left)).to_u8() }
+        }
+    }
+}

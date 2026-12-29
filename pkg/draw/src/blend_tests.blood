@@ -15,9 +15,18 @@ priv fn seen(f: bvideo.contract.CpuFrame, x: u64) -> str {
     std.enc.hex_str([p[0], p[1], p[2]])
 }
 
-test "stacks of translucent layers and their edges have the bytes of Chromium" {
+/// Draws a list whose only picture has one pixel, given as in a file.
+priv fn draw_pixel(rgba: [u8; 4], list: bvideo.contract.DisplayList) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error, bvideo.picture.Error, image.Error } {
+    let d = Drawer.new(0, 0)
+    d.add_picture(hash(0), bvideo.picture.decode(image.png.encode(image.Image { w: 1, h: 1, pixels: rgba.to_vec() }))?)
+    let with = list.clone()
+    with.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+    d.draw(with, [])?
+}
+
+test "layers and their edges have the bytes of Chromium, and gradients lie within its dither" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let (stacks, edges) = (0u64, 0u64)
+        let (stacks, gradients, images, opacities, edges) = (0u64, 0u64, 0u64, 0u64, 0u64)
         for line in std.sys.Fs.read_text("pkg/draw/testdata/blend.tsv")?.lines() {
             let field = line.split("\t")
             let (over, under) = (css(field[1], field[2]), css(field[3], "1"))
@@ -29,6 +38,35 @@ test "stacks of translucent layers and their edges have the bytes of Chromium" {
                 let want = field[4].split(" ")
                 for n in 0..25u64 { assert seen(f, n) == want[n] }
                 stacks += 1
+            } else if field[0] == "gradient" {
+                let commands: Vec<bvideo.contract.Command> = [.FillRect { rect: box(0.0, 0.0, 25.0, 1.0), color: under }]
+                for n in 0..25u64 { commands.push(.FillLinearGradient { shape: rounded(box(n.to_f32(), 0.0, 25.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: bvideo.contract.Point { x: 0.0, y: 0.0 }, end: bvideo.contract.Point { x: 0.0, y: 1.0 }, stops: [bvideo.contract.Stop { offset: 0.0, color: over }, bvideo.contract.Stop { offset: 1.0, color: over }] }) }
+                let f = draw_once(small(25, 1, commands), [])?
+                let want = field[4].split(" ")
+                for n in 0..25u64 {
+                    let channel = want[n].split(",")
+                    for c in 0..3u64 {
+                        // The mean, the lowest and the highest value of the pattern.
+                        let range = [numbers(v)[0] for v in channel[c].split("/")]
+                        let ours = pixel(f, n, 0)[c].to_f64()
+                        assert ours >= range[1] && ours <= range[2]
+                        if n == 0 { assert (ours - range[0]).abs() < 1.0 }
+                    }
+                }
+                gradients += 1
+            } else if field[0] == "image" {
+                let commands: Vec<bvideo.contract.Command> = [.FillRect { rect: box(0.0, 0.0, 25.0, 1.0), color: under }]
+                for n in 0..25u64 { commands.push(.DrawImage { image: 0, from: box(0.0, 0.0, 1.0, 1.0), to: box(n.to_f32(), 0.0, 25.0, 1.0) }) }
+                let rgb = numbers(field[1])
+                let f = draw_pixel([rgb[0].to_u8(), rgb[1].to_u8(), rgb[2].to_u8(), (numbers(field[2])[0] * 255.0).round().to_u8()], small(25, 1, commands))?
+                let want = field[4].split(" ")
+                for n in 0..25u64 { assert seen(f, n) == want[n] }
+                images += 1
+            } else if field[0] == "opacity" {
+                let whole = box(0.0, 0.0, 1.0, 1.0)
+                let f = draw_once(small(1, 1, [.FillRect { rect: whole, color: under }, .FillRect { rect: whole, color: over }]), [])?
+                assert seen(f, 0) == field[4]
+                opacities += 1
             } else {
                 let part = numbers(field[4])[0].to_f32()
                 let f = draw_once(small(4, 1, [.FillRect { rect: box(0.0, 0.0, 4.0, 1.0), color: under }, .FillRect { rect: box(part, 0.0, 3.0, 1.0), color: over }]), [])?
@@ -36,7 +74,7 @@ test "stacks of translucent layers and their edges have the bytes of Chromium" {
                 edges += 1
             }
         }
-        assert stacks == 40 && edges == 600
+        assert stacks == 40 && gradients == 40 && images == 40 && opacities == 101 && edges == 600
     }
 }
 

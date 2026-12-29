@@ -49,7 +49,7 @@ priv fn page(move commands: Vec<bvideo.contract.Command>) -> bvideo.contract.Dis
 
 /// Draws a list without fonts.
 priv fn draw_once(list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
-    let d = Drawer.new(0)
+    let d = Drawer.new(0, 0)
     d.draw(list, move into)?
 }
 
@@ -149,7 +149,7 @@ priv enum Face { Poppins, PoppinsBold, Serif, SerifBold }
 /// A page being written, with the fonts it uses.
 priv struct Sheet { list: bvideo.contract.DisplayList, drawer: Drawer }
 
-priv fn sheet() -> Sheet { Sheet { list: page([]), drawer: Drawer.new(1000000) } }
+priv fn sheet() -> Sheet { Sheet { list: page([]), drawer: Drawer.new(1000000, 0) } }
 
 priv fn add(mut s: Sheet, move command: bvideo.contract.Command) { s.list.commands.push(move command) }
 
@@ -175,7 +175,7 @@ priv fn write(mut s: Sheet, face: Face, size: f64, color: bvideo.contract.Color,
 
 /// Draws a page and checks the pass lines against Chromium's picture.
 priv fn check_page(name: str, move list: bvideo.contract.DisplayList) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, image.Error, std.sys.IoError } {
-    check_sheet(name, mut Sheet { list, drawer: Drawer.new(0) }, [])?
+    check_sheet(name, mut Sheet { list, drawer: Drawer.new(0, 0) }, [])?
 }
 
 /// The same for a page with text. Each crop, as x, y, width and height, has to pass the line for text.
