@@ -1,12 +1,17 @@
-namespace bvideo.encode_mac
+namespace bvideo.encode_check
 
 /// The lowest mean SSIM a decoded frame may have in any plane. This is the project's pass line.
 pub const MIN_SSIM: f64 = 0.99
 /// The largest error a pixel inside a flat patch may have, in 8-bit codes.
 pub const MAX_PATCH_ERROR: i64 = 2
-/// The lowest SSIM of any 8 by 8 window. Not part of the pass line: it finds damage too small for
-/// the mean. Our NV12 encodes reach 0.755 at 1080p with 20 Mbit/s and 0.684 at 2160p with 60.
-pub const MIN_WINDOW_SSIM: f64 = 0.5
+/// The largest mean of absolute differences in any 8 by 8 window, in 8-bit codes. Not part of the
+/// pass line: it finds damage too small for the mean. The limit comes from arithmetic, not from
+/// what our encodes reach. One smoothed corner pixel adds at most 224 / 64 = 3.5. Another chroma
+/// filter moves the column or row beside a full-contrast edge by a quarter of 224, so it adds at
+/// most 7 for an edge each way, 14 for both. A damaged block of 8 by 8 on the encoder's grid counts
+/// with its own mean difference, so 16 finds it if that is above 16. A block off that grid still
+/// shares 36 of 64 pixels with some window, which finds it above 29.
+pub const MAX_DAMAGE: f64 = 16.0
 /// The largest change of brightness or colour of any 64 by 64 tile, in 8-bit codes. SSIM hardly
 /// sees such a change. Our NV12 encodes stay at 0.5 or below.
 pub const MAX_SHIFT: f64 = 2.0
@@ -17,9 +22,9 @@ priv struct Measured {
     priv seen: u64
     /// Bytes after the last whole frame.
     priv left_over: u64
-    /// Y, Cb and Cr: the lowest mean of any frame, the lowest window, and the largest tile shift.
+    /// Y, Cb and Cr: the lowest mean of any frame, the largest damage, and the largest tile shift.
     priv mean: [f64; 3]
-    priv window: [f64; 3]
+    priv damage: [f64; 3]
     priv shift: [f64; 3]
     priv patch_error: i64
     /// The best mean each wrong picture reached.
@@ -36,8 +41,8 @@ priv fn problems(m: Measured) -> Vec<str> {
     if m.seen == 0 || m.seen != m.expected { out.push("wrong frame count: ${m.seen}, expected ${m.expected}") }
     if m.left_over != 0 { out.push("${m.left_over} bytes after the last whole frame") }
     if lowest(m.mean) < MIN_SSIM { out.push("a frame is below SSIM $MIN_SSIM") }
-    if lowest(m.window) < MIN_WINDOW_SSIM { out.push("a window is below SSIM $MIN_WINDOW_SSIM") }
-    if std.f64.max(m.shift[0], std.f64.max(m.shift[1], m.shift[2])) > MAX_SHIFT { out.push("a tile is brighter or darker by more than $MAX_SHIFT codes") }
+    if largest(m.damage) > MAX_DAMAGE { out.push("a window is off by more than $MAX_DAMAGE codes on average") }
+    if largest(m.shift) > MAX_SHIFT { out.push("a tile is brighter or darker by more than $MAX_SHIFT codes") }
     if m.patch_error > MAX_PATCH_ERROR { out.push("a flat patch is off by more than $MAX_PATCH_ERROR codes") }
     if m.blank >= MIN_SSIM { out.push("a black frame would pass") }
     if m.next >= MIN_SSIM { out.push("the next frame would pass") }
@@ -56,6 +61,8 @@ priv fn planes(a: [u8], b: [u8], width: u64, height: u64) -> [ssim.Score; 3] {
 }
 
 priv fn lowest(p: [f64; 3]) -> f64 { std.f64.min(p[0], std.f64.min(p[1], p[2])) }
+
+priv fn largest(p: [f64; 3]) -> f64 { std.f64.max(p[0], std.f64.max(p[1], p[2])) }
 
 priv fn lowest_mean(p: [ssim.Score; 3]) -> f64 { lowest([p[0].mean, p[1].mean, p[2].mean]) }
 
@@ -107,7 +114,7 @@ pub fn check_video(size: scene.Size, frames: u64, siting: color.Siting, more: (m
     let (width, height) = (size.width(), size.height())
     let bytes = width * height * 3 / 2
     let m = Measured {
-        expected: frames, seen: 0, left_over: 0, mean: [1.0, 1.0, 1.0], window: [1.0, 1.0, 1.0], shift: [0.0, 0.0, 0.0],
+        expected: frames, seen: 0, left_over: 0, mean: [1.0, 1.0, 1.0], damage: [0.0, 0.0, 0.0], shift: [0.0, 0.0, 0.0],
         patch_error: 0, blank: -1.0, next: -1.0, moved: -1.0,
     }
     let sums: [f64; 3] = [0.0, 0.0, 0.0]
@@ -124,7 +131,7 @@ pub fn check_video(size: scene.Size, frames: u64, siting: color.Siting, more: (m
         let p = planes(got, want, width, height)
         for i in 0u64..3u64 {
             m.mean[i] = std.f64.min(m.mean[i], p[i].mean)
-            m.window[i] = std.f64.min(m.window[i], p[i].worst)
+            m.damage[i] = std.f64.max(m.damage[i], p[i].damage)
             m.shift[i] = std.f64.max(m.shift[i], p[i].shift)
             sums[i] += p[i].mean
         }
@@ -142,7 +149,7 @@ pub fn check_video(size: scene.Size, frames: u64, siting: color.Siting, more: (m
         "frames=${m.seen} expected=$frames",
         "ssim_min y=${m.mean[0]} cb=${m.mean[1]} cr=${m.mean[2]}",
         "ssim_mean y=${sums[0] / n} cb=${sums[1] / n} cr=${sums[2] / n}",
-        "worst window ssim y=${m.window[0]} cb=${m.window[1]} cr=${m.window[2]}",
+        "largest window damage y=${m.damage[0]} cb=${m.damage[1]} cr=${m.damage[2]}",
         "largest tile shift y=${m.shift[0]} cb=${m.shift[1]} cr=${m.shift[2]}",
         "wrong pictures, best score: blank=${m.blank} next_frame=${m.next} moved_2px=${m.moved}",
     ]
@@ -158,7 +165,7 @@ pub fn check_video(size: scene.Size, frames: u64, siting: color.Siting, more: (m
 }
 
 priv const GOOD: Measured = Measured {
-    expected: 2, seen: 2, left_over: 0, mean: [0.998, 0.992, 0.992], window: [0.9, 0.9, 0.9], shift: [1.0, 1.0, 1.0],
+    expected: 2, seen: 2, left_over: 0, mean: [0.998, 0.992, 0.992], damage: [5.0, 5.0, 5.0], shift: [1.0, 1.0, 1.0],
     patch_error: 0, blank: 0.2, next: 0.9, moved: 0.9,
 }
 
@@ -169,7 +176,7 @@ test "each measurement can refuse a video on its own" {
         Measured { seen: 0, expected: 0, ..GOOD },
         Measured { left_over: 1, ..GOOD },
         Measured { mean: [0.998, 0.992, 0.989], ..GOOD },
-        Measured { window: [0.9, MIN_WINDOW_SSIM - 0.01, 0.9], ..GOOD },
+        Measured { damage: [5.0, MAX_DAMAGE + 0.1, 5.0], ..GOOD },
         Measured { shift: [1.0, 1.0, MAX_SHIFT + 0.1], ..GOOD },
         Measured { patch_error: 3, ..GOOD },
         Measured { blank: 0.99, ..GOOD },
@@ -197,7 +204,7 @@ priv fn check_reference(expected: u64, frames: u64, extra: u64, change: (Vec<u8>
 
 test "the check accepts the right video" {
     let report = check_reference(2, 2, 0, { image, _ => image.clone() })
-    assert report.passed && report.measured.window == [1.0, 1.0, 1.0]
+    assert report.passed && report.measured.damage == [0.0, 0.0, 0.0]
     // The wrong pictures were really compared: each has its own score, and none is untouched.
     let m = report.measured
     assert m.blank > -1.0 && m.blank < 0.5
@@ -216,25 +223,28 @@ test "each wrong picture is recognised when it is the video" {
     assert check_reference(1, 1, 0, { image, _ => moved(image, 1920, 1080, 2) }).measured.moved == 1.0
 }
 
-/// Whether the only things wrong with one changed frame are in the worst window. The mean and
-/// the patches accept it.
-priv fn only_windows_refuse(change: (Vec<u8>, u64) -> Vec<u8> from { change }) -> bool {
-    let report = check_reference(1, 1, 0, change)
-    let m = report.measured
-    !report.passed && problems(Measured { window: [1.0, 1.0, 1.0], shift: [0.0, 0.0, 0.0], ..m }) == []
-}
-
-test "a small black hole and a brighter picture are refused by the worst window" {
-    assert only_windows_refuse({ image, _ =>
+test "one damaged block is refused by the damage alone, and a smoothed pixel or another chroma filter is not" {
+    // A grey block on a light cell of the checkerboard, on the encoder's grid and off it.
+    for (left, top) in [(136u64, 136u64), (138, 138)] {
+        let report = check_reference(1, 1, 0, { image, _ =>
+            let out = image.clone()
+            for y in top..top + 8 { for x in left..left + 8 { out[y * 1920 + x] = if out[y * 1920 + x] > 126 { 80 } else { 170 } } }
+            out
+        })
+        let m = report.measured
+        assert !report.passed && problems(Measured { damage: [0.0, 0.0, 0.0], ..m }) == []
+    }
+    let smoothed = check_reference(1, 1, 0, { image, _ =>
         let out = image.clone()
-        for y in 300..340 { for x in 1300..1340 { out[y * 1920 + x] = 16 } }
+        // The corner of the white patch, all the way to black.
+        let (x, y, _) = scene.patch_rect(1, .Hd)
+        out[y * 1920 + x] = 16
         out
     })
-    assert only_windows_refuse({ image, _ =>
-        let out = image.clone()
-        for i in 0u64..880u64 * 1920u64 { out[i] = std.num.min(out[i].to_i64() + 6, 255).to_u8() }
-        out
-    })
+    assert smoothed.passed && smoothed.measured.damage[0] == 219.0 / 64.0
+    let centred = check_reference(1, 1, 0, { _, at => color.to_nv12(scene.reference(.Hd, at), 1920, 1080, .Center) })
+    let damage = largest(centred.measured.damage)
+    assert damage > 1.0 && damage <= 14.0
 }
 
 test "a colour error inside a flat patch is refused" {

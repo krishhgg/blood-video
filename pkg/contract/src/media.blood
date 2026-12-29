@@ -107,8 +107,10 @@ pub struct EncodeReport {
     pub hardware: bool
     pub frames: u64
     pub packets: u64
-    /// Bytes copied from the GPU to the CPU.
+    /// Pixel bytes copied from the GPU to the CPU.
     pub readback_bytes: u64
+    /// Pixel bytes written from CPU frames into the encoder's own surfaces or buffers.
+    pub uploaded_bytes: u64
 }
 
 /// One part of the finished file.

@@ -2,7 +2,7 @@
 ///
 /// Formula and constants from Wang, Bovik, Sheikh and Simoncelli (2004): K1 0.01, K2 0.03,
 /// range 255. Windows are 8 by 8, evenly weighted, one every 4 pixels.
-namespace bvideo.encode_mac.ssim
+namespace bvideo.encode_check.ssim
 
 priv const C1: f64 = 6.5025
 priv const C2: f64 = 58.5225
@@ -11,8 +11,10 @@ priv const C2: f64 = 58.5225
 pub struct Score {
     /// Mean SSIM over all windows.
     pub mean: f64
-    /// The lowest SSIM of any window. The mean hides small damage; this does not.
-    pub worst: f64
+    /// The largest mean of absolute differences in any window. The mean SSIM hides small damage;
+    /// this does not. The lowest SSIM of a window would not do: in a flat area, one pixel that the
+    /// encoder smoothed brings it below 0.4.
+    pub damage: f64
     /// The largest difference between the average values of a tile of 64 by 64 samples. SSIM
     /// barely reacts to an even change of brightness; this does.
     pub shift: f64
@@ -24,9 +26,9 @@ pub struct Score {
 pub fn plane(a: [u8], b: [u8], offset: u64, stride: u64, step: u64, width: u64, height: u64) -> Score {
     let cols = width / 4
     let rows = height / 4
-    if cols < 2 || rows < 2 { return Score { mean: -1.0, worst: -1.0, shift: 255.0 } }
-    // Sums over 4 by 4 blocks: a, b, a*a, b*b, a*b.
-    let sums = Vec.filled<u32>(cols * rows * 5, 0)
+    if cols < 2 || rows < 2 { return Score { mean: -1.0, damage: 255.0, shift: 255.0 } }
+    // Sums over 4 by 4 blocks: a, b, a*a, b*b, a*b, |a-b|.
+    let sums = Vec.filled<u32>(cols * rows * 6, 0)
     for by in 0..rows {
         for y in by * 4..by * 4 + 4 {
             let at = offset + y * stride
@@ -36,6 +38,7 @@ pub fn plane(a: [u8], b: [u8], offset: u64, stride: u64, step: u64, width: u64, 
                 let aa: u32 = 0
                 let bb: u32 = 0
                 let ab: u32 = 0
+                let off: u32 = 0
                 for _ in 0u64..4u64 {
                     let p = a[at].to_u32()
                     let q = b[at].to_u32()
@@ -44,34 +47,36 @@ pub fn plane(a: [u8], b: [u8], offset: u64, stride: u64, step: u64, width: u64, 
                     aa += p * p
                     bb += q * q
                     ab += p * q
+                    off += if p > q { p - q } else { q - p }
                     at += step
                 }
-                let s = (by * cols + bx) * 5
+                let s = (by * cols + bx) * 6
                 sums[s] += sa
                 sums[s + 1] += sb
                 sums[s + 2] += aa
                 sums[s + 3] += bb
                 sums[s + 4] += ab
+                sums[s + 5] += off
             }
         }
     }
     let total: f64 = 0.0
-    let worst: f64 = 1.0
+    let damage: f64 = 0.0
     for by in 0..rows - 1 {
         for bx in 0..cols - 1 {
-            let i = (by * cols + bx) * 5
-            let j = i + cols * 5
-            let ma = (sums[i] + sums[i + 5] + sums[j] + sums[j + 5]).to_f64() / 64.0
-            let mb = (sums[i + 1] + sums[i + 6] + sums[j + 1] + sums[j + 6]).to_f64() / 64.0
-            let va = (sums[i + 2] + sums[i + 7] + sums[j + 2] + sums[j + 7]).to_f64() / 64.0 - ma * ma
-            let vb = (sums[i + 3] + sums[i + 8] + sums[j + 3] + sums[j + 8]).to_f64() / 64.0 - mb * mb
-            let cov = (sums[i + 4] + sums[i + 9] + sums[j + 4] + sums[j + 9]).to_f64() / 64.0 - ma * mb
+            let i = (by * cols + bx) * 6
+            let j = i + cols * 6
+            let ma = (sums[i] + sums[i + 6] + sums[j] + sums[j + 6]).to_f64() / 64.0
+            let mb = (sums[i + 1] + sums[i + 7] + sums[j + 1] + sums[j + 7]).to_f64() / 64.0
+            let va = (sums[i + 2] + sums[i + 8] + sums[j + 2] + sums[j + 8]).to_f64() / 64.0 - ma * ma
+            let vb = (sums[i + 3] + sums[i + 9] + sums[j + 3] + sums[j + 9]).to_f64() / 64.0 - mb * mb
+            let cov = (sums[i + 4] + sums[i + 10] + sums[j + 4] + sums[j + 10]).to_f64() / 64.0 - ma * mb
             let score = (2.0 * ma * mb + C1) * (2.0 * cov + C2) / ((ma * ma + mb * mb + C1) * (va + vb + C2))
             total += score
-            worst = std.f64.min(worst, score)
+            damage = std.f64.max(damage, (sums[i + 5] + sums[i + 11] + sums[j + 5] + sums[j + 11]).to_f64() / 64.0)
         }
     }
-    Score { shift: largest_shift(sums, cols, rows), mean: total / ((rows - 1) * (cols - 1)).to_f64(), worst }
+    Score { shift: largest_shift(sums, cols, rows), mean: total / ((rows - 1) * (cols - 1)).to_f64(), damage }
 }
 
 /// `sums` is as in `plane`. Tiles at the right and bottom edge may be smaller.
@@ -82,7 +87,7 @@ priv fn largest_shift(sums: [u32], cols: u64, rows: u64) -> f64 {
             let (blocks, sa, sb): (u64, i64, i64) = (0, 0, 0)
             for by in top * 16..std.num.min(top * 16 + 16, rows) {
                 for bx in left * 16..std.num.min(left * 16 + 16, cols) {
-                    let i = (by * cols + bx) * 5
+                    let i = (by * cols + bx) * 6
                     sa += sums[i].to_i64()
                     sb += sums[i + 1].to_i64()
                     blocks += 1
@@ -98,10 +103,10 @@ test "identical planes score one and flat planes score only their brightness" {
     let a = Vec.filled<u8>(256, 100)
     let b = Vec.filled<u8>(256, 150)
     let same = plane(a, a, 0, 16, 1, 16, 16)
-    assert same.mean == 1.0 && same.worst == 1.0 && same.shift == 0.0
+    assert same.mean == 1.0 && same.damage == 0.0 && same.shift == 0.0
     let want = (2.0 * 100.0 * 150.0 + C1) / (100.0 * 100.0 + 150.0 * 150.0 + C1)
     let flat = plane(a, b, 0, 16, 1, 16, 16)
-    assert std.f64.abs(flat.mean - want) < 0.000001 && flat.shift == 50.0
+    assert std.f64.abs(flat.mean - want) < 0.000001 && flat.damage == 50.0 && flat.shift == 50.0
 }
 
 test "one window matches a value worked out by hand" {
@@ -112,16 +117,16 @@ test "one window matches a value worked out by hand" {
     let b: Vec<u8> = [if i % 2 == 0 { 100 } else { 120 } for i in 0..64]
     let got = plane(a, b, 0, 8, 1, 8, 8)
     assert std.f64.abs(got.mean - 0.8628433707025853) < 0.0000001
-    assert got.worst == got.mean && got.shift == 5.0
+    assert got.damage == 5.0 && got.shift == 5.0
 }
 
-test "damage in one corner shows in the worst window" {
+test "damage in one corner shows in the damage" {
     let a = Vec.filled<u8>(64 * 64, 100)
     let b = Vec.filled<u8>(64 * 64, 100)
     for y in 0u64..8u64 { for x in 0u64..8u64 { b[y * 64 + x] = 16 } }
     let got = plane(a, b, 0, 64, 1, 64, 64)
     // The hole is 1/64 of the tile and 84 codes deep.
-    assert got.mean > 0.98 && got.worst < 0.4 && got.shift == 84.0 / 64.0
+    assert got.mean > 0.98 && got.damage == 84.0 && got.shift == 84.0 / 64.0
 }
 
 test "a brighter tile shows in the shift, wherever it is" {

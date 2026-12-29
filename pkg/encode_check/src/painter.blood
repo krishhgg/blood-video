@@ -1,0 +1,82 @@
+/// Draws the test scene into the encoder's surfaces, as a GPU renderer would.
+namespace bvideo.encode_check
+
+priv extern service Draw {
+    @objc_class("MTLRenderPipelineDescriptor") fn pipeline_descriptor_class() -> bvideo.encode_mac.Ref
+    @objc("new") fn new_object(class: bvideo.encode_mac.Ref) -> bvideo.encode_mac.Ref
+    @objc("setVertexFunction:") fn set_vertex(d: bvideo.encode_mac.Ref, f: bvideo.encode_mac.Ref)
+    @objc("setFragmentFunction:") fn set_fragment(d: bvideo.encode_mac.Ref, f: bvideo.encode_mac.Ref)
+    @objc("colorAttachments") fn attachments(d: bvideo.encode_mac.Ref) -> bvideo.encode_mac.Ref
+    @objc("objectAtIndexedSubscript:") fn attachment(list: bvideo.encode_mac.Ref, i: u64) -> bvideo.encode_mac.Ref
+    @objc("setPixelFormat:") fn set_pixel_format(attachment: bvideo.encode_mac.Ref, format: u64)
+    @objc("newRenderPipelineStateWithDescriptor:error:") fn new_pipeline(device: bvideo.encode_mac.Ref, d: bvideo.encode_mac.Ref, mut error: Option<bvideo.encode_mac.Ref>) -> Option<bvideo.encode_mac.Ref>
+    @objc_class("MTLRenderPassDescriptor") fn pass_class() -> bvideo.encode_mac.Ref
+    @objc("renderPassDescriptor") fn new_pass(class: bvideo.encode_mac.Ref) -> bvideo.encode_mac.Ref
+    @objc("setTexture:") fn set_target(attachment: bvideo.encode_mac.Ref, texture: bvideo.encode_mac.Ref)
+    @objc("setLoadAction:") fn set_load(attachment: bvideo.encode_mac.Ref, action: u64)
+    @objc("setStoreAction:") fn set_store(attachment: bvideo.encode_mac.Ref, action: u64)
+    @objc("renderCommandEncoderWithDescriptor:") fn encoder(commands: bvideo.encode_mac.Ref, pass: bvideo.encode_mac.Ref) -> Option<bvideo.encode_mac.Ref>
+    @objc("setRenderPipelineState:") fn set_pipeline(encoder: bvideo.encode_mac.Ref, pipeline: bvideo.encode_mac.Ref)
+    @objc("setVertexBytes:length:atIndex:") fn set_vertex_bytes(encoder: bvideo.encode_mac.Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
+    @objc("setVertexBytes:length:atIndex:") fn set_frame_size(encoder: bvideo.encode_mac.Ref, @ptr size: [i32], length: u64, index: u64)
+    @objc("setFragmentBytes:length:atIndex:") fn set_fragment_bytes(encoder: bvideo.encode_mac.Ref, @ptr quads: [scene.Quad], length: u64, index: u64)
+    @objc("drawPrimitives:vertexStart:vertexCount:instanceCount:") fn draw(encoder: bvideo.encode_mac.Ref, primitive: u64, start: u64, vertices: u64, instances: u64)
+}
+
+pub linear struct Painter {
+    priv owned: Vec<bvideo.encode_mac.Ref>
+    priv device: bvideo.encode_mac.Ref
+    priv queue: bvideo.encode_mac.Ref
+    priv pipeline: bvideo.encode_mac.Ref
+    priv size: scene.Size
+}
+
+pub fn Painter.open(size: scene.Size) -> Painter needs { bvideo.encode_mac.Apple, Draw } fails { bvideo.contract.MediaError } {
+    let pool = bvideo.encode_mac.Foundation.pool_push()
+    defer bvideo.encode_mac.Foundation.pool_pop(pool)
+    let owned: Vec<bvideo.encode_mac.Ref> = []
+    errdefer bvideo.encode_mac.release_all(owned)
+    let .Some(device) = bvideo.encode_mac.Metal.default_device() else { fail .Unsupported { why: bvideo.encode_mac.NO_GPU.clone() } }
+    owned.push(device)
+    let queue = bvideo.encode_mac.keep(mut owned, bvideo.encode_mac.Metal.new_queue(device), "command queue")?
+    let library = bvideo.encode_mac.compile(mut owned, device, SHADERS)?
+    let d = Draw.new_object(Draw.pipeline_descriptor_class())
+    owned.push(d)
+    Draw.set_vertex(d, bvideo.encode_mac.function(mut owned, library, c"scene_vertex")?)
+    Draw.set_fragment(d, bvideo.encode_mac.function(mut owned, library, c"scene_fragment")?)
+    Draw.set_pixel_format(Draw.attachment(Draw.attachments(d), 0), 80)
+    let error: Option<bvideo.encode_mac.Ref> = .None
+    let pipeline = Draw.new_pipeline(device, d, mut error)
+    if pipeline is .None { fail .Failed { why: "shader: ${bvideo.encode_mac.error_text(error)}" } }
+    let pipeline = bvideo.encode_mac.keep(mut owned, pipeline, "draw pipeline")?
+    Painter { owned: std.mem.take(mut owned), device, queue, pipeline, size }
+}
+
+/// Draw into a BGRA surface and wait for the GPU. What no quad covers is black.
+pub fn Painter.paint(p: Painter, surface: bvideo.encode_mac.Ref, quads: [scene.Quad]) needs { bvideo.encode_mac.Apple, Draw } fails { bvideo.contract.MediaError } {
+    let pool = bvideo.encode_mac.Foundation.pool_push()
+    defer bvideo.encode_mac.Foundation.pool_pop(pool)
+    let view = bvideo.encode_mac.texture(p.device, surface, 80, 0, p.size.width(), p.size.height(), 5)?
+    defer bvideo.encode_mac.Foundation.release(view)
+    let commands = bvideo.encode_mac.some(bvideo.encode_mac.Metal.command_buffer(p.queue), "command buffer")?
+    let pass = Draw.new_pass(Draw.pass_class())
+    let attachment = Draw.attachment(Draw.attachments(pass), 0)
+    Draw.set_target(attachment, view)
+    // 2 clears to black, 1 stores.
+    Draw.set_load(attachment, 2)
+    Draw.set_store(attachment, 1)
+    let encoder = bvideo.encode_mac.some(Draw.encoder(commands, pass), "render encoder")?
+    let bytes = quads.len() * std.mem.size_of<scene.Quad>()
+    Draw.set_pipeline(encoder, p.pipeline)
+    Draw.set_vertex_bytes(encoder, quads, bytes, 0)
+    Draw.set_frame_size(encoder, [p.size.width().to_i32(), p.size.height().to_i32()], 8, 1)
+    Draw.set_fragment_bytes(encoder, quads, bytes, 0)
+    Draw.draw(encoder, 4, 0, 4, quads.len())
+    bvideo.encode_mac.Metal.end_encoding(encoder)
+    bvideo.encode_mac.run_gpu(commands)?
+}
+
+pub fn Painter.close(move p: Painter) needs { bvideo.encode_mac.Foundation } {
+    let Painter { owned, .. } = p
+    bvideo.encode_mac.release_all(owned)
+}

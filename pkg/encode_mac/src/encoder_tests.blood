@@ -1,0 +1,584 @@
+/// Blood skips the tests with a target off macOS. On a Mac without a GPU or a hardware encoder they
+/// mark themselves as skipped and say which one is missing.
+namespace bvideo.encode_mac
+
+priv extern service Memory {
+    fn copy_out(@ptr mut to: [u8], from: std.ffi.MutPtr<u8>, count: std.ffi.CSize) -> std.ffi.MutPtr<u8> = "memcpy"
+}
+
+priv extern service Events {
+    @objc("encodeWaitForEvent:value:") fn wait_on_gpu(commands: Ref, event: Ref, value: u64)
+    @objc("setSignaledValue:") fn set(event: Ref, value: u64)
+}
+
+priv const SMALL: Config = Config { width: 320, height: 240, timescale: 30, frame_duration: 1, bit_rate: 2000000 }
+
+/// The same video from CPU frames.
+priv const CPU: Config = Config { cpu_frames: true, ..SMALL }
+
+priv fn code_of(e: bvideo.contract.MediaError) -> str {
+    match e { .Invalid { .. } => "invalid", .Unsupported { .. } => "unsupported", .Failed { .. } => "failed" }
+}
+
+/// Opens an encoder. Returns nothing, after marking the test as skipped, if the machine has none.
+priv fn open_or_skip(config: Config, kind: Kind) -> Option<Encoder> needs { Apple, std.Unsafe, std.test.Asserts } fails { bvideo.contract.MediaError } {
+    let e = open_with(config, kind) catch {
+        bvideo.contract.MediaError.Unsupported { why } => { std.test.skip("SKIPPED: $why"); return .None }
+        e => fail e
+    }
+    .Some(e)
+}
+
+priv fn noise(size: u64, seed: u64) -> Vec<u8> {
+    let state = seed * 7919 + 1
+    let out = Vec.with_capacity<u8>(size)
+    for _ in 0..size {
+        state = (state * 1103515245 + 12345) % 2147483648
+        out.push((state >> 16 & 255).to_u8())
+    }
+    out
+}
+
+/// A CPU frame of noise, with a gap before each plane and after each row.
+priv fn cpu_frame(c: Config, format: bvideo.contract.PixelFormat, seed: u64) -> bvideo.contract.Frame {
+    let (w, h) = (c.width.to_u64(), c.height.to_u64())
+    let rgb = format is .Rgba8 | .Bgra8
+    let shape: Vec<(u64, u64)> = if rgb { [(w * 4, h)] } else if format is .Nv12 { [(w, h), (w, h / 2)] } else { [(w, h), (w / 2, h / 2), (w / 2, h / 2)] }
+    let planes: Vec<bvideo.contract.Plane> = []
+    let size: u64 = 0
+    for (row, rows) in shape {
+        planes.push(bvideo.contract.Plane { offset: size + 5, stride: row + 3 })
+        size += 5 + rows * (row + 3)
+    }
+    .Cpu { frame: bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format, color: if rgb { .Srgb } else { .Bt709Limited }, alpha: .Opaque, width: c.width, height: c.height },
+        planes, bytes: noise(size, seed),
+    } }
+}
+
+/// NV12 out of a surface, without the padding.
+priv fn read_nv12(c: Config, surface: Ref) -> Vec<u8> needs { CoreVideo, Memory, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let (w, h) = (c.width.to_u64(), c.height.to_u64())
+    let out = Vec.filled<u8>(w * h * 3 / 2, 0)
+    check("lock", CoreVideo.lock(surface, 1))?
+    for y in 0..h * 3 / 2 {
+        let plane = std.ffi.CSize.from_u64(if y < h { 0 } else { 1 })
+        let row = CoreVideo.plane_base(surface, plane).add((if y < h { y } else { y - h }) * CoreVideo.plane_stride(surface, plane).to_u64())
+        let _ = Memory.copy_out(mut out.items.slice_mut(y * w, (y + 1) * w), row, std.ffi.CSize.from_u64(w))
+    }
+    let _ = CoreVideo.unlock(surface, 1)
+    out
+}
+
+priv fn byte(f: bvideo.contract.CpuFrame, plane: u64, x: u64, y: u64) -> i64 { f.bytes[f.planes[plane].offset + y * f.planes[plane].stride + x].to_i64() }
+
+priv fn light(r: i64, g: i64, b: i64) -> i64 { 2126 * r + 7152 * g + 722 * b }
+
+/// What `docs/contracts/media.md` says a CPU frame becomes, with left-sited chroma.
+priv fn expected_nv12(c: Config, f: bvideo.contract.CpuFrame) -> Vec<u8> {
+    let (w, h) = (c.width.to_u64(), c.height.to_u64())
+    let out = Vec.with_capacity<u8>(w * h * 3 / 2)
+    if f.picture.format is .Nv12 | .I420 {
+        for y in 0..h { for x in 0..w { out.push(byte(f, 0, x, y).to_u8()) } }
+        for y in 0..h / 2 { for x in 0..w {
+            out.push((if f.picture.format is .Nv12 { byte(f, 1, x, y) } else { byte(f, 1 + x % 2, x / 2, y) }).to_u8())
+        } }
+        return out
+    }
+    // Red, green and blue.
+    let order: [u64; 3] = if f.picture.format is .Rgba8 { [0, 1, 2] } else { [2, 1, 0] }
+    for y in 0..h { for x in 0..w {
+        let s = light(byte(f, 0, x * 4 + order[0], y), byte(f, 0, x * 4 + order[1], y), byte(f, 0, x * 4 + order[2], y))
+        out.push((16 + std.i64.div_floor(219 * s + 1275000, 2550000)).to_u8())
+    } }
+    for y in 0..h / 2 { for x in 0..w / 2 {
+        // Eight times the filtered colour.
+        let sum: [i64; 3] = [0, 0, 0]
+        for row in y * 2..y * 2 + 2 { for i in 0u64..3u64 {
+            let left = if x == 0 { 0u64 } else { x * 2 - 1 }
+            sum[i] += byte(f, 0, left * 4 + order[i], row) + 2 * byte(f, 0, x * 8 + order[i], row) + byte(f, 0, x * 8 + 4 + order[i], row)
+        } }
+        let s = light(sum[0], sum[1], sum[2])
+        out.push((128 + std.i64.div_floor(448 * (10000 * sum[2] - s) + 8 * 4731780, 8 * 9463560)).to_u8())
+        out.push((128 + std.i64.div_floor(448 * (10000 * sum[0] - s) + 8 * 4015740, 8 * 8031480)).to_u8())
+    } }
+    out
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "every CPU format becomes exactly the NV12 of the contract" {
+    provide { Apple, std.Unsafe, Memory } {
+        let .Some(e) = open_or_skip(SMALL, .Absent)? else { return }
+        defer e.close()
+        let uploaded: u64 = 0
+        for (format, bytes) in [
+            (bvideo.contract.PixelFormat.Rgba8, 320u64 * 240 * 4), (.Bgra8, 320u64 * 240 * 4),
+            (.Nv12, 320u64 * 240 * 3 / 2), (.I420, 320u64 * 240 * 3 / 2),
+        ] {
+            let frame = cpu_frame(SMALL, format, 3)
+            let .Cpu { frame: cpu } = frame else { return }
+            let surface = encodable_surface(mut e, frame)?
+            defer Foundation.release(surface)
+            assert read_nv12(SMALL, surface)? == expected_nv12(SMALL, cpu)
+            uploaded += bytes
+            assert e.uploaded == uploaded
+        }
+    }
+}
+
+/// Whether a packet holds a NAL unit of type 5, a slice that decoding can start from.
+priv fn has_idr(data: [u8]) -> bool {
+    let at: u64 = 0
+    while at + 4 < data.len() {
+        if data[at + 4] & 31 == 5 { return true }
+        at += 4 + (data[at].to_u64() << 24 | data[at + 1].to_u64() << 16 | data[at + 2].to_u64() << 8 | data[at + 3].to_u64())
+    }
+    false
+}
+
+/// Encode `count` pictures and check every packet with the rules of the contract.
+priv fn check_stream(config: Config, count: u64) -> Option<Vec<bvideo.contract.Packet>> needs { Apple, std.Unsafe, std.test.Asserts } fails { bvideo.contract.MediaError } {
+    let .Some(e) = open_or_skip(config, .Hardware)? else { return .None }
+    defer e.close()
+    assert (try { let _ = e.track()?; "none" } catch { e => code_of(e) }) == "invalid"
+    let rules = bvideo.contract.PacketRules.new()
+    let out: Vec<bvideo.contract.Packet> = []
+    for n in 0..count {
+        let frame: bvideo.contract.Frame = match e.acquire(5000)? {
+            .Surface { frame } => .Gpu { frame },
+            .CpuBuffer => cpu_frame(config, .I420, n),
+            .Busy => fail failed("no surface for 5 seconds"),
+        }
+        e.encode(frame, n.to_i64() * config.frame_duration.to_i64(), config.frame_duration, mut out)?
+    }
+    let report = e.finish(mut out)?
+    assert report.hardware && !report.encoder.is_empty() && report.readback_bytes == 0
+    assert report.frames == count && report.packets == count && out.len() == count
+    assert report.uploaded_bytes == (if config.cpu_frames { count * 320 * 240 * 3 / 2 } else { 0 })
+    let track = e.track()?
+    assert track.timescale == config.timescale
+    let .H264 { width, height, color, config: record } = track.format else { return .None }
+    assert width == 320 && height == 240 && color is .Bt709Limited
+    // High profile, 4-byte lengths, one SPS.
+    assert record[0] == 1 && record[1] == 100 && record[4] == 0xFF && record[5] == 0xE1
+    let number = rules.add_track(track)?
+    for p in out {
+        rules.check(number, p)?
+        assert p.duration == config.frame_duration && p.key == has_idr(p.data)
+    }
+    .Some(out)
+}
+
+priv const RATES: [(u32, u64); 4] = [(24000, 1001), (30000, 1001), (30, 1), (60, 1)]
+
+@target(os: "macos")
+@tag("hardware")
+test "packets follow the contract at every frame rate" {
+    provide { Apple, std.Unsafe } {
+        for (timescale, frame_duration) in RATES {
+            for cpu_frames in [false, true] {
+                let .Some(out) = check_stream(Config { timescale, frame_duration, cpu_frames, ..SMALL }, 12)? else { return }
+                for p in out { assert p.pts == p.dts }
+            }
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "with B-frames packets still follow the contract at every frame rate" {
+    provide { Apple, std.Unsafe } {
+        for (timescale, frame_duration) in RATES {
+            let .Some(out) = check_stream(Config { timescale, frame_duration, reorder: true, surfaces: MIN_REORDER_SURFACES, ..SMALL }, 24)? else { return }
+            let reordered = false
+            for i in 0..out.len() {
+                assert (out[i].pts - out[i].dts).to_u64() <= MAX_LEAD * frame_duration
+                // One fixed shift of 4 frames for the whole video.
+                assert out[i].dts == (i.to_i64() - 4) * frame_duration.to_i64()
+                if i > 0 && out[i].pts < out[i - 1].pts { reordered = true }
+            }
+            assert reordered
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a packet that no muxer could take stops the video with a clear error" {
+    provide { Apple, std.Unsafe } {
+        // Both put more than `MAX_INT` ticks between decoding and showing a picture. First, pictures
+        // much longer than the usual length. Then the longest usual length, with every other twice that.
+        for (usual, first, second) in [(100000000u64, 1000000000u64, 1000000000u64), (268435455, 268435455, 536870910)] {
+            let config = Config { timescale: 1000000000, frame_duration: usual, reorder: true, ..SMALL }
+            let .Some(e) = open_or_skip(config, .Hardware)? else { return }
+            defer e.close()
+            let out: Vec<bvideo.contract.Packet> = []
+            let result = try {
+                let pts: i64 = 0
+                for n in 0u64..12 {
+                    let .Surface { frame } = e.acquire(5000)? else { fail invalid("no surface") }
+                    let duration = if n % 2 == 0 { first } else { second }
+                    e.encode(.Gpu { frame }, pts, duration, mut out)?
+                    pts += duration.to_i64()
+                }
+                let _ = e.finish(mut out)?
+                "none"
+            } catch { e => code_of(e) }
+            assert result == "failed"
+            assert (e.broken ?? "").contains("too long before the show time")
+            for p in out { assert p.dts <= p.pts && (p.pts - p.dts).to_u64() <= bvideo.contract.MAX_INT }
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the encoder is set to High profile and requires hardware" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+        defer e.close()
+        let value: Option<Ref> = .None
+        check("profile", Video.get(some(e.session, "session")?, constant(Video.profile_key()), .None, mut value))?
+        let profile = some(value, "profile")?
+        defer Foundation.release(profile)
+        assert Foundation.equal(profile, constant(Video.profile_high())) != 0
+        assert (try { (open_with(SMALL, .Software)?).close(); "none" } catch { e => code_of(e) }) == "failed"
+        let owned: Vec<Ref> = []
+        defer release_all(owned)
+        let wanted = specification(mut owned, .Hardware)?
+        assert some(Foundation.dictionary_get(wanted, constant(Video.require_hardware())), "setting")?.raw == constant(Foundation.cf_true()).raw
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "acquire gives out a limited number of surfaces and waits no longer than asked" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(Config { surfaces: 2, ..SMALL }, .Absent)? else { return }
+        defer e.close()
+        let .Surface { frame: a } = e.acquire(0)? else { assert false; return }
+        let .Surface { frame: b } = e.acquire(0)? else { assert false; return }
+        assert a.handle != b.handle && a.picture == surface_picture(SMALL)
+        // The encoder has nothing, so waiting for it would be useless.
+        let asked = System.nanoseconds(8)
+        assert e.acquire(5000)? is .Busy
+        assert System.nanoseconds(8) - asked < 2500000000
+        e.release(a)?
+        assert (try { e.release(a)?; "none" } catch { e => code_of(e) }) == "invalid"
+        let .Surface { frame: c } = e.acquire(0)? else { assert false; return }
+        e.release(c)?
+        // With a picture in the encoder, which will not answer, the whole time passes.
+        e.sent = 1
+        let began = System.nanoseconds(8)
+        assert e.acquire(50)? is .Busy
+        assert System.nanoseconds(8) - began >= 49000000
+        e.sent = 0
+        e.release(b)?
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a mistake of the caller is refused and the video goes on" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?
+        // Another width or height, a frame that breaks the contract, alpha, a show time that does not grow, and no duration.
+        for size in [Config { width: 322, ..SMALL }, Config { height: 242, ..SMALL }] {
+            let larger = cpu_frame(size, .I420, 0)
+            assert (try { e.encode(larger, 1, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        }
+        for format in [bvideo.contract.PixelFormat.Nv12, .I420] {
+            let .Cpu { frame: broken } = cpu_frame(SMALL, format, 0) else { return }
+            broken.picture.alpha = .Premultiplied
+            let broken: bvideo.contract.Frame = .Cpu { frame: broken }
+            assert (try { e.encode(broken, 1, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        }
+        let .Cpu { frame: clear } = cpu_frame(SMALL, .Rgba8, 0) else { return }
+        clear.picture.alpha = .Premultiplied
+        let clear: bvideo.contract.Frame = .Cpu { frame: clear }
+        assert (try { e.encode(clear, 1, 1, mut out)?; "none" } catch { e => code_of(e) }) == "unsupported"
+        let good = cpu_frame(SMALL, .I420, 1)
+        assert (try { e.encode(good, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert (try { e.encode(good, 1, 0, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        e.encode(good, 1, 1, mut out)?
+        let report = e.finish(mut out)?
+        assert report.frames == 2 && [p.pts for p in out] == [0, 1]
+        assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert (try { e.encode(good, 2, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "invalid"
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a surface goes back to the pool even if its picture is refused" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let .Surface { frame } = e.acquire(0)? else { assert false; return }
+        assert (try { e.encode(.Gpu { frame }, 0, 0, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert (try { e.release(frame)?; "none" } catch { e => code_of(e) }) == "invalid" && e.held == 0
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "an encoder error in the middle of a video is repeated by every later call" {
+    provide { Apple, std.Unsafe } {
+        // An error status, a dropped picture, and a session that stops working.
+        for mode in [0u64, 1, 2] {
+            let .Some(e) = open_or_skip(SMALL, .Hardware)? else { return }
+            defer e.close()
+            let out: Vec<bvideo.contract.Packet> = []
+            for n in 0i64..3i64 {
+                let .Surface { frame } = e.acquire(5000)? else { assert false; return }
+                e.encode(.Gpu { frame }, n, 1, mut out)?
+            }
+            let .Surface { frame: fourth } = e.acquire(5000)? else { assert false; return }
+            let .Surface { frame: fifth } = e.acquire(5000)? else { assert false; return }
+            let .Surface { frame: held } = e.acquire(5000)? else { assert false; return }
+            if mode == 2 {
+                Video.invalidate(some(e.session, "session")?)
+            } else {
+                // Take what is ready first, so that the ring has room for one more record.
+                while e.received < e.sent { let _ = take_output(mut e, 5000)? }
+                e.sent += 1
+                output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, if mode == 0 { -12902 } else { 0 }, 0, .None)
+            }
+            assert (try { e.encode(.Gpu { frame: fourth }, 3, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            if mode != 2 { assert (e.broken ?? "").contains(if mode == 0 { "status -12902" } else { "dropped" }) }
+            // The packets from before the error are not lost.
+            if mode != 2 { assert out.len() == 3 }
+            assert (try { e.encode(.Gpu { frame: fifth }, 4, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+            assert (try { let _ = e.track()?; "none" } catch { e => code_of(e) }) == "failed"
+            e.release(held)?
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "finish still returns the packets from before an error in acquire" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(Config { reorder: true, ..SMALL }, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        // With B-frames the encoder holds the first pictures back.
+        for n in 0i64..3i64 {
+            let .Surface { frame } = e.acquire(5000)? else { assert false; return }
+            e.encode(.Gpu { frame }, n, 1, mut out)?
+        }
+        let early = out.len()
+        assert early < 3
+        // Let them finish without taking their packets, then report an error.
+        check("complete", Video.complete(some(e.session, "session")?, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 }))?
+        e.sent += 1
+        output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, -12902, 0, .None)
+        assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert out.len() == 3
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "an error inside finish is repeated by every later call" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?
+        while e.received < e.sent { let _ = take_output(mut e, 5000)? }
+        e.sent += 1
+        output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, -12902, 0, .None)
+        for _ in 0u64..2 { assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed" }
+        assert (try { e.encode(cpu_frame(SMALL, .I420, 1), 1, 1, mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert (try { let _ = e.acquire(0)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert (try { let _ = e.track()?; "none" } catch { e => code_of(e) }) == "failed"
+        assert out.len() == 1
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a later key packet with other parameter sets is an error" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
+        defer e.close()
+        // The other parameter sets come from a real video of another size.
+        let size = Config { width: 322, height: 242, ..CPU }
+        let .Some(other) = open_or_skip(size, .Hardware)? else { return }
+        defer other.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?
+        while e.received < e.sent { let _ = take_output(mut e, 5000)? }
+        // Encoded without `Encoder.encode`, so that the sample is still in the other encoder's memory.
+        let picture = encodable_surface(mut other, cpu_frame(size, .I420, 0))?
+        defer Foundation.release(picture)
+        let time = MediaTime { value: 1, timescale: 30, flags: 1, epoch: 0 }
+        let length = MediaTime { value: 1, timescale: 30, flags: 1, epoch: 0 }
+        let session = some(other.session, "session")?
+        check("submit", Video.encode(session, picture, move time, move length, .None, .None, .None))?
+        check("complete", Video.complete(session, move MediaTime { value: 0, timescale: 0, flags: 0, epoch: 0 }))?
+        let sample = other.context.read_at(CTX_RECORDS)
+        assert sample != 0
+        e.sent += 1
+        output_callback(.Some(std.ffi.Ptr.from_raw<u8>(e.context.raw())), .None, 0, 0, .Some(Ref { raw: sample }))
+        assert (try { let _ = e.finish(mut out)?; "none" } catch { e => code_of(e) }) == "failed"
+        assert (e.broken ?? "") == "the encoder changed its configuration"
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "waiting for the GPU has a limit" {
+    provide { Apple, Events, std.Unsafe } {
+        let .Some(e) = open_or_skip(SMALL, .Absent)? else { return }
+        defer e.close()
+        let pool = Foundation.pool_push()
+        defer Foundation.pool_pop(pool)
+        // Work that waits for an event stays unfinished until the test sets the event.
+        let gate = some(Metal.new_event(e.device), "event")?
+        defer Foundation.release(gate)
+        let stuck = some(Metal.command_buffer(e.queue), "command buffer")?
+        Events.wait_on_gpu(stuck, gate, 1)
+        let began = System.nanoseconds(8)
+        assert (try { run_gpu_within(stuck, 50)?; "none" } catch { e => code_of(e) }) == "failed"
+        let waited = (System.nanoseconds(8) - began) / 1000000
+        Events.set(gate, 1)
+        Metal.wait(stuck)
+        assert waited >= 50 && waited < 2000 && Metal.status(stuck) == 4
+        run_gpu(some(Metal.command_buffer(e.queue), "command buffer")?)?
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "an encoder takes one kind of picture and refuses the other at once" {
+    provide { Apple, std.Unsafe } {
+        let .Some(surfaces) = open_or_skip(SMALL, .Hardware)? else { return }
+        defer surfaces.close()
+        let .Some(buffers) = open_or_skip(CPU, .Hardware)? else { return }
+        defer buffers.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let cpu = cpu_frame(SMALL, .I420, 0)
+        let .Surface { frame } = surfaces.acquire(0)? else { assert false; return }
+        assert (try { surfaces.encode(cpu, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        assert buffers.acquire(0)? is .CpuBuffer
+        assert (try { buffers.encode(.Gpu { frame }, 0, 1, mut out)?; "none" } catch { e => code_of(e) }) == "invalid"
+        // Both go on with their own kind, at the same show time.
+        surfaces.encode(.Gpu { frame }, 0, 1, mut out)?
+        buffers.encode(cpu, 0, 1, mut out)?
+        assert (surfaces.finish(mut out)?).frames == 1 && (buffers.finish(mut out)?).frames == 1
+        assert out.len() == 2
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "an encoder can be closed with pictures still inside" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(Config { reorder: true, ..CPU }, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        for n in 0i64..5i64 { e.encode(cpu_frame(SMALL, .Nv12, n.to_u64()), n, 1, mut out)? }
+        assert out.len() < 5
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the stream itself says BT.709 in video range" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = open_or_skip(CPU, .Hardware)? else { return }
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.encode(cpu_frame(SMALL, .I420, 0), 0, 1, mut out)?
+        let _ = e.finish(mut out)?
+        // Core Media reads these tags from the SPS bytes, and from nothing else.
+        let (first, second) = (e.sets[0].len(), e.sets[1].len())
+        let memory = System.allocate(std.ffi.CSize.from_u64(first + second), std.ffi.CSize.from_u64(1))
+        assert !memory.is_null()
+        defer System.free(memory)
+        let _ = System.copy_in(memory, e.sets[0], std.ffi.CSize.from_u64(first))
+        let _ = System.copy_in(memory.add(first), e.sets[1], std.ffi.CSize.from_u64(second))
+        let format: Option<Ref> = .None
+        check("read SPS", Video.format_from_sets(.None, std.ffi.CSize.from_u64(2), [memory.raw(), memory.add(first).raw()], [first, second], 4, mut format))?
+        let format = some(format, "format")?
+        defer Foundation.release(format)
+        for (key, want) in [
+            (CoreVideo.primaries_key(), CoreVideo.primaries_709()),
+            (CoreVideo.transfer_key(), CoreVideo.transfer_709()),
+            (CoreVideo.matrix_key(), CoreVideo.matrix_709()),
+        ] {
+            assert Foundation.equal(some(Video.extension(format, constant(key)), "tag")?, constant(want)) != 0
+        }
+        if Video.extension(format, constant(Video.full_range())) is .Some(full) { assert full.raw == constant(Foundation.cf_false()).raw }
+    }
+}
+
+@target(os: "macos")
+test "a sample without attachments is a key packet" {
+    provide { Apple, std.Unsafe } {
+        assert is_key(.None)
+        let empty = some(Foundation.array(.None, .None, 0, .None), "array")?
+        defer Foundation.release(empty)
+        assert is_key(.Some(empty))
+    }
+}
+
+test "settings the encoder cannot take are refused" {
+    check_config(SMALL)?
+    check_config(Config { surfaces: 1, ..SMALL })?
+    check_config(Config { reorder: true, frame_duration: 268435455, ..SMALL })?
+    for bad in [
+        Config { width: 319, ..SMALL }, Config { height: 0, ..SMALL }, Config { timescale: 0, ..SMALL },
+        Config { timescale: 2147483648, ..SMALL }, Config { frame_duration: 0, ..SMALL },
+        Config { frame_duration: 2147483648, ..SMALL }, Config { bit_rate: 0, ..SMALL }, Config { surfaces: 0, ..SMALL },
+        Config { reorder: true, surfaces: MIN_REORDER_SURFACES - 1, ..SMALL },
+        // With B-frames, the shifted decode times must still fit the contract.
+        Config { reorder: true, frame_duration: 268435456, ..SMALL },
+    ] { assert (try { check_config(bad)?; "none" } catch { e => code_of(e) }) == "invalid" }
+}
+
+test "only a missing encoder lets a test skip" {
+    // The values of kVTCouldNotFindVideoEncoderErr and kVTVideoEncoderNotAvailableNowErr.
+    for status in [-12908i32, -12915] { assert code_of(session_error(status)) == "unsupported" }
+    // Among them kVTVideoDecoderNotAvailableNowErr, bad parameters and no error at all.
+    for status in [-12913i32, -12902, -12903, -12904, -50, 0] { assert code_of(session_error(status)) == "failed" }
+}
+
+test "times must use our timescale and be set" {
+    let time = MediaTime { value: 7, timescale: 30, flags: 1, epoch: 0 }
+    assert ticks(time, 30)? == 7
+    assert (try { let _ = ticks(time, 600)?; "none" } catch { e => code_of(e) }) == "failed"
+    let unset = MediaTime { value: 7, timescale: 30, flags: 0, epoch: 0 }
+    assert (try { let _ = ticks(unset, 30)?; "none" } catch { e => code_of(e) }) == "failed"
+}
+
+test "decode times move back, and one that stays too late is refused" {
+    assert decode_time(4004, 2002, 4004)? == 0 && decode_time(0, 0, 4)? == -4 && decode_time(7, 7, 0)? == 7
+    for (decode, pts) in [(9i64, 4i64), (std.i64.MIN, 0)] {
+        assert (try { let _ = decode_time(decode, pts, 4)?; "none" } catch { e => code_of(e) }) == "failed"
+    }
+}
+
+test "the decoder configuration holds the parameter sets" {
+    let record = decoder_config([[0x67, 100, 0, 40, 9], [0x68, 1]])?
+    assert record == [1, 100, 0, 40, 0xFF, 0xE1, 0, 5, 0x67, 100, 0, 40, 9, 1, 0, 2, 0x68, 1, 0xFD, 0xF8, 0xF8, 0]
+    let bad: Vec<Vec<Vec<u8>>> = [[], [[0x67, 100, 0, 40]], [[0x67, 77, 0, 40], [0x68]], [[0x67, 100, 0], [0x68]]]
+    for sets in bad { assert (try { let _ = decoder_config(sets)?; "none" } catch { e => code_of(e) }) == "failed" }
+}
+
+test "the whole frame rate is rounded up and never zero" {
+    assert whole_rate(SMALL) == 30
+    assert whole_rate(Config { timescale: 30000, frame_duration: 1001, ..SMALL }) == 30
+    assert whole_rate(Config { timescale: 1, frame_duration: 2, ..SMALL }) == 1
+}

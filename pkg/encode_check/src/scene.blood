@@ -1,6 +1,6 @@
 /// The test scene. Every shape is a rectangle of integers and every pixel is integer
 /// arithmetic, so the GPU and the CPU reference must agree byte for byte.
-namespace bvideo.encode_mac.scene
+namespace bvideo.encode_check.scene
 
 /// The scene exists only in these sizes.
 @derive(Copy, Eq)

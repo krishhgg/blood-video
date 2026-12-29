@@ -1,0 +1,18 @@
+Package {
+    name: "encode_check"
+    entry: "bvideo.encode_check.main"
+    deps: [
+        Dep { name: "bvideo.contract", source: .Path { path: "../contract" } }
+        Dep { name: "encode_mac", source: .Path { path: "../encode_mac" }, allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "MTL*", "memcpy", "colorAttachments", "drawPrimitives:vertexStart:vertexCount:instanceCount:", "new",
+            "newRenderPipelineStateWithDescriptor:error:", "objectAtIndexedSubscript:",
+            "renderCommandEncoderWithDescriptor:", "renderPassDescriptor", "setFragmentBytes:length:atIndex:",
+            "setFragmentFunction:", "setLoadAction:", "setPixelFormat:", "setRenderPipelineState:",
+            "setStoreAction:", "setTexture:", "setVertexBytes:length:atIndex:", "setVertexFunction:",
+        ]
+        macos: Link { frameworks: ["Metal"] }
+    }
+}

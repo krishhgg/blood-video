@@ -1,0 +1,138 @@
+/// Draws a test scene, encodes it, and checks the decoded pixels. Not part of the renderer.
+namespace bvideo.encode_check
+
+priv const MACOS: u8 = 1
+priv const USAGE: str = """
+usage:
+  encode gpu|cpu HEIGHT FRAMES MBITS OUT.h264 [reorder]
+      Draw the test scene and encode it. Writes Annex B, one line per packet to
+      OUT.h264.csv, and measurements to standard output.
+  verify HEIGHT FRAMES [center]
+      Read decoded NV12 frames from standard input and compare them with the CPU reference.
+"""
+
+@derive(Copy)
+priv struct Usage {}
+
+priv fn count(args: Vec<str>, i: u64) -> u64 fails { Usage } {
+    let .Some(s) = args.get_view(i) else { fail Usage {} }
+    std.num.parse_u64(s) catch { _ => fail Usage {} }
+}
+
+priv fn say(line: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$line\n")? }
+
+priv fn fixed(x: f64) -> str { std.text.show(std.f64.round(x * 1000.0) / 1000.0) }
+
+priv struct Encoded {
+    priv packets: Vec<bvideo.contract.Packet>
+    priv report: bvideo.contract.EncodeReport
+    priv config: Vec<u8>
+}
+
+/// Encode the first frames of the scene at 30 fps, drawn on the GPU or on the CPU.
+priv fn encode_scene(size: scene.Size, frames: u64, bit_rate: i32, cpu: bool, reorder: bool) -> Encoded needs { bvideo.encode_mac.Apple, std.Unsafe, Draw } fails { bvideo.contract.MediaError } {
+    let (width, height) = (size.width().to_u32(), size.height().to_u32())
+    let encoder = bvideo.encode_mac.Encoder.open(bvideo.encode_mac.Config {
+        width, height, timescale: 30, frame_duration: 1, bit_rate, reorder, cpu_frames: cpu,
+    })?
+    defer encoder.close()
+    let painter = Painter.open(size)?
+    defer painter.close()
+    let rules = bvideo.contract.PacketRules.new()
+    let packets: Vec<bvideo.contract.Packet> = []
+    for n in 0..frames {
+        let frame: bvideo.contract.Frame = match encoder.acquire(5000)? {
+            .Surface { frame } => {
+                painter.paint(bvideo.encode_mac.Ref.at(frame.handle), scene.quads(size, n)) catch { e => {
+                    encoder.release(frame)?
+                    fail e
+                } }
+                .Gpu { frame }
+            },
+            .CpuBuffer => .Cpu { frame: bvideo.contract.CpuFrame {
+                picture: bvideo.contract.Picture { format: .Bgra8, color: .Srgb, alpha: .Opaque, width, height },
+                planes: [bvideo.contract.Plane { offset: 0, stride: width.to_u64() * 4 }], bytes: scene.reference(size, n),
+            } },
+            .Busy => fail .Failed { why: "no surface for 5 seconds" },
+        }
+        encoder.encode(frame, n.to_i64(), 1, mut packets)?
+    }
+    let report = encoder.finish(mut packets)?
+    let track = encoder.track()?
+    let number = rules.add_track(track)?
+    for p in packets { rules.check(number, p)? }
+    let .H264 { config, .. } = track.format else { fail .Failed { why: "not H.264" } }
+    Encoded { packets, report, config: config.clone() }
+}
+
+priv fn encode(args: Vec<str>) needs { bvideo.encode_mac.Apple, std.Unsafe, Draw, std.sys.Stdio, std.sys.Fs } fails { Usage, scene.BadHeight, bvideo.contract.MediaError, std.sys.IoError, annexb.BadLength } {
+    let .Some(source) = args.get_view(1) else { fail Usage {} }
+    if source != "gpu" && source != "cpu" { fail Usage {} }
+    let size = scene.Size.from_height(count(args, 2)?)?
+    let frames = count(args, 3)?
+    let bit_rate = (count(args, 4)? * 1000000).to_i32()
+    let .Some(path) = args.get_view(5) else { fail Usage {} }
+
+    let began = bvideo.encode_mac.System.nanoseconds(8)
+    let done = encode_scene(size, frames, bit_rate, source == "cpu", args.len() > 6)?
+    let seconds = (bvideo.encode_mac.System.nanoseconds(8) - began).to_f64() / 1000000000.0
+
+    let sets = annexb.sets(done.config)?
+    let stream = std.bytes.Bytes.new()
+    let table = "pts,dts,duration,key,bytes\n"
+    for p in done.packets {
+        if p.key { annexb.append_sets(mut stream, sets) }
+        annexb.append(mut stream, p.data, 4)?
+        table.push("${p.pts},${p.dts},${p.duration},${p.key},${p.data.len()}\n")
+    }
+    let bytes = stream.len()
+    std.sys.Fs.write(path, std.bytes.Bytes.into_vec(move stream))?
+    std.sys.write_text("$path.csv", table)?
+    let r = done.report
+    say("encoder=${r.encoder} hardware=${r.hardware} frames=${r.frames} packets=${r.packets} bytes=$bytes")?
+    say("readback_bytes=${r.readback_bytes} uploaded_bytes=${r.uploaded_bytes}")?
+    say("seconds=${fixed(seconds)} including setup and drawing")?
+}
+
+priv fn read_frame(mut buffer: std.bytes.Bytes, size: u64) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    while buffer.len() < size {
+        if std.sys.Stdio.read_in(mut buffer)? == 0 { return false }
+    }
+    true
+}
+
+/// Returns whether every check passed.
+priv fn verify(args: Vec<str>) -> bool needs { std.sys.Stdio } fails { Usage, scene.BadHeight, std.sys.IoError } {
+    let size = scene.Size.from_height(count(args, 1)?)?
+    let frames = count(args, 2)?
+    let siting = if args.len() > 3 { color.Siting.Center } else { color.Siting.Left }
+    let report = check_video(size, frames, siting) { mut buffer, bytes => read_frame(mut buffer, bytes)? }?
+    for line in report.lines { say(line)? }
+    report.passed
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let args = std.os.args()
+    let command = if args.len() > 0 { args[0].clone() } else { "" }
+    try {
+        if command == "encode" {
+            if std.os.target_os() == MACOS {
+                provide { bvideo.encode_mac.Apple, std.Unsafe, Draw } { encode(args)? }
+                0
+            } else {
+                std.sys.Stdio.eprintln("encode needs macOS")
+                3
+            }
+        } else if command == "verify" {
+            if verify(args)? { 0 } else { 1 }
+        } else { fail Usage {} }
+    } catch {
+        Usage {} => { std.sys.Stdio.eprintln(USAGE); 2 }
+        scene.BadHeight { height } => { std.sys.Stdio.eprintln("the test scene is 1080 or 2160 lines high, not $height"); 2 }
+        annexb.BadLength { at } => { std.sys.Stdio.eprintln("a length in the encoder output is wrong at byte $at"); 1 }
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 1 }
+        bvideo.contract.MediaError.Unsupported { why } => { std.sys.Stdio.eprintln(why); 3 }
+        bvideo.contract.MediaError.Failed { why } => { std.sys.Stdio.eprintln(why); 1 }
+        e => { std.sys.Stdio.eprintln("$e"); 1 }
+    }
+}

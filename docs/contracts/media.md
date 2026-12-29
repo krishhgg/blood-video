@@ -60,7 +60,19 @@ Cr = 128 + (448 (10000 R - S) + 4015740) div 8031480
 | 0, 0, 255 | 32, 240, 118 |
 | 15, 23, 42 | 35, 137, 124 |
 
-Chroma at half size is computed from filtered R, G and B, and rounded only once, at the end.
+Chroma at half size is computed from filtered R, G and B, and rounded only once, at the end. The filter weighs three columns 1, 2, 1 and two rows 1, 1. That puts the sample on the left column of its pair, as H.264 assumes by default. For the chroma sample at column `i` and row `j`, with `x = 2i` and `y = 2j`:
+
+```text
+R8 = R(x-1, y)   + 2 R(x, y)   + R(x+1, y)
+   + R(x-1, y+1) + 2 R(x, y+1) + R(x+1, y+1)      G8 and B8 in the same way
+S8 = 2126 R8 + 7152 G8 + 722 B8
+Cb = 128 + (448 (10000 B8 - S8) + 37854240) div 75708480
+Cr = 128 + (448 (10000 R8 - S8) + 32125920) div 64251840
+```
+
+At the left edge, where there is no column `x-1`, use column `x` instead. `R8`, `G8` and `B8` are 8 times the filtered colour and are not divided first. The products need 64-bit integers. For example, two red columns (255, 0, 0) after a black one give Cb 109 and Cr 212.
+
+A frame that is already `Nv12` or `I420` is not filtered again.
 
 **Known difference:** the sRGB and BT.709 curves are not the same. A player that applies the BT.709 curve strictly shows mid-greys lighter: by calculation, 50% grey comes out about 12 steps of 255 higher. We will compare with real reference videos before version 1.
 
@@ -89,7 +101,7 @@ fn E.track(e: E) -> Track fails { MediaError }
 
 For each picture, in this order:
 
-1. **`acquire`** says where to draw. A sink or encoder that uses surfaces hands one out from a fixed pool. A slow encoder therefore slows the renderer, and memory use stays level. One that takes CPU frames answers `CpuBuffer`.
+1. **`acquire`** says where to draw. A sink or encoder that uses surfaces hands one out from a fixed pool. A slow encoder therefore slows the renderer, and memory use stays level. One that takes CPU frames answers `CpuBuffer`. An encoder takes only one of the two kinds for a whole video, and refuses a frame of the other kind with `Invalid`.
    It waits for up to `timeout_ms` milliseconds, and 0 does not wait. `Busy` means that the time ran out. If you hold every surface yourself, waiting can only end in `Busy`: push or release one first.
 2. The renderer draws, and waits for its GPU work to complete.
 3. **`push`** or **`encode`** takes the picture. From then on a surface belongs to the pool's owner, even if the call fails. A CPU buffer stays with the renderer, which may reuse it as soon as the call returns.
@@ -99,11 +111,18 @@ After the last picture, call **`finish`** once. It waits for everything and fail
 
 `encode` and `finish` append packets to `out` in decode order. `track` fails with `Invalid` until the first packet exists, because some encoders only know their configuration then.
 
-A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeReport` if the sink encoded. An `EncodeReport` has the encoder's name, whether it is hardware, the frames in, the packets out and the bytes the encoder copied. These are read back from the encoder, never assumed.
+A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeReport` if the sink encoded. An `EncodeReport` has the encoder's name, whether it is hardware, the frames in, the packets out and two byte counts. The name and the hardware flag are read back from the encoder, never assumed.
+
+| Count | What it counts |
+|---|---|
+| `readback_bytes` | Pixel bytes copied from GPU surfaces to CPU memory. It is 0 when a GPU frame stays on the GPU. |
+| `uploaded_bytes` | Pixel bytes written from CPU frames into the encoder's own surfaces or buffers. It is 0 when every frame is a GPU frame. |
+
+Both count the bytes of the visible pixels at the place they are written to, without row padding, once for each copy. A conversion on the CPU that writes into such a buffer counts too. Copies hidden inside a codec library are not counted.
 
 ### Shared rules
 
-`FrameRules` is a pure value that checks these rules for a sink or encoder, as `PacketRules` does for a muxer. No encoder uses it yet. It stays in version 1 only if it makes real encoders shorter.
+`FrameRules` is a pure value that checks these rules for a sink or encoder, as `PacketRules` does for a muxer. The macOS encoder uses it, and it made that encoder shorter. It stays in version 1 only if it does the same for others.
 
 | Call | When | Refuses |
 |---|---|---|
@@ -156,6 +175,5 @@ A muxer takes any number of tracks. Add them all, then write packets. `PacketRul
 
 ## Not decided
 
-- The filter that makes the chroma samples. The first encoder needs to settle this.
 - Whether `push` and `encode` should take a completion signal, so that the renderer need not wait for the GPU. Measure the wait first.
 - Whether to keep the second copy of the media. We will measure it on a long video. A later version may skip it.
