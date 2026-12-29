@@ -207,8 +207,8 @@ priv fn flow(boxes: Vec<LayoutBox>, at: u64, space: Space, write: bool, mut l: L
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {
         l.placed[at].height = height
+        // Its height counts in the parent.
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
-        check_reach(boxes, at, height + frame.down() + margin.top.abs() + margin.bottom.abs(), mut l)
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }

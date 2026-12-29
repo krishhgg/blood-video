@@ -239,14 +239,13 @@ test "boxes that reach further than Chromium can add up are refused" {
         // One box alone.
         "<div style=\"box-sizing: border-box; padding: 0 10000000px; border: 10000000px solid\"></div>",
         "<div style=\"box-sizing: border-box; padding: 10000000px 0; border-style: solid; border-width: 10000000px 0\"></div>",
-        "<div style=\"position: absolute; left: 20000000px; right: -20000000px\"></div>",
-        "<div style=\"position: absolute; top: 20000000px; bottom: -20000000px\"></div>",
+        "<div style=\"position: absolute; left: 10000000px; right: -10000000px; margin: 0 -7000000px 0 7000000px\"></div>",
+        "<div style=\"position: absolute; top: 10000000px; bottom: -10000000px; margin: 7000000px 0 -7000000px\"></div>",
         "<div style=\"position: absolute; left: -10000000px; right: -10000000px; margin: 0 -10000000px\"></div>",
         "<div style=\"position: absolute; top: -10000000px; bottom: -10000000px; margin: -10000000px 0\"></div>",
         "<div style=\"margin: 0 -9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"><div style=\"position: relative; left: 9000000px; margin-left: 9000000px\"></div></div></div>",
     ] {
-        let codes = page(html, 640, 360)?.1
-        if codes != ["BV5001"] { assert html == "BV5001 once" }
+        assert page(html, 640, 360)?.1 == ["BV5001"]
     }
     for side in ["left", "top"] {
         let far = "<div style=\"position: relative; $side: 9000000px\">"
