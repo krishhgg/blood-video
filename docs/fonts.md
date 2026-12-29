@@ -250,10 +250,12 @@ These sums are older than the rule for long pieces, which end on whole rows. Tha
 | Letters at 96 px | 272 | 13,671 to 10,829 | 71 to 69 | 151,899 to 109,007 |
 | Letters at 160 px | 24 | 5,714 to 3,821 | 89 to 66 | 60,384 to 31,249 |
 | Turned, skewed and scaled letters | 46 | 2,943 to 2,743 | 77 to 66 | 29,524 to 25,940 |
-| Curves of `curves.ttf` | 253 | not counted | not counted | 40,034 to 23,222 |
+| Curves of `curves.ttf` | 253 | not counted | not counted | 40,034 to 22,623 |
 | 40 of them turned | 40 | not counted | 77 to 96 | 26,950 to 23,278 |
 
 The 96 is one curve whose upper end lies exactly halfway between two quarters after the turn `matrix(0.8, 0.6, -0.6, 0.8, 0, 0)`. Chromium moves it up there and we move it down. We do not follow that: of 248 such ties in a local Chromium on arm64, it goes the other way only under this one of four turns, and there only for some heights. So it comes from how the browser rounds the numbers of the turn.
+
+One letter got a worse single pixel in a check with other fonts, on a local Chromium on arm64: "g" of DejaVu Serif at 160 px. Its largest difference goes from 113 to 174 steps, where a point lies 1/128 px from a tie. The sum of its differences falls from 5,876 to 4,078.
 
 `curve_tests.blood` checks these two and 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 

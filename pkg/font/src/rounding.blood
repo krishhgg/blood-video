@@ -92,7 +92,7 @@ priv fn pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
         }
         height = p.y
         q.y = std.num.min(q.y, end.y)
-        // An inner point on the same height as the one above it is left out.
+        // An inner point that is not below the one before it is left out.
         if q.y > last.y {
             out.push(q)
             last = q
