@@ -80,6 +80,9 @@ uint64_t bvjs_details_len(uint64_t host);
 uint64_t bvjs_details_read(uint64_t host, uint8_t *out, size_t out_len);
 
 /* Bytes of the last call: the frame, list or cache if it returned BVJS_OK, else the error text. */
+/* For a caller that finds the result of a call wrong. Every later call then returns BVJS_FAILED. */
+void bvjs_mark_failed(uint64_t host);
+
 uint64_t bvjs_output_len(uint64_t host);
 uint64_t bvjs_output_read(uint64_t host, uint8_t *out, size_t out_len);
 

@@ -891,7 +891,8 @@ uint64_t bvjs_open(const BvjsConfig *config) {
         JS_SetContextOpaque(h->ctx, h);
         bv_protect_parser(h->ctx);
     }
-    if (!h->ctx || install_globals(h) != 0) {
+    /* QuickJS-ng ignores some failures here, and a built-in such as Array.prototype.with is then missing. */
+    if (!h->ctx || install_globals(h) != 0 || h->limits.ran_out) {
         if (h->ctx) {
             JS_FreeContext(h->ctx);
         }
@@ -1050,8 +1051,11 @@ int32_t bvjs_compile(uint64_t handle, const uint8_t *name, size_t name_len,
     uint8_t *code = JS_WriteObject(ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
     JS_FreeValue(ctx, compiled);
     /* JS_WriteObject also returns code that lacks what it had no memory for. */
-    if (!code || JS_HasException(ctx)) {
+    if (!code || JS_HasException(ctx) || h->limits.ran_out) {
         js_free(ctx, code);
+        if (!JS_HasException(ctx)) {
+            JS_ThrowOutOfMemory(ctx);
+        }
         return take_exception(h);
     }
     rc = BVJS_OUT_OF_MEMORY;
@@ -1444,6 +1448,10 @@ uint64_t bvjs_details_read(uint64_t handle, uint8_t *out, size_t out_len) {
         memcpy(out, h->details, n);
     }
     return n;
+}
+
+void bvjs_mark_failed(uint64_t handle) {
+    host_of(handle)->failed = true;
 }
 
 uint64_t bvjs_output_len(uint64_t handle) {

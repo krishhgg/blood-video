@@ -16,6 +16,7 @@ const PROJECT: str = r#"
             const font = { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
             if (frame === 11) return { ops: new Uint8Array(1), diagnostics: [], stack: null };
             if (frame === 12) return { ops: new Uint8Array(1), diagnostics: [], fonts: [{ ...font, url: undefined }], stack: null };
+            if (frame === 13) return { ops: new Uint8Array(1), diagnostics: [], fonts: [font], stack: 5 };
             return { ops: new Uint8Array([composition.length, frame, props.size]), diagnostics, fonts: props.blend ? [font] : [], stack: props.blend ? "Error: x" : null };
         },
     })"#
@@ -54,6 +55,18 @@ test "a bad or endless evaluation says what is wrong" {
         assert evaluate_error(PROJECT, 12, "{}")?.contains("fonts as a list")
         assert evaluate_error(PROJECT, 10, "{}")?.contains("no such composition Title")
         assert evaluate_error(PROJECT, 1, "{not json")?.contains("SyntaxError")
+    }
+}
+
+test "nothing runs after a frame with bad fonts or a bad stack" {
+    provide { Engine } {
+        for frame in [11u32, 12u32, 13u32] {
+            let rt = open_with(PROJECT)?
+            defer Runtime.close(move rt)
+            assert try { rt.evaluate("Title", "{}", frame, 0.0)?; false } catch { Error.BadFrameResult { .. } => true, e => fail e }
+            assert try { rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)?; false } catch { Error.Failed => true, e => fail e }
+            assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
+        }
     }
 }
 

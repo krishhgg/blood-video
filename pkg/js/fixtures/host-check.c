@@ -173,20 +173,13 @@ static void free_run(Run *run) {
 }
 
 /* False if the runtime did not open. */
-static bool run_bundle(const char *source, uint64_t memory_limit, long failing, bool failing_open, Run *run) {
+static bool run_bundle(const char *source, uint64_t memory_limit, long failing, Run *run) {
     *run = (Run){0};
     BvjsConfig config = defaults();
     config.memory_limit_bytes = memory_limit;
-    allocations = 0;
-    fail_at = failing_open ? failing : 0;
     uint64_t host = bvjs_open(&config);
     if (host == 0) {
-        fail_at = 0;
         return false;
-    }
-    if (failing_open) {
-        run->allocations = allocations;
-        fail_at = 0;
     }
     uint8_t *cache = NULL;
     size_t cache_len = 0;
@@ -198,7 +191,7 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     /* The parser cannot stand a failed allocation, see engine.c, so fail them from here on. Without
      * a cache the bundle has a syntax error or no memory. */
     allocations = 0;
-    if (cache && !failing_open) {
+    if (cache) {
         fail_at = failing;
     }
     int32_t rc = load(host, source, cache, cache_len);
@@ -220,9 +213,7 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
         }
     }
     fail_at = 0;
-    if (!failing_open) {
-        run->allocations = allocations;
-    }
+    run->allocations = allocations;
     if (rc != BVJS_OK && ran_the_bundle(rc)) {
         CHECK(bvjs_render(host, 0, 0) == BVJS_FAILED);
         CHECK(bvjs_compositions(host, props, props_len) == BVJS_FAILED);
@@ -263,29 +254,41 @@ static uint64_t memory_to_open(void) {
     return stats.heap_allocated_bytes;
 }
 
+/* A runtime that could not get all its memory may lack built-ins, so it must not open. */
+static void check_opening(void) {
+    BvjsConfig config = defaults();
+    long count = 0;
+    for (long n = 0; n <= count; n++) {
+        allocations = 0;
+        fail_at = n;
+        uint64_t host = bvjs_open(&config);
+        fail_at = 0;
+        if (n == 0) {
+            count = allocations;
+            CHECK(count > 1000);
+        }
+        if ((host != 0) != (n == 0)) {
+            fprintf(stderr, "opening gave %s with failed allocation %ld\n", host ? "a runtime" : "none", n);
+            failures++;
+        }
+        if (host) {
+            bvjs_close(host);
+        }
+    }
+}
+
 static void check_bundle(size_t i) {
     Run full;
     Run run;
-    CHECK(run_bundle(BUNDLES[i], 0, 0, false, &full));
+    CHECK(run_bundle(BUNDLES[i], 0, 0, &full));
     for (long n = 1; n <= full.allocations; n++) {
-        if (run_bundle(BUNDLES[i], 0, n, false, &run)) {
+        if (run_bundle(BUNDLES[i], 0, n, &run)) {
             compare("failed allocation", i, (uint64_t)n, &full, &run);
             free_run(&run);
         }
     }
-    /* Opening is the same for every bundle, so one is enough. */
-    for (long n = 1; i == 0; n++) {
-        if (run_bundle(BUNDLES[i], 0, n, true, &run)) {
-            compare("failed allocation from the start", i, (uint64_t)n, &full, &run);
-            bool past_the_end = run.allocations < n;
-            free_run(&run);
-            if (past_the_end) {
-                break;
-            }
-        }
-    }
     for (uint64_t limit = memory_to_open(); limit < full.memory + 8192; limit += MEMORY_STEP) {
-        if (run_bundle(BUNDLES[i], limit, 0, false, &run)) {
+        if (run_bundle(BUNDLES[i], limit, 0, &run)) {
             compare("memory limit", i, limit, &full, &run);
             free_run(&run);
         }
@@ -475,6 +478,7 @@ int main(int argc, char **argv) {
     refuses_times_out_of_range();
     refuses_limits_out_of_range();
     small_stacks_do_not_overflow();
+    check_opening();
     printf("host: %d failures\n", failures);
     return failures != 0;
 }

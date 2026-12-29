@@ -228,7 +228,10 @@ pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u3
     let raw_details = Vec.filled<u8>(Engine.details_len(rt.host), 0)
     let _ = Engine.details_read(rt.host, mut raw_details)
     let details = try { std.json.decode<Details>(decode_text(raw_details))? } catch {
-        std.json.Bad { .. } => fail Error.BadFrameResult { reason: "evaluate() must return fonts as a list of font requests, and stack as text or null" },
+        std.json.Bad { .. } => {
+            Engine.mark_failed(rt.host)
+            fail Error.BadFrameResult { reason: "evaluate() must return fonts as a list of font requests, and stack as text or null" }
+        },
     }
     Evaluation { ops: take_output(rt.host), diagnostics: decode_text(raw), fonts: details.fonts, stack: details.stack }
 }
