@@ -199,9 +199,9 @@ test "level text in a zoom is on the row that Chromium chooses" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let lines = std.sys.Fs.read_text("pkg/draw/testdata/baselines.tsv")?.lines()
         let wrong = 0u64
-        for page in 0..lines.len() / 20 {
+        for page in 0..(lines.len() + 19) / 20 {
             let start = page * 20
-            let part = [floats(lines[i].replace("\t", " ")) for i in start..start + 20]
+            let part = [floats(lines[i].replace("\t", " ")) for i in start..std.num.min(start + 20, lines.len())]
             let s = sheet()
             s.list = small(1000, 1000, [])
             for k in 0..part.len() {
@@ -222,8 +222,30 @@ test "level text in a zoom is on the row that Chromium chooses" {
                 if last + 1 != v[3].to_u64() { wrong += 1 }
             }
         }
-        // 121 without the rounding of the product.
-        assert lines.len() == 600 && wrong == 16
+        // 98 without the rounding of the product.
+        assert lines.len() == 456 && wrong == 14
+    }
+}
+
+// The same script with `matrix(scale, 0, 0.2, scale, ..)` for the element gave the row under a skew, on Linux arm64.
+test "level text under a skew is not rounded like text in a zoom" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The scale and the move down, the baseline, and the row without a skew. Under one it is the next.
+        for (scale, down, y, row) in [(1.0833334f32, 83.33333f32, 26.0f64, 111u64), (1.0555556, 88.888885, 29.0, 119), (1.0333333, 36.533333, 29.0, 66), (1.05, 60.0, 30.0, 91)] {
+            for skew in [0.0f32, 0.2] {
+                let s = sheet()
+                s.list = small(60, 140, [])
+                add(mut s, transform(bvideo.contract.Transform { a: scale, b: 0.0, c: skew, d: scale, e: -skew * y.to_f32(), f: down }))
+                write(mut s, .PoppinsBold, 20.0, hex(0, 1.0), 0.0, y, "H")?
+                add(mut s, .PopTransform)
+                let f = s.drawer.draw(s.list, [])?
+                let last = 0u64
+                for i in 0..60 * 140u64 {
+                    if f.bytes[i * 4 + 3] > 155 { last = i / 60 }
+                }
+                assert last + 1 == if skew == 0.0 { row } else { row + 1 }
+            }
+        }
     }
 }
 

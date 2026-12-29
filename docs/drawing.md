@@ -162,7 +162,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Last digits in turned images.** Our numbers are more exact than Chromium's. Inside a turned or skewed image 1 or 2 pixels of 100 differ, by 1 step.
 - **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
 - **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. This depends on the browser's tiles and not on the page, so we do not copy it.
-- **Curves of small corners.** Single pixels at round corners differ by up to 82 steps of 255. A round clip has the same pixels as a round box there. Most of the straight pieces are the same, but where two of them meet inside of a row, Chromium sometimes gives a pixel more than the part that they cover.
+- **Curves of small corners.** Single pixels at round corners differ by up to 82 steps of 255. A round clip has the same pixels as a round box there. Most of the straight pieces are the same, but where two of them meet inside of a row, Chromium sometimes gives a pixel more than the part that they cover. We do not know the rule.
 - **More curves for radii of 66 to 110 px.** The captures do not show clearly where Chromium changes from 4 to 8 curves. The two choices differ by less than 0.05 px in the mean row.
 
 ### Compared pages
@@ -171,10 +171,10 @@ SSIM is the mean of the worst channel. "Flat" is the largest difference where th
 
 | Page | SSIM | Flat | Largest difference |
 | --- | --- | --- | --- |
-| rounded-corners | 0.99992 | 0 | 44 |
+| rounded-corners | 0.99995 | 0 | 44 |
 | gradients | 0.99734 | 0 | 2 |
 | transforms | 0.99998 | 0 | 12 |
-| transform-nested | 0.99984 | 0 | 43 |
+| transform-nested | 0.99985 | 0 | 43 |
 | transform-text | 0.99994 | 0 | 61 |
 | text-colours | 0.99987 | 0 | 55 |
 | image-fixed | 0.99997 | 0 | 40 |
@@ -227,7 +227,7 @@ The most work that a list can ask for is the limit of 128 MiB full of shadows. T
 
 For images, the part `from` of `DrawImage` has to lie in the image. Leave out a background that an opaque image fully covers, because it would show as a dark fringe at round corners. Every command of a list is drawn.
 
-The clip of a box with a border and `overflow: hidden` depends on its corners. If one of them is round, take the border box after layout moved it to whole pixels, and give it to `RoundedRect.inside` with the widths of the border. If the border uses it up, nothing inside is drawn. With `left: 10px` and a border of 1 px this is so for a width of 2.1 to 2.4 px. If all corners are square, layout moves the inside to whole pixels by itself, and the same box shows one pixel, which lies on its border. In 960 boxes with a round corner no column was different, in a local Chromium on arm64.
+The clip of a box with a border and `overflow: hidden` depends on its corners. If one of them is round, take the border box after layout moved it to whole pixels, and give it to `RoundedRect.inside` with the widths of the border. If the border uses it up, nothing inside is drawn. With `left: 10px` and a border of 1 px this is so for a width of 2.1 to 2.4 px. If all corners are square, layout moves the inside to whole pixels by itself, and the same box shows one pixel, which lies on its border. This was not checked on Linux x86-64 yet. In a local Chromium on arm64 no column of 960 boxes with a round corner was different. Only columns were compared there. In 77 other boxes, also on arm64, the rows fit too.
 
 A turn by a multiple of 180 degrees needs exact zeros in its matrix. `sin(pi)` is 1.2e-16 on a computer, which is not 0 in `f32` either, and an image counts as upright only with zeros.
 

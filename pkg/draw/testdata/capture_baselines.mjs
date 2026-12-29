@@ -6,8 +6,8 @@
 // the vertical scale and the move of the element as the display list has them, the baseline in the element, and
 // the row below the last dark one of an H.
 //
-// The lines are all within 0.0001 px of such a tie, from 128,757 lines of text in slow zooms by 0.9 to 1.3. Text
-// that is not near a tie does not depend on the last digit.
+// The lines are all within 0.0001 px of such a tie, from 115,230 different lines of text in slow zooms by 0.9 to
+// 1.3. Text that is not near a tie does not depend on the last digit.
 //
 // The stored file is from Linux x86-64.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,10 +21,19 @@ const FLAGS = ["--font-render-hinting=none", "--force-device-scale-factor=1", "-
 const SIZE = 1000;
 const f32 = Math.fround;
 
+// The move of the element as the display list has it.
+const moved = (c) => f32(c.top + f32(c.origin - f32(f32(c.scale) * c.origin)));
+
 const cells = [];
+// The zooms below share some steps.
+const seen = new Set();
 const near = (top, baseline, scale, origin) => {
   const y = top + origin + scale * (baseline - origin);
-  if (y > 60 && y < 980 && Math.abs(y - Math.floor(y) - 0.5) < 1e-4) cells.push({ top, baseline, scale, origin });
+  if (!(y > 60 && y < 980 && Math.abs(y - Math.floor(y) - 0.5) < 1e-4)) return;
+  const cell = { top, baseline, scale, origin };
+  const key = [f32(scale), moved(cell), baseline].join();
+  if (!seen.has(key)) cells.push(cell);
+  seen.add(key);
 };
 for (const [top, origin] of [[0, 500], [100, 200], [37, 14], [250, 64], [0, 270], [60, 0]]) {
   for (let baseline = 21; top + baseline < 880; baseline += baseline < 60 ? 1 : 17) {
@@ -49,8 +58,7 @@ for (let i = 0; i < cells.length; i += 20) {
   part.forEach((c, k) => {
     let last = -1;
     for (let y = 40; y < SIZE; y++) for (let x = k * 50; x < k * 50 + 45; x++) if (data[(y * SIZE + x) * 4] < 100) last = y;
-    const scale = f32(c.scale);
-    lines.push([scale, f32(c.top + f32(c.origin - f32(scale * c.origin))), c.baseline, last + 1].join("\t"));
+    lines.push([f32(c.scale), moved(c), c.baseline, last + 1].join("\t"));
   });
 }
 writeFileSync("pkg/draw/testdata/baselines.tsv", `${lines.join("\n")}\n`);
