@@ -452,6 +452,9 @@ test "the opacity of an inline element around an absolute box is reported" {
                 "<span style=\"$faded\"><div style=\"$place; opacity: 0\">$red</div></span>", "<div style=\"opacity: 0\"><span style=\"$faded\">$red</span></div>"
                 "<span style=\"$faded\"><div style=\"$place; color: transparent\">a</div></span>", "<div style=\"position: relative; width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
             ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
+            for html in [
+                "<span style=\"$faded\"><div style=\"$place; border: 2px solid transparent\"></div></span>", "<span style=\"$faded\"><div style=\"$place; border: 2px solid transparent; border-top-width: 5px\"></div></span>"
+            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
             // A box beside the element, or in a flex item, is not lost.
             assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
             assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
