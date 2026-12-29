@@ -25,12 +25,30 @@ pub enum PixelFormat {
 
 @derive(Copy, Eq, Show)
 pub enum ColorSpace {
-    /// RGB formats only. Full range, premultiplied alpha.
+    /// RGB formats only. Full range.
     Srgb,
     /// YCbCr formats only, with BT.709 primaries, transfer and matrix.
-    /// Limited range puts Y in 16 to 235, and Cb and Cr in 16 to 240.
+    /// Limited range puts Y in 16 to 235, and Cb and Cr in 16 to 240. Chroma samples sit at the
+    /// left, level with the middle of each pair of rows, which is what H.264 assumes by default.
     Bt709Limited,
     Bt709Full,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Alpha {
+    /// Every pixel is opaque. The only choice for YCbCr formats.
+    Opaque,
+    Premultiplied,
+}
+
+/// What the pixels mean, wherever they are stored. The size is the visible size.
+@derive(Copy, Eq, Show)
+pub struct Picture {
+    pub format: PixelFormat
+    pub color: ColorSpace
+    pub alpha: Alpha
+    pub width: u32
+    pub height: u32
 }
 
 /// Where a plane starts in the buffer, and the bytes from one row to the next.
@@ -39,31 +57,25 @@ pub struct Plane { pub offset: u64, pub stride: u64 }
 
 @derive(Eq, Show)
 pub struct CpuFrame {
-    pub format: PixelFormat
-    pub color: ColorSpace
-    pub width: u32
-    pub height: u32
+    pub picture: Picture
     pub planes: Vec<Plane>
     pub bytes: Vec<u8>
 }
 
 @derive(Copy, Eq, Show)
 pub enum SurfaceKind {
-    /// `handle` is an `id<MTLTexture>`.
-    MetalTexture,
+    /// `handle` is a `CVPixelBufferRef` backed by an IOSurface.
+    PixelBuffer,
     /// `handle` is a `VkImage`.
     VulkanImage,
 }
 
-/// A picture that is still on the GPU. The sender has finished drawing it.
+/// A GPU surface from a sink's pool.
 @derive(Copy, Eq, Show)
 pub struct GpuFrame {
     pub kind: SurfaceKind
     pub handle: u64
-    pub format: PixelFormat
-    pub color: ColorSpace
-    pub width: u32
-    pub height: u32
+    pub picture: Picture
 }
 
 @derive(Eq, Show)
@@ -72,21 +84,51 @@ pub enum Frame { Cpu { frame: CpuFrame }, Gpu { frame: GpuFrame } }
 /// Largest frame width or height.
 pub const MAX_SIDE: u32 = 32768
 
-/// Takes finished pictures in presentation order.
+/// Where to draw the next picture.
+@derive(Copy, Eq, Show)
+pub enum Target {
+    /// Draw into this surface, then give it back with `push` or `release`.
+    Surface { frame: GpuFrame },
+    /// This sink takes CPU frames. Use a buffer of your own.
+    CpuBuffer,
+    /// Every surface is in use. Ask again later.
+    Busy,
+}
+
+/// Takes finished pictures in presentation order. A sink that uses surfaces owns a fixed pool of
+/// them, so a slow encoder slows the renderer and memory use stays level.
 pub trait FrameSink {
-    /// `pts` and `duration` count ticks of the timebase the sink was opened with. The sink is
-    /// done with `frame` when this returns, so the caller may reuse its buffer or surface.
+    fn acquire(mut s: Self) -> Target fails { MediaError }
+    /// `pts` and `duration` count ticks of the timebase the sink was opened with. A surface goes
+    /// back to the sink here, even on failure: its GPU work is complete, and the caller never
+    /// touches it again. A CPU buffer may be reused as soon as this returns.
     fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError }
-    /// Call once, after the last picture.
-    fn finish(mut s: Self) -> () fails { MediaError }
+    /// Gives back a surface that will not be pushed.
+    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError }
+    /// Waits for every picture and reports errors that arrived late. Call once, after the last picture.
+    fn finish(mut s: Self) -> EncodeReport fails { MediaError }
+}
+
+/// What an encoder did, as read back from the encoder and never assumed.
+@derive(Eq, Show)
+pub struct EncodeReport {
+    /// The encoder's own name.
+    pub encoder: str
+    pub hardware: bool
+    pub frames: u64
+    pub packets: u64
+    /// Bytes copied from the GPU to the CPU.
+    pub readback_bytes: u64
 }
 
 /// Turns pictures into packets. Packets are appended to `out` in decode order, possibly later than
-/// the picture they came from.
+/// the picture they came from. A picture and its packet have the same `pts`.
 pub trait Encoder {
+    /// Takes a frame under the same rules as `FrameSink.push`.
     fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError }
-    /// Appends every packet still held back. Call once, after the last picture.
-    fn finish(mut e: Self, mut out: Vec<Packet>) -> () fails { MediaError }
+    /// Waits, and appends every packet still held back. Fails if a picture produced no packet.
+    /// Call once, after the last picture.
+    fn finish(mut e: Self, mut out: Vec<Packet>) -> EncodeReport fails { MediaError }
     /// Fails with `Invalid` until the first packet exists, because some encoders only know then.
     fn track(e: Self) -> Track fails { MediaError }
 }
@@ -132,11 +174,11 @@ pub struct Packet {
 
 /// Fails unless every row of every plane lies inside the buffer.
 pub fn CpuFrame.check(f: CpuFrame) -> () fails { MediaError } {
-    check_picture(f.format, f.color, f.width, f.height)?
-    let w = f.width.to_u64()
-    let h = f.height.to_u64()
+    f.picture.check()?
+    let w = f.picture.width.to_u64()
+    let h = f.picture.height.to_u64()
     // Bytes in a row and number of rows, for each plane.
-    let shape: Vec<(u64, u64)> = match f.format {
+    let shape: Vec<(u64, u64)> = match f.picture.format {
         .Rgba8 | .Bgra8 => [(w * 4, h)],
         .Nv12 => [(w, h), (w, h / 2)],
         .I420 => [(w, h), (w / 2, h / 2), (w / 2, h / 2)],
@@ -157,23 +199,25 @@ pub fn Frame.check(f: Frame) -> () fails { MediaError } {
     match f {
         .Cpu { frame } => frame.check()?,
         .Gpu { frame } => {
-            check_picture(frame.format, frame.color, frame.width, frame.height)?
+            frame.picture.check()?
             if frame.handle == 0 { fail bad("surface handle is null") }
         },
     }
 }
 
-priv fn check_picture(format: PixelFormat, color: ColorSpace, width: u32, height: u32) -> () fails { MediaError } {
+pub fn Picture.check(p: Picture) -> () fails { MediaError } {
+    let Picture { format, color, alpha, width, height } = p
     if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE { fail bad("width or height is out of range") }
     let rgb = format is .Rgba8 | .Bgra8
     if rgb != (color is .Srgb) { fail bad("colour space does not fit the pixel format") }
+    if !rgb && !(alpha is .Opaque) { fail bad("this pixel format has no alpha") }
     if !rgb && (width % 2 != 0 || height % 2 != 0) { fail bad("this pixel format needs an even width and height") }
 }
 
 pub fn Track.check(t: Track) -> () fails { MediaError } {
     match t.format {
         .H264 { width, height, color, config } => {
-            check_picture(.Nv12, color, width, height)?
+            Picture { format: .Nv12, color, alpha: .Opaque, width, height }.check()?
             if config.is_empty() { fail bad("track has no decoder configuration") }
         },
         .Aac { sample_rate, channels, config } => {

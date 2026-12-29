@@ -9,7 +9,7 @@ priv fn why(text: str) -> Option<MediaError> { .Some(MediaError.Invalid { why: t
 
 priv fn nv12() -> CpuFrame {
     // 4 x 2 pixels with a stride of 8. The last row of each plane has no padding after it.
-    CpuFrame { format: .Nv12, color: .Bt709Limited, width: 4, height: 2, planes: [Plane { offset: 0, stride: 8 }, Plane { offset: 16, stride: 8 }], bytes: Vec.filled<u8>(20, 0) }
+    CpuFrame { picture: Picture { format: .Nv12, color: .Bt709Limited, alpha: .Opaque, width: 4, height: 2 }, planes: [Plane { offset: 0, stride: 8 }, Plane { offset: 16, stride: 8 }], bytes: Vec.filled<u8>(20, 0) }
 }
 
 test "a frame must fit its buffer exactly" {
@@ -24,13 +24,16 @@ test "a frame must fit its buffer exactly" {
     f.planes = [Plane { offset: 0, stride: 8 }]
     assert frame_error(f) == why("wrong number of planes")
     f = nv12()
-    f.width = 3
+    f.picture.width = 3
     assert frame_error(f) == why("this pixel format needs an even width and height")
     f = nv12()
-    f.color = .Srgb
+    f.picture.color = .Srgb
     assert frame_error(f) == why("colour space does not fit the pixel format")
     f = nv12()
-    f.height = 0
+    f.picture.alpha = .Premultiplied
+    assert frame_error(f) == why("this pixel format has no alpha")
+    f = nv12()
+    f.picture.height = 0
     assert frame_error(f) == why("width or height is out of range")
 }
 
@@ -45,9 +48,9 @@ test "huge offsets and strides are refused, not overflowed" {
 
 /// Every byte a reader would touch, one at a time.
 priv fn rows_fit(f: CpuFrame) -> bool {
-    let w = f.width.to_u64()
-    let h = f.height.to_u64()
-    let sizes = if f.format is .I420 { [(w, h), (w / 2, h / 2), (w / 2, h / 2)] } else { [(w, h), (w, h / 2), (0u64, 0u64)] }
+    let w = f.picture.width.to_u64()
+    let h = f.picture.height.to_u64()
+    let sizes = if f.picture.format is .I420 { [(w, h), (w / 2, h / 2), (w / 2, h / 2)] } else { [(w, h), (w, h / 2), (0u64, 0u64)] }
     for i in 0..f.planes.len() {
         let (row, rows) = sizes[i]
         for y in 0..rows {
@@ -67,7 +70,7 @@ test "the frame check agrees with visiting every byte" {
         for _ in 0..if format is .I420 { 3u64 } else { 2u64 } {
             planes.push(Plane { offset: t.pick(100), stride: width.to_u64() + t.pick(4) })
         }
-        let f = CpuFrame { format, color: .Bt709Full, width, height: 2 + 2 * t.pick(4).to_u32(), planes, bytes: Vec.filled<u8>(t.pick(200), 0) }
+        let f = CpuFrame { picture: Picture { format, color: .Bt709Full, alpha: .Opaque, width, height: 2 + 2 * t.pick(4).to_u32() }, planes, bytes: Vec.filled<u8>(t.pick(200), 0) }
         frame_error(f).is_none() == rows_fit(f)
     }
 }
@@ -106,19 +109,24 @@ test "a track starts with a key packet" {
     assert packet_error(mut rules, packet(0, 0, 0, true)) == .None
 }
 
-/// Shows that the sink trait can be implemented and called. It keeps only the times.
-priv struct TimeSink { times: Vec<i64>, done: bool }
+/// Shows that the sink trait can be implemented and called. It keeps only the times and encodes nothing.
+priv struct TimeSink { times: Vec<i64> }
 
 impl FrameSink for TimeSink {
+    fn acquire(mut s: Self) -> Target fails { MediaError } { Target.CpuBuffer }
+    fn release(mut s: Self, surface: GpuFrame) -> () fails { MediaError } { fail bad("this sink has no surfaces") }
     fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
         frame.check()?
         if duration == 0 { fail bad("frame has no duration") }
         s.times.push(pts)
     }
-    fn finish(mut s: Self) -> () fails { MediaError } { s.done = true }
+    fn finish(mut s: Self) -> EncodeReport fails { MediaError } {
+        EncodeReport { encoder: "none", hardware: false, frames: s.times.len(), packets: 0, readback_bytes: 0 }
+    }
 }
 
-priv fn send_two<S: FrameSink>(mut sink: S) -> () fails { MediaError } {
+priv fn send_two<S: FrameSink>(mut sink: S) -> EncodeReport fails { MediaError } {
+    if sink.acquire()? != .CpuBuffer { fail bad("this test draws on the CPU") }
     let frame = Frame.Cpu { frame: nv12() }
     sink.push(frame, 0, 1)?
     sink.push(frame, 1, 1)?
@@ -126,7 +134,7 @@ priv fn send_two<S: FrameSink>(mut sink: S) -> () fails { MediaError } {
 }
 
 test "a sink works behind the trait" {
-    let sink = TimeSink { times: [], done: false }
-    send_two(mut sink)?
-    assert sink.done && sink.times == [0, 1]
+    let sink = TimeSink { times: [] }
+    let report = send_two(mut sink)?
+    assert report.frames == 2 && sink.times == [0, 1]
 }
