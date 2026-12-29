@@ -15,7 +15,7 @@ The [`image`](https://github.com/anomalyco/blood) package of the Blood toolchain
 
 Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its output. `pkg/picture/testdata/make_files.py` writes 130 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 110 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 20 are refused.
 
-The hashes were recorded on Linux arm64. The reference for this project is Linux x86-64. An earlier set of 101 files gave the same hashes there. The files added or replaced since then have not been repeated on it yet.
+The hashes were recorded on Linux arm64. On Linux x86-64, the reference for this project, all 130 files gave the same ones.
 
 | JPEG | Largest difference | Mean |
 |---|---|---|
@@ -55,7 +55,7 @@ These rules come from the measurement:
 **Colour profiles.** An ICC profile counts as sRGB, and the pixels are used as they are, if both hold:
 
 - It describes colours with three curves and three colours only. A profile with an `A2B`, `D2B` or `cicp` tag is refused, and so is one with more than 100 tags.
-- All 256 greys, and all mixtures of the levels 0, 15, 30 and so on to 255, come out of the profile within half a step of 255 in each channel. Numbers that are not finite are refused.
+- Each of the 16.7 million colours comes out of the profile within half a step of 255 in each channel. Numbers that are not finite are refused.
 
 Chromium is more tolerant and shows some more profiles unchanged. We refuse those.
 
@@ -64,12 +64,13 @@ Chromium is more tolerant and shows some more profiles unchanged. We refuse thos
 | Little CMS 2, as Pillow writes it | Shown |
 | HP "sRGB IEC61966-2.1", 3,144 bytes, two versions | Shown |
 | Ghostscript `srgb.icc` and `default_rgb.icc` | Shown |
-| Compact-ICC sRGB: v2 magic, micro and nano, and v4 | Shown |
+| Compact-ICC sRGB: v2 magic and micro, and v4 | Shown |
 | Elle Stone's sRGB with the sRGB curve, V2 and V4 | Shown |
-| Little CMS 1 from 2004, in OCRmyPDF: up to 0.94 steps off, unchanged in Chromium | Refused |
+| Little CMS 1 from 2004, in OCRmyPDF: up to 1.37 steps off, unchanged in Chromium | Refused |
+| Compact-ICC sRGB v2 nano, whose curve has 20 points: up to 0.69 steps off | Refused |
 | Elle Stone's sRGB with a power of 2.2, Adobe RGB, Display P3 | Refused |
 
-`Damaged` means that the file is cut off, has a wrong checksum in a part that the pixels need, has two palettes, or contradicts itself. A profile that cannot be unpacked, has no name or is shorter than it says is damaged too, and so is one in a JPEG whose parts are not all there exactly once. Browsers show some of these files, or a part of them. We do not.
+`Damaged` means that the file is cut off, has a wrong checksum in a part that the pixels need, has two palettes, or contradicts itself. A profile that cannot be unpacked, has no name or is shorter than it says is damaged too, and so is one in a JPEG whose parts are not all there exactly once. A profile that says it is shorter than it is does not count in Chromium. We show the picture if the profile is sRGB, with the same pixels, and refuse it otherwise. Browsers show some of these files, or a part of them. We do not.
 
 ## Limits
 

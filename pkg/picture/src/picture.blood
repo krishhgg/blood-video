@@ -80,7 +80,7 @@ priv fn other_file(move feature: str) -> Error { Error.Unsupported { feature, fi
 priv fn other_colors() -> Error { Error.Unsupported { feature: "colours other than sRGB", fix: "Convert the picture to sRGB in an image editor and save it again." } }
 
 /// `image` rounds the product of ink and black, and Chromium cuts it off: one step of 255 apart.
-priv fn inks() -> Error { Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to RGB in an image editor and save it again." } }
+priv fn inks() -> Error { Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to sRGB in an image editor and save it again." } }
 
 priv fn animated() -> Error { Error.Unsupported { feature: "animated PNG pictures", fix: "Save one frame as an ordinary PNG file." } }
 

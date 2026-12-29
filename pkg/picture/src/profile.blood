@@ -15,13 +15,19 @@ priv const TO_SRGB: [[f64; 3]; 3] = [
     [0.07197855, -0.22898989, 1.40574837],
 ]
 
-/// Whether an ICC profile describes sRGB, so that nothing has to be converted. Every program rounds in
-/// its own way, so this sends colours through the profile. Each has to come out within half a step of
-/// 255: all greys, and mixtures of levels over the whole range.
+/// A profile that is shorter than its head, or than it says, is damaged. One that says less than it
+/// has is not: Chromium leaves the pixels as they are, and we read the same tags or refuse it.
+priv fn check_length(profile: [u8]) fails { Error } {
+    if profile.len() < 132 || u32_at(profile, 0) > profile.len() { fail Error.Damaged }
+}
+
+/// Whether an ICC profile that `check_length` has passed describes sRGB, so that nothing has to be converted. Every program rounds in
+/// its own way, so each of the 16.7 million colours has to come out within half a step of 255 in each
+/// channel. A channel is its own part plus what the other two add, so their extremes are enough.
 ///
 /// Only profiles made of three curves and three colours count.
 priv fn is_srgb(profile: [u8]) -> bool {
-    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") || !starts_with(profile, 36, b"acsp") || u32_at(profile, 0) > profile.len() { return false }
+    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") || !starts_with(profile, 36, b"acsp") { return false }
     let count = u32_at(profile, 128)
     if count > MAX_TAGS || 132 + count * 12 > profile.len() { return false }
     // Tables and codes that replace the curves and the colours.
@@ -52,24 +58,24 @@ priv fn is_srgb(profile: [u8]) -> bool {
     }
     // The light half a step below each level, and above the last one.
     let edges = [srgb_light((i.to_f64() - 0.5) / 255.0) for i in 0..257u64]
-    for v in 0..256u64 {
-        if !stays(light, edges, v, v, v) { return false }
-    }
-    // Mixtures of the 18 levels 0, 15, 30 and so on to 255. What one channel adds to another grows
-    // with its light, so mixtures of dark levels alone add nothing.
-    for i in 0..5832u64 {
-        if !stays(light, edges, i % 18 * 15, i / 18 % 18 * 15, i / 324 * 15) { return false }
-    }
-    true
-}
-
-/// Whether this colour comes out as itself, to half a step of each channel.
-priv fn stays(light: Vec<[f64; 3]>, edges: Vec<f64>, r: u64, g: u64, b: u64) -> bool {
-    let want = [r, g, b]
     for i in 0..3u64 {
-        let got = light[r][i] + light[256 + g][i] + light[512 + b][i]
-        // Values outside of 0 to 255 are cut off, so any will do past the ends.
-        if (want[i] > 0 && got < edges[want[i]]) || (want[i] < 255 && got > edges[want[i] + 1]) { return false }
+        // The least and the most that the other two channels can add, at any of their levels.
+        let (least, most) = (0.0f64, 0.0f64)
+        for other in 0..3u64 {
+            if other == i { continue }
+            let (low, high) = (light[other * 256][i], light[other * 256][i])
+            for v in 1..256u64 {
+                low = std.f64.min(low, light[other * 256 + v][i])
+                high = std.f64.max(high, light[other * 256 + v][i])
+            }
+            least += low
+            most += high
+        }
+        for v in 0..256u64 {
+            let own = light[i * 256 + v][i]
+            // Values outside of 0 to 255 are cut off, so any will do past the ends.
+            if (v > 0 && own + least < edges[v]) || (v < 255 && own + most > edges[v + 1]) { return false }
+        }
     }
     true
 }

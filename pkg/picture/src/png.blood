@@ -71,7 +71,7 @@ priv fn unpacked_profile(data: [u8]) -> Vec<u8> fails { Error } {
     if end == 0 || data.len() < end + 2 || data[end + 1] != 0 { fail Error.Damaged }
     let out: Vec<u8> = []
     try { std.compress.deflate.inflate_zlib_consumed_into(data[end + 2..data.len()], std.compress.deflate.Options { max_out: MAX_PROFILE }, mut out)? } catch { _ => fail Error.Damaged }
-    if out.len() < 132 || u32_at(out, 0) > out.len() { fail Error.Damaged }
+    check_length(out)?
     out
 }
 

@@ -37,9 +37,10 @@ priv fn jpeg_head(bytes: [u8]) -> Head fails { Error } {
         // Chromium goes on without a profile whose parts are not all there, each once.
         for i in 0..parts.len() {
             let (number, count, from, to) = parts[i]
-            if number.to_u64() != i + 1 || count.to_u64() != parts.len() { fail Error.Damaged }
+            if number.to_u64() != i + 1 || count.to_u64() != parts.len() || profile.len() + to - from > MAX_PROFILE { fail Error.Damaged }
             profile.push_bytes(bytes[from..to])
         }
+        check_length(profile)?
         if !is_srgb(profile) { fail other_colors() }
     }
     Head { size, turn: turn ?? UPRIGHT, opaque: true }
