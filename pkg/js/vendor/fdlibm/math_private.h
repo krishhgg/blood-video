@@ -47,7 +47,6 @@
 #define __kernel_sin bv_kernel_sin
 #define __kernel_tan bv_kernel_tan
 #define __ldexp_exp bv_ldexp_exp
-#define __ldexp_cexp bv_ldexp_cexp
 
 typedef uint32_t bv_u_int32_t;
 #define u_int32_t bv_u_int32_t
@@ -57,11 +56,6 @@ typedef uint32_t bv_u_int32_t;
 /* The one use is `static __inline __always_inline`, so the attribute must not repeat `inline`. */
 #undef __always_inline
 #define __always_inline __attribute__((__always_inline__))
-
-/* Only the unused complex helper in k_exp.c needs this. */
-#ifndef CMPLX
-#define CMPLX(re, im) __builtin_complex((double)(re), (double)(im))
-#endif
 
 static inline uint64_t bv_bits(double d) {
     uint64_t u;

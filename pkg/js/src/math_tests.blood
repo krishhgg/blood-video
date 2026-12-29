@@ -2,7 +2,7 @@
 namespace bvideo.js
 
 /// Order as in `fixtures/math-sweep.js`.
-const MATH_HASHES: [(str, u64); 24] = [
+const MATH_HASHES: [(str, u64); 35] = [
     ("sin", 0x5d9540730c66bc5a),
     ("cos", 0xdeb377fc23d6cd2b),
     ("tan", 0xda9fa7a877c73d02),
@@ -27,6 +27,17 @@ const MATH_HASHES: [(str, u64); 24] = [
     ("**", 0x57816e2d8dfcd491),
     ("hypot", 0xbacd5b7c8bb5efd5),
     ("hypot3", 0xa4479201f22cf3fa),
+    ("%", 0xb0a88b8a90e92d07),
+    ("sqrt", 0x1c5a1f8031acd76c),
+    ("floor", 0xc92fd3580fe71175),
+    ("ceil", 0xcb890ca9ef96f435),
+    ("trunc", 0xabbbb3c0b0d70951),
+    ("round", 0x9e195bb23f45bb34),
+    ("fround", 0x9657b7f2bca96d2f),
+    ("f16round", 0x7b454de80b454708),
+    ("clamp to byte", 0x5db8f836a0d9ff49),
+    ("pow near 0", 0xe8b3a65f95f4a38a),
+    ("JSON.parse", 0xa80a0fe401421476),
 ]
 
 @overflow(wrap)

@@ -6,6 +6,16 @@
     "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
     "exp", "expm1", "log", "log1p", "log2", "log10", "cbrt",
   ];
+  // The rest of the list is work that QuickJS leaves to the platform's C library because IEEE 754 or the
+  // function's definition allows one result only. Arithmetic NaNs have a different sign on x86-64, so use one NaN.
+  const exact = (name, fn) => [
+    name,
+    (x, y) => {
+      const result = fn(x, y);
+      return result === result ? result : NaN;
+    },
+  ];
+  const byte = new Uint8ClampedArray(1);
   const functions = [
     ...unary.map((name) => [name, Math[name]]),
     ["atan2", Math.atan2],
@@ -13,7 +23,29 @@
     ["**", (x, y) => x ** y],
     ["hypot", Math.hypot],
     ["hypot3", (x, y) => Math.hypot(x, y, 1.5)],
+    exact("%", (x, y) => x % y),
+    ...["sqrt", "floor", "ceil", "trunc", "round", "fround"].map((name) => exact(name, Math[name])),
+    exact("f16round", Math.f16round ?? f16round),
+    exact("clamp to byte", (x) => {
+      byte[0] = Math.floor(x * 2) / 2; // halves show the rounding rule
+      return byte[0];
+    }),
+    exact("pow near 0", (x, y) => (1.9 + Math.abs(x % 1) / 10) ** -(1080 + Math.abs(Math.floor(y) % 20))),
+    exact("JSON.parse", (x, y) =>
+      Number.isFinite(x) ? JSON.parse(x.toExponential(Math.floor(Math.abs(y)) % 21 || 0)) : 0),
   ];
+
+  /** For engines without Math.f16round, such as Node 22. */
+  function f16round(x) {
+    const size = Math.abs(x);
+    if (!(size < 65520)) return size >= 65520 ? Math.sign(x) * Infinity : NaN;
+    let step = 2 ** -24;
+    while (size >= step * 2048) step *= 2;
+    const count = size / step;
+    let whole = Math.floor(count);
+    if (count - whole > 0.5 || (count - whole === 0.5 && whole % 2 === 1)) whole++;
+    return (x < 0 || Object.is(x, -0) ? -1 : 1) * whole * step;
+  }
 
   const special = [
     0, -0, 1, -1, 0.5, -0.5, 2, -2, 3, 10, 100, 1e-300, -1e-300, 5e-324, -5e-324, 2.2250738585072014e-308,
