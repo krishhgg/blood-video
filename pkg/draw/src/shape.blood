@@ -47,12 +47,13 @@ priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u
     let square = [is_square(p) for p in [c.top_left, c.top_right, c.bottom_right, c.bottom_left]]
     let exact = !square.contains(false) && ((m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 && m.d == 0.0))
     let spots: Vec<Spot> = []
+    let size = Spot { x: width.to_f64(), y: height.to_f64() }
     // Clockwise from the left end of the top left corner. A corner goes from one side to the next.
-    add_corner(mut spots, m, Spot { x: x0, y: y0 }, c.top_left, 1.0, 1.0, false, exact)
-    add_corner(mut spots, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact)
-    add_corner(mut spots, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact)
-    add_corner(mut spots, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact)
-    let inside = cut(move spots, width.to_f64(), height.to_f64())
+    add_corner(mut spots, m, Spot { x: x0, y: y0 }, c.top_left, 1.0, 1.0, false, exact, size)
+    add_corner(mut spots, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact, size)
+    add_corner(mut spots, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact, size)
+    add_corner(mut spots, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact, size)
+    let inside = cut(move spots, size.x, size.y)
     let edges: Vec<Edge> = []
     let n = inside.len()
     for i in 0..n {
@@ -86,8 +87,8 @@ priv fn to_64th(p: Spot) -> Spot { Spot { x: to_step(p.x, 64.0), y: to_step(p.y,
 priv fn to_quarter(p: Spot) -> Spot { Spot { x: p.x, y: to_step(p.y, 4.0) } }
 
 /// Adds the corner at `at`. `inward_x` and `inward_y` point from it into the rectangle. `flip` starts
-/// at the horizontal side instead of the vertical one.
-priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool) {
+/// at the horizontal side instead of the vertical one. `size` is that of the surface.
+priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool, size: Spot) {
     if is_square(radius) {
         let p = place(m, at)
         out.push(if exact { p } else { to_quarter(to_64th(p)) })
@@ -108,13 +109,42 @@ priv fn add_corner(mut out: Vec<Spot>, m: Matrix, at: Spot, radius: bvideo.contr
     // Maps the unit square to the corner, seen from `at`.
     let start = place(m, at)
     let corner = Matrix { a: m.a * ex, b: m.b * ex, c: m.c * ey, d: m.d * ey, e: start.x, f: start.y }
-    for i in 0..curves {
-        let u = quarter(if flip { curves - i } else { i }, curves)
-        let v = quarter(if flip { curves - i - 1 } else { i + 1 }, curves)
-        // The tangents at both ends of the arc meet here.
-        let k = 1.0 + u.x * v.x + u.y * v.y
-        add_curve(mut out, arc_spot(corner, u), arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k }), arc_spot(corner, v))
+    let (side, top) = (Spot { x: 1.0, y: 0.0 }, Spot { x: 0.0, y: 1.0 })
+    if flip { add_arc(mut out, corner, top, side, curves, size) } else { add_arc(mut out, corner, side, top, curves, size) }
+}
+
+/// Adds the arc from `u` to `v` of the unit circle as `curves` curves, a power of two. It halves the
+/// arc again and again, which needs square roots only.
+priv fn add_arc(mut out: Vec<Spot>, corner: Matrix, u: Spot, v: Spot, curves: u64, size: Spot) {
+    // The tangents at both ends of the arc meet at `c`, so the arc lies between the three points.
+    let k = 1.0 + u.x * v.x + u.y * v.y
+    let a = arc_spot(corner, u)
+    let c = arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k })
+    let b = arc_spot(corner, v)
+    if is_beyond(a, c, b, size) {
+        // Only its ends matter, for the lines that go on from there. A huge corner costs no more than
+        // the part of it that is on the surface.
+        out.push(to_quarter(a))
+        out.push(to_quarter(b))
+        return
     }
+    if curves == 1 {
+        add_curve(mut out, a, c, b)
+        return
+    }
+    let x = u.x + v.x
+    let y = u.y + v.y
+    let length = std.f64.sqrt(x * x + y * y)
+    let half = Spot { x: x / length, y: y / length }
+    add_arc(mut out, corner, u, half, curves / 2, size)
+    add_arc(mut out, corner, half, v, curves / 2, size)
+}
+
+/// Whether all three points are past the same border of the surface. Rounding moves a point by less
+/// than the pixel that is left here.
+priv fn is_beyond(a: Spot, b: Spot, c: Spot, size: Spot) -> bool {
+    (a.x < -1.0 && b.x < -1.0 && c.x < -1.0) || (a.y < -1.0 && b.y < -1.0 && c.y < -1.0) ||
+        (a.x > size.x + 1.0 && b.x > size.x + 1.0 && c.x > size.x + 1.0) || (a.y > size.y + 1.0 && b.y > size.y + 1.0 && c.y > size.y + 1.0)
 }
 
 @inline
@@ -161,31 +191,6 @@ priv fn add_pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
         }
     }
     out.push(to_quarter(b))
-}
-
-/// The point after `i` of `n` equal steps around a quarter of the unit circle, from (1, 0) to (0, 1).
-/// `n` is a power of two. It halves the angle again and again, which needs square roots only.
-priv fn quarter(i: u64, n: u64) -> Spot {
-    if i == 0 { return Spot { x: 1.0, y: 0.0 } }
-    if i == n { return Spot { x: 0.0, y: 1.0 } }
-    let low = Spot { x: 1.0, y: 0.0 }
-    let high = Spot { x: 0.0, y: 1.0 }
-    let (from, step) = (0u64, n)
-    while true {
-        let x = low.x + high.x
-        let y = low.y + high.y
-        let length = std.f64.sqrt(x * x + y * y)
-        let half = Spot { x: x / length, y: y / length }
-        step /= 2
-        if i == from + step { return half }
-        if i > from + step {
-            low = half
-            from += step
-        } else {
-            high = half
-        }
-    }
-    low
 }
 
 /// The part of a convex polygon inside 0 to `width` and 0 to `height`.

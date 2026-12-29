@@ -13,7 +13,13 @@ pub enum Error {
     TooLarge { command: u64 },
     /// The surface is empty or a side is over 32,768 pixels.
     Size { width: u32, height: u32 },
+    /// The clips that are open here would take more than `MAX_CLIP_BYTES`.
+    TooManyClips { command: u64 },
 }
+
+/// Most memory for clips that are open at the same time, for each worker. A clip takes `BAND` bytes for
+/// each column of the surface, so 136 can be open at 3840 columns and 273 at 1920.
+pub const MAX_CLIP_BYTES: u64 = 16777216
 
 /// Rows in one band. More would need more memory for clips, fewer would repeat more work.
 pub const BAND: u64 = 32
@@ -24,7 +30,7 @@ priv enum Step {
     PopClip,
 }
 
-/// Draws `list`. `into` gives its memory to the result, so one buffer can serve every frame.
+/// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to the result, so one buffer can serve every frame.
 ///
 /// The frame has no padding. Its alpha is `Opaque` if every pixel is, else `Premultiplied`. Bands run
 /// on the caller's `Tasks`.
@@ -57,6 +63,7 @@ priv fn prepare(list: bvideo.contract.DisplayList) -> Vec<Step> fails { Error } 
     let steps: Vec<Step> = []
     let matrix = IDENTITY
     let outer: Vec<Matrix> = []
+    let clips = 0u64
     for i in 0..list.commands.len() {
         match list.commands[i] {
             .PushTransform { matrix: inner } => {
@@ -65,8 +72,15 @@ priv fn prepare(list: bvideo.contract.DisplayList) -> Vec<Step> fails { Error } 
                 matrix = next
             },
             .PopTransform => { matrix = outer.pop() ?? IDENTITY },
-            .PushClip { shape } => steps.push(Step.PushClip { shape: outline(shape, matrix, w, h) }),
-            .PopClip => steps.push(Step.PopClip),
+            .PushClip { shape } => {
+                clips += 1
+                if clips * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
+                steps.push(Step.PushClip { shape: outline(shape, matrix, w, h) })
+            },
+            .PopClip => {
+                clips -= 1
+                steps.push(Step.PopClip)
+            },
             .FillRect { rect, color } => {
                 let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h)
                 steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color) } })

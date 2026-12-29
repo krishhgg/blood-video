@@ -15,7 +15,8 @@ priv const IDENTITY: Matrix = Matrix { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f
 /// Largest number in a matrix. With coordinates that fit an f32, no later product overflows.
 priv const MAX_MATRIX: f64 = 1000000000000.0
 
-/// `inner` first, then `m`. None if a number is too large to draw with.
+/// `inner` first, then `m`. None if a number is too large to draw with. If `inner` flattens everything
+/// to a line, the result maps everything to one point: rounding would give a shape on that line an area.
 priv fn combine(m: Matrix, inner: bvideo.contract.Transform) -> Option<Matrix> {
     let (a, b, c) = (inner.a.to_f64(), inner.b.to_f64(), inner.c.to_f64())
     let (d, e, f) = (inner.d.to_f64(), inner.e.to_f64(), inner.f.to_f64())
@@ -30,14 +31,15 @@ priv fn combine(m: Matrix, inner: bvideo.contract.Transform) -> Option<Matrix> {
     for v in [out.a, out.b, out.c, out.d, out.e, out.f] {
         if !(v.abs() <= MAX_MATRIX) { return .None }
     }
+    // The numbers have 24 bits, so both products are exact.
+    if a * d == b * c { return .Some(Matrix { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: out.e, f: out.f }) }
     .Some(out)
 }
 
 @inline
 priv fn place(m: Matrix, p: Spot) -> Spot { Spot { x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f } }
 
-/// The way back. If the matrix flattens everything to a line, the numbers are not finite, and no pixel
-/// is covered that could use them.
+/// The way back. The numbers are not finite if the determinant is 0.
 priv fn inverse(m: Matrix) -> Matrix {
     let det = m.a * m.d - m.b * m.c
     Matrix {

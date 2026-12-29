@@ -310,3 +310,119 @@ test "sizes and transforms that are too large are refused" {
         assert problem(small(1, 1, [.PushTransform { matrix: grow }, .PushTransform { matrix: grow }, .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 1 })
     }
 }
+
+priv fn push(matrix: bvideo.contract.Transform) -> bvideo.contract.Command { bvideo.contract.Command.PushTransform { matrix } }
+
+test "a transform that flattens draws nothing, although rounding would give the shape an area" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(0.0, 0.0, 100.0, 100.0), 40.0, 0.0, 0.0, 0.0)
+        let run: Vec<bvideo.contract.Stop> = [stop(0.0, WHITE, 1.0), stop(1.0, WHITE, 1.0)]
+        // The first has a determinant of exactly 0. The others are flat only in the middle, and the
+        // product of the three is not exactly flat.
+        let one = bvideo.contract.Transform { a: 1.0, b: 0.75, c: 2.0, d: 1.5, e: 10.125, f: 10.1875 }
+        let thin = bvideo.contract.Transform { a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 40.0, f: 0.0 }
+        let none = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+        for (first, second, third) in [(push(one), push(none), push(none)), (rotate(30.0, 0.0, 0.0), push(thin), rotate(10.0, 0.0, 0.0))] {
+            let f = draw(small(300, 300, [
+                first.clone(), second.clone(), third.clone()
+                fill_rounded(shape, WHITE)
+                .FillLinearGradient { shape, start: at(0.0, 0.0), end: at(100.0, 30.0), stops: run.clone() }
+                .PopTransform, .PopTransform, .PopTransform
+            ]), [])?
+            assert f.bytes == Vec.filled<u8>(360000, 0)
+            // A flat clip hides everything.
+            let g = draw(small(300, 300, [
+                first.clone(), second.clone(), third.clone(), .PushClip { shape }, .PopClip, .PushClip { shape }, .PushTransform { matrix: none }
+                fill(box(-1000.0, -1000.0, 2000.0, 2000.0), WHITE)
+                .PopTransform, .PopClip, .PopTransform, .PopTransform, .PopTransform
+            ]), [])?
+            assert g.bytes == Vec.filled<u8>(360000, 0)
+        }
+    }
+}
+
+/// Corners from 60 to 20 million px, elliptical, mirrored and turned, of which only a part is on the surface.
+priv fn large_corners() -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = []
+    let place = 0u64
+    for (radius, wide) in [(60.0f32, 1.0f32), (90.0, 0.5), (400.0, 1.0), (3000.0, 2.0), (70000.0, 1.0), (7000000.0, 1.0), (20000000.0, 0.25)] {
+        for (x, y) in [(1.0f32, 1.0f32), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            // The point of the arc at 45 degrees is on the surface.
+            let near = place.to_f32() * 5.0 + 10.0
+            commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: x * 0.96, b: x * 0.28, c: y * -0.28, d: y * 0.96, e: near, f: 85.0 } })
+            let (rx, ry) = (radius * wide, radius)
+            let corner = at(rx, ry)
+            let shape = bvideo.contract.RoundedRect { rect: box(-0.292893218813 * rx, -0.292893218813 * ry, rx * 2.0, ry * 2.0), radii: bvideo.contract.Radii { top_left: corner, top_right: corner, bottom_right: corner, bottom_left: corner } }
+            commands.push(.FillRoundedRect { shape, color: hex(0x123456 * (place + 1).to_u32() % 0x1000000, 0.4) })
+            commands.push(.PopTransform)
+            place += 1
+        }
+    }
+    small(170, 170, commands)
+}
+
+test "a corner that is partly on the surface keeps its curve" {
+    provide { std.tasks.PoolTasks } {
+        assert std.enc.hex_str(std.crypto.sha256(draw(large_corners(), [])?.bytes)) == "fc9a9d2a56adba600594aff35d880fe762363ea82393eb316f94c9056f68a0cc"
+    }
+}
+
+test "a corner costs what is visible of it" {
+    // Drawn completely it would have more than a million points.
+    let radius = at(50000000000000000000.0, 50000000000000000000.0)
+    for (start, limit) in [(0.0f64, 100u64), (-14644660940672624000.0, 3000)] {
+        for flip in [false, true] {
+            let spots: Vec<Spot> = []
+            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, Spot { x: 64.0, y: 64.0 })
+            assert spots.len() >= 4 && spots.len() <= limit
+        }
+    }
+}
+
+/// Twice `count` clips, one inside the other. Those that are closed again do not count.
+priv fn open(count: u64, width: u32) -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = []
+    for _ in 0..2 {
+        for _ in 0..count { commands.push(clip(0.0, 9.0)) }
+        commands.push(fill(box(0.0, 0.0, 1.0, 1.0), WHITE))
+        for _ in 0..count { commands.push(.PopClip) }
+    }
+    small(width, 1, commands)
+}
+
+test "clips that are open together have one limit, in bytes" {
+    provide { std.tasks.PoolTasks } {
+        assert problem(open(136, 3840)) == .None
+        assert problem(open(137, 3840)) == .Some(Error.TooManyClips { command: 136 })
+        // As deep as a list can be.
+        assert problem(open(1024, 512)) == .None
+        assert problem(open(1024, 513)) == .Some(Error.TooManyClips { command: 1022 })
+    }
+}
+
+test "the part of a gradient is found from any other part" {
+    let parts: Vec<Part> = [Part { from: v, start: FLAT, slope: FLAT } for v in [0.2f64, 0.2, 0.5, 0.5, 0.9, 0.9]]
+    for (t, part) in [(-1.0e200f64, 0u64), (0.1, 0), (0.2, 1), (0.4, 1), (0.5, 3), (0.89, 3), (0.9, 5), (1.0e200, 5)] { assert part_at(parts, t) == part }
+    provide { std.tasks.PoolTasks } {
+        // Many stops between two pixels, in both directions.
+        let stops: Vec<bvideo.contract.Stop> = [stop(i.to_f32() / 1024.0, if i % 128 < 64 { 0x100000 } else { 0x500000 }, 1.0) for i in 0..1025u64]
+        assert reds(draw(stripe(0.0, 16.0, stops.clone()), [])?) == [16, 80, 16, 80, 16, 80, 16, 80]
+        assert reds(draw(stripe(16.0, 0.0, move stops), [])?) == [80, 16, 80, 16, 80, 16, 80, 16]
+    }
+}
+
+test "a gradient too steep for its numbers has its last colour" {
+    provide { std.tasks.PoolTasks } {
+        // 1e-45 long, seen through a transform that makes it 1e-83 px.
+        let commands: Vec<bvideo.contract.Command> = []
+        let tiny = bvideo.contract.Transform { a: 1.0e-38, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+        for _ in 0..5 { commands.push(.PushTransform { matrix: tiny }) }
+        commands.push(.FillLinearGradient { shape: rounded(box(0.0, 0.0, 8.0, 1.0), 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(1.0e-45, 0.0), stops: [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)] })
+        for _ in 0..5 { commands.push(.PopTransform) }
+        assert draw(small(8, 1, commands), [])?.bytes == Vec.filled<u8>(32, 0)
+    }
+    let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
+    assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep) is .Solid { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep) is .Linear { .. }
+}
