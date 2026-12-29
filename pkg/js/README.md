@@ -12,6 +12,8 @@ let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
 
+**Load only one project bundle into each `Runtime`.** With the writing API, a second one stops with a `TypeError`. After an error, open a new `Runtime` too.
+
 A bundled project connects once, while it loads:
 
 ```js
