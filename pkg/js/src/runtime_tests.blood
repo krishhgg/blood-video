@@ -1,0 +1,128 @@
+namespace bvideo.js
+
+priv fn open_with(source: str) -> Runtime needs { Engine } fails { Error } {
+    let rt = Runtime.open(Config {})?
+    errdefer Runtime.close(move rt)
+    rt.load("test.js", source)?
+    rt
+}
+
+test "renders bytes for a frame" {
+    provide { Engine } {
+        let rt = open_with("bloodVideo.onFrame((f, ms) => new Uint8Array([f, ms / 100]))")?
+        defer Runtime.close(move rt)
+        assert rt.render(7, 200.0)? == [7u8, 2u8]
+        assert rt.render(3, 100.0)? == [3u8, 1u8]
+    }
+}
+
+priv fn load_error(source: str) -> str needs { Engine } fails { Error } {
+    let rt = Runtime.open(Config {})?
+    defer Runtime.close(move rt)
+    try {
+        rt.load("bundle.js", source)?
+        "no error"
+    } catch {
+        Error.Exception { message } => message,
+        e => fail e,
+    }
+}
+
+test "exceptions carry the message and a stack with positions" {
+    provide { Engine } {
+        let message = load_error("function broken() {\n  throw new TypeError('bad colour');\n}\nbroken();")?
+        assert message.starts_with("TypeError: bad colour\n")
+        assert message.contains("at broken (bundle.js:2:")
+        assert message.contains("(bundle.js:4:")
+        assert load_error("throw 'plain text'")? == "plain text"
+        assert load_error("let = ;")?.starts_with("SyntaxError")
+        assert load_error("throw { toString() { throw 1 } }")? == "exception value could not be converted to a string"
+    }
+}
+
+test "a frame that throws leaves the runtime usable" {
+    provide { Engine } {
+        let rt = open_with("bloodVideo.onFrame((f) => { if (f === 1) throw new Error('frame one'); return new Uint8Array([f]) })")?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [0u8]
+        let failed = try { rt.render(1, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert failed.starts_with("Error: frame one\n")
+        assert rt.render(2, 0.0)? == [2u8]
+    }
+}
+
+test "endless recursion is an exception, not a crash" {
+    provide { Engine } {
+        let message = load_error("(function deep() { return deep() + 1 })()")?
+        assert message.starts_with("RangeError: Maximum call stack size exceeded")
+    }
+}
+
+test "a missing handler or a wrong result is reported" {
+    provide { Engine } {
+        let empty = open_with("1")?
+        defer Runtime.close(move empty)
+        let missing = try { empty.render(0, 0.0)?; false } catch { Error.NoFrameHandler => true, e => fail e }
+        assert missing
+        let wrong = open_with("bloodVideo.onFrame(() => [1, 2])")?
+        defer Runtime.close(move wrong)
+        let refused = try { wrong.render(0, 0.0)?; false } catch { Error.BadFrameResult { .. } => true, e => fail e }
+        assert refused
+    }
+}
+
+test "bytecode runs like its source and keeps stack positions" {
+    provide { Engine } {
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        let code = rt.compile("bundle.js", "bloodVideo.onFrame((f) => {\n  if (f > 9) throw new Error('late');\n  return new Uint8Array([f * 2]);\n})")?
+        rt.load_bytecode(code)?
+        assert rt.render(4, 0.0)? == [8u8]
+        let message = try { rt.render(10, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert message.contains("(bundle.js:2:")
+    }
+}
+
+priv fn refuses(mut rt: Runtime, code: [u8]) -> bool needs { Engine } fails { Error } {
+    try {
+        rt.load_bytecode(code)?
+        false
+    } catch {
+        Error.BadBytecode { .. } => true,
+        e => fail e,
+    }
+}
+
+test "damaged or foreign bytecode is refused" {
+    provide { Engine } {
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        let code = rt.compile("bundle.js", "1 + 1")?
+        assert refuses(mut rt, code[0..10])?
+        assert refuses(mut rt, code[0..code.len() - 1])?
+        let flipped = code.clone()
+        flipped[30] = flipped[30] ^ 1
+        assert refuses(mut rt, flipped)?
+        let older = code.clone()
+        older[5] = 18
+        assert refuses(mut rt, older)?
+    }
+}
+
+test "due timers and promise jobs run after a frame without waiting" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            const out = new Uint8Array(4);
+            let n = 0;
+            bloodVideo.onFrame(() => {
+                setTimeout((v) => { out[n++] = v }, 0, 2);
+                Promise.resolve().then(() => { out[n++] = 1 });
+                const never = setTimeout(() => { out[n++] = 9 }, 0);
+                clearTimeout(never);
+                setTimeout(() => { out[n++] = 8 }, 3600000);
+                return out;
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [1u8, 2u8, 0u8, 0u8]
+    }
+}
