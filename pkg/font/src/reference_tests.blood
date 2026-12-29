@@ -193,7 +193,8 @@ priv fn misses(d: [u8], look: Look) -> (Vec<str>, u64) needs { std.sys.Fs } fail
         let s = score(m, left, top, width, height, d[at..at + area])
         at += area
         checked += 1
-        if s.ssim < 0.95 || s.ink < 0.95 || s.ink > 1.05 {
+        // Not a number counts as a miss.
+        if !(s.ssim >= 0.95) || !(s.ink >= 0.95 && s.ink <= 1.05) {
             found.push("$pair $font ${size}px U+${hex(code)} +$quarter")
         }
     }
@@ -207,16 +208,16 @@ test "drawn glyphs match Chromium except for the known misses" {
     provide { std.sys.Host } {
         let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
         let (found, checked) = misses(d, Look {})?
-        assert checked == 1864
+        assert checked == 3576
         assert found == std.sys.Fs.read_text("pkg/font/testdata/known_misses.txt")?.trim().lines()
     }
 }
 
-// Of the same 1,864 drawings, with neither step, with rounding only and with contrast only.
+// Of the same 3,576 drawings, with neither step, with rounding only and with contrast only.
 test "both steps are needed to match Chromium" {
     provide { std.sys.Host } {
         let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
         let counts = [misses(d, look)?.0.len() for look in [EXACT, ROUNDED, Look { rounding: false }]]
-        assert counts == [369, 324, 173]
+        assert counts == [694, 628, 317]
     }
 }

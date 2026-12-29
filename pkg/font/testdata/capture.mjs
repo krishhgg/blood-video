@@ -95,10 +95,12 @@ for (let pair = 0; pair < PAIRS.length; pair++) {
   const spread = fg.map((v, i) => Math.abs(v - bg[i]));
   const channel = spread.indexOf(Math.max(...spread));
   for (let font = 0; font < FONTS.length; font++) {
-    for (const size of pair === 0 ? SIZES : [12, 16, 24]) {
+    for (const size of pair === 0 ? [12, 16, 48, 96, 160] : [12, 16, 24, 96]) {
       // One cell for each drawing, 8 to a row.
       const cell = size * 2 + 4;
-      const items = (size < 160 ? GLYPHS : GLYPHS.slice(0, 3)).flatMap((c) => (pair > 0 ? [1, 2] : size < 48 ? [0, 1, 2, 3] : [0, 1]).map((quarter) => ({ c, quarter })));
+      // Large drawings take most of the file, so only a few are kept.
+      const chars = size === 160 ? [...'Aeg'] : size === 96 && pair > 0 ? [...'A.=—'] : GLYPHS;
+      const items = chars.flatMap((c) => (size < 48 ? [0, 1, 2, 3] : [0, 1]).map((quarter) => ({ c, quarter })));
       items.forEach((item, i) => {
         item.x = (i % 8) * cell + Math.ceil(size / 2);
         item.y = Math.floor(i / 8) * cell + Math.ceil(size * 1.5);

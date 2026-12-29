@@ -22,11 +22,13 @@ priv const NO_LANGUAGE: Language = Language { systems: [0x454E4720, 0, 0], known
 pub fn Language.of(tag: str) -> Language {
     if tag == "" { return NO_LANGUAGE }
     let parts = tag.lower().replace("_", "-").split("-")
-    let known = parts[0].len() == 2 || parts[0] == "und"
+    let known = (parts[0].len() == 2 && is_letters(parts[0])) || parts[0] == "und"
     for i in 1..parts.len() {
-        // Scripts and regions. Other parts can change the rules, as in `el-polyton`.
+        // Scripts and regions. Other parts can change the rules, as in `el-polyton`. For Chinese,
+        // these can too.
         let n = parts[i].len()
-        if n < 2 || n > 4 || (n == 3 && !is_number(parts[i])) || parts[0] == "zh" { known = false }
+        let plain = if n == 3 { is_number(parts[i]) } else { (n == 2 || n == 4) && is_letters(parts[i]) }
+        if !plain || parts[0] == "zh" { known = false }
     }
     let systems: [u32; 3] = [0, 0, 0]
     if !known { return Language { systems, known } }
@@ -46,6 +48,8 @@ pub fn Language.of(tag: str) -> Language {
     Language { systems, known }
 }
 
+priv fn is_letters(s: str) -> bool { std.bytes.of_str(s).all { b => b >= 'a' && b <= 'z' } }
+
 priv fn is_number(s: str) -> bool { std.bytes.of_str(s).all { b => b >= '0' && b <= '9' } }
 
 /// Four letters as a number, filled up with spaces.
@@ -56,8 +60,8 @@ priv fn system(name: str) -> u32 {
     tag
 }
 
-/// Every two-letter code that Chromium 161 maps to a language system, except Chinese. All 676
-/// pairs of letters were tried.
+/// Every two-letter code that Chromium 161 maps to a language system. All 676 pairs of letters
+/// were tried.
 priv const SYSTEMS: [str; 14] = [
     "aa=AFR ab=ABK af=AFK ak=AKA am=AMH an=ARG ar=ARA as=ASM av=AVR ay=AYM az=AZE ba=BSH be=BEL bg=BGR",
     "bi=BIS/CPP bm=BMB bn=BEN bo=TIB br=BRE bs=BOS ca=CAT ce=CHE ch=CHA co=COS cr=CRE cs=CSY cu=CSL cv=CHU",
@@ -72,5 +76,5 @@ priv const SYSTEMS: [str; 14] = [
     "rn=RUN ro=ROM ru=RUS rw=RUA sa=SAN sc=SRD sd=SND se=NSM sg=SGO sh=BOS/HRV/SRB si=SNH sk=SKY sl=SLV",
     "sm=SMO sn=SNA0 so=SML sq=SQI sr=SRB ss=SWZ st=SOT su=SUN sv=SVE sw=SWK ta=TAM te=TEL tg=TAJ th=THA",
     "ti=TGY tk=TKM tl=TGL tn=TNA to=TGN tr=TRK ts=TSG tt=TAT tw=TWI/AKA ty=THT ug=UYG uk=UKR ur=URD uz=UZB",
-    "ve=VEN vi=VIT vo=VOL wa=WLN wo=WLF xh=XHS yi=JII yo=YBA za=ZHA zu=ZUL",
+    "ve=VEN vi=VIT vo=VOL wa=WLN wo=WLF xh=XHS yi=JII yo=YBA za=ZHA zh=ZHS zu=ZUL",
 ]
