@@ -3,7 +3,7 @@
 /** First and last line in the bundle, from 1, and the package's name. null is our own code and React, which only pass a call on. */
 type Lines = readonly [first: number, last: number, name: string | null];
 
-const globals = globalThis as unknown as { __bloodVideoLines?: readonly Lines[] };
+const globals = globalThis as unknown as { __bloodVideoLines?: readonly Lines[]; __bloodVideoLoadFailed?: unknown };
 const EngineError = Error as unknown as { new (): Error; stackTraceLimit?: unknown; prepareStackTrace?: unknown };
 let table: readonly Lines[] = [];
 let isTaken = false;
@@ -19,6 +19,7 @@ export function takePackageLines(): void {
   isTaken = true;
   table = globals.__bloodVideoLines ?? [];
   delete globals.__bloodVideoLines;
+  delete globals.__bloodVideoLoadFailed; // Nothing can fail to load any more.
 }
 
 function ownerOf(line: number): string | null | undefined {
@@ -43,6 +44,13 @@ function stackText(): string {
   }
 }
 
+/** Every engine we know ends with file:line:column, some in brackets. Functions of the engine, such as Array.from, have no line. */
+const placesIn = (stack: string) =>
+  stack.split("\n").flatMap((entry) => {
+    const [, file, line] = /^\s*at (?:.*\()?(.*):(\d+):\d+\)?$/.exec(entry) ?? [];
+    return file === undefined ? [] : [{ file, line: Number(line) }];
+  });
+
 /**
  * The name of the package whose code called us, or null if that was the project. Whatever cannot be told counts as the project, so a
  * mistake here is an error for the user and never a wrong picture. A function that the project hands to a package is called by the package.
@@ -50,14 +58,19 @@ function stackText(): string {
 export function callingPackage(): string | null {
   if (table.length === 0) return null;
   let bundle: string | undefined;
-  for (const entry of stackText().split("\n")) {
-    // Every engine we know ends with file:line:column, some in brackets. Functions of the engine, such as Array.from, have no line.
-    const [, file, line] = /^\s*at (?:.*\()?(.*):(\d+):\d+\)?$/.exec(entry) ?? [];
-    if (file === undefined) continue;
+  for (const { file, line } of placesIn(stackText())) {
     bundle ??= file; // The first one is this file.
     if (file !== bundle) return null; // From eval() or new Function().
-    const owner = ownerOf(Number(line));
+    const owner = ownerOf(line);
     if (owner !== null) return owner ?? null;
   }
   return null;
+}
+
+/** The name of the package whose code has thrown the error, or null for the project. undefined if that cannot be told. */
+export function throwerOf({ stack }: Error): string | null | undefined {
+  const [top] = placesIn(String(stack));
+  if (table.length === 0 || top === undefined || top.file !== placesIn(stackText())[0]?.file) return undefined;
+  const owner = ownerOf(top.line);
+  return owner === null ? undefined : (owner ?? null);
 }

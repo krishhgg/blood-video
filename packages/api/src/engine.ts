@@ -1,5 +1,6 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
+import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
@@ -170,7 +171,7 @@ function poll(): Result {
   if (thrown) {
     const { error } = thrown;
     if (refusalOf(error) !== null || wasCancelled()) return fail();
-    return fail(problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, ""));
+    return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, ""));
   }
   if (wasCancelled()) return fail();
 

@@ -1,4 +1,5 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
+import { missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
@@ -185,7 +186,7 @@ export function fireLoadTimer(): boolean {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
     // What has thrown a refusal has recorded why.
-    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [missingBrowserPart(error) ?? problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }

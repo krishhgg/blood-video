@@ -5,10 +5,14 @@
 import { onFailedLoad } from "./host.ts"; // Takes what the host offers before anything else.
 import "./install.ts";
 import "./reconciler.ts";
+import { explainLoadError } from "./browser.ts";
 import { takePackageLines } from "./caller.ts";
 import { explainFailedLoad } from "./environment.ts";
 
 onFailedLoad?.(explainFailedLoad); // Before any module of the project can throw.
+
+// The bundle calls this if a module throws. No promise job has run then, so the table is taken here.
+Object.defineProperty(globalThis, "__bloodVideoLoadFailed", { value: (error: unknown) => (takePackageLines(), explainLoadError(error)), configurable: true });
 
 // Promise jobs run in order and only after the whole script. So this one finds the table, and comes before every job of the project.
 void Promise.resolve().then(takePackageLines);
