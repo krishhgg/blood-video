@@ -1,0 +1,160 @@
+/// Reads PNG and JPEG files to the pixels that Chromium shows. docs/pictures.md has the details.
+///
+/// The `image` package decodes. This package first looks for everything that changes the pixels and
+/// that `image` leaves out: rotation, colour profiles and animation.
+namespace bvideo.picture
+
+@derive(Eq, Show)
+pub enum Error {
+    /// A browser shows this file and we do not yet. `fix` says what to do.
+    Unsupported { feature: str, fix: str },
+    /// The file is damaged or cut off. Browsers may show a part of it.
+    Damaged,
+    /// More than `MAX_PIXELS`, or a PNG with more than 256 MiB of unpacked data.
+    TooLarge { width: u32, height: u32 },
+}
+
+/// Most pixels in one picture: 8192 by 8192, which takes 256 MiB. A PNG file with alpha can have one
+/// row less, and one with 16 bits per channel half as many or fewer.
+pub const MAX_PIXELS: u64 = 67108864
+
+@derive(Copy, Eq, Show)
+pub struct Info {
+    /// After the rotation that the file asks for.
+    pub width: u32
+    pub height: u32
+    /// The file has no way to store alpha: no alpha channel and no `tRNS` chunk. Pixels do not
+    /// count. A file with an alpha channel is not opaque, even if all of it is 255.
+    pub opaque: bool
+}
+
+pub struct Picture {
+    pub info: Info
+    /// Red, green, blue and alpha, already multiplied by alpha, row by row without padding.
+    pub pixels: Vec<u8>
+}
+
+/// What a file says before its pixels.
+@derive(Copy)
+priv struct Head { size: image.Header, turn: Turn, opaque: bool }
+
+/// Reads the start of a file, up to its pixels. A file that passes can still turn out to be damaged.
+pub fn image_info(bytes: [u8]) -> Info fails { Error } { read_head(bytes)?.info() }
+
+/// Decodes a file.
+pub fn decode(bytes: [u8]) -> Picture fails { Error } {
+    let head = read_head(bytes)?
+    let is_png = head.size.format is .Png
+    // Chromium ignores what follows the end of a PNG file, and `image` does not.
+    let file = if is_png { bytes[0..png_end(bytes)?] } else { bytes }
+    let padded: Vec<u8> = if is_png { full_palette(file)? } else { [] }
+    let decoded = try { image.decode(if padded.is_empty() { file } else { padded.view_of() }, limits())? } catch { e => fail explained(e) }
+    let pixels = turned(move decoded.pixels, decoded.w.to_u64(), decoded.h.to_u64(), head.turn)
+    if !head.opaque { multiply(mut pixels) }
+    Picture { info: head.info(), pixels }
+}
+
+priv fn Head.info(h: Head) -> Info {
+    if h.turn.swaps { Info { width: h.size.h, height: h.size.w, opaque: h.opaque } } else { Info { width: h.size.w, height: h.size.h, opaque: h.opaque } }
+}
+
+priv fn limits() -> image.Caps { image.Caps { max_pixels: MAX_PIXELS } }
+
+priv fn explained(e: image.Error) -> Error {
+    match e {
+        .Malformed => Error.Damaged,
+        .Unsupported => other_file("this way of storing pixels"),
+        .PixelLimit { w, h } => Error.TooLarge { width: w, height: h },
+    }
+}
+
+priv fn read_head(bytes: [u8]) -> Head fails { Error } {
+    if starts_with(bytes, 0, b"\x89PNG\x0d\x0a\x1a\x0a") { return png_head(bytes)? }
+    if starts_with(bytes, 0, b"\xff\xd8\xff") { return jpeg_head(bytes)? }
+    let name = if starts_with(bytes, 0, b"GIF8") { "GIF pictures" } else if starts_with(bytes, 0, b"RIFF") && starts_with(bytes, 8, b"WEBP") { "WebP pictures" } else { "this kind of file" }
+    fail other_file(name)
+}
+
+priv fn other_file(move feature: str) -> Error { Error.Unsupported { feature, fix: "Save it as an ordinary PNG or JPEG file." } }
+
+priv fn other_colors() -> Error { Error.Unsupported { feature: "colours other than sRGB", fix: "Convert the picture to sRGB in an image editor and save it again." } }
+
+/// `image` rounds the product of ink and black, and Chromium cuts it off: one step of 255 apart.
+priv fn inks() -> Error { Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to sRGB in an image editor and save it again." } }
+
+priv fn animated() -> Error { Error.Unsupported { feature: "animated PNG pictures", fix: "Save one frame as an ordinary PNG file." } }
+
+priv fn size_of(bytes: [u8]) -> image.Header fails { Error } { try { image.inspect(bytes, limits())? } catch { e => fail explained(e) } }
+
+priv fn starts_with(bytes: [u8], at: u64, want: [u8]) -> bool {
+    at <= bytes.len() && bytes.len() - at >= want.len() && std.bytes.eq(bytes[at..at + want.len()], want)
+}
+
+/// Big-endian numbers. The caller has checked that they are inside.
+priv fn u16_at(bytes: [u8], at: u64) -> u64 { bytes[at].to_u64() << 8 | bytes[at + 1].to_u64() }
+
+priv fn u32_at(bytes: [u8], at: u64) -> u64 { u16_at(bytes, at) << 16 | u16_at(bytes, at + 2) }
+
+/// Multiplies colours by alpha, to the nearest step, as Chromium does.
+priv fn multiply(mut pixels: Vec<u8>) {
+    for i in 0..pixels.len() / 4 {
+        let a = pixels[i * 4 + 3].to_u32()
+        if a == 255 { continue }
+        for c in 0..3u64 { pixels[i * 4 + c] = ((pixels[i * 4 + c].to_u32() * a + 127) / 255).to_u8() }
+    }
+}
+
+/// How to get from the stored picture to the shown one: first exchange rows and columns, then mirror.
+@derive(Copy, Eq, Show)
+priv struct Turn { swaps: bool, mirror_x: bool, mirror_y: bool }
+
+priv const UPRIGHT: Turn = Turn { swaps: false, mirror_x: false, mirror_y: false }
+
+priv fn turned(move pixels: Vec<u8>, width: u64, height: u64, turn: Turn) -> Vec<u8> {
+    if turn == UPRIGHT { return pixels }
+    let (w, h) = if turn.swaps { (height, width) } else { (width, height) }
+    let out = Vec.filled<u8>(pixels.len(), 0)
+    for y in 0..h {
+        let v = if turn.mirror_y { h - 1 - y } else { y }
+        for x in 0..w {
+            let u = if turn.mirror_x { w - 1 - x } else { x }
+            let from = (if turn.swaps { u * width + v } else { v * width + u }) * 4
+            let to = (y * w + x) * 4
+            for c in 0..4u64 { out[to + c] = pixels[from + c] }
+        }
+    }
+    out
+}
+
+/// A number of `count` bytes in either order.
+priv fn number(data: [u8], at: u64, count: u64, little: bool) -> u64 {
+    let n = 0u64
+    for i in 0..count { n = n << 8 | data[at + (if little { count - 1 - i } else { i })].to_u64() }
+    n
+}
+
+/// The orientation in EXIF data, which is a small TIFF file. Damaged data counts as upright.
+priv fn exif_turn(data: [u8]) -> Turn {
+    let little = starts_with(data, 0, b"II*\x00")
+    if !little && !starts_with(data, 0, b"MM\x00*") || data.len() < 8 { return UPRIGHT }
+    let table = number(data, 4, 4, little)
+    if table + 2 > data.len() { return UPRIGHT }
+    for i in 0..number(data, table, 2, little) {
+        let at = table + 2 + i * 12
+        if at + 12 > data.len() { return UPRIGHT }
+        // Orientation is one 16-bit number.
+        if number(data, at, 2, little) != 0x112 || number(data, at + 2, 2, little) != 3 || number(data, at + 4, 4, little) != 1 { continue }
+        let (swaps, mirror_x, mirror_y) = match number(data, at + 8, 2, little) {
+            2 => (false, true, false),
+            3 => (false, true, true),
+            4 => (false, false, true),
+            5 => (true, false, false),
+            6 => (true, true, false),
+            7 => (true, true, true),
+            8 => (true, false, true),
+            _ => (false, false, false),
+        }
+        return Turn { swaps, mirror_x, mirror_y }
+    }
+    UPRIGHT
+}
