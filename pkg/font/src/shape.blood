@@ -169,9 +169,12 @@ priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) ->
     let language = options.language ?? NO_LANGUAGE
     let plan = plan_for(f, script, language, options, mut work)?
     if language.known { return plan }
+    // Both tables usually list the same systems.
+    let seen: Set<u32> = Set.new()
     for table in [f.gsub, f.gpos] {
         let .Some(t) = table else { continue }
         for system in all_systems(f.data, t, script, mut work)? {
+            if !seen.insert(system) { continue }
             let other = plan_for(f, script, Language { systems: [system, 0, 0], known: true }, options, mut work)?
             spend(mut work, plan.substitutions.len() * other.substitutions.len(), t, 0)?
             let same_pairs = [r.lookup for r in other.positions] == [r.lookup for r in plan.positions]

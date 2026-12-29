@@ -53,7 +53,7 @@ In text:
 A font can have rules for one language. PT Serif has other forms of Ş and Ţ for Romanian, for example. `ShapeOptions.language` takes the nearest `lang` attribute: `font.Language.of("ro")`.
 
 - `shape` uses the font's rules for that language, or the script's default ones if it has none. Kerning is applied. A substitution is reported like any other, with the tag `locl` for local forms, and only if the text contains such a glyph.
-- Which rules belong to a tag was measured: all two-letter codes, with common scripts and regions. For other tags, such as `fil`, `zh` or `el-polyton`, we do not know the browser's choice. If any language's rules would change the text, `shape` reports `Feature.Language`.
+- Which rules belong to a tag was measured: all two-letter codes, with common scripts and regions. For Chinese only plain `zh` counts, because there regions and scripts change the rules. For other tags, such as `fil`, `zh-TW` or `el-polyton`, we do not know the browser's choice. If any language's rules would change the text, `shape` reports `Feature.Language`.
 - Without a language, text counts as English. Chromium takes the language it runs in when a page has no `lang`, or an empty one: English with `LANG` unset, C or English, and Romanian with `LANG=ro_RO.UTF-8`. We fix it to English, so that all machines agree. Page settings such as `navigator.language` do not matter. A `Content-Language` meta tag does, and counts as `lang` on the page.
 
 ## What layout must do
@@ -124,32 +124,32 @@ Chrome Headless Shell 161.0.8219.4, `--font-render-hinting=none`, scale factor 1
 
 ### Single glyphs
 
-Linux arm64. 7,880 drawings for each colour pair: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. Each cell gives the SSIM misses, then the ink misses.
+Linux arm64. 7,880 drawings for each colour pair: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. Chromium's coverage is read from the colour channel with the widest range, as a whole number from 0 to 255. Each cell gives the SSIM misses, then the ink misses.
 
 | Text on background | Exact | Rounding only | Contrast only | Both |
 | --- | --- | --- | --- | --- |
 | #000000 on #ffffff | 12, 265 | 1, 18 | 13, 168 | **1, 5** |
 | #ffffff on #000000 | 23, 2,158 | 1, 2,327 | 16, 138 | **1, 0** |
-| #f4ead8 on #0b1f24 | 22, 2,006 | 1, 2,109 | 16, 156 | **1, 2** |
-| #a9c5c4 on #0b1f24 | 17, 758 | 1, 485 | 16, 174 | **1, 3** |
-| #d5dfdb on #0b1f24 | 17, 806 | 1, 543 | 16, 166 | **1, 3** |
-| #8fb0b0 on #0b1f24 | 17, 394 | 1, 128 | 16, 182 | **1, 5** |
-| #0b1f24 on #e8a35c | 13, 211 | 1, 3 | 13, 156 | **1, 6** |
+| #f4ead8 on #0b1f24 | 22, 2,005 | 1, 2,114 | 16, 156 | **1, 3** |
+| #a9c5c4 on #0b1f24 | 17, 757 | 1, 494 | 16, 175 | **1, 3** |
+| #d5dfdb on #0b1f24 | 17, 805 | 1, 544 | 16, 169 | **1, 3** |
+| #8fb0b0 on #0b1f24 | 17, 390 | 1, 125 | 16, 185 | **1, 5** |
+| #0b1f24 on #e8a35c | 13, 208 | 1, 3 | 13, 155 | **1, 5** |
 
-Every miss that is left with both steps. The worst ink is 6.4% off, and was 28.9% off without the steps.
+Every miss that is left with both steps. The worst ink is 6.5% off, and was 28.9% off without the steps.
 
 | Glyph | Offset | Colours and result |
 | --- | --- | --- |
 | PT Serif Regular 12 px em dash | 1/4 | All seven pairs, SSIM 0.942, 0.915, 0.915, 0.929, 0.929, 0.942, 0.942 in the order above |
-| PT Serif Regular 12 px full stop | 0 | #a9c5c4 +5.8%, #d5dfdb +5.2%, #8fb0b0 +5.8% |
-| PT Serif Regular 12 px full stop | 1/4 | #000000 +5.5%, #f4ead8 +5.1%, #a9c5c4 +6.2%, #d5dfdb +5.7%, #8fb0b0 +5.5%, #0b1f24 +5.1% |
-| PT Serif Regular 12 px full stop | 1/2 | #000000 +5.7%, #f4ead8 +5.6%, #a9c5c4 +6.0%, #d5dfdb +5.8%, #8fb0b0 +6.4%, #0b1f24 +5.1% |
-| PT Serif Regular 12 px full stop | 3/4 | #8fb0b0 +5.7% |
-| PT Serif Bold 16 px full stop | 3/4 | #8fb0b0 +5.1% |
-| Poppins Regular 12 px full stop | 0 | #000000 -5.6%, #0b1f24 -5.9% |
+| PT Serif Regular 12 px full stop | 0 | #f4ead8 +5.1%, #a9c5c4 +5.9%, #d5dfdb +5.3%, #8fb0b0 +5.8% |
+| PT Serif Regular 12 px full stop | 1/4 | #000000 +5.5%, #f4ead8 +5.1%, #a9c5c4 +6.5%, #d5dfdb +5.7%, #8fb0b0 +5.6% |
+| PT Serif Regular 12 px full stop | 1/2 | #000000 +5.7%, #f4ead8 +5.5%, #a9c5c4 +6.1%, #d5dfdb +5.9%, #8fb0b0 +6.4%, #0b1f24 +5.1% |
+| PT Serif Regular 12 px full stop | 3/4 | #8fb0b0 +5.6% |
+| PT Serif Bold 16 px full stop | 3/4 | #8fb0b0 +5.2% |
+| Poppins Regular 12 px full stop | 0 | #000000 -5.6%, #0b1f24 -6.0% |
 | Poppins Regular 12 px full stop | 1/4 | #000000 -5.0%, #0b1f24 -5.7% |
-| Poppins Regular 12 px full stop | 1/2 | #000000 -5.3%, #0b1f24 -5.9% |
-| Poppins Regular 12 px full stop | 3/4 | #0b1f24 -5.4% |
+| Poppins Regular 12 px full stop | 1/2 | #000000 -5.3%, #0b1f24 -5.8% |
+| Poppins Regular 12 px full stop | 3/4 | #0b1f24 -5.5% |
 
 The full stops are about 2 px wide, so small errors in their curves count for much. The em dash is a rectangle, and why it differs at this one offset is not known.
 
@@ -168,7 +168,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. The rotated text was not compared, nor the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 1,864 single glyphs on every platform, with all four combinations of steps. They miss 369, 324, 173 and 23 times. `testdata/known_misses.txt` lists the 23, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 628, 317 and 31 times. The 31 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
 
 ## Speed and memory
 
