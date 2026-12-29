@@ -1,9 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"],
-    "jsx": "react-jsx",
-    "skipLibCheck": true
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test/*.ts", "test/api-double/**/*.ts", "test/api-double/**/*.tsx"]
+  "include": ["src"]
 }
