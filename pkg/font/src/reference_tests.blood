@@ -1,0 +1,181 @@
+namespace font
+
+// Compares the real fonts with what Chromium did. testdata/capture.mjs records the reference.
+
+priv fn reference_font(i: u64) -> Font needs { std.sys.Fs } fails { Malformed, Unsupported, std.sys.IoError } {
+    let names: [str; 4] = ["poppins/Poppins-Regular", "poppins/Poppins-Bold", "ptserif/PT_Serif-Web-Regular", "ptserif/PT_Serif-Web-Bold"]
+    parse(std.sys.Fs.read("fixtures/fonts/${names[i]}.ttf")?)?
+}
+
+priv fn numbers(field: str) -> Vec<i64> { [std.num.parse_i64(n) ?? -1 for n in field.split(" ")] }
+
+/// Reference lengths are in 1/64 px.
+priv const STEP: i64 = ONE / 64
+
+test "fonts name themselves" {
+    provide { std.sys.Host } {
+        let names: Vec<str> = []
+        for i in 0..4 {
+            let f = reference_font(i)?
+            names.push("${f.family()} ${f.style()} ${f.weight()}")
+        }
+        assert names == ["Poppins Regular 400", "Poppins Bold 700", "PT Serif Regular 400", "PT Serif Bold 700"]
+    }
+}
+
+test "lines match Chromium in glyphs, advances, width and height" {
+    provide { std.sys.Host } {
+        let fonts: Vec<Font> = []
+        for i in 0..4 { fonts.push(reference_font(i)?) }
+        let checked = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/lines.tsv")?.lines() {
+            let p = row.split("\t")
+            let f = fonts[std.num.parse_u64(p[0])?]
+            let size = std.num.parse_i64(p[1])? * ONE
+            let run = f.shape(p[8], size, ShapeOptions {})?
+            assert [g.id.to_i64() for g in run.glyphs] == numbers(p[6])
+
+            let x = numbers(p[7])
+            assert x.len() == run.glyphs.len()
+            for i in 1..x.len() {
+                assert distance((x[i] - x[i - 1]) * STEP, run.glyphs[i - 1].advance) <= STEP
+            }
+            assert distance(std.num.parse_i64(p[2])? * STEP, run.width) <= ONE / 2
+
+            // Chromium rounds these to whole pixels, so they must be equal.
+            let m = f.line_metrics(size)?
+            assert std.num.parse_i64(p[3])? * STEP == m.ascent + m.descent
+            assert std.num.parse_i64(p[4])? * STEP == m.normal_height()
+            assert std.num.parse_i64(p[5])? * STEP == m.ascent + floor_div(m.line_gap / 2, ONE) * ONE
+            checked += 1
+        }
+        assert checked == 96
+    }
+}
+
+test "ligatures and fractions in PT Serif are reported" {
+    provide { std.sys.Host } {
+        let serif = reference_font(2)?
+        assert why(serif, "a fine day", true)? == .Some(.Substitution)
+        assert why(serif, "a fine day", false)? == .None
+        assert why(serif, "a fan", true)? == .None
+        assert why(serif, "1⁄2", true)? == .Some(.AutomaticFraction)
+        assert why(serif, "日", true)? == .Some(.Script)
+        assert why(reference_font(0)?, "a fine day 1⁄2", true)? == .None
+    }
+}
+
+priv fn why(f: Font, text: str, ligatures: bool) -> Option<Feature> fails { Malformed, OutOfRange } {
+    try {
+        f.shape(text, 16 * ONE, ShapeOptions { ligatures })?
+        .None
+    } catch {
+        Unsupported { feature, .. } => .Some(feature),
+        _ => ?,
+    }
+}
+
+@derive(Copy)
+priv struct Score {
+    ssim: f64
+    /// Our ink divided by Chromium's.
+    ink: f64
+}
+
+/// Mean SSIM with 7 by 7 windows, or smaller ones for smaller boxes, over the box around both.
+priv fn score(m: Mask, left: i64, top: i64, width: i64, height: i64, ink: [u8]) -> Score {
+    let x0 = std.num.min(m.left, left)
+    let y0 = std.num.min(m.top, top)
+    let x1 = std.num.max(m.left + m.width.to_i64(), left + width)
+    let y1 = std.num.max(m.top + m.height.to_i64(), top + height)
+    let ours: Vec<f64> = []
+    let theirs: Vec<f64> = []
+    let total_ours = 0.0
+    let total_theirs = 0.0
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let a = sample_at(m.coverage, m.left, m.top, m.width.to_i64(), m.height.to_i64(), x, y)
+            let b = sample_at(ink, left, top, width, height, x, y)
+            total_ours += a
+            total_theirs += b
+            ours.push(a)
+            theirs.push(b)
+        }
+    }
+    let w = (x1 - x0).to_u64()
+    let h = (y1 - y0).to_u64()
+    let k = std.num.min(7, std.num.min(w, h))
+    let n = (k * k).to_f64()
+    let sum = 0.0
+    for y in 0..h - k + 1 {
+        for x in 0..w - k + 1 {
+            let sa = 0.0
+            let sb = 0.0
+            let saa = 0.0
+            let sbb = 0.0
+            let sab = 0.0
+            for j in 0..k {
+                for i in 0..k {
+                    let a = ours[(y + j) * w + x + i]
+                    let b = theirs[(y + j) * w + x + i]
+                    sa += a
+                    sb += b
+                    saa += a * a
+                    sbb += b * b
+                    sab += a * b
+                }
+            }
+            let ma = sa / n
+            let mb = sb / n
+            let spread = saa / n - ma * ma + sbb / n - mb * mb
+            let shared = sab / n - ma * mb
+            sum += (2.0 * ma * mb + 6.5025) * (2.0 * shared + 58.5225) / ((ma * ma + mb * mb + 6.5025) * (spread + 58.5225))
+        }
+    }
+    Score { ssim: sum / ((h - k + 1) * (w - k + 1)).to_f64(), ink: total_ours / total_theirs }
+}
+
+priv fn sample_at(data: [u8], left: i64, top: i64, width: i64, height: i64, x: i64, y: i64) -> f64 {
+    if x < left || y < top || x >= left + width || y >= top + height { return 0.0 }
+    data[((y - top) * width + x - left).to_u64()].to_f64()
+}
+
+priv fn u32_le(d: [u8], at: u64) -> u32 {
+    d[at].to_u32() | (d[at + 1].to_u32() << 8) | (d[at + 2].to_u32() << 16) | (d[at + 3].to_u32() << 24)
+}
+
+test "drawn glyphs match Chromium except for the known misses" {
+    provide { std.sys.Host } {
+        let fonts: Vec<Font> = []
+        for i in 0..4 { fonts.push(reference_font(i)?) }
+        let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
+        let at = 0u64
+        let checked = 0u64
+        let misses: Vec<str> = []
+        while at < d.len() {
+            let font = u32_le(d, at).to_u64()
+            let size = u32_le(d, at + 4)
+            let code = u32_le(d, at + 8)
+            let quarter = u32_le(d, at + 12)
+            let left = u32_le(d, at + 16).to_i32().to_i64()
+            let top = u32_le(d, at + 20).to_i32().to_i64()
+            let width = u32_le(d, at + 24).to_i64()
+            let height = u32_le(d, at + 28).to_i64()
+            at += 32
+            let area = (width * height).to_u64()
+            let f = fonts[font]
+            let m = f.mask(f.glyph_id(code)?, size.to_i64() * ONE, quarter.to_i64() * ONE / 4, 0)?
+            let s = score(m, left, top, width, height, d.view_of()[at..at + area])
+            at += area
+            checked += 1
+            if s.ssim < 0.95 || s.ink < 0.95 || s.ink > 1.05 {
+                misses.push("$font ${size}px U+${hex(code)} +$quarter")
+            }
+        }
+        assert checked == 424
+        // docs/fonts.md explains these. A new miss fails here, and so does a fixed one, until the
+        // list says so.
+        misses.sort()
+        assert misses == std.sys.Fs.read_text("pkg/font/testdata/known_misses.txt")?.trim().lines()
+    }
+}

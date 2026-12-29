@@ -102,6 +102,8 @@ The first and last rows are this package. The two in the middle are experiments 
 - SSIM: the hyphen and em dash in Poppins Regular at 96 px, 0.88 to 0.89, and at 12 px the equals sign and em dash in PT Serif Regular, 0.94, and the equals sign in PT Serif Bold, 0.70 to 0.77.
 - Ink: 164 at 12 px, 67 at 16 px, 32 at 24 px, none at 48 px, 2 at 96 px and none at 160 px. The worst is 14.6% too little. About half are the characters `. : ; = + "`.
 
+`reference_tests.blood` checks a stored sample of 424 of these drawings on every platform. 42 miss a pass line, and `testdata/known_misses.txt` lists them. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
+
 Fractional y offsets have no reference, because Chromium does not draw them.
 
 ## Speed
