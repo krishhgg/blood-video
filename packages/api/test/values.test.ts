@@ -143,6 +143,18 @@ test("a diagnostic never has half of a surrogate pair", () => {
   assert.deepEqual([feature, message, fix], ["a\ufffd", "\ufffdb", "\ud83d\ude00 c\ufffd"]);
 });
 
+test("the quick check of the usual case lets no mistake through", () => {
+  const wrong: [number[], unknown[], object, RegExp][] = [
+    [[0, 0], [0, 1], {}, /increasing/], [[1, 0], [0, 1], {}, /increasing/], [[0, 2, 1], [0, 1, 2], {}, /increasing/], [[0, NaN], [0, 1], {}, /finite/], [[0, 1], [0, Infinity], {}, /finite/],
+    [[0, 1], [0], {}, /length/], [[], [], {}, /at least 1/], [[0, 1], ["0", "1"], {}, /only numbers/], [[0, 1], [0, 1], { outputType: "color" }, /only numbers/], [[0, 1], [0, 1], { extrapolateRight: "none" }, /none/],
+    [[0, 1], [0, 1], { posterize: 0 }, /posterize/], [[0, 1], [0, 1], { output: "x" }, /output/], [[0, 1], [0, 1], { easing: [] }, /easing/], [[0, 1], [0, 1], { easing: 123 }, /easing/], [[0, 1], [0, 1], { easing: null }, /easing/],
+  ];
+  for (const [input, output, options, message] of wrong) assert.throws(() => interpolate(0.5, input, output as number[], options), message, JSON.stringify([input, output, options]));
+  for (const [options, message] of [[{ fps: 0 }, /fps/], [{ fps: 22.9 }, /22.9 fps/], [{ fps: NaN }, /fps/], [{ config: { damping: 0 } }, /damping/], [{ config: { damping: -1 } }, /damping/], [{ durationRestThreshold: -1 }, /threshold/], [{ durationRestThreshold: NaN }, /threshold/]] as const) {
+    assert.throws(() => spring({ frame: 4, fps: 30, ...options }), message, JSON.stringify(options));
+  }
+});
+
 for (const set of ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady"]) {
   const file = join(import.meta.dirname, `observed-${set}.json`);
   if (!existsSync(file)) continue;

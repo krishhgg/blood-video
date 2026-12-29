@@ -65,6 +65,8 @@ function checkFinite(name: string, value: number) {
 }
 
 function check(caller: string, fps: number, { damping }: SpringConfig, threshold: number) {
+  // The usual case goes first, because each check below makes its text even if it is not needed.
+  if (Number.isFinite(fps) && fps >= LOWEST_FPS && (damping === undefined || damping > 0) && Number.isFinite(threshold) && threshold >= 0) return;
   checkFinite(`${caller}: fps`, fps);
   if (fps <= 0) throw new Error(`${caller}: fps must be more than 0, but got ${fps}`);
   if (damping !== undefined && damping <= 0) throw new Error(`${caller}: damping must be more than 0, but got ${damping}. The spring would never stop.`);

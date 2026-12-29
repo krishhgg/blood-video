@@ -4,7 +4,8 @@ import { DefaultEventPriority } from "react-reconciler/constants.js";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork } from "./environment.ts";
 import { refuse } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
-import { type Container, HostElement, type HostNode, HostText, ID_PREFIX, place, type Props, take } from "./tree.ts";
+import { ID_PREFIX } from "./style.ts";
+import { type Container, HostElement, type HostNode, HostText, onlyText, place, type Props, take } from "./tree.ts";
 
 let commits = 0;
 /** Grows each time React changes the tree. */
@@ -60,7 +61,9 @@ const reconciler = createReconciler({
   createTextInstance: (text: string) => new HostText(text),
   appendInitialChild: (parent: Container, child: HostNode) => void parent.children.push(child),
   finalizeInitialChildren: () => false,
-  shouldSetTextContent: () => false,
+  // Text that is an only child belongs to its element, which saves React a whole component for it.
+  shouldSetTextContent: (_type: string, props: Props) => onlyText(props) !== null,
+  resetTextContent: (node: HostElement) => void (node.children = []),
   appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
   appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
   insertBefore: place,
