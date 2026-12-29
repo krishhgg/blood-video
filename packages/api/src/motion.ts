@@ -15,39 +15,62 @@ export interface Fiber {
   child: Fiber | null;
   sibling: Fiber | null;
 }
-/** An element such as a <div>. */
-const HOST = 5;
 /** The provider of a context. */
 const PROVIDER = 10;
 
 /** An internal mark of the packages, on every component of theirs. A test fails if a new version no longer has it. */
-const MOTION = Symbol.for("motionComponentSymbol");
+const NAME = "motionComponentSymbol";
+const MOTION = Symbol.for(NAME);
+/** The packages ask for the mark when they load. */
+let isLoaded = false;
+const symbolFor = Symbol.for;
+Symbol.for = (name) => {
+  if (name === NAME) isLoaded = true;
+  return symbolFor(name);
+};
 const isMotion = ({ elementType }: Fiber): boolean => Object(elementType) === elementType && MOTION in (elementType as object);
 
 /** The props with which each one was first rendered. */
 const firstProps = new WeakMap<Fiber, Record<string, unknown>>();
 const firstOf = (fiber: Fiber) => firstProps.get(fiber) ?? (fiber.alternate === null ? undefined : firstProps.get(fiber.alternate));
 
-/** Whether a new element belongs to such a component. Those further up have been found with the element around this one. */
-export function meetMotion(element: Fiber): boolean {
+/** Every component of a tree, from the outside in. */
+function visitMotion(fiber: Fiber, meet: (fiber: Fiber) => void): void {
+  if (isMotion(fiber)) meet(fiber);
+  for (let child = fiber.child; child !== null; child = child.sibling) visitMotion(child, meet);
+}
+/**
+ * To be called for each tree that React has finished. Remembers the props of components that are new in it, also of one that draws
+ * nothing yet: it has read its props all the same. Returns whether there is any.
+ */
+export function meetMotion(top: Fiber): boolean {
   let found = false;
-  for (let above = element.return; above !== null && above.tag !== HOST; above = above.return) {
-    if (!isMotion(above)) continue;
-    if (firstOf(above) === undefined) firstProps.set(above, above.memoizedProps);
-    found = true;
+  // Projects without the packages do not pay for the search.
+  if (isLoaded) {
+    visitMotion(top, (fiber) => {
+      found = true;
+      if (firstOf(fiber) === undefined) firstProps.set(fiber, fiber.memoizedProps);
+    });
   }
   return found;
 }
 
 // The packages read most props only when a component is first rendered. So a change within one frame is an error, except where they
 // were seen to read the new value. Anything that is not listed here counts as a change that they miss. test/motion.test.ts checks each one.
-export const READ_ANEW = ["children", "className", "id", "title", "src", "href", "alt", "d", "viewBox", "ref"];
-/** In `style`, as long as the values are text or numbers. Not with `layout`, for which the packages keep some of them. */
+// Only text, numbers and the like: the packages keep an object, such as one from useMotionValue(). `children` may be anything.
+export const READ_ANEW = (
+  "className id title src href alt width height d viewBox points x y x1 y1 x2 y2 cx cy r rx ry dx dy fill fillOpacity stroke strokeWidth strokeOpacity strokeLinecap " +
+  "strokeLinejoin strokeDasharray strokeDashoffset opacity transform clipPath mask offset preserveAspectRatio"
+).split(" ");
+/** In `style`. Not with `layout`, for which the packages keep some of them. */
 export const STYLES_READ_ANEW = (
-  "background backgroundColor backgroundImage backgroundPosition backgroundSize border borderColor borderRadius borderWidth bottom boxShadow clipPath color display fill filter " +
-  "flexBasis flexGrow fontFamily fontSize fontWeight gap height inset left letterSpacing lineHeight margin marginBottom marginLeft marginRight marginTop maxHeight maxWidth " +
-  "minHeight minWidth objectFit opacity outline overflow padding paddingBottom paddingLeft paddingRight paddingTop position right stroke strokeDasharray strokeDashoffset " +
-  "strokeWidth textAlign textShadow top transform visibility width zIndex"
+  "alignContent alignItems alignSelf aspectRatio backdropFilter background backgroundColor backgroundImage backgroundPosition backgroundRepeat backgroundSize border " +
+  "borderBottom borderColor borderLeft borderRadius borderRight borderStyle borderTop borderWidth bottom boxShadow boxSizing clipPath color columnGap cursor display fill " +
+  "fillOpacity filter flex flexBasis flexDirection flexGrow flexShrink flexWrap fontFamily fontSize fontStyle fontWeight gap gridArea gridColumn gridRow " +
+  "gridTemplateColumns gridTemplateRows height inset justifyContent justifyItems justifySelf left letterSpacing lineHeight margin marginBottom marginLeft marginRight " +
+  "marginTop maskImage maxHeight maxWidth minHeight minWidth mixBlendMode objectFit objectPosition opacity order outline overflow overflowX overflowY padding paddingBottom " +
+  "paddingLeft paddingRight paddingTop pointerEvents position right rowGap stroke strokeDasharray strokeDashoffset strokeOpacity strokeWidth textAlign textDecoration " +
+  "textOverflow textShadow textTransform top transform userSelect verticalAlign visibility whiteSpace width wordBreak zIndex"
 ).split(" ");
 
 type Values = Record<string, unknown>;
@@ -69,10 +92,16 @@ const namesOf = (a: Values, b: Values) => [...new Set([...Object.keys(a), ...Obj
 /** The names of the props and styles whose new value the component may have missed. */
 function missed(now: Values, first: Values): string[] {
   const hasLayout = isSet(now["layout"]) || now["layoutId"] !== undefined;
-  const isRead = (name: string) => READ_ANEW.includes(name) || name.startsWith("data-") || name.startsWith("aria-");
-  const found = namesOf(now, first).filter((name) => name !== "style" && !isRead(name) && !same(now[name], first[name]));
+  const isValue = (value: unknown) => Object(value) !== value;
+  const isHandler = (value: unknown) => typeof value === "function" || value === undefined;
+  const isRead = (name: string, a: unknown, b: unknown) =>
+    name === "children" ||
+    (isValue(a) && isValue(b) && (READ_ANEW.includes(name) || name.startsWith("data-") || name.startsWith("aria-"))) ||
+    // Without a page nobody calls them, neither for an event nor when an animation begins or ends.
+    (/^on[A-Z]/.test(name) && isHandler(a) && isHandler(b));
+  const found = namesOf(now, first).filter((name) => name !== "style" && !isRead(name, now[name], first[name]) && !same(now[name], first[name]));
   const [style, firstStyle] = [now["style"] ?? {}, first["style"] ?? {}] as [Values, Values];
-  const isStyleRead = (name: string) => !hasLayout && (STYLES_READ_ANEW.includes(name) || name.startsWith("--")) && Object(style[name]) !== style[name] && Object(firstStyle[name]) !== firstStyle[name];
+  const isStyleRead = (name: string) => !hasLayout && (STYLES_READ_ANEW.includes(name) || name.startsWith("--")) && isValue(style[name]) && isValue(firstStyle[name]);
   return [...found, ...namesOf(style, firstStyle).filter((name) => !isStyleRead(name) && !same(style[name], firstStyle[name]))];
 }
 
@@ -80,19 +109,20 @@ const isSet = (value: unknown) => value !== undefined && value !== null && value
 /** From useAnimation(). They start an animation later. */
 const isControls = (value: unknown) => typeof value === "object" && value !== null && typeof (value as { start?: unknown }).start === "function";
 
-/** Names of variants. A component that has one in any of these props does not take those of its parents. */
+/** Names of variants. A component that has one in any of these props does not start as its parents do. */
 const isLabel = (value: unknown): value is string | string[] => typeof value === "string" || Array.isArray(value);
-const NAMING = ["initial", "animate", "whileInView", "whileFocus", "whileHover", "whileTap", "whileDrag", "exit"];
+const NAMING = ["initial", "animate", "whileInView", "whileFocus", "whileHover", "whileTap", "whileDrag", "whilePinch", "exit"];
 const isNaming = (props: Values) => isControls(props["animate"]) || NAMING.some((name) => isLabel(props[name]));
 
-/** Whether a parent moves this one to a variant that it has. */
+/** Whether a parent moves this one to a variant that it has, from somewhere else. A browser does so if this one appears later. */
 function movesWithParent(fiber: Fiber): boolean {
-  const { variants, inherit } = fiber.memoizedProps;
-  if (!isPlain(variants) || isNaming(fiber.memoizedProps) || inherit === false) return false;
+  const { variants, inherit, initial, animate: own } = fiber.memoizedProps;
+  if (!isPlain(variants) || own !== undefined || inherit === false) return false;
+  if ((initial === undefined || initial === false) && !isNaming(fiber.memoizedProps)) return false;
   for (let above = fiber.return; above !== null; above = above.return) {
     if (!isMotion(above)) continue;
     const { animate, inherit: goesOn } = above.memoizedProps;
-    if (isNaming(above.memoizedProps)) return isLabel(animate) && [animate].flat().some((name) => name in variants);
+    if (isNaming(above.memoizedProps)) return isLabel(animate) && [animate].flat().some((name) => Object.hasOwn(variants, name));
     if (goesOn === false) return false;
   }
   return false;
@@ -117,8 +147,8 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
   if (isSet(now["animate"]) && (now["initial"] !== false || isControls(now["animate"]))) {
     moves("animate", isControls(now["animate"]) ? IN_STYLE : `${IN_STYLE} They also work in animate if this component itself has initial={false}. That prop on <AnimatePresence> is not enough.`);
   }
-  // Without an `initial` of its own it starts as its parent does, and the parent is reported.
-  if (!isSet(now["animate"]) && now["initial"] !== undefined && now["initial"] !== false && movesWithParent(fiber)) moves("animate of a parent", `${IN_STYLE} Or remove initial here, or set it to false.`);
+  // One that starts as its parent does is fine if the parent is.
+  if (movesWithParent(fiber)) moves("animate of a parent", `${IN_STYLE} Or set inherit={false} here.`);
   if (isSet(now["whileInView"])) moves("whileInView", IN_STYLE);
   for (const name of missed(now, firstOf(fiber) ?? now)) {
     found.push(problem("motionComponent", `${name} on a motion component`, "it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change.", source));
@@ -132,10 +162,6 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
 /** What is wrong with the motion components in a finished tree. */
 export function motionProblems(top: Fiber): Diagnostic[] {
   const found: Diagnostic[] = [];
-  const visit = (fiber: Fiber) => {
-    if (isMotion(fiber)) found.push(...problemsOf(fiber));
-    for (let child = fiber.child; child !== null; child = child.sibling) visit(child);
-  };
-  visit(top);
+  visitMotion(top, (fiber) => void found.push(...problemsOf(fiber)));
   return found;
 }

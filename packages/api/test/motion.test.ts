@@ -22,7 +22,8 @@ async function drawn(name: string, at: number, from = { host, replayer }) {
   while (element?.children?.[0]?.tag !== undefined) element = element.children[0];
   const style = Object.fromEntries((element?.style ?? []) as [string, string][]);
   const others = result.diagnostics.filter(({ code }) => code !== "BV3016");
-  assert.deepEqual(others, [], name);
+  // From motionValue() at the top of the fixture's module.
+  assert.deepEqual(others.map(({ severity, code, message }) => [severity, code, message.startsWith("while the project loads")]), [["warning", "BV3008", true]], name);
   return { style, found: result.diagnostics.filter(({ code }) => code === "BV3016") };
 }
 
@@ -32,10 +33,10 @@ test("the packages still have the mark by which their components are found", () 
 });
 
 test("values from the frame are right in every order of the frames, without a report", async () => {
-  for (const name of ["initial=false", "initial=false in framer-motion", "initial=false in createElement", "initial=false in motion.create", "initial=false and variants", "style", "style in LazyMotion", "initial alone", "whileHover and whileTap", "a component that comes later", "a child like its parent", "a child with initial=false", "a child without that variant", "a child with inherit=false"]) {
+  for (const name of ["initial=false", "initial=false in framer-motion", "initial=false in createElement", "initial=false in motion.create", "initial=false and variants", "style", "style in LazyMotion", "initial alone", "whileHover and whileTap", "a component that comes later", "a child like its parent", "a child with initial=false", "a child without that variant", "a child with inherit=false", "a child with animate=false", "a child with a variant named like a method", "a component that draws nothing at first", "a component that draws only text at first"]) {
     for (const at of [15, 30, 3, 15, 16, 30]) {
       const { style, found } = await drawn(name, at);
-      const isThere = name !== "a component that comes later" || at >= 15;
+      const isThere = !name.startsWith("a component that") || at >= 15;
       assert.deepEqual([style, found], [isThere ? { opacity: String(at / 30), transform: `translateX(${at}px)` } : {}, []], `${name} at ${at}`);
     }
   }
@@ -56,35 +57,52 @@ test("what moves by real time is an error at its place, however it is written", 
 });
 
 test("a child that starts on its own and then follows its parent is an error", async () => {
-  for (const name of ["a child with its own initial", "a child with initial=true"]) {
+  for (const name of ["a child with its own initial", "a child with initial=true", "a child with a named initial", "a child with a named gesture"]) {
     const { found } = await drawn(name, 3);
     assert.deepEqual(found.map(({ severity, feature, source }) => [severity, feature, source?.file]), [["error", "animate of a parent on a motion component", "src/index.tsx"]], name);
   }
 });
 
-test("every prop and style that counts as read anew is", async () => {
-  // Children are the text, and a ref is not drawn.
-  const props = [...READ_ANEW.filter((name) => name !== "children" && name !== "ref"), "data-a", "aria-label"];
+test("every prop and style that counts as read anew is, in HTML and in SVG", async () => {
+  const props = [...READ_ANEW, "data-a", "aria-label"];
   const styles = [...STYLES_READ_ANEW, "--own"];
-  const result = await frame(host, names.get("late, and read anew")!, 0, { name: "late, and read anew", props, styles });
-  const [element] = replayer.apply(result.bytes).tree();
-  assert.deepEqual(result.diagnostics, []);
-  assert.deepEqual(element!.children, [{ text: "text 2" }]);
-  assert.equal(element!.className, "className 2");
-  assert.deepEqual(new Set(element!.attributes!.map(([, value]) => value)), new Set(props.filter((name) => name !== "className").map((name) => `${name} 2`)));
-  assert.deepEqual(element!.style!.map(([, value]) => value).sort(), styles.map((name) => `${name} 2`).sort());
+  for (const name of ["late, and read anew", "late, and read anew in svg", "late, and read anew in path"]) {
+    const result = await frame(host, names.get(name)!, 0, { name, props, styles });
+    const [element] = replayer.apply(result.bytes).tree();
+    assert.deepEqual(result.diagnostics.filter(({ code }) => code === "BV3016"), [], name);
+    assert.deepEqual(element!.children, [{ text: "text 2" }], name);
+    assert.equal(element!.className, "className 2", name);
+    assert.deepEqual(element!.attributes!.map(([, value]) => value).sort(), props.filter((prop) => prop !== "className").map((prop) => `${prop} 2`).sort(), name);
+    assert.deepEqual(element!.style!.map(([, value]) => value).sort(), styles.map((style) => `${style} 2`).sort(), name);
+  }
+});
+
+test("a new handler is no error, and no handler is ever called", async () => {
+  // Those of motion are from its list of props. The others are examples from the page.
+  const on = "Click Focus Blur Load Scroll PointerDown MouseEnter AnimationEnd TransitionEnd Update AnimationStart AnimationComplete BeforeLayoutMeasure LayoutMeasure LayoutAnimationStart LayoutAnimationComplete ViewportEnter ViewportLeave HoverStart HoverEnd Tap TapStart TapCancel Pan PanStart PanSessionStart PanEnd Drag DragStart DragEnd DirectionLock DragTransitionEnd MeasureDragConstraints".split(" ").map((name) => `on${name}`);
+  for (const at of [0, 20]) {
+    const result = await frame(host, names.get("late handlers")!, at, { name: "late handlers", on });
+    assert.deepEqual(result.diagnostics.filter(({ code }) => code === "BV3016"), []);
+    replayer.apply(result.bytes);
+  }
+  assert.equal(quickjs.run("called.join()"), "");
 });
 
 test("any other change while the frame waits is an error", async () => {
-  const wrong = { initial: ["late initial", "late initial=false"], variants: ["late variants", "late variants on a child", "late loop"], custom: ["late custom"], transformTemplate: ["late transformTemplate"], translateX: ["late translateX"], pathRotation: ["late pathRotation"], opacity: ["late opacity with layout"], borderRadius: ["late borderRadius with layoutId"], "new-prop": ["late unknown"], newStyle: ["late unknown style"] };
+  const wrong = { initial: ["late initial", "late initial=false"], variants: ["late variants", "late variants on a child", "late loop"], custom: ["late custom"], transformTemplate: ["late transformTemplate"], translateX: ["late translateX"], pathRotation: ["late pathRotation"], opacity: ["late opacity with layout", "late opacity of useMotionValue"], ref: ["late ref"], d: ["late d of useMotionValue"], onClick: ["late onClick that is text"], borderRadius: ["late borderRadius with layoutId"], "new-prop": ["late unknown"], newStyle: ["late unknown style"] };
   for (const [prop, uses] of Object.entries(wrong)) for (const name of uses) {
     const { found } = await drawn(name, 4);
     assert.deepEqual(found.filter(({ severity }) => severity === "error").map(({ feature, fix }) => [feature, /Define functions outside/.test(fix)]), [[`${prop} on a motion component`, true]], name);
   }
+  // A component that draws no element at first has read its props all the same. It has a prop of its own, too, which we do not know.
+  for (const name of ["late x after nothing", "late x after text", "late x after nothing twice"]) {
+    const { found } = await drawn(name, 4);
+    assert.deepEqual(found.map(({ severity, feature }) => [severity, feature]), ["shown", "x"].map((prop) => ["error", `${prop} on a motion component`]), name);
+  }
 });
 
 test("a value that changes while the frame waits is right or an error", async () => {
-  for (const [name, style] of [["late opacity", { opacity: "0.5" }], ["late, but shown only then", { opacity: "0.5" }], ["late, with equal values", { transform: "translateX(5px)", opacity: "0.5" }], ["late, without a prototype", { opacity: "0.5" }], ["animate in isStatic", { opacity: "0.3" }], ["late in isStatic", { transform: "translateX(20px)" }]] as const) {
+  for (const [name, style] of [["late opacity", { opacity: "0.5" }], ["late, but shown only then", { opacity: "0.5" }], ["late, with equal values", { transform: "translateX(5px)", opacity: "0.5" }], ["late, without a prototype", { opacity: "0.5" }], ["animate in isStatic", { opacity: "0.3" }], ["rendered again without a wait", { opacity: "0.5", "flex-direction": "row" }], ["late in isStatic", { transform: "translateX(20px)" }]] as const) {
     assert.deepEqual(await drawn(name, 4), { style, found: [] }, name);
   }
   for (const prop of ["animate", "x", "originX"]) {

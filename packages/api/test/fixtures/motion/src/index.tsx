@@ -1,10 +1,31 @@
 import { motion as older } from "framer-motion";
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, motion, useAnimation } from "motion/react";
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, motion, motionValue, useAnimation } from "motion/react";
 import * as m from "motion/react-m";
 import { type CSSProperties, createElement, Fragment, type ReactNode, useEffect, useState } from "react";
 import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
 
 const Box = motion.create((props: { style?: CSSProperties; children?: ReactNode }) => <b style={props.style}>{props.children}</b>);
+/** Draws no element until it is shown. */
+const Quiet = motion.create(({ shown, instead = null, style }: { shown: boolean; instead?: string | null; style?: CSSProperties }) => (shown ? <b style={style} /> : <>{instead}</>));
+/** Three rounds: nothing, nothing, and then an element, with a new x in the second round only. */
+function Twice({ value }: { value: number }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => void (value === 2 && setShown(true)), [value]);
+  return <Quiet shown={shown} style={{ x: value }} />;
+}
+const LINES = [motionValue("M0 0"), motionValue("M1 1")];
+const NUMBER = motionValue(0.5);
+/** Counts its calls. */
+const called: string[] = [];
+(globalThis as { called?: unknown }).called = called;
+let handlerNames: string[] = [];
+const handlers = () => Object.fromEntries(handlerNames.map((name) => [name, () => void called.push(name)]));
+/** As many projects find out that they run in a browser. */
+function Again() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return <motion.p onClick={() => {}} onUpdate={() => {}} style={{ opacity: 0.5, flexDirection: mounted ? "row" : "column" }} />;
+}
 const V = { hidden: { opacity: 0 }, shown: { opacity: 1 } };
 const BY_CUSTOM = { now: (value: number) => ({ opacity: value / 4 }) };
 const loop = () => {
@@ -43,12 +64,20 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "late, with equal values": () => <Late show={(value) => <motion.p title={`${value}`} initial={false} animate={{ opacity: [0.25, 0.5] }} style={{ x: 5 }} />} />,
 
   "late, and read anew": () => <Late show={(value) => <motion.p {...anew(value)}>{`text ${value}`}</motion.p>} />,
+  "late, and read anew in svg": () => <Late show={(value) => <motion.svg {...anew(value)}>{`text ${value}`}</motion.svg>} />,
+  "late, and read anew in path": () => <Late show={(value) => <motion.path {...anew(value)}>{`text ${value}`}</motion.path>} />,
+  "late handlers": () => <Late show={() => <motion.p {...handlers()} initial={false} animate={{ opacity: 0.5 }} />} />,
+  "rendered again without a wait": () => <Again />,
+  "a component that draws nothing at first": (f) => <><i /><Quiet shown={f >= 15} style={{ opacity: f / 30, x: f }} /></>,
+  "a component that draws only text at first": (f) => <><i /><Quiet shown={f >= 15} instead="text" style={{ opacity: f / 30, x: f }} /></>,
   "late, without a prototype": () => <Late show={() => <motion.p initial={false} animate={Object.assign(Object.create(null) as object, { opacity: 0.5 })} />} />,
   "late in isStatic": () => <MotionConfig isStatic><Late show={(value) => <motion.p style={{ x: value * 10 }} />} /></MotionConfig>,
   "animate in isStatic": () => <MotionConfig isStatic><motion.p initial={{ opacity: 0.3 }} animate={{ opacity: 1 }} /></MotionConfig>,
   "a child like its parent": (f) => <motion.div initial={false} animate="now"><motion.p variants={{ now: { opacity: f / 30, x: f } }} /></motion.div>,
   "a child with initial=false": (f) => <motion.div initial={false} animate="now"><motion.p initial={false} variants={{ now: { opacity: f / 30, x: f } }} /></motion.div>,
   "a child without that variant": (f) => <motion.div initial={false} animate="now"><motion.p initial={{ opacity: f / 30, x: f }} variants={{ other: { opacity: 0 } }} /></motion.div>,
+  "a child with animate=false": (f) => <motion.div initial={false} animate="now"><motion.p animate={false} initial={{ opacity: f / 30, x: f }} variants={{ now: { opacity: 0 } }} /></motion.div>,
+  "a child with a variant named like a method": (f) => <motion.div initial={false} animate="toString"><motion.p initial={{ opacity: f / 30, x: f }} variants={{ other: { opacity: 0 } }} /></motion.div>,
   "a child with inherit=false": (f) => <motion.div initial={false} animate="now"><motion.p inherit={false} initial={{ opacity: f / 30, x: f }} variants={{ now: { opacity: 0 } }} /></motion.div>,
 
   // They move by real time.
@@ -64,6 +93,8 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "variants on a child": () => <motion.div initial="hidden" animate="shown"><motion.b variants={V} /></motion.div>,
   "a child with its own initial": () => <motion.div initial={false} animate="shown"><motion.b initial={{ opacity: 0.2 }} variants={V} /></motion.div>,
   "a child with initial=true": () => <motion.div initial={false} animate={["shown"]}><motion.i><motion.b initial variants={V} /></motion.i></motion.div>,
+  "a child with a named initial": () => <motion.div initial={false} animate="shown"><motion.b initial="hidden" variants={V} /></motion.div>,
+  "a child with a named gesture": () => <motion.div initial={false} animate="shown"><motion.b {...{ whilePinch: "hidden" }} variants={V} /></motion.div>,
   "controls": () => <Controls initial={{ opacity: 0 }} />,
   "controls with initial=false": () => <Controls initial={false} />,
   "first in AnimatePresence": () => <AnimatePresence initial={false}><motion.p key="a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} /></AnimatePresence>,
@@ -82,6 +113,13 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "late pathRotation": () => <Late show={(value) => <motion.path style={{ pathRotation: value * 10 } as never} />} />,
   "late opacity with layout": () => <Late show={(value) => <motion.p layout style={{ opacity: value / 4 }} />} />,
   "late borderRadius with layoutId": () => <Late show={(value) => <motion.p layoutId="a" style={{ borderRadius: value }} />} />,
+  "late ref": () => <Late show={() => <motion.p ref={() => {}} />} />,
+  "late d of useMotionValue": () => <Late show={(value) => <motion.path d={value === 1 ? LINES[0] : LINES[1]} />} />,
+  "late opacity of useMotionValue": () => <Late show={(value) => <motion.p style={{ opacity: value === 1 ? 0.2 : NUMBER }} />} />,
+  "late x after nothing": () => <Late show={(value) => <Quiet shown={value === 2} style={{ x: value }} />} />,
+  "late x after text": () => <Late show={(value) => <Quiet shown={value === 2} instead="text" style={{ x: value }} />} />,
+  "late x after nothing twice": () => <Late show={(value) => <Twice value={value} />} />,
+  "late onClick that is text": () => <Late show={(value) => <motion.p {...{ onClick: `${value}` as never }} />} />,
   "late unknown": () => <Late show={(value) => <motion.p {...{ "new-prop": value }} />} />,
   "late unknown style": () => <Late show={(value) => <motion.p style={{ newStyle: value } as never} />} />,
   "late loop": () => <Late show={() => <motion.p initial={false} animate="now" variants={loop()} />} />,
@@ -92,7 +130,8 @@ const uses: Record<string, (f: number) => ReactNode> = {
   layout: (f) => <motion.p layout style={{ width: f }} />,
   layoutId: () => <motion.p layoutId="a" />,
 };
-const Use = ({ name, props = [], styles = [] }: { name: string; props?: string[]; styles?: string[] }) => {
+const Use = ({ name, props = [], styles = [], on = [] }: { name: string; props?: string[]; styles?: string[]; on?: string[] }) => {
+  handlerNames = on;
   anew = (value) => ({ ...Object.fromEntries(props.map((prop) => [prop, `${prop} ${value}`])), style: Object.fromEntries(styles.map((style) => [style, `${style} ${value}`])) });
   return <Fragment>{uses[name]!(useCurrentFrame())}</Fragment>;
 };

@@ -49,12 +49,8 @@ const reconciler = createReconciler({
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: true,
-  createInstance(type: string, props: Props, container: MountContainer, _context: null, fiber: Fiber) {
+  createInstance(type: string, props: Props) {
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
-    if (meetMotion(fiber)) {
-      container.hasMotion = true;
-      startNextFrameFresh();
-    }
     return new HostElement(type, props);
   },
   createTextInstance: (text: string) => new HostText(text),
@@ -87,7 +83,13 @@ const reconciler = createReconciler({
   resetAfterCommit(container: MountContainer) {
     commits++;
     // The tree that React has just finished. It becomes the current one right after this.
-    if (((container.root!.current.alternate?.subtreeFlags ?? 0) & VISIBILITY) !== 0) container.mayWait = true;
+    const finished = container.root!.current.alternate;
+    if (finished === null) return;
+    if ((finished.subtreeFlags & VISIBILITY) !== 0) container.mayWait = true;
+    if (meetMotion(finished)) {
+      container.hasMotion = true;
+      startNextFrameFresh();
+    }
   },
   preparePortalMount: nothing,
   // React would show a loaded component a little later, to avoid flicker. A frame has to have it at once.
