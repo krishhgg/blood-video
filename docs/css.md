@@ -80,6 +80,24 @@ Two results differ from what one may expect, and follow Chromium:
 
 In random layouts all others are at most 1/32 px off, except for a few flex layouts that are 3/64 px off, because Chromium rounds a share of the free space another way. We have not found the rule. The recorded layouts have none of these.
 
+## Text
+
+Text is read and its font is chosen, but there are no lines yet, so every text is still refused with BV5001. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
+
+- **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
+- **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
+- **BV4006:** the font has no glyph for a character, or needs a font feature that is not supported.
+
+These are refused with BV5001:
+
+| Refused | What to do |
+|---|---|
+| Images, blocks and flex boxes in a line of text | Put the text next to them into an element of its own, for example as flex items. |
+| Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
+| An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
+| `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
+| A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -89,6 +107,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. The pages in `fixtures/layout` that have no text must match exactly.
+
+`record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones.
 
 `words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 

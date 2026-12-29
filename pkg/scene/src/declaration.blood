@@ -64,14 +64,15 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
     let current = c.style.text.color
     match name {
         "color" => c.style.text.color = read_color(mut v, current)?,
+        // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
         "font-size" => c.style.text.size = match read_length(mut v, em)? {
             .Px(size) if size >= 0.0 => std.f64.min(size, MAX_FONT_SIZE),
             .Percent(p) if p >= 0.0 => std.f64.min(em * p / 100.0, MAX_FONT_SIZE),
             _ => fail BadValue {},
-        },
+        }.to_f32().to_f64(),
         "font-family" => c.style.text.families = read_families(mut v)?,
         "font-weight" => c.style.text.weight = read_weight(mut v)?,
-        "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", true), ("normal", true), ("none", false)])?,
+        "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,

@@ -10,6 +10,8 @@ priv const MAX_UNITS: i64 = 2147483647
 
 /// Rounds towards zero.
 priv fn units(px: f64) -> i64 { limit((px * 64.0).trunc()) }
+/// To the nearest 1/64 px. Only line heights have it.
+priv fn rounded(px: f64) -> f64 { (px * 64.0 + 0.5).floor() / 64.0 }
 priv fn limit(x: f64) -> i64 { std.f64.clamp(x, -2147483647.0, 2147483647.0).to_i64() }
 priv fn limited(x: i64) -> i64 { std.num.clamp(x, -MAX_UNITS, MAX_UNITS) }
 

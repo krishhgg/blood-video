@@ -353,8 +353,8 @@ priv fn stack(boxes: Vec<LayoutBox>, at: u64, inside: Inside, holds: bool, write
 pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub found: Findings }
 
 /// Lays out a tree in a frame of this size, in pixels.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, width: u32, height: u32) -> Laid {
-    let Builder { boxes, found } = build(t, images, Findings { list: [] })
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid {
+    let Builder { boxes, found } = build(t, images, faces, Findings { list: [] })
     let n = boxes.len()
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {

@@ -97,7 +97,7 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
 /// A CSS `font-size` in pixels as Chromium uses it: cut to two decimals, in 32 bits, so that 8.4 gives
 /// 8.39. Recorded in `testdata/widths.tsv`. A negative size stays negative.
 pub fn page_size(v: f64) -> i64 {
-    if v < 0.0 { px(v) } else { px(((v.to_f32() * 100.0).trunc() / 100.0).to_f64()) }
+    if v < 0.0 { std.num.min(px(v), -1) } else { px(((v.to_f32() * 100.0).trunc() / 100.0).to_f64()) }
 }
 
 /// The size that Chromium draws text at, from its `page_size` and before any transform. Below 256 px it
@@ -113,7 +113,6 @@ priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
         let width = to_px(advance_of(f, units, 64 * ONE)).to_f32() * (to_px(size).to_f32() / 64.0)
         return (width.to_f64() * 65536.0).to_i64()
     }
-    // With 16 units per em and `MAX_SIZE`, this comes close to the largest i64.
     mul_div(units, mul_div(size, 64, f.units), 64)
 }
 

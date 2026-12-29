@@ -1,4 +1,4 @@
 Package {
     name: "bvideo.scene"
-    deps: [Dep { name: "bvideo.contract" }]
+    deps: [Dep { name: "bvideo.contract" }, Dep { name: "font" }]
 }
