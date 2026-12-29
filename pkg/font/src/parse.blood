@@ -45,7 +45,7 @@ pub struct Font {
     priv gpos: Option<Table>
     priv gsub: Option<Table>
     priv gdef: Option<Table>
-    priv hvar: Option<Table>
+    priv hvar: Option<Widths>
     priv axis: Option<Axis>
 }
 
@@ -90,13 +90,12 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
             fail Unsupported { feature, tag: tag_text(tag) }
         }
     }
-    let hvar = dir.find(HVAR)
     let axis: Option<Axis> = match dir.find(FVAR) {
         .Some(t) => Option.Some(read_axis(d, t, dir.find(AVAR))?),
         .None => .None,
     }
     // Without HVAR the widths follow from the outlines.
-    if axis.is_some() && hvar.is_none() { fail Unsupported { feature: .VariableFont, tag: tag_text(HVAR) } }
+    if axis.is_some() && dir.find(HVAR).is_none() { fail Unsupported { feature: .VariableFont, tag: tag_text(HVAR) } }
     let gsub = dir.find(GSUB)
     let gpos = dir.find(GPOS)
     for tag in [0x6D6F7278u32, 0x6D6F7274, 0x6B657278] {
@@ -128,6 +127,12 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let glyf = dir.require(GLYF)?
     let outlines = Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }
     check_glyphs(outlines, d)?
+
+    let hvar: Option<Widths> = .None
+    if dir.find(HVAR) is .Some(t) {
+        if t.len == 0 { fail malformed(t, 0, .Truncated) }
+        hvar = .Some(read_widths(d, t))
+    }
 
     let line = Line {
         ascent: i16_at(d, hhea, 4)?
