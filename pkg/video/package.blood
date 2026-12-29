@@ -1,3 +1,4 @@
 Package {
     name: "bvideo"
+    deps: [Dep { name: "timeline", source: .Blood }]
 }
