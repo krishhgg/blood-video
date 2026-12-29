@@ -1,12 +1,15 @@
-# Builds curves.ttf: curves that bend by almost as much as the limits where a browser adds pieces.
+# Builds curves.ttf: curves that show how a browser turns them into straight pieces.
 #
 #   pip install fonttools==4.63.0
 #   python3 pkg/font/testdata/curves_font.py      (from the repository root)
 #
-# Each glyph is one random curve that never turns up or down, closed by a straight line. Drawn at
-# 64 px, 64 units are one pixel. 60 curves bend by 3.75 px, 40 by 15.75 and 10 by 63.75, all
+# Drawn at 64 px, 64 units are one pixel. First random curves that never turn up or down, each closed
+# by a straight line, that bend by almost as much as the limits where pieces are added. 60 bend by 3.75 px, 40 by 15.75 and 10 by 63.75, all
 # within 7%. The last one bends by 63.8 to 63.95, which tells a limit of 63.75 from one of 64. How far a curve from a over c to b bends is |a - 2c + b|, the longer of x and y plus half
 # of the shorter.
+#
+# Then 40 random curves of any bend, of which every second one turns up or down. Last 100 bars of 3 px
+# with a very flat curve as upper or lower edge, so that few heights lie between its ends.
 import math
 import random
 
@@ -38,10 +41,37 @@ def curve(limit, low=0.93, high=1.07):
 
 curves = [curve(limit) for limit in [3.75] * 60 + [15.75] * 40 + [63.75] * 10]
 curves.append(curve(1, 63.8, 63.95))
-for i, (a, c, b) in enumerate(curves):
+
+
+def free(turns):
+    while True:
+        a, c, b = [(random.randint(0, 3840), random.randint(0, 3840)) for _ in range(3)]
+        area = (c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])
+        if ((c[1] - a[1]) * (b[1] - c[1]) < 0) == turns and abs(area) > 64 * 64 * 20:
+            return (a, c, b) if area < 0 else (b, c, a)
+
+
+def bar(turns, above):
+    width = random.randint(64, 1280)
+    height = round(64 * math.exp(random.uniform(math.log(0.1), math.log(1.5))))
+    a, b = (random.randint(0, 63), 256), (width, 256 + height * random.choice((-1, 1)))
+    low, high = min(a[1], b[1]), max(a[1], b[1])
+    c = (random.randint(a[0], width), random.randint(low, high))
+    if turns:
+        c = (c[0], random.choice((low - random.randint(1, 96), high + random.randint(1, 96))))
+    if above:
+        return a, c, b, (b[0], 64), (a[0], 64)
+    return b, c, a, (a[0], 448), (b[0], 448)
+
+
+curves += [free(i % 2 == 1) for i in range(40)]
+curves += [bar(i % 2 == 1, i % 4 < 2) for i in range(100)]
+for i, (a, c, b, *rest) in enumerate(curves):
     pen = TTGlyphPen(None)
     pen.moveTo(a)
     pen.qCurveTo(c, b)
+    for p in rest:
+        pen.lineTo(p)
     pen.closePath()
     glyphs[f"u{0xE000 + i:X}"] = pen.glyph()
     cmap[0xE000 + i] = f"u{0xE000 + i:X}"

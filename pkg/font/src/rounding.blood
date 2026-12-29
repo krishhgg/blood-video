@@ -1,7 +1,8 @@
 namespace font
 
 // Chromium does not fill the exact outline. Its points act as if rounded to 1/64 px, and their
-// height then to 1/4 px. Curves become a few straight pieces, whose ends are rounded the same way.
+// height then to 1/4 px. Curves become a few straight pieces, whose inner ends are rounded relative to
+// the upper end of the curve.
 // docs/fonts.md has the measurements. These rules were fitted to random shapes, not to letters.
 
 @derive(Copy, Eq)
@@ -69,14 +70,24 @@ priv fn pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     let bend = std.num.max(x, y) + std.num.min(x, y) / 2
     let n = 2i64
     while n < 1024 && bend + ONE / 4 >= ONE * n * n { n *= 2 }
-    let height = to_quarter(a).y
+    // Chromium goes down from the upper end. It rounds how far below that end a point is, not where the
+    // point is, and no point comes to lie below the lower end.
+    let up = b.y < a.y
+    let (top, low) = if up { (b, a) } else { (a, b) }
+    let height = to_quarter(top).y
+    let first = out.len()
     for i in 1..n {
-        let p = to_quarter(along(a, c, b, i, n))
-        // An inner point that stays on the same height is left out.
-        if p.y != height {
-            out.push(p)
-            height = p.y
+        let p = along(top, c, low, i, n)
+        let y = std.num.min(to_quarter(top).y + to_step(p.y - top.y, ONE / 4), to_quarter(low).y)
+        // An inner point on the same height as the one above it is left out.
+        if y != height {
+            out.push(Spot { x: p.x, y })
+            height = y
         }
+    }
+    if up {
+        let count = out.len() - first
+        for k in 0..count / 2 { out.swap(first + k, first + count - 1 - k) }
     }
     out.push(to_quarter(b))
 }

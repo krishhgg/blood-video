@@ -276,5 +276,5 @@ priv fn fingerprint(tone: Tone, look: Look) -> u64 fails { Malformed, OutOfRange
 // CI runs this on Linux x86-64, Linux arm64 and macOS arm64.
 test "masks are the same on every platform" {
     assert fingerprint(Tone.of(0, 0, 0), EXACT)? == 6419683669154852690
-    assert [fingerprint(Tone.of(v, v, v), Look {})? for v in [0u8, 128, 255]] == [8136541501656932104, 204887775434682293, 4050813698973296292]
+    assert [fingerprint(Tone.of(v, v, v), Look {})? for v in [0u8, 128, 255]] == [5448334429617297937, 9905800414834826073, 6660723119602508064]
 }
