@@ -28,11 +28,11 @@ priv const MAX_DEPTH: u64 = 8
 priv const MAX_COORDINATE: i64 = 1073741824
 
 /// The glyph's outline, empty for a space. Composite glyphs come back as one outline.
-pub fn Font.outline(f: Font, glyph: u64) -> Outline fails { Malformed } {
+pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } {
     if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
     let out = Outline { points: [], ends: [] }
     let parts = MAX_PARTS
-    let origin = add_glyph(f, glyph, 0, mut parts, mut out)?
+    let origin = add_glyph(f, glyph.to_u64(), 0, mut parts, mut out)?
     if origin != 0 {
         for p in mut out.points { p.x -= origin }
     }

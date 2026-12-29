@@ -29,11 +29,11 @@ priv fn find_char_map(d: [u8], t: Table) -> CharMap fails { Malformed, Unsupport
 }
 
 /// The glyph for a character, or 0 if the font has none.
-pub fn Font.glyph_id(f: Font, codepoint: u32) -> u64 fails { Malformed } {
+pub fn Font.glyph_id(f: Font, codepoint: u32) -> u32 fails { Malformed } {
     let c = codepoint.to_u64()
     let id = if f.chars.format == 12 { segmented_coverage(f.data, f.chars.table, c)? } else { segment_mapping(f.data, f.chars.table, c)? }
     if id >= f.glyphs { fail malformed(f.chars.table, 0, .BadValue) }
-    id
+    id.to_u32()
 }
 
 /// Format 4: 16-bit ranges, each with an offset to add or a list of glyphs.
