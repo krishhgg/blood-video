@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { flatError, flatPixels, toRgb } from "./lib.mjs";
+import { closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
 
 const paint = (width, height, colour) => {
   const data = new Uint8Array(width * height * 4);
@@ -50,6 +50,77 @@ test("one wrong flat pixel is found where it is", () => {
   assert.deepEqual([error, x, y], [7, 30, 20]);
 });
 
+test("a pixel 16 px from another colour is not flat, and one 17 px away is", () => {
+  const flat = flatPixels(paint(64, 1, (x) => [x < 20 ? 0 : 9, 0, 0]), 64, 1);
+  assert.deepEqual([flat[3], flat[4], flat[35], flat[36]], [1, 0, 0, 1]);
+});
+
+const STREAM = {
+  codec_name: "h264", pix_fmt: "yuv420p", width: 640, height: 360, r_frame_rate: "30/1", avg_frame_rate: "30/1", time_base: "1/15360",
+  color_range: "tv", color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", nb_read_frames: "3",
+};
+const WANTED = { frames: 3, rate: "30/1", width: 640, height: 360 };
+const TIMES = [{ pts: 0 }, { pts: 512 }, { pts: 1024 }];
+
+test("every property of the stream counts", () => {
+  assert.deepEqual(streamProblems(STREAM, TIMES, WANTED), []);
+  for (const key of Object.keys(STREAM).filter((key) => key !== "time_base")) {
+    for (const value of ["other", undefined]) assert.deepEqual(streamProblems({ ...STREAM, [key]: value }, TIMES, WANTED), [`${key} is ${value}, not ${STREAM[key]}`]);
+  }
+});
+
+test("a picture with a wrong time or without one is found", () => {
+  for (const pts of [511, undefined, "N/A"]) assert.deepEqual(streamProblems(STREAM, [{ pts: 0 }, { pts }, { pts: 1024 }], WANTED), ["picture 1 has the wrong time"]);
+});
+
+test("the SSIM of ffmpeg can be negative", () => {
+  assert.deepEqual(lowestSsim("n:1 Y:-0.411594 U:1.000000 V:1.000000 All:0.1 (1.0)\nn:2 Y:0.99 U:0.98 V:1.000000 All:0.9 (1.0)\n"), [-0.411594, 0.98]);
+  assert.throws(() => lowestSsim("n:1 Y:nan U:1 V:1"), /no SSIM for Y/);
+});
+
+test("each limit counts, and what is not a number breaks it", () => {
+  const limits = { ssim: 0.97, detail: 0.98, flat: 4 };
+  const good = { name: "a", ssim: 0.97, detail: 0.98, order: 1, flat: { count: 1, error: 4 } };
+  assert.deepEqual(resultProblems([good, { ...good, detail: null, order: null, flat: { count: 0, error: 0 } }], limits), []);
+  const bad = [{ ssim: 0.969 }, { ssim: NaN }, { detail: 0.979 }, { detail: NaN }, { order: 0.99 }, { order: NaN }, { flat: { count: 1, error: 5 } }, { flat: { count: 1, error: NaN } }];
+  for (const change of bad) {
+    const problems = resultProblems([good, { ...good, name: "b", ...change }], limits);
+    // A wrong order also gets a line about right videos that are coarse.
+    assert.equal(problems.length, "order" in change ? 2 : 1, JSON.stringify(change));
+    assert.match(problems[0], /in 1 pictures, the first is b$/);
+    if ("order" in change) assert.match(problems[1], /a right video with few bits can fail this too/);
+  }
+  assert.deepEqual(resultProblems([{ ...good, flat: { count: 0, error: 0 } }], limits), ["no picture has a flat area, so no colour was checked"]);
+});
+
+test("pictures without edges or text are named as not checked", () => {
+  const [a, b, c] = [{ name: "a", detail: 1 }, { name: "b", detail: null }, { name: "c", detail: null }];
+  assert.equal(detailGaps([a]), "");
+  assert.match(detailGaps([a, b, c]), /^Detail not checked in 2 of 3 pictures.*: b, c\./);
+  assert.match(detailGaps([b, c]), /not checked in any picture.*would NOT be found/);
+});
+
+test("the SSIM of the detail leaves flat windows out", () => {
+  const [width, height] = [64, 16];
+  const own = Float32Array.from({ length: width * height }, (_, i) => (i % width < 16 ? 40 + 20 * (i % 4) : 100));
+  assert.equal(detailSsim(own, own, width, height), 1);
+  assert.equal(detailSsim(new Float32Array(width * height).fill(50), own, width, height), null);
+  // A gradient is no detail either.
+  assert.equal(detailSsim(own.map((_, i) => 50 + (i % width)), own, width, height), null);
+  const worse = own.map((v, i) => (i % width < 16 ? 160 - v : v));
+  assert.ok(detailSsim(own, worse, width, height) < 0);
+  // Other values in the flat part change nothing.
+  assert.equal(detailSsim(own, own.map((v, i) => (i % width >= 24 ? 0 : v)), width, height), 1);
+});
+
+test("a picture is closer to the frame that it shows, however small the difference", () => {
+  const own = new Float32Array(100).fill(80);
+  const other = own.with(42, 90);
+  assert.ok(closeness(own, other, own.with(42, 82)) > 1);
+  assert.ok(closeness(own, other, own.with(42, 88)) < 1);
+  assert.equal(closeness(own, own, other), null);
+});
+
 // Whole videos. They need ffmpeg with an H.264 encoder.
 const encoders = spawnSync("ffmpeg", ["-hide_banner", "-encoders"], { encoding: "utf8" });
 const skip = encoders.stdout?.includes("libx264 ") ? false : "ffmpeg with libx264 is not installed";
@@ -76,8 +147,8 @@ function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = 
   ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", "8", "-bf", "0", video);
   return video;
 }
-function check(video, ...more) {
-  const done = spawnSync(process.execPath, [join(import.meta.dirname, "check-video.mjs"), join(folder, "frames"), video, ...more], { encoding: "utf8" });
+function check(video, { frames = "frames" } = {}, ...more) {
+  const done = spawnSync(process.execPath, [join(import.meta.dirname, "check-video.mjs"), join(folder, frames), video, ...more], { encoding: "utf8" });
   return { status: done.status, text: done.stdout + done.stderr };
 }
 
@@ -96,7 +167,7 @@ test("each wrong video fails for its own reason", { skip }, () => {
     late: [{ frames: "late" }, /SSIM is below 0\.97 in 11 pictures/],
     moved: [{ change: "scroll=hpos=0.00625" }, /SSIM is below 0\.97 in 12 pictures/],
     // One colour of one picture, by 7 of 255. The SSIM hardly changes.
-    colour: [{ change: "format=gbrp,lutrgb=b='if(between(val,180,200),val+7,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures$/m],
+    colour: [{ change: "format=gbrp,lutrgb=b='if(between(val,180,200),val+7,val)':enable='eq(n,5)'" }, /^FAIL: a flat colour is off by more than 4 in 1 pictures, the first is 000005\.png$/m],
     short: [{ change: "trim=end_frame=11" }, /nb_read_frames is 11, not 12/],
     tags: [{ tags: "null" }, /color_primaries is (undefined|unknown), not bt709/],
     rate: [{ rate: "25" }, /r_frame_rate is 25\/1, not 30\/1/],
@@ -107,6 +178,73 @@ test("each wrong video fails for its own reason", { skip }, () => {
     assert.match(text, reason, name);
     if (name === "colour") assert.equal(text.match(/FAIL/g).length, 1, text);
   }
+});
+
+test("in a flat scene, small shifts and frames in the wrong order are found although the whole SSIM is good", { skip }, () => {
+  // A textured card that moves by 2 px for each frame, on a gradient with a flat strip below.
+  const scene = (name) => {
+    mkdirSync(join(folder, name));
+    ffmpeg("-f", "lavfi", "-i", "gradients=size=640x360:rate=30:c0=0x17414a:c1=0x0b1f24:x0=0:y0=0:x1=639:y1=359:speed=0.00001", "-f", "lavfi", "-i", "testsrc2=size=160x100:rate=30,trim=end_frame=1,loop=-1:1", "-filter_complex", "[0]format=gbrp,drawbox=y=280:h=80:color=0x17414a:t=fill[a];[1]format=gbrp[b];[a][b]overlay=x='100+2*n':y=120:format=gbrp:shortest=1", "-frames:v", "8", "-pix_fmt", "rgb24", "-start_number", "0", join(folder, name, "%06d.png"));
+    return readdirSync(join(folder, name)).sort();
+  };
+  const names = scene("card");
+  const reorder = (name, order) => {
+    mkdirSync(join(folder, name));
+    order.forEach((from, i) => copyFileSync(join(folder, "card", names[from]), join(folder, name, names[i])));
+    return { frames: name };
+  };
+  const shift = (px) => ({ frames: "card", change: `format=gbrp,geq=r='r(X-${px},Y)':g='g(X-${px},Y)':b='b(X-${px},Y)'` });
+  const right = check(encode("card.mp4", { frames: "card" }), { frames: "card" });
+  assert.equal(right.status, 0, right.text);
+  const wrong = {
+    twice: [reorder("twice", [0, 1, 2, 3, 3, 5, 6, 7]), /closer than the right one in 1 pictures, the first is 000004\.png/],
+    swapped: [reorder("swapped", [0, 1, 2, 4, 3, 5, 6, 7]), /closer than the right one in 2 pictures, the first is 000003\.png/],
+    half: [shift(0.5), /where there is detail is below 0\.98 in 8 pictures/],
+    whole: [shift(1), /where there is detail is below 0\.98 in 8 pictures/],
+  };
+  for (const [name, [options, reason]] of Object.entries(wrong)) {
+    const { status, text } = check(encode(`card-${name}.mp4`, options), { frames: "card" });
+    assert.equal(status, 1, `${name}: ${text}`);
+    assert.match(text, reason, name);
+    assert.doesNotMatch(text, /the SSIM is below/, `${name} is here because the SSIM of the whole picture does not find it`);
+  }
+});
+
+test("an inverted picture fails, and the result is written", { skip }, () => {
+  mkdirSync(join(folder, "stripes"));
+  ffmpeg("-f", "lavfi", "-i", "color=black:size=320x240:rate=30,format=gbrp,geq=r='255*mod(floor(X/8),2)*lt(Y,160)':g='255*mod(floor(X/8),2)*lt(Y,160)':b='255*mod(floor(X/8),2)*lt(Y,160)'", "-frames:v", "2", "-pix_fmt", "rgb24", "-start_number", "0", join(folder, "stripes", "%06d.png"));
+  const json = join(folder, "new folder", "result.json");
+  const { status, text } = check(encode("inverted.mp4", { frames: "stripes", change: "format=gbrp,negate" }), { frames: "stripes" }, "--json", json);
+  assert.equal(status, 1, text);
+  const { passed, results } = JSON.parse(readFileSync(json, "utf8"));
+  assert.equal(passed, false);
+  assert.ok(results[0].ssim < 0, `${results[0].ssim}`);
+});
+
+test("a damaged picture is found", { skip }, () => {
+  const bytes = readFileSync(encode("whole.mp4"));
+  // The last picture is at the end of the media data, which comes before the index here.
+  const end = bytes.indexOf("moov") - 4;
+  assert.ok(end > 2000);
+  bytes.fill(0x55, end - 600, end - 100);
+  writeFileSync(join(folder, "damaged.mp4"), bytes);
+  const { status, text } = check(join(folder, "damaged.mp4"));
+  assert.equal(status, 1, text);
+  assert.match(text, /ffmpeg warns/);
+});
+
+test("frames that are not opaque, or not PNG files, cannot be compared", { skip }, () => {
+  mkdirSync(join(folder, "clear"));
+  ffmpeg("-i", join(folder, "frames", "000000.png"), "-vf", "format=rgba,colorchannelmixer=aa=0.5", join(folder, "clear", "000000.png"));
+  const video = encode("one.mp4", { change: "trim=end_frame=1" });
+  const clear = check(video, { frames: "clear" });
+  assert.equal(clear.status, 2, clear.text);
+  assert.match(clear.text, /000000\.png is not opaque/);
+  mkdirSync(join(folder, "text"));
+  writeFileSync(join(folder, "text", "000000.png"), "this is not a picture at all");
+  const other = check(video, { frames: "text" });
+  assert.equal(other.status, 2, other.text);
+  assert.match(other.text, /is not a PNG file/);
 });
 
 test("frames with a gap cannot be compared", { skip }, () => {

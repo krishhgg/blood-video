@@ -9,20 +9,22 @@
 //  - the video is H.264 in 4:2:0, tagged BT.709 and video range, with the size of the frames,
 //  - it has exactly as many pictures as there are frames, each at its time, and decodes without a warning,
 //  - the SSIM of every picture is at least 0.97, in Y, Cb and Cr, after ffmpeg converts the PNG frame,
+//  - the mean SSIM in Y of the 8x8 windows with an edge or text is at least 0.98 in every picture, because
+//    flat areas and gradients hide small shifts from the SSIM of the whole picture,
+//  - no picture is closer to the frame before or after than to its own, where they differ in brightness,
 //  - every flat pixel of every picture is within 4 of 255 of its PNG frame, in red, green and blue.
 //
 // A pixel is flat if all pixels up to 16 px away have its colour. Narrower areas are only in the SSIM.
 //
 // Exit code: 0 passed, 1 failed, 2 could not compare.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { flatError } from "./lib.mjs";
+import { closeness, detailGaps, detailSsim, flatError, lowestSsim, luma, resultProblems, streamProblems } from "./lib.mjs";
 
-const MIN_SSIM = 0.97;
-const MAX_FLAT_ERROR = 4;
+const LIMITS = { ssim: 0.97, detail: 0.98, flat: 4 };
 
 function run(program, args) {
   const done = spawnSync(program, args, { encoding: "utf8", maxBuffer: 1 << 28 });
@@ -57,24 +59,12 @@ async function* pictures(args, size) {
   }
 }
 
-const divide = (text) => {
-  const [a, b] = text.split("/").map(Number);
-  return a / b;
-};
-
 /** What is wrong with the stream itself. */
 function checkStream(video, frames, rate, { width, height }) {
   const show = ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream:frame=pts", "-of", "json", video];
   const { streams, frames: shown } = JSON.parse(run("ffprobe", show).stdout);
   if (!streams?.length) return ["there is no video in the file"];
-  const [stream] = streams;
-  const wanted = {
-    codec_name: "h264", pix_fmt: "yuv420p", width, height, r_frame_rate: rate, avg_frame_rate: rate,
-    color_range: "tv", color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", nb_read_frames: String(frames),
-  };
-  const problems = Object.entries(wanted).filter(([key, value]) => stream[key] !== value).map(([key, value]) => `${key} is ${stream[key]}, not ${value}`);
-  const late = shown.findIndex(({ pts }, i) => Math.abs(pts * divide(stream.time_base) * divide(rate) - i) > 1e-6);
-  if (late >= 0) problems.push(`picture ${late} has the wrong time`);
+  const problems = streamProblems(streams[0], shown ?? [], { frames, rate, width, height });
   const warnings = run("ffmpeg", ["-v", "warning", "-i", video, "-f", "null", "-"]).stderr.trim();
   if (warnings) problems.push(`ffmpeg warns: ${warnings}`);
   return problems;
@@ -90,7 +80,7 @@ function ssim(input, video, folder) {
   // In this folder, because a filter cannot name every path.
   const done = spawnSync("ffmpeg", ["-v", "error", "-i", video, ...input, "-filter_complex", filter, "-fps_mode", "passthrough", "-f", "null", "-"], { cwd: folder, encoding: "utf8" });
   if (done.status !== 0) throw new Error(`ffmpeg could not compare the pictures: ${done.stderr.trim()}`);
-  return readFileSync(list, "utf8").trim().split("\n").map((line) => Math.min(...["Y", "U", "V"].map((plane) => Number(line.match(new RegExp(` ${plane}:([0-9.]+)`))[1]))));
+  return lowestSsim(readFileSync(list, "utf8"));
 }
 
 async function main() {
@@ -105,6 +95,7 @@ async function main() {
   });
   if (names.length === 0) throw new Error(`There are no PNG files in ${folder}`);
   const header = readFileSync(join(folder, names[0]));
+  if (header.toString("latin1", 0, 8) !== "\x89PNG\r\n\x1a\n") throw new Error(`${names[0]} is not a PNG file`);
   const size = { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
   const input = ["-framerate", "30", "-start_number", String(first), "-i", join(folder.replaceAll("%", "%%"), "%06d.png")];
 
@@ -119,13 +110,26 @@ async function main() {
       const { width, height } = size;
       const expected = pictures([...input, "-fps_mode", "passthrough", "-pix_fmt", "rgba"], width * height * 4);
       const decoded = pictures(["-i", video, "-fps_mode", "passthrough", "-pix_fmt", "yuv420p"], (width * height * 3) / 2);
+      /** The next PNG frame, with its luma. undefined after the last one. */
+      const next = async () => {
+        const { done, value: rgba } = await expected.next();
+        return done ? undefined : { rgba, y: luma(rgba) };
+      };
+      let before;
+      let own = await next();
       for (const [i, score] of scores.entries()) {
-        const [a, b] = await Promise.all([expected.next(), decoded.next()]);
-        if (a.done || b.done) throw new Error(`Picture ${i} is missing`);
-        for (let at = 3; at < a.value.length; at += 4) if (a.value[at] !== 255) throw new Error(`${names[i]} is not opaque, so the video cannot be the same`);
-        results.push({ name: names[i], ssim: score, flat: flatError(a.value, b.value, width, height) });
+        const [after, { done, value }] = await Promise.all([next(), decoded.next()]);
+        if (!own || done) throw new Error(`Picture ${i} is missing`);
+        for (let at = 3; at < own.rgba.length; at += 4) if (own.rgba[at] !== 255) throw new Error(`${names[i]} is not opaque, so the video cannot be the same`);
+        const order = [before, after].filter(Boolean).map((other) => closeness(own.y, other.y, value)).filter((c) => c !== null);
+        results.push({
+          name: names[i], ssim: score, detail: detailSsim(own.y, value, width, height),
+          order: order.length > 0 ? Math.min(...order) : null, flat: flatError(own.rgba, value, width, height),
+        });
+        [before, own] = [own, after];
       }
-      await Promise.all([expected.return(), decoded.return()]);
+      // Asking once more also lets both programs end, so that their errors are seen.
+      if (own || !(await decoded.next()).done) throw new Error("There are more pictures than were compared");
     }
   } finally {
     rmSync(temporary, { recursive: true });
@@ -140,15 +144,19 @@ async function main() {
     console.log(`${results.length} pictures of ${size.width}x${size.height}`);
     console.log(`SSIM: lowest ${low.ssim.toFixed(6)} in ${low.name}, mean ${mean.toFixed(6)}`);
     console.log(`Flat areas: ${(share * 100).toFixed(1)}% of the pixels, largest error ${off.flat.error} of 255${off.flat.error ? ` in ${off.name} at ${off.flat.x},${off.flat.y}: rgb(${off.flat.found}) instead of rgb(${off.flat.expected})` : ""}`);
-    const lowCount = results.filter((r) => r.ssim < MIN_SSIM).length;
-    const offCount = results.filter((r) => r.flat.error > MAX_FLAT_ERROR).length;
-    if (lowCount > 0) problems.push(`the SSIM is below ${MIN_SSIM} in ${lowCount} pictures`);
-    if (offCount > 0) problems.push(`a flat colour is off by more than ${MAX_FLAT_ERROR} in ${offCount} pictures`);
     const none = results.filter((r) => r.flat.count === 0).length;
-    if (none === results.length) problems.push("no picture has a flat area, so no colour was checked");
-    else if (none > 0) console.log(`${none} pictures have no flat area. Only their SSIM was checked.`);
+    if (none > 0 && none < results.length) console.log(`${none} pictures have no flat area. Their colours were not checked.`);
+    const lowest = (key) => results.filter((r) => r[key] !== null).reduce((a, b) => (a && a[key] <= b[key] ? a : b), undefined);
+    const [detail, order] = [lowest("detail"), lowest("order")];
+    if (detail) console.log(`SSIM where there is detail: lowest ${detail.detail.toFixed(6)} in ${detail.name}`);
+    const gaps = detailGaps(results);
+    if (gaps) console.log(gaps);
+    const ordered = results.filter((r) => r.order !== null).length;
+    console.log(`Order: checked in ${ordered} pictures. The others look like both frames beside them.${order ? ` In ${order.name} the wrong frame comes closest, with ${order.order.toFixed(2)} times the squared error of the right one.` : ""}`);
+    problems.push(...resultProblems(results, LIMITS));
   }
-  if (args.json) writeFileSync(args.json, `${JSON.stringify({ passed: problems.length === 0, problems, limits: { ssim: MIN_SSIM, flat: MAX_FLAT_ERROR }, results }, null, 1)}\n`);
+  if (args.json) mkdirSync(dirname(resolve(args.json)), { recursive: true });
+  if (args.json) writeFileSync(args.json, `${JSON.stringify({ passed: problems.length === 0, problems, limits: LIMITS, results }, null, 1)}\n`);
   for (const problem of problems) console.log(`FAIL: ${problem}`);
   if (problems.length === 0) console.log("PASSED");
   return problems.length === 0 ? 0 : 1;

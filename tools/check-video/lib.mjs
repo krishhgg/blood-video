@@ -68,3 +68,116 @@ export function flatError(rgba, i420, width, height) {
   }
   return { count, ...worst };
 }
+
+const divide = (text) => {
+  const [a, b] = text.split("/").map(Number);
+  return a / b;
+};
+
+/** What is wrong with a stream, from what ffprobe says about it and its pictures. */
+export function streamProblems(stream, shown, { frames, rate, width, height }) {
+  const wanted = {
+    codec_name: "h264", pix_fmt: "yuv420p", width, height, r_frame_rate: rate, avg_frame_rate: rate,
+    color_range: "tv", color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", nb_read_frames: String(frames),
+  };
+  const problems = Object.entries(wanted).filter(([key, value]) => stream[key] !== value).map(([key, value]) => `${key} is ${stream[key]}, not ${value}`);
+  // Written so that a missing time, which gives NaN, is wrong too.
+  const wrong = shown.findIndex(({ pts }, i) => !(Math.abs(pts * divide(stream.time_base) * divide(rate) - i) <= 1e-6));
+  if (wrong >= 0) problems.push(`picture ${wrong} has the wrong time`);
+  return problems;
+}
+
+/** The lowest of Y, Cb and Cr in each line of ffmpeg's SSIM file. It can be negative. */
+export const lowestSsim = (text) =>
+  text.trim().split("\n").map((line) =>
+    Math.min(...["Y", "U", "V"].map((plane) => {
+      const found = line.match(new RegExp(` ${plane}:(-?[0-9.]+)`));
+      if (!found) throw new Error(`ffmpeg wrote no SSIM for ${plane}: ${line}`);
+      return Number(found[1]);
+    })),
+  );
+
+/** BT.709 luma in video range, not rounded. */
+export function luma(rgba) {
+  const out = new Float32Array(rgba.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = 16 + ((0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2]) * 219) / 255;
+  return out;
+}
+
+/** The difference in luma, of 255, that a window needs to count as detail: an edge or text, not a gradient. */
+export const CONTRAST = 32;
+
+/**
+ * The mean SSIM in Y of the 8x8 windows, 4 px apart, that show detail. Flat windows and gradients are
+ * left out: they hardly change when a picture moves a little, and hide the windows that do.
+ * null if there is no such window.
+ */
+export function detailSsim(expected, decoded, width, height) {
+  const [c1, c2] = [(0.01 * 255) ** 2, (0.03 * 255) ** 2];
+  let sum = 0;
+  let count = 0;
+  for (let top = 0; top + 8 <= height; top += 4) {
+    for (let left = 0; left + 8 <= width; left += 4) {
+      let [a, b, aa, bb, ab, low, high] = [0, 0, 0, 0, 0, Infinity, -Infinity];
+      for (let y = top; y < top + 8; y++) {
+        for (let at = y * width + left, end = at + 8; at < end; at++) {
+          const [p, q] = [expected[at], decoded[at]];
+          a += p;
+          b += q;
+          aa += p * p;
+          bb += q * q;
+          ab += p * q;
+          if (p < low) low = p;
+          if (p > high) high = p;
+        }
+      }
+      if (high - low < CONTRAST) continue;
+      const [ma, mb] = [a / 64, b / 64];
+      sum += ((2 * ma * mb + c1) * (2 * (ab / 64 - ma * mb) + c2)) / ((ma * ma + mb * mb + c1) * (aa / 64 - ma * ma + bb / 64 - mb * mb + c2));
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/**
+ * How much closer a decoded picture is to its own frame than to `other`, where the two frames differ in
+ * brightness: the squared error against `other`, divided by the one against `own`. Below 1 it shows the
+ * other frame. null if they do not differ.
+ */
+export function closeness(own, other, decoded) {
+  let [mine, theirs, differ] = [0, 0, false];
+  for (let i = 0; i < own.length; i++) {
+    if (own[i] === other[i]) continue;
+    differ = true;
+    mine += (decoded[i] - own[i]) ** 2;
+    theirs += (decoded[i] - other[i]) ** 2;
+  }
+  return differ ? theirs / Math.max(mine, 1e-9) : null;
+}
+
+const COARSE = "about the order: pictures can be doubled or swapped, but a right video with few bits can fail this too, because an encoder may repeat a picture when hardly anything moves";
+
+/** Says which pictures had no edges or text, so that nobody takes them for checked. Empty if all had some. */
+export function detailGaps(results) {
+  const names = results.filter((r) => r.detail === null).map((r) => r.name);
+  if (names.length === 0) return "";
+  if (names.length === results.length) return "Detail not checked in any picture: none has edges or text. A small shift of this video would NOT be found.";
+  return `Detail not checked in ${names.length} of ${results.length} pictures, which have no edges or text: ${names.join(", ")}. A small shift there would not be found.`;
+}
+
+/** The pictures that break a limit. A value that is not a number breaks it too. */
+export function resultProblems(results, limits) {
+  const problems = [];
+  const count = (wrong, text) => {
+    const names = results.filter(wrong).map((r) => r.name);
+    if (names.length > 0) problems.push(`${text} in ${names.length} pictures, the first is ${names[0]}`);
+  };
+  count((r) => !(r.ssim >= limits.ssim), `the SSIM is below ${limits.ssim}`);
+  count((r) => r.detail !== null && !(r.detail >= limits.detail), `the SSIM where there is detail is below ${limits.detail}`);
+  count((r) => r.order !== null && !(r.order >= 1), "the frame before or after is closer than the right one");
+  if (results.some((r) => r.order !== null && !(r.order >= 1))) problems.push(COARSE);
+  count((r) => !(r.flat.error <= limits.flat), `a flat colour is off by more than ${limits.flat}`);
+  if (results.every((r) => r.flat.count === 0)) problems.push("no picture has a flat area, so no colour was checked");
+  return problems;
+}
