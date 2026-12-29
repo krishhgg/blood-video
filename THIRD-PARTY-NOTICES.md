@@ -68,3 +68,4 @@ These npm packages check and test the TypeScript code. They are not part of any 
 | --- | --- | --- | --- |
 | `typescript` | 7.1.2 | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | `@types/node` | 22.20.8 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| `undici-types` | 6.21.0 | MIT | https://github.com/nodejs/undici |
