@@ -288,6 +288,12 @@ priv fn repair(mut bytes: Vec<u8>) {
     }
 }
 
+test "a CMYK picture is refused with advice that helps" {
+    provide { std.sys.Host } {
+        assert (try image_info(file("cmyk.jpg")?)).err() == .Some(Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to sRGB in an image editor and save it again." })
+    }
+}
+
 test "an unknown file is refused by name" {
     assert verdict([]) == "this kind of file"
     assert verdict(b"<svg xmlns=") == "this kind of file"
@@ -366,6 +372,14 @@ test "small errors of a profile may not add up in a dark colour next to bright o
     assert !is_srgb(profile_with(dark_table(0.45), colored([28573, 14577, 907], [25236, 46981, 6357], [9370, 3967, 46786])))
     // The same with a little more from the others.
     assert !is_srgb(profile_with(dark_table(0.0), colored([28582, 14590, 921], [25247, 46987, 6370], [9384, 3983, 46792])))
+}
+
+test "a crafted profile whose numbers cancel to NaN is not sRGB" {
+    // (0 v + 1000) ^ 102.5 is about 3e307 at every level. Times these colours it is infinite, with both signs.
+    let huge: Vec<u8> = b"para\x00\x00\x00\x00\x00\x03\x00\x00".to_vec()
+    for v in [102.5f64, 0.0, 1000.0, 0.0, 0.0] { huge.push_u32_be((v * 65536.0).to_u32()) }
+    assert curve(huge, 0.5) is .Some(v) && v > 1.0e307 && v.is_finite()
+    assert !is_srgb(profile_with(huge, colored([34614000, 50955000, 53148000], [19201000, 10609000, -45875000], [-53815000, -61564000, -7273000])))
 }
 
 test "only the curves of sRGB count as sRGB" {

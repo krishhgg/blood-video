@@ -16,14 +16,15 @@ priv const TO_SRGB: [[f64; 3]; 3] = [
 ]
 
 /// A profile that is shorter than its head, or than it says, is damaged. One that says less than it
-/// has is not: Chromium leaves the pixels as they are, and we read the same tags or refuse it.
+/// has is not: we read it, and show the pixels that Chromium shows or refuse it.
 priv fn check_length(profile: [u8]) fails { Error } {
     if profile.len() < 132 || u32_at(profile, 0) > profile.len() { fail Error.Damaged }
 }
 
-/// Whether an ICC profile that `check_length` has passed describes sRGB, so that nothing has to be converted. Every program rounds in
-/// its own way, so each of the 16.7 million colours has to come out within half a step of 255 in each
-/// channel. A channel is its own part plus what the other two add, so their extremes are enough.
+/// Whether an ICC profile that `check_length` has passed describes sRGB, so that nothing has to be
+/// converted. Every program rounds in its own way, so each of the 16.7 million colours has to come out
+/// within half a step of 255 in each channel. A channel is its own part plus what the other two add, so
+/// their extremes are enough.
 ///
 /// Only profiles made of three curves and three colours count.
 priv fn is_srgb(profile: [u8]) -> bool {
@@ -73,8 +74,9 @@ priv fn is_srgb(profile: [u8]) -> bool {
         }
         for v in 0..256u64 {
             let own = light[i * 256 + v][i]
-            // Values outside of 0 to 255 are cut off, so any will do past the ends.
-            if (v > 0 && own + least < edges[v]) || (v < 255 && own + most > edges[v + 1]) { return false }
+            // Values outside of 0 to 255 are cut off, so any will do past the ends. Huge numbers of a crafted
+            // profile can cancel to NaN. No comparison with it is true, so only a true one may pass.
+            if (v > 0 && !(own + least >= edges[v])) || (v < 255 && !(own + most <= edges[v + 1])) { return false }
         }
     }
     true
