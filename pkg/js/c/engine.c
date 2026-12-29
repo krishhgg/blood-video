@@ -1,0 +1,69 @@
+/*
+ * Compiles the unmodified vendored QuickJS-ng with its math routed to the
+ * vendored FDLIBM.
+ *
+ * quickjs.c calls libm by plain name: once per Math function, in Math.hypot,
+ * and in js_math_pow, which serves both Math.pow and the ** operator. The
+ * macros below redirect exactly those calls. floor, ceil, trunc, sqrt, fabs,
+ * fmod and lrint stay with the platform: IEEE 754 defines their results
+ * exactly, so they cannot differ.
+ */
+/* -ffp-contract=off for this whole file; Blood does not accept the flag itself. */
+#pragma STDC FP_CONTRACT OFF
+
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "../vendor/quickjs-ng/cutils.h"
+#include "host.h"
+
+/* One NaN for every platform: x86-64 and arm64 generate different sign bits. */
+static inline double bv_canon(double r) {
+    if (r != r) {
+        uint64_t bits = UINT64_C(0x7ff8000000000000);
+        memcpy(&r, &bits, sizeof r);
+    }
+    return r;
+}
+
+#define BV_MATH1(name) \
+    double bv_##name(double); \
+    static inline double bv_js_##name(double x) { return bv_canon(bv_##name(x)); }
+#define BV_MATH2(name) \
+    double bv_##name(double, double); \
+    static inline double bv_js_##name(double x, double y) { return bv_canon(bv_##name(x, y)); }
+
+BV_MATH1(sin) BV_MATH1(cos) BV_MATH1(tan)
+BV_MATH1(asin) BV_MATH1(acos) BV_MATH1(atan)
+BV_MATH1(sinh) BV_MATH1(cosh) BV_MATH1(tanh)
+BV_MATH1(asinh) BV_MATH1(acosh) BV_MATH1(atanh)
+BV_MATH1(exp) BV_MATH1(expm1)
+BV_MATH1(log) BV_MATH1(log1p) BV_MATH1(log2) BV_MATH1(log10)
+BV_MATH1(cbrt)
+BV_MATH2(atan2) BV_MATH2(pow) BV_MATH2(hypot)
+
+#define sin(x) bv_js_sin(x)
+#define cos(x) bv_js_cos(x)
+#define tan(x) bv_js_tan(x)
+#define asin(x) bv_js_asin(x)
+#define acos(x) bv_js_acos(x)
+#define atan(x) bv_js_atan(x)
+#define sinh(x) bv_js_sinh(x)
+#define cosh(x) bv_js_cosh(x)
+#define tanh(x) bv_js_tanh(x)
+#define asinh(x) bv_js_asinh(x)
+#define acosh(x) bv_js_acosh(x)
+#define atanh(x) bv_js_atanh(x)
+#define exp(x) bv_js_exp(x)
+#define expm1(x) bv_js_expm1(x)
+#define log(x) bv_js_log(x)
+#define log1p(x) bv_js_log1p(x)
+#define log2(x) bv_js_log2(x)
+#define log10(x) bv_js_log10(x)
+#define cbrt(x) bv_js_cbrt(x)
+#define atan2(y, x) bv_js_atan2(y, x)
+#define pow(x, y) bv_js_pow(x, y)
+#define hypot(x, y) bv_js_hypot(x, y)
+
+#include "../vendor/quickjs-ng/quickjs.c"

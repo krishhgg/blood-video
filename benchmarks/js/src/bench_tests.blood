@@ -1,0 +1,10 @@
+namespace bvideo.bench.js
+
+test "the tree after a frame does not depend on the frames rendered before it" {
+    provide { std.sys.Host, bvideo.js.Engine } {
+        let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+        defer bvideo.js.Runtime.close(move rt)
+        rt.load("order-check.js", std.sys.Fs.read_text("benchmarks/js/bundles/order-check.js")?)?
+        assert rt.render(0, 0.0)? == [1u8]
+    }
+}

@@ -1,0 +1,5 @@
+# FDLIBM from FreeBSD msun
+
+- **Source:** https://github.com/freebsd/freebsd-src, tag `release/14.2.0`, commit `c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7`, folder `lib/msun/src`
+- **Licence:** Sun Microsystems' permissive FDLIBM notice, at the top of each file. `k_exp.c` is BSD-2-Clause.
+- **Changes:** the `.c` files and `k_log.h` are unmodified. `math_private.h` is ours. It replaces FreeBSD's, turns off fused multiply-add and renames every function to `bv_*`.

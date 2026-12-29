@@ -1,0 +1,62 @@
+namespace bvideo.bench.js
+
+const USAGE: str = "usage: bench compile BUNDLE.js OUT.bvjs | bench split BUNDLE RUNTIMES [FRAMES] | bench jump BUNDLE COUNT | bench frames SCRIPT.js COUNT OUT"
+
+priv fn compile(input: str, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    std.sys.Fs.write(output, rt.compile(input, std.sys.Fs.read_text(input)?)?)?
+}
+
+/// Writes the bytes of frames `0..count`, one after another.
+priv fn dump_frames(script: str, count: u64, output: str) needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error, std.sys.IoError, std.Malformed } {
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.load(script, std.sys.Fs.read_text(script)?)?
+    let all = std.bytes.Bytes.new()
+    for frame in 0..count {
+        all.push_bytes(rt.render(frame.to_u32(), 0.0)?)
+    }
+    std.sys.Fs.write(output, std.bytes.Bytes.into_vec(move all))?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, bvideo.js.Engine } {
+        let args = std.os.args()
+        try {
+            if args.len() == 3 && args[0] == "compile" {
+                compile(args[1], args[2])?
+            } else if args.len() == 4 && args[0] == "frames" {
+                dump_frames(args[1], std.num.parse_u64(args[2])?, args[3])?
+            } else if (args.len() == 3 || args.len() == 4) && (args[0] == "split" || args[0] == "jump") {
+                let code = std.sys.Fs.read(args[1])?
+                let bundle = Bundle { name: args[1], code: code.view_of(), bytecode: args[1].ends_with(".bvjs") }
+                let count = std.num.parse_u64(args[2])?
+                let total = if args.len() == 4 { std.num.parse_u64(args[3])? } else { 150 }
+                let report = if args[0] == "split" { run_split(bundle, count, total) } else { run_jumps(bundle, count) }
+                std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(report)))?
+            } else {
+                std.sys.Stdio.eprintln(USAGE)
+                return 2
+            }
+            0u8
+        } catch {
+            std.sys.IoError { path, .. } => {
+                std.sys.Stdio.eprintln("cannot access $path")
+                1u8
+            },
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("invalid number or text")
+                1u8
+            },
+            std.Overflow => {
+                std.sys.Stdio.eprintln("number too large")
+                1u8
+            },
+            e => {
+                std.sys.Stdio.eprintln("error: $e")
+                1u8
+            },
+        }
+    }
+}
