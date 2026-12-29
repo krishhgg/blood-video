@@ -31,6 +31,22 @@ There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame(
 
 `fonts` lists the font files that the text may use. JavaScript has been told that they are loaded, because it cannot wait for files yet. A later frame can list more than an earlier one. **Whoever draws a frame must check the list of that frame, load every new file first, and stop with an error if one fails.** Otherwise text comes out in another font without a word.
 
+`bloodVideo.SceneWriter` writes a SceneOps message in C, because writing bytes one by one is slow in an interpreter:
+
+```js
+const writer = new bloodVideo.SceneWriter(frame);
+writer.create(1, "div", { file: "src/Title.tsx", line: 8, column: 5 }); // or null without a source
+writer.setStyle(1, "opacity", "0.5");
+writer.insert(1, 0, 0); // id, parent, before
+const ops = writer.finish(); // a new Uint8Array
+```
+
+The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
+
+- A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
+- `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.
+- Half of a surrogate pair becomes U+FFFD.
+
 The interface is not frozen before the end of phase 1. One question is open: how a frame gets files. Either JavaScript calls the host, or a frame returns "waiting for this file" and Blood calls again. JavaScript cannot load files today.
 
 ## After an error

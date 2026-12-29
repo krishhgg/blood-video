@@ -9,6 +9,7 @@ Package {
         common: Link {
             c_sources: [
                 "c/host.c",
+                "c/scene_writer.c",
                 "c/engine.c",
                 "c/dtoa.c",
                 "c/scalbn.c",

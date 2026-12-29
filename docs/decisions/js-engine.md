@@ -1,6 +1,6 @@
 # JavaScript engine: QuickJS-ng 0.19.0
 
-**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame.
+**Decision:** embed QuickJS-ng 0.19.0. It passes every line set for it, in a scene of 500 nodes and 150 frames where every card moves in every frame. [With React and our writing API](#with-react-and-the-writing-api), the same number of elements misses two of the lines.
 
 | Pass line | Limit | Measured | |
 | --- | ---: | ---: | --- |
@@ -32,7 +32,7 @@ A 10-minute video at 30 fps with 500 moving nodes would need about 129 s of proc
 - JavaScript takes more than 25% of the render time on a realistic video of 300 frames or more.
 - A jump to a frame takes more than 50 ms at p95.
 
-First move the SceneOps writer from JavaScript into the host. Writing is 36% of QuickJS-ng's frame time, so that is the cheaper gain. It is a later task.
+The SceneOps writer now runs in the host and not in JavaScript. In a scene with React and our writing API, that took a frame from 23.9 to 15.5 ms.
 
 What V8 would cost, measured in Node:
 
@@ -62,6 +62,75 @@ The whole process at 8 runtimes, 3 runs, with the final scene and engines taking
 | 2000 | 150 | v8 | 3 | 274 (261 to 288) | 1870 (1820 to 1920) | 296 (296 to 297) | 27 (16 to 27) |
 | 2000 | 1200 | quickjs-ng | 3 | 4563 (4542 to 5007) | 35040 (34760 to 35300) | 62 (62 to 62) | 36 (31 to 47) |
 | 2000 | 1200 | v8 | 3 | 553 (537 to 560) | 4630 (4390 to 4670) | 433 (432 to 434) | 29 (26 to 32) |
+
+## With React and the writing API
+
+The scene above does little besides moving nodes. This one is a bundle with React and our writing API, at commit cbcf4f1, and with the native SceneOps writer. In **500 elements, all moving**, every element is a component that gets a new transform, opacity and colour in every frame.
+
+| Pass line | Limit | 500 elements, all moving | Title card |
+| --- | ---: | --- | --- |
+| Random jump, p95 | 50 ms | 15.6 ms: **pass** | 0.84 ms: pass |
+| Next frame, p95 | 16 ms | 15.95 ms: **a tie, not a pass** | 0.69 ms: pass |
+| Per frame over 8 runtimes, start-up included | 2 ms | 2.07 ms: **miss** | 0.26 ms: pass |
+| Memory of the process, 8 runtimes | 50 MB | 61.5 MB: **miss** | 28 to 39 MB: pass |
+
+These are processor times on a busy, shared 16-core arm64 machine. The third line is processor time divided by 8, so it assumes 8 free processors.
+
+Elapsed times depend on what else runs. These are three runs each, 300 frames, with the final code. The load is the number of busy processors out of 16 during the run, ours included:
+
+| | Run 1 | Run 2 | Run 3 |
+| --- | ---: | ---: | ---: |
+| Per frame over 8 runtimes | 3.19 ms | 2.54 ms | 2.07 ms |
+| Load | 15.8 | 14.7 | 14.2 |
+| Next frame, p95 | 17.9 ms | 16.8 ms | 15.7 ms |
+| Load | 10.9 | 11.4 | 10.2 |
+| Random jump, p95 | 16.1 ms | 15.7 ms | 16.3 ms |
+| Load | 10.9 | 12.1 | 11.3 |
+
+At least 8 processors were free before each run, except before the last two (4.8 and 2.5). The machine never stayed quiet for a whole set. In the same runs the processor time of the next frame was 15.7 to 16.1 ms at p95.
+
+**In a scene where most elements stand still**, 25 of 500 move, and frames are much cheaper. All numbers are medians of 3 runs, one runtime:
+
+| | p95 |
+| --- | ---: |
+| Only the 25 elements read the frame number | 2.8 ms |
+| Their parent reads it too, so React calls all 500 components again | 10.5 ms |
+
+**An option that we do not use:** our JSX function could wrap every component in React's `memo`, so that React skips the ones whose props did not change. The messages stayed the same in these three scenes. Processor time per frame, median:
+
+| | Now | With `memo` everywhere |
+| --- | ---: | ---: |
+| 25 of 500 move, only they read the frame number | 2.72 ms | 2.80 ms |
+| 25 of 500 move, their parent reads it too | 10.24 ms | 5.40 ms |
+| All 500 move | 15.2 ms | 15.8 ms |
+
+It changes `child.type`, which projects compare, and it hides components that are not pure. A project can use `memo` itself where it helps. We decide at the end of phase 1, when we know the share of JavaScript in the time of a whole render.
+
+**Where the memory goes**, for each runtime in the scene where all 500 move:
+
+| Part | MB |
+| --- | ---: |
+| React: its records of the elements | 1.7 |
+| Our API: styles, tree and source positions | 1.5 |
+| Bytecode, and what loading the bundle creates | 1.4 |
+| Elements and styles that the project creates | 0.8 |
+| Native writer | 0.1 |
+| Built-in objects | 0.1 |
+| **In use after a frame** | **5.7** |
+| Gaps, stack, buffers and what parsing left behind | 1.7 |
+| **Added to the process by each runtime** | **7.4** |
+
+The parts count each block of memory for the function that asked for it. Loading from a cache instead of the source saves about 1 MB for each runtime. The process then peaks at 54.9 MB. That is the next step to try, after the native writer. The limit stays at 50 MB.
+
+**V8 with the same bundle**, one isolate, in Node 22.24.0, 300 frames with loading:
+
+| Engine | Processor time per frame | Memory of the process |
+| --- | ---: | ---: |
+| V8, JavaScript writer | 2.6 ms | 110 MiB |
+| QuickJS-ng, JavaScript writer | 23.9 ms | 10 MiB |
+| QuickJS-ng, native writer | 15.5 ms | 10 MiB |
+
+V8 stays out for now. The rule above decides it at the end of phase 1, when we can measure drawing and encoding too.
 
 ## Method
 

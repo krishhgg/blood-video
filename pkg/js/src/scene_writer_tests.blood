@@ -1,0 +1,137 @@
+namespace bvideo.js
+
+priv fn render_once(source: str) -> Vec<u8> needs { Engine } fails { Error } {
+    let rt = Runtime.open(Config {})?
+    defer Runtime.close(move rt)
+    rt.load("writer.js", source)?
+    rt.render(0, 0.0)?
+}
+
+test "the scene writer writes the golden operations" {
+    provide { std.sys.Host, Engine } {
+        let ours = render_once(r#"
+            const file = "src/Title.tsx";
+            bloodVideo.onFrame(() => {
+                const w = new bloodVideo.SceneWriter(30);
+                w.create(1, "div", { file, line: 8, column: 5 });
+                w.setClass(1, "card");
+                w.setStyle(1, "opacity", "0.5");
+                w.setStyle(1, "transform", "translateY(12px)");
+                w.create(2, "h1", { file, line: 9, column: 7 });
+                w.createText(3, "Héllo 👋");
+                w.insert(3, 2, 0);
+                w.insert(2, 1, 0);
+                w.create(4, "img", null);
+                w.setAttribute(4, "src", "public/logo.png");
+                w.setAttribute(4, "alt", "");
+                w.insert(4, 1, 2);
+                w.insert(1, 0, 0);
+                w.setText(3, "Hello");
+                w.removeStyle(1, "transform");
+                w.removeAttribute(4, "alt");
+                w.insert(2, 1, 4);
+                w.setSource(2, { file, line: 11, column: 7 });
+                w.remove(4);
+                return w.finish();
+            })"#)?
+        let golden = std.sys.Fs.read("pkg/contract/golden/scene.bin")?
+        // Bytes 8 to 12 are the length, and the golden file goes on with audio, which the writer has no call for.
+        let end = ours.len() - 4
+        assert ours[0..8] == golden[0..8]
+        assert ours[8..12] == [ours.len().to_u8(), (ours.len() >> 8).to_u8(), 0u8, 0u8]
+        assert ours[12..end] == golden[12..end]
+        assert ours[end..] == [0u8, 0, 0, 0]
+        assert golden[end..end + 4] == [2u8, 0, 0, 0]
+    }
+}
+
+test "the scene writer writes text as UTF-8, with U+FFFD for half a pair" {
+    provide { Engine } {
+        let result = render_once(r#"
+            const utf8 = (text) => [...encodeURIComponent(text).matchAll(/%(..)|(.)/g)].map(([, hex, char]) => hex ? parseInt(hex, 16) : char.charCodeAt(0));
+            const cases = [
+                ["", ""], ["plain", "plain"], ["\0", "\0"], ["é\x7f\x80\xff", "é\x7f\x80\xff"], ["\u07ff\u0800\ud7ff\ue000\uffff", "\u07ff\u0800\ud7ff\ue000\uffff"],
+                ["👋𝄞\u{10ffff}", "👋𝄞\u{10ffff}"], ["a\ud83d", "a\ufffd"], ["\udc4b!", "\ufffd!"], ["\ud83d\ud83d\udc4b", "\ufffd👋"], ["\udbff\udbff", "\ufffd\ufffd"],
+            ];
+            bloodVideo.onFrame(() => {
+                for (const [text, expected] of cases) {
+                    const w = new bloodVideo.SceneWriter(0);
+                    w.createText(1, text);
+                    const found = [...w.finish()].slice(30, -4);
+                    if (String(found) !== String(utf8(expected))) throw new Error(JSON.stringify(text) + " gave " + found);
+                }
+                return new Uint8Array(1);
+            })"#)?
+        assert result == [0u8]
+    }
+}
+
+test "the scene writer refuses what the contract forbids, and goes on" {
+    provide { Engine } {
+        let result = render_once(r#"
+            const at = { file: "a.tsx", line: 1, column: 1 };
+            const max = 2 ** 32 - 1;
+            const refused = [
+                ...[NaN, Infinity, -1, -0.5, 1.5, 2 ** 32, "1", null, undefined, 1n].flatMap((bad) => [
+                    (w) => new bloodVideo.SceneWriter(bad), (w) => w.remove(bad), (w) => w.insert(bad, 0, 0), (w) => w.insert(5, bad, 0), (w) => w.insert(5, 0, bad),
+                    (w) => w.create(bad, "a", null), (w) => w.setText(bad, "a"), (w) => w.setStyle(bad, "a", "b"),
+                    (w) => w.setSource(1, { ...at, line: bad }), (w) => w.setSource(1, { ...at, column: bad }),
+                ]),
+                ...[(w) => w.remove(0), (w) => w.setSource(1, { ...at, line: 0 })],
+                ...[1, null, undefined, {}, Symbol()].flatMap((bad) => [(w) => w.setText(1, bad), (w) => w.setStyle(1, bad, "a"), (w) => w.setStyle(1, "a", bad), (w) => w.create(1, bad, null), (w) => w.setSource(1, { ...at, file: bad })]),
+                (w) => w.create(1, "", null), (w) => w.setStyle(1, "", "a"), (w) => w.removeStyle(1, ""), (w) => w.setAttribute(1, "", "a"), (w) => w.removeAttribute(1, ""),
+                (w) => w.insert(1, 1, 0), (w) => w.insert(1, 0, 1), (w) => w.insert(1, 2, 2),
+                (w) => w.setSource(1, { ...at, file: "" }), (w) => w.setSource(1, { ...at, file: "/a" }), (w) => w.setSource(1, { ...at, file: "a\\b" }), (w) => w.setSource(1, 5),
+                (w) => w.remove.call({}, 1), (w) => bloodVideo.SceneWriter(0),
+            ];
+            const good = (w) => { w.setSource(max, { file: "a", line: max, column: max }); w.setText(max, ""); w.setClass(1, ""); w.setStyle(1, "a", ""); w.insert(1, 0, 0); w.remove(1) };
+            bloodVideo.onFrame(() => {
+                const w = new bloodVideo.SceneWriter(max);
+                const clean = new bloodVideo.SceneWriter(max);
+                for (const call of refused) {
+                    try { call(w) } catch (e) { if (e instanceof TypeError) continue; throw e }
+                    throw new Error("accepted: " + call);
+                }
+                good(w); good(clean);
+                const bytes = w.finish();
+                if (String(bytes) !== String(clean.finish())) throw new Error("a refused call left bytes");
+                const before = String(bytes);
+                for (const call of [() => w.finish(), () => w.remove(1)]) {
+                    try { call() } catch (e) { if (e instanceof TypeError) continue; throw e }
+                    throw new Error("used after finish");
+                }
+                const next = new bloodVideo.SceneWriter(1); next.remove(9); next.finish();
+                if (String(bytes) !== before) throw new Error("another writer changed the bytes");
+                // JavaScript that runs while a source is read may finish the writer.
+                const late = new bloodVideo.SceneWriter(0);
+                try { late.setSource(1, { file: "a", line: 1, get column() { late.finish(); return 1 } }); throw new Error("written after finish") } catch (e) { if (!(e instanceof TypeError)) throw e }
+                return new Uint8Array(1);
+            })"#)?
+        assert result == [0u8]
+    }
+}
+
+test "the scene writer takes messages up to the contract's limits" {
+    provide { Engine } {
+        let result = render_once(r#"
+            const limit = 64 * 1024 * 1024;
+            const part = "x".repeat(2 ** 22);
+            function sized(size) { // 34 bytes without its text
+                const w = new bloodVideo.SceneWriter(0);
+                for (let i = 0; i < 15; i++) w.createText(1, part);
+                w.createText(1, "x".repeat(size - 24 - 16 * 10 - 15 * part.length));
+                return w;
+            }
+            function counted(count) {
+                const w = new bloodVideo.SceneWriter(0);
+                for (let i = 0; i < count; i++) w.remove(1);
+                return w;
+            }
+            bloodVideo.onFrame(() => {
+                const over = sized(limit + 1);
+                over.remove(1); // still no error
+                return new Uint8Array([sized(limit).finish()?.length === limit, sized(limit + 1).finish() === null, over.finish() === null, counted(1048576).finish() !== null, counted(1048577).finish() === null]);
+            })"#)?
+        assert result == [1u8, 1, 1, 1, 1]
+    }
+}
