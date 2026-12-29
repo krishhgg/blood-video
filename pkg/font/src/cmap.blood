@@ -1,0 +1,78 @@
+namespace font
+
+@derive(Copy)
+priv struct CharMap {
+    format: u64
+    /// The chosen subtable, up to the end of cmap.
+    table: Table
+}
+
+/// Prefers the full Unicode map (format 12) over the 16-bit one (format 4).
+priv fn find_char_map(d: [u8], t: Table) -> CharMap fails { Malformed, Unsupported } {
+    let best = 0u64
+    let chosen = CharMap { format: 0, table: t }
+    for i in 0..u16_at(d, t, 2)? {
+        let platform = u16_at(d, t, 4 + i * 8)?
+        let encoding = u16_at(d, t, 6 + i * 8)?
+        let unicode = (platform == 0 && encoding != 5) || (platform == 3 && (encoding == 1 || encoding == 10))
+        if !unicode { continue }
+        let at = u32_at(d, t, 8 + i * 8)?
+        let format = u16_at(d, t, at)?
+        let rank: u64 = if format == 12 { 2 } else if format == 4 { 1 } else { 0 }
+        if rank > best {
+            best = rank
+            chosen = CharMap { format, table: Table { tag: t.tag, at: t.at + at, len: t.len - at } }
+        }
+    }
+    if best == 0 { fail Unsupported { feature: .CharacterMap, tag: "cmap" } }
+    chosen
+}
+
+/// The glyph for a character, or 0 if the font has none.
+pub fn Font.glyph_id(f: Font, codepoint: u32) -> u32 fails { Malformed } {
+    let c = codepoint.to_u64()
+    let id = if f.chars.format == 12 { segmented_coverage(f.data, f.chars.table, c)? } else { segment_mapping(f.data, f.chars.table, c)? }
+    if id >= f.glyphs { fail malformed(f.chars.table, 0, .BadValue) }
+    id.to_u32()
+}
+
+/// Format 4: 16-bit ranges, each with an offset to add or a list of glyphs.
+priv fn segment_mapping(d: [u8], t: Table, c: u64) -> u64 fails { Malformed } {
+    if c > 0xFFFF { return 0 }
+    let doubled = u16_at(d, t, 6)?
+    if doubled % 2 != 0 { fail malformed(t, 6, .BadValue) }
+    let count = doubled / 2
+    // The first segment whose end is not below the character.
+    let lo = 0u64
+    let hi = count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if u16_at(d, t, 14 + mid * 2)? < c { lo = mid + 1 } else { hi = mid }
+    }
+    if lo == count { return 0 }
+    let start = u16_at(d, t, 16 + doubled + lo * 2)?
+    if c < start { return 0 }
+    let delta = u16_at(d, t, 16 + doubled * 2 + lo * 2)?
+    let offset_at = 16 + doubled * 3 + lo * 2
+    let offset = u16_at(d, t, offset_at)?
+    if offset == 0 { return (c + delta) & 0xFFFF }
+    // Some old fonts mark an empty last segment this way.
+    if offset == 0xFFFF { return 0 }
+    let id = u16_at(d, t, offset_at + offset + (c - start) * 2)?
+    if id == 0 { 0 } else { (id + delta) & 0xFFFF }
+}
+
+/// Format 12: 32-bit ranges of consecutive glyphs.
+priv fn segmented_coverage(d: [u8], t: Table, c: u64) -> u64 fails { Malformed } {
+    let count = u32_at(d, t, 12)?
+    let lo = 0u64
+    let hi = count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if u32_at(d, t, 20 + mid * 12)? < c { lo = mid + 1 } else { hi = mid }
+    }
+    if lo == count { return 0 }
+    let start = u32_at(d, t, 16 + lo * 12)?
+    if c < start { return 0 }
+    u32_at(d, t, 24 + lo * 12)? + (c - start)
+}

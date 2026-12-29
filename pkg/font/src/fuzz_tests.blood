@@ -1,0 +1,56 @@
+namespace font
+
+/// Reads everything the package offers. Any failure is fine. A trap fails the test.
+priv fn read_all(move data: Vec<u8>) -> u64 {
+    try {
+        let f = parse(move data)?
+        let seen = f.family().len()
+        for g in 0..std.num.min(f.glyph_count(), 8) {
+            seen += (try f.outline(g)).ok().map({ move o => o.points.len() }).unwrap_or(0)
+        }
+        for c in 0..0x80 { seen += (f.glyph_id(c.to_u32()) ?? 0).to_u64() }
+        seen
+    } catch {
+        Malformed { .. } => 0,
+        Unsupported { .. } => 0,
+    }
+}
+
+priv fn next_random(mut state: u64) -> u64 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    state
+}
+
+test "every truncation is handled" {
+    let whole = sample()
+    let read = 0u64
+    for n in 0..whole.len() {
+        if read_all(whole.slice(0, n)) > 0 { read += 1 }
+    }
+    assert read < whole.len()
+    assert read_all(move whole) > 0
+}
+
+test "damaged bytes are handled" (seed: u64) {
+    let state = 0x9E3779B97F4A7C15 ^ (seed + 1)
+    let whole = sample()
+    let survived = 0u64
+    for _ in 0..500 {
+        let bad = whole.clone()
+        for _ in 0..1 + next_random(mut state) % 6 {
+            let at = next_random(mut state) % bad.len()
+            // Extreme values reach the edges of range checks more often than random ones.
+            bad[at] = match next_random(mut state) % 4 {
+                0 => 0xFF,
+                1 => 0,
+                2 => 0x80,
+                _ => next_random(mut state).to_u8(),
+            }
+        }
+        if read_all(move bad) > 0 { survived += 1 }
+    }
+    // Most damage lands in glyph data or unused fields, so the readers behind `parse` do run.
+    assert survived > 100
+}

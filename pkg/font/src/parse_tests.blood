@@ -1,0 +1,204 @@
+namespace font
+
+test "reads names, style and size of the glyph set" {
+    let f = parse(sample())?
+    assert f.family() == "Demo"
+    assert f.style() == "Thin"
+    assert f.weight() == 400
+    assert !f.is_italic()
+    assert f.glyph_count() == 5
+    assert f.units_per_em() == 1000
+}
+
+test "maps characters to glyphs" {
+    let f = parse(sample())?
+    assert f.glyph_id('A')? == 1
+    assert f.glyph_id('C')? == 3
+    assert f.glyph_id(' ')? == 4
+    assert f.glyph_id('D')? == 0
+    assert f.glyph_id('@')? == 0
+    assert f.glyph_id(0x1F600)? == 0
+}
+
+test "prefers the 32-bit character map" {
+    let wide = words([0, 2, 0, 3, 0, 20, 0, 4, 0, 60, 4, 40, 0, 2, 0, 0, 0, 0xFFFF, 0, 0xFFFF, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 28, 0, 0, 0, 1, 1, 0xF600, 1, 0xF602, 0, 1])
+    let f = parse(sample_with("cmap", move wide))?
+    assert f.glyph_id(0x1F601)? == 2
+    assert f.glyph_id(0x1F603)? == 0
+    assert f.glyph_id('A')? == 0
+}
+
+test "simple outlines keep control points" {
+    let o = parse(sample())?.outline(2)?
+    assert o.ends.len() == 1 && o.ends[0] == 3
+    assert o.points[0] == Point { x: 0, y: 0, on_curve: true }
+    assert o.points[1] == Point { x: 200 * UNIT, y: 400 * UNIT, on_curve: false }
+    assert o.points[2] == Point { x: 400 * UNIT, y: 0, on_curve: true }
+}
+
+test "composite outlines are scaled and moved" {
+    let o = parse(sample())?.outline(3)?
+    assert o.points.len() == 4
+    assert o.points[0] == Point { x: 150 * UNIT, y: 50 * UNIT, on_curve: true }
+    assert o.points[2] == Point { x: 350 * UNIT, y: 400 * UNIT, on_curve: true }
+}
+
+test "a space has no outline" {
+    assert parse(sample())?.outline(4)?.points.is_empty()
+}
+
+test "a composite that contains itself fails" {
+    let glyf = words([-1, 0, 0, 0, 0, 0x0003, 0, 0, 0])
+    let parts = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != "glyf" && p.tag != "loca"]
+    parts.push(Part { tag: "glyf", body: move glyf })
+    parts.push(Part { tag: "loca", body: words([0, 0, 0, 18, 0, 18, 0, 18, 0, 18, 0, 18]) })
+    let f = parse(assemble(parts))?
+    let problem = try { let o = f.outline(0)?; o.points.len(); "drawn" } catch { Malformed { problem, .. } => "$problem" }
+    assert problem == "Problem.TooComplex"
+}
+
+priv fn verdict(move data: Vec<u8>) -> str {
+    try {
+        let f = parse(move data)?
+        "ok ${f.glyph_count()}"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+    }
+}
+
+test "fonts that need more than this package names the feature" {
+    assert verdict(b"OTTO\x00\x00\x00\x00") == "Feature.CffOutlines"
+    assert verdict(b"ttcf\x00\x00\x00\x00") == "Feature.FontCollection"
+    assert verdict(b"wOF2\x00\x00\x00\x00") == "Feature.CompressedFont"
+    assert verdict(sample_with("fvar", words([0]))) == "Feature.VariableFont"
+    assert verdict(sample_with("COLR", words([0]))) == "Feature.ColorGlyphs"
+    assert verdict(sample_with("bdat", words([0]))) == "Feature.BitmapGlyphs"
+    assert verdict(sample_with("morx", words([0]))) == "Feature.AppleLayout"
+    assert verdict(sample_with("cmap", words([0, 1, 1, 0, 0, 12, 0, 262]))) == "Feature.CharacterMap"
+}
+
+test "missing tables are named" {
+    assert verdict(sample_without("glyf")) == "glyf Problem.Truncated"
+    assert verdict(sample_without("cmap")) == "cmap Problem.Truncated"
+    assert verdict([]) == "file Problem.Truncated"
+}
+
+test "messages say what is unsupported" {
+    let u = Unsupported { feature: .VariableFont, tag: "fvar" }
+    assert u.message() == "unsupported: variable fonts (fvar)"
+}
+
+test "character maps can list glyphs one by one" {
+    // 'A' to 'C' take 2, 0 and 1 from a list, plus 1. A 0 in the list stays 0.
+    let map = words([0, 1, 3, 1, 0, 12, 4, 38, 0, 4, 0, 0, 0, 0x43, 0xFFFF, 0, 0x41, 0xFFFF, 1, 1, 4, 0, 2, 0, 1])
+    let f = parse(sample_with("cmap", move map))?
+    assert [f.glyph_id(c)? for c in [65u32, 66, 67]] == [3, 0, 2]
+}
+
+/// An OS/2 table with typographic values 900, -300 and 50.
+priv fn os2(version: i64, weight: i64, selection: i64) -> Vec<u8> {
+    let w = Vec.filled(48, 0i64)
+    w[0] = version
+    w[2] = weight
+    w[31] = selection
+    w[34] = 900
+    w[35] = -300
+    w[36] = 50
+    words(w)
+}
+
+priv fn line(f: Font) -> Vec<i64> { [f.ascent, f.descent, f.line_gap] }
+
+test "OS/2 gives weight, slope and line metrics" {
+    let f = parse(sample_with("OS/2", os2(4, 650, 129)))?
+    assert f.weight() == 650 && f.is_italic()
+    assert line(f) == [900, 300, 50]
+    // Without the flag, hhea counts.
+    assert line(parse(sample_with("OS/2", os2(4, 650, 0)))?) == [800, 200, 90]
+    // Before version 4 the flag has no meaning.
+    assert line(parse(sample_with("OS/2", os2(3, 650, 129)))?) == [800, 200, 90]
+}
+
+/// Name records for Windows, English, with one letter each.
+priv fn names(records: [(i64, u8)]) -> Vec<u8> {
+    let head: Vec<i64> = [0, records.len().to_i64(), 6 + 12 * records.len().to_i64()]
+    let text: Vec<i64> = []
+    for (id, letter) in records {
+        for v in [3i64, 1, 0x409, id, 2, 2 * text.len().to_i64()] { head.push(v) }
+        text.push(letter.to_i64())
+    }
+    join([words(head), words(text)])
+}
+
+test "typographic names win over the old ones" {
+    let f = parse(sample_with("name", names([(1, 'O'), (2, 'R'), (16, 'T'), (17, 'S')])))?
+    assert f.family() == "T" && f.style() == "S"
+    let old = parse(sample_with("name", names([(1, 'O'), (2, 'R')])))?
+    assert old.family() == "O" && old.style() == "R"
+}
+
+test "names that share too much text are refused" {
+    // Each record rereads the same 60,000 bytes, and none is plain text, so none is ever kept.
+    let count = 100i64
+    let records: Vec<i64> = [0, count, 6 + 12 * count]
+    for _ in 0..count { for v in [1i64, 0, 0, 16, 60000, 0] { records.push(v) } }
+    let text = Vec.filled(60000, 65u8)
+    text[59999] = 1
+    assert verdict(sample_with("name", join([words(records), move text]))) == "name Problem.TooComplex"
+}
+
+test "the side bearing places the outline" {
+    // Glyph 1 starts at 100 but has a bearing of 130, so it moves by 30.
+    let f = parse(sample_with("hmtx", words([600, 100, 600, 130, 400, 0, 450, 150, 0])))?
+    assert f.outline(1)?.points[0] == Point { x: 130 * UNIT, y: 0, on_curve: true }
+    // Glyph 3 has a bearing equal to its left edge.
+    assert f.outline(3)?.points[0].x == 150 * UNIT
+}
+
+test "one flag can stand for several points" {
+    // The box again, with flag 1 stated once and repeated 3 times.
+    let glyph = join([words([1, 150, 0, 550, 700, 3, 0]), b"\x09\x03", words([150, 400, 0, -400, 0, 0, 700, 0])])
+    let o = parse(sample_with_glyph(move glyph))?.outline(3)?
+    assert [p.x / UNIT for p in o.points] == [150, 550, 550, 150]
+    assert [p.y / UNIT for p in o.points] == [0, 0, 700, 700]
+}
+
+/// Glyph 1 with the given flags, arguments and matrix, as a composite.
+priv fn part(flags: i64, a: i64, b: i64, matrix: [i64]) -> Vec<u8> {
+    let w: Vec<i64> = [-1, 150, 0, 0, 0, flags, 1, a, b]
+    for m in matrix { w.push(m) }
+    words(w)
+}
+
+test "offsets are scaled with their part only on request" {
+    // Sheared along x: a point (x, y) goes to (x + y / 2, y). FreeType gives the same places.
+    let x = first_point(part(0x883, 100, 50, [16384, 0, 8192, 16384]))?
+    assert distance_units(x, 211.8, 50.0) < 0.1
+    // Sheared along y.
+    let y = first_point(part(0x883, 100, 50, [16384, 8192, 0, 16384]))?
+    assert distance_units(y, 200.0, 105.9) < 0.1
+    // Without the flag, or with the one that says the opposite too, the offset stays as it is.
+    for flags in [0x083i64, 0x1883] {
+        assert distance_units(first_point(part(flags, 100, 50, [16384, 0, 8192, 16384]))?, 200.0, 50.0) < 0.001
+    }
+}
+
+priv fn first_point(move body: Vec<u8>) -> Point fails { Malformed, Unsupported } {
+    parse(sample_with_glyph(move body))?.outline(3)?.points[0]
+}
+
+priv fn distance_units(p: Point, x: f64, y: f64) -> f64 {
+    let dx = p.x.to_f64() / 1024.0 - x
+    let dy = p.y.to_f64() / 1024.0 - y
+    std.f64.sqrt(dx * dx + dy * dy)
+}
+
+test "parts can be attached by their points" {
+    // Glyph 1, then glyph 1 again with its point 0 on point 2 of the first: (500, 700).
+    let body = words([-1, 100, 0, 0, 0, 0x23, 1, 0, 0, 1, 1, 2, 0])
+    let f = parse(assemble(replace(parts_with([box_glyph(), box_glyph(), curve_glyph(), move body, words([])]), "hmtx", words([600, 100, 600, 100, 400, 0, 450, 100, 0]))))?
+    let o = f.outline(3)?
+    assert o.points[4] == Point { x: 500 * UNIT, y: 700 * UNIT, on_curve: true }
+    assert o.points[6] == Point { x: 900 * UNIT, y: 1400 * UNIT, on_curve: true }
+}

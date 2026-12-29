@@ -1,0 +1,56 @@
+namespace font
+
+/// What is wrong with the bytes at `Malformed.at`.
+@derive(Copy, Eq, Show)
+pub enum Problem {
+    /// The data ends before a value it promises.
+    Truncated
+    /// A value is outside the range the format allows, or contradicts another table.
+    BadValue
+    /// Reading on would cost more work than any real font needs.
+    TooComplex
+}
+
+/// The font file is damaged. `at` is a byte offset inside `table`.
+pub struct Malformed {
+    pub table: str
+    pub at: u64
+    pub problem: Problem
+}
+
+/// Something browsers handle and this package does not yet.
+@derive(Copy, Eq, Show)
+pub enum Feature {
+    CffOutlines
+    VariableFont
+    FontCollection
+    CompressedFont
+    ColorGlyphs
+    BitmapGlyphs
+    /// Apple's morx, mort or kerx tables, in a font without the OpenType equivalent.
+    AppleLayout
+    /// The font only has a character map this package cannot read.
+    CharacterMap
+}
+
+/// Browsers can use this font and this package cannot yet. `tag` is the table responsible, or empty.
+pub struct Unsupported {
+    pub feature: Feature
+    pub tag: str = ""
+}
+
+pub fn Unsupported.message(u: Unsupported) -> str {
+    let what = match u.feature {
+        .CffOutlines => "CFF outlines",
+        .VariableFont => "variable fonts",
+        .FontCollection => "font collections",
+        .CompressedFont => "WOFF and WOFF2 files",
+        .ColorGlyphs => "colour glyphs",
+        .BitmapGlyphs => "bitmap glyphs",
+        .AppleLayout => "Apple layout tables",
+        .CharacterMap => "this font's character map",
+    }
+    let out = "unsupported: $what"
+    if !u.tag.is_empty() { out.push(" (${u.tag})") }
+    out
+}
