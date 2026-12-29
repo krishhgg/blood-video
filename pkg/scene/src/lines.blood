@@ -185,7 +185,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             ends[i].is_over = !is_room
             if is_room || is_too_long {
                 if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
-                if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i]) }
+                if ends[i].past == end.seen { find_reset(p, line.part, from, is_too_long, mut ends[i]) }
             }
         }
     }
@@ -307,30 +307,45 @@ priv fn needed_width(p: Paragraph, s: Shaped, before: u64) -> i64 {
     }
     // The end can also be as it is in the middle of the text.
     let is_set = before > from && before < s.to && rest != p.pen[s.to] - p.pen[last]
-    if !is_set && first == s.from { return s.width }
     let place = p.pen[first] - p.pen[from]
     let end = if is_set { p.pen[last] - p.pen[from] } else { place + s.exact - start }
     round_up(start) + round_up(end) - round_up(place) + if is_set { round_up(rest) } else { 0 }
 }
 
 /// Chromium sets the last glyphs of a line again if the space after them moves them. If that space
-/// ends its node, they get the letter spacing of the element around the break.
-priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End) {
+/// ends its node, they get the letter spacing of the element around the break. If the line is longer
+/// than its box, the break comes after the elements and spaces behind it that show nothing.
+/// Recorded in `testdata/fits.txt`.
+priv fn find_reset(p: Paragraph, first: u64, from: u64, is_too_long: bool, mut end: End) {
     if p.is_safe[end.seen] { return }
-    // The element that the break is in, and how many others opened after it.
+    // The element that the break is in, the one at this part, and how many are open between them.
     let around: Option<u64> = .None
-    let depth = 0u64
+    let (now, depth) = (0u64, 0u64)
     for i in first..p.parts.len() {
         match p.parts[i] {
             .Text { look, from: a, to: b, .. } => {
                 if around.is_some() || b > end.next { break }
-                if b == end.next && a < end.seen { around = .Some(look) }
+                if b == end.next && a < end.seen {
+                    around = .Some(look)
+                    now = look
+                }
+                continue
             },
-            .Open { .. } => if around.is_some() { depth += 1 },
-            .Close { .. } => if around is .Some(look) {
-                if depth > 0 { depth -= 1 } else { around = .Some(p.looks[look].parent) }
+            .Open { look, .. } => {
+                if around.is_some() {
+                    now = look
+                    depth += 1
+                }
+                continue
+            },
+            .Close { .. } => if around.is_some() {
+                now = p.looks[now].parent
+                if depth > 0 { depth -= 1 } else { around = .Some(now) }
             },
             .Blank { .. } => {},
+        }
+        if is_too_long && around.is_some() {
+            around = .Some(now)
         }
     }
     let .Some(look) = around else { return }

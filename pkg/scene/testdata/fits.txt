@@ -358,3 +358,114 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 46px; text-align: right; background: #eee; width: 167.140625px"><span> A A” </span>A— 11 AV—</div></div>
 0,0,40960,23040 0,0,10697,7808 0,0,6195,3904
 1,5,0,0,6195,3904 0,1,6195,0,4502,3904+3,8,731,3904,9966,3904
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: left; background: #eee; width: 322.015625px"> 11 YoTA—T TP.V-<span>VA-V<span style="box-shadow: 0 0 0 transparent">Ty-Ty- a—b </span> </span></div></div>
+0,0,40960,23040 0,0,20609,4736 0,0,16699,4736 1239,2368,9305,2368
+1,15,0,0,13712,2368 0,2,13712,0,2987,2368+3,3,0,2368,1239,2368 0,9,1239,2368,9305,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 37.1px; text-align: right; width: 51.25px"><span style="letter-spacing: 1px">ab xF. </span>xx</div></div>
+0,0,40960,23040 0,0,3280,9600 0,0,3282,6400
+0,1,660,0,2620,3200+3,5,0,3200,3282,3200 0,1,835,6400,2445,3200
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: right; width: 38.0625px"><span style="letter-spacing: 1px">no xAV </span>xx</div></div>
+0,0,40960,23040 0,0,2436,5184 0,0,2438,3456
+0,1,839,0,1597,1728+3,5,0,1728,2438,1728 0,1,1117,3456,1319,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 78.3px; text-align: right; width: 94.5625px"><span style="letter-spacing: 0px">ab oV </span>xx</div></div>
+0,0,40960,23040 0,0,6052,19776 0,0,6054,13184
+0,1,790,0,5262,6592+3,4,0,6592,6054,6592 0,1,890,13184,5162,6592
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 46px; text-align: right; width: 57.546875px"><span style="letter-spacing: 1px">ab oV </span>xx</div></div>
+0,0,40960,23040 0,0,3683,11712 0,0,3685,7808
+0,1,463,0,3220,3904+3,4,0,3904,3685,3904 0,1,650,7808,3033,3904
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 22px; text-align: right; width: 28.625px"><span style="letter-spacing: 0px">ab x xF. </span>xx</div></div>
+0,0,40960,23040 0,0,1832,7424 0,0,1834,5568
+0,1,353,0,1479,1856+3,3,1101,1856,731,1856+5,7,0,3712,1834,1856 0,1,381,5568,1451,1856
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 59px; text-align: right; width: 103.46875px"><span style="letter-spacing: 0px">on xAV </span>xx</div></div>
+0,0,40960,23040 0,0,6622,14976 0,0,6624,9984
+0,1,2290,0,4332,4992+3,5,0,4992,6624,4992 0,1,2732,9984,3890,4992
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 28.0px"><span style="letter-spacing: 0.25px; font-size: 60%">a AV </span>  <span style="letter-spacing: 0.75px; background: #eee"> <span style="letter-spacing: 0.5px; font-weight: 700"></span>xTo </span> to</div></div>
+0,0,40960,23040 0,0,1792,5184 122,576,1547,960 0,1728,2228,1728 0,1728,0,1728
+0,3,122,576,1547,960 - - 0,2,0,1728,2228,1728 1,2,304,3456,1183,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 28.0px"><span style="letter-spacing: 1.0px; font-weight: 700">F.  <span style="letter-spacing: 0.75px"><span style="letter-spacing: -0.5px"><span style="letter-spacing: 0.25px"> </span></span>xTo </span> to</span></div></div>
+0,0,40960,23040 0,0,1792,5184 0,0,2405,5184 0,1728,2405,1728 0,1728,0,1728 0,1728,0,1728
+0,1,274,0,1243,1728 - 0,2,0,1728,2405,1728 1,2,196,3456,1400,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 60.0px">11 <span style="letter-spacing: -0.5px; font-size: 60%"><span style="letter-spacing: 0.25px; font-size: 60%">a AxV </span></span> <span style="letter-spacing: 1.0px"><span style="letter-spacing: 0.75px"></span>xTo </span> to</div></div>
+0,0,40960,23040 0,0,3840,3456 2124,576,1267,960 2124,896,1267,576 3,1728,2651,1728 3,1728,0,1728
+0,2,448,0,1676,1728 0,4,2124,896,1267,576 - 0,3,3,1728,2651,1728 1,2,2654,1728,1183,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 60.0px"><span style="letter-spacing: -0.5px">a <span style="letter-spacing: 0.25px; font-size: 60%">a AV </span> </span>  <span style="letter-spacing: -1.0px"> <span style="letter-spacing: -0.75px; background: #eee"></span> xTo </span></div></div>
+0,0,40960,23040 0,0,3840,3456 699,0,2441,1728 1593,576,1547,960 974,1728,1892,1728 974,1728,0,1728
+0,1,699,0,894,1728 0,3,1593,576,1547,960 - - - 1,3,974,1728,1892,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 60.0px">11 <span style="letter-spacing: 0.25px; font-weight: 700">a AxV </span>  <span style="letter-spacing: -1.0px; background: #eee"><span style="letter-spacing: 0.5px; background: #eee"></span><span style="letter-spacing: -0.75px"> </span>xTo </span> to</div></div>
+0,0,40960,23040 0,0,3840,5184 609,0,2622,3456 259,3456,2139,1728 259,3456,0,1728 259,3456,0,1728
+0,2,717,0,1676,1728 0,0,2393,0,729,1728+2,4,609,1728,2622,1728 - - 0,3,259,3456,2139,1728 1,2,2398,3456,1183,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: center; width: 135.0px"><span style="letter-spacing: -1.25px">11 AV  <span style="letter-spacing: -1.0px; font-size: 60%"><span style="letter-spacing: -0.75px"><span style="letter-spacing: -0.5px"> <span style="letter-spacing: 0.25px"></span></span></span> xTo </span></span></div></div>
+0,0,40960,23040 0,0,8640,7680 842,0,6956,7680 3009,5056,2622,2304 3009,5056,0,2304 3009,5056,0,2304 3009,5056,0,2304
+0,4,842,0,6956,3840 - 1,3,3009,5056,2622,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 27.0px">11 F.  <span style="letter-spacing: 0.5px; background: #eee"><span style="letter-spacing: 0.25px; font-size: 60%"> </span>xTo </span> to</div></div>
+0,0,40960,23040 0,0,1728,15360 0,7680,4785,3840 2403,5056,0,2304
+0,1,0,0,3071,3840+3,4,0,3840,2403,3840 - 0,2,0,7680,4785,3840 1,2,0,11520,2662,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 15.625px"> 11 <span style="font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,1000,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 14.0625px"> 11 <span style="font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,900,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 15.09375px"> 11 <span style="font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,966,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 12.0px">11 F.  <span style="letter-spacing: -0.75px; font-size: 60%"> <span style="letter-spacing: 0.5px"><span style="letter-spacing: -0.25px"></span></span> xTo </span></div></div>
+0,0,40960,23040 0,0,768,5184 0,4032,1107,960 1006,2304,0,960 1006,2304,0,960
+0,1,0,0,1365,1728+3,4,0,1728,1006,1728 - 1,3,0,4032,1107,960
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: left; width: 15.625px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,1000,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 15.0px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,960,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: left; width: 14.0625px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,900,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: left; width: 15.09375px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,966,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 1.5625px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,100,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 7.8125px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,500,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 15.625px"> 11 <span style="background-color: #eeeeee; font-weight: 700">F. </span><span style="letter-spacing: -0.5px"> <span style="letter-spacing: -1.2px">xTo </span> </span></div></div>
+0,0,40960,23040 0,0,1000,7104 0,2368,1546,2368 0,4736,2718,2368 0,4736,2718,2368
+1,2,0,0,1931,2368 0,1,0,2368,1546,2368 - 0,2,0,4736,2718,2368 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 27.0px">11 AxV <span style="letter-spacing: 0.5px"> <span style="letter-spacing: 0.25px"> </span></span>xTo</div></div>
+0,0,40960,23040 0,0,1728,11520 5432,3840,0,3840 5432,3840,0,3840
+0,1,0,0,3071,3840+3,5,0,3840,5432,3840 - - 0,2,0,7680,4689,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: center; width: 12.0px">AxV <span style="letter-spacing: 0.5px; font-weight: 700">  <span style="letter-spacing: -0.25px; font-weight: 700"></span></span>  xTo</div></div>
+0,0,40960,23040 0,0,768,3456 2415,0,0,1728 2415,0,0,1728
+0,2,0,0,2415,1728 - 2,4,0,1728,2084,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 8.484375px">11 <span style="letter-spacing: -0.25px; font-size: 60%">a F. </span><span style="letter-spacing: 0.5px; font-weight: 700"> </span>xTo</div></div>
+0,0,40960,23040 0,0,543,9472 0,3072,878,3840 878,4736,0,2368
+0,1,0,0,1931,2368 0,0,5,3072,533,1472+2,3,0,5440,878,1472 - 0,2,0,7104,2949,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: center; width: 27.0px"><span style="letter-spacing: 0.75px; background: #eee">11 AxV    <span style="letter-spacing: -0.5px">  <span style="letter-spacing: -0.25px"> </span>xTo </span> to</span></div></div>
+0,0,40960,23040 0,0,1728,15360 0,0,5496,15360 0,7680,4593,3840 5496,3840,0,3840
+0,1,0,0,3167,3840+3,5,0,3840,5496,3840 - - 0,2,0,7680,4593,3840 1,2,0,11520,2758,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 16.984375px">11 <span style="letter-spacing: 0.25px; font-weight: 700">AxV </span>   <span style="letter-spacing: -0.75px"> <span style="letter-spacing: -0.5px; background: #eee"> </span>xTo </span></div></div>
+0,0,40960,23040 0,0,1087,7104 0,2368,3648,2368 0,4736,2805,2368 3648,2368,0,2368
+0,1,0,0,1931,2368 0,2,0,2368,3648,2368 - - - 0,2,0,4736,2805,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: right; width: 16.984375px"><span style="letter-spacing: 1.0px"><span style="letter-spacing: -0.25px">a AxV </span><span style="letter-spacing: 0.5px; font-size: 60%"></span><span style="letter-spacing: -0.75px"> </span>xTo</span></div></div>
+0,0,40960,23040 0,0,1087,7104 0,0,3448,7104 0,0,3448,4736 3448,3072,0,1472 3448,2368,0,2368
+0,0,188,0,899,2368+2,4,0,2368,3448,2368 - 0,2,0,4736,3141,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 27.0px">F.  <span style="letter-spacing: -0.25px">xTo </span> to</div></div>
+0,0,40960,23040 0,0,1728,11520 0,3840,4641,3840
+0,1,0,0,2371,3840 0,2,0,3840,4641,3840 1,2,0,7680,2662,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 39.625px">11 AxV  <span style="letter-spacing: -0.25px; background: #eee"> xTo </span> to</div></div>
+0,0,40960,23040 0,0,2536,9472 0,4736,2901,2368
+0,1,302,0,1931,2368+3,5,0,2368,3416,2368 1,3,0,4736,2901,2368 1,2,431,7104,1674,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 45px; text-align: right; width: 27.0px"><span style="letter-spacing: 0.25px">a AxV </span>    <span style="letter-spacing: -0.5px"> xTo </span></div></div>
+0,0,40960,23040 0,0,1728,11520 0,0,5464,7680 0,7680,4593,3840
+0,0,257,0,1471,3840+2,4,0,3840,5464,3840 - 1,3,0,7680,4593,3840
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 28.3px; text-align: center; width: 39.625px"><span style="letter-spacing: -0.25px">a AxV </span>  <span style="letter-spacing: -0.5px"> xTo </span></div></div>
+0,0,40960,23040 0,0,2536,7104 0,0,3384,4736 0,4736,2853,2368
+0,0,818,0,899,2368+2,4,0,2368,3384,2368 - 1,3,0,4736,2853,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: right; width: 6.0px">F. <span style="letter-spacing: 0.25px; background: #eee"></span> <span style="letter-spacing: -0.5px">xTo </span></div></div>
+0,0,40960,23040 0,0,384,3456 1054,0,0,1728 0,1728,1988,1728
+0,1,0,0,1054,1728 - 0,2,0,1728,1988,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; text-align: right; width: 12.0px">F. <span style="letter-spacing: 0.25px">  </span> <span style="letter-spacing: 0.5px; font-size: 60%"> xTo </span> to</div></div>
+0,0,40960,23040 0,0,768,5184 1054,0,0,1728 0,2304,1347,960
+0,1,0,0,1054,1728 - - 1,3,0,2304,1347,960 1,2,0,3456,1183,1728
