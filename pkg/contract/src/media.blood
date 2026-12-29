@@ -158,6 +158,7 @@ pub fn FrameTime.of(rate: timeline.Timebase, frame: u64) -> FrameTime fails { Me
     if rate.num() > MAX_INT { fail bad("timescale is out of range") }
     let pts = std.u64.checked_mul(frame, rate.den()) ?? std.u64.MAX
     if pts > std.i64.MAX.to_u64() { fail bad("frame time is out of range") }
+    check_duration(rate.den())?
     FrameTime { timescale: rate.num().to_u32(), pts: pts.to_i64(), duration: rate.den() }
 }
 
@@ -168,6 +169,7 @@ pub struct Packet {
     pub pts: i64
     /// When to decode it. Never later than `pts`. May be negative.
     pub dts: i64
+    /// From 1 to `MAX_INT`.
     pub duration: u64
     /// Decoding can start here.
     pub key: bool
@@ -249,7 +251,7 @@ pub fn FrameRules.take_back(mut r: FrameRules, surface: GpuFrame) -> () fails { 
 /// Checks a picture that is about to be encoded.
 pub fn FrameRules.push(mut r: FrameRules, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError } {
     frame.check()?
-    if duration == 0 { fail bad("picture has no duration") }
+    check_duration(duration)?
     if r.last_pts is .Some(last) {
         if pts <= last { fail bad("pictures are not in show order") }
     }
@@ -288,7 +290,8 @@ pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { Me
 pub fn PacketRules.check(mut r: PacketRules, track: u32, p: Packet) -> () fails { MediaError } {
     let i = track.to_u64()
     if i >= r.last_dts.len() { fail bad("no such track") }
-    if p.data.is_empty() || p.duration == 0 { fail bad("packet has no data or no duration") }
+    if p.data.is_empty() { fail bad("packet has no data") }
+    check_duration(p.duration)?
     if p.dts > p.pts { fail bad("packet is decoded after it is shown") }
     if p.pts.to_u64().wrapping_sub(p.dts.to_u64()) > MAX_INT { fail bad("decode time is too long before the show time") }
     match r.last_dts[i] {
@@ -304,6 +307,11 @@ pub fn PacketRules.check(mut r: PacketRules, track: u32, p: Packet) -> () fails 
     r.ahead[i].push(p.pts)
     // No later packet can be shown at or before this decode time.
     r.ahead[i].retain({ pts => pts > p.dts })
+}
+
+/// The limit fits an MP4 sample duration and a `CMTime`.
+priv fn check_duration(ticks: u64) -> () fails { MediaError } {
+    if ticks == 0 || ticks > MAX_INT { fail bad("duration is out of range") }
 }
 
 priv fn bad(why: str) -> MediaError { MediaError.Invalid { why: why.clone() } }

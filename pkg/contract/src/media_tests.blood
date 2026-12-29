@@ -154,10 +154,13 @@ test "frame times are exact" {
     let last = std.i64.MAX.to_u64()
     let one = timeline.Timebase.new(2147483647, 1)?
     assert FrameTime.of(one, last)?.pts == std.i64.MAX
+    assert FrameTime.of(timeline.Timebase.new(1, 2147483647)?, 0)?.duration == MAX_INT
     for (rate, frame, reason) in [
         (one, last + 1, "frame time is out of range"),
         (ntsc, std.u64.MAX, "frame time is out of range"),
         (timeline.Timebase.new(2147483648, 1)?, 0u64, "timescale is out of range"),
+        (timeline.Timebase.new(1, 2147483648)?, 0u64, "duration is out of range"),
+        (timeline.Timebase.new(1, std.u64.MAX)?, 0u64, "duration is out of range"),
     ] {
         let time = try FrameTime.of(rate, frame)
         assert (move time).err() == why(reason)
@@ -191,12 +194,14 @@ test "each packet rule has a packet that breaks only it" {
     let rules = PacketRules.new()
     let _ = rules.add_track(video())?
     assert packet_error(mut rules, 0, packet(0, 0, false)) == why("first packet of a track is not a key packet")
-    assert packet_error(mut rules, 0, Packet { data: [], ..packet(0, 0, true) }) == why("packet has no data or no duration")
-    assert packet_error(mut rules, 0, Packet { duration: 0, ..packet(0, 0, true) }) == why("packet has no data or no duration")
+    assert packet_error(mut rules, 0, Packet { data: [], ..packet(0, 0, true) }) == why("packet has no data")
+    for duration in [0u64, MAX_INT + 1, std.u64.MAX] {
+        assert packet_error(mut rules, 0, Packet { duration, ..packet(0, 0, true) }) == why("duration is out of range")
+    }
     let far = why("decode time is too long before the show time")
     assert packet_error(mut rules, 0, packet(2147483648, 0, true)) == far
     assert packet_error(mut rules, 0, packet(std.i64.MAX, std.i64.MIN, true)) == far
-    assert packet_error(mut rules, 0, packet(2147483647, 0, true)) == .None
+    assert packet_error(mut rules, 0, Packet { duration: MAX_INT, ..packet(2147483647, 0, true) }) == .None
     let same = why("two packets have one show time")
     assert packet_error(mut rules, 0, packet(5, 3, false)) == .None
     assert packet_error(mut rules, 0, packet(5, 4, false)) == same
@@ -234,7 +239,7 @@ test "pictures are valid and in show order" {
     let rules = FrameRules.new()
     let good = Frame.Cpu { frame: nv12() }
     assert push_error(mut rules, Frame.Gpu { frame: surface(0) }, 0, 1) == why("surface handle is null")
-    assert push_error(mut rules, good, 0, 0) == why("picture has no duration")
+    assert push_error(mut rules, good, 0, 0) == why("duration is out of range")
     assert push_error(mut rules, good, 5, 1) == .None
     assert push_error(mut rules, good, 5, 1) == why("pictures are not in show order")
     assert push_error(mut rules, good, 4, 1) == why("pictures are not in show order")

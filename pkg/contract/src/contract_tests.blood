@@ -350,6 +350,6 @@ test "every truncation or extra byte is refused, even when the length field agre
 }
 
 test "text output cannot be split or coloured by project text" {
-    let d = Diagnostic { code: "BV2001", severity: .Error, feature: "a\nb", message: "\u{1b}[31mred", source: .None, fix: "" }
-    assert d.to_text() == "error[BV2001]: a b:  [31mred\n"
+    let d = Diagnostic { code: "BV2001", severity: .Error, feature: "a\nb", message: "\u{1b}[31mred\u{85}\u{9b}1m", source: .None, fix: "" }
+    assert d.to_text() == "error[BV2001]: a b:  [31mred  1m\n"
 }

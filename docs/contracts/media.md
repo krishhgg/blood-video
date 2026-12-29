@@ -109,7 +109,7 @@ A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeRepo
 |---|---|---|
 | `hand_out` | `acquire` gives a surface | |
 | `take_back` | first, when a surface comes back | a surface that is not handed out. A `GpuFrame` can be copied, so its type cannot stop a second use. |
-| `push` | before encoding a picture | a frame that breaks a rule, no duration, or a `pts` that does not increase |
+| `push` | before encoding a picture | a frame that breaks a rule, a duration that a packet cannot have, or a `pts` that does not increase |
 | `packet` | for each packet from the encoder | a packet with no picture waiting for it |
 | `finish` | after the last packet | a picture that gave no packet |
 
@@ -117,10 +117,10 @@ A sink that hands its frames to an encoder leaves these calls to the encoder.
 
 ## Time
 
-A time is a whole number of ticks. The timescale is the ticks per second, a whole number from 1 to 2^31 − 1, as in MP4 and `CMTime`. At 29.97 fps the timescale is 30000 and each frame lasts 1001 ticks. `FrameTime.of` computes this from a frame rate and frame number. An audio track's timescale is its sample rate. Sinks and encoders use the timescale they were opened with.
+A time is a whole number of ticks. The timescale is the ticks per second, a whole number from 1 to 2^31 − 1, as in MP4 and `CMTime`. At 29.97 fps the timescale is 30000 and each frame lasts 1001 ticks. `FrameTime.of` computes this from a frame rate and frame number, and refuses a duration that a packet cannot have. An audio track's timescale is its sample rate. Sinks and encoders use the timescale they were opened with.
 
 - `pts` is when to show a picture. `dts` is when to decode its packet. Both are signed, and a `dts` may be negative.
-- An encoder whose decode times start at zero may report a `dts` later than the `pts`. It must subtract one fixed amount from every `dts`, large enough for its reordering.
+- An encoder whose decode times start at zero may report a `dts` later than the `pts`. The encoder, not the muxer, corrects this: it subtracts one fixed amount from every `dts`, large enough that `dts` is never later than `pts`.
 - Frames reach a sink or encoder in `pts` order. Packets leave an encoder in `dts` order, which differs when the encoder reorders pictures. A picture and its packet have the same `pts`, which matches them up.
 
 ## Muxer
@@ -144,7 +144,7 @@ A muxer takes any number of tracks. Add them all, then write packets. `PacketRul
 - The first packet of a track is a key packet.
 - In one track, `dts` always increases.
 - `dts` is never later than `pts`, and the difference fits in a signed 32-bit integer.
-- A packet has data and a duration.
+- A packet has data, and a duration from 1 to 2^31 − 1 ticks. That fits an MP4 sample duration and a `CMTime`.
 - In one track, no two packets have the same `pts`.
 
 `write` takes the track number that `add_track` returned. A packet does not name its track, because an encoder does not know it. Packets of different tracks may arrive in any order. The muxer interleaves them.

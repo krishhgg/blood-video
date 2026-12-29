@@ -130,4 +130,5 @@ test "a file matches only its own content" {
     let f = BundleFile.describe("a", b"logo")
     assert f.matches(b"logo")
     assert !f.matches(b"Logo")
+    assert !BundleFile { bytes: 5, ..f }.matches(b"logo")
 }

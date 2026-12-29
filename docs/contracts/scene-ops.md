@@ -41,10 +41,11 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - `tag` and `name` are never empty.
 - Style names are CSS names, such as `background-color` or `--accent`. Values are CSS text with units, such as `12px`. The JavaScript side does the conversion from React's names and numbers.
 - The order of declarations matters in CSS, for example between `background` and `background-color`. After every message, an element's declarations are in the same order as in its current style object. If setting values alone does not give that order, the sender removes the declarations that are out of place and sets them again.
+- A style that is not rendered at this frame is removed with RemoveStyle, never set to an empty string. An empty value would keep its place in the order.
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
-- `audio` lists every clip heard in this frame, not the changes since the last one.
-- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes and that an insert makes no cycle, and report an error if not.
+- `audio` lists every clip heard in this frame, not the changes since the last one. No two records in a frame have the same `clip`. The message reader does not check this. The part that joins the records into a timeline must.
+- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
 
 ## Audio record
 
