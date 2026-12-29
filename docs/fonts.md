@@ -139,6 +139,8 @@ In a font without any GPOS table Chromium computes places for marks from their o
 
 `testdata/marks_font.py` builds 14 fonts for these rules, and `testdata/capture_marks.mjs` records them in Chromium 161.0.8219.4 on Linux x86-64. It prints the text to PDF, which holds the id and place of each glyph. `marks_tests.blood` checks all 3,279 texts: 3,136 have the same glyphs, places within 1/64 px and the same widths, and 143 are refused.
 
+A PDF does not show how the places are rounded. So `testdata/capture_anchors.mjs` measures the picture of a mark on a canvas, in two fonts with 10,000 units per em, at 39 sizes up to 1,000 px, and in the font with an axis at six weights. In 5,712 of 6,552 rows the mark is less than 256 px away from the start of the text, the end of its letter and the baseline. There it is where `shape` puts it, to 1/65536 px. In the other 840 it is within 1/8192 px. Chromium's own numbers are less exact there, because 32 bits do not hold 1/65536 px from 256 px on.
+
 300 families from Google Fonts were compared in the same way, with 723 texts in each full file and 173 texts at three weights in 119 variable files for Latin. 148,849 texts are the same, and we found none that differs. In a few, the PDF could not be read. 126,252 were refused: 99,676 because the font lacks a character, 24,261 because of the font's `ccmp` rules, and the rest because of other rules. Many fonts use `ccmp` to take the dot off the "i" or to choose flatter marks for capitals. In another check of 29 families, that refused "ǐ" in 15, as in Pinyin, and some Lithuanian letters in 22.
 
 Drawing needs no new rule. In 288 texts at 12 sizes, the marks have the same pixels as if each were drawn alone at its place, rounded as under "What a renderer does".
