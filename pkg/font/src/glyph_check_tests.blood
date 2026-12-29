@@ -44,7 +44,7 @@ test "damaged outlines are refused as in Chromium" {
             seen += 1
             if result == "refused" { refused += 1 }
         }
-        assert seen == 300 && refused == 205
+        assert seen == 302 && refused == 207
         // Glyphs nested more than 8 deep: 2 times 1 and 2 times 92. With more than 512 parts, counting
         // themselves: 2, and 8 of the 16 levels of an empty glyph.
         assert over == 196

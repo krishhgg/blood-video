@@ -88,6 +88,7 @@ change('flag bit 6 in a later flag that is repeated', 1, flags(1, 0x49, 2));
 const second = (...f) => join(words(2, 100, 0, 500, 700, 1, 3, 0), f, A.subarray(18));
 change('flag bit 6 in the first flag of two contours', 1, second(0x41, 1, 1, 1));
 change('flag bit 6 at the start of the second contour', 1, second(1, 1, 0x41, 1));
+change('flag bit 7 in the first flag', 1, flags(0x81, 1, 1, 1));
 change('flag bit 7', 1, flags(1, 0x81, 1, 1));
 // All points at (0, 0), so that flags alone make up the outline.
 const points = (n) => {

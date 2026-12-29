@@ -116,7 +116,7 @@ priv fn check_contours(d: [u8], t: Table, start: u64, contours: u64) -> u64 fail
             times += more
         }
         // Bit 6 says that contours overlap. Only the first flag may have it.
-        let reserved = flag & 128 != 0 || (flag & 64 != 0 && left < points)
+        let reserved = flag >= 64 && (flag >= 128 || left < points)
         if reserved || times > left { fail malformed(t, at, .BadValue) }
         left -= times
         at += if flag & 8 != 0 { 2 } else { 1 }
