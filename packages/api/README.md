@@ -43,7 +43,7 @@ We tried wider limits first, and measurements showed that they were wrong. Each 
 | `limits` | Damping of 6 or more, 23.976 to 50 fps | 146 of 23,851 |
 | `steady` | **Never pass their end, 23 to 120 fps** | **0 of 34,862, and 0 of 11,632 values of `spring()`** |
 
-We thought of the last limit after we had seen the misses of the other sets. So `steady` is the only set that tested it. In all recorded sets together, none of 53,759 lengths of springs that never pass their end differs. That is a measurement and not a proof.
+We thought of the last limit after we had seen the misses of the other sets. So `steady` is the only set that tested it. In all recorded sets together, none of the 53,619 lengths that we return differs. That is a measurement and not a proof.
 
 ### Math
 
@@ -119,7 +119,7 @@ The same frame must look the same in every run and from every starting point. Re
 - A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
 - After an error boundary has caught an error, the next frame starts from a fresh tree.
 - **The time zone is UTC on every computer.** Remotion uses the one of the computer, or of its browser. `new Date(2020, 0, 1)`, `getHours()` and text without a zone all mean UTC here.
-- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. Any other text is an error. Remotion gives an invalid date for some of those texts, and guesses others.
+- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. A text without a digit, such as `"nonsense"`, gives an invalid date, as in every engine we tested. Any other text is an error, also when the project catches it. Remotion gives an invalid date for some of those texts, and guesses others.
 - `Intl`, `toLocaleString()` and its relatives, `localeCompare()` and `toLocaleUpperCase()` are errors, also while the project loads. Their results depend on the language of the computer, and not every engine has them. `Temporal` is removed.
 
 A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.

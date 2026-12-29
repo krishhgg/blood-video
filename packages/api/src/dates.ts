@@ -19,7 +19,7 @@ const orInvalid = (text: (date: Date) => string) =>
 
 // ---- Reading text. The engine never reads any, because engines read most forms as local time, and each in its own way.
 // These are the forms of the language itself (ECMAScript, "Date Time String Format"), those that Date writes, and a few common
-// ones whose meaning is clear. Without a zone the time is UTC. Any other text is refused.
+// ones whose meaning is clear. Without a zone the time is UTC. Any other text with a digit is refused.
 
 const DAY_NAME = "(?:sun|mon|tue|wed|thu|fri|sat|sunday|monday|tuesday|wednesday|thursday|friday|saturday),? ";
 const MONTH_NAME = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)";
@@ -79,7 +79,7 @@ function read(given: string): number | null {
     if (hours < 1 || hours > 12) return null;
     hours = (hours % 12) + (clock[4].toLowerCase() === "pm" ? 12 : 0);
   }
-  const midnight = iso && hours === 24 && minutes + seconds + thousandths === 0; // The end of the day, in the form of the language only.
+  const midnight = iso && hours === 24 && minutes + seconds === 0 && !/[1-9]/.test(clock[3] ?? ""); // The end of the day, in the form of the language only.
   if (month < 0 || month > 11 || (hours > 23 && !midnight) || minutes > 59 || seconds > 59) return null;
   // Engines read a year such as 0020 in other forms as 1920, 2020 or 20.
   if ((!iso || text !== given) && years < 100) return null;
@@ -88,11 +88,16 @@ function read(given: string): number | null {
   const at = new Date(0);
   at.setUTCFullYear(years, month, day);
   if (!Number.isNaN(at.getTime()) && at.getUTCDate() !== day) return null; // February 30
-  at.setUTCHours(hours, minutes - offset, seconds, thousandths);
+  at.setUTCHours(hours, minutes, seconds, thousandths);
+  // Beyond the first or last day that a Date can hold, V8 still reads a time whose zone brings it back, and QuickJS does not.
+  if (Number.isNaN(at.getTime()) && offset !== 0) return null;
+  at.setUTCMinutes(minutes - offset);
   return at.getTime();
 }
 
 function parse(text: string): number {
+  // Tested with generated texts in V8 and QuickJS: a text without a digit is no date in any time zone. Libraries ask for this with isNaN().
+  if (!/[0-9]/.test(text)) return NaN;
   return (
     read(text) ??
     refuse("browserGlobal", `the date ${JSON.stringify(text.length > 60 ? `${text.slice(0, 60)}…` : text)}`, "it is not in a form that means the same in every engine and time zone", 'Write it as "2020-06-01" or "2020-06-01T10:00:00Z".')

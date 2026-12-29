@@ -1,7 +1,7 @@
 // The same frame on every computer: dates in UTC, no language settings, no real random values, and nothing left over from a frame that failed.
 import "./with-temporal.ts";
 import { runJobs } from "./plain-engine.ts";
-import { dateTexts } from "./date-texts.ts";
+import { dateTexts, textsWithoutDigits } from "./date-texts.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
@@ -19,7 +19,7 @@ const host = { engine, runJobs };
 /** Runs in here, and in a Node that is untouched and whose time zone is UTC. */
 const DATES = `(() => {
   const texts = ["2020-06-01", "2020-06", "2020", "2020-06-01T10:00", "2020-06-01T10:00:00.5", "2020-06-01T10:00Z", "2020-06-01T10:00:00+02:00", "2020-06-01 10:00", "2020-06-01 10:00-0500",
-    "June 1, 2020", "Jun 1 2020 10:00", "1 June 2020 10:00 GMT+0200", "Mon, 01 Jun 2020 10:00:00 GMT", "6/1/2020", "2020/6/1 5:06 PM", "Jun 1 2020 10:00 EST", "+012020-06-01T10:00", "Mon Jun 01 2020 10:00:00 GMT-0700 (Pacific Daylight Time)"];
+    "June 1, 2020", "Jun 1 2020 10:00", "1 June 2020 10:00 GMT+0200", "Mon, 01 Jun 2020 10:00:00 GMT", "6/1/2020", "2020/6/1 5:06 PM", "Jun 1 2020 10:00 EST", "nonsense", "", "+012020-06-01T10:00", "Mon Jun 01 2020 10:00:00 GMT-0700 (Pacific Daylight Time)"];
   const dates = [...texts.map((text) => new Date(text)), new Date(2020, 0, 1), new Date(2020, 5), new Date(99, 11, 31, 23, 59, 59, 999), new Date(2020, 12, 0), new Date(2020, NaN), new Date(-1, 0, 1), new Date(0), new Date(8.64e15), new Date(8.64e15 + 1), new Date(undefined), new Date(null), new Date(new Date(2020, 5, 1)), new Date(true), new Date({ valueOf: () => 5 }), new Date({ valueOf: () => null }), new Date({ [Symbol.toPrimitive]: (hint) => hint === "default" ? 7 : "no" }), new Date({ [Symbol.toPrimitive]: null, valueOf: () => ({}), toString: () => "2020" }), new Date({ toString: () => "2020-06-01T10:00" }), new Date(["2020-06-01T10:00"])];
   const reads = ["getFullYear", "getMonth", "getDate", "getDay", "getHours", "getMinutes", "getSeconds", "getMilliseconds", "getTimezoneOffset", "getYear", "toString", "toDateString", "toTimeString", "toUTCString", "toJSON", "getTime"];
   const writes = [["setFullYear", 2021, 1, 28], ["setMonth", 14, 1], ["setDate", 0], ["setHours", 25, 61, 61, 1001], ["setMinutes", -1], ["setSeconds", 3600], ["setMilliseconds", -1], ["setYear", 95], ["setYear", 2095]];
@@ -72,9 +72,25 @@ test("what a text means as a date never depends on the time zone, and is what th
   assert.ok(read > 4 * 5000 && read < 4 * 10_000, `${read} read`);
 });
 test("a text that may mean different times is refused", () => {
-  for (const text of ["2020-06-01 10:00 (UTC)", "Jun 1, 2020 10:00 (PST)", "2020-02-30", "1/2/20", "5", "", "today", " 2020-06-01T10:00", "2020-06-01 10:00 MEZ"]) assert.throws(() => new Date(text), { name: "Refusal" }, text);
+  for (const text of ["2020-06-01 10:00 (UTC)", "Jun 1, 2020 10:00 (PST)", "2020-02-30", "1/2/20", "5", "today 5", " 2020-06-01T10:00", "2020-06-01 10:00 MEZ", "2020-06-01 0:00 AM", "2020-06-01 13:00 PM", "2020-06-01 24:00", "2020-06-01T10:00:60Z", "2020-06-01T10:00+00:60", "2020-06-01T24:00:00.0001Z", "2020-06-01T24:01Z", "-271821-04-19T23:00:00-02:00", "+275760-09-13T01:00:00+01:00"]) assert.throws(() => new Date(text), { name: "Refusal" }, text);
   assert.equal(new Date(" 2020-06 ").getTime(), RealDate.UTC(2020, 5));
+  assert.equal(new Date("2020-06-01T24:00:00.000Z").getTime(), RealDate.UTC(2020, 5, 2));
+  assert.equal(new Date("+275760-09-13T00:00Z").getTime(), 8.64e15);
+  for (const text of ["+275760-09-13T00:00:00.001Z", "-271821-04-20T00:00+01:00"]) assert.ok(Number.isNaN(new Date(text).getTime()), text);
   takeNoted();
+});
+test("a text without a digit is an invalid date and no error, as in the engine in every time zone", () => {
+  const zone = process.env["TZ"];
+  const texts = textsWithoutDigits(20_000);
+  try {
+    for (const TZ of ["UTC", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati"]) {
+      process.env["TZ"] = TZ;
+      for (const text of texts) assert.ok(Number.isNaN(RealDate.parse(text)) && Number.isNaN(Date.parse(text)) && Number.isNaN(new Date(text).getTime()), JSON.stringify(text));
+    }
+  } finally {
+    process.env["TZ"] = zone;
+  }
+  assert.deepEqual(takeNoted(), []);
 });
 test("an object that is neither text nor a number is an error, as in the language", () => {
   assert.throws(() => new Date({ valueOf: () => ({}), toString: () => ({}) } as never), TypeError);
@@ -92,7 +108,7 @@ const refused: Record<string, [run: () => unknown, code: string, feature: string
   ListText: [() => [1234.5].toLocaleString(), "BV3007", "Number.toLocaleString()"],
   BigIntText: [() => 1234n.toLocaleString(), "BV3007", "BigInt.toLocaleString()"],
   DateText: [() => new Date(0).toLocaleDateString("en-US"), "BV3007", "Date.toLocaleDateString()"],
-  DateWord: [() => new Date("tomorrow"), "BV3007", 'the date "tomorrow"'],
+  DateWord: [() => new Date("2020-02-30"), "BV3007", 'the date "2020-02-30"'],
   Compare: [() => "a".localeCompare("b"), "BV3007", "String.localeCompare()"],
   Upper: [() => "i".toLocaleUpperCase(), "BV3007", "String.toLocaleUpperCase()"],
 };
