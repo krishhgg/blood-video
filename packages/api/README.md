@@ -59,11 +59,11 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still` and `freeze`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze` and `series`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
-The `development` cases were chosen by hand while the code was written, and `still` and `freeze` before it was. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+The `development` cases were chosen by hand while the code was written, and `still`, `freeze` and `series` before it was. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
 
 | Set | Values that differ at first | Pages that differ at first | Cause |
 | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `Still`, `Folder` | Like `Composition`, always with one frame at 1 fps. A folder only checks its name. |
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `Series`, `Series.Sequence` | `durationInFrames`, `offset` and what `Sequence` has |
 | `Freeze` | Everything |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `Audio` | Always refused, at the place where it is written |
