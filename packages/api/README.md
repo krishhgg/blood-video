@@ -22,6 +22,12 @@ We differ on purpose here:
 
 `interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has.
 
+### Random numbers
+
+**`random()` with a seed does not give the numbers that Remotion gives, so the picture may differ.** The four values on [their page](https://www.remotion.dev/docs/random) are not ours either. A film that uses it gets one warning (BV3017), which names who called it first and with which seed. The same seed gives the same number in every frame, every render and every engine: the first 53 bits of the SHA-256 ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)) of `s:` or `n:` and the seed, for a text or a number, divided by 2^53. `random(null)` is like `Math.random()`, see [below](#repeatable-frames).
+
+A new seed takes about 30 µs in the Blood engine, and one of the last 10,000 less than 1 µs. So 500 calls cost about 17 ms in a frame if the seeds are new in every frame, for example with the number of the frame in them, and 100 calls about 3 ms. With the same seeds in every frame, 500 calls cost about 0.3 ms.
+
 ### Limits
 
 Everything here is refused with a diagnostic.
@@ -111,6 +117,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `useDelayRender` | The three functions above |
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
+| `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
@@ -141,7 +148,7 @@ Anything else in this table's right column is reported when it is used. Other na
 
 The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
 
-- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors in the project's own code.
+- During a frame, `Math.random()`, `random(null)`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors in the project's own code.
 - **An npm package gets an answer to them, and the render a warning (BV3008).** The time is that of the frame, counted from 1970-01-01, so `dayjs()` shows a date in 1970. Random numbers are the same in every frame. The next frame then starts from a fresh tree, which costs time; a project whose packages do not ask pays nothing.
   - An animation library is right if the project sets its time, for example with a function such as `seek()`. **If it runs by itself, the picture is wrong**, and we cannot tell the two apart. Such a library may ask only once, so the warning stays for all later frames of the same runtime.
   - For `motion`, `framer-motion` and `motion-dom` the clock stays an error. They move things by it on their own.

@@ -106,6 +106,24 @@ test("a function that React calls for the project is a call of the project", () 
     for (const [scene, feature] of Object.entries(calls)) for (const at of [0, 4]) assert.deepEqual((await show(scene, at)).said, [`error BV3008 ${feature}`], scene);
   }));
 
+test("random() with a seed gives one warning, with the first call", () =>
+  inBoth(async (show) => {
+    assert.deepEqual((await show("Now", 0)).said, [TIME("lodash")], "nothing before the first call");
+    const [first, again] = [await show("Seeded", 3), await show("Seeded", 40)];
+    assert.equal(first.text!.replace(/3$/, ""), again.text!.replace(/40$/, ""));
+    for (const { said, messages } of [first, again, await show("SeededInLodash", 0)]) {
+      assert.deepEqual(said, [TIME("lodash"), "warning BV3017 random()"]);
+      assert.match(messages[1]!, /not the ones that Remotion gives, so the picture may differ\. Look at .* The first call was with the seed "a"\./);
+    }
+  }));
+test("random() called by a package names it, and random(null) is like Math.random()", () =>
+  inBoth(async (show) => {
+    assert.match((await show("SeededInLodash", 0)).messages[0]!, /The first call was in the package lodash, with the seed 0\./);
+    assert.deepEqual((await show("OwnNoSeed", 0)).said.at(-1), "error BV3008 random(null)");
+    const { text, said } = await show("NoSeedHanded", 0);
+    assert.ok(said.includes(RANDOM("lodash")) && new Set(text!.split(",")).size === 2, said.join());
+  }));
+
 test("Math.random itself, handed to a package, is a call of the package", () =>
   // _.times(3, Math.random): lodash calls it, and no code of the project is between the two. The numbers are repeatable all the same.
   inBoth(async (show) => assert.deepEqual((await show("Handed", 0)).said, [RANDOM("lodash")])));
