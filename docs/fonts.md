@@ -51,6 +51,24 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 - `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
 - `font.OutOfRange`: the size is negative or above 8192 px, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
 
+## WOFF and WOFF2
+
+Google Fonts serves WOFF2 files to Chrome. `pkg/woff` turns them, and WOFF 1.0 files, into the TrueType or OpenType file inside. Any other file comes back unchanged, so every font file can go through it:
+
+```blood
+let f = font.parse(bvideo.woff.to_sfnt(move bytes)?)?
+```
+
+It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 1.0](https://www.w3.org/TR/WOFF/), with the transformed `glyf`, `loca` and `hmtx` tables. Variable fonts keep all of their tables, although `font.parse` still refuses them.
+
+- A damaged file gives `Error.Damaged` with the reason, and a font collection `Error.Unsupported`. An unpacked font can have at most 64 MiB, else `Error.TooLarge`.
+- A font from a WOFF 1.0 file is the original byte for byte, if that was well formed. One from a WOFF2 file is not: the points in `glyf` can be packed in other ways, glyphs begin at even offsets, and the checksums follow from that. The tables stay in the order of the WOFF2 file.
+- Metadata and private data are skipped.
+- Chromium decides which damaged files count. It reads some that break the W3C documents, for example with other bytes than zeros as padding, or with bytes left over in a transformed table. It refuses some that the documents allow, such as a WOFF2 file whose total size in the header is less than the file. We tried 253 changed files in Chromium 161 and give the same answer, except:
+  - Bytes after the Brotli stream of a WOFF2 file are refused, because the Brotli package cannot tell where a stream ends. Chromium ignores them.
+  - A table that is there twice is refused. Chromium accepts it in WOFF 1.0 files and leaves out part of the font.
+  - What an untransformed table says is not checked here. That is up to `font.parse`.
+
 ## Supported
 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
@@ -60,7 +78,7 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 
 ## Reported as unsupported
 
-In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
+In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files that are still packed, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
 
 In text:
 

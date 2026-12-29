@@ -4,7 +4,7 @@ Paths are from the top of the repository. A package with foreign parts of its ow
 
 ## Blood standard packages
 
-- **Packages:** `timeline` and `image`, and `verify` for tests, fetched at build time and pinned in `package.lock`
+- **Packages:** `timeline`, `image` and `brotli`, and `verify` for tests, fetched at build time and pinned in `package.lock`
 - **Source:** https://github.com/anomalyco/blood at tag `v0.0.23`
 - **Licence:** MIT
 

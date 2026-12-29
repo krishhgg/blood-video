@@ -1,0 +1,7 @@
+Package {
+    name: "bvideo.woff"
+    deps: [Dep { name: "brotli", source: .Blood }]
+    test_deps: [Dep { name: "font" }]
+    caps: []
+    test_caps: [.Fs]
+}

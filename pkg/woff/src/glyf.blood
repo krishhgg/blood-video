@@ -1,0 +1,224 @@
+namespace bvideo.woff
+
+/// The parts of a transformed glyf table that are read glyph by glyph (WOFF 2.0 section 5.1).
+priv struct Streams {
+    contours: std.bytes.Reader
+    points: std.bytes.Reader
+    flags: std.bytes.Reader
+    glyphs: std.bytes.Reader
+    composites: std.bytes.Reader
+    boxes: std.bytes.Reader
+    instructions: std.bytes.Reader
+}
+
+/// Undoes the transformation of glyf and makes loca. As in Chromium, bytes that are left over in a part
+/// or after the last one do not matter. Points are packed in the shortest way, so a font
+/// whose short loca was large enough before still fits.
+priv fn unpack_glyf(data: [u8]) -> Outlines fails { Error } {
+    let r = std.bytes.Reader.new(data)
+    let _reserved = u16_of(mut r)?
+    let options = u16_of(mut r)?
+    let glyphs = u16_of(mut r)?
+    let long = match u16_of(mut r)? { 0 => false, 1 => true, _ => fail damaged("the format of loca") }
+    let sizes = std.bytes.Reader.new(take(mut r, 28)?)
+    let at = 36u64
+    let contours = next_part(data, mut at, mut sizes)?
+    let points = next_part(data, mut at, mut sizes)?
+    let flags = next_part(data, mut at, mut sizes)?
+    let coordinates = next_part(data, mut at, mut sizes)?
+    let composites = next_part(data, mut at, mut sizes)?
+    let boxes = next_part(data, mut at, mut sizes)?
+    let instructions = next_part(data, mut at, mut sizes)?
+    // The boxes begin with one bit for each glyph: whether it has a box there.
+    let bits = (glyphs + 31) / 32 * 4
+    if boxes.len() < bits { fail too_short() }
+    let s = Streams {
+        contours: std.bytes.Reader.new(contours)
+        points: std.bytes.Reader.new(points)
+        flags: std.bytes.Reader.new(flags)
+        glyphs: std.bytes.Reader.new(coordinates)
+        composites: std.bytes.Reader.new(composites)
+        boxes: std.bytes.Reader.new(boxes[bits..])
+        instructions: std.bytes.Reader.new(instructions)
+    }
+    // One bit for each glyph: whether its outlines overlap. The document gives no length for it, and
+    // fontTools 4.69.1 writes this many bytes.
+    let overlaps: [u8] = if options & 1 != 0 { part(data, mut at, (glyphs + 7) / 8)? } else { b"" }
+
+    let out = std.bytes.Bytes.new()
+    let loca = std.bytes.Bytes.new()
+    let lefts: Vec<u16> = Vec.with_capacity(glyphs)
+    let scratch = Scratch { flags: [], xs: std.bytes.Bytes.new(), ys: std.bytes.Bytes.new() }
+    for glyph in 0..glyphs {
+        let start = out.len()
+        push_offset(mut loca, start, long)?
+        let boxed = bit(boxes, glyph)
+        let contours = u16_of(mut s.contours)?
+        if contours == 0 {
+            if boxed { fail damaged("an empty glyph with a bounding box") }
+        } else if contours == 0xFFFF {
+            if !boxed { fail damaged("a composite glyph without a bounding box") }
+            add_composite(mut s, mut out)?
+        } else if contours < 0x8000 {
+            add_simple(mut s, contours, boxed, !overlaps.is_empty() && bit(overlaps, glyph), mut scratch, mut out)?
+        } else {
+            fail damaged("the number of contours")
+        }
+        // xMin comes after the number of contours (OpenType, "glyf").
+        lefts.push(if out.len() > start { u16_of(mut std.bytes.Reader.new(out.view_range(start + 2, start + 4)))?.to_u16() } else { 0 })
+        // Offsets must be even (OpenType, "Recommendations", loca).
+        if out.len() % 2 != 0 { out.push_byte(0) }
+        if out.len() > MAX_BYTES { fail Error.TooLarge }
+    }
+    push_offset(mut loca, out.len(), long)?
+    Outlines { glyphs, long, glyf: out.into_vec(), loca: loca.into_vec(), lefts }
+}
+
+priv fn next_part(data: [u8], mut at: u64, mut sizes: std.bytes.Reader) -> [u8] fails { Error } {
+    part(data, mut at, u32_of(mut sizes)?)?
+}
+
+/// The first glyph has the highest bit of the first byte.
+priv fn bit(bits: [u8], i: u64) -> bool { bits[i / 8] & (128u8 >> (i % 8).to_u8()) != 0 }
+
+/// The short format of loca stores half of each offset (OpenType, "loca").
+priv fn push_offset(mut loca: std.bytes.Bytes, at: u64, long: bool) fails { Error } {
+    if long {
+        loca.push_u32_be(at.to_u32())
+    } else {
+        if at / 2 > 0xFFFF { fail damaged("the outlines are too long for the short format of loca") }
+        loca.push_u16_be((at / 2).to_u16())
+    }
+}
+
+/// Appends the instructions of a glyph with their length.
+priv fn add_instructions(mut s: Streams, mut out: std.bytes.Bytes) fails { Error } {
+    let len = short_number(mut s.glyphs)?
+    out.push_u16_be(len.to_u16())
+    out.push_bytes(take(mut s.instructions, len)?)
+}
+
+/// WOFF 2.0 section 5.1, "Decoding of Composite Glyphs". The flags are in OpenType, "glyf".
+priv fn add_composite(mut s: Streams, mut out: std.bytes.Bytes) fails { Error } {
+    out.push_u16_be(0xFFFF)
+    out.push_bytes(take(mut s.boxes, 8)?)
+    let instructed = false
+    let more = true
+    while more {
+        let flags = u16_of(mut s.composites)?
+        out.push_u16_be(flags.to_u16())
+        // The glyph index, two arguments of one or two bytes, and up to four factors.
+        let len = 2 + (if flags & 0x0001 != 0 { 4 } else { 2 }) + (if flags & 0x0008 != 0 { 2 } else if flags & 0x0040 != 0 { 4 } else if flags & 0x0080 != 0 { 8 } else { 0 })
+        out.push_bytes(take(mut s.composites, len)?)
+        instructed = instructed || flags & 0x0100 != 0
+        more = flags & 0x0020 != 0
+    }
+    if instructed { add_instructions(mut s, mut out)? }
+}
+
+/// The packed points of one glyph. Kept between glyphs to allocate less.
+priv struct Scratch { flags: Vec<u8>, xs: std.bytes.Bytes, ys: std.bytes.Bytes }
+
+/// WOFF 2.0 section 5.1, "Decoding of Simple Glyphs". The flags are in OpenType, "glyf".
+priv fn add_simple(mut s: Streams, contours: u64, boxed: bool, overlap: bool, mut packed: Scratch, mut out: std.bytes.Bytes) fails { Error } {
+    let start = out.len()
+    out.push_u16_be(contours.to_u16())
+    out.push_u64_be(0) // The bounding box, below.
+    let points = 0u64
+    for _ in 0..contours {
+        let own = short_number(mut s.points)?
+        points += own
+        // A contour ends at a point of its own, and that point's number has 16 bits.
+        if own == 0 || points > 65536 { fail damaged("the number of points") }
+        out.push_u16_be((points - 1).to_u16())
+    }
+
+    packed.flags.clear()
+    packed.xs.clear()
+    packed.ys.clear()
+    let x = 0i64
+    let y = 0i64
+    let low = (std.i64.MAX, std.i64.MAX)
+    let high = (std.i64.MIN, std.i64.MIN)
+    let last = 0u8
+    let repeats = 0u8
+    for i in 0..points {
+        let flag = u8_of(mut s.flags)?
+        let (dx, dy) = triplet(flag & 127, mut s.glyphs)?
+        x += dx
+        y += dy
+        low = (std.num.min(low.0, x), std.num.min(low.1, y))
+        high = (std.num.max(high.0, x), std.num.max(high.1, y))
+        // Here the high bit marks a point off the curve, and in glyf bit 0 one on the curve.
+        let f: u8 = if flag < 128 { 1 } else { 0 }
+        f |= push_step(mut packed.xs, dx)? * 2
+        f |= push_step(mut packed.ys, dy)? * 4
+        if i == 0 && overlap { f |= 0x40 }
+        if i > 0 && f == last && repeats < 255 {
+            repeats += 1
+            let end = packed.flags.len()
+            if repeats == 1 {
+                packed.flags.push(f)
+            } else {
+                // Bit 3: the next byte says how often the flags repeat. From the third on that is shorter.
+                packed.flags[end - 2] = f | 8
+                packed.flags[end - 1] = repeats
+            }
+        } else {
+            packed.flags.push(f)
+            last = f
+            repeats = 0
+        }
+    }
+    if boxed {
+        for i in 0..4 { out.put_u16_be(start + 2 + i * 2, u16_of(mut s.boxes)?.to_u16()) }
+    } else {
+        let sides = [low.0, low.1, high.0, high.1]
+        for i in 0..4 {
+            if !fits(sides[i]) { fail damaged("a coordinate is out of range") }
+            out.put_u16_be(start + 2 + i * 2, sides[i].to_u16())
+        }
+    }
+    add_instructions(mut s, mut out)?
+    out.push_bytes(packed.flags)
+    out.push_bytes(packed.xs)
+    out.push_bytes(packed.ys)
+}
+
+/// Whether a number can be stored as int16.
+priv fn fits(v: i64) -> bool { v >= -32768 && v <= 32767 }
+
+/// Appends one coordinate in the shortest way. Gives its two flags: 1 for a step of one byte, and 8
+/// for one that is positive or left out. The caller shifts them to the bits for x or y.
+priv fn push_step(mut to: std.bytes.Bytes, step: i64) -> u8 fails { Error } {
+    if step == 0 { return 8 }
+    if step > -256 && step < 256 {
+        to.push_byte((if step < 0 { -step } else { step }).to_u8())
+        return if step > 0 { 9 } else { 1 }
+    }
+    if !fits(step) { fail damaged("a coordinate is out of range") }
+    to.push_u16_be(step.to_u16())
+    0
+}
+
+/// The step to a point. `index` is the row of the table "Triplet Encoding", WOFF 2.0 section 5.2,
+/// written here as formulas: bit 0 is the sign of x and bit 1 that of y where both are there.
+priv fn triplet(index: u64, mut r: std.bytes.Reader) -> (i64, i64) fails { Error } {
+    let a = u8_of(mut r)?
+    if index < 10 { return (0, signed(index / 2 * 256 + a, index)) }
+    if index < 20 { return (signed((index - 10) / 2 * 256 + a, index), 0) }
+    let (x, y) = if index < 84 {
+        let row = (index - 20) / 4
+        (1 + row / 4 * 16 + (a >> 4), 1 + row % 4 * 16 + (a & 15))
+    } else if index < 120 {
+        let row = (index - 84) / 4
+        (1 + row / 3 * 256 + a, 1 + row % 3 * 256 + u8_of(mut r)?)
+    } else {
+        let b = u8_of(mut r)?
+        let c = u8_of(mut r)?
+        if index < 124 { (a << 4 | b >> 4, (b & 15) << 8 | c) } else { (a << 8 | b, c << 8 | u8_of(mut r)?) }
+    }
+    (signed(x, index), signed(y, index / 2))
+}
+
+priv fn signed(size: u64, plus: u64) -> i64 { if plus & 1 != 0 { size.to_i64() } else { -size.to_i64() } }

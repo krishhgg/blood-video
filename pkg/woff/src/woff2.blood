@@ -1,0 +1,159 @@
+namespace bvideo.woff
+
+/// Known table tags, WOFF 2.0 section 4.1. The index is in bits 0 to 5 of a row's flags.
+priv const KNOWN_TAGS: [u8; 252] = b"cmapheadhheahmtxmaxpnameOS/2postcvt fpgmglyflocaprepCFF VORGEBDTEBLCgasphdmxkernLTSHPCLTVDMXvheavmtxBASEGDEFGPOSGSUBEBSCJSTFMATHCBDTCBLCCOLRCPALSVG sbixacntavarbdatblocbslncvarfdscfeatfmtxfvargvarhstyjustlcarmortmorxopbdproptrakZapfSilfGlatGlocFeatSill"
+
+/// A row of the table directory. `len` bytes at `at` of the unpacked stream belong to it.
+@derive(Copy)
+priv struct Row { tag: u32, transformed: bool, original: u64, at: u64, len: u64 }
+
+priv fn unpack_woff2(file: [u8]) -> Vec<u8> fails { Error } {
+    let r = std.bytes.Reader.new(file)
+    if take(mut std.bytes.Reader.new(file), 8)?[4..] == b"ttcf" { fail Error.Unsupported { feature: "font collections" } } // section 4.2
+    // The reserved field must not be a reason to refuse a file, and neither should the total (section
+    // 3.2). But Chromium refuses a total that is less than the file or more than 128 MiB.
+    let head = header(file, mut r)?
+    if head.total < file.len() || head.total > 134217728 { fail damaged("the total in the header") }
+    let packed = u32_of(mut r)?
+    let _versions = u32_of(mut r)?
+    let extras = r.pos()
+    take(mut r, 20)?
+
+    let rows: Vec<Row> = []
+    let total = 0u64
+    for _ in 0..head.tables {
+        let row = read_row(mut r, total)?
+        total += row.len
+        if total > MAX_BYTES { fail Error.TooLarge }
+        rows.push(row)
+    }
+    let end = r.pos()
+    let stream = part(file, mut end, packed)?
+    check_extras(file, extras, end)?
+    // `total` is a limit here, and not a size to allocate.
+    let .Ok(data) = (try brotli.decompress(stream, total)) else { fail damaged("the compressed data") }
+    if data.len() != total { fail damaged("the compressed data") }
+
+    let outlines = find_outlines(data, rows)?
+    let out = new_sfnt(head.tables)
+    let has_glyf = false
+    for row in rows {
+        let at = out.bytes.len()
+        let body = data[row.at..row.at + row.len]
+        if !row.transformed {
+            out.bytes.push_bytes(body)
+        } else if row.tag == HMTX {
+            // In Chromium only a transformed glyf gives the side bearings, and only to a later table.
+            let .Some(o) = outlines else { fail damaged("hmtx needs a transformed glyf") }
+            if !has_glyf { fail damaged("hmtx is before glyf") }
+            write_hmtx(body, metric_count(data, rows)?, o, mut out.bytes)?
+            // The same rule as for loca (section 5.5), but Chromium allows padding in this length.
+            let len = out.bytes.len() - at
+            if row.original < len || aligned(row.original) != aligned(len) { fail damaged("the length of hmtx") }
+        } else if outlines is .Some(o) {
+            if row.tag == GLYF { has_glyf = true }
+            out.bytes.push_bytes(if row.tag == GLYF { o.glyf.view_of() } else { o.loca.view_of() })
+        }
+        close_table(mut out, row.tag, at)?
+    }
+    finish(move out, head.flavor)?
+}
+
+/// Section 4.1.
+priv fn read_row(mut r: std.bytes.Reader, at: u64) -> Row fails { Error } {
+    let flags = u8_of(mut r)?
+    let known = flags & 63
+    let tag = if known == 63 { u32_of(mut r)?.to_u32() } else {
+        let tags = std.bytes.Reader.new(KNOWN_TAGS)
+        take(mut tags, known * 4)?
+        u32_of(mut tags)?.to_u32()
+    }
+    let original = base128(mut r)?
+    // Version 3 leaves glyf and loca as they are, and version 0 every other table.
+    let version = flags >> 6
+    let outline = tag == GLYF || tag == LOCA
+    if version == (if outline { 3 } else { 0 }) { return Row { tag, transformed: false, original, at, len: original } }
+    if !(outline && version == 0 || tag == HMTX && version == 1) { fail damaged("an unknown transformation of a table") }
+    Row { tag, transformed: true, original, at, len: base128(mut r)? }
+}
+
+/// UIntBase128, section 3.1.
+priv fn base128(mut r: std.bytes.Reader) -> u64 fails { Error } {
+    let value = 0u64
+    for i in 0..5 {
+        let b = u8_of(mut r)?
+        if i == 0 && b == 0x80 { break }
+        value = value << 7 | (b & 127)
+        if value > 0xFFFFFFFF { break }
+        if b < 128 { return value }
+    }
+    fail damaged("a length in the table directory")
+}
+
+/// 255UInt16, section 3.1.
+priv fn short_number(mut r: std.bytes.Reader) -> u64 fails { Error } {
+    match u8_of(mut r)? {
+        253 => u16_of(mut r)?,
+        254 => u8_of(mut r)? + 506,
+        255 => u8_of(mut r)? + 253,
+        small => small,
+    }
+}
+
+priv fn find(rows: Vec<Row>, tag: u32) -> Option<u64> { rows.find_index({ row => row.tag == tag }) }
+
+/// A 16-bit number at a fixed place of a table that is not transformed.
+priv fn field(data: [u8], rows: Vec<Row>, tag: u32, at: u64) -> u64 fails { Error } {
+    let .Some(i) = find(rows, tag) else { fail damaged("a table is missing that the outlines need") }
+    let r = std.bytes.Reader.new(data[rows[i].at..rows[i].at + rows[i].len])
+    take(mut r, at)?
+    u16_of(mut r)?
+}
+
+/// numberOfHMetrics (OpenType, "hhea").
+priv fn metric_count(data: [u8], rows: Vec<Row>) -> u64 fails { Error } { field(data, rows, HHEA, 34)? }
+
+/// Both outline tables, unpacked, and the smallest x of each glyph, which is 0 for an empty one.
+/// `None` if the font has other outlines, such as CFF, or if they are not transformed.
+priv struct Outlines { glyphs: u64, long: bool, glyf: Vec<u8>, loca: Vec<u8>, lefts: Vec<u16> }
+
+priv fn find_outlines(data: [u8], rows: Vec<Row>) -> Option<Outlines> fails { Error } {
+    let (g, l) = match (find(rows, GLYF), find(rows, LOCA)) {
+        (.Some(g), .Some(l)) => (g, l),
+        (.None, .None) => return .None,
+        _ => fail damaged("glyf and loca must come together"),
+    }
+    let glyf = rows[g]
+    let loca = rows[l]
+    // Sections 5.3 and 5.5.
+    if glyf.transformed != loca.transformed { fail damaged("glyf and loca do not match") }
+    if !glyf.transformed { return .None }
+    if l < g { fail damaged("loca is before glyf") }
+    // indexToLocFormat (OpenType, "head") and numGlyphs (OpenType, "maxp").
+    let format = field(data, rows, HEAD, 50)?
+    let glyphs = field(data, rows, MAXP, 4)?
+    if format > 1 { fail damaged("the format of loca") }
+    let o = unpack_glyf(data[glyf.at..glyf.at + glyf.len])?
+    // A reader takes both numbers from head and maxp, and would find the wrong glyphs.
+    if o.glyphs != glyphs || o.long != (format == 1) { fail damaged("glyf does not match head or maxp") }
+    if loca.len != 0 || loca.original != o.loca.len() { fail damaged("the length of loca") }
+    .Some(o)
+}
+
+/// Section 5.4. A side bearing that is left out is the glyph's smallest x. Bytes that are left over do
+/// not matter to Chromium.
+priv fn write_hmtx(body: [u8], metrics: u64, o: Outlines, mut out: std.bytes.Bytes) fails { Error } {
+    let r = std.bytes.Reader.new(body)
+    let flags = u8_of(mut r)?
+    if flags == 0 || flags > 3 { fail damaged("the flags of hmtx") }
+    // The last of these widths is also that of all later glyphs (OpenType, "hmtx"), so one must be there.
+    if metrics == 0 { fail damaged("hmtx has no widths") }
+    if metrics > o.glyphs { fail damaged("hmtx has more rows than glyphs") }
+    let advances = r
+    take(mut r, metrics * 2)?
+    for glyph in 0..o.glyphs {
+        if glyph < metrics { out.push_u16_be(u16_of(mut advances)?.to_u16()) }
+        let left_out = flags & (if glyph < metrics { 1 } else { 2 }) != 0
+        out.push_u16_be((if left_out { o.lefts[glyph].to_u64() } else { u16_of(mut r)? }).to_u16())
+    }
+}

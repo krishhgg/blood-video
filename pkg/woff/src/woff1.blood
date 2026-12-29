@@ -1,0 +1,64 @@
+namespace bvideo.woff
+
+/// A row of the table directory (WOFF 1.0 section 5).
+@derive(Copy)
+priv struct Packed { tag: u32, at: u64, packed: u64, len: u64 }
+
+priv fn unpack_woff(file: [u8]) -> Vec<u8> fails { Error } {
+    let r = std.bytes.Reader.new(file)
+    let head = header(file, mut r)?
+    if head.reserved != 0 { fail damaged("the reserved field is not zero") }
+    let _versions = u32_of(mut r)?
+    let extras = r.pos()
+    take(mut r, 20)?
+
+    let rows: Vec<Packed> = []
+    let total = directory_size(head.tables)
+    for _ in 0..head.tables {
+        let row = Packed { tag: u32_of(mut r)?.to_u32(), at: u32_of(mut r)?, packed: u32_of(mut r)?, len: u32_of(mut r)? }
+        // Checksums are calculated again. For a well-formed font that gives the same ones.
+        let _checksum = u32_of(mut r)?
+        if row.packed > row.len { fail damaged("a compressed table is longer than the table") }
+        total += aligned(row.len)
+        rows.push(row)
+    }
+    if total != head.total { fail damaged("the header gives another total than the tables have") }
+    if total > MAX_BYTES { fail Error.TooLarge }
+
+    // The tables keep the order that they have in the file. It is that of the original font. Chromium
+    // allows space between them, but not before the first.
+    rows.sort_by({ (a: Packed, b: Packed) -> std.Ordering => a.at.cmp(b.at) })
+    let end = r.pos()
+    let out = new_sfnt(head.tables)
+    for i in 0..rows.len() {
+        let row = rows[i]
+        if row.at < end || row.at != aligned(row.at) || (i == 0 && row.at != end) { fail damaged("the place of a table") }
+        if row.at + row.packed > file.len() { fail too_short() }
+        let data = file[row.at..row.at + row.packed]
+        let at = out.bytes.len()
+        if row.packed == row.len {
+            out.bytes.push_bytes(data)
+        } else {
+            out.bytes.push_bytes(unpack_zlib(data, row.len)?)
+        }
+        close_table(mut out, row.tag, at)?
+        end = row.at + row.packed
+    }
+    check_extras(file, extras, end)?
+    finish(move out, head.flavor)?
+}
+
+/// Unpacks a zlib stream of exactly `len` bytes (RFC 1950 section 2.2). Chromium ignores bytes after it,
+/// which `inflate_zlib_into` refuses.
+priv fn unpack_zlib(data: [u8], len: u64) -> Vec<u8> fails { Error } {
+    let r = std.bytes.Reader.new(data)
+    let header = u16_of(mut r)?
+    // Deflate with a window of up to 32 KiB, and no dictionary.
+    if header >> 8 & 15 != 8 || header >> 12 > 7 || header % 31 != 0 || header & 0x20 != 0 { fail damaged("the compressed data") }
+    let out: Vec<u8> = []
+    let limits = std.compress.deflate.Options { max_out: len }
+    let .Ok(done) = (try std.compress.deflate.inflate_consumed_into(data[2..], limits, 32768, mut out)) else { fail damaged("the compressed data") }
+    take(mut r, done.consumed)?
+    if out.len() != len || u32_of(mut r)? != std.compress.deflate.adler32(out).to_u64() { fail damaged("the compressed data") }
+    out
+}
