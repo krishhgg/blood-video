@@ -3,7 +3,9 @@
  *
  * Each bundle runs once with enough memory. Then it runs again and again: with every
  * allocation after parsing failing in turn, and with a little more memory each time. A call may then
- * fail, but if it returns BVJS_OK its output must be the same as in the first run. */
+ * fail, but if it returns BVJS_OK its output must be the same as in the first run. Compiling is
+ * checked in the same way, with every allocation after parsing and with every 16 bytes of memory. */
+#include <limits.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -12,6 +14,7 @@
 #include <string.h>
 
 #include "../c/host.h"
+#include "../vendor/quickjs-ng/quickjs.h"
 
 static int failures;
 
@@ -39,6 +42,13 @@ static int32_t load(uint64_t host, const char *source, const uint8_t *cache, siz
 
 static long allocations;
 static long fail_at; /* 0 = never */
+static bool fail_after; /* also every later one */
+static long fail_when_writing; /* what fail_at becomes when the parser is done, 0 = nothing */
+
+static bool fails(void) {
+    allocations++;
+    return fail_at > 0 && (allocations == fail_at || (fail_after && allocations > fail_at));
+}
 
 void *__real_malloc(size_t size);
 void *__real_calloc(size_t count, size_t size);
@@ -46,15 +56,26 @@ void *__real_realloc(void *old, size_t size);
 
 /* check-memory.sh links with --wrap, so that the host and QuickJS-ng call these. */
 void *__wrap_malloc(size_t size) {
-    return ++allocations == fail_at ? NULL : __real_malloc(size);
+    return fails() ? NULL : __real_malloc(size);
 }
 
 void *__wrap_calloc(size_t count, size_t size) {
-    return ++allocations == fail_at ? NULL : __real_calloc(count, size);
+    return fails() ? NULL : __real_calloc(count, size);
 }
 
 void *__wrap_realloc(void *old, size_t size) {
-    return ++allocations == fail_at ? NULL : __real_realloc(old, size);
+    return fails() ? NULL : __real_realloc(old, size);
+}
+
+uint8_t *__real_JS_WriteObject(JSContext *ctx, size_t *len, JSValueConst value, int flags);
+
+/* bvjs_compile calls this right after parsing. */
+uint8_t *__wrap_JS_WriteObject(JSContext *ctx, size_t *len, JSValueConst value, int flags) {
+    if (fail_when_writing > 0) {
+        allocations = 0;
+        fail_at = fail_when_writing;
+    }
+    return __real_JS_WriteObject(ctx, len, value, flags);
 }
 
 /* ---- bundles ---- */
@@ -67,6 +88,7 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFrame(() => { const e = new Error('no stack'); Object.defineProperty(e, 'stack', { get() { throw 1 } }); throw e })",
     "bloodVideo.onFrame(() => { throw { toString() { throw 1 } } })",
     "bloodVideo.onFrame((f) => { bloodVideo.onFrame(() => new Uint8Array(2)); return new Uint8Array(1) })",
+    "const words = /\\p{L}+|[^\\p{Lu}]/iu; class Shape { #side = 5; get area() { return this.#side ** 2 } static { this.many = `a${1}b` } } bloodVideo.onFrame((frame) => { const [first, ...rest] = [frame, 2.5, 10n, 'wide \u4e2d']; return new Uint8Array([first, new Shape().area, words.test(rest[2])]) })",
     "syntax error",
     "",
 };
@@ -174,6 +196,14 @@ static void compare(const char *what, size_t bundle, uint64_t amount, const Run 
     }
 }
 
+static uint64_t memory_to_open(void) {
+    uint64_t host = bvjs_open(&(BvjsConfig){.max_stack_bytes = 1 << 20});
+    BvjsStats stats;
+    bvjs_stats(host, &stats);
+    bvjs_close(host);
+    return stats.heap_allocated_bytes;
+}
+
 static void check_bundle(size_t i) {
     Run full;
     Run run;
@@ -195,17 +225,69 @@ static void check_bundle(size_t i) {
             }
         }
     }
-    uint64_t host = bvjs_open(&(BvjsConfig){.max_stack_bytes = 1 << 20});
-    BvjsStats stats;
-    bvjs_stats(host, &stats);
-    bvjs_close(host);
-    for (uint64_t limit = stats.heap_allocated_bytes; limit < full.memory + 8192; limit += 480) {
+    for (uint64_t limit = memory_to_open(); limit < full.memory + 8192; limit += 480) {
         if (run_bundle(BUNDLES[i], limit, 0, false, &run)) {
             compare("memory limit", i, limit, &full, &run);
             free_run(&run);
         }
     }
     free_run(&full);
+}
+
+/* The result of bvjs_compile, which the caller frees. */
+static Call compile(const char *source, uint64_t memory_limit, long failing) {
+    BvjsConfig config = defaults();
+    config.memory_limit_bytes = memory_limit;
+    uint64_t host = bvjs_open(&config);
+    Call call = {.rc = BVJS_OUT_OF_MEMORY};
+    if (host != 0) {
+        fail_when_writing = failing;
+        call.rc = bvjs_compile(host, bytes("t.js"), 4, bytes(source), strlen(source));
+        fail_when_writing = 0;
+        fail_at = 0;
+        call.len = bvjs_output_len(host);
+        call.bytes = __real_malloc(call.len ? call.len : 1);
+        bvjs_output_read(host, call.bytes, call.len);
+        bvjs_close(host);
+    }
+    return call;
+}
+
+/* An error, or the same bytes as without a limit. */
+static void compare_code(const char *what, size_t bundle, uint64_t amount, const Call *full, Call part) {
+    if (part.rc == BVJS_OK && (part.len != full->len || memcmp(part.bytes, full->bytes, full->len) != 0)) {
+        fprintf(stderr, "bundle %zu, compiled with %s %llu: other bytes\n", bundle, what, (unsigned long long)amount);
+        failures++;
+    }
+    free(part.bytes);
+}
+
+static void check_compiling(size_t i) {
+    Call full = compile(BUNDLES[i], 0, 0);
+    if (full.rc != BVJS_OK) {
+        free(full.bytes);
+        return; /* a syntax error */
+    }
+    free(compile(BUNDLES[i], 0, LONG_MAX).bytes);
+    long count = allocations; /* since the parser was done */
+    CHECK(count > 5);
+    for (int all = 0; all < 2; all++) {
+        fail_after = all;
+        for (long n = 1; n <= count; n++) {
+            Call part = compile(BUNDLES[i], 0, n);
+            CHECK(part.rc != BVJS_OK || !all);
+            compare_code(all ? "no memory from allocation" : "failed allocation", i, (uint64_t)n, &full, part);
+        }
+    }
+    fail_after = false;
+    /* From too little up to enough. */
+    int enough = 0;
+    for (uint64_t limit = memory_to_open(); enough < 64; limit += 16) {
+        Call part = compile(BUNDLES[i], limit, 0);
+        enough += part.rc == BVJS_OK;
+        compare_code("memory limit", i, limit, &full, part);
+    }
+    free(full.bytes);
 }
 
 /* ---- threads ---- */
@@ -215,7 +297,7 @@ static void *recurse(void *config) {
         "let deep = 0; function down() { deep++; down() }"
         "const shapes = [down, () => JSON.parse('['.repeat(1e5)),"
         " () => { [1, 2].sort(function again() { return [1, 2].sort(again) }) },"
-        " () => new RegExp('('.repeat(1e5) + ')'.repeat(1e5)), () => eval('['.repeat(1e5)),"
+        " () => new RegExp('(?:'.repeat(1e5) + ')'.repeat(1e5)), () => eval('['.repeat(1e5)),"
         " () => 'a'.replace(/a/, function again() { return 'a'.replace(/a/, again) })];"
         "for (const shape of shapes) { try { shape(); throw 'no end' } catch (e) {"
         " if (!(e instanceof RangeError || e instanceof SyntaxError)) throw e } }"
@@ -306,6 +388,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         check_bundle(bundle);
+        check_compiling(bundle);
         printf("bundle %zu: %d failures\n", bundle, failures);
         return failures != 0;
     }

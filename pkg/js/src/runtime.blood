@@ -8,8 +8,14 @@ pub struct Config {
     /// Upper bound for the JavaScript stack. The thread's own stack can lower it. At
     /// least 64 KiB.
     pub max_stack_bytes: u64 = 1048576
-    /// 0 means no limit.
+    /// 0 means no limit. While code is parsed, also by `eval` and `new Function`, the engine may
+    /// take more than this. `max_source_bytes` limits how much: the worst code found so far needs 263
+    /// bytes for each byte of source, so 2.2 GB with the default, see README.md. If the parsed code is still over
+    /// the limit, the call fails with `OutOfMemory`, and so does every later one.
     pub memory_limit_bytes: u64 = 0
+    /// Longer code is refused before it is parsed: a bundle with `BadInput`, and code for `eval`
+    /// or `new Function` with a `RangeError`. 0 means the default of 8 MiB.
+    pub max_source_bytes: u64 = 8388608
     /// Seeds `Math.random()`.
     pub random_seed: u64 = 0
     /// What `Date.now()` returns at time 0, in Unix milliseconds. The time zone is always UTC.
@@ -67,6 +73,7 @@ pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } 
     let raw = RawConfig {
         max_stack_bytes: config.max_stack_bytes,
         memory_limit_bytes: config.memory_limit_bytes,
+        max_source_bytes: config.max_source_bytes,
         random_seed: config.random_seed,
         epoch_ms: config.epoch_ms,
     }

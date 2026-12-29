@@ -198,17 +198,18 @@ QuickJS turns numbers into text and back with its own code, except that `JSON.pa
 
 `scalbn` is not on that list, although it only multiplies by a power of two. The C standard leaves results that underflow open, and macOS 26.2 rounds some of them twice. That changed the last bit of 59 of 60,000 very small `pow` results, and the bit test found it. We ship FreeBSD's `scalbn`, which comes from musl. `check-determinism.sh` compares it with integer arithmetic in 2 million cases.
 
-**Limit:** when arithmetic such as `0 / 0` makes a NaN, its sign bit differs between x86-64 and arm64. JavaScript sees it only by reading a NaN's bytes through a typed array.
+**Limit:** when arithmetic such as `0 / 0`, `Math.sqrt(-1)` or `Infinity % 1` makes a NaN, its sign bit differs between x86-64 and arm64. JavaScript sees it only by reading a NaN's bytes through a typed array. SceneOps carries no NaN: visual operations have no floating-point fields, and the reader refuses a NaN in the audio fields. So the bit reaches a picture only if a project reads those bytes and draws something that depends on them.
 
 `pkg/js/src/math_tests.blood` runs 60,000 inputs through each function and compares hashes of the raw bits. The hashes match on Linux x86-64 and Linux arm64. They also match on an Apple M5 with macOS 26.2. It also covers the exact functions above and `JSON.parse`, which all match V8 bit for bit. The inputs cover special values, random bit patterns, animation ranges and multiples of pi/2.
 
 ### Memory checks
 
-`blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with every allocation failing in turn, and again with a little more memory each time. A call may then fail, but a call that says OK must return the right bytes. CI runs it and `blood test --ubsan` on Linux.
+`blood test --asan` finds bad memory accesses but no leaks: a planted leak passes. `pkg/js/check-memory.sh` therefore runs the host from a C program with leak detection, and first checks that detection works. It repeats each bundle with every allocation failing in turn, and again with a little more memory each time. A call may then fail, but a call that says OK must return the right bytes. It checks compiling in the same way, from the moment the parser is done, and with a memory limit that grows by 16 bytes. CI runs it and `blood test --ubsan` on Linux.
 
-These checks found two faults, both fixed:
+These checks and a review found three faults:
 
-- **The parser of QuickJS-ng does not check every allocation.** After a failed one it can read past the end of a buffer. We made single allocations fail to see this. About 3,600 loads with real memory limits never showed it. The memory limit is now off while the parser runs, and on again right after. So a large source can pass the limit for the time of one parse. If the system itself has no memory left while a source is parsed, the process can still crash.
+- **The parser of QuickJS-ng does not check every allocation.** After a failed one it can read past the end of a buffer. We made single allocations fail to see this. About 3,600 loads with real memory limits never showed it. The memory limit is now off while the parser runs, except for regular expressions, and counts again right after. A limit on the size of the source bounds what the parser can take. [The README](../../pkg/js/README.md#memory) has the numbers. If the system itself has no memory left while a source is parsed, the process can still crash.
+- **QuickJS-ng can return bytecode that lacks names** when memory runs out while it writes the bytecode. It leaves an error behind but does not report it. The host now looks for that error, so this never becomes a cache.
 - **On a thread with a stack of 256 KiB or less, endless recursion crashed** instead of throwing. The JavaScript limit now always stays below the stack that is really left. The check covers threads from 192 KiB up and a call with 48 KiB left. Threads other than the first have 512 KiB on macOS.
 
 ### Compared with V8

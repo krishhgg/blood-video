@@ -115,6 +115,8 @@ test "a damaged, stale or foreign cache is refused" {
         assert cache_error(mut rt, "a.js", "1 + 1", older)? == "not compiled by this QuickJS-ng version"
         assert cache_error(mut rt, "a.js", "1 + 2", cache)? == "compiled from another name or source"
         assert cache_error(mut rt, "b.js", "1 + 1", cache)? == "compiled from another name or source"
+        // The same bytes, split differently between name and source.
+        assert cache_error(mut rt, "a.js1", " + 1", cache)? == "compiled from another name or source"
     }
 }
 
@@ -179,11 +181,80 @@ test "the seed and the memory limit reach the engine" {
         defer Runtime.close(move small)
         let message = try { small.load("a.js", "const keep = []; for (;;) keep.push(new Uint8Array(1 << 20))")?; "" } catch { Error.Exception { message } => message, e => fail e }
         assert message.contains("out of memory")
-        // The parser runs without the limit, so the limit must hold again right after it.
-        let code = Runtime.open(Config { memory_limit_bytes: 1048576 })?
-        defer Runtime.close(move code)
-        let refused = try { code.load("a.js", "new Function('f();'.repeat(200000))")?; "" } catch { Error.Exception { message } => message, e => fail e }
-        assert refused.contains("out of memory")
+    }
+}
+
+priv fn outcome(mut rt: Runtime, source: str) -> str needs { Engine } fails { Error } {
+    try {
+        rt.load("a.js", source)?
+        "ok"
+    } catch {
+        Error.Exception { message } => message,
+        Error.BadInput { reason } => reason,
+        Error.OutOfMemory => "OutOfMemory",
+        e => fail e,
+    }
+}
+
+test "code that takes more than the memory limit ends the runtime" {
+    provide { Engine } {
+        // The parser runs without the limit, so look at it right after. The project cannot catch the error.
+        for source in [
+            "f``;".repeat(20000),
+            "new Function('f``;'.repeat(20000))",
+            "try { new Function('f``;'.repeat(20000)) } catch {}",
+            "(async () => eval('() => {' + 'f``;'.repeat(20000) + '}'))().catch(() => {})",
+        ] {
+            let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+            defer Runtime.close(move rt)
+            assert outcome(mut rt, source)? == "OutOfMemory"
+            assert outcome(mut rt, "1")? == "OutOfMemory"
+            assert try { let _ = rt.compile("a.js", "1")?; false } catch { Error.OutOfMemory => true, e => fail e }
+            assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.OutOfMemory => true, e => fail e }
+        }
+        // Memory that only the parser needs does not count. This takes it about 3 MiB.
+        let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move rt)
+        assert outcome(mut rt, "if (eval('1+'.repeat(100000) + '1') !== 100001) throw 'wrong sum'")? == "ok"
+    }
+}
+
+test "the memory limit holds for regular expressions while code is parsed" {
+    provide { Engine } {
+        // Each of these needs about 20 KiB. There are 4,096, so 80 MiB without the limit.
+        let source = "[${"/\\p{L}/u,".repeat(4096)}1]"
+        let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
+        defer Runtime.close(move small)
+        assert outcome(mut small, source)?.contains("out of memory")
+        let large = Runtime.open(Config {})?
+        defer Runtime.close(move large)
+        assert outcome(mut large, source)? == "ok"
+    }
+}
+
+test "code over the size limit is refused before it is parsed" {
+    provide { Engine } {
+        let rt = Runtime.open(Config { max_source_bytes: 100 })?
+        defer Runtime.close(move rt)
+        let fits = "0;".repeat(50)
+        let over = "${fits}0"
+        let reason = "the source has 101 bytes, more than the limit of 100 (max_source_bytes)"
+        assert outcome(mut rt, fits)? == "ok"
+        assert outcome(mut rt, over)? == reason
+        assert outcome(mut rt, ")".repeat(101))? == reason
+        assert try { let _ = rt.compile("a.js", over)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        assert outcome(mut rt, "eval(' '.repeat(100)); (0, eval)(' '.repeat(100))")? == "ok"
+        assert outcome(mut rt, "eval(')'.repeat(101))")?.starts_with("RangeError: ${reason}")
+        assert outcome(mut rt, "(0, eval)(')'.repeat(101))")?.starts_with("RangeError: ${reason}")
+        assert outcome(mut rt, "new Function(')'.repeat(101))")?.starts_with("RangeError: the source has ")
+        // The project may catch it, and the runtime stays usable.
+        assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
+        for max_source_bytes in [0u64, 8388608] {
+            let usual = Runtime.open(Config { max_source_bytes })?
+            defer Runtime.close(move usual)
+            assert outcome(mut usual, " ".repeat(8388608))? == "ok"
+            assert outcome(mut usual, " ".repeat(8388609))? == "the source has 8388609 bytes, more than the limit of 8388608 (max_source_bytes)"
+        }
     }
 }
 
