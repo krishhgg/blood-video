@@ -8,6 +8,7 @@
 let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
 let id = f.glyph_id('A')?      // 0 if the font has no such character
 let shape = f.outline(id)?     // quadratic contours, in 1/1024 font unit, y up
+let em = f.units_per_em()      // font units in one em
 
 let size = font.px(48.0)
 let run = f.shape("Hello", size, font.ShapeOptions {})?   // glyph ids and positions on one line
@@ -20,14 +21,14 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 
 - `font.Malformed`: the file is damaged. It names the table and the byte offset.
 - `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
-- `font.OutOfRange`: the size is negative or above 8192 px.
+- `font.OutOfRange`: the size is negative or above 8192 px, or a damaged font moves glyphs by an absurd distance.
 
 ## Supported
 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
-- Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS has no kerning for the script. `kerning: false` turns it off.
+- Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 
 ## Reported as unsupported
 
@@ -43,6 +44,11 @@ In text:
 
 A font can have rules for one language, such as Romanian. `shape` does not know the language of the text and uses the script's default rules.
 
+## What layout must do
+
+- **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two.
+- **Pass on `lang`.** A `lang` attribute can change glyphs, so it must reach `shape`. Until `shape` takes a language, layout must report text with a `lang` attribute and not drop it.
+
 ## How Chromium lays out a line
 
 Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
@@ -56,4 +62,6 @@ Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scal
 
 ## Untrusted files
 
-Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, so a small file cannot ask for unbounded work or memory.
+Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
+
+`shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 2,000 more for each character. Eleven real fonts needed less than 200 for each character. A font that needs more is reported as `Malformed` with `TooComplex`.

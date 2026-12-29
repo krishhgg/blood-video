@@ -10,7 +10,7 @@ pub struct ShapeOptions {
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
-@derive(Copy, Eq)
+@derive(Copy, Eq, Show)
 pub struct Glyph {
     pub id: u32
     /// Byte offset of its character in the text.
@@ -27,6 +27,16 @@ pub struct Run {
     pub width: i64
 }
 
+/// Work allowed for a line and for each of its characters, in reads of a few bytes. Eleven real
+/// fonts needed less than 200 for each character, so only a font made to waste time runs into it.
+priv const LINE_WORK: u64 = 2_000_000
+priv const CHAR_WORK: u64 = 2_000
+
+/// Largest move of one glyph by all rules together, in font units.
+priv const MAX_SHIFT: i64 = 1073741824
+/// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
+priv const MAX_WIDTH: i64 = 72057594037927936
+
 /// Places one line of text, left to right.
 ///
 /// Fails with `Unsupported` if a browser would use other glyphs or rules than the ones applied
@@ -34,26 +44,31 @@ pub struct Run {
 /// handles tabs and white space.
 pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run fails { Malformed, Unsupported, OutOfRange } {
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
+    let work = LINE_WORK
     let chars: Vec<Char> = []
     let at = 0u64
     for c in text.chars() {
-        chars.push(read_char(f, c, at)?)
+        work += CHAR_WORK
+        chars.push(read_char(f, c, at, mut work)?)
         at += utf8_len(c)
     }
     resolve_scripts(mut chars)
 
-    let work = 1_000_000 + 10_000 * chars.len()
     let ids = [c.glyph for c in chars]
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0 })
+    let plans: Vec<Plan> = []
     let start = 0u64
     while start < chars.len() {
         let end = start + 1
         while end < chars.len() && chars[end].script == chars[start].script { end += 1 }
         let script = if chars[start].script == COMMON { DFLT } else { chars[start].script }
+        let known = 0u64
+        while known < plans.len() && plans[known].script != script { known += 1 }
+        if known == plans.len() { plans.push(make_plan(f, script, options, mut work)?) }
         let run = ids.view_of()[start..end]
-        let hit = check_substitutions(f, chars.view_of()[start..end], run, script, options, mut work)?
+        let hit = check_substitutions(f, chars.view_of()[start..end], run, plans[known], mut work)?
         if hit is .Some(h) { fail refuse(chars[start + h.glyph], .Substitution, h.feature) }
-        let moved = apply_positions(f, run, script, options, mut shifts.items.slice_mut(start, end), mut work)?
+        let moved = apply_positions(f, run, plans[known], mut shifts.items.slice_mut(start, end), mut work)?
         if moved is .Some(h) { fail refuse(chars[start + h.glyph], .Positioning, h.feature) }
         start = end
     }
@@ -63,9 +78,13 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
     for i in 0..chars.len() {
         let c = chars[i]
         let s = shifts[i]
+        for v in [s.x, s.y, s.advance] {
+            if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
+        }
         let advance = scale(f, advance_units(f, c.glyph)?, size) + scale(f, s.advance, size)
         glyphs.push(Glyph { id: c.glyph.to_u32(), at: c.at, x: pen + scale(f, s.x, size), y: -scale(f, s.y, size), advance })
         pen += advance
+        if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
     Run { glyphs, width: pen }
 }
@@ -79,17 +98,17 @@ priv struct Char {
 }
 
 priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
-    Unsupported { feature, at: c.at, codepoint: c.code, tag: if tag == REQUIRED { "" } else { tag_text(tag) } }
+    Unsupported { feature, at: c.at, codepoint: c.code, tag: tag_text(tag) }
 }
 
-priv fn read_char(f: Font, code: u32, at: u64) -> Char fails { Malformed, Unsupported } {
+priv fn read_char(f: Font, code: u32, at: u64, mut work: u64) -> Char fails { Malformed, Unsupported } {
     let script = match script_of(code) {
         .Ok(s) => s,
         .Err(feature) => { fail Unsupported { feature, at, codepoint: code } }
     }
     let glyph = f.glyph_id(code)?.to_u64()
     if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
-    if glyph_kind(f.data, f.gdef, glyph)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
+    if glyph_kind(f.data, f.gdef, glyph, mut work)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
     Char { code, at, glyph, script }
 }
 
@@ -125,36 +144,58 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
     }
 }
 
-priv fn check_substitutions(f: Font, chars: [Char], ids: [u64], script: u32, options: ShapeOptions, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
-    let .Some(t) = f.gsub else { return .None }
+/// The rules for one script under the given options.
+priv struct Plan {
+    script: u32
+    substitutions: Vec<Rule>
+    positions: Vec<Rule>
+    /// The font can set fractions.
+    fractions: bool
+    /// Pairs come from the old kern table.
+    old_kerning: bool
+}
+
+priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let d = f.data.view_of()
+    let plan = Plan { script, substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some() }
+    if f.gsub is .Some(t) {
+        plan.fractions = !active_rules(d, t, script, FRACTIONS, mut work)?.is_empty()
+        // Features can share lookups, so switched off ones must go before the lookups are collected.
+        let wanted = [w for w in DEFAULT_SUBSTITUTIONS if options.ligatures || (w != LIGA && w != CLIG)]
+        plan.substitutions = active_rules(d, t, script, wanted, mut work)?
+    }
+    if f.gpos is .Some(t) {
+        let wanted = [w for w in DEFAULT_POSITIONS if options.kerning || w != KERN_FEATURE]
+        plan.positions = active_rules(d, t, script, wanted, mut work)?
+        // Browsers use the old table only if GPOS does not name kerning for this script.
+        if has_feature(d, t, script, KERN_FEATURE, mut work)? { plan.old_kerning = false }
+    }
+    plan
+}
+
+priv fn check_substitutions(f: Font, chars: [Char], ids: [u64], plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
+    let .Some(t) = f.gsub else { return .None }
     for i in 0..chars.len() {
-        if chars[i].code != 0x2044 { continue }
-        let digits = (i > 0 && is_digit(chars[i - 1])) || (i + 1 < chars.len() && is_digit(chars[i + 1]))
-        if digits && !active_rules(d, t, script, FRACTIONS, mut work)?.is_empty() {
+        if chars[i].code != 0x2044 || !plan.fractions { continue }
+        if (i > 0 && is_digit(chars[i - 1])) || (i + 1 < chars.len() && is_digit(chars[i + 1])) {
             fail refuse(chars[i], .AutomaticFraction, FRACTIONS[0])
         }
     }
-    let rules = active_rules(d, t, script, DEFAULT_SUBSTITUTIONS, mut work)?
-    if !options.ligatures { rules = [r for r in rules if r.feature != LIGA && r.feature != CLIG] }
-    find_substitution(d, t, f.gdef, rules, ids, mut work)?
+    find_substitution(f.data, t, f.gdef, plan.substitutions, ids, mut work)?
 }
 
 priv fn is_digit(c: Char) -> bool { c.code >= '0' && c.code <= '9' }
 
-priv fn apply_positions(f: Font, ids: [u64], script: u32, options: ShapeOptions, mut shifts: [Shift], mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn apply_positions(f: Font, ids: [u64], plan: Plan, mut shifts: [Shift], mut work: u64) -> Option<Hit> fails { Malformed } {
     let d = f.data.view_of()
-    let kerned = false
     if f.gpos is .Some(t) {
-        let rules = active_rules(d, t, script, DEFAULT_POSITIONS, mut work)?
-        kerned = rules.any { r => r.feature == KERN_FEATURE }
-        if !options.kerning { rules = [r for r in rules if r.feature != KERN_FEATURE] }
-        let hit = position(d, t, f.gdef, rules, ids, mut shifts, mut work)?
+        let hit = position(d, t, f.gdef, plan.positions, ids, mut shifts, mut work)?
         if hit.is_some() { return hit }
     }
-    // Browsers use the old kern table only if GPOS has no kerning for this script.
-    if options.kerning && !kerned && f.kern is .Some(t) {
+    if plan.old_kerning && f.kern is .Some(t) {
         if !kern_table(d, t, ids, mut shifts, mut work)? { return .Some(Hit { glyph: 0, feature: KERN }) }
     }
     .None
 }
+
+priv fn distance(a: i64, b: i64) -> i64 { if a > b { a - b } else { b - a } }
