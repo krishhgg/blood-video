@@ -1,0 +1,84 @@
+namespace bvideo.contract
+
+priv fn golden_bundle() -> Bundle {
+    Bundle {
+        version: 0
+        script: BundleFile.describe("bundle.js", b"script")
+        source_map: BundleFile.describe("bundle.js.map", b"map")
+        stylesheets: [BundleFile.describe("styles/0.css", b"css")]
+        assets: [
+            Asset { url: "public/logo.png", file: BundleFile.describe("assets/logo.png", b"logo") },
+            Asset { url: "public/tïtle.woff2", file: BundleFile.describe("assets/title.woff2", b"font") },
+        ]
+    }
+}
+
+test "Bundle matches its golden file both ways" {
+    provide { std.sys.Host } {
+        let want = std.sys.Fs.read_text("pkg/contract/golden/bundle.json")?
+        assert golden_bundle().to_json()? == want
+        assert Bundle.from_json(want)? == golden_bundle()
+    }
+}
+
+test "Bundle survives write then read" {
+    verify.property(seed: 6, trials: 200) { mut t =>
+        let b = golden_bundle()
+        b.stylesheets = []
+        b.assets = []
+        for i in 0..t.pick(4) {
+            b.stylesheets.push(BundleFile.describe("styles/$i.css", t.bytes(8)))
+            b.assets.push(Asset { url: "$i${t.utf8(12)}", file: BundleFile.describe("assets/$i", t.bytes(8)) })
+        }
+        let .Ok(json) = try b.to_json() else { return false }
+        let .Ok(back) = try Bundle.from_json(json) else { return false }
+        back == b
+    }
+}
+
+test "damaged bundle files are refused or read as a valid bundle, and never crash" {
+    let good = golden_bundle().to_json()?
+    verify.property(seed: 7, trials: 1000) { mut t =>
+        let bytes = std.bytes.of_str(good)
+        bytes[t.pick(bytes.len())] = t.pick(128).to_u8()
+        let .Ok(text) = try bytes.to_str() else { return true }
+        let .Ok(read) = try Bundle.from_json(text) else { return true }
+        let again = try read.to_json()
+        again.is_ok()
+    }
+    for size in 0..good.len() {
+        if !good.is_char_boundary(size) { continue }
+        let read = try Bundle.from_json(good[0..size])
+        assert read.is_err()
+    }
+}
+
+test "bundle paths cannot leave the folder" {
+    for path in ["a", "a/b.png", "a/..b", ".hidden", "ü.png"] {
+        assert BundleFile.describe(path, b"x").is_valid()
+    }
+    for path in ["", "/a", "../a", "a/../b", "a/..", "./a", "a//b", "a/", "a\\b", "C:/a", "a\nb"] {
+        assert !BundleFile.describe(path, b"x").is_valid()
+    }
+}
+
+test "the writer refuses a bad asset table" {
+    let b = golden_bundle()
+    b.assets.reverse()
+    let unsorted = try b.to_json()
+    assert unsorted.is_err()
+    b = golden_bundle()
+    b.assets[1].url = "public/logo.png"
+    let repeated = try b.to_json()
+    assert repeated.is_err()
+    b = golden_bundle()
+    b.script.sha256 = b.script.sha256.replace("a", "A")
+    let upper = try b.to_json()
+    assert upper.is_err()
+}
+
+test "a file matches only its own content" {
+    let f = BundleFile.describe("a", b"logo")
+    assert f.matches(b"logo")
+    assert !f.matches(b"Logo")
+}

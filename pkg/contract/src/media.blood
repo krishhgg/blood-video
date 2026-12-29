@@ -1,0 +1,218 @@
+/// The types between drawing and the finished file: FrameSink, Encoder and Muxer.
+/// They pass inside one process and have no byte form. See `docs/contracts/media.md`.
+namespace bvideo.contract
+
+@derive(Eq, Show)
+pub enum MediaError {
+    /// The caller broke a rule of the contract.
+    Invalid { why: str },
+    /// Allowed by the contract, but not by this encoder, muxer or machine.
+    Unsupported { why: str },
+    /// The system or the output file reported an error.
+    Failed { why: str },
+}
+
+@derive(Copy, Eq, Show)
+pub enum PixelFormat {
+    /// One plane, 4 bytes per pixel, in memory order.
+    Rgba8,
+    Bgra8,
+    /// A Y plane, then a plane of Cb and Cr pairs at half width and height.
+    Nv12,
+    /// Y, Cb and Cr planes. Cb and Cr have half width and height.
+    I420,
+}
+
+@derive(Copy, Eq, Show)
+pub enum ColorSpace {
+    /// RGB formats only. Full range, premultiplied alpha.
+    Srgb,
+    /// YCbCr formats only, with BT.709 primaries, transfer and matrix.
+    /// Limited range puts Y in 16 to 235, and Cb and Cr in 16 to 240.
+    Bt709Limited,
+    Bt709Full,
+}
+
+/// Where a plane starts in the buffer, and the bytes from one row to the next.
+@derive(Copy, Eq, Show)
+pub struct Plane { pub offset: u64, pub stride: u64 }
+
+@derive(Eq, Show)
+pub struct CpuFrame {
+    pub format: PixelFormat
+    pub color: ColorSpace
+    pub width: u32
+    pub height: u32
+    pub planes: Vec<Plane>
+    pub bytes: Vec<u8>
+}
+
+@derive(Copy, Eq, Show)
+pub enum SurfaceKind {
+    /// `handle` is an `id<MTLTexture>`.
+    MetalTexture,
+    /// `handle` is a `VkImage`.
+    VulkanImage,
+}
+
+/// A picture that is still on the GPU. The sender has finished drawing it.
+@derive(Copy, Eq, Show)
+pub struct GpuFrame {
+    pub kind: SurfaceKind
+    pub handle: u64
+    pub format: PixelFormat
+    pub color: ColorSpace
+    pub width: u32
+    pub height: u32
+}
+
+@derive(Eq, Show)
+pub enum Frame { Cpu { frame: CpuFrame }, Gpu { frame: GpuFrame } }
+
+/// Largest frame width or height.
+pub const MAX_SIDE: u32 = 32768
+
+/// Takes finished pictures in presentation order.
+pub trait FrameSink {
+    /// `pts` and `duration` count ticks of the timebase the sink was opened with. The sink is
+    /// done with `frame` when this returns, so the caller may reuse its buffer or surface.
+    fn push(mut s: Self, frame: Frame, pts: i64, duration: u64) -> () fails { MediaError }
+    /// Call once, after the last picture.
+    fn finish(mut s: Self) -> () fails { MediaError }
+}
+
+/// Turns pictures into packets. Packets are appended to `out` in decode order, possibly later than
+/// the picture they came from.
+pub trait Encoder {
+    fn encode(mut e: Self, frame: Frame, pts: i64, duration: u64, mut out: Vec<Packet>) -> () fails { MediaError }
+    /// Appends every packet still held back. Call once, after the last picture.
+    fn finish(mut e: Self, mut out: Vec<Packet>) -> () fails { MediaError }
+    /// Fails with `Invalid` until the first packet exists, because some encoders only know then.
+    fn track(e: Self) -> Track fails { MediaError }
+}
+
+/// Writes packets of one or more tracks to a file.
+pub trait Muxer {
+    /// Returns the number to put in `Packet.track`: 0, 1, 2 and so on. Add every track before the first packet.
+    fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError }
+    /// Packets of one track arrive in decode order. Tracks may interleave in any way.
+    fn write(mut m: Self, packet: Packet) -> () fails { MediaError }
+    fn finish(mut m: Self) -> () fails { MediaError }
+}
+
+@derive(Eq, Show)
+pub struct Track {
+    /// Ticks per second for every time in this track.
+    pub timebase: timeline.Timebase
+    pub format: TrackFormat
+}
+
+@derive(Eq, Show)
+pub enum TrackFormat {
+    /// `config` is an AVCDecoderConfigurationRecord. Each NAL unit in a packet has a 4-byte
+    /// big-endian length before it.
+    H264 { width: u32, height: u32, color: ColorSpace, config: Vec<u8> },
+    /// `config` is an AudioSpecificConfig. A packet is one raw AAC frame.
+    Aac { sample_rate: u32, channels: u16, config: Vec<u8> },
+}
+
+/// One coded picture or audio frame. Times are in ticks of the track's timebase.
+@derive(Eq, Show)
+pub struct Packet {
+    pub track: u32
+    /// When to show or play it.
+    pub pts: i64
+    /// When to decode it. Never later than `pts`. May be negative.
+    pub dts: i64
+    pub duration: u64
+    /// Decoding can start here.
+    pub key: bool
+    pub data: Vec<u8>
+}
+
+/// Fails unless every row of every plane lies inside the buffer.
+pub fn CpuFrame.check(f: CpuFrame) -> () fails { MediaError } {
+    check_picture(f.format, f.color, f.width, f.height)?
+    let w = f.width.to_u64()
+    let h = f.height.to_u64()
+    // Bytes in a row and number of rows, for each plane.
+    let shape: Vec<(u64, u64)> = match f.format {
+        .Rgba8 | .Bgra8 => [(w * 4, h)],
+        .Nv12 => [(w, h), (w, h / 2)],
+        .I420 => [(w, h), (w / 2, h / 2), (w / 2, h / 2)],
+    }
+    if f.planes.len() != shape.len() { fail bad("wrong number of planes") }
+    for i in 0..shape.len() {
+        let (row, rows) = shape[i]
+        let plane = f.planes[i]
+        if plane.stride < row { fail bad("stride is shorter than a row") }
+        let end = try {
+            std.u64.checked_add(std.u64.checked_add(std.u64.checked_mul(plane.stride, rows - 1)?, row)?, plane.offset)?
+        } catch { std.Overflow => fail bad("plane ends outside the buffer") }
+        if end > f.bytes.len() { fail bad("plane ends outside the buffer") }
+    }
+}
+
+pub fn Frame.check(f: Frame) -> () fails { MediaError } {
+    match f {
+        .Cpu { frame } => frame.check()?,
+        .Gpu { frame } => {
+            check_picture(frame.format, frame.color, frame.width, frame.height)?
+            if frame.handle == 0 { fail bad("surface handle is null") }
+        },
+    }
+}
+
+priv fn check_picture(format: PixelFormat, color: ColorSpace, width: u32, height: u32) -> () fails { MediaError } {
+    if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE { fail bad("width or height is out of range") }
+    let rgb = format is .Rgba8 | .Bgra8
+    if rgb != (color is .Srgb) { fail bad("colour space does not fit the pixel format") }
+    if !rgb && (width % 2 != 0 || height % 2 != 0) { fail bad("this pixel format needs an even width and height") }
+}
+
+pub fn Track.check(t: Track) -> () fails { MediaError } {
+    match t.format {
+        .H264 { width, height, color, config } => {
+            check_picture(.Nv12, color, width, height)?
+            if config.is_empty() { fail bad("track has no decoder configuration") }
+        },
+        .Aac { sample_rate, channels, config } => {
+            if sample_rate == 0 || channels == 0 { fail bad("audio track has no samples") }
+            if config.is_empty() { fail bad("track has no decoder configuration") }
+        },
+    }
+}
+
+/// The packet rules, for a muxer to apply to its input. It holds one entry per track.
+pub struct PacketRules { priv last_dts: Vec<Option<i64>> }
+
+pub fn PacketRules.new() -> PacketRules { PacketRules { last_dts: [] } }
+
+/// Checks a track and returns its number.
+pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { MediaError } {
+    track.check()?
+    for last in r.last_dts {
+        if last.is_some() { fail bad("track added after the first packet") }
+    }
+    if r.last_dts.len() == std.u32.MAX.to_u64() { fail bad("too many tracks") }
+    r.last_dts.push(.None)
+    (r.last_dts.len() - 1).to_u32()
+}
+
+pub fn PacketRules.check(mut r: PacketRules, p: Packet) -> () fails { MediaError } {
+    let i = p.track.to_u64()
+    if i >= r.last_dts.len() { fail bad("no such track") }
+    if p.data.is_empty() || p.duration == 0 { fail bad("packet has no data or no duration") }
+    if p.dts > p.pts { fail bad("packet is decoded after it is shown") }
+    match r.last_dts[i] {
+        .Some(last) => {
+            if p.dts <= last { fail bad("decode times do not increase") }
+        },
+        .None => {
+            if !p.key { fail bad("first packet of a track is not a key packet") }
+        },
+    }
+    r.last_dts[i] = .Some(p.dts)
+}
+
+priv fn bad(why: str) -> MediaError { MediaError.Invalid { why: why.clone() } }
