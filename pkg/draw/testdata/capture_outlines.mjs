@@ -19,10 +19,11 @@ const turned = (degrees, x, y) => {
   return [c, s, -s, c, x, y].map(Math.fround);
 };
 const moved = (x, y) => [1, 0, 0, 1, x, y].map(Math.fround);
-// x, y, width, height, two radii, transform, and whether only the top right corner is round.
+// x, y, width, height, two radii, transform, and which corner is round if only one is, clockwise from
+// the top left.
 const cases = [
   // Circles around the radii where the number of curves or pieces changes.
-  ...[1, 3, 4.1, 4.2, 6, 10.4, 10.8, 14, 16.4, 17, 24, 30, 42.5, 45, 60, 150, 175, 200].map((r) => [0, 10, Math.ceil(r) + 4, Math.ceil(r) + 4, r, r, moved(0, 0), true]),
+  ...[1, 3, 4.1, 4.2, 6, 10.4, 10.8, 14, 16.4, 17, 24, 30, 42.5, 45, 60, 150, 175, 200].map((r) => [0, 10, Math.ceil(r) + 4, Math.ceil(r) + 4, r, r, moved(0, 0), 1]),
   // Ellipses.
   ...[[60, 20], [20, 60], [90, 12], [7, 100]].map(([rx, ry]) => [5, 5, rx * 2 + 10, ry * 2 + 10, rx, ry, moved(0, 0)]),
   // Upright boxes on fractions of a pixel, square and rounded.
@@ -33,11 +34,26 @@ const cases = [
   ...[3, 10, 30, 45, 100].flatMap((d) => [0, 8, 25].map((r) => [0, 0, 70, 50, r, r, turned(d, 90, 60)])),
   [0, 0, 70, 50, 12, 20, [1, 0.2, 0.5, 0.8, 40, 30].map(Math.fround)],
 ];
+// Shears, one corner at a time. The half axes of a corner almost cancel out in some of them, although
+// the corner is long and flat.
+const shear = (w, h, rx, ry, [a, b, c, d]) => {
+  const middle = (p, q) => 128 - (Math.max(0, p, q, p + q) + Math.min(0, p, q, p + q)) / 2;
+  const matrix = [a, b, c, d, middle(a * w, c * h), middle(b * w, d * h)].map(Math.fround);
+  for (const corner of [0, 1, 2, 3]) cases.push([0, 0, w, h, rx, ry, matrix, corner]);
+};
+for (const way of [1, -1]) {
+  for (const r of [3, 4, 5.7, 6]) shear(6, 6, r, r, [1, way * 20, 0, 20]);
+  for (const [rx, ry] of [[3, 6], [8, 2]]) shear(8, 8, rx, ry, [1, (way * 14 * ry) / rx, 0, 14]);
+  shear(5, 5, 4, 4, [20, 0, way * 20, 1]);
+  for (const s of [0.5, 2]) shear(40, 40, 24, 24, [1, 0, way * s, 1]);
+  const [s, c] = [Math.sin(Math.PI / 4), Math.cos(Math.PI / 4)];
+  shear(9, 9, 8, 8, [10 * c, 10 * s, way * 10 * c - 2 * s, way * 10 * s + 2 * c]);
+}
 
 const browser = await chromium.launch({ headless: true, args: FLAGS });
 const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
-for (const [x, y, w, h, rx, ry, m, single] of cases) {
-  const radii = [rx, ry].map((r) => (single ? [0, r, 0, 0] : [r, r, r, r]));
+for (const [x, y, w, h, rx, ry, m, only] of cases) {
+  const radii = [rx, ry].map((r) => [0, 1, 2, 3].map((i) => (only === undefined || only === i ? r : 0)));
   await page.setContent(`<body style="margin:0;background:#fff"><div style="transform-origin:0 0;transform:matrix(${m})">
     <div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${radii.map((r) => r.map((v) => `${v}px`).join(" ")).join(" / ")};background:#000"></div></div>`);
   const { data } = PNG.sync.read(await page.screenshot({ animations: "disabled" }));
