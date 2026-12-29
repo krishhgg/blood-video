@@ -1,5 +1,7 @@
 // The npm packages motion and framer-motion, in the versions of package.json. fixtures/motion has one composition for each way of writing.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
@@ -30,6 +32,29 @@ async function drawn(name: string, at: number, from = { host, replayer }) {
 test("the packages still have the mark by which their components are found", () => {
   // If this fails after an update, nothing below is reported any more. Find out how to know such a component now.
   assert.equal(quickjs.run("marks.join()"), "true,true,true,true");
+});
+
+test("the engine's Symbol.for looks as before, and the mark is known however its name is written", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "index.jsx"), `import { Composition, registerRoot } from "remotion";
+    const mark = Symbol.for({ toString: () => "motionComponentSymbol" });
+    const Marked = Object.assign(() => <p />, { [mark]: true });
+    registerRoot(() => <Composition id="Marked" component={() => <Marked animate={{ x: 1 }} />} width={6} height={4} fps={30} durationInFrames={9} />);`);
+  const code = await bundled(join(folder, "index.jsx"));
+  const other = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), other]) {
+      const look = () => realm.run('JSON.stringify([Symbol.for.name, Symbol.for.length, "prototype" in Symbol.for, Object.getOwnPropertyDescriptor(Symbol, "for"), Symbol.for("a") === Symbol.for("a"), Symbol.keyFor(Symbol.for("a"))])');
+      const before = look();
+      const { diagnostics } = await frame(await load(realm, code), "Marked", 0);
+      assert.deepEqual(diagnostics.map(({ severity, code, feature }) => [severity, code, feature]), [["error", "BV3016", "animate on a motion component"]]);
+      assert.equal(look(), before);
+    }
+  } finally {
+    other.dispose();
+  }
 });
 
 test("values from the frame are right in every order of the frames, without a report", async () => {

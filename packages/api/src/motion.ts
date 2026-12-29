@@ -19,15 +19,18 @@ export interface Fiber {
 const PROVIDER = 10;
 
 /** An internal mark of the packages, on every component of theirs. A test fails if a new version no longer has it. */
-const NAME = "motionComponentSymbol";
-const MOTION = Symbol.for(NAME);
+const MOTION = Symbol.for("motionComponentSymbol");
 /** The packages ask for the mark when they load. */
 let isLoaded = false;
 const symbolFor = Symbol.for;
-Symbol.for = (name) => {
-  if (name === NAME) isLoaded = true;
-  return symbolFor(name);
-};
+// A method, so that it has the same name as the engine's own and is no constructor either.
+Symbol.for = {
+  for(name: string): symbol {
+    const symbol = symbolFor(name);
+    if (symbol === MOTION) isLoaded = true;
+    return symbol;
+  },
+}.for;
 const isMotion = ({ elementType }: Fiber): boolean => Object(elementType) === elementType && MOTION in (elementType as object);
 
 /** The props with which each one was first rendered. */
