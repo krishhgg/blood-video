@@ -1,14 +1,9 @@
-/// Tests on the real GPU and the real encoder. A machine without one skips them and says so.
+/// Tests on the real GPU and the real encoder. Blood skips them off macOS. On a Mac without the
+/// hardware each test marks itself as skipped and says what is missing.
 namespace bvideo.encode_mac
 
 priv const NO_GPU: str = "SKIPPED: this machine has no Metal device"
 priv const NO_ENCODER: str = "SKIPPED: this machine has no hardware H.264 encoder, so nothing was encoded"
-
-/// Mark the test as skipped. It fails if that ever happens on a Mac.
-priv fn skip_off_mac() needs { std.test.Asserts } {
-    assert std.os.target_os() != MACOS
-    std.test.skip("SKIPPED: needs macOS")
-}
 
 priv struct Encoded {
     priv packets: Vec<Packet>
@@ -70,121 +65,114 @@ priv fn largest_difference(a: [u8], b: [u8]) -> i64 {
     worst
 }
 
+@target(os: "macos")
 test "the GPU draws the reference exactly and converts it within one code" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            let sink = open_with(full_hd(.Nv12), false) catch {
-                Error.NoGpu => { std.test.skip(NO_GPU); return }
-                e => fail e
-            }
-            defer Sink.close(move sink)
-            for frame in [0u64, 71, 149] {
-                let (image, planes) = draw_and_read(mut sink, frame)?
-                let want = scene.reference(1920, 1080, frame)
-                assert image.len() == want.len()
-                assert largest_difference(image, want) == 0
-                assert largest_difference(planes, color.to_nv12(want, 1920, 1080, .Left)) <= 1
-            }
+    provide { Apple, std.Unsafe } {
+        let sink = open_with(full_hd(.Nv12), false) catch {
+            Error.NoGpu => { std.test.skip(NO_GPU); return }
+            e => fail e
         }
-    } else { skip_off_mac() }
+        defer Sink.close(move sink)
+        for frame in [0u64, 71, 149] {
+            let (image, planes) = draw_and_read(mut sink, frame)?
+            let want = scene.reference(1920, 1080, frame)
+            assert image.len() == want.len()
+            assert largest_difference(image, want) == 0
+            assert largest_difference(planes, color.to_nv12(want, 1920, 1080, .Left)) <= 1
+        }
+    }
 }
 
+@target(os: "macos")
 test "GPU frames reach the hardware encoder in order and without a CPU read" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            for route in [Route.Nv12, Route.Bgra] {
-                let .Some(e) = encode_scene(Config { pending: 2, ..full_hd(route) }, 24)? else { return }
-                assert e.hardware.contains("true")
-                assert e.counters.readbacks == 0 && e.counters.readback_bytes == 0
-                assert e.counters.sent == 24 && e.counters.received == 24
-                // Two slots for 24 frames: the renderer must have waited for the encoder.
-                assert e.counters.waits > 0
-                assert e.packets.len() == 24
-                for i in 0..e.packets.len() {
-                    let p = e.packets[i]
-                    assert p.frame == i && p.presentation == i.to_i64() && p.decode == i.to_i64()
-                    assert p.duration == 1 && p.timescale == 30
-                    assert p.keyframe == !p.sets.is_empty()
-                }
-                let first = e.packets[0]
-                assert first.keyframe && first.sets.len() == 2
-                // Unit type 7 is SPS and 8 is PPS. Profile 100 is High.
-                assert first.sets[0][0] & 31 == 7 && first.sets[0][1] == 100
-                assert first.sets[1][0] & 31 == 8
-            }
-        }
-    } else { skip_off_mac() }
-}
-
-test "the readback route is counted" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            let .Some(e) = encode_scene(full_hd(.Readback), 5)? else { return }
-            assert e.counters.readbacks == 5
-            assert e.counters.readback_bytes == 5 * 1920 * 1080 * 4
-            assert e.packets.len() == 5
-        }
-    } else { skip_off_mac() }
-}
-
-test "fractional frame rates keep exact times" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            let .Some(e) = encode_scene(Config { rate_num: 30000, rate_den: 1001, ..full_hd(.Nv12) }, 5)? else { return }
-            for i in 0..e.packets.len() {
-                assert e.packets[i].presentation == i.to_i64() * 1001
-                assert e.packets[i].duration == 1001 && e.packets[i].timescale == 30000
-            }
-        }
-    } else { skip_off_mac() }
-}
-
-test "with B-frames packets come in decode order and none is lost" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            let .Some(e) = encode_scene(Config { reorder: true, ..full_hd(.Nv12) }, 24)? else { return }
+    provide { Apple, std.Unsafe } {
+        for route in [Route.Nv12, Route.Bgra] {
+            let .Some(e) = encode_scene(Config { pending: 2, ..full_hd(route) }, 24)? else { return }
+            assert e.hardware.contains("true")
+            assert e.counters.readbacks == 0 && e.counters.readback_bytes == 0
+            assert e.counters.sent == 24 && e.counters.received == 24
+            // Two slots for 24 frames: the renderer must have waited for the encoder.
+            assert e.counters.waits > 0
             assert e.packets.len() == 24
-            let seen = Vec.filled<bool>(24, false)
-            let out_of_order = false
             for i in 0..e.packets.len() {
                 let p = e.packets[i]
-                assert p.presentation == p.frame.to_i64() && p.decode == i.to_i64()
-                assert !seen[p.frame]
-                seen[p.frame] = true
-                if i > 0 && p.presentation < e.packets[i - 1].presentation { out_of_order = true }
+                assert p.frame == i && p.presentation == i.to_i64() && p.decode == i.to_i64()
+                assert p.duration == 1 && p.timescale == 30
+                assert p.keyframe == !p.sets.is_empty()
             }
-            assert out_of_order
+            let first = e.packets[0]
+            assert first.keyframe && first.sets.len() == 2
+            // Unit type 7 is SPS and 8 is PPS. Profile 100 is High.
+            assert first.sets[0][0] & 31 == 7 && first.sets[0][1] == 100
+            assert first.sets[1][0] & 31 == 8
         }
-    } else { skip_off_mac() }
+    }
 }
 
+@target(os: "macos")
+test "the readback route is counted" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = encode_scene(full_hd(.Readback), 5)? else { return }
+        assert e.counters.readbacks == 5
+        assert e.counters.readback_bytes == 5 * 1920 * 1080 * 4
+        assert e.packets.len() == 5
+    }
+}
+
+@target(os: "macos")
+test "fractional frame rates keep exact times" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = encode_scene(Config { rate_num: 30000, rate_den: 1001, ..full_hd(.Nv12) }, 5)? else { return }
+        for i in 0..e.packets.len() {
+            assert e.packets[i].presentation == i.to_i64() * 1001
+            assert e.packets[i].duration == 1001 && e.packets[i].timescale == 30000
+        }
+    }
+}
+
+@target(os: "macos")
+test "with B-frames packets come in decode order and none is lost" {
+    provide { Apple, std.Unsafe } {
+        let .Some(e) = encode_scene(Config { reorder: true, ..full_hd(.Nv12) }, 24)? else { return }
+        assert e.packets.len() == 24
+        let seen = Vec.filled<bool>(24, false)
+        let out_of_order = false
+        for i in 0..e.packets.len() {
+            let p = e.packets[i]
+            assert p.presentation == p.frame.to_i64() && p.decode == i.to_i64()
+            assert !seen[p.frame]
+            seen[p.frame] = true
+            if i > 0 && p.presentation < e.packets[i - 1].presentation { out_of_order = true }
+        }
+        assert out_of_order
+    }
+}
+
+@target(os: "macos")
 test "a sink can be closed with frames still in flight" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            let sink = Sink.open(full_hd(.Nv12)) catch {
-                Error.NoGpu => { std.test.skip(NO_GPU); return }
-                Error.NoHardwareEncoder { .. } => { std.test.skip(NO_ENCODER); return }
-                e => fail e
-            }
-            defer Sink.close(move sink)
-            let packets: Vec<Packet> = []
-            for frame in 0u64..7u64 { Sink.render(mut sink, scene.quads(1920, 1080, frame), mut packets)? }
-            assert packets.len() < 7
+    provide { Apple, std.Unsafe } {
+        let sink = Sink.open(full_hd(.Nv12)) catch {
+            Error.NoGpu => { std.test.skip(NO_GPU); return }
+            Error.NoHardwareEncoder { .. } => { std.test.skip(NO_ENCODER); return }
+            e => fail e
         }
-    } else { skip_off_mac() }
+        defer Sink.close(move sink)
+        let packets: Vec<Packet> = []
+        for frame in 0u64..7u64 { Sink.render(mut sink, scene.quads(1920, 1080, frame), mut packets)? }
+        assert packets.len() < 7
+    }
 }
 
+@target(os: "macos")
 test "sizes the encoder cannot take are refused" {
-    if std.os.target_os() == MACOS {
-        provide { Apple, std.Unsafe } {
-            for (width, height) in [(1919u64, 1080u64), (1920, 0)] {
-                let refused = try {
-                    let sink = Sink.open(Config { width, height, ..full_hd(.Nv12) })?
-                    Sink.close(move sink)
-                    false
-                } catch { Error.BadConfig => true, e => fail e }
-                assert refused
-            }
+    provide { Apple, std.Unsafe } {
+        for (width, height) in [(1919u64, 1080u64), (1920, 0)] {
+            let refused = try {
+                let sink = Sink.open(Config { width, height, ..full_hd(.Nv12) })?
+                Sink.close(move sink)
+                false
+            } catch { Error.BadConfig => true, e => fail e }
+            assert refused
         }
-    } else { skip_off_mac() }
+    }
 }
