@@ -2,6 +2,7 @@ import { Component, createContext, createElement, Fragment, type ReactNode, useC
 import { linearTiming, springTiming, TransitionSeries, useTransitionProgress } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { none } from "@remotion/transitions/none";
+import { slide } from "@remotion/transitions/slide";
 import * as api from "remotion";
 import { confirm, confirm2, confirm3 } from "./confirm";
 import * as development from "./development";
@@ -86,15 +87,16 @@ const Shown = ({ children, presentationDirection, presentationProgress, presenta
     {children}
   </u>
 );
-const presentations: Record<string, (options: never) => unknown> = { fade, none, shown: (props) => ({ component: Shown, props }) };
+const presentations: Record<string, (options: never) => unknown> = { fade, none, slide, shown: (props) => ({ component: Shown, props }) };
 /** A timing or presentation is written as [name, options]. */
 const prepare = ({ timing, presentation, ...props }: { timing?: [string]; presentation?: [string, never] }) => ({
   ...props,
   ...(timing ? { timing: timingOf({ Easing: api.Easing, linearTiming, springTiming } as unknown as Api, timing) } : {}),
   ...(presentation ? { presentation: presentations[presentation[0]]!(presentation[1]) } : {}),
 });
+const Box = ({ id }: { id: string }) => <AbsoluteFill id={id} data-box="" />;
 const WrappedScene = (props: { durationInFrames: number; children: ReactNode }) => <TransitionSeries.Sequence {...props} />;
-const inTransitions = { ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
+const inTransitions = { Box, ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
 const parts = { ...inTransitions, AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Handles, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
 /** An error counts for its own frame only: the next frame begins again, also in the same tab. */
@@ -107,9 +109,14 @@ class Catch extends Component<{ frame: number; children: ReactNode }, { failed: 
   }
 }
 
+const boxOf = (element: Element) => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return [x, y, width, height];
+};
 const describe = (element: Element) => ({
   tag: element.tagName.toLowerCase(),
   style: (element as HTMLElement).style.cssText,
+  ...(element.hasAttribute("data-box") ? { box: boxOf(element) } : {}),
   attributes: Object.fromEntries([...element.attributes].filter(({ name }) => name !== "style").map(({ name, value }) => [name, value])),
 });
 

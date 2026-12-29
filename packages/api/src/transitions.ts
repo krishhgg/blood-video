@@ -9,6 +9,7 @@ import { partsIn, textOf } from "./scenes.ts";
 import { sourceOf } from "./sources.ts";
 import { measureSpring, spring, type SpringConfig } from "./spring.ts";
 import { report, useCurrentFrame, useVideoConfig } from "./timeline.ts";
+import { slide } from "./transitions-slide.ts";
 
 /** Docs, timings/custom. */
 export interface TransitionTiming {
@@ -123,8 +124,7 @@ const lengthOf = ({ timing }: TransitionSeriesTransitionProps, fps: number): num
   return length;
 };
 
-function present({ timing, presentation }: TransitionSeriesTransitionProps, direction: PresentationDirection, progress: number, fps: number, children: ReactNode): ReactNode {
-  if (presentation === undefined) return children; // Reported in place().
+function present({ timing, presentation = slide() }: TransitionSeriesTransitionProps, direction: PresentationDirection, progress: number, fps: number, children: ReactNode): ReactNode {
   return createElement(presentation.component as ComponentType<TransitionPresentationComponentProps>, { presentationProgress: progress, presentationDirection: direction, presentationDurationInFrames: timing.getDurationInFrames({ fps }), passedProps: presentation.props, children });
 }
 
@@ -191,9 +191,7 @@ function place(children: ReactNode, fps: number): ReactNode[] {
     // Docs, "Rules": there is one place between two scenes, for either of the two.
     if (after !== undefined && !isScene(after)) throw new Error(`Between two scenes of a <TransitionSeries> there can be one transition or one overlay, but not a ${textOf(element)} and a ${textOf(after[1])}.`);
     if (isTransition(part)) {
-      const { motionBlur, presentation } = part[1].props;
-      // Docs, transitionseries: it would be slide().
-      if (presentation === undefined) problems.push(report(problem("componentProp", '<TransitionSeries.Transition> without a "presentation"', "that is a slide(), which is not supported yet", "Give it a presentation, for example none() or fade().", sourceOf(element.props as object)), `${key} presentation`));
+      const { motionBlur } = part[1].props;
       if (motionBlur != null) problems.push(report(problem("componentProp", "<TransitionSeries.Transition motionBlur>", "motion blur is not supported", "Remove it.", sourceOf(element.props as object)), key));
       return;
     }

@@ -28,6 +28,15 @@ We differ on purpose here:
 
 A new seed takes about 30 µs in the Blood engine, and one of the last 10,000 less than 1 µs. So 500 calls cost about 17 ms in a frame if the seeds are new in every frame, for example with the number of the frame in them, and 100 calls about 3 ms. With the same seeds in every frame, 500 calls cost about 0.3 ms.
 
+### Slides
+
+**`slide()` puts the scene that leaves in a slightly different place, and it does not center its content, with a warning.** We made it from one sentence of [the documentation](https://www.remotion.dev/docs/transitions/presentations/slide), "the entering slide pushes out the exiting slide": both scenes move by their own size and always touch. We compared it with 540 recorded pages afterwards and did not change it.
+
+- The scene that enters is at the same place. The scene that leaves is 0.01% of its size further on, on the side it moves to, than in Remotion. That is 0.0064 pixels in the recorded picture of 64 x 48. Calculated from it, and not recorded: 0.19 pixels at a width of 1,920, and 0.11 at a height of 1,080.
+- In Remotion the element around a sliding scene has `justify-content: center` and `align-items: center`, and ours does not. This is so in every frame of the scene. Content that is neither absolute nor as large as the scene is in the middle there, and at the top left here. Such content gets a warning (BV3003). Put it into an `AbsoluteFill`, or give `slide()` an `enterStyle` and an `exitStyle` with `{ justifyContent: "center", alignItems: "center" }`, and both are the same. The check does not see what a stylesheet does.
+
+A `<TransitionSeries.Transition>` without a `presentation` is a `slide()` too.
+
 ### Limits
 
 Everything here is refused with a diagnostic.
@@ -36,7 +45,6 @@ Everything here is refused with a diagnostic.
 - **Such a length above 120 fps, or of more than 5 seconds.**
 - **`spring()` and `measureSpring()` below 23 fps.** How a spring moves there has not been worked out yet. 23.976 is the lowest frame rate that real projects use, and `frame / fps` is the time there and at 23.
 - **`springTiming()` without a `damping`**, because it needs the length of its spring, and the default spring swings. `springTiming({ config: { damping: 200 } })` works. The other limits of `spring()` apply too.
-- **A `<TransitionSeries.Transition>` without a `presentation`.** That would be `slide()`, which is not supported yet. Name `none()` or `fade()`.
 - `interpolate()` to text, tuples or booleans, `outputType`, and `Easing.spring({ allowTail: true })`.
 
 `spring()` without `durationInFrames` and `reverse` works for every spring from 23 fps on.
@@ -71,11 +79,11 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `colors`, `mixed`, `mixed2`, `colors2`, `looks`, `order`, `scenes`, `whole`, `overlays`, `timings`, `halves`, `drawn` and `drawn2`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `colors`, `mixed`, `mixed2`, `colors2`, `looks`, `order`, `scenes`, `whole`, `overlays`, `timings`, `slides`, `halves`, `drawn` and `drawn2`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
-The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop`, `track`, `colors`, `looks`, `order`, `scenes`, `whole`, `overlays` and `timings` before it was. `halves` was chosen by hand after it, to test one rule about overlays that `drawn` had shown. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop`, `track`, `colors`, `looks`, `order`, `scenes`, `whole`, `overlays` and `timings` before it was. `slides` was chosen by hand after it, and `halves` to test one rule about overlays that `drawn` had shown. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
 
 | Set | Values that differ at first | Pages that differ at first | Cause |
 | --- | --- | --- | --- |
@@ -89,7 +97,7 @@ The `development` cases were chosen by hand while the code was written, and `sti
 | `mixed` | – | Not counted, of 18,000 | `Sequence`, `Series`, `Loop`, `Freeze` and `Track` inside each other. `Freeze` counted from the composition and not from the nearest parent. Rounding kept a frame in the round of a loop before. Last digits, see below. |
 | `mixed2` | – | 9 of 12,000 | The same with more fractions. Only the last digit: `Series` added up the starts of its scenes in another order. |
 | `colors2` | 0 of 3,200 | – | `interpolateColors` |
-| `drawn` | – | 137 of 9,000 | `TransitionSeries` inside each other. A mistake in a series was an error before the series was visible. The limits of an overlay of odd length were rounded. |
+| `drawn` | – | 137 of 9,000 | `TransitionSeries` inside each other, without `slide()`. A mistake in a series was an error before the series was visible. The limits of an overlay of odd length were rounded. |
 | `drawn2` | – | 0 of 9,000 | The same with another seed |
 
 A page is one tree of `Sequence` elements at one frame. All causes are fixed, but for the last digit of a frame number in one tree of `mixed` (6 pages) and one of `mixed2` (1 page). There a `Loop` whose length is a fraction gives 7e-15 or -2e-15 where Remotion gives 0, so `useCurrentFrame() === 0` is false. The test names these pages. **A component in a loop that hands out a frame closer than 1e-9 to a whole one, but not whole, gives a warning (BV3003).** All 7 pages have it, and so do 236 others in which the frame is the same as in Remotion. Outside of loops such frames exist too. There they are the same on all recorded pages, so nothing is said.
@@ -129,12 +137,12 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `Audio` | Always refused, at the place where it is written |
 | `TransitionSeries` | What `Sequence` has |
 | `TransitionSeries.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop`. `from` has no effect. |
-| `TransitionSeries.Transition` | `timing` and `presentation`, also your own. A `presentation` is needed. Not `motionBlur`. |
+| `TransitionSeries.Transition` | `timing` and `presentation`, also your own. Not `motionBlur`. |
 | `TransitionSeries.Overlay` | `durationInFrames`, `offset`, `hidden` |
 | `linearTiming`, `springTiming`, `useTransitionProgress` | Everything but the [springs that swing](#limits) |
-| `none`, `fade` | Everything |
+| `none`, `fade`, `slide` | Everything, but `slide` with [small differences](#slides) |
 
-Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/slide`.
+Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.

@@ -1,4 +1,4 @@
-// @remotion/transitions: what is reported. Its timing is compared with recorded pages in timing.test.ts,
+// @remotion/transitions: what is reported, and slide(). Its timing is compared with recorded pages in timing.test.ts,
 // and its timings with recorded values in values.test.ts.
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
@@ -6,13 +6,15 @@ import { test } from "node:test";
 import { type ComponentType, createElement as h, type ReactNode, useState } from "react";
 import type { ReplayedNode } from "./engine-host.ts";
 import type { TransitionTiming } from "../src/transitions.ts";
+import type { SlideDirection } from "../src/transitions-slide.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
-const { Composition, registerRoot, useCurrentFrame } = await import("../src/index.ts");
+const { AbsoluteFill, Composition, registerRoot, Sequence, useCurrentFrame } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
 const { linearTiming, springTiming, TransitionSeries } = await import("../src/transitions.ts");
 const { none } = await import("../src/transitions-none.ts");
+const { slide } = await import("../src/transitions-slide.ts");
 
 const at = (type: unknown, props: object, line: number) => jsxDEV(type as never, props, undefined, false, { fileName: "src/Root.tsx", lineNumber: line, columnNumber: 5 });
 const scene = (props: object = {}, ...children: ReactNode[]) => h(TransitionSeries.Sequence, { durationInFrames: 10, ...props }, ...(children.length ? children : ["x"]));
@@ -40,18 +42,47 @@ const cases: Record<string, { show: () => ReactNode; feature?: string; message: 
   OverlayLength: { show: () => series(scene(), overlay({ durationInFrames: 2.5 }), scene()), message: /Overlay> needs a whole "durationInFrames" above 0, but got 2.5/ },
   OverlayOut: { show: () => series(scene(), overlay({ offset: 9 }), scene()), message: /Overlay> of 4 frames does not fit/ },
   Other: { show: () => series(h("div")), message: /may only contain <TransitionSeries.Sequence>, <TransitionSeries.Transition>, <TransitionSeries.Overlay>, but has <div>/ },
-  NoPresentation: { show: () => series(scene(), at(TransitionSeries.Transition, { timing: linear }, 6), scene()), code: "BV3004", feature: '<TransitionSeries.Transition> without a "presentation"', message: /slide\(\), which is not supported yet.*none\(\) or fade\(\)/, line: 6, draws: true },
+  SlideWay: { show: () => series(scene(), change(linear, { presentation: slide({ direction: "left" as never }) }), scene()), message: /from-left, from-right, from-top, from-bottom, but not "left"/ },
 };
 
+const DIRECTIONS: (SlideDirection | undefined)[] = [undefined, "from-left", "from-right", "from-top", "from-bottom"];
 /** Shows at which frame it was built, and the frame now. */
 const Born = () => {
   const now = useCurrentFrame();
   return `${useState(now)[0]}/${now} `;
 };
+/** What is in the sliding scene, and whether that gets a warning. */
+const contents: Record<string, [warns: boolean, content: ReactNode, styles?: object]> = {
+  Text: [true, "text"],
+  Space: [false, " "],
+  Box: [true, h("div", { style: { width: 10, height: 10 } })],
+  HalfFull: [true, h("div", { style: { width: "100%" } }, "x")],
+  HalfFullDown: [true, h("div", { style: { height: "100%" } }, "x")],
+  Full: [false, h("div", { style: { width: "100%", height: "100%" } }, "x")],
+  FullWithMargin: [true, h("div", { style: { width: "100%", height: "100%", margin: 5 } }, "x")],
+  TwoFull: [true, [1, 2].map((key) => h("div", { key, style: { width: "100%", height: "100%" } }))],
+  Fill: [false, h(AbsoluteFill, null, "x")],
+  FillAndFull: [false, [h(AbsoluteFill, { key: 1 }), h("img", { key: 2, src: "a.png", style: { width: "100%", height: "100%" } })]],
+  Placed: [false, h("div", { style: { position: "absolute", right: 5, top: 5 } }, "x")],
+  PlacedOneWay: [true, h("div", { style: { position: "absolute", left: 5 } }, "x")],
+  PlacedOnlyDown: [true, h("div", { style: { position: "absolute", top: 5 } }, "x")],
+  Classes: [false, h("div", { className: "absolute inset-0" }, "x")],
+  ClassOneWay: [true, h("div", { className: "absolute inset-x-0" }, "x")],
+  ClassFull: [false, h("div", { className: "size-full" }, "x")],
+  Away: [false, h("div", { style: { display: "none" } }, "x")],
+  Later: [false, h(Sequence, { from: 5 }, "x")],
+  Centered: [false, "text", { enterStyle: { justifyContent: "center", alignItems: "center" } }],
+  CenteredWrongSide: [true, "text", { exitStyle: { justifyContent: "center", alignItems: "center" } }],
+  CenteredOneWay: [true, "text", { enterStyle: { justifyContent: "center" } }],
+};
 const shows: Record<string, ComponentType> = {
   ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])),
+  ...Object.fromEntries(DIRECTIONS.map((direction) => [`Slide-${direction}`, () => series(scene({}, "a"), change(linear, { presentation: slide(direction ? { direction } : {}) }), scene({}, "b"))])),
+  Usual: () => series(scene({}, "a"), h(TransitionSeries.Transition, { timing: linear }), scene({}, "b")),
   Spring: () => series(scene({}, "a"), change(springTiming({ config: { damping: 200 }, durationInFrames: 5 })), scene({}, h(Born))),
 };
+for (const [id, [, content, styles = {}]] of Object.entries(contents)) shows[`In-${id}`] = () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide(styles) }), scene({}, content));
+shows["InAt"] = () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide() }), scene({}, at("p", { children: "x" }, 9)));
 registerRoot(() => Object.entries(shows).map(([id, component]) => h(Composition, { key: id, id, component, width: 64, height: 48, fps: 30, durationInFrames: 40 })));
 
 const host = { engine, runJobs };
@@ -61,6 +92,11 @@ async function show(composition: string, frame = 0) {
   return { diagnostics: result.diagnostics, tree: result.status === "frame" ? replayer.apply(result.bytes).tree() : null };
 }
 const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
+/** What is on the element around each scene. */
+const moved = (nodes: ReplayedNode[]): [string, string][] => nodes.flatMap((node) => {
+  const transform = node.style?.find(([name]) => name === "transform")?.[1];
+  return transform === undefined ? moved(node.children ?? []) : [[textOf(node.children!), transform] as [string, string]];
+});
 
 for (const [id, { code = "BV3001", feature, message, line, draws = false }] of Object.entries(cases)) {
   test(id, async () => {
@@ -76,6 +112,35 @@ for (const [id, { code = "BV3001", feature, message, line, draws = false }] of O
 test("a timing that cannot give a progress is an error in every frame, also after the last scene", async () => {
   // Recorded, order: the frames from 45 on, also when nothing before them was rendered.
   assert.equal((await show("NoLength", 39)).tree, null);
+});
+
+test("slide() moves both scenes by their own size, so that they always touch", async () => {
+  // The rule in transitions-slide.ts. The scenes overlap from frame 5 on, and 2 frames later the progress is 0.4.
+  const expected = { undefined: "translateX(-60%) translateX(40%)", "from-left": "translateX(-60%) translateX(40%)", "from-right": "translateX(60%) translateX(-40%)", "from-top": "translateY(-60%) translateY(40%)", "from-bottom": "translateY(60%) translateY(-40%)" };
+  for (const [direction, both] of Object.entries(expected)) {
+    const [enters, leaves] = both.split(" ");
+    assert.deepEqual(moved((await show(`Slide-${direction}`, 7)).tree!), [["a", leaves], ["b", enters]], direction);
+    for (let frame = 5; frame < 10; frame++) {
+      const [a, b] = moved((await show(`Slide-${direction}`, frame)).tree!).map(([, text]) => Number(/\((.*)%\)/.exec(text)![1])) as [number, number];
+      assert.equal(Math.abs(a - b), 100);
+    }
+  }
+});
+
+for (const [id, [warns]] of Object.entries(contents)) {
+  test(`what is in a sliding scene: ${id}`, async () => {
+    const { diagnostics, tree } = await show(`In-${id}`, 7);
+    assert.notEqual(tree, null);
+    assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), warns ? [["BV3003", "warning", "slide()"]] : []);
+    if (warns) assert.match(`${diagnostics[0]!.message}. ${diagnostics[0]!.fix}`, /in its middle.*picture may differ.*<AbsoluteFill>.*enterStyle.*exitStyle/);
+  });
+}
+test("the warning for a sliding scene says where its content is, also long after the transition", async () => {
+  for (const frame of [7, 14]) assert.equal((await show("InAt", frame)).diagnostics[0]!.source!.line, 9);
+});
+
+test("a transition without a presentation slides from the left", async () => {
+  for (const frame of [0, 5, 7, 9, 12]) assert.deepEqual((await show("Usual", frame)).tree, (await show("Slide-from-left", frame)).tree);
 });
 
 test("a scene keeps its state when its transition ends", async () => {
