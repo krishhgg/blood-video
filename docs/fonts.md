@@ -4,22 +4,40 @@
 
 ## Use
 
+Layout needs three calls:
+
 ```blood
 let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
-let id = f.glyph_id('A')?      // 0 if the font has no such character
-let shape = f.outline(id)?     // quadratic contours, in 1/1024 font unit, y up
-let em = f.units_per_em()      // font units in one em
-
 let size = font.px(48.0)
-let run = f.shape("Hello", size, font.ShapeOptions {})?   // glyph ids and positions on one line
-let line = f.line_metrics(size)?                          // ascent, descent, line gap
 
-let g = run.glyphs[0]
-let tone = font.Tone.of(244, 234, 216)                    // from the text colour, as sRGB bytes
-let mask = f.mask(g.id, size, 0, 0, tone)?                // 8-bit coverage, origin at (0, 0) in its pixel
+let line = f.line_metrics(size)?       // ascent, descent, line_gap; line.normal_height() is their sum
+let lang = font.Language.of("en")      // from the nearest `lang` attribute
+let run = f.shape("Hello", size, font.ShapeOptions { language: .Some(lang) })?
+// run.width, and for each of run.glyphs: id, at (byte in the text), x, y, advance
 ```
 
-`mask` takes the part of the glyph's position that is inside a pixel, from 0 to below `font.ONE`. `mask.left` and `mask.top` say where its first pixel goes relative to that pixel. `font.MaskCache` keeps masks up to a byte limit and draws each one once.
+`ShapeOptions` also has `kerning` and `ligatures`, both on by default. `x` and `y` count from the start of the run on the baseline, with y down. See "What layout must do" below.
+
+Drawing needs a tone, the position on the pixel grid and the cache:
+
+```blood
+let cache = font.MaskCache.new(16_000_000)                    // limit in bytes, one cache for all fonts
+let tone = font.Tone.from_premultiplied(1.0, 1.0, 1.0, 1.0)   // text colour as in the display list
+
+for g in run.glyphs {
+    // `left` and `baseline` are where the run starts on the canvas, in 1/65536 px.
+    let x = left + g.x
+    if size <= font.MAX_MASK_SIZE { x = (x + font.ONE / 8) >> 14 << 14 }   // to a quarter pixel
+    let y = (baseline + g.y + font.ONE / 2) >> 16                          // to a whole pixel
+    let mask = cache.mask(0, f, g.id, size, x & (font.ONE - 1), 0, tone)?  // 0 is this font's number
+    // Its first pixel is at column (x >> 16) + mask.left and row y + mask.top. Then follow
+    // mask.width by mask.height bytes of coverage, row by row.
+}
+```
+
+`size` is the size after all transforms. "What a renderer does" below gives the rules. `f.mask(glyph, size, dx, dy, tone)` draws the same without a cache, and `font.Tone.of(r, g, b)` takes sRGB bytes.
+
+For other uses, `f.glyph_id('A')?` gives a glyph id, or 0 if the font has no such character. `f.outline(id)?` gives quadratic contours in 1/1024 font unit, y up, and `f.units_per_em()` the font units in one em.
 
 Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px` convert from and to `f64`.
 
@@ -190,8 +208,6 @@ Glyphs per second on one core of an Arm Neoverse-V2 running Linux, release build
 | Peak memory of the process | 2.1 MB | 2.0 MB | 2.1 MB | **2.0 MB** |
 
 Rounding makes drawing faster, because curves become fewer pieces. From the cache it is about 77 million glyphs per second in all cases. The process then peaked at 2.3 MB. The cache held at most 0.44 MB, for 58 masks at 160 px. Text in colours with different tones needs that once for each tone.
-
-Placing text at 16 px runs at 12.3 million glyphs per second in Poppins and 2.9 million in PT Serif, which has substitution and kerning rules to check.
 
 ## Untrusted files
 
