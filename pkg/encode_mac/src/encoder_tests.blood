@@ -114,7 +114,7 @@ test "every CPU format becomes exactly the NV12 of the contract" {
             defer Foundation.release(surface)
             assert read_nv12(SMALL, surface)? == expected_nv12(SMALL, cpu)
             uploaded += bytes
-            assert e.uploaded_bytes() == uploaded
+            assert e.uploaded == uploaded
         }
     }
 }
@@ -147,7 +147,7 @@ priv fn check_stream(config: Config, count: u64) -> Option<Vec<bvideo.contract.P
     let report = e.finish(mut out)?
     assert report.hardware && !report.encoder.is_empty() && report.readback_bytes == 0
     assert report.frames == count && report.packets == count && out.len() == count
-    assert e.uploaded_bytes() == (if config.cpu_frames { count * 320 * 240 * 3 / 2 } else { 0 })
+    assert report.uploaded_bytes == (if config.cpu_frames { count * 320 * 240 * 3 / 2 } else { 0 })
     let track = e.track()?
     assert track.timescale == config.timescale
     let .H264 { width, height, color, config: record } = track.format else { return .None }

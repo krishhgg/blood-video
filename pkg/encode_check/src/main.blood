@@ -26,8 +26,6 @@ priv fn fixed(x: f64) -> str { std.text.show(std.f64.round(x * 1000.0) / 1000.0)
 priv struct Encoded {
     priv packets: Vec<bvideo.contract.Packet>
     priv report: bvideo.contract.EncodeReport
-    /// Bytes copied from the CPU to surfaces.
-    priv uploaded: u64
     priv config: Vec<u8>
 }
 
@@ -64,7 +62,7 @@ priv fn encode_scene(size: scene.Size, frames: u64, bit_rate: i32, cpu: bool, re
     let number = rules.add_track(track)?
     for p in packets { rules.check(number, p)? }
     let .H264 { config, .. } = track.format else { fail .Failed { why: "not H.264" } }
-    Encoded { packets, report, uploaded: encoder.uploaded_bytes(), config: config.clone() }
+    Encoded { packets, report, config: config.clone() }
 }
 
 priv fn encode(args: Vec<str>) needs { bvideo.encode_mac.Apple, std.Unsafe, Draw, std.sys.Stdio, std.sys.Fs } fails { Usage, scene.BadHeight, bvideo.contract.MediaError, std.sys.IoError, annexb.BadLength } {
@@ -92,7 +90,7 @@ priv fn encode(args: Vec<str>) needs { bvideo.encode_mac.Apple, std.Unsafe, Draw
     std.sys.write_text("$path.csv", table)?
     let r = done.report
     say("encoder=${r.encoder} hardware=${r.hardware} frames=${r.frames} packets=${r.packets} bytes=$bytes")?
-    say("readback_bytes=${r.readback_bytes} uploaded_bytes=${done.uploaded}")?
+    say("readback_bytes=${r.readback_bytes} uploaded_bytes=${r.uploaded_bytes}")?
     say("seconds=${fixed(seconds)} including setup and drawing")?
 }
 

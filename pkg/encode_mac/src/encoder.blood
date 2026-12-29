@@ -82,6 +82,7 @@ pub linear struct Encoder {
     priv ready: Vec<bvideo.contract.Packet>
     /// SPS and PPS, from the first key packet.
     priv sets: Vec<Vec<u8>>
+    /// For `EncodeReport.uploaded_bytes`.
     priv uploaded: u64
     priv finished: bool
     /// The first encoder error. Later calls repeat it.
@@ -586,8 +587,8 @@ priv fn drain(mut e: Encoder) -> bvideo.contract.EncodeReport needs { Apple, std
     defer Foundation.release(name)
     bvideo.contract.EncodeReport {
         encoder: Foundation.utf8(name).to_str() ?? "unreadable", hardware: is_hardware(session),
-        // Nothing in this file reads a surface, so there is nothing to count.
-        frames: e.sent, packets: e.received, readback_bytes: 0,
+        // Nothing in this file reads a surface, so there is no readback to count.
+        frames: e.sent, packets: e.received, readback_bytes: 0, uploaded_bytes: e.uploaded,
     }
 }
 
@@ -599,9 +600,6 @@ pub fn Encoder.track(e: Encoder) -> bvideo.contract.Track fails { bvideo.contrac
         format: .H264 { width: e.config.width, height: e.config.height, color: .Bt709Limited, config: decoder_config(e.sets)? },
     }
 }
-
-/// Bytes of CPU frames copied into surfaces.
-pub fn Encoder.uploaded_bytes(e: Encoder) -> u64 { e.uploaded }
 
 /// Stop the encoder and release everything, also after an error. Surfaces still with the renderer
 /// stay valid until it releases them itself.

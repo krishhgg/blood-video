@@ -52,7 +52,7 @@ test "GPU and CPU frames of the scene both reach the encoder" {
             }
             assert done.report.hardware && done.report.frames == 5 && done.packets.len() == 5
             assert done.report.readback_bytes == 0
-            assert done.uploaded == (if cpu { 5 * 1920 * 1080 * 4 } else { 0 })
+            assert done.report.uploaded_bytes == (if cpu { 5 * 1920 * 1080 * 4 } else { 0 })
             assert annexb.sets(done.config)?.len() == 2
         }
     }

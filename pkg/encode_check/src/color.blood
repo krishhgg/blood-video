@@ -77,6 +77,8 @@ test "siting changes a colour edge and nothing else" {
     assert left[11] == 212
     assert center[11] == 240
     assert left[9] == 128 && center[9] == 128
+    // The example in docs/contracts/media.md.
+    assert left[10] == 109
 }
 
 test "at the left edge the first column is used twice" {
