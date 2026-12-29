@@ -222,8 +222,42 @@ test "level text in a zoom is on the row that Chromium chooses" {
                 if last + 1 != v[3].to_u64() { wrong += 1 }
             }
         }
-        // 98 without the rounding of the product.
-        assert lines.len() == 456 && wrong == 14
+        // 98 in `f64`, 41 with `f32` from the top of the picture, 14 if only the product is rounded.
+        assert lines.len() == 456 && wrong == 3
+    }
+}
+
+// pkg/font has no metrics for such a size, and the glyphs on the screen are 20 px high.
+test "text of 10000 px in a small scale is drawn" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        s.list = small(60, 60, [])
+        write(mut s, .PoppinsBold, 20.0, hex(0, 0.0), 0.0, 0.0, "H")?
+        let id = match s.list.commands[s.list.commands.len() - 1] { .DrawGlyphs { glyphs, .. } => glyphs[0].id, _ => 0u32 }
+        add(mut s, transform(bvideo.contract.Transform { a: 0.002, b: 0.0, c: 0.0, d: 0.002, e: 10.0, f: 40.0 }))
+        add(mut s, .DrawGlyphs { font: 0, size: 10000.0, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id, x: 0.0, y: 0.0 }] })
+        add(mut s, .PopTransform)
+        let f = s.drawer.draw(s.list, [])?
+        // In the stem of the H, above the baseline and below it.
+        assert f.bytes[(38 * 60 + 13) * 4 + 3] == 255 && f.bytes[(41 * 60 + 13) * 4 + 3] == 0
+    }
+}
+
+// All three have the same scale and the same baseline. The first is from a page on Linux x86-64, the others from
+// Linux arm64. Text of 30 px is higher than the 30 px above its baseline, so it starts above the element.
+test "the size of level text decides between two rows" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (size, down, row) in [(30.0f64, 301.0f32, 333u64), (30.0, 60.0, 92), (20.0, 60.0, 91)] {
+            let s = sheet()
+            s.list = small(60, 360, [])
+            add(mut s, transform(bvideo.contract.Transform { a: 1.05, b: 0.0, c: 0.0, d: 1.05, e: 0.0, f: down }))
+            write(mut s, .PoppinsBold, size, hex(0, 1.0), 0.0, 30.0, "H")?
+            add(mut s, .PopTransform)
+            let f = s.drawer.draw(s.list, [])?
+            let last = 0u64
+            for y in 0..360u64 { for x in 0..60u64 { if f.bytes[(y * 60 + x) * 4 + 3] > 155 { last = y } } }
+            assert last + 1 == row
+        }
     }
 }
 

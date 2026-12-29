@@ -50,13 +50,15 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
     // upright on the screen.
     let small = turn.is_small()
     let shared = turn.shared_tone(tone)
+    let level = small && m.b == 0.0 && m.c == 0.0
+    let ascent = if level { f.line_metrics(std.num.min(font.px(em), font.MAX_SIZE))?.ascent.to_f64() / ONE.to_f64() } else { 0.0 }
     let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
     let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
     for g in glyphs {
         let p = place(m, Spot { x: g.x.to_f64(), y: g.y.to_f64() })
         if !(p.x.abs() < FAR && p.y.abs() < FAR) { continue }
         let x = to_fixed(p.x)
-        let y = to_fixed(if small && m.b == 0.0 && m.c == 0.0 { level_row(m, g.y) } else { p.y })
+        let y = to_fixed(if level { level_row(m, g.y.to_f64(), ascent) } else { p.y })
         if small {
             x = floor_div(x + step_x / 2, step_x) * step_x
             y = floor_div(y + step_y / 2, step_y) * step_y
@@ -79,8 +81,12 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
 }
 
 /// The row of a baseline under a transform that only scales and moves. Between two rows the last digit decides,
-/// and Chromium rounds the product to `f32`, but not the sum.
-priv fn level_row(m: Matrix, y: f32) -> f64 { ((m.d * y.to_f64()).to_f32().to_f64() + m.f + 0.5).floor() }
+/// and Chromium adds in `f32`, from the whole pixel above the text. So the ascent counts too.
+priv fn level_row(m: Matrix, y: f64, ascent: f64) -> f64 {
+    let top = (m.f + m.d * (y - ascent)).floor()
+    let down = (m.d * y).to_f32().to_f64() + (m.f - top).to_f32().to_f64()
+    (down.to_f32().to_f64() + 0.5).floor() + top
+}
 
 /// Where the coverage of this part of the mask is. It is copied the first time only.
 priv fn Ink.keep(mut ink: Ink, move key: InkKey, mask: font.Mask) -> u64 fails { InkFull } {
