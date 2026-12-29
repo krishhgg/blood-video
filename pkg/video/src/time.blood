@@ -6,6 +6,7 @@ namespace bvideo
 /// Intermediate products are 128-bit, so this fails with `std.Overflow` only when the
 /// answer itself does not fit in `u64`. `std.DivByZero` cannot occur: a `Timebase` is never zero.
 pub fn samples_before(frames: u64, rate: timeline.Timebase, sample_rate: u64) -> u64 fails { std.DivByZero, std.Overflow } {
+    if sample_rate == 0 { return 0 }
     let (seconds, rest) = std.u64.div_rem_wide(std.u64.mul_wide(frames, rate.den()), rate.num())?
     let (partial, _) = std.u64.div_rem_wide(std.u64.mul_wide(rest, sample_rate), rate.num())?
     std.u64.checked_add(std.u64.checked_mul(seconds, sample_rate)?, partial)?
@@ -53,4 +54,15 @@ test "an answer beyond 64 bits is an error, not a crash" {
     let overflowed = try { samples_before(std.u64.MAX, one, 2)? == 0 } catch { std.Overflow => true, std.DivByZero => false }
     assert overflowed
     assert samples_before(std.u64.MAX, one, 1)? == std.u64.MAX
+
+    // One whole second fits exactly, and the half second after it does not.
+    let two = timeline.Timebase.new(2, 1)?
+    let added = try { samples_before(3, two, std.u64.MAX)? == 0 } catch { std.Overflow => true, std.DivByZero => false }
+    assert added
+    assert samples_before(2, two, std.u64.MAX)? == std.u64.MAX
+}
+
+test "a zero sample rate has no samples, however long the video" {
+    let slow = timeline.Timebase.new(1, 2)?
+    assert samples_before(std.u64.MAX, slow, 0)? == 0
 }
