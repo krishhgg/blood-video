@@ -126,6 +126,22 @@ test "each sample takes the pixels that the filter names" {
     }
 }
 
+test "a buffer of any size gives the same picture, and one of the right size is used again" {
+    verify.property(seed: 11, trials: 60) { mut t =>
+        let f = random_frame(mut t, .Rgba8)
+        let .Some(fresh) = (try to_i420(f, [])).ok() else { return false }
+        let size = fresh.bytes.len()
+        let large = try to_i420(f, Vec.filled<u8>(size + 1 + t.pick(9), 99))
+        // Room beyond its length marks the buffer, because new memory would not have it.
+        let exact = Vec.with_capacity<u8>(size + 1000)
+        for _ in 0..size { exact.push(99) }
+        let again = try to_i420(f, move exact)
+        let .Some(from_large) = (move large).ok() else { return false }
+        let .Some(from_exact) = (move again).ok() else { return false }
+        from_large == fresh && from_exact == fresh && from_exact.bytes.cap() >= size + 1000
+    }
+}
+
 priv fn convert_error(f: bvideo.contract.CpuFrame) -> Option<bvideo.contract.MediaError> {
     let made = try to_i420(f, [])
     (move made).err()

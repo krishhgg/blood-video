@@ -36,6 +36,7 @@ PATTERNS = {
     "red to green, even column": edge(RED, GREEN, 32),
     "orange to navy, odd column": edge(ORANGE, NAVY, 33),
     "red to black, even column": edge(RED, BLACK, 32),
+    "red over blue, even row": rows(RED, BLUE, 16),
     "red over blue, odd row": rows(RED, BLUE, 17),
     "orange to navy, slanted": slant(ORANGE, NAVY),
     "red lines on white, 1 of 7": lines(RED, WHITE, 7),
@@ -49,9 +50,14 @@ FILTERS = {
     "one column": {0: 1},
     "wide": {-3: -1, -1: 9, 0: 16, 1: 9, 3: -1},
 }
+# ffmpeg places chroma in the middle of its two columns unless it is told otherwise. H.264 places it
+# on the left one, so only the filters with LEFT are a fair comparison.
+LEFT = "+accurate_rnd+full_chroma_inp+full_chroma_int:out_h_chr_pos=0:out_v_chr_pos=128"
 FFMPEG = {
-    "ffmpeg": "bicubic",
-    "ffmpeg, best": "bicubic+accurate_rnd+full_chroma_inp+full_chroma_int",
+    "ffmpeg default": "bicubic",
+    "ffmpeg bilinear, left": "bilinear" + LEFT,
+    "ffmpeg bicubic, left": "bicubic" + LEFT,
+    "ffmpeg lanczos, left": "lanczos" + LEFT,
 }
 
 
@@ -86,11 +92,11 @@ def convert(image, weights):
     return y, cb, cr
 
 
-def convert_ffmpeg(image, flags):
+def convert_ffmpeg(image, options):
     raw = bytes(v for row in image for p in row for v in (*p, 255))
     out = subprocess.run(
         ["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-i", "-",
-         "-vf", f"scale=out_color_matrix=bt709:out_range=tv:flags={flags},format=yuv420p",
+         "-vf", f"scale=out_color_matrix=bt709:out_range=tv:flags={options},format=yuv420p",
          "-f", "rawvideo", "-"], input=raw, stdout=subprocess.PIPE, check=True).stdout
     assert len(out) == W * H * 3 // 2
 
@@ -157,9 +163,9 @@ def main():
     print("\nCr along one row of red to black, even column (samples 13 to 18; the edge is at 16):\n")
     image = PATTERNS["red to black, even column"]
     for name, w in FILTERS.items():
-        print(f"{name:14}", convert(image, w)[2][5][13:19])
+        print(f"{name:22}", convert(image, w)[2][5][13:19])
     for name, f in FFMPEG.items():
-        print(f"{name:14}", convert_ffmpeg(image, f)[2][5][13:19])
+        print(f"{name:22}", convert_ffmpeg(image, f)[2][5][13:19])
 
 
 main()
