@@ -104,18 +104,6 @@
       }
     },
     {
-      "element": "input",
-      "compared": 480,
-      "different": {
-        "-webkit-locale": { "empty": "auto", "render": "\"en\"" },
-        "block-size": { "empty": "15px", "render": "21px" },
-        "box-sizing": { "empty": "content-box", "render": "border-box" },
-        "height": { "empty": "15px", "render": "21px" },
-        "inline-size": { "empty": "171px", "render": "179px" },
-        "width": { "empty": "171px", "render": "179px" }
-      }
-    },
-    {
       "element": "table",
       "compared": 480,
       "different": {

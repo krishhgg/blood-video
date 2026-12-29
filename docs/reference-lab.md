@@ -139,7 +139,7 @@ Remotion sets `--video-threads` anew for each launch, and the value can change b
 
 In `sequence.json` each case has 60 entries, one per composition frame. `null` means that the child was not mounted.
 
-`page.json` shows how the page of a render differs from an empty HTML page in the same browser. For 16 kinds of elements it compares all 480 computed properties and lists those that differ:
+`page.json` shows how the page of a render differs from an empty HTML page in the same browser. For 15 kinds of elements it compares all 480 computed properties and lists those that differ:
 
 - `box-sizing` is `border-box` for every element. In an empty page only `button` and `table` have that. So a box with `width: 200px`, a padding and a border is 200 px wide, and not wider.
 - The language of the page is `en`.

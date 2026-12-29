@@ -124,7 +124,7 @@ try {
     const elements = page.filter((p) => p.element);
     const { page: settings } = page.find((p) => p.page) ?? {};
     const box = page.find((p) => p.box);
-    if (elements.length !== 16 || !settings || !box) throw new Error(`The page reported ${page.length} records`);
+    if (elements.length !== 15 || !settings || !box) throw new Error(`The page reported ${page.length} records`);
     save(join(out, "values", "page.json"), {
       remotion: lab.versions.remotion,
       note: "Computed styles of new, empty elements in the page of a render, compared with an empty HTML page in the same browser. Only what differs is listed. Custom properties are left out.",

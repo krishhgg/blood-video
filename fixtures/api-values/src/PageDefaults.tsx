@@ -1,7 +1,8 @@
 import { useCurrentFrame } from "remotion";
 import { emit, useReport } from "./emit";
 
-const elements = ["div", "span", "p", "h1", "h2", "ul", "ol", "li", "a", "img", "svg", "button", "input", "table", "pre", "strong"];
+// Without `input`: its natural width depends on the fonts of the machine.
+const elements = ["div", "span", "p", "h1", "h2", "ul", "ol", "li", "a", "img", "svg", "button", "table", "pre", "strong"];
 
 /** The computed style of a new, empty element in a block of 400x300 px. Custom properties are left out. */
 const styleOf = (page: Document, name: string) => {
