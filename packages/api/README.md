@@ -146,3 +146,18 @@ If a diagnostic is an error, do not draw the frame. `ops` is then still a valid 
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
 
 The same composition and props stay mounted from frame to frame, in any order. Other props start again. Messages go on from the last one in both cases, so the receiver keeps one tree for the life of the bundle. After BV9001 the bundle has to be loaded again.
+
+## Speed
+
+`node packages/api/test/measure.ts` measures the bundled title card and a scene of 500 elements that all move in every frame. It ran on an Intel Core i7-10700K with Node 26.15.1, in V8 without Node's globals, 9 runs each after one to warm up:
+
+| | Title card, 150 frames | 500 moving elements, 300 frames |
+| --- | --- | --- |
+| First frame, median | 1.6 ms | 11.4 ms |
+| Later frames, median | 0.22 ms | 4.2 ms |
+| Later frames, 95th percentile | 0.42 ms | 5.1 ms |
+| Later frames, slowest | 6.0 ms | 9.1 ms |
+| First message | 1,781 bytes | 187,071 bytes |
+| Later messages, median and largest | 260 and 1,770 bytes | 85,986 and 86,627 bytes |
+
+This is JavaScript time only, with fonts answered at once. It says nothing about other engines or about drawing.

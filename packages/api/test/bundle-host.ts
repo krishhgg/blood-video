@@ -1,0 +1,69 @@
+// Runs a finished bundle in different JavaScript engines, all through the same few calls.
+import { join } from "node:path";
+import { createContext, runInContext, runInThisContext } from "node:vm";
+import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
+import { bundle } from "@blood-video/dev-bundler";
+import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickjs-emscripten-core";
+import type { Engine, Request, Result } from "../src/engine.ts";
+import type { Host } from "./engine-host.ts";
+
+const { setImmediate } = globalThis;
+
+export async function bundled(entry: string): Promise<string> {
+  const result = await bundle({ entry });
+  if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+  return new TextDecoder().decode(result.files["bundle.js"]);
+}
+export const fixture = (name: string) => join(import.meta.dirname, "../../../fixtures", name);
+
+interface Realm {
+  run(code: string): string;
+  runJobs(): Promise<void> | void;
+}
+const nodeJobs = () => new Promise<void>((resolve) => void setImmediate(resolve));
+
+/** Node itself, with everything it has. Only one bundle at a time can live here. */
+export const nodeRealm = (): Realm => ({ run: (code) => String(runInThisContext(code)), runJobs: nodeJobs });
+
+/** V8 with nothing but the language. */
+export function bareRealm(): Realm {
+  const context = createContext(Object.create(null));
+  return { run: (code) => String(runInContext(code, context)), runJobs: nodeJobs };
+}
+
+/** Another engine, also with nothing but the language. */
+export async function quickJsRealm(): Promise<Realm & { dispose: () => void }> {
+  const quickjs = await newQuickJSWASMModuleFromVariant(releaseSync as unknown as QuickJSSyncVariant);
+  const context = quickjs.newContext();
+  return {
+    run(code) {
+      const handle = context.unwrapResult(context.evalCode(code, "bundle.js"));
+      const text = String(context.dump(handle));
+      handle.dispose();
+      return text;
+    },
+    runJobs() {
+      context.unwrapResult(context.runtime.executePendingJobs());
+    },
+    dispose: () => context.dispose(),
+  };
+}
+
+/** Loads the bundle and gives back the calls of its engine. Everything crosses the border as JSON text. */
+export async function load(realm: Realm, script: string, afterwards = ""): Promise<Host> {
+  realm.run(`${script}\n;""`);
+  // As the README asks of a host.
+  do await realm.runJobs();
+  while (realm.run("bloodVideo.fireLoadTimer()") === "true");
+  realm.run(`${afterwards}\n;""`);
+  const call = (method: string, ...args: unknown[]) => realm.run(`JSON.stringify(bloodVideo.${method}(${args.map((arg) => JSON.stringify(arg)).join()}), (_, value) => value instanceof Uint8Array ? Array.from(value) : value) ?? ""`);
+  const engine: Pick<Engine, "start" | "poll" | "settleFont"> = {
+    start: (request: Request) => void call("start", request),
+    poll() {
+      const result = JSON.parse(call("poll")) as Result;
+      return result.status === "frame" ? { ...result, bytes: Uint8Array.from(result.bytes) } : result;
+    },
+    settleFont: (id, error) => void call("settleFont", id, error),
+  };
+  return { engine, runJobs: () => realm.runJobs() };
+}
