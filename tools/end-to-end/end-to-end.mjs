@@ -1,12 +1,14 @@
 // Runs the finished program on whole projects, as a user does.
 //
-//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode] [--reference FRAMES]
 //
 //  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
 //    and a fix. No file appears, and a video that had the name stays as it was.
 //  - The raw pixels of every frame of fixtures/first have the SHA-256 in its frames.sha256, with 1, 4 and
 //    8 workers. All platforms compare with this one file. --update writes it instead.
-//  - A video of the same project, and one whose frames are not opaque, pass tools/check-video.
+//  - The title card stops with exactly the problems in its unsupported.json, or renders if that list is empty.
+//    --update writes the list. Then its frames are compared with the ones in the folder --reference.
+//  - A video of the boxes, and one whose frames are not opaque, pass tools/check-video.
 //
 // Without Cisco's OpenH264 library there is no video on Linux. The script then says that this part did
 // not run. macOS uses the hardware encoder of the machine. A hanging encoder can take the whole system
@@ -15,20 +17,21 @@
 // Exit code: 0 passed, 1 failed.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const root = resolve(import.meta.dirname, "../..");
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false }, encode: { type: "boolean", default: false } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { update: { type: "boolean", default: false }, encode: { type: "boolean", default: false }, reference: { type: "string" } } });
 if (positionals.length !== 1) {
-  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode]");
+  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--update] [--encode] [--reference FRAMES]");
   process.exit(1);
 }
 const program = resolve(positionals[0]);
 const folder = mkdtempSync(join(tmpdir(), "end-to-end-"));
 const HASHES = join(root, "fixtures/first/frames.sha256");
+const UNSUPPORTED = join(root, "fixtures/title-card/unsupported.json");
 let failed = false;
 
 /** Runs one part. Its problems are printed, and fail the script at the end. */
@@ -72,12 +75,20 @@ async function mustRender(...args) {
 const firstFrames = (text) => {
   const frames = [];
   for (const line of text.split("\n")) {
-    if (/^\S.*(error|warning)\[BV\d{4}\]/.test(line)) frames.push(0);
+    if (/^(\S.*: )?(error|warning)\[BV\d{4}\]/.test(line)) frames.push(0);
     const later = line.match(/^ {2}first in frame (\d+)$/);
     if (later) frames[frames.length - 1] = Number(later[1]);
   }
   return frames;
 };
+
+/** The problems of one project, from its two renders. Only the text form has the first frames. */
+function problemsOf(asText, asJson) {
+  const frames = firstFrames(asText.stderr);
+  const { diagnostics } = JSON.parse(asJson.stderr);
+  if (frames.length !== diagnostics.length) throw new Error(`the text form has ${frames.length} problems, --json has ${diagnostics.length}`);
+  return diagnostics.map((d, i) => ({ code: d.code, feature: d.feature, firstFrame: frames[i], file: d.source?.file, line: d.source?.line }));
+}
 
 async function refusal(project) {
   const { composition, unsupported } = JSON.parse(readFileSync(join(root, "fixtures/refusals", project, "expected.json"), "utf8"));
@@ -96,8 +107,7 @@ async function refusal(project) {
   else if (readFileSync(join(used, "out.mp4"), "utf8") !== "the video from before") problems.push("the video from before was changed");
 
   const { diagnostics } = JSON.parse(asJson.stderr);
-  const frames = firstFrames(asText.stderr);
-  const found = diagnostics.map((d, i) => ({ feature: d.feature, firstFrame: frames[i], file: d.source?.file, line: d.source?.line }));
+  const found = problemsOf(asText, asJson).map(({ code, ...rest }) => rest);
   const wanted = unsupported.map(({ text, ...rest }) => rest);
   if (!isDeepStrictEqual(found, wanted)) problems.push(`found ${JSON.stringify(found)}`, `wanted ${JSON.stringify(wanted)}`);
   for (const d of diagnostics) if (!/^BV\d{4}$/.test(d.code) || d.severity !== "error" || d.fix === "") problems.push(`${d.feature} has no code, no fix, or is not an error`);
@@ -117,6 +127,29 @@ async function frames(workers) {
   await mustRender("first/src/index.tsx", "First", `${join(folder, `first-${workers}`)}/`, "--workers", String(workers), "--hashes", hashes);
   if (options.update && workers === 1) writeFileSync(HASHES, readFileSync(hashes));
   return compareHashes(hashes);
+}
+
+/** What keeps the title card from being rendered must be in the repository, so that a change to it is seen. */
+async function titleCard() {
+  const pictures = join(folder, "title-card");
+  const [asText, asJson] = await Promise.all([render("title-card/src/index.ts", "TitleCard", `${pictures}/`), render("title-card/src/index.ts", "TitleCard", `${pictures}-json/`, "--json")]);
+  if (asText.status !== asJson.status) return [`the exit code is ${asText.status}, but ${asJson.status} with --json`];
+  // JSON leaves out a missing file or line.
+  const found = asText.status === 0 ? [] : JSON.parse(JSON.stringify(problemsOf(asText, asJson)));
+  if (asText.status !== 0 && found.length === 0) return [`the render ended with ${asText.status} and named no problem`];
+  if (options.update) writeFileSync(UNSUPPORTED, `[${found.map((p) => `\n  ${JSON.stringify(p)}`).join(",")}${found.length > 0 ? "\n" : ""}]\n`);
+  const wanted = JSON.parse(readFileSync(UNSUPPORTED, "utf8"));
+  if (!isDeepStrictEqual(found, wanted)) return ["fixtures/title-card/unsupported.json has other problems than the render", ...found.map((p) => `found ${JSON.stringify(p)}`), ...wanted.map((p) => `wanted ${JSON.stringify(p)}`)];
+
+  if (found.length > 0) {
+    if (existsSync(pictures) || existsSync(`${pictures}-json`)) return ["frames appeared, although the title card cannot be rendered"];
+    skipped("The title card", `${found.length} things in it are not supported yet: ${[...new Set(found.map((p) => p.feature))].join(", ")}.`);
+    return [];
+  }
+  // This one needs a package, so it is only loaded when it is used.
+  if (options.reference) return (await import("./compare-frames.mjs")).compareFrames(options.reference, pictures, JSON.parse(readFileSync(join(root, "fixtures/title-card/crops.json"), "utf8")));
+  skipped("The comparison of the title card with its reference", "--reference was not given.");
+  return [];
 }
 
 /** Compares a video with PNG frames. */
@@ -143,10 +176,13 @@ async function hasNoEncoder() {
 }
 
 try {
+  const checkFrames = (workers) => part(`pixels of 90 frames with ${workers} ${workers === 1 ? "worker" : "workers"}`, () => frames(workers));
+  if (options.update) await checkFrames(1); // It writes the list that the others compare with.
   // These do not depend on each other.
   await Promise.all([
     ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))),
-    ...[1, 4, 8].map((workers) => part(`pixels of 90 frames with ${workers} ${workers === 1 ? "worker" : "workers"}`, () => frames(workers))),
+    ...(options.update ? [4, 8] : [1, 4, 8]).map(checkFrames),
+    part("title card", titleCard),
   ]);
 
   const mayEncode = process.platform !== "darwin" || options.encode || process.env.GITHUB_ACTIONS === "true";

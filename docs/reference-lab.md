@@ -11,6 +11,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/layout/*.html` | 47 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
+| `fixtures/title-card/unsupported.json` | What our renderer still refuses in the title card. The [end-to-end check](render.md#checking-the-whole-program) compares it |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |

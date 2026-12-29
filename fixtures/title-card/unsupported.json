@@ -1,0 +1,13 @@
+[
+  {"code":"BV9000","feature":"gradient","firstFrame":0},
+  {"code":"BV9000","feature":"opacity","firstFrame":0},
+  {"code":"BV5001","feature":"text","firstFrame":0,"file":"src/Opening.tsx","line":21},
+  {"code":"BV9000","feature":"box-shadow","firstFrame":30},
+  {"code":"BV9000","feature":"image","firstFrame":30},
+  {"code":"BV5001","feature":"text","firstFrame":36,"file":"src/Headline.tsx","line":26},
+  {"code":"BV5001","feature":"text","firstFrame":36,"file":"src/Headline.tsx","line":37},
+  {"code":"BV5001","feature":"text","firstFrame":36,"file":"src/Headline.tsx","line":39},
+  {"code":"BV5001","feature":"text","firstFrame":54,"file":"src/Summary.tsx","line":12},
+  {"code":"BV5001","feature":"text","firstFrame":72,"file":"src/Credits.tsx","line":12},
+  {"code":"BV5001","feature":"text","firstFrame":72,"file":"src/Credits.tsx","line":13}
+]

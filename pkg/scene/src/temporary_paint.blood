@@ -55,6 +55,8 @@ priv fn paint_box(boxes: Vec<LayoutBox>, placed: Vec<Placed>, at: u64, from_x: i
     }
     if b.content is .Image { .. } { p.found.list.push(refuse("image")) }
     if s.layer is .Some(_) { p.found.list.push(refuse("z-index")) }
+    // Drawing refuses layers too, but only after the check of all frames.
+    if s.opacity < 1.0 { p.found.list.push(refuse("opacity")) }
     if !s.shadows.is_empty() { p.found.list.push(refuse("box-shadow")) }
     for side in [s.border.a, s.border.b, s.border.c, s.border.d] { if side.width > 0 { p.found.list.push(refuse("border")) } }
     let raised = at != 0 && (s.position != .Static || s.opacity < 1.0 || !s.transform.is_empty())

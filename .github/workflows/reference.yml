@@ -5,6 +5,7 @@ on:
     paths:
       - fixtures/**
       - tools/reference/**
+      - tools/end-to-end/**
       - .github/workflows/reference.yml
 
 permissions:
@@ -32,6 +33,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: tools/reference
       - run: npm --prefix tools/reference test
+      # It uses the packages of tools/reference.
+      - run: node --test tools/end-to-end/*.test.mjs
       - run: node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
       - uses: actions/upload-artifact@v4
         if: always()
