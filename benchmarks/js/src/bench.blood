@@ -35,7 +35,7 @@ pub struct Report {
 pub struct Bundle {
     pub name: view str
     pub source: view str
-    pub cache: Option<view [u8]>
+    pub cache: Option<view bvideo.js.Cache>
 }
 
 priv fn operation_count(bytes: [u8]) -> u64 {
