@@ -103,7 +103,7 @@ A `SinkReport` has the frames, the bytes copied from the GPU, and an `EncodeRepo
 
 ### Shared rules
 
-`FrameRules` is a pure value that every sink and encoder uses for these rules, as muxers use `PacketRules`:
+`FrameRules` is a pure value that checks these rules for a sink or encoder, as `PacketRules` does for a muxer. No encoder uses it yet. It stays in version 1 only if it makes real encoders shorter.
 
 | Call | When | Refuses |
 |---|---|---|
@@ -158,3 +158,4 @@ A muxer takes any number of tracks. Add them all, then write packets. `PacketRul
 
 - The filter that makes the chroma samples. The first encoder needs to settle this.
 - Whether `push` and `encode` should take a completion signal, so that the renderer need not wait for the GPU. Measure the wait first.
+- Whether to keep the second copy of the media. We will measure it on a long video. A later version may skip it.
