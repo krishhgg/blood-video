@@ -12,6 +12,8 @@ pub struct ShapeOptions {
     /// The nearest `lang` attribute. Without one it counts as English, as in a Chromium that runs
     /// in English.
     pub language: Option<Language> = .None
+    /// From `Font.weight_at`. It matters only in fonts that cover a range of weights.
+    pub weight: Weight = Weight { place: 0 }
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -83,7 +85,8 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         for v in [s.x, s.y, s.advance] {
             if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
         }
-        let units = advance_units(f, c.glyph)?
+        // No glyph is narrower than nothing.
+        let units = std.num.max(0, advance_units(f, c.glyph)? + width_change(f, c.glyph, options.weight, mut work)?)
         let advance = advance_of(f, units, drawn_size(size))
         // Text that is too small to draw has no width, not even a negative one.
         if drawn_size(size) > 0 { advance += scale(f, s.advance, size) }

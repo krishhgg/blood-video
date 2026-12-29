@@ -1,0 +1,118 @@
+namespace font
+
+// testdata/variable_font.py builds two fonts whose widths show how a browser computes them, and
+// testdata/capture_variable.mjs records them in Chromium at many weights.
+
+test "widths follow the weight as in Chromium" {
+    provide { std.sys.Host } {
+        let plain = read_font(std.sys.Fs.read("pkg/font/testdata/variable.ttf")?)?
+        let bent = read_font(std.sys.Fs.read("pkg/font/testdata/variable_map.ttf")?)?
+        assert plain.weight_range() == .Some((144, 912)) && bent.weight_range() == .Some((100, 900))
+        let seen = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/variable.tsv")?.lines() {
+            let p = row.split("\t")
+            let ask = [std.num.parse_u64(x)?.to_u32() for x in p[1..4]]
+            let ours: str = if p[0] == "variable" { widths(plain, ask)? } else { widths(bent, ask)? }
+            assert "${p[0]} ${p[1]} ${p[2]} ${p[3]}: $ours" == "${p[0]} ${p[1]} ${p[2]} ${p[3]}: ${p[4]}"
+            seen += 1
+        }
+        assert seen == 868
+    }
+}
+
+/// The widths of all letters in font units. The em has 16384 units, so at 256 px one is 1/64 px.
+priv fn widths(f: Font, ask: [u32]) -> str fails { Malformed, Unsupported, OutOfRange } {
+    let weight = f.weight_at(ask[2], ask[0], ask[1])?
+    let out = ""
+    for g in f.shape("ABCDEFGHIJK L", 256 * ONE, ShapeOptions { weight, kerning: false })?.glyphs {
+        if !out.is_empty() { out.push(",") }
+        out.push("${g.advance / 1024}")
+        assert g.advance % 1024 == 0
+    }
+    out
+}
+
+test "a font without an axis has one weight" {
+    let f = parse(sample())?
+    assert f.weight_range() == .None
+    for wanted in [1u32, 400, 900] { assert f.weight_at(wanted, 1, 1000)? == Weight.fixed() }
+}
+
+test "equal weights are equal values" {
+    provide { std.sys.Host } {
+        let f = read_font(std.sys.Fs.read("pkg/font/testdata/variable.ttf")?)?
+        // The font's own weight, asked for or forced by the range of the face.
+        assert f.weight_at(400, 1, 1000)? == Weight.fixed() && f.weight_at(900, 400, 400)? == Weight.fixed()
+        // Beyond the end of the axis or of the face.
+        assert f.weight_at(912, 1, 1000)? == f.weight_at(1000, 1, 1000)?
+        assert f.weight_at(700, 100, 600)? == f.weight_at(600, 100, 900)?
+        assert f.weight_at(700, 1, 1000)? != f.weight_at(701, 1, 1000)?
+    }
+}
+
+test "variable fonts are still refused" {
+    provide { std.sys.Host } {
+        assert verdict(std.sys.Fs.read("pkg/font/testdata/variable.ttf")?) == "Feature.VariableFont"
+    }
+}
+
+/// An fvar table with axes from 100 over 400 to 900.
+priv fn fvar(tags: [str]) -> Vec<u8> {
+    let parts: Vec<Vec<u8>> = [words([1, 0, 16, 2, tags.len().to_i64(), 20, 0, 4])]
+    for tag in tags {
+        parts.push(std.bytes.of_str(tag))
+        parts.push(words([100, 0, 400, 0, 900, 0, 0, 256]))
+    }
+    join(parts)
+}
+
+/// An HVAR table with one region that peaks at the end of the axis, and a row for each glyph.
+priv fn hvar(rows: i64) -> Vec<u8> {
+    let head = words([1, 0, 0, 20, 0, 0, 0, 0, 0, 0, 1, 0, 12, 1, 0, 22, 1, 1, 0, 16384, 16384, rows, 1, 1, 0])
+    join([move head, words([10 * i for i in 0..rows])])
+}
+
+priv fn variable_verdict(axes: Vec<u8>, bend: Option<Vec<u8>>, changes: Vec<u8>) -> str {
+    let parts = replace(replace(sample_parts(), "fvar", axes.clone()), "HVAR", changes.clone())
+    if bend is .Some(b) { parts = replace(parts, "avar", b.clone()) }
+    try {
+        let f = read_font(assemble(parts))?
+        let run = f.shape("BC", 250 * ONE, ShapeOptions { weight: f.weight_at(900, 100, 900)? })?
+        "${run.width * 4 / ONE}"
+    } catch {
+        Malformed { table, at, problem } => "$table $at $problem",
+        Unsupported { feature, tag, .. } => "$feature $tag",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
+    }
+}
+
+test "tables for the weight are checked" {
+    // 'B' and 'C' are glyphs 2 and 3, 400 and 450 wide, and 20 and 30 wider here. A glyph without
+    // a row keeps its width.
+    let good = fvar(["wght"])
+    assert variable_verdict(good, .None, hvar(5)) == "900"
+    assert variable_verdict(good, .None, hvar(3)) == "870"
+    assert variable_verdict(fvar(["wght", "opsz"]), .None, hvar(5)) == "Feature.VariableFont opsz"
+    assert variable_verdict(fvar(["wght", "wght"]), .None, hvar(5)) == "fvar 8 Problem.BadValue"
+    assert variable_verdict(fvar([]), .None, hvar(5)) == "fvar 8 Problem.BadValue"
+    let bends: [([i64], str)] = [
+        ([1, 0, 0, 1, 0], "900")
+        ([1, 0, 0, 1, 3, -16384, -16384, 0, 0, 16384, 16384], "900")
+        ([2, 0, 0, 1, 0], "Feature.VariableFont avar")
+        ([1, 0, 0, 2, 0], "avar 0 Problem.BadValue")
+        ([1, 0, 0, 1, 2, -16384, -16384, 16384, 16384], "avar 8 Problem.BadValue")
+        ([1, 0, 0, 1, 3, 0, 0, -16384, -16384, 16384, 16384], "avar 14 Problem.BadValue")
+        ([1, 0, 0, 1, 3, -16384, -16384, 0, 0], "avar 18 Problem.Truncated")
+    ]
+    for (bend, expected) in bends { assert variable_verdict(good, .Some(words(bend)), hvar(5)) == expected }
+    // No cut, and no damaged number, does more than fail.
+    let whole = hvar(5)
+    for n in 0..whole.len() {
+        assert !variable_verdict(good, .None, whole.slice(0, n)).is_empty()
+        for v in [0u8, 0x7F, 0x80, 0xFF] {
+            let bad = whole.clone()
+            bad[n] = v
+            assert !variable_verdict(good, .None, bad).is_empty()
+        }
+    }
+}
