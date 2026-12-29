@@ -85,9 +85,9 @@ Unmodified files from [google/fonts](https://github.com/google/fonts) at commit 
 
 ## Test projects
 
-The projects under `fixtures/` install these from npm. They are not copied into this repository and are not part of the renderer.
+The projects under `fixtures/` and `packages/api/test/fixtures/observe/` install these from npm. They are not copied into this repository and are not part of the renderer.
 
-- `remotion`, `@remotion/cli`, `@remotion/bundler` and `@remotion/renderer` 4.0.550, [Remotion License](https://www.remotion.dev/docs/license.md). Free for individuals and companies of up to three people. Larger companies need a paid licence to run these fixtures.
+- `remotion`, `@remotion/cli`, `@remotion/bundler` and `@remotion/renderer` 4.0.550, [Remotion License](https://www.remotion.dev/docs/license.md). Free for individuals and companies of up to three people. Larger companies need a paid licence to run these fixtures. `packages/api/test/observed-*.json` holds only values that they returned.
 - `react` and `react-dom` 19.3.1, MIT.
 - `@types/react` 19.3.4, MIT.
 - `typescript` 5.9.3, Apache-2.0.
