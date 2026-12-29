@@ -1,0 +1,113 @@
+// Sequence, AbsoluteFill and Img against what the installed Remotion put into its page, for 60 frames of each tree.
+import { runJobs } from "./plain-engine.ts";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createContext, createElement as h, type ReactNode, useContext } from "react";
+import type { ReplayedNode } from "./engine-host.ts";
+import { build, plain, type Tree } from "./fixtures/observe/src/evaluate.ts";
+
+const { ask, Replayer } = await import("./engine-host.ts");
+const api = await import("../src/index.ts");
+const { engine } = await import("../src/engine.ts");
+const { classes: classNames, trees: developmentTrees } = await import("./fixtures/observe/src/development.ts");
+const { confirm, confirm2, confirm3 } = await import("./fixtures/observe/src/confirm.ts");
+const { edges, edges2 } = await import("./fixtures/observe/src/edges.ts");
+const { far } = await import("./fixtures/observe/src/far.ts");
+const { margin } = await import("./fixtures/observe/src/margin.ts");
+const { trees: heldoutTrees } = await import("./fixtures/observe/src/heldout.ts");
+
+const { AbsoluteFill, Composition, Img, registerRoot, Sequence, useCurrentFrame, useVideoConfig } = api;
+const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin }).map(([set, { trees }]) => [set, trees])) };
+
+const Probe = ({ id }: { id: string }) => {
+  const { durationInFrames, width, height } = useVideoConfig();
+  return h("i", { id }, JSON.stringify(plain([useCurrentFrame(), durationInFrames, width, height])));
+};
+const AroundRoot = createContext("no value");
+const Context = () => h("i", null, useContext(AroundRoot));
+const Config = () => h("i", null, Object.keys(useVideoConfig()).join());
+const parts = { AbsoluteFill, Config, Context, Img, Probe, Sequence };
+
+const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
+const Classes = () => classNames.map((name) => h(AbsoluteFill, { key: name, className: name }));
+registerRoot(() =>
+  h(
+    AroundRoot.Provider,
+    { value: "from around the composition" },
+    h(Composition, { id: "Trees", component: Trees, width: 64, height: 48, fps: 30, durationInFrames: 60 }),
+    h(Composition, { id: "Far", component: Trees, width: 64, height: 48, fps: 30, durationInFrames: 100_060 }),
+    h(Composition, { id: "Classes", component: Classes, width: 64, height: 48, fps: 30, durationInFrames: 1 }),
+  ),
+);
+
+type Seen = { error: true } | { text: string | [string, string][]; elements?: { tag: string; style: string; attributes: Record<string, string> }[] };
+type Run = [first: number, last: number, seen: Seen];
+const read = (set: string) => JSON.parse(readFileSync(join(import.meta.dirname, `observed-${set}.json`), "utf8")) as { trees: Run[][]; classes: [string, string][] };
+
+const flat = (nodes: ReplayedNode[]): ReplayedNode[] => nodes.flatMap((node) => (node.tag ? [node, ...flat(node.children!)] : []));
+const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
+
+/** The browser reports the four sides as one `inset`, and 0 as 0px. */
+function browserText(style: [string, string][]): string {
+  const sides = ["top", "right", "bottom", "left"].map((side) => style.find(([name]) => name === side)?.[1].replace(/^0$/, "0px"));
+  const whole = sides.every((side) => side !== undefined);
+  const inset = sides.slice(0, sides[3] !== sides[1] ? 4 : sides[2] !== sides[0] ? 3 : sides[1] !== sides[0] ? 2 : 1).join(" ");
+  let given = false;
+  return style
+    .flatMap(([name, value]) => {
+      if (!/^(top|right|bottom|left)$/.test(name)) return [`${name}: ${value};`];
+      if (!whole) return [`${name}: ${value.replace(/^0$/, "0px")};`];
+      if (given) return [];
+      given = true;
+      return [`inset: ${inset};`];
+    })
+    .join(" ");
+}
+
+const host = { engine, runJobs };
+const replayer = new Replayer();
+async function show(composition: string, frame: number, props: object): Promise<ReplayedNode[] | null> {
+  const result = await ask(host, { kind: "frame", composition, props: JSON.stringify(props), frame });
+  return result.status === "frame" ? replayer.apply(result.bytes).tree() : null;
+}
+
+for (const [set, trees] of Object.entries(sets)) {
+  if (!existsSync(join(import.meta.dirname, `observed-${set}.json`))) continue;
+  const observed: Run[][] = read(set).trees;
+  test(`trees match the ${set} set`, async (t) => {
+    let compared = 0;
+    for (const [index, tree] of trees.entries()) {
+      const name = JSON.stringify(tree);
+      if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
+      const nan = name.includes('"durationInFrames":"#NaN"'); // On purpose: we refuse this mistake, and Remotion shows nothing.
+      for (const [first, last, seen] of observed[index]!) {
+        for (let frame = first; frame <= last; frame++) {
+          const ours = await show(set in far || set in margin ? "Far" : "Trees", frame, { set, index });
+          compared++;
+          if ("error" in seen || nan) {
+            assert.equal(ours, null, `${name} must fail`);
+            continue;
+          }
+          assert.ok(ours, `${name} at ${frame} must not fail`);
+          const probes = flat(ours).filter((node) => node.tag === "i").map((node) => [new Map(node.attributes).get("id"), textOf(node.children!)]);
+          if (Array.isArray(seen.text)) assert.deepEqual(probes, seen.text, `${name} at ${frame}`);
+          if (!seen.elements) continue;
+          if (name !== '["Config"]') assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
+          else assert.equal(textOf(ours), Object.keys(JSON.parse(seen.text as string) as object).join());
+          const mine = flat(ours).map((node) => ({ tag: node.tag, style: browserText(node.style!), attributes: { ...Object.fromEntries(node.attributes!), ...(node.className ? { class: node.className } : {}) } }));
+          // The browser's way of decoding a picture means nothing here.
+          const theirs = seen.elements.map(({ attributes: { decoding: _, ...attributes }, ...rest }) => ({ ...rest, attributes }));
+          assert.deepEqual(mine, theirs, `${name} at ${frame}`);
+        }
+      }
+    }
+    t.diagnostic(`${compared} pages compared`);
+  });
+}
+
+test("AbsoluteFill leaves out the same inline styles for class names", async () => {
+  const ours = await show("Classes", 0, {});
+  assert.deepEqual(ours!.map((node) => [node.className, browserText(node.style!)]), read("development").classes);
+});

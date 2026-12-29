@@ -7,6 +7,7 @@ Remotion is source-available under its own licence. It is not open source. Blood
 - Do not read, copy, port or translate Remotion's source. This includes the code inside its npm packages, its GitHub repository, source maps, stack-trace excerpts and code that another project copied from it.
 - You may read its public documentation and run an installed copy to observe its output.
 - When a test needs reference behaviour, record what you ran, the version and the output. Do not explain a result by quoting its code.
+- Write the source beside every constant or formula that copies Remotion's behaviour, when you write it: the page of its documentation, or the recorded observation. If you recognise something but cannot show where it comes from, do not write it. Say so instead.
 - Do not use its name or logo as our branding. Naming it to describe compatibility or a benchmark is fine.
 - Other renderers may contain code derived from it. Do not read their implementations of the Remotion API either.
 

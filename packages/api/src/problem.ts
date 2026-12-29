@@ -1,0 +1,66 @@
+// What cannot be rendered as written. The fields and the codes are described in docs/contracts/diagnostics.md.
+
+export interface SourcePosition {
+  file: string;
+  line: number;
+  column: number;
+}
+
+export interface Diagnostic {
+  code: string;
+  severity: "error" | "warning";
+  feature: string;
+  message: string;
+  source: SourcePosition | null;
+  fix: string;
+}
+
+export const CODES = {
+  componentFailed: "BV3001",
+  cancelled: "BV3002",
+  apiPart: "BV3003",
+  componentProp: "BV3004",
+  eventHandler: "BV3005",
+  elementAccess: "BV3006",
+  browserGlobal: "BV3007",
+  notRepeatable: "BV3008",
+  neverContinued: "BV3009",
+  badComposition: "BV3010",
+  styleValue: "BV3011",
+  rawHtml: "BV3012",
+  neverSettles: "BV3013",
+  timerLeft: "BV3014",
+  fontSource: "BV4001",
+  fontFailed: "BV4002",
+  audio: "BV7001",
+  tooLarge: "BV9001",
+} as const;
+
+// Diagnostics quote the project's text, and the contract has no place for half of a surrogate pair.
+const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, "\uFFFD");
+
+export function problem(code: keyof typeof CODES, feature: string, message: string, fix: string, source: SourcePosition | null = null, severity: Diagnostic["severity"] = "error"): Diagnostic {
+  return { code: CODES[code], severity, feature: wellFormed(feature), message: wellFormed(message), source, fix: wellFormed(fix) };
+}
+
+// Problems met while project code runs. A project can catch the error that refuse() throws, so the record is what counts.
+let noted: Diagnostic[] = [];
+export const note = (found: Diagnostic): void => void noted.push(found);
+export function takeNoted(): Diagnostic[] {
+  const taken = noted;
+  noted = [];
+  return taken;
+}
+
+export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+
+/** Thrown after its diagnostic has been noted. */
+export class Refusal extends Error {
+  override name = "Refusal";
+}
+
+export function refuse(...details: Parameters<typeof problem>): never {
+  const found = problem(...details);
+  note(found);
+  throw new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+}

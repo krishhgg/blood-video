@@ -1,0 +1,173 @@
+# Writing API
+
+What a video project gets from `import … from "remotion"`: components, hooks and animation functions. It is written from Remotion's public documentation and from watching what version 4.0.550 returns. No code comes from Remotion.
+
+The source assumes nothing but the JavaScript language: no DOM, no Node and no timers.
+
+## Animation functions
+
+`interpolate`, `spring`, `measureSpring`, `Easing` and `staticFile` match the recorded values that Remotion returned within 1e-6, and exactly where it returned a whole number. The tables below name every exception.
+
+We differ on purpose here:
+
+| Input | Remotion | Ours |
+| --- | --- | --- |
+| `staticFile()` with `! ' ( ) *` in the name | Leaves them as they are | Percent-encodes them, like the bundler's asset list |
+| `Easing.bezier()` or `Easing.ease` called with NaN or undefined | Returns a number close to the start of the curve | Returns NaN |
+| `Easing.bezier()` with a vertical tangent, within about 1e-6 of that end | Up to 7.6e-5 away from the exact curve | The exact curve |
+| An unknown `extrapolateLeft` or `extrapolateRight` | Treats it as `extend` | Throws |
+| `spring({ delay: NaN })` | Returns the start value | Throws |
+
+### Limits
+
+Everything here is refused with a diagnostic.
+
+- **The length of a spring that swings past its end, and that includes the default spring** (damping 10, mass 1, stiffness 100). This concerns `measureSpring()`, `Easing.spring()`, and `spring()` with `durationInFrames` or `reverse`. They work only with a damping of at least `2 * sqrt(mass * stiffness)`, which is 20 for the default mass and stiffness. `Easing.spring()` without a configuration is refused too. The diagnostic names the smallest damping that works.
+- **Such a length above 120 fps, or of more than 5 seconds.**
+- **`spring()` and `measureSpring()` below 23 fps.** How a spring moves there has not been worked out yet. 23.976 is the lowest frame rate that real projects use, and `frame / fps` is the time there and at 23.
+- `interpolate()` to text, tuples or booleans, `outputType`, and `Easing.spring({ allowTail: true })`.
+
+`spring()` without `durationInFrames` and `reverse` works for every spring from 23 fps on.
+
+### Known gaps
+
+**Open: how long a spring takes if it swings past its end.** The [documentation](https://www.remotion.dev/docs/measure-spring) says that a spring is finished "when the value never leaves the range [0.99, 1.01] after the end point", for a threshold of 0.01. By general maths, a spring with a damping of at least `2 * sqrt(mass * stiffness)` never passes its end. It enters that range once and stays, so the sentence has one meaning. For a spring that swings, Remotion often returns something else than the sentence says, and we do not know why.
+
+We tried wider limits first, and measurements showed that they were wrong. Each set was chosen before it was recorded. This is how the documented rule did in all of them, without lengths of more than 5 seconds:
+
+| Set | Springs | Lengths that differ |
+| --- | --- | --- |
+| `springs` | Usual ones and low damping, 23 to 240 fps | 99 of 2,782, and 104 of 1,920 values of `spring()` with a length |
+| `springs60` | Wide range, 59.94 and 60 fps, thresholds up to 0.005 | 18 of 3,350 |
+| `springs50` | Wide range, 23.976 to 50 fps | 64 of 12,596 |
+| `limits` | Damping of 6 or more, 23.976 to 50 fps | 146 of 23,851 |
+| `steady` | **Never pass their end, 23 to 120 fps** | **0 of 34,862, and 0 of 11,632 values of `spring()`** |
+
+We thought of the last limit after we had seen the misses of the other sets. So `steady` is the only set that tested it. In all recorded sets together, none of 53,759 lengths of springs that never pass their end differs. That is a measurement and not a proof.
+
+### Math
+
+Platforms round some `Math` functions differently. The Blood engine replaces those, so this package always calls them through `Math` when it needs them and never keeps a reference. It uses `cos`, `exp`, `pow` and `sin`, which engines round differently, and `abs`, `floor`, `max`, `min` and `sqrt`, which they do not. It does not use `**`, because nothing can replace an operator.
+
+## How it is checked
+
+`test/fixtures/observe/` is a small project that runs the installed Remotion and writes down what it returns:
+
+```sh
+cd packages/api/test/fixtures/observe
+npm ci
+node observe.mjs development ../../observed-development.json
+```
+
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000` and `margin100000`.
+
+Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
+
+The `development` cases were chosen by hand while the code was written. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+
+| Set | Values that differ at first | Pages that differ at first | Cause |
+| --- | --- | --- | --- |
+| `heldout` | 2 of 4,543 | 5 of 2,400 | `interpolate` used the wrong segment for a value exactly between two. A spring at rest was one rounding step short of its end. Nested `Sequence` starts were subtracted in another order, which changes the last digit of a fraction. |
+| `confirm` | 0 of 5,571 | 148 of 3,600 | `freeze` in a `Sequence` that begins before its parent |
+| `confirm2` | 0 of 971 | 1 of 7,200 | Rounding at the end of a `Sequence` with fractional times |
+| `confirm3` | 0 of 503 | 1 of 9,000 | The same, in a case that the fix did not cover |
+| `edges` | – | 12 of 12,000 | The same. In this set every `Sequence` has fractional times that begin and end exactly on a frame. |
+| `edges2` | – | 0 of 12,000 | |
+| `far1000`, `far10000`, `far100000` | – | 0 of 27,000 | Like `edges`, for the 60 frames from frame 1,000, 10,000 and 100,000 |
+
+A page is one tree of `Sequence` elements at one frame. All causes are fixed.
+
+The last cause was rounding: `-5.13 + 10.13` is 5.000000000000001 in JavaScript, but Remotion ends that `Sequence` at frame 5. We count a begin or an end as being on a frame when only rounding keeps it off, with a margin of up to and including `4 * Number.EPSILON` of the largest number involved. The `margin0`, `margin1000` and `margin100000` sets were written by hand to find that border: they move a begin or an end by one step at a time, near frames 10, 15, 17, 1,010 and 100,010, and inside a `Sequence` that began long before. All 19 borders in them agree with it. They were recorded before the margin was set, so they are not a held-out test. The sets in the table do not reach the border.
+
+The first run of these sets used a formula for springs at low frame rates whose source could not be shown. It has been removed, so for springs these results say nothing about the code that is here now. The five sets under "Known gaps" were recorded later.
+
+All recorded values stay in the files, also those that we refuse. Of 110,261 values, the test compares 76,563 and counts the others by reason: 30,678 need the length of a spring that swings, 1,935 a length of more than 5 seconds, 260 a length above 120 fps, 803 are below 23 fps, and 22 differ on purpose.
+
+Left out, because the installed Remotion did not return in time: `measureSpring()` with a stiffness of 0, `spring()` with a `durationInFrames` and a `durationRestThreshold` of 0, and `spring()` with a `delay` of -Infinity.
+
+## Diagnostics
+
+The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes).
+
+## Components and hooks
+
+| Name | Supported |
+| --- | --- |
+| `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`. Not `calculateMetadata` or `lazyComponent`. `schema` is not applied, with a warning. |
+| `useCurrentFrame`, `useVideoConfig` | Everything |
+| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `Audio` | Always refused, at the place where it is written |
+
+Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
+
+- **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
+- **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
+- **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
+- **Refs** have no DOM element. Reading anything from one is an error.
+- **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+
+### Repeatable frames
+
+The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
+
+- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors.
+- While the project loads they give the same values in every run, with a warning.
+- Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
+- A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
+- An error in a timer fails the frame, like an error in a component. An error in a timer while the project loads is reported once with every frame, and the timer is stopped.
+- A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
+- After an error boundary has caught an error, the next frame starts from a fresh tree.
+- **The time zone is UTC on every computer.** Remotion uses the one of the computer, or of its browser. `new Date(2020, 0, 1)`, `getHours()` and text without a zone all mean UTC here.
+- **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. Any other text is an error. Remotion gives an invalid date for some of those texts, and guesses others.
+- `Intl`, `toLocaleString()` and its relatives, `localeCompare()` and `toLocaleUpperCase()` are errors, also while the project loads. Their results depend on the language of the computer, and not every engine has them. `Temporal` is removed.
+
+A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.
+
+State that a component keeps from earlier frames is not detected: a counter in `useState` or `useRef` still depends on the order of the frames.
+
+## Interface for the engine
+
+A bundle connects itself in one of two ways.
+
+**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. `evaluate` returns two fields more than that host reads today:
+
+- `fonts` lists the font files that text may use. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
+- `stack` belongs to an error that the project threw.
+
+If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
+
+**Any other host** uses the global `bloodVideo`:
+
+1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again.
+2. Call `start({ kind: "list" })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
+3. Run the promise jobs until there are none, then call `poll()`.
+4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for.
+5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
+
+The same composition and props stay mounted from frame to frame, in any order. Other props start again. Messages go on from the last one in both cases, so the receiver keeps one tree for the life of the bundle. After BV9001 the bundle has to be loaded again.
+
+## Speed
+
+`node packages/api/test/measure.ts` measures the bundled title card and a scene of 500 elements that all move in every frame. It ran on an Intel Core i7-10700K with Node 26.15.1, in V8 without Node's globals, 9 runs each after one to warm up:
+
+| | Title card, 150 frames | 500 moving elements, 300 frames |
+| --- | --- | --- |
+| First frame, median | 1.5 ms | 10.4 ms |
+| Later frames, median | 0.15 ms | 3.0 ms |
+| Later frames, 95th percentile | 0.25 ms | 3.7 ms |
+| Later frames, slowest | 1.2 ms | 27 ms |
+| First message | 1,781 bytes | 187,071 bytes |
+| Later messages, median and largest | 260 and 1,770 bytes | 85,986 and 86,627 bytes |
+
+This is JavaScript time only, with fonts answered at once. It says nothing about other engines or about drawing.
+
+V8 hides costs that a plain interpreter has. `node packages/api/test/measure-quickjs.ts` measures 100 frames of the same two projects in the WebAssembly build of QuickJS, in order and shuffled, and prints a hash of all messages. A change that is only meant to save time must keep the hashes. On the same computer:
+
+| | Title card | 500 moving elements |
+| --- | --- | --- |
+| First frame | 5.6 ms | 66 ms |
+| Later frames in order, median and 95th percentile | 1.3 and 1.6 ms | 36 and 38 ms |
+| Later frames shuffled, median and 95th percentile | 1.4 and 2.6 ms | 35 and 37 ms |
+
+About 11 ms of each frame with 500 elements go into writing the bytes of its message.

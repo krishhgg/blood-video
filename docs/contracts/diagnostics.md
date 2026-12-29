@@ -82,5 +82,23 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1020 | File outside the project root |
 | BV2001 | CSS property not supported |
 | BV9002 | Scene message does not fit the element tree |
+| BV3001 | A component threw an error |
+| BV3002 | The project called `cancelRender()` |
+| BV3003 | Part of an API function not supported |
+| BV3004 | Prop of a component not supported |
+| BV3005 | Event that never happens |
+| BV3006 | Use of a DOM element through a ref |
+| BV3007 | Part of the browser that does not exist |
+| BV3008 | Value that differs between runs, such as the time |
+| BV3009 | Nothing is left that could finish the frame |
+| BV3010 | Composition missing or not valid |
+| BV3011 | Style value that is not valid CSS |
+| BV3012 | HTML text as content |
+| BV3013 | Component that changes its state without end |
+| BV3014 | Timer still running when the frame was complete |
+| BV4001 | Font source not supported |
+| BV4002 | Font that could not be loaded |
+| BV7001 | Sound not supported |
+| BV9001 | Message larger than the contract allows |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

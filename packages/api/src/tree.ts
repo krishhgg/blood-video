@@ -1,0 +1,237 @@
+// The elements that React has built, and the changes that turn the last message's tree into this one.
+//
+// Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
+// throws away, or commit several times before a frame is complete, and none of that may reach the message.
+import { type Diagnostic, type SourcePosition } from "./problem.ts";
+import { sourceOf } from "./sources.ts";
+import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
+import { SceneWriter } from "./wire.ts";
+
+export type Props = Record<string, unknown>;
+
+/** Host elements that only our own components create. They never reach a message. */
+export const STAGE = "blood-video:stage";
+export const PROBLEM = "blood-video:problem";
+export const LISTED = "blood-video:composition";
+
+/** What the last message said about an element. */
+interface Sent {
+  content: Content;
+  source: SourcePosition | null;
+  children: HostNode[];
+}
+
+export class HostElement {
+  /** 0 until the node has been sent. */
+  id = 0;
+  hidden = false;
+  children: HostNode[] = [];
+  sent: Sent | null = null;
+  readonly tag: string;
+  props: Props;
+  content: Content;
+  source: SourcePosition | null;
+
+  constructor(tag: string, props: Props) {
+    this.tag = tag;
+    this.props = props;
+    this.source = sourceOf(props);
+    this.content = contentOf(tag, props, this.source);
+    this.#readText();
+  }
+  update(props: Props) {
+    this.props = props;
+    this.source = sourceOf(props);
+    this.content = this.#read();
+    this.#readText();
+  }
+  #readText() {
+    const text = onlyText(this.props);
+    if (text === null) return;
+    const [known] = this.children;
+    if (text === "") this.children = [];
+    else if (known instanceof HostText) known.text = text;
+    else this.children = [new HostText(text)];
+  }
+  /** React hides what it has already built while something beside it is still loading. */
+  setHidden(hidden: boolean) {
+    this.hidden = hidden;
+    this.content = this.#read();
+  }
+  #read(): Content {
+    const content = contentOf(this.tag, this.props, this.source, this.content);
+    return this.hidden ? hiddenContent(content) : content;
+  }
+}
+
+/** The text of an element that has nothing else in it. "" is no node at all, and null means that React builds the children. */
+export function onlyText({ children }: Props): string | null {
+  return typeof children === "string" ? children : typeof children === "number" || typeof children === "bigint" ? `${children}` : null;
+}
+
+export class HostText {
+  id = 0;
+  hidden = false;
+  text: string;
+  sent: string | null = null;
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+export type HostNode = HostElement | HostText;
+export interface Container {
+  children: HostNode[];
+}
+
+export function place(parent: Container, child: HostNode, before: HostNode | null): void {
+  const at = parent.children.indexOf(child);
+  if (at !== -1) parent.children.splice(at, 1);
+  if (before === null) parent.children.push(child);
+  else parent.children.splice(parent.children.indexOf(before), 0, child);
+}
+export function take(parent: Container, child: HostNode): void {
+  parent.children.splice(parent.children.indexOf(child), 1);
+}
+
+export function find(parent: Container, tag: string): HostElement[] {
+  return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
+}
+
+// React numbers useId() in the order in which components first appeared, which depends on the frames seen before.
+// In a message they are numbered from the top of the tree instead.
+const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;
+
+/** Turns what is in the stage into messages, one after the other. */
+export class Scene {
+  #lastId = 0;
+  #sentChildren: HostNode[] = [];
+  #writer = new SceneWriter(0);
+  #problems: Diagnostic[] = [];
+  #idNames = new Map<string, string>();
+
+  message(frame: number, stage: Container): { bytes: Uint8Array | null; problems: Diagnostic[] } {
+    this.#writer = new SceneWriter(frame);
+    this.#problems = [];
+    this.#idNames.clear();
+    this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
+    return { bytes: this.#writer.finish(), problems: this.#problems };
+  }
+
+  #children(parent: number, rendered: readonly HostNode[], sent: HostNode[]): HostNode[] {
+    if (sameNodes(rendered, sent)) {
+      for (const child of sent) this.#node(child);
+      return sent;
+    }
+    const wanted: HostNode[] = [];
+    for (const child of rendered) {
+      if (child instanceof HostElement && child.tag === PROBLEM) this.#problems.push(child.props["problem"] as Diagnostic);
+      else wanted.push(child);
+    }
+    const isWanted = new Set(wanted);
+    const left = sent.filter((child) => {
+      if (!isWanted.has(child)) this.#writer.remove(child.id);
+      return isWanted.has(child);
+    });
+    // `left` is the order on the other side. Whatever is not next there is put in front of what is.
+    const placed = new Set<HostNode>();
+    let next = 0;
+    for (const child of wanted) {
+      while (next < left.length && placed.has(left[next]!)) next++;
+      const isNew = child.id === 0;
+      this.#node(child);
+      if (!isNew && child === left[next]) next++;
+      else {
+        this.#writer.insert(child.id, parent, left[next]?.id ?? 0);
+        placed.add(child);
+      }
+    }
+    return wanted;
+  }
+
+  #node(node: HostNode) {
+    if (node instanceof HostText) this.#text(node);
+    else this.#element(node);
+  }
+
+  #text(node: HostText) {
+    const text = node.hidden ? "" : this.#stable(node.text);
+    if (node.id === 0) {
+      node.id = ++this.#lastId;
+      this.#writer.createText(node.id, text);
+    } else if (node.sent !== text) this.#writer.setText(node.id, text);
+    node.sent = text;
+  }
+
+  #element(node: HostElement) {
+    const { source, sent } = node;
+    const content = node.content.mayHaveId ? this.#stableContent(node.content) : node.content;
+    if (content.problems.length > 0) this.#problems.push(...content.problems);
+    if (sent === null) {
+      node.id = ++this.#lastId;
+      this.#writer.create(node.id, node.tag, source);
+      this.#content(node.id, content, NO_CONTENT);
+      node.sent = { content, source, children: this.#children(node.id, node.children, []) };
+      return;
+    }
+    if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
+    if (sent.content !== content) this.#content(node.id, content, sent.content);
+    sent.source = source;
+    sent.content = content;
+    sent.children = this.#children(node.id, node.children, sent.children);
+  }
+
+  #content(id: number, content: Content, sent: Content) {
+    if (sent.className !== content.className) this.#writer.setClass(id, content.className);
+    if (sent.style !== content.style) this.#style(id, content.style, sent.style);
+    if (sent.attributes !== content.attributes) this.#attributes(id, content.attributes, sent.attributes);
+  }
+
+  /** Setting a name that is already there keeps its place, and a new one goes last. So all names after the first one out of place are set again. */
+  #style(id: number, { names, values }: Texts, sent: Texts) {
+    let before = sent.values;
+    if (names !== sent.names) {
+      // The names that stay in place are the first ones of `names`, and `kept` has what they were.
+      const kept: string[] = [];
+      for (let i = 0; i < sent.names.length; i++) {
+        const name = sent.names[i]!;
+        if (kept.length < names.length && name === names[kept.length]) kept.push(sent.values[i]!);
+        else this.#writer.removeStyle(id, name);
+      }
+      before = kept;
+    }
+    // A value is never undefined, so a name beyond `before` is always set.
+    for (let i = 0; i < names.length; i++) if (values[i] !== before[i]) this.#writer.setStyle(id, names[i]!, values[i]!);
+  }
+
+  #attributes(id: number, attributes: ReadonlyMap<string, string>, sent: ReadonlyMap<string, string>) {
+    for (const name of sent.keys()) if (!attributes.has(name)) this.#writer.removeAttribute(id, name);
+    for (const [name, value] of attributes) if (sent.get(name) !== value) this.#writer.setAttribute(id, name, value);
+  }
+
+  #stable(text: string): string {
+    if (!hasId(text)) return text;
+    return text.replace(USE_ID, (id) => {
+      const name = this.#idNames.get(id) ?? `_${ID_PREFIX}${this.#idNames.size}_`;
+      this.#idNames.set(id, name);
+      return name;
+    });
+  }
+
+  #stableContent(content: Content): Content {
+    return {
+      ...content,
+      className: this.#stable(content.className),
+      style: { names: content.style.names, values: content.style.values.map((text) => this.#stable(text)) },
+      attributes: new Map([...content.attributes].map(([name, text]) => [name, this.#stable(text)])),
+    };
+  }
+}
+
+const NO_CONTENT = contentOf("", {}, null);
+const sameNodes = (a: readonly HostNode[], b: readonly HostNode[]) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+const samePosition = (a: SourcePosition | null, b: SourcePosition | null) => a === b || (a !== null && b !== null && a.file === b.file && a.line === b.line && a.column === b.column);
