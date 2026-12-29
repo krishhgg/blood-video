@@ -1,4 +1,4 @@
-"""Writes the pictures in files/. Needs Python with Pillow and NumPy, and ffmpeg.
+"""Writes the pictures in files/. Needs Python with Pillow, NumPy and simplejpeg.
 
     python3 pkg/picture/testdata/make_files.py
 
@@ -8,10 +8,10 @@ Then record how Chromium shows them with capture_files.mjs.
 import io
 import pathlib
 import struct
-import subprocess
 import zlib
 
 import numpy as np
+import simplejpeg
 from PIL import Image, ImageCms
 
 OUT = pathlib.Path(__file__).parent / "files"
@@ -78,12 +78,30 @@ def exif(turn, order=b"MM"):
 FULL, ODD = Image.fromarray(scene(64, 48)), Image.fromarray(scene(57, 43))
 
 
+def sampling(b):
+    """What the file's frame header says: across and down for each channel."""
+    at = 2
+    while b[at + 1] not in (0xC0, 0xC2):
+        at += 2 + struct.unpack(">H", b[at + 2:at + 4])[0]
+    return [(b[at + 11 + 3 * i] >> 4, b[at + 11 + 3 * i] & 15) for i in range(b[at + 9])]
+
+
+SAMPLING = {"444": (1, 1), "422": (2, 1), "420": (2, 2), "440": (1, 2), "411": (4, 1)}
+
+
+def write_jpeg(name, b):
+    # Some encoders write another kind than the one asked for.
+    for kind, first in SAMPLING.items():
+        assert not name.startswith(kind) or sampling(b) == [first, (1, 1), (1, 1)], name
+    (OUT / f"{name}.jpg").write_bytes(b)
+
+
 def jpeg(name, picture, *segments, **options):
     b = io.BytesIO()
     picture.save(b, "JPEG", **({"quality": 85} | options))
     b = b.getvalue()
     parts = b"".join(b"\xff" + bytes([code]) + struct.pack(">H", len(data) + 2) + data for code, data in segments)
-    (OUT / f"{name}.jpg").write_bytes(b[:2] + parts + b[2:])
+    write_jpeg(name, b[:2] + parts + b[2:])
 
 
 for s, name in ((0, "444"), (1, "422"), (2, "420")):
@@ -97,9 +115,28 @@ jpeg("restart", ODD, subsampling=2, restart_marker_blocks=3)
 jpeg("grey", ODD.convert("L"))
 jpeg("grey-progressive", ODD.convert("L"), progressive=True)
 jpeg("rgb", ODD, subsampling=0, keep_rgb=True)
-jpeg("cmyk", ODD.convert("CMYK"))
 for s in ("440", "411"):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "57x43", "-i", "-", "-pix_fmt", f"yuvj{s}p", "-q:v", "3", "-bitexact", OUT / f"{s}.jpg"], input=ODD.tobytes(), check=True)
+    for name, picture in ((s, FULL), (f"{s}-odd", ODD)):
+        write_jpeg(name, simplejpeg.encode_jpeg(np.ascontiguousarray(picture), quality=85, colorsubsampling=s, fastdct=False))
+
+
+def with_black(picture):
+    """Four channels: those of the picture, and black ink from almost none to a lot."""
+    y, x = np.mgrid[0:43, 0:57]
+    return Image.fromarray(np.dstack([np.asarray(picture), 40 + 215 * y // 42 - x % 7 * 3]).astype(np.uint8), "CMYK")
+
+
+jpeg("cmyk", ODD.convert("CMYK"))
+jpeg("cmyk-black", with_black(ODD))
+# YCCK is CMYK stored as luma and chroma. The last byte of the Adobe segment says which it is.
+jpeg("ycck", with_black(ODD.convert("YCbCr")))
+b = bytearray((OUT / "ycck.jpg").read_bytes())
+b[b.find(b"Adobe") + 11] = 2
+write_jpeg("ycck", bytes(b))
+# FF 01 stands alone, without a length.
+jpeg("tem", ODD, (0xE1, b"Exif\0\0" + exif(6)))
+b = (OUT / "tem.jpg").read_bytes()
+write_jpeg("tem", b[:2] + b"\xff\x01" + b[2:])
 for turn in range(1, 10):
     jpeg(f"exif-{turn}", ODD, (0xE1, b"Exif\0\0" + exif(turn, b"II" if turn % 2 else b"MM")))
 jpeg("exif-twice", ODD, (0xE1, b"Exif\0\0" + exif(6)), (0xE1, b"Exif\0\0" + exif(3)))
@@ -137,12 +174,16 @@ def rows(a, depth):
 PASSES = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
 
 
-def png(name, a, kind, depth, before=(), after=(), interlaced=False, tail=b""):
+def png(name, a, kind, depth, before=(), after=(), interlaced=False, tail=b"", wrong=None):
+    """`wrong` is the number of the chunk that gets a wrong checksum."""
     parts = [a[y::dy, x::dx] for x, y, dx, dy in PASSES] if interlaced else [a]
     raw = b"".join(b"\0" + r for p in parts if p.size for r in rows(p, depth))
     head = struct.pack(">IIBBBBB", a.shape[1], a.shape[0], depth, kind, 0, 0, interlaced)
     chunks = [(b"IHDR", head), *before, (b"IDAT", zlib.compress(raw)), *after, (b"IEND", b"")]
-    (OUT / f"{name}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"".join(chunk(*c) for c in chunks) + tail)
+    written = [chunk(*c) for c in chunks]
+    if wrong is not None:
+        written[wrong] = written[wrong][:-1] + bytes([written[wrong][-1] ^ 1])
+    (OUT / f"{name}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"".join(written) + tail)
 
 
 RGB = scene(41, 27)
@@ -212,5 +253,34 @@ png("cicp-other", RGB, 2, 8, [(b"cICP", bytes([12, 13, 0, 1]))])
 frame = lambda i: (b"fcTL", struct.pack(">IIIIIHHBB", i, 41, 27, 0, 0, 1, 10, 0, 0))
 second = struct.pack(">I", 2) + zlib.compress(b"".join(b"\0" + r for r in rows(255 - RGB, 8)))
 png("animated", RGB, 2, 8, [(b"acTL", struct.pack(">II", 2, 0)), frame(0)], [frame(1), (b"fdAT", second)])
+
+# Chunks that Chromium leaves out: with a wrong checksum, of a wrong length, with an unknown value,
+# or the second of its kind.
+OTHER, SIX, THREE = gamma(100000), (b"eXIf", exif(6)), (b"eXIf", exif(3))
+png("wrong-exif", RGB, 2, 8, [SIX], wrong=1)
+png("wrong-exif-then-exif", RGB, 2, 8, [SIX, THREE], wrong=1)
+png("exif-twice", RGB, 2, 8, [SIX, THREE])
+png("exif-broken-then-exif", RGB, 2, 8, [(b"eXIf", b"MM\0*\xff\xff\xff\xff"), SIX])
+png("wrong-icc", RGB, 2, 8, [profile(SWAPPED)], wrong=1)
+png("wrong-icc-then-gamma", RGB, 2, 8, [profile(SWAPPED), OTHER], wrong=1)
+png("icc-twice", RGB, 2, 8, [profile(SRGB), profile(SWAPPED)])
+png("icc-other-first", RGB, 2, 8, [profile(SWAPPED), profile(SRGB)])
+png("wrong-cicp", RGB, 2, 8, [(b"cICP", bytes([12, 13, 0, 1]))], wrong=1)
+png("cicp-long", RGB, 2, 8, [(b"cICP", bytes([12, 13, 0, 1, 0]))])
+png("cicp-twice", RGB, 2, 8, [(b"cICP", bytes([1, 13, 0, 1])), (b"cICP", bytes([12, 13, 0, 1]))])
+png("wrong-gamma", RGB, 2, 8, [OTHER], wrong=1)
+png("gamma-long", RGB, 2, 8, [(b"gAMA", OTHER[1] + b"\0")])
+png("gamma-twice", RGB, 2, 8, [gamma(45455), OTHER])
+png("gamma-other-first", RGB, 2, 8, [OTHER, gamma(45455)])
+png("wrong-primaries", RGB, 2, 8, [gamma(45455), WIDE], wrong=2)
+png("primaries-long", RGB, 2, 8, [gamma(45455), (b"cHRM", WIDE[1] + b"\0")])
+png("srgb-3-over-gamma", RGB, 2, 8, [(b"sRGB", b"\3"), OTHER])
+png("wrong-srgb-over-gamma", RGB, 2, 8, [MARK, OTHER], wrong=1)
+png("srgb-4-over-gamma", RGB, 2, 8, [(b"sRGB", b"\4"), OTHER])
+png("srgb-empty-over-gamma", RGB, 2, 8, [(b"sRGB", b""), OTHER])
+png("srgb-long-over-gamma", RGB, 2, 8, [(b"sRGB", b"\0\0"), OTHER])
+png("wrong-animation", RGB, 2, 8, [(b"acTL", struct.pack(">II", 2, 0)), frame(0)], [frame(1), (b"fdAT", second)], wrong=1)
+png("wrong-text", RGB, 2, 8, [(b"tEXt", b"a\0b")], wrong=1)
+
 FULL.save(OUT / "webp.webp")
 FULL.convert("P").save(OUT / "gif.gif")

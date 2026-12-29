@@ -23,7 +23,7 @@ pub struct Info {
     /// After the rotation that the file asks for.
     pub width: u32
     pub height: u32
-    /// The file has no way to store alpha: no alpha channel and no transparent colour. Pixels do not
+    /// The file has no way to store alpha: no alpha channel and no `tRNS` chunk. Pixels do not
     /// count. A file with an alpha channel is not opaque, even if all of it is 255.
     pub opaque: bool
 }
@@ -78,6 +78,9 @@ priv fn read_head(bytes: [u8]) -> Head fails { Error } {
 priv fn other_file(move feature: str) -> Error { Error.Unsupported { feature, fix: "Save it as an ordinary PNG or JPEG file." } }
 
 priv fn other_colors() -> Error { Error.Unsupported { feature: "colours other than sRGB", fix: "Convert the picture to sRGB in an image editor and save it again." } }
+
+/// `image` rounds the product of ink and black, and Chromium cuts it off: one step of 255 apart.
+priv fn inks() -> Error { Error.Unsupported { feature: "CMYK pictures", fix: "Convert the picture to RGB in an image editor and save it again." } }
 
 priv fn animated() -> Error { Error.Unsupported { feature: "animated PNG pictures", fix: "Save one frame as an ordinary PNG file." } }
 

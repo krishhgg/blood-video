@@ -3,39 +3,83 @@ namespace bvideo.picture
 /// Most bytes of an unpacked colour profile. Those for screens and cameras have a few thousand.
 priv const MAX_PROFILE: u64 = 4194304
 
-/// The colours of sRGB's red, green and blue in a profile, whose white is always D50.
-priv const SRGB: [([u8; 4], [f64; 3]); 3] = [(b"rXYZ", [0.4361, 0.2225, 0.0139]), (b"gXYZ", [0.3851, 0.7169, 0.0971]), (b"bXYZ", [0.1431, 0.0606, 0.7141])]
+/// Most tags in a profile. Those we have seen have 9 to 17.
+priv const MAX_TAGS: u64 = 100
 
-/// Whether an ICC profile describes sRGB, so that nothing has to be converted. Many programs write
-/// their own, so this compares the numbers: colours to 0.001, and curves to half a step of 255.
+/// From the light of a profile, whose white is always D50, to that of sRGB's red, green and blue. It
+/// follows from the definition of sRGB, adapted to D50 with Bradford's matrix and rounded, as Little
+/// CMS writes it. The numbers of HP's profile, which most files have, differ a little and still pass.
+priv const TO_SRGB: [[f64; 3]; 3] = [
+    [3.13427431, -1.61727402, -0.49073480],
+    [-0.97879557, 1.91616160, 0.03345405],
+    [0.07197855, -0.22898989, 1.40574837],
+]
+
+/// Whether an ICC profile describes sRGB, so that nothing has to be converted. Every program rounds in
+/// its own way, so this sends colours through the profile. Each has to come out within half a step of
+/// 255: all greys, and mixtures of levels over the whole range.
+///
+/// Only profiles made of three curves and three colours count.
 priv fn is_srgb(profile: [u8]) -> bool {
-    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") { return false }
-    // Tables that replace the curves.
-    if find_tag(profile, b"A2B0") is .Some(_) { return false }
-    for (name, want) in SRGB {
-        let .Some(tag) = find_tag(profile, name) else { return false }
-        if !starts_with(tag, 0, b"XYZ ") || tag.len() < 20 { return false }
-        for i in 0..3u64 {
-            if (fixed(tag, 8 + i * 4) - want[i]).abs() > 0.001 { return false }
+    if profile.len() < 132 || !starts_with(profile, 16, b"RGB XYZ ") || !starts_with(profile, 36, b"acsp") || u32_at(profile, 0) > profile.len() { return false }
+    let count = u32_at(profile, 128)
+    if count > MAX_TAGS || 132 + count * 12 > profile.len() { return false }
+    // Tables and codes that replace the curves and the colours.
+    for i in 0..count {
+        let at = 132 + i * 12
+        if starts_with(profile, at, b"A2B") || starts_with(profile, at, b"D2B") || starts_with(profile, at, b"cicp") { return false }
+    }
+    // The colour of each channel, and the light of its 256 levels.
+    let colors: Vec<[f64; 3]> = []
+    let levels: Vec<f64> = []
+    for (color, shape) in [(b"rXYZ", b"rTRC"), (b"gXYZ", b"gTRC"), (b"bXYZ", b"bTRC")] {
+        let (.Some(xyz), .Some(tag)) = (find_tag(profile, color), find_tag(profile, shape)) else { return false }
+        if !starts_with(xyz, 0, b"XYZ ") || xyz.len() < 20 { return false }
+        colors.push([fixed(xyz, 8), fixed(xyz, 12), fixed(xyz, 16)])
+        for i in 0..256u64 {
+            let .Some(v) = curve(tag, i.to_f64() / 255.0) else { return false }
+            if !v.is_finite() { return false }
+            levels.push(v)
         }
     }
-    for name in [b"rTRC", b"gTRC", b"bTRC"] {
-        let .Some(tag) = find_tag(profile, name) else { return false }
-        for i in 0..256u64 {
-            let .Some(light) = curve(tag, i.to_f64() / 255.0) else { return false }
-            if light < srgb_light((i.to_f64() - 0.5) / 255.0) || light > srgb_light((i.to_f64() + 0.5) / 255.0) { return false }
-        }
+    // What each level of each channel adds to sRGB's red, green and blue.
+    let light: Vec<[f64; 3]> = []
+    for i in 0..768u64 {
+        let c = colors[i / 256]
+        let out: [f64; 3] = [0.0; 3]
+        for k in 0..3u64 { out[k] = (TO_SRGB[k][0] * c[0] + TO_SRGB[k][1] * c[1] + TO_SRGB[k][2] * c[2]) * levels[i] }
+        light.push(out)
+    }
+    // The light half a step below each level, and above the last one.
+    let edges = [srgb_light((i.to_f64() - 0.5) / 255.0) for i in 0..257u64]
+    for v in 0..256u64 {
+        if !stays(light, edges, v, v, v) { return false }
+    }
+    // Mixtures of the 18 levels 0, 15, 30 and so on to 255. What one channel adds to another grows
+    // with its light, so mixtures of dark levels alone add nothing.
+    for i in 0..5832u64 {
+        if !stays(light, edges, i % 18 * 15, i / 18 % 18 * 15, i / 324 * 15) { return false }
+    }
+    true
+}
+
+/// Whether this colour comes out as itself, to half a step of each channel.
+priv fn stays(light: Vec<[f64; 3]>, edges: Vec<f64>, r: u64, g: u64, b: u64) -> bool {
+    let want = [r, g, b]
+    for i in 0..3u64 {
+        let got = light[r][i] + light[256 + g][i] + light[512 + b][i]
+        // Values outside of 0 to 255 are cut off, so any will do past the ends.
+        if (want[i] > 0 && got < edges[want[i]]) || (want[i] < 255 && got > edges[want[i] + 1]) { return false }
     }
     true
 }
 
 priv fn srgb_light(v: f64) -> f64 { if v <= 0.04045 { v / 12.92 } else { std.f64.pow((v + 0.055) / 1.055, 2.4) } }
 
-/// A copy of the data of a tag, found in the table at byte 128.
+/// A copy of the data of a tag, found in the table at byte 128, which is all there.
 priv fn find_tag(profile: [u8], name: [u8]) -> Option<Vec<u8>> {
-    for i in 0..std.num.min(u32_at(profile, 128), 100) {
+    for i in 0..u32_at(profile, 128) {
         let at = 132 + i * 12
-        if at + 12 > profile.len() { return .None }
         if !starts_with(profile, at, name) { continue }
         let (from, len) = (u32_at(profile, at + 4), u32_at(profile, at + 8))
         if from > profile.len() || len > profile.len() - from { return .None }

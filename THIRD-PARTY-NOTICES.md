@@ -107,8 +107,8 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 - [uharfbuzz](https://github.com/trufont/uharfbuzz) 0.57.0, Apache-2.0. It contains [HarfBuzz](https://github.com/harfbuzz/harfbuzz) 15.0.0, under the Old MIT licence. The feature measurement compares Chromium with it.
 - The list of [OpenType language system tags](https://learn.microsoft.com/en-us/typography/opentype/spec/languagetags), copyright Microsoft. The language measurement reads the tags from it. The page is not copied here.
 
-`pkg/picture/testdata/make_files.py` uses these to write its test pictures. They are not copied into this repository and are not part of the renderer.
+`pkg/picture/testdata/make_files.py` uses these to write its test pictures. The programs are not copied into this repository and are not part of the renderer.
 
-- [Pillow](https://github.com/python-pillow/Pillow) 13.0.0, MIT-CMU. The sRGB profiles in the pictures come from Little CMS, MIT, which is part of it.
+- [Pillow](https://github.com/python-pillow/Pillow) 13.0.0, MIT-CMU. It contains [Little CMS](https://github.com/mm2/Little-CMS), MIT, Copyright (c) 1998-2020 Marti Maria Saguer. The sRGB profile that Little CMS makes is inside the test pictures in `pkg/picture/testdata/files/` whose names contain `icc`, some of them with two colours swapped.
 - [NumPy](https://github.com/numpy/numpy) 2.6.0, BSD-3-Clause.
-- [FFmpeg](https://ffmpeg.org) 6.1.1, LGPL-2.1-or-later, or GPL-2.0-or-later as many systems build it. It writes `411.jpg` and `440.jpg`.
+- [simplejpeg](https://github.com/jfolz/simplejpeg) 1.10.1, MIT. It contains [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo), under the IJG, BSD-3-Clause and zlib licences. It writes the 4:1:1 and 4:4:0 pictures.

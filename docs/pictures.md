@@ -9,17 +9,19 @@ let picture = bvideo.picture.decode(bytes)?      // the same, and RGBA multiplie
 
 `image_info` reads only the start of the file, up to the pixels. Width and height are those after the rotation that the file asks for. A file that passes can still be damaged further on, and then `decode` fails.
 
-The [`image`](https://github.com/anomalyco/blood) package of the Blood toolchain unpacks the pixels. It leaves out rotation, colour profiles and animation, so `pkg/picture` handles or refuses these.
+The [`image`](https://github.com/anomalyco/blood) package of the Blood toolchain unpacks the pixels. It leaves out rotation, colour profiles and animation, and rounds CMYK in another way than Chromium, so `pkg/picture` handles or refuses these.
 
 ## The same pixels as Chromium
 
-Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its output. The hashes were recorded on Linux arm64, and a run on Linux x86-64, the reference for this project, gave the same ones. `pkg/picture/testdata/make_files.py` writes 101 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 91 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 10 are refused.
+Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its output. `pkg/picture/testdata/make_files.py` writes 130 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 110 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 20 are refused.
+
+The hashes were recorded on Linux arm64. The reference for this project is Linux x86-64. An earlier set of 101 files gave the same hashes there. The files added or replaced since then have not been repeated on it yet.
 
 | JPEG | Largest difference | Mean |
 |---|---|---|
 | 4:4:4, 4:2:2, 4:2:0, 4:4:0 and 4:1:1, in even and odd sizes | 0 | 0 |
 | Progressive, restart markers, low quality, 1 by 1 pixel | 0 | 0 |
-| Greyscale, RGB, CMYK | 0 | 0 |
+| Greyscale, RGB | 0 | 0 |
 | The eight EXIF rotations | 0 | 0 |
 
 | PNG | Largest difference | Mean |
@@ -27,13 +29,15 @@ Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its out
 | Grey, RGB and palette in all bit depths, with and without alpha or a transparent colour | 0 | 0 |
 | Interlaced, 16 bits per channel | 0 | 0 |
 | The eight EXIF rotations | 0 | 0 |
+| Extra chunks that are damaged or there twice, as far as they are shown | 0 | 0 |
 
 These rules come from the measurement:
 
-- **Rotation.** The first EXIF segment of a JPEG decides, and in a PNG the `eXIf` chunk before the pixels. An orientation that is damaged or unknown counts as upright.
+- **Rotation.** The first EXIF segment of a JPEG decides, and in a PNG the first `eXIf` chunk before the pixels. An orientation that is damaged or unknown counts as upright.
 - **Alpha.** Colours are multiplied by alpha and rounded to the nearest step.
 - **Palettes.** A pixel that names a colour after the end of the palette has the last colour, with its alpha.
 - **Colours of a PNG.** The first of these that is there decides: `cICP`, `iCCP`, `sRGB`, and last `gAMA` with `cHRM`. `cHRM` alone changes nothing, and neither does `gAMA` alone from 45000 to 45500. Whatever comes after the pixels is ignored.
+- **Damaged extra chunks of a PNG.** An `eXIf`, `iCCP`, `cICP`, `gAMA`, `cHRM`, `sRGB` or `acTL` chunk with a wrong checksum counts as absent. So does a `cICP`, `gAMA`, `cHRM` or `sRGB` chunk of a wrong length, and an `sRGB` chunk with a value above 3. Of several good ones of a kind the first counts.
 
 ## What is refused
 
@@ -42,25 +46,52 @@ These rules come from the measurement:
 | File | What to do |
 |---|---|
 | Colours other than sRGB, in an ICC profile, `cICP` or `gAMA` | Convert the picture to sRGB in an image editor |
+| CMYK and YCCK JPEG | Convert the picture to sRGB in an image editor |
 | Animated PNG | Save one frame as an ordinary PNG |
 | GIF, WebP and everything else | Save it as PNG or JPEG |
 
-An ICC profile counts as sRGB if its three colours differ by at most 0.001 and its curves by at most half a step of 255. The pixels are then used as they are. Chrome does the same with both ways to write an sRGB profile that we tested, one with a formula and one with tables of 1,024 numbers. A profile in grey or CMYK is refused.
+**CMYK.** Chromium cuts off the fraction when it multiplies a colour by black, and `image` rounds to the nearest step. In our test file with varied black, 2,058 of 2,451 pixels were one step off.
 
-`Damaged` means that the file is cut off, has a wrong checksum, or contradicts itself. Browsers show a part of some of these files. We do not.
+**Colour profiles.** An ICC profile counts as sRGB, and the pixels are used as they are, if both hold:
+
+- It describes colours with three curves and three colours only. A profile with an `A2B`, `D2B` or `cicp` tag is refused, and so is one with more than 100 tags.
+- All 256 greys, and all mixtures of the levels 0, 15, 30 and so on to 255, come out of the profile within half a step of 255 in each channel. Numbers that are not finite are refused.
+
+Chromium is more tolerant and shows some more profiles unchanged. We refuse those.
+
+| Tried profiles | |
+|---|---|
+| Little CMS 2, as Pillow writes it | Shown |
+| HP "sRGB IEC61966-2.1", 3,144 bytes, two versions | Shown |
+| Ghostscript `srgb.icc` and `default_rgb.icc` | Shown |
+| Compact-ICC sRGB: v2 magic, micro and nano, and v4 | Shown |
+| Elle Stone's sRGB with the sRGB curve, V2 and V4 | Shown |
+| Little CMS 1 from 2004, in OCRmyPDF: up to 0.94 steps off, unchanged in Chromium | Refused |
+| Elle Stone's sRGB with a power of 2.2, Adobe RGB, Display P3 | Refused |
+
+`Damaged` means that the file is cut off, has a wrong checksum in a part that the pixels need, has two palettes, or contradicts itself. A profile that cannot be unpacked, has no name or is shorter than it says is damaged too, and so is one in a JPEG whose parts are not all there exactly once. Browsers show some of these files, or a part of them. We do not.
 
 ## Limits
 
-A picture has at most 67,108,864 pixels, which is 8192 by 8192. A PNG also has at most 256 MiB of unpacked data. That allows 8192 by 8191 with alpha, and about half with 16 bits per channel. Beyond that the error is `TooLarge`. The size is checked before memory is taken for the pixels. A PNG whose packed data cannot hold the size it promises is refused at that point too. A colour profile may unpack to 4 MiB, and a JPEG may have 64 scans.
+A picture has at most 67,108,864 pixels, which is 8192 by 8192. A PNG also has at most 256 MiB of unpacked data. That allows 8192 by 8191 with alpha, and about half with 16 bits per channel. The rows and passes of interlaced files are counted exactly. Beyond that the error is `TooLarge`. The size is checked before memory is taken for the pixels. A PNG whose packed data cannot hold the size it promises is refused at that point too. A colour profile may unpack to 4 MiB, and a JPEG may have 64 scans.
 
-Files made to be slow, at the largest size, with a release build on Linux arm64. The machine had 16 cores and a load of 40 to 70, so the times are rough:
+The limits do not count everything that is in memory at once. A picture that EXIF rotates is copied, so for a moment there are two pictures of up to 268 MB each. The file itself comes on top.
 
-| File | Time | Most memory |
-|---|---|---|
-| PNG, RGBA, 8192 by 8191 | 0.5 s | 265 MB |
-| PNG, RGBA with 16 bits, interlaced, 8192 by 4095 | 0.5 s | 396 MB |
-| JPEG, baseline, 8192 by 8192 | 0.2 s | 266 MB |
-| JPEG, progressive with 64 scans, 8192 by 8192 | 0.6 s | 470 MB |
+These are the slowest and largest files that we made, not a proven maximum. Time is for `decode`, the slowest of three runs with a release build on Linux arm64. Memory is the largest of the whole program, with the file in it. The machine had 16 cores and a load of 24 to 30.
+
+| File | File size | Time | Most memory |
+|---|---|---|---|
+| PNG, RGBA, 8192 by 8191 | 268 MB | 0.5 s | 539 MB |
+| The same, rotated | 268 MB | 1.0 s | 807 MB |
+| PNG, RGBA, interlaced, 8192 by 8180, rotated | 187 MB | 1.5 s | 725 MB |
+| PNG, RGBA with 16 bits, interlaced, 8192 by 4090, rotated | 249 MB | 0.8 s | 652 MB |
+| PNG, RGB with a transparent colour, 8192 by 8192, rotated | 94 MB | 1.7 s | 632 MB |
+| JPEG, 4:1:1, 8192 by 8192 | 12 MB | 3.1 s | 383 MB |
+| The same, rotated | 12 MB | 2.1 s | 585 MB |
+| JPEG, 4:4:4 noise, 8192 by 8192, rotated | 125 MB | 1.4 s | 665 MB |
+| The same, progressive | 111 MB | 3.1 s | 650 MB |
+| JPEG, 64 scans, 8192 by 8192 | 9 MB | 0.7 s | 480 MB |
+| The same, rotated | 9 MB | 2.2 s | 548 MB |
 
 ## Opaque pictures and the background behind them
 
