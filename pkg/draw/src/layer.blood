@@ -189,6 +189,13 @@ priv fn moved(b: Bounds, m: Matrix) -> Bounds {
     Bounds { from, to }
 }
 
+/// A box with its sides moved outwards to whole numbers. One that is on a whole number stays there, as far as the
+/// `f32` of a list can say so.
+priv fn outwards(b: Bounds) -> Bounds {
+    let near = 0.0001f64
+    Bounds { from: Spot { x: (b.from.x + near).floor(), y: (b.from.y + near).floor() }, to: Spot { x: (b.to.x - near).ceil(), y: (b.to.y - near).ceil() } }
+}
+
 priv fn bounds_of_area(a: Area) -> Bounds { Bounds { from: Spot { x: a.left.to_f64(), y: a.top.to_f64() }, to: Spot { x: a.right.to_f64(), y: a.bottom.to_f64() } } }
 
 /// The sides of a layer often lie exactly between two pixels, but the numbers of a list are only `f32`. A side
