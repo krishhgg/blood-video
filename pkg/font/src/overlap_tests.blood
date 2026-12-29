@@ -1,0 +1,100 @@
+namespace font
+
+// Contours that overlap inside pixels, compared with what Chromium drew. In testdata,
+// overlap_font.py and overlap_letters_font.py build the fonts and capture_overlaps.mjs records the
+// pictures.
+
+/// One picture of `size` by `size` pixels, with the glyph's origin at `left` and `base`.
+@derive(Copy)
+priv struct Shown {
+    at: u64
+    size: i64
+    left: i64
+    base: i64
+}
+
+/// Differences between our mask and a picture, pixel by pixel.
+priv fn differences(m: Mask, d: [u8], s: Shown) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for y in 0..s.size {
+        for x in 0..s.size {
+            let ours = sample_at(m.coverage, m.left + s.left, m.top + s.base, m.width.to_i64(), m.height.to_i64(), x, y).to_i64()
+            out.push(distance(ours, d[s.at + (y * s.size + x).to_u64()].to_i64()))
+        }
+    }
+    out
+}
+
+test "overlapping boxes match Chromium in every pixel" {
+    provide { std.sys.Host } {
+        let d = testdata("overlap.bin")?
+        let f = parse(testdata("overlap.ttf")?)?
+        // Three boxes that turn the same way, three with one turned back, and two as a composite
+        // glyph. From U+E800 the font says that they overlap, which changes nothing.
+        for base in [0xE000u32, 0xE800] {
+            for i in [i for i in 0u64..360 if i < 120 || i >= 300] {
+                let m = f.mask(f.glyph_id(base + i.to_u32())?, 64 * ONE, 0, 0, Tone { curve: 0 })?
+                assert !differences(m, d, Shown { at: i * 256, size: 16, left: 2, base: 14 }).any({ v => v > 2 })
+            }
+        }
+    }
+}
+
+test "slanted overlaps are as close to Chromium as shapes without any" {
+    provide { std.sys.Host } {
+        let d = testdata("overlap.bin")?
+        let f = parse(testdata("overlap.ttf")?)?
+        // Two triangles that turn the same way, two that do not, and five corners at random. Without
+        // overlaps the mean is 2.1. A few pixels where edges cross differ by more than a quarter.
+        let sets: [(u64, f64, u64); 3] = [(120, 2.2, 0), (180, 2.7, 5), (240, 2.6, 5)]
+        for (first, mean, far) in sets {
+            assert misfit(f, d, 0xE000 + first.to_u32(), 60, first * 256, 16, Look {})? < mean
+            let count = 0u64
+            for i in first..first + 60 {
+                let m = f.mask(f.glyph_id(0xE000 + i.to_u32())?, 64 * ONE, 0, 0, Tone { curve: 0 })?
+                count += differences(m, d, Shown { at: i * 256, size: 16, left: 2, base: 14 }).count({ v => v > 64 })
+            }
+            assert count <= far
+        }
+    }
+}
+
+test "real letters with overlaps match Chromium" {
+    provide { std.sys.Host } {
+        let d = testdata("overlap.bin")?
+        let f = parse(testdata("overlap_letters.ttf")?)?
+        let at = 360 * 256u64
+        for size in [16i64, 48] {
+            for c in "BPRØøđħþμБВЖКФЫкф".chars() {
+                let m = f.mask(f.glyph_id(c)?, size * ONE, 0, 0, Tone { curve: 0 })?
+                let s = close_to(m, d, Shown { at, size: 64, left: 6, base: 48 })
+                // The pass lines are 0.95 and 5%.
+                assert s.ssim > 0.99 && s.ink > 0.975 && s.ink < 1.025
+                at += 64 * 64
+            }
+        }
+        assert at == d.len()
+    }
+}
+
+/// The score over the box around the glyph, without the empty border of the picture.
+priv fn close_to(m: Mask, d: [u8], s: Shown) -> Score {
+    let x0 = s.size
+    let y0 = s.size
+    let x1 = 0i64
+    let y1 = 0i64
+    for y in 0..s.size {
+        for x in 0..s.size {
+            if d[s.at + (y * s.size + x).to_u64()] == 0 { continue }
+            x0 = std.num.min(x0, x)
+            y0 = std.num.min(y0, y)
+            x1 = std.num.max(x1, x + 1)
+            y1 = std.num.max(y1, y + 1)
+        }
+    }
+    let ink: Vec<u8> = []
+    for y in y0..y1 {
+        for x in x0..x1 { ink.push(d[s.at + (y * s.size + x).to_u64()]) }
+    }
+    score(m, x0 - s.left, y0 - s.base, x1 - x0, y1 - y0, ink)
+}

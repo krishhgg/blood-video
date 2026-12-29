@@ -40,6 +40,83 @@ test "overlapping parts fill as one shape" {
     assert fill(spots, [5, 10])?.coverage == [255, 255, 255]
 }
 
+/// Coverage of several closed contours, given by their corners.
+priv fn filled(contours: Vec<Vec<(i64, i64)>>) -> Vec<u8> fails { OutOfRange } {
+    let spots: Vec<Spot> = []
+    let ends: Vec<u64> = []
+    for c in contours {
+        for (x, y) in c { spots.push(Spot { x, y }) }
+        spots.push(Spot { x: c[0].0, y: c[0].1 })
+        ends.push(spots.len())
+    }
+    fill(spots, ends)?.coverage
+}
+
+/// An upright box from `left` to `right` in 1/8 px, one pixel high.
+priv fn upright(left: i64, right: i64) -> Vec<(i64, i64)> {
+    [(left * ONE / 8, 0), (right * ONE / 8, 0), (right * ONE / 8, ONE), (left * ONE / 8, ONE)]
+}
+
+priv fn backwards(move c: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    c.reverse()
+    c
+}
+
+test "overlaps inside a pixel count once" {
+    // Halves of a pixel that share a quarter cover three quarters.
+    assert filled([upright(0, 4), upright(2, 6)])? == [191]
+    assert filled([upright(2, 6), upright(0, 4)])? == [191]
+    assert filled([backwards(upright(0, 4)), backwards(upright(2, 6))])? == [191]
+    // One in the other, and the same one three times.
+    assert filled([upright(0, 6), upright(2, 4)])? == [191]
+    assert filled([upright(0, 4), upright(0, 4), upright(0, 4)])? == [128]
+    // Across the border of two pixels.
+    assert filled([upright(4, 10), upright(6, 12)])? == [128, 128]
+}
+
+test "contours of opposite directions leave a hole only where they overlap" {
+    // Side by side they fill the pixel.
+    assert filled([upright(0, 4), backwards(upright(4, 8))])? == [255]
+    // They share a quarter, which stays empty.
+    assert filled([upright(0, 4), backwards(upright(2, 6))])? == [128]
+    assert filled([upright(0, 4), backwards(upright(0, 4))])? == [0]
+    // A hole in two layers is filled by the second one.
+    assert filled([upright(0, 8), upright(0, 8), backwards(upright(2, 6))])? == [255]
+}
+
+test "crossing edges are cut where they cross" {
+    let whole = ONE
+    // Two triangles that turn the same way, each half of the pixel. Together they leave out a
+    // quarter above the diagonals.
+    let down: Vec<(i64, i64)> = [(0, 0), (whole, whole), (0, whole)]
+    let up: Vec<(i64, i64)> = [(whole, 0), (whole, whole), (0, whole)]
+    assert filled([down.clone(), up.clone()])? == [191]
+    // The other way round, the quarter that both cover is empty.
+    assert filled([down.clone(), backwards(up.clone())])? == [128]
+    // One contour that crosses itself, like a bow tie. Its halves turn in opposite directions.
+    assert filled([[(0, 0), (whole, whole), (whole, 0), (0, whole)]])? == [128]
+    // A star of five points, drawn in one go. The middle has winding 2 and is filled.
+    let star: Vec<(i64, i64)> = [(500, 0), (794, 905), (24, 345), (976, 345), (206, 905)]
+    let big = [(x * 8 * ONE / 1000, y * 8 * ONE / 1000) for (x, y) in star]
+    let sum = 0u64
+    for c in filled([move big])? { sum += c.to_u64() }
+    // Counted with 1,600 by 1,600 points: 17.99 pixels.
+    let area = sum.to_f64() / 255.0
+    assert area > 17.9 && area < 18.1
+}
+
+test "finding the border is paid for" {
+    let down = Edge { a: Spot { x: 0, y: 0 }, b: Spot { x: ONE, y: ONE }, sign: 1 }
+    let up = Edge { a: Spot { x: ONE, y: 0 }, b: Spot { x: 0, y: ONE }, sign: -1 }
+    let steps = 0u64
+    // They cross halfway: two stops with two edges each, and one swap.
+    assert outside([down, up], mut steps)?.len() == 4
+    assert steps == 17
+    let spent = MAX_STEPS
+    let refused: Option<Vec<Edge>> = try outside([down, up], mut spent)
+    assert refused.is_none()
+}
+
 test "bands do not change the result" {
     // 300 px wide and 600 high takes several bands. Every row of a slope is checked.
     let w = 300i64

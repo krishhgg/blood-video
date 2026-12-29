@@ -77,6 +77,8 @@ Unmodified files from [google/fonts](https://github.com/google/fonts) at commit 
 - Poppins Regular and Bold, from `ofl/poppins`. Copyright 2020 The Poppins Project Authors. Licence: `fixtures/fonts/poppins/OFL.txt`.
 - PT Serif Regular and Bold, from `ofl/ptserif`. Copyright 2010 ParaType Ltd. Licence: `fixtures/fonts/ptserif/OFL.txt`.
 
+`pkg/font/testdata/overlap_letters.ttf` is a changed font under the same licence: 17 letters of Gentium Plus Regular, from `ofl/gentiumplus` at the same commit, with other line metrics. Copyright 2003-2022 SIL International. It is renamed to Overlap Letters, because the licence reserves the names Gentium and SIL. Licence: `pkg/font/testdata/overlap_letters_OFL.txt`.
+
 ## Test projects
 
 The projects under `fixtures/` install these from npm. They are not copied into this repository and are not part of the renderer.
@@ -91,8 +93,8 @@ The projects under `fixtures/` install these from npm. They are not copied into 
 `tools/reference/` and the scripts in `pkg/font/testdata/` use these, from npm and PyPI. They are not copied into this repository and are not part of the renderer.
 
 - `playwright` and `playwright-core` 1.66.1, Apache-2.0.
-- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`. In `pkg/font/testdata/` it draws `glyphs.bin` and `look.bin` and measures `lines.tsv` and `colours.txt`. It also gave the table in `pkg/font/src/language.blood`.
+- Chrome Headless Shell 161.0.8219.4, which Playwright downloads. It is built from [Chromium](https://chromium.googlesource.com/chromium/src/+/main/LICENSE), BSD-3-Clause, with other open source parts under their own licences. It draws the pictures in `fixtures/layout/reference/`. In `pkg/font/testdata/` it draws `glyphs.bin`, `look.bin` and `overlap.bin` and measures `lines.tsv` and `colours.txt`. It also gave the table in `pkg/font/src/language.blood`.
 - `pngjs` 7.0.0, MIT.
-- [fontTools](https://github.com/fonttools/fonttools), MIT. Version 4.63.0 builds `look.ttf` in `pkg/font/testdata/` and the fonts for the language measurement. Version 4.69.1 builds the fonts for the feature measurement.
+- [fontTools](https://github.com/fonttools/fonttools), MIT. Version 4.63.0 builds `look.ttf`, `overlap.ttf` and `overlap_letters.ttf` in `pkg/font/testdata/` and the fonts for the language measurement. Version 4.69.1 builds the fonts for the feature measurement.
 - [uharfbuzz](https://github.com/trufont/uharfbuzz) 0.57.0, Apache-2.0. It contains [HarfBuzz](https://github.com/harfbuzz/harfbuzz) 15.0.0, under the Old MIT licence. The feature measurement compares Chromium with it.
 - The list of [OpenType language system tags](https://learn.microsoft.com/en-us/typography/opentype/spec/languagetags), copyright Microsoft. The language measurement reads the tags from it. The page is not copied here.

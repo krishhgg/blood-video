@@ -117,9 +117,21 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 | Black text | 32 | 64 | 95 | 125 | 156 | 187 | 220 |
 | White text | 44 | 80 | 112 | 143 | 172 | 201 | 230 |
 
+### Overlapping contours
+
+Many fonts build letters from contours that overlap. A mask counts such an area once. It fills by the nonzero rule: a spot is inside if the contours around it, plus 1 for each that turns one way and minus 1 for each that turns the other, do not add up to 0. So contours that turn the same way are one shape, and one that turns the other way cuts a hole.
+
+Chromium does the same, whether the font sets the overlap flags of the glyf table or not. `testdata/capture_overlaps.mjs` records it on Linux arm64 and `overlap_tests.blood` checks it:
+
+- 180 shapes of overlapping boxes, 60 of them composite glyphs: no pixel differs by more than 2 of 255.
+- 180 random shapes with slanted edges: the mean difference per edge pixel is 2.1 to 2.7, against 2.1 for triangles without overlaps. 10 of about 5,100 edge pixels differ by more than 64, and the most by 103. They are where contours of opposite directions meet, or where one contour crosses itself. Our values there are the exact area. Chromium gives more in some and less in others.
+- 17 letters of Gentium Plus at 16 and 48 px: SSIM of at least 0.992, ink within 2.2%.
+
+Poppins and PT Serif do not set the flags. In each of the four files one glyph changes through this rule.
+
 ### Where this comes from
 
-Both steps were worked out from Chromium's output for shapes that are not letters. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
+The two steps were worked out from Chromium's output for shapes that are not letters. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
@@ -195,19 +207,18 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 ## Speed and memory
 
-Glyphs per second on one core of an Arm Neoverse-V2 running Linux, release build, white text. Median of 5 runs of 1 second, with the four cases taking turns. The machine was busy, so single runs vary by up to 15%. The text is a 69-character English sentence.
+Glyphs per second of processor time on one core of an Arm Neoverse-V2 running Linux, release build, white text. Median of 3 runs of 1 second, with the four cases taking turns. The machine was busy, and runs differ by up to 11%. The text is a 69-character English sentence.
 
 | Font and size | Exact | Rounding only | Contrast only | Both |
 | --- | --- | --- | --- | --- |
-| Poppins Regular 12 px | 295,000 | 633,000 | 288,000 | **616,000** |
-| Poppins Regular 48 px | 124,000 | 274,000 | 118,000 | **241,000** |
-| Poppins Regular 160 px | 40,100 | 56,600 | 33,600 | **45,300** |
-| PT Serif Regular 12 px | 253,000 | 428,000 | 251,000 | **418,000** |
-| PT Serif Regular 48 px | 116,000 | 211,000 | 110,000 | **193,000** |
-| PT Serif Regular 160 px | 38,900 | 55,900 | 33,500 | **45,100** |
-| Peak memory of the process | 2.1 MB | 2.0 MB | 2.1 MB | **2.0 MB** |
+| Poppins Regular 12 px | 104,000 | 370,000 | 103,000 | **358,000** |
+| Poppins Regular 48 px | 51,000 | 189,000 | 49,300 | **175,000** |
+| Poppins Regular 160 px | 22,800 | 50,900 | 20,800 | **40,500** |
+| PT Serif Regular 12 px | 93,900 | 229,000 | 86,300 | **217,000** |
+| PT Serif Regular 48 px | 46,900 | 130,000 | 46,600 | **125,000** |
+| PT Serif Regular 160 px | 21,400 | 48,300 | 19,600 | **39,900** |
 
-Rounding makes drawing faster, because curves become fewer pieces. From the cache it is about 77 million glyphs per second in all cases. The process then peaked at 2.3 MB. The cache held at most 0.44 MB, for 58 masks at 160 px. Text in colours with different tones needs that once for each tone.
+Rounding makes drawing faster, because curves become fewer pieces. From the cache it is about 77 million glyphs per second in all cases. The process then peaked at 2.3 MB, and at 1.9 MB without the cache. The cache held at most 0.44 MB, for 58 masks at 160 px. Text in colours with different tones needs that once for each tone.
 
 ## Untrusted files
 
