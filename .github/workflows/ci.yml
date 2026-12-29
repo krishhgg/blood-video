@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, int/render]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -24,7 +24,7 @@ jobs:
       matrix:
         # Drafts leave macOS out of the list instead of skipping its job. GitHub counts a skipped required check as
         # passed, but a missing one blocks the merge.
-        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest", "ubuntu-24.04-arm"]' || '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]') }}
+        os: ${{ fromJSON((github.event.pull_request.draft || github.ref == 'refs/heads/int/render') && '["ubuntu-latest", "ubuntu-24.04-arm"]' || '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
