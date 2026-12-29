@@ -1,11 +1,11 @@
-/// These tests use the real library. They run when BLOOD_VIDEO_TEST_OPENH264 names a folder with it,
-/// and say that they were skipped otherwise. CI downloads it in a step of its own.
+/// The tests with the tag "openh264" use the real library. They run when BLOOD_VIDEO_TEST_OPENH264
+/// names a folder with it, and mark themselves as skipped otherwise.
 namespace bvideo.openh264
 
-priv fn test_library() -> Option<Library> needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { bvideo.contract.Diagnostic } {
+priv fn test_library() -> Option<Library> needs { Places, std.sys.Env, std.sys.Fs, std.test.Asserts } fails { bvideo.contract.Diagnostic } {
     let folder = std.sys.Env.var("BLOOD_VIDEO_TEST_OPENH264") ?? ""
     if folder.is_empty() {
-        std.sys.Stdio.eprintln("skipped: BLOOD_VIDEO_TEST_OPENH264 is not set")
+        std.test.skip("BLOOD_VIDEO_TEST_OPENH264 is not set")
         return .None
     }
     .Some(find(folder)?)
@@ -33,6 +33,7 @@ priv fn encode_all(library: Library, config: Config, frames: Vec<bvideo.contract
     (out, e.track()?, report)
 }
 
+@tag("openh264")
 @target(os: "linux")
 test "one packet comes out for each picture, with regular key pictures" {
     provide { std.sys.Host, std.Unsafe } { provide { Native } {
@@ -65,6 +66,7 @@ test "one packet comes out for each picture, with regular key pictures" {
     } }
 }
 
+@tag("openh264")
 @target(os: "linux")
 test "the same pictures give the same bytes, in RGBA, BGRA and I420" {
     provide { std.sys.Host, std.Unsafe } { provide { Native } {
@@ -100,6 +102,7 @@ test "the same pictures give the same bytes, in RGBA, BGRA and I420" {
     } }
 }
 
+@tag("openh264")
 @target(os: "linux")
 test "a frame that breaks a rule is refused" {
     provide { std.sys.Host, std.Unsafe } { provide { Native } {
@@ -133,6 +136,7 @@ test "a frame that breaks a rule is refused" {
     } }
 }
 
+@tag("openh264")
 @target(os: "linux")
 test "settings that the library cannot use are refused with a diagnostic" {
     provide { std.sys.Host, std.Unsafe } { provide { Native } {
@@ -157,12 +161,96 @@ test "settings that the library cannot use are refused with a diagnostic" {
     } }
 }
 
+/// Opens the library from these bytes and encodes one picture. Returns the error, or nothing.
+priv fn try_library(move bytes: std.bytes.Bytes) -> str needs { Native } {
+    try {
+        let _ = encode_all(Library { bytes }, small(), [flat(0)])?
+        ""
+    } catch {
+        bvideo.contract.Diagnostic { code, message, .. } => "$code $message",
+        e => why(e),
+    }
+}
+
 @target(os: "linux")
 test "a file that is no library is a diagnostic, not a crash" {
     provide { std.sys.Host, std.Unsafe } { provide { Native } {
-        for path in ["/dev/null", "/none/lib.so", "/proc/self/exe"] {
-            let code = try { Encoder.open(Library { path: path.clone() }, small())?.close(); "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
-            assert code == "BV6004"
+        for text in ["", "no library"] {
+            assert try_library(std.bytes.Bytes.from_vec(std.bytes.of_str(text))).starts_with("BV6004 this system cannot load the OpenH264 library: /proc/self/fd/")
+        }
+        let program = std.sys.Fs.read_regular_bounded("/proc/self/exe", std.u64.MAX)?
+        assert try_library(move program).starts_with("BV6004 this system cannot load")
+    } }
+}
+
+/// Builds the test library with this fault.
+priv fn build(path: str, bad: u32) -> std.bytes.Bytes needs { std.sys.Fs, std.sys.Process, std.test.Asserts } fails { std.sys.IoError } {
+    let clang = std.sys.command("clang")
+    for a in ["-shared", "-fPIC", "-w", "-DBAD=$bad", "-o", path.clone(), "pkg/openh264/testdata/bad_library.c"] { std.sys.arg(mut clang, a) }
+    let built = std.sys.Process.run_status(clang)?
+    assert built.status is .Code { code: 0 }
+    std.sys.Fs.read_regular_bounded(path, MAX_BYTES)?
+}
+
+@target(os: "linux")
+test "a GPU frame is invalid, because this encoder takes only CPU frames" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        let folder = std.r#test.TempDir.new()?
+        defer folder.close()?
+        let e = Encoder.open(Library { bytes: build(folder.join("good.so"), 0)? }, small())?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let picture = bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width: 64, height: 48 }
+        let error = try { e.encode(.Gpu { frame: bvideo.contract.GpuFrame { handle: 1, picture } }, 0, 1001, mut out)?; "" } catch { e => why(e) }
+        assert error == "invalid: this encoder takes CPU frames only" && out.is_empty()
+    } }
+}
+
+@target(os: "linux")
+test "the file that is loaded has the checked bytes and cannot change" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        // Larger than one write has to take.
+        let file = sealed_file(std.bytes.Bytes.from_vec(Vec.filled<u8>(3000000, 5)))?
+        defer { let _ = System.close(file) }
+        assert std.sys.Fs.read("/proc/self/fd/$file")? == Vec.filled<u8>(3000000, 5)
+        assert (try System.write(file, [1u8])).is_err()
+        assert (try System.control(file, 1033, 1)).is_err()
+    } }
+}
+
+@target(os: "linux")
+test "a library that does something wrong is an error, not a crash" {
+    let broken = "BV6004 the OpenH264 library does not work as expected:"
+    let no_picture = "the encoder gave no data for a picture"
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        let folder = std.r#test.TempDir.new()?
+        defer folder.close()?
+        for (bad, expected) in [
+            (0u32, ""),
+            (1, "$broken it says that it is version 3.7.0, not 2.7.0"),
+            (2, "$broken it says that it is version 2.6.0, not 2.7.0"),
+            (3, "$broken it says that it is version 2.7.1, not 2.7.0"),
+            (4, "BV6008 the OpenH264 library did not create an encoder (status -42)"),
+            (5, "$broken it created no encoder"),
+            (6, "BV6008 the OpenH264 library did not give its default settings (status -6)"),
+            (7, "BV6008 the OpenH264 library did not accept the settings (status -7)"),
+            (8, "$broken its encoder has no functions"),
+            (9, "$broken function 4 of its encoder is missing"),
+            (10, "the encoder gave 129 layers for a picture"),
+            (11, "the encoder gave 4294967295 layers for a picture"),
+            (12, no_picture),
+            (13, "the encoder gave 129 NAL units in a layer"),
+            (14, "the encoder gave 4294967295 NAL units in a layer"),
+            (15, "the encoder gave no sizes for its NAL units"),
+            (16, "the encoder gave no address for its NAL units"),
+            (17, "the encoder gave more bytes than a picture can have"),
+            (18, "the encoder gave more bytes than a picture can have"),
+            (21, "the encoder gave more bytes than a picture can have"),
+            (19, "the encoder failed with status -19"),
+            (20, "BV6004 this system cannot load the OpenH264 library: "),
+        ] {
+            let found = try_library(build(folder.join("bad.so"), bad)?)
+            if bad == 20 { assert found.starts_with(expected) && found.contains("WelsDestroySVCEncoder") } else { assert found == expected }
         }
     } }
 }

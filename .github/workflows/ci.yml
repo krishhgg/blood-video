@@ -67,12 +67,26 @@ jobs:
           text="The H.264 encoder tests with the real OpenH264 library did NOT run. The repository variable OPENH264_TERMS_ACCEPTED is not true, so nobody has agreed to Cisco's terms for CI, and the library was not downloaded."
           echo "::warning title=OpenH264 tests did not run::$text"
           echo "$text" >> "$GITHUB_STEP_SUMMARY"
+      # `--accept` is the owner's yes to Cisco's terms. The library comes from Cisco's server, `install`
+      # checks its SHA-256, and it goes to a new temporary folder that no cache or artifact takes.
       - name: Download Cisco's OpenH264 library for the encoder tests
         if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED == 'true'
-        run: BLOOD_VIDEO_DATA="$RUNNER_TEMP/openh264" blood run bvideo.openh264.main -- install --accept
-      - name: Test the H.264 encoder with the real library
-        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED == 'true'
-        run: BLOOD_VIDEO_TEST_OPENH264="$RUNNER_TEMP/openh264" blood test pkg/openh264
+        run: |
+          folder=$(mktemp -d)
+          for try in 1 2 3; do
+            if BLOOD_VIDEO_DATA="$folder" blood run bvideo.openh264.main -- install --accept; then
+              echo "BLOOD_VIDEO_DATA=$folder" >> "$GITHUB_ENV"
+              echo "BLOOD_VIDEO_TEST_OPENH264=$folder" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "Try $try of 3 failed."
+            sleep $((try * 10))
+          done
+          echo "::error title=No OpenH264 library::Cisco's OpenH264 library could not be installed in 3 tries. The reason is in the log of this step. If Cisco's server does not answer, run the job again later."
+          exit 1
+      - name: Run and count the OpenH264 tests
+        if: runner.os == 'Linux'
+        run: bash pkg/openh264/tools/count_tests.sh
 
   node:
     name: Node

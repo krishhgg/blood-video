@@ -2,19 +2,18 @@ namespace bvideo.openh264
 
 /// Downloads the library from Cisco into `folder`, checks it and turns it on. Call this only after
 /// the user has seen `NOTICE` and agreed. It uses the system's `curl` and `bzip2`.
-pub fn install(folder: str) -> () needs { std.sys.Fs, std.sys.Process } fails { bvideo.contract.Diagnostic } {
+pub fn install(folder: str) -> () needs { Places, std.sys.Fs, std.sys.Process } fails { bvideo.contract.Diagnostic } {
     let pin = Pin.here()?
-    std.sys.Fs.make_dir_all(folder) catch { e => fail disk(e) }
+    make_folder(folder)?
+    check_place(folder)?
     let (process, number) = std.sys.Fs.temp_seed(folder)
     let unpacked = std.path.join(folder, "download-$process-$number")
     let packed = "$unpacked.bz2"
     defer remove_quiet(packed)
     defer remove_quiet(unpacked)
 
-    let curl = std.sys.command("curl")
-    for a in ["--proto", "=https", "--fail", "--silent", "--show-error", "--max-time", "300", "--max-filesize", "$MAX_BYTES", "--output", packed.clone(), download_url(pin)] { std.sys.arg(mut curl, a) }
-    run(curl)?
-    if checksum(packed)? != pin.packed_sha256 { fail wrong_download() }
+    run(download_command(pin, packed))?
+    let _ = checked(packed, pin.packed_sha256)?
     let bzip2 = std.sys.command("bzip2")
     for a in ["--decompress", "--keep", packed.clone()] { std.sys.arg(mut bzip2, a) }
     run(bzip2)?
@@ -23,17 +22,42 @@ pub fn install(folder: str) -> () needs { std.sys.Fs, std.sys.Process } fails { 
 
 pub fn download_url(pin: Pin) -> str { "https://ciscobinary.openh264.org/${pin.name}.bz2" }
 
-/// Gives a downloaded file its place if it is the pinned one, and turns the library on.
-priv fn place(folder: str, pin: Pin, from_path: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
-    if checksum(from_path)? != pin.sha256 { fail wrong_download() }
-    std.sys.Fs.rename(from_path, library_path(folder, pin)) catch { e => fail disk(e) }
+priv fn download_command(pin: Pin, to: str) -> std.sys.Command {
+    let curl = std.sys.command("curl")
+    for a in ["--proto", "=https", "--fail", "--silent", "--show-error", "--max-time", "300", "--max-filesize", "$MAX_BYTES", "--output", to.clone(), download_url(pin)] { std.sys.arg(mut curl, a) }
+    curl
+}
+
+/// Writes the library to its place if the unpacked file is the pinned one, and turns it on.
+priv fn place(folder: str, pin: Pin, unpacked: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let bytes = checked(unpacked, pin.sha256)?
+    let ready = "$unpacked.new"
+    defer remove_quiet(ready)
+    write_private(ready, bytes) catch { e => fail disk(e) }
+    std.sys.Fs.rename(ready, library_path(folder, pin)) catch { e => fail disk(e) }
     turn(folder, true)?
+}
+
+/// Writes a new file that everyone may read (mode 644) and only we may change.
+priv fn write_private(path: str, bytes: [u8]) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0x1a4)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, bytes)?
+}
+
+/// The bytes of a downloaded file, if they have this SHA-256.
+priv fn checked(path: str, sha256: str) -> std.bytes.Bytes needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_BYTES) catch {
+        std.sys.IoError { kind: .Invalid, .. } => fail wrong_download(),
+        e => fail disk(e),
+    }
+    if sha256_hex(bytes) != sha256 { fail wrong_download() }
+    bytes
 }
 
 /// Deletes the library. The switch stays as it is.
 pub fn remove(folder: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
-    let path = library_path(folder, Pin.here()?)
-    if exists(path)? { std.sys.Fs.remove(path) catch { e => fail disk(e) } }
+    remove_if_there(library_path(folder, Pin.here()?))?
 }
 
 priv fn run(command: std.sys.Command) -> () needs { std.sys.Process } fails { bvideo.contract.Diagnostic } {

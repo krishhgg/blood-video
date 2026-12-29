@@ -4,12 +4,17 @@ namespace bvideo.openh264
 priv fn pretend(machine: u8) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("/proc/self")?
     let head = Vec.filled<u8>(64, 0)
+    head[4] = 2
+    head[5] = 1
     head[18] = machine
     std.sys.Fs.write("/proc/self/exe", head)?
     std.sys.Fs.make_dir_all("/data")?
 }
 
-priv fn find_code() -> str needs { std.sys.Fs } { try { let _ = find("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code } }
+/// Folders and files that belong to root, which no one else may change.
+layer SafePlaces: Places { fn look(_path: str) -> Info { Info { mode: 0x41ed, owner: 0 } } }
+
+priv fn find_code() -> str needs { Places, std.sys.Fs } { try { let _ = find("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code } }
 
 @target(os: "linux")
 test "each processor has its own file, and others have none" {
@@ -24,7 +29,7 @@ test "each processor has its own file, and others have none" {
 
 @target(os: "linux")
 test "a library is missing, off, wrong or ready, and each has its own answer" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.MemFs, SafePlaces } {
         pretend(183)?
         assert find_code() == "BV6001"
         std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1, 2, 3])?
@@ -84,12 +89,12 @@ test "the terms are complete and are in the notices file" {
 }
 
 test "every diagnostic of this package is valid" {
-    for d in [no_encoder(), disk(std.sys.io(.Denied, "/data")), wrong_download(), settings("a", "b"), refused("a", 1), cannot_load("a")] { assert d.is_valid() && !d.fix.is_empty() }
+    for d in [no_encoder(), missing(), wrong_file("/data"), disk(std.sys.io(.Denied, "/data")), wrong_download(), unsafe_place("/data", .Link), unsafe_place("/data", .Owner), unsafe_place("/data", .Writable), broken("a"), settings("a", "b"), refused("a", 1), cannot_load("a")] { assert d.is_valid() && !d.fix.is_empty() }
 }
 
 /// Runs a command as a user would, with a system that has no `curl` and may start nothing.
 priv fn run_command(args: Vec<str>, answer: str) -> (u8, str) {
-    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+    provide { std.sys.MemFs, SafePlaces, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
         pretend(183) ?? ()
         std.sys.Env.TestControl.set("BLOOD_VIDEO_DATA", "/data")
         std.sys.Stdio.CaptureControl.feed_text(answer)
@@ -113,10 +118,112 @@ test "nothing is downloaded without a clear yes" {
 
 @target(os: "linux")
 test "the switch and the status show who provides the library" {
-    for (name, answer) in [("status", "not installed"), ("disable", "turned off"), ("enable", "turned on")] {
+    for (name, answer) in [("status", "not installed"), ("disable", "turned off"), ("enable", "turned on"), ("remove", "deleted")] {
         let (status, text) = run_command([name.clone()], "")
         assert status == 0 && text.starts_with(PROVIDED_BY) && text.contains(answer)
     }
     let none: Vec<str> = []
     assert run_command(none, "").0 == 2 && run_command(["instal"], "").0 == 2 && run_command(["status", "--accept"], "").0 == 2
+}
+
+@target(os: "linux")
+test "a 32-bit program, or one with the high byte first, has no library" {
+    for (class, order) in [(1u8, 1u8), (2, 2)] {
+        provide { std.sys.MemFs } {
+            pretend(62)?
+            let head = std.sys.Fs.read("/proc/self/exe")?
+            head[4] = class
+            head[5] = order
+            std.sys.Fs.write("/proc/self/exe", head)?
+            assert (try Pin.here()).is_err()
+        }
+    }
+}
+
+test "the terms need no folder" {
+    provide { std.sys.MemFs, SafePlaces, std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.Process.Test } {
+        assert command(["notice"])? == 0 && std.sys.Stdio.CaptureControl.stdout_text()? == NOTICE
+    }
+}
+
+test "the download comes from Cisco and only over https" {
+    for pin in [linux_arm64(), linux_x64()] {
+        let c = download_command(pin, "/data/new")
+        assert c.program == "curl" && c.args.contains("https://ciscobinary.openh264.org/${pin.name}.bz2")
+        assert c.args[0] == "--proto" && c.args[1] == "=https"
+    }
+}
+
+/// Everyone may put files into the data folder, as in /tmp.
+layer OpenPlaces: Places { fn look(path: str) -> Info { Info { mode: if path == "/data" { 0x43ff } else { 0x41ed }, owner: 0 } } }
+
+/// The library file belongs to another user.
+layer StrangeFile: Places { fn look(path: str) -> Info { Info { mode: 0x41ed, owner: if path.ends_with(".so") { 4294967294 } else { 0 } } } }
+
+@target(os: "linux")
+test "an unsafe folder or file stops the use of the library, and an unsafe folder stops the download" {
+    provide { std.sys.MemFs, OpenPlaces, std.sys.Process.Test } {
+        pretend(183)?
+        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1])?
+        assert find_code() == "BV6009"
+        let code = try { install("/data")?; "" } catch { bvideo.contract.Diagnostic { code, .. } => code }
+        assert code == "BV6009"
+    }
+    provide { std.sys.MemFs, StrangeFile } {
+        pretend(183)?
+        std.sys.Fs.write("/data/libopenh264-2.7.0-linux-arm64.8.so", [1])?
+        assert find_code() == "BV6009"
+    }
+}
+
+test "a file or folder is safe if only we and root can change it" {
+    let (dir, file, link) = (0x4000u32, 0x8000u32, 0xa000u32)
+    for (mode, owner, above, expected) in [
+        (dir | 0x1ed, 1000u32, false, Option<Weakness>.None), (dir | 0x1ed, 0, true, .None), (file | 0x1a4, 1000, false, .None),
+        // The group may write, or everyone.
+        (dir | 0x1fd, 1000, false, .Some(Weakness.Writable)), (dir | 0x1ef, 1000, true, .Some(Weakness.Writable)),
+        (file | 0x1b4, 1000, false, .Some(Weakness.Writable)), (file | 0x1a6, 0, false, .Some(Weakness.Writable)),
+        // As /tmp: fine above our folder, but not as our folder.
+        (dir | 0x3ff, 0, true, .None), (dir | 0x3ff, 0, false, .Some(Weakness.Writable)),
+        (dir | 0x1ed, 1001, true, .Some(Weakness.Owner)), (dir | 0x3ff, 1001, true, .Some(Weakness.Owner)), (file | 0x1a4, 1001, false, .Some(Weakness.Owner)),
+        (link | 0x1ff, 1000, false, .Some(Weakness.Link)), (link | 0x1ff, 0, true, .Some(Weakness.Link)),
+    ] { assert weakness(Info { mode, owner }, 1000, above) == expected }
+}
+
+priv fn problem(path: str) -> str needs { Places } {
+    try { check_place(path)?; "" } catch { bvideo.contract.Diagnostic { code, message, .. } => "$code $message" }
+}
+
+@target(os: "linux")
+test "real folders are checked up to the root, and new ones are safe" {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close()?
+        let base = temp.path().clone()
+        let folder = "$base/a/b/c"
+        make_folder(folder)?
+        make_folder(folder)?
+        assert problem(folder) == ""
+        let pin = Pin { name: "lib.so", sha256: sha256_hex("right"), packed_sha256: "" }
+        std.sys.Fs.write("$folder/new", std.bytes.of_str("right"))?
+        place(folder, pin, "$folder/new")?
+        assert problem("$folder/lib.so") == "" && !std.sys.Fs.exists("$folder/new.new")?
+
+        let steps: Vec<(Vec<str>, str, str)> = [
+            (["chmod", "g+w", "$base/a"], "$folder/lib.so", "other users may write to $base/a"),
+            (["chmod", "g-w", "$base/a"], folder.clone(), ""),
+            (["ln", "-s", folder.clone(), "$base/link"], "$base/link", "$base/link is a symbolic link"),
+            (["ln", "-s", "$folder/lib.so", "$folder/link.so"], "$folder/link.so", "$folder/link.so is a symbolic link"),
+            (["chmod", "g+w", "$folder/lib.so"], "$folder/lib.so", "other users may write to $folder/lib.so"),
+            (["chmod", "g-w", "$folder/lib.so"], "$folder/lib.so", ""),
+        ]
+        for (args, path, expected) in steps {
+            let c = std.sys.command(args[0])
+            for a in args.view_of()[1..] { std.sys.arg(mut c, a) }
+            assert std.sys.Process.run_status(c)?.status is .Code { code: 0 }
+            assert problem(path) == (if expected.is_empty() { "" } else { "BV6009 the OpenH264 library is not used, because $expected" })
+        }
+        assert problem("$base/link/lib.so").ends_with("$base/link is a symbolic link")
+        assert problem("$base/none").starts_with("BV6006")
+    } }
 }

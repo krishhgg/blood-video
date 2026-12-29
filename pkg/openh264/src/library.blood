@@ -32,8 +32,9 @@ priv fn linux_x64() -> Pin {
 /// Larger than any of Cisco's files. A larger file is certainly not one of them.
 priv const MAX_BYTES: u64 = 16777216
 
-/// A library file whose bytes are the pinned ones.
-pub struct Library { priv path: str }
+/// The bytes of the pinned library. The encoder loads these and does not read the file again, so
+/// nobody can exchange the library after the check.
+pub struct Library { priv bytes: std.bytes.Bytes }
 
 @derive(Copy, Eq, Show)
 pub enum State { Missing, Off, Ready }
@@ -45,6 +46,8 @@ pub fn Pin.here() -> Pin needs { std.sys.Fs } fails { bvideo.contract.Diagnostic
         let fd = std.sys.Fs.open("/proc/self/exe", .Read) catch { _ => fail no_encoder() }
         defer std.sys.Fs.close_quiet(move fd)
         let head = std.sys.Fs.read_exact_at(fd, 0, 20) catch { _ => fail no_encoder() }
+        // Bytes 4 and 5: a 64-bit program, with the low byte first.
+        if head[4] != 2 || head[5] != 1 { fail no_encoder() }
         if head[18] == 183 && head[19] == 0 { return linux_arm64() }
         if head[18] == 62 && head[19] == 0 { return linux_x64() }
     }
@@ -66,33 +69,40 @@ pub fn state(folder: str, pin: Pin) -> State needs { std.sys.Fs } fails { bvideo
 pub fn turn(folder: str, on: bool) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
     let path = switch_path(folder)
     if on {
-        if exists(path)? { std.sys.Fs.remove(path) catch { e => fail disk(e) } }
+        remove_if_there(path)?
     } else {
-        std.sys.Fs.make_dir_all(folder) catch { e => fail disk(e) }
+        make_folder(folder)?
         std.sys.Fs.write(path, []) catch { e => fail disk(e) }
     }
 }
 
 /// The checked library, or a diagnostic that says what to do.
-pub fn find(folder: str) -> Library needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+pub fn find(folder: str) -> Library needs { Places, std.sys.Fs } fails { bvideo.contract.Diagnostic } {
     let pin = Pin.here()?
     match state(folder, pin)? {
         .Off => fail report("BV6002", "the OpenH264 library is turned off", "Run `openh264 enable`, or choose an output without H.264."),
-        .Missing => fail report("BV6001", "this needs Cisco's OpenH264 library, which is not installed", "Run `openh264 install`. It shows Cisco's terms and asks before it downloads anything."),
+        .Missing => fail missing(),
         .Ready => {},
     }
     let path = library_path(folder, pin)
-    if checksum(path)? != pin.sha256 { fail report("BV6003", "the library file $path is damaged or is not Cisco's version $VERSION", "Run `openh264 install` to replace it.") }
-    Library { path }
-}
-
-/// SHA-256 as lowercase hex. A file that is too large has none.
-priv fn checksum(path: str) -> str needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
-    let bytes = std.sys.Fs.read_regular_bounded(path, MAX_BYTES) catch {
-        std.sys.IoError { kind: .Invalid, .. } => return "",
+    // The folder comes first, because its rules are stricter than those for the folders above it.
+    check_place(folder)?
+    check_place(path)?
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_BYTES) catch {
+        std.sys.IoError { kind: .NotFound, .. } => fail missing(),
+        std.sys.IoError { kind: .Invalid, .. } => fail wrong_file(path),
         e => fail disk(e),
     }
-    sha256_hex(bytes)
+    if sha256_hex(bytes) != pin.sha256 { fail wrong_file(path) }
+    Library { bytes }
+}
+
+priv fn missing() -> bvideo.contract.Diagnostic {
+    report("BV6001", "this needs Cisco's OpenH264 library, which is not installed", "Run `openh264 install`. It shows Cisco's terms and asks before it downloads anything.")
+}
+
+priv fn wrong_file(path: str) -> bvideo.contract.Diagnostic {
+    report("BV6003", "the library file $path is damaged or is not Cisco's version $VERSION", "Run `openh264 install` to replace it.")
 }
 
 priv fn sha256_hex(data: [u8]) -> str {
@@ -104,6 +114,14 @@ priv fn sha256_hex(data: [u8]) -> str {
 }
 
 priv fn exists(path: str) -> bool needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } { std.sys.Fs.exists(path) catch { e => fail disk(e) } }
+
+/// Another process may delete the same file at the same time.
+priv fn remove_if_there(path: str) -> () needs { std.sys.Fs } fails { bvideo.contract.Diagnostic } {
+    std.sys.Fs.remove(path) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return,
+        e => fail disk(e),
+    }
+}
 
 priv fn no_encoder() -> bvideo.contract.Diagnostic {
     report("BV6005", "there is no H.264 encoder for this kind of computer yet", "Use Linux on x86-64 or arm64, or choose an output without H.264.")

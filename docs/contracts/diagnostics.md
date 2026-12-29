@@ -64,10 +64,11 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6001 | H.264 needs the OpenH264 library, which is not installed |
 | BV6002 | The OpenH264 library is turned off |
 | BV6003 | The OpenH264 file is damaged or not the pinned version |
-| BV6004 | The system cannot load the OpenH264 library |
+| BV6004 | The system cannot load the OpenH264 library, or the library does not work as expected |
 | BV6005 | No H.264 encoder for this kind of computer |
 | BV6006 | Cannot use the folder or file of the OpenH264 library |
 | BV6007 | The OpenH264 download failed or was not the pinned file |
 | BV6008 | The H.264 encoder does not take this picture size or setting |
+| BV6009 | Other users could change the OpenH264 library or a folder above it, or it is a symbolic link |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

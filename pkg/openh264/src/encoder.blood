@@ -11,6 +11,12 @@ priv extern service System {
     fn find_symbol(library: Address, name: std.ffi.CStr) -> Option<Address> = "dlsym"
     fn last_error() -> Option<std.ffi.CStr> = "dlerror"
     fn copy_out(@ptr mut to: [u8], from: Address, count: std.ffi.CSize) -> Address = "memcpy"
+    fn look(folder: i32, path: std.ffi.CStr, flags: i32, wanted: u32, @ptr mut out: [u8]) -> i32 fails { std.os.Errno } = "statx"
+    fn close_library(library: Address) -> i32 = "dlclose"
+    fn memory_file(name: std.ffi.CStr, flags: u32) -> i32 fails { std.os.Errno } = "memfd_create"
+    fn write(file: i32, bytes: [u8]) -> i64 fails { std.os.Errno } = "write"
+    fn control(file: i32, command: i32, ...value: i32) -> i32 fails { std.os.Errno } = "fcntl"
+    fn close(file: i32) -> i32 = "close"
     fn find_byte(@ptr within: [u8], byte: i32, count: std.ffi.CSize) -> Option<Address> = "memchr"
 }
 
@@ -28,7 +34,7 @@ priv extern service Codec {
 }
 
 /// The services that an encoder needs.
-pub bundle Native = { System, Codec }
+pub bundle Native = { System, Codec, SystemPlaces }
 
 // Positions of functions in the encoder's table, from `ISVCEncoderVtbl` in codec_api.h.
 priv const F_INITIALIZE: u64 = 1
@@ -67,6 +73,9 @@ priv const L_COLOR: u64 = 184
 priv const RESULT_SIZE: u64 = 7192
 priv const R_LAYER_COUNT: u64 = 0
 priv const R_LAYERS: u64 = 8
+/// Room for layers in the struct, and the header's limit for the units of one layer.
+priv const MAX_LAYERS: u64 = 128
+priv const MAX_UNITS: u64 = 128
 priv const R_FRAME_TYPE: u64 = 7176
 priv const RESULT_LAYER_SIZE: u64 = 56
 priv const RL_UNIT_COUNT: u64 = 16
@@ -112,6 +121,7 @@ pub linear struct Encoder {
     priv config: Config
     priv timescale: u32
     priv name: str
+    priv code: Address
     priv destroy: Address
     priv table: Vec<Address>
     priv handle: Address
@@ -134,39 +144,47 @@ pub fn Encoder.open(library: Library, config: Config) -> Encoder needs { Native 
     }
 
     let code = load(library)?
+    errdefer { let _ = System.close_library(code) }
     let version = Vec.filled<u8>(16, 0)
     Codec.version(symbol(code, c"WelsGetCodecVersionEx")?.raw, mut version)
-    let name = "OpenH264 ${u32_at(version, 0)}.${u32_at(version, 4)}.${u32_at(version, 8)}"
+    let found = "${u32_at(version, 0)}.${u32_at(version, 4)}.${u32_at(version, 8)}"
+    // The positions of all fields below are those of this version.
+    if found != VERSION { fail broken("it says that it is version $found, not $VERSION") }
 
     let destroy = symbol(code, c"WelsDestroySVCEncoder")?
     let made = Vec.filled<u8>(8, 0)
-    if Codec.create(symbol(code, c"WelsCreateSVCEncoder")?.raw, mut made) != 0 { fail refused("create an encoder", 0) }
-    let handle = Address { raw: u64_at(made, 0) }
+    let status = Codec.create(symbol(code, c"WelsCreateSVCEncoder")?.raw, mut made)
+    if status != 0 { fail refused("create an encoder", status) }
+    let .Some(handle) = address_at(made, 0) else { fail broken("it created no encoder") }
     errdefer Codec.destroy(destroy.raw, handle)
     // The object starts with the address of its table of functions.
-    let table_at = read(handle, 8)
-    let entries = read(Address { raw: u64_at(table_at, 0) }, F_COUNT * 8)
+    let .Some(table_at) = address_at(read(handle, 8), 0) else { fail broken("its encoder has no functions") }
+    let entries = read(table_at, F_COUNT * 8)
+    for i in [F_INITIALIZE, F_DEFAULTS, F_UNINITIALIZE, F_ENCODE, F_SET_OPTION] {
+        if address_at(entries, i * 8) is .None { fail broken("function $i of its encoder is missing") }
+    }
     let table = [Address { raw: u64_at(entries, i * 8) } for i in 0..F_COUNT]
 
     // The library writes its warnings to stderr unless it is told not to. We report what matters.
     let _ = Codec.set_option(table[F_SET_OPTION].raw, handle, OPTION_TRACE_LEVEL, [0, 0, 0, 0])
     let s = Vec.filled<u8>(SETTINGS_SIZE, 0)
-    let status = Codec.defaults(table[F_DEFAULTS].raw, handle, mut s)
+    status = Codec.defaults(table[F_DEFAULTS].raw, handle, mut s)
     if status != 0 { fail refused("give its default settings", status) }
     fill_settings(mut s, config)
     status = Codec.initialize(table[F_INITIALIZE].raw, handle, s)
     if status != 0 { fail refused("accept the settings", status) }
 
     Encoder {
-        config, timescale: rate.num().to_u32(), name, destroy, table, handle, rules: bvideo.contract.FrameRules.new(),
+        config, timescale: rate.num().to_u32(), name: "OpenH264 $found", code, destroy, table, handle, rules: bvideo.contract.FrameRules.new(),
         converted: [], uploaded: 0, sets: Sets { sps: [], pps: [] }, frames: 0, packets: 0,
     }
 }
 
 pub fn Encoder.close(move e: Encoder) needs { Native } {
-    let Encoder { destroy, table, handle, .. } = move e
+    let Encoder { code, destroy, table, handle, .. } = move e
     let _ = Codec.uninitialize(table[F_UNINITIALIZE].raw, handle)
     Codec.destroy(destroy.raw, handle)
+    let _ = System.close_library(code)
 }
 
 pub fn Encoder.acquire(mut _e: Encoder, _timeout_ms: u32) -> bvideo.contract.Target { bvideo.contract.Target.CpuBuffer }
@@ -178,7 +196,7 @@ pub fn Encoder.release(mut e: Encoder, surface: bvideo.contract.GpuFrame) -> () 
 pub fn Encoder.encode(mut e: Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) -> () needs { Native } fails { bvideo.contract.MediaError } {
     let cpu: bvideo.contract.CpuFrame = match frame {
         .Cpu { frame: planes } => planes,
-        .Gpu { .. } => fail unsupported("this encoder takes CPU frames only"),
+        .Gpu { .. } => fail invalid("this encoder takes CPU frames only"),
     }
     if cpu.picture.width != e.config.width || cpu.picture.height != e.config.height { fail invalid("the picture does not have the size that the encoder was opened with") }
     if cpu.picture.format is .Nv12 { fail unsupported("this encoder does not take NV12") }
@@ -231,16 +249,25 @@ priv fn Encoder.run(mut e: Encoder, bytes: [u8], planes: Vec<bvideo.contract.Pla
     let status = Codec.encode(e.table[F_ENCODE].raw, e.handle, p, mut r)
     if status != 0 { fail failed("the encoder failed with status $status") }
 
+    let layers = u32_at(r, R_LAYER_COUNT).to_u64()
+    if layers > MAX_LAYERS { fail failed("the encoder gave $layers layers for a picture") }
+    // No picture needs more bytes than this. A wrong length could make us read past the library's memory.
+    let room = blocks(width).to_u64() * blocks(height).to_u64() * 768 + 65536
     let data: Vec<u8> = []
-    for layer in 0..u32_at(r, R_LAYER_COUNT).to_u64() {
+    for layer in 0..layers {
         let at = R_LAYERS + layer * RESULT_LAYER_SIZE
         let count = u32_at(r, at + RL_UNIT_COUNT).to_u64()
-        let sizes = read(Address { raw: u64_at(r, at + RL_UNIT_SIZES) }, count * 4)
-        let from = u64_at(r, at + RL_BYTES)
+        if count == 0 { continue }
+        if count > MAX_UNITS { fail failed("the encoder gave $count NAL units in a layer") }
+        let .Some(sizes_at) = address_at(r, at + RL_UNIT_SIZES) else { fail failed("the encoder gave no sizes for its NAL units") }
+        let .Some(from) = address_at(r, at + RL_BYTES) else { fail failed("the encoder gave no address for its NAL units") }
+        let sizes = read(sizes_at, count * 4)
         for i in 0..count {
             let length = u32_at(sizes, i * 4).to_u64()
-            e.sets.take(read(Address { raw: from }, length), mut data)?
-            from += length
+            if length > room { fail failed("the encoder gave more bytes than a picture can have") }
+            room -= length
+            e.sets.take(read(from, length), mut data)?
+            from = Address { raw: from.raw + length }
         }
     }
     e.sets.check(data)?
@@ -256,8 +283,8 @@ priv fn address_of(bytes: [u8]) -> Address needs { System } fails { bvideo.contr
 
 /// Adds one NAL unit, which has a start code, to the packet, or keeps it if it is a parameter set.
 priv fn Sets.take(mut s: Sets, unit: [u8], mut data: Vec<u8>) -> () fails { bvideo.contract.MediaError } {
-    let start: u64 = if unit.len() > 4 && unit[0] == 0 && unit[1] == 0 && unit[2] == 1 { 3 } else { 4 }
-    if unit.len() <= start || unit[start - 1] != 1 { fail failed("the encoder gave a damaged NAL unit") }
+    let start: u64 = if unit.starts_with([0u8, 0, 1]) { 3 } else if unit.starts_with([0u8, 0, 0, 1]) { 4 } else { unit.len() }
+    if unit.len() <= start { fail failed("the encoder gave a damaged NAL unit") }
     let body = unit[start..]
     let kind = body[0] & 31
     if kind == 7 {
@@ -330,14 +357,36 @@ priv fn fill_settings(mut s: Vec<u8>, config: Config) {
     for i in 0..color.len() { s[S_LAYER + L_COLOR + i] = color[i] }
 }
 
-/// Opens the checked file. It stays loaded until the program ends.
+/// Loads exactly the checked bytes. The caller closes the library.
 priv fn load(library: Library) -> Address needs { Native } fails { bvideo.contract.Diagnostic } {
+    let file = sealed_file(library.bytes)?
+    defer { let _ = System.close(file) }
     provide { std.mem.Arena } {
-        let path = std.ffi.CStr.from_str(library.path) catch { _ => fail cannot_load("its path contains a zero byte") }
+        let path = std.ffi.CStr.from_str("/proc/self/fd/$file") catch { _ => fail cannot_load("its path contains a zero byte") }
         // Flag 2: resolve every symbol now, so that a missing one is an error here.
         let .Some(code) = System.open_library(path, 2) else { fail cannot_load(load_error()) }
         code
     }
+}
+
+/// A file with these bytes that exists only in memory and that nobody can change, not even we.
+priv fn sealed_file(bytes: std.bytes.Bytes) -> i32 needs { Native } fails { bvideo.contract.Diagnostic } {
+    // Flags 1 and 2: programs that we start do not get the file, and it can be sealed.
+    let file = System.memory_file(c"openh264", 3) catch { std.os.Errno { code } => fail no_memory_file("made", code) }
+    errdefer { let _ = System.close(file) }
+    let done: u64 = 0
+    while done < bytes.len() {
+        let count = System.write(file, bytes.view_of()[done..]) catch { std.os.Errno { code } => fail no_memory_file("written", code) }
+        if count <= 0 { fail no_memory_file("written", 0) }
+        done += count.to_u64()
+    }
+    // Command 1033 adds seals. 15: no writing, growing, shrinking, or change of the seals.
+    let _ = System.control(file, 1033, 15) catch { std.os.Errno { code } => fail no_memory_file("sealed", code) }
+    file
+}
+
+priv fn no_memory_file(what: str, code: i32) -> bvideo.contract.Diagnostic {
+    report("BV6004", "the OpenH264 library cannot be loaded, because a file in memory cannot be $what: ${std.sys.io_of(code, "").kind.message()}", "Free some memory. Linux 3.17 or newer is needed.")
 }
 
 priv fn symbol(code: Address, name: std.ffi.CStr) -> Address needs { Native } fails { bvideo.contract.Diagnostic } {
@@ -364,6 +413,12 @@ priv fn u32_at(b: [u8], at: u64) -> u32 { b[at].to_u32() | b[at + 1].to_u32() <<
 
 priv fn u64_at(b: [u8], at: u64) -> u64 { u32_at(b, at).to_u64() | u32_at(b, at + 4).to_u64() << 32 }
 
+/// An address in the library's answer. Null gives nothing.
+priv fn address_at(b: [u8], at: u64) -> Option<Address> {
+    let raw = u64_at(b, at)
+    if raw == 0 { .None } else { .Some(Address { raw }) }
+}
+
 priv fn invalid(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
 
 priv fn unsupported(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Unsupported { why: why.clone() } }
@@ -374,6 +429,10 @@ priv fn settings(message: str, fix: str) -> bvideo.contract.Diagnostic { report(
 
 priv fn refused(what: str, status: i32) -> bvideo.contract.Diagnostic {
     report("BV6008", "the OpenH264 library did not $what (status $status)", "Try a smaller picture or other encoder settings.")
+}
+
+priv fn broken(why: str) -> bvideo.contract.Diagnostic {
+    report("BV6004", "the OpenH264 library does not work as expected: $why", "Run `openh264 install` to replace it.")
 }
 
 priv fn cannot_load(why: str) -> bvideo.contract.Diagnostic {
@@ -412,7 +471,7 @@ test "units from the library are sorted and checked" {
     assert take_error(mut s, [0, 0, 0, 1, 0x67, 100, 0, 41], mut data) == changed
     let damaged = "the encoder gave a damaged NAL unit"
     let empty: Vec<u8> = []
-    for unit in [empty.clone(), [0u8, 0, 0, 1], [0u8, 0, 0, 2, 0x65], [0u8, 0, 1]] { assert take_error(mut s, unit, mut data) == damaged }
+    for unit in [empty.clone(), [0u8, 0, 0, 1], [0u8, 0, 0, 2, 0x65], [0u8, 0, 1], [9u8, 9, 9, 1, 0x65], [0u8, 0, 9, 1, 0x65], [0u8, 9, 0, 1, 0x65], [9u8, 0, 0, 1, 0x65]] { assert take_error(mut s, unit, mut data) == damaged }
     assert check_error(s, empty) == "the encoder gave no data for a picture"
 }
 
@@ -420,4 +479,18 @@ test "each slice gets a thread, whatever the machine has" {
     let s = Vec.filled<u8>(SETTINGS_SIZE, 0)
     fill_settings(mut s, Config { width: 64, height: 48, rate: timeline.Timebase.NTSC_29_97, slices: 3 })
     assert u32_at(s, S_THREADS) & 0xffff == 3
+}
+
+test "the settings make a steady High stream that is tagged BT.709" {
+    // Every byte starts as 9, so a setting that is not written shows.
+    let s = Vec.filled<u8>(SETTINGS_SIZE, 9)
+    fill_settings(mut s, Config { width: 64, height: 48, rate: timeline.Timebase.NTSC_29_97, qp: 21, key_interval: 7, slices: 3 })
+    for (at, value) in [
+        (S_USAGE, 0u32), (S_WIDTH, 64), (S_HEIGHT, 48), (S_RATE_CONTROL, 0xffffffff), (S_KEY_INTERVAL, 7), (S_ID_STRATEGY, 0), (S_CABAC, 1),
+        (S_LAYER + L_WIDTH, 64), (S_LAYER + L_HEIGHT, 48), (S_LAYER + L_PROFILE, 100), (S_LAYER + L_QP, 21), (S_LAYER + L_SLICE_MODE, 1), (S_LAYER + L_SLICE_COUNT, 3),
+    ] { assert u32_at(s, at) == value }
+    // 30000/1001 as a 32-bit float.
+    assert u32_at(s, S_FRAME_RATE) == 0x41efc29f && u32_at(s, S_LAYER + L_FRAME_RATE) == 0x41efc29f
+    for at in [S_FRAME_SKIP, S_LOAD_BALANCING, S_ADAPTIVE_QP, S_SCENE_CHANGE] { assert s[at] == 0 }
+    assert s.view_of()[S_LAYER + L_COLOR..S_LAYER + L_COLOR + 7].eq([1u8, 5, 0, 1, 1, 1, 1])
 }

@@ -30,23 +30,24 @@ pub fn data_folder() -> str needs { std.sys.Env } fails { bvideo.contract.Diagno
 }
 
 /// Runs one command and returns the program's exit status.
-priv fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { bvideo.contract.Diagnostic, std.sys.IoError } {
+priv fn command(args: Vec<str>) -> u8 needs { Places, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { bvideo.contract.Diagnostic, std.sys.IoError } {
     let accepted = args.len() == 2 && args[0] == "install" && args[1] == "--accept"
     if args.len() != 1 && !accepted {
         std.sys.Stdio.write_err_bytes(USAGE)?
         return 2
     }
-    let folder = data_folder()?
     if args[0] == "notice" {
         std.sys.Stdio.write_out(NOTICE)?
         return 0
     }
+    let folder = data_folder()?
     if args[0] == "status" {
         let pin = Pin.here()?
         let text = match state(folder, pin)? { .Missing => "not installed", .Off => "turned off", .Ready => "installed and turned on" }
-        std.sys.Stdio.write_out("$PROVIDED_BY\nVersion $VERSION: $text\nFile: ${library_path(folder, pin)}\n")?
-        // Says so if the file is not the right one.
+        std.sys.Stdio.write_out("$PROVIDED_BY\n")?
+        // Fails here if the file cannot be used, before we call it installed.
         if text == "installed and turned on" { let _ = find(folder)? }
+        std.sys.Stdio.write_out("Version $VERSION: $text\nFile: ${library_path(folder, pin)}\n")?
         return 0
     }
     if args[0] == "install" {
@@ -72,7 +73,7 @@ priv fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.P
     }
     if args[0] == "remove" {
         remove(folder)?
-        std.sys.Stdio.write_out("Removed.\n")?
+        std.sys.Stdio.write_out("$PROVIDED_BY\nThe library is now deleted.\n")?
         return 0
     }
     std.sys.Stdio.write_err_bytes(USAGE)?
@@ -80,7 +81,7 @@ priv fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.P
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.Unsafe } { provide { Native } {
         try { command(std.os.args())? } catch {
             bvideo.contract.Diagnostic { code, severity, feature, message, source, fix } => {
                 std.sys.Stdio.eprintln(bvideo.contract.Diagnostic { code, severity, feature, message, source, fix }.to_text().trim())
@@ -91,5 +92,5 @@ pub fn main() -> u8 {
                 1
             }
         }
-    }
+    } }
 }
