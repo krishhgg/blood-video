@@ -7,7 +7,7 @@ priv fn read_all(move data: Vec<u8>) -> u64 {
         let seen = f.family().len()
         for g in 0..std.num.min(f.glyph_count(), 8) {
             seen += (try f.outline(g)).ok().map({ move o => o.points.len() }).unwrap_or(0)
-            seen += (try f.mask(g, 12 * ONE, 7, 9)).ok().map({ move m => m.width }).unwrap_or(0)
+            seen += (try f.mask(g, 12 * ONE, 7, 9, Tone.of(9, 99, 199))).ok().map({ move m => m.width }).unwrap_or(0)
         }
         for c in 0..0x80 { seen += (f.glyph_id(c.to_u32()) ?? 0).to_u64() }
         for text in ["ABC AB", "AB"] {

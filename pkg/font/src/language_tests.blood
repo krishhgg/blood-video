@@ -1,0 +1,57 @@
+namespace font
+
+priv fn systems(tag: str) -> str {
+    let l = Language.of(tag)
+    if !l.known { return "unknown" }
+    let names = ""
+    for s in l.systems {
+        if s != 0 { names.push(tag_text(s)) }
+    }
+    names.replace("  ", " ").trim()
+}
+
+// Every expectation was measured in Chromium with testdata/capture_languages.mjs.
+test "language tags pick the language systems that Chromium picks" {
+    let cases: [(str, str); 14] = [
+        ("en", "ENG"), ("en-US", "ENG"), ("RO_ro", "ROM"), ("ro-Latn-MD", "MOL ROM"), ("mo", "MOL ROM"),
+        ("sr-Latn", "SRB"), ("sh", "BOS HRV SRB"), ("ga", "IRI IRT"), ("ga-Latg", "IRT"), ("ba", "BSH"),
+        ("ii", "YIM"), ("", "ENG"), ("xx", ""), ("und", ""),
+    ]
+    for (tag, expected) in cases { assert systems(tag) == expected }
+}
+
+test "tags without a measurement are unknown" {
+    for tag in ["el-polyton", "en-fonipa", "ron", "zh-Hant", "x-private", "ro-", "-", "日本"] { assert systems(tag) == "unknown" }
+}
+
+/// A sample font whose Romanian rules, and only those, turn "AB" into a ligature.
+priv fn romanian() -> Vec<u8> { with_system(0x524F, 0x4D20) }
+
+/// The same for any language system, given as the two halves of its tag.
+priv fn with_system(high: i64, low: i64) -> Vec<u8> {
+    // Script list at 10: latn, no default system, one other at 10 with feature 0.
+    let scripts = words([1, 0x6C61, 0x746E, 8, 0, 1, high, low, 10, 0, 0xFFFF, 1, 0])
+    let features = join([words([1]), std.bytes.of_str("locl"), words([8, 0, 1, 0])])
+    let sub = ligature()
+    let start = 10 + scripts.len().to_i64()
+    let lookups = start + features.len().to_i64()
+    sample_with("GSUB", join([words([1, 0, 10, start, lookups]), move scripts, move features, words([1, 4, 4, 0, 1, 8]), move sub]))
+}
+
+test "text without a language is English" {
+    let f = parse(with_system(0x454E, 0x4720))?
+    assert refused(f, "AB", ShapeOptions {})? == .Some(.Substitution)
+    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("")) })? == .Some(.Substitution)
+    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("de")) })? == .None
+}
+
+test "rules of the chosen language are reported and others are not" {
+    let f = parse(romanian())?
+    let ro = ShapeOptions { language: .Some(Language.of("ro")) }
+    assert refused(f, "AB", ro)? == .Some(.Substitution)
+    assert refused(f, "BA", ro)? == .None
+    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("en")) })? == .None
+    assert refused(f, "AB", ShapeOptions {})? == .None
+    assert refused(f, "AB", ShapeOptions { language: .Some(Language.of("ron")) })? == .Some(.Language)
+    assert refused(f, "BA", ShapeOptions { language: .Some(Language.of("ron")) })? == .None
+}

@@ -220,7 +220,7 @@ priv fn cost(body: Vec<u8>, ids: [u64], step: u64) -> u64 fails { Malformed } {
     let t = Table { tag: GPOS, at: 0, len: body.len() }
     let work = 1_000_000u64
     match step {
-        0 => { default_language(body, t, LATN, mut work)? },
+        0 => { language_system(body, t, LATN, NO_LANGUAGE, mut work)? },
         1 => { class_of(body, t, 2, 500, mut work)? },
         2 => { coverage(body, t, 2, 500, mut work)? },
         5 => { read_lookup(body, t, 0, mut work)? },
