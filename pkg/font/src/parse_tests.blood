@@ -84,9 +84,9 @@ test "missing tables are named" {
     assert verdict([]) == "file Problem.Truncated"
 }
 
-test "messages say what is unsupported" {
-    let u = Unsupported { feature: .VariableFont, tag: "fvar" }
-    assert u.message() == "unsupported: variable fonts (fvar)"
+test "messages say what is unsupported and where" {
+    let u = Unsupported { feature: .MissingGlyph, at: 3, codepoint: 0x20AC }
+    assert u.message() == "unsupported: characters missing from the font at byte 3, U+20AC"
 }
 
 test "character maps can list glyphs one by one" {

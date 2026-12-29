@@ -48,6 +48,20 @@ priv fn u32_at(d: [u8], t: Table, at: u64) -> u64 fails { Malformed } {
     (u16_at(d, t, at)? << 16) | u16_at(d, t, at + 2)?
 }
 
+/// Where the 16-bit offset at `field` leads, counted from `base`. An offset of 0 means that the font
+/// leaves the part out, and gives 0. No part can start there, since a table begins with its header.
+priv fn follow(d: [u8], t: Table, base: u64, field: u64) -> u64 fails { Malformed } {
+    let offset = u16_at(d, t, field)?
+    if offset == 0 { 0 } else { base + offset }
+}
+
+/// The same for a part that must be there.
+priv fn part_at(d: [u8], t: Table, base: u64, field: u64) -> u64 fails { Malformed } {
+    let at = follow(d, t, base, field)?
+    if at == 0 { fail malformed(t, field, .BadValue) }
+    at
+}
+
 /// Work left for one request, counted in reads of a few bytes. A hostile font can point many rules at the same bytes, so its size
 /// alone does not bound the time spent reading it.
 priv fn spend(mut work: u64, n: u64, t: Table, at: u64) fails { Malformed } {
@@ -55,6 +69,11 @@ priv fn spend(mut work: u64, n: u64, t: Table, at: u64) fails { Malformed } {
         fail malformed(t, at, .TooComplex)
     }
     work -= n
+}
+
+/// `a * b / c` rounded to nearest, halves up. `c` must be positive.
+priv fn mul_div(a: i64, b: i64, c: i64) -> i64 {
+    floor_div(a * b + c / 2, c)
 }
 
 priv fn floor_div(a: i64, b: i64) -> i64 {

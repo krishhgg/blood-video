@@ -1,0 +1,183 @@
+namespace font
+
+// Browsers replace some glyphs by default. This file does not replace anything. It only finds out
+// whether the font would, so that such text is reported and never drawn with the wrong glyphs.
+// Since any replacement stops the run, every rule can be tested against the original glyphs.
+
+/// Features browsers turn on for all horizontal text.
+priv const DEFAULT_SUBSTITUTIONS: [u32; 10] = [
+    0x63636D70, 0x6C6F636C, 0x726C6967, 0x63616C74, 0x636C6967, 0x6C696761, 0x72636C74, 0x72616E64, 0x6C747261, 0x6C74726D
+]
+
+priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
+
+/// First glyph a rule replaces, and the rule's feature.
+@derive(Copy)
+priv struct Hit {
+    glyph: u64
+    feature: u32
+}
+
+@derive(Copy, Eq)
+priv enum Outcome {
+    /// The rule does not match here.
+    Differs
+    /// The rule matches and leaves the glyphs alone. Later rules of the lookup are skipped.
+    Keeps
+    Replaces
+}
+
+priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: Vec<Rule>, all: [u64], mut work: u64) -> Option<Hit> fails { Malformed } {
+    for r in rules {
+        let l = read_lookup(d, t, r.lookup)?
+        let seen = seen_by(d, gdef, l.flags, all)?
+        let ids = [all[i] for i in seen]
+        for i in 0..ids.len() {
+            for s in 0..l.count {
+                let sub = read_subtable(d, t, l, s, 7)?
+                spend(mut work, 1, t, sub.at)?
+                match try_rule(d, t, sub, ids, i, mut work)? {
+                    .Differs => {},
+                    .Keeps => break,
+                    .Replaces => { return .Some(Hit { glyph: seen[i], feature: r.feature }) },
+                }
+            }
+        }
+    }
+    .None
+}
+
+priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+    let at = sub.at
+    let format = u16_at(d, t, at)?
+    if sub.kind == 5 || sub.kind == 6 { return in_context(d, t, sub, format, ids, i, mut work)? }
+    let covered = coverage(d, t, at + u16_at(d, t, at + 2)?, ids[i])?
+    let .Some(index) = covered else { return .Differs }
+    match sub.kind {
+        1 => {
+            // A font may list a glyph and replace it with itself.
+            let new = if format == 1 { (ids[i] + u16_at(d, t, at + 4)?) & 0xFFFF } else { u16_at(d, t, at + 6 + index * 2)? }
+            if new != ids[i] { .Replaces } else { .Keeps }
+        }
+        4 => {
+            let set = at + u16_at(d, t, at + 6 + index * 2)?
+            for j in 0..u16_at(d, t, set)? {
+                spend(mut work, 1, t, set)?
+                let ligature = set + u16_at(d, t, set + 2 + j * 2)?
+                let parts = u16_at(d, t, ligature + 2)?
+                if parts > 0 && follows(d, t, ligature + 4, parts - 1, ids, i + 1, mut work)? { return .Replaces }
+            }
+            .Differs
+        }
+        2 | 3 | 8 => .Replaces,
+        _ => { fail malformed(t, at, .BadValue) }
+    }
+}
+
+/// Whether `count` glyph ids stored at `at` equal the glyphs from `from` on.
+priv fn follows(d: [u8], t: Table, at: u64, count: u64, ids: [u64], from: u64, mut work: u64) -> bool fails { Malformed } {
+    if count > ids.len() - std.num.min(from, ids.len()) { return false }
+    spend(mut work, count, t, at)?
+    for k in 0..count {
+        if u16_at(d, t, at + k * 2)? != ids[from + k] { return false }
+    }
+    true
+}
+
+/// How a contextual rule names glyphs: by id, by class or by coverage table.
+@derive(Copy)
+priv enum Match {
+    Id
+    Class { table: u64 }
+    Coverage { base: u64 }
+}
+
+/// One stretch of a contextual rule: `count` values at `at`, matched from glyph `from` by `step`.
+priv fn stretch(d: [u8], t: Table, how: Match, at: u64, count: u64, ids: [u64], from: i64, step: i64, mut work: u64) -> bool fails { Malformed } {
+    spend(mut work, count, t, at)?
+    let pos = from
+    for k in 0..count {
+        if pos < 0 || pos >= ids.len().to_i64() { return false }
+        let id = ids[pos.to_u64()]
+        let v = u16_at(d, t, at + k * 2)?
+        let same = match how {
+            .Id => v == id,
+            .Class { table } => class_of(d, t, table, id)? == v,
+            .Coverage { base } => coverage(d, t, base + v, id)?.is_some(),
+        }
+        if !same { return false }
+        pos += step
+    }
+    true
+}
+
+/// Contextual rules (kind 5) and chained ones (kind 6), which also look before and after.
+priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+    let at = sub.at
+    let chained = sub.kind == 6
+    if format == 3 {
+        let how = Match.Coverage { base: at }
+        if chained { return chain(d, t, how, how, how, at + 2, 0, ids, i, mut work)? }
+        // Both counts come before the coverage list.
+        let count = u16_at(d, t, at + 2)?
+        if !stretch(d, t, how, at + 6, count, ids, i.to_i64(), 1, mut work)? { return .Differs }
+        return acts(u16_at(d, t, at + 4)?)
+    }
+    if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
+    let .Some(covered) = coverage(d, t, at + u16_at(d, t, at + 2)?, ids[i])? else { return .Differs }
+    let before = Match.Id
+    let input = Match.Id
+    let after = Match.Id
+    let sets_at = at + 4
+    let index = covered
+    if format == 2 && chained {
+        before = .Class { table: at + u16_at(d, t, at + 4)? }
+        input = .Class { table: at + u16_at(d, t, at + 6)? }
+        after = .Class { table: at + u16_at(d, t, at + 8)? }
+        sets_at = at + 10
+        index = class_of(d, t, at + u16_at(d, t, at + 6)?, ids[i])?
+    } else if format == 2 {
+        let classes = at + u16_at(d, t, at + 4)?
+        input = .Class { table: classes }
+        sets_at = at + 6
+        index = class_of(d, t, classes, ids[i])?
+    }
+    if index >= u16_at(d, t, sets_at)? { return .Differs }
+    let set_offset = u16_at(d, t, sets_at + 2 + index * 2)?
+    if set_offset == 0 { return .Differs }
+    let set = at + set_offset
+    for j in 0..u16_at(d, t, set)? {
+        spend(mut work, 1, t, set)?
+        let rule = set + u16_at(d, t, set + 2 + j * 2)?
+        if chained {
+            let outcome = chain(d, t, before, input, after, rule, 1, ids, i, mut work)?
+            if outcome != .Differs { return outcome }
+        } else {
+            let count = u16_at(d, t, rule)?
+            if count == 0 { fail malformed(t, rule, .BadValue) }
+            if stretch(d, t, input, rule + 4, count - 1, ids, i.to_i64() + 1, 1, mut work)? { return acts(u16_at(d, t, rule + 2)?) }
+        }
+    }
+    .Differs
+}
+
+/// A matching rule replaces glyphs only if it lists an action.
+priv fn acts(actions: u64) -> Outcome { if actions > 0 { .Replaces } else { .Keeps } }
+
+/// A chained rule: glyphs before (nearest first), the input, glyphs after, then the actions.
+/// `implied` is 1 if the rule leaves out the first input glyph because coverage already matched it.
+priv fn chain(d: [u8], t: Table, before: Match, input: Match, after: Match, start: u64, implied: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+    let at = start
+    let here = i.to_i64()
+    let back = u16_at(d, t, at)?
+    if !stretch(d, t, before, at + 2, back, ids, here - 1, -1, mut work)? { return .Differs }
+    at += 2 + back * 2
+    let count = u16_at(d, t, at)?
+    if count == 0 { fail malformed(t, at, .BadValue) }
+    if !stretch(d, t, input, at + 2, count - implied, ids, here + implied.to_i64(), 1, mut work)? { return .Differs }
+    at += 2 + (count - implied) * 2
+    let ahead = u16_at(d, t, at)?
+    if !stretch(d, t, after, at + 2, ahead, ids, here + count.to_i64(), 1, mut work)? { return .Differs }
+    at += 2 + ahead * 2
+    acts(u16_at(d, t, at)?)
+}
