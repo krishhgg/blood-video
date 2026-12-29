@@ -13,11 +13,13 @@ priv fn unpack_woff(file: [u8]) -> Vec<u8> fails { Error } {
     take(mut r, 20)?
 
     let rows: Vec<Packed> = []
+    let seen: Set<u32> = Set.new()
     let total = directory_size(head.tables)
     for _ in 0..head.tables {
         let row = Packed { tag: u32_of(mut r)?.to_u32(), at: u32_of(mut r)?, packed: u32_of(mut r)?, len: u32_of(mut r)? }
         // Checksums are calculated again. For a well-formed font that gives the same ones.
         let _checksum = u32_of(mut r)?
+        if !seen.insert(row.tag) { fail there_twice() }
         if row.packed > row.len { fail damaged("a compressed table is longer than the table") }
         total += aligned(row.len)
         rows.push(row)

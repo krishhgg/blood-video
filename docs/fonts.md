@@ -67,7 +67,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Chromium decides which damaged files count. It reads some that break the W3C documents, for example with other bytes than zeros as padding, or with bytes left over in a transformed table. It refuses some that the documents allow, such as a WOFF2 file whose total size in the header is less than the file. We tried 253 changed files in Chromium 161 and give the same answer, except:
   - Bytes after the Brotli stream of a WOFF2 file are refused, because the Brotli package cannot tell where a stream ends. Chromium ignores them.
   - A table that is there twice is refused. Chromium accepts it in WOFF 1.0 files and leaves out part of the font.
-  - What an untransformed table says is not checked here. That is up to `font.parse`.
+  - What an untransformed table says is not checked here, but by `font.parse`. It refuses the four files with a damaged `loca`, as Chromium does.
 
 ## Supported
 

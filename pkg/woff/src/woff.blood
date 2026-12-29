@@ -50,6 +50,9 @@ priv const MAXP: u32 = 0x6D617870
 
 priv fn damaged(move reason: str) -> Error { Error.Damaged { reason } }
 
+/// Known from the directory, so that nothing is unpacked for such a file.
+priv fn there_twice() -> Error { damaged("a table is there twice") }
+
 priv fn too_short() -> Error { damaged("a part ends too early") }
 
 priv fn u8_of(mut r: std.bytes.Reader) -> u64 fails { Error } {
@@ -131,6 +134,12 @@ priv fn directory_size(tables: u64) -> u64 { 12 + tables * 16 }
 
 priv fn new_sfnt(tables: u64) -> Sfnt { Sfnt { bytes: std.bytes.Bytes.zeroed(directory_size(tables)), tables: [] } }
 
+/// Writes a table, or a part of it, if there is room. The copy is made only then.
+priv fn push_table(mut s: Sfnt, body: [u8]) fails { Error } {
+    if s.bytes.len() + body.len() > MAX_BYTES { fail Error.TooLarge }
+    s.bytes.push_bytes(body)
+}
+
 /// Makes everything written since `at` a table and pads it.
 priv fn close_table(mut s: Sfnt, tag: u32, at: u64) fails { Error } {
     // Chromium refuses these, although the documents allow them.
@@ -157,7 +166,6 @@ priv fn finish(move s: Sfnt, flavor: u32) -> Vec<u8> fails { Error } {
     let adjustment: Option<u64> = .None
     for i in 0..tables.len() {
         let t = tables[i]
-        if i > 0 && tables[i - 1].tag == t.tag { fail damaged("a table is there twice") }
         if t.tag == HEAD && t.len >= 12 {
             out.put_u32_be(t.at + 8, 0)
             adjustment = .Some(t.at + 8)

@@ -20,9 +20,11 @@ priv fn unpack_woff2(file: [u8]) -> Vec<u8> fails { Error } {
     take(mut r, 20)?
 
     let rows: Vec<Row> = []
+    let seen: Set<u32> = Set.new()
     let total = 0u64
     for _ in 0..head.tables {
         let row = read_row(mut r, total)?
+        if !seen.insert(row.tag) { fail there_twice() }
         total += row.len
         if total > MAX_BYTES { fail Error.TooLarge }
         rows.push(row)
@@ -41,7 +43,7 @@ priv fn unpack_woff2(file: [u8]) -> Vec<u8> fails { Error } {
         let at = out.bytes.len()
         let body = data[row.at..row.at + row.len]
         if !row.transformed {
-            out.bytes.push_bytes(body)
+            push_table(mut out, body)?
         } else if row.tag == HMTX {
             // In Chromium only a transformed glyf gives the side bearings, and only to a later table.
             let .Some(o) = outlines else { fail damaged("hmtx needs a transformed glyf") }
@@ -52,7 +54,7 @@ priv fn unpack_woff2(file: [u8]) -> Vec<u8> fails { Error } {
             if row.original < len || aligned(row.original) != aligned(len) { fail damaged("the length of hmtx") }
         } else if outlines is .Some(o) {
             if row.tag == GLYF { has_glyf = true }
-            out.bytes.push_bytes(if row.tag == GLYF { o.glyf.view_of() } else { o.loca.view_of() })
+            push_table(mut out, if row.tag == GLYF { o.glyf.view_of() } else { o.loca.view_of() })?
         }
         close_table(mut out, row.tag, at)?
     }
