@@ -108,10 +108,11 @@ pub fn DisplayList.encode(list: DisplayList) -> Vec<u8> fails { Error } {
     put_count(mut out, list.resources.len())?
     for res in list.resources {
         if res.kind is .Image && res.face != 0 { fail invalid(out.len(), "image has a font face") }
-        out.push_byte(match res.kind { .Image => 1, .Font => 2 })
+        out.push_byte(kind_code(res.kind))
         out.push_u32_le(res.face)
         out.push_bytes(res.sha256)
     }
+    check_unique(list.resources, out.len())?
     put_count(mut out, list.commands.len())?
     let rules = Rules { open: [], used: 0 }
     for command in list.commands {
@@ -134,6 +135,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
     if get_u16(mut r)? != 0 { fail invalid(at + 10, "reserved field is not zero") }
     let resources: Vec<Resource> = []
     for _ in 0..get_count(mut r, 37)? { resources.push(get_resource(mut r)?) }
+    check_unique(resources, r.pos())?
     let commands: Vec<Command> = []
     let rules = Rules { open: [], used: 0 }
     for _ in 0..get_count(mut r, 2)? {
@@ -157,7 +159,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
     match command {
         .PushTransform { .. } => s.push(.Transform, at)?,
         .PushClip { shape } => {
-            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.push(.Clip, at)?
         },
         .PushLayer { opacity } => {
@@ -168,15 +170,15 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
         .FillRect { rect, color } => {
-            if !rect_is_valid(rect) { fail invalid(at, "size or radius is negative") }
+            if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
         },
         .FillRoundedRect { shape, color } => {
-            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
         },
         .FillLinearGradient { shape, stops, .. } => {
-            if !shape_is_valid(shape) { fail invalid(at, "size or radius is negative") }
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if stops.len() < 2 { fail invalid(at, "gradient has fewer than two stops") }
             for i in 0..stops.len() {
                 check_color(stops[i].color, at)?
@@ -188,7 +190,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             check_color(color, at)?
         },
         .DrawImage { image, from, to } => {
-            if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size or radius is negative") }
+            if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.use_resource(image, .Image, resources, at)?
         },
         .DrawGlyphs { font, size, color, .. } => {
@@ -231,7 +233,24 @@ priv fn shape_is_valid(s: RoundedRect) -> bool {
     for p in corners {
         if !(p.x >= 0.0 && p.y >= 0.0) { return false }
     }
-    rect_is_valid(s.rect)
+    let w = s.rect.width
+    let h = s.rect.height
+    rect_is_valid(s.rect) && radii_fit(c.top_left.x, c.top_right.x, w) && radii_fit(c.bottom_left.x, c.bottom_right.x, w)
+        && radii_fit(c.top_left.y, c.bottom_left.y, h) && radii_fit(c.top_right.y, c.bottom_right.y, h)
+}
+
+/// Allows one part in a million, because reducing radii to fit a side rounds each of them.
+priv fn radii_fit(a: f32, b: f32, side: f32) -> bool { a.to_f64() + b.to_f64() <= side.to_f64() * 1.000001 }
+
+priv fn kind_code(kind: ResourceKind) -> u8 { match kind { .Image => 1, .Font => 2 } }
+
+/// Sorts a copy, so a hostile table cannot make this slow.
+priv fn check_unique(resources: Vec<Resource>, at: u64) -> () fails { Error } {
+    let sorted = resources.clone()
+    sorted.sort_by { a, b => std.bytes.cmp(a.sha256, b.sha256).then(a.face.cmp(b.face)).then(kind_code(a.kind).cmp(kind_code(b.kind))) }
+    for i in 1..sorted.len() {
+        if sorted[i] == sorted[i - 1] { fail invalid(at, "a resource is listed twice") }
+    }
 }
 
 priv fn check_color(c: Color, at: u64) -> () fails { Error } {

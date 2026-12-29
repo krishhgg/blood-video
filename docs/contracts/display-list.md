@@ -14,7 +14,7 @@ An encoded list never changes. Its identity is the SHA-256 of all its bytes.
 | `resources` | `Resource[]` | |
 | `commands` | `Command[]` | |
 
-A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 for images) and the SHA-256 of the asset file (32 bytes). Commands refer to resources by position. List each one once, in the order that commands first use them, and list no others.
+A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 for images) and the SHA-256 of the asset file (32 bytes). Commands refer to resources by position. List each one once, in the order that commands first use them, and list no others. The reader refuses a table that breaks this.
 
 ## Shapes and colour
 
@@ -26,7 +26,7 @@ A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 fo
 | `Color` | `r`, `g`, `b`, `a` |
 | `Transform` | `a`, `b`, `c`, `d`, `e`, `f`, as in CSS `matrix()` |
 
-The origin is the top left and y points down. Sizes and radii are never negative. The writer has already reduced radii that overlap, as CSS requires.
+The origin is the top left and y points down. Sizes and radii are never negative. The writer has already reduced radii that overlap, as CSS requires. Two radii on one side may exceed it only by rounding, at most one part in a million, and the reader refuses more.
 
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 

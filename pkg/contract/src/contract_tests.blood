@@ -188,11 +188,15 @@ priv fn draw_rect(mut t: std.Tape) -> Rect {
     Rect { x: draw_number(mut t), y: draw_number(mut t), width: draw_size(mut t), height: draw_size(mut t) }
 }
 
-priv fn draw_radius(mut t: std.Tape) -> Point { Point { x: draw_size(mut t), y: draw_size(mut t) } }
+/// Up to a quarter of each side, so corners never meet.
+priv fn draw_radius(mut t: std.Tape, r: Rect) -> Point {
+    Point { x: r.width * 0.25 * draw_unit(mut t), y: r.height * 0.25 * draw_unit(mut t) }
+}
 
 priv fn draw_shape(mut t: std.Tape) -> RoundedRect {
-    let radii = Radii { top_left: draw_radius(mut t), top_right: draw_radius(mut t), bottom_right: draw_radius(mut t), bottom_left: draw_radius(mut t) }
-    RoundedRect { rect: draw_rect(mut t), radii }
+    let rect = draw_rect(mut t)
+    let radii = Radii { top_left: draw_radius(mut t, rect), top_right: draw_radius(mut t, rect), bottom_right: draw_radius(mut t, rect), bottom_left: draw_radius(mut t, rect) }
+    RoundedRect { rect, radii }
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
@@ -412,6 +416,48 @@ test "the writer refuses values the reader would refuse" {
     let unused = golden_display()
     unused.commands = []
     assert display_error(unused)
+}
+
+test "corners may meet but not overlap" {
+    let list = DisplayList { width: 1, height: 1, resources: [], commands: [] }
+    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 10.0, 5.0) }, .PopClip]
+    assert !display_error(list)
+    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 10.0, 5.001) }, .PopClip]
+    assert display_error(list)
+    list.commands = [.PushClip { shape: shape(0.0, 0.0, 10.0, 20.0, 10.0) }, .PopClip]
+    assert display_error(list)
+}
+
+test "radii reduced as CSS does are accepted at any size" {
+    verify.property(seed: 9, trials: 2000) { mut t =>
+        let side = t.uint_span(1, 100000).to_f32() / 7.0
+        let a = t.uint_span(1, 100000).to_f32() / 3.0
+        let b = t.uint_span(1, 100000).to_f32() / 3.0
+        let scale = side / (a + b)
+        radii_fit(a * scale, b * scale, side)
+    }
+}
+
+test "a resource listed twice is refused by both sides" {
+    let list = golden_display()
+    list.commands = [
+        .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }, to: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } },
+        .DrawImage { image: 1, from: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }, to: Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } },
+    ]
+    list.resources[1] = Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(b"other") }
+    let bytes = list.encode()?
+    assert !display_is_refused(bytes)
+    // Copies the first resource's hash over the second's: each entry is 37 bytes, after 28.
+    for i in 0..32u64 { bytes[28 + 37 + 5 + i] = bytes[28 + 5 + i] }
+    assert display_is_refused(bytes)
+    list.resources[1] = list.resources[0]
+    assert display_error(list)
+    let image = list.resources[0]
+    let font = Resource { kind: .Font, ..image }
+    let pair = try check_unique([image, font], 0)
+    assert pair.is_ok()
+    let split = try check_unique([image, font, image], 0)
+    assert split.is_err()
 }
 
 test "nesting stops at the limit" {
