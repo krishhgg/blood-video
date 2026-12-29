@@ -9,6 +9,9 @@ pub struct ShapeOptions {
     /// contextual alternates, as browsers do in both cases. `no-common-ligatures` leaves those on,
     /// so it needs an option that is not here yet.
     pub ligatures: bool = true
+    /// The nearest `lang` attribute. Without one it counts as English, as in a Chromium that runs
+    /// in English.
+    pub language: Option<Language> = .None
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -64,6 +67,7 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         done.push(c.script)
         let (line, starters) = line_of(chars, c.script)
         let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
+        if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
         let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work)?
@@ -143,7 +147,7 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
     }
 }
 
-/// The rules for one script under the given options.
+/// The rules for one script and language under the given options.
 priv struct Plan {
     substitutions: Vec<Rule>
     positions: Vec<Rule>
@@ -151,29 +155,73 @@ priv struct Plan {
     fractions: bool
     /// Pairs come from the old kern table.
     old_kerning: bool
+    /// What would change for other languages, if we cannot tell which one a browser would use.
+    doubts: Vec<Doubt>
+}
+
+priv struct Doubt {
+    system: u32
+    /// The change could affect any text.
+    always: bool
+    /// Substitutions that only this language system has.
+    extra: Vec<Rule>
 }
 
 priv fn make_plan(f: Font, script: u32, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
+    let language = options.language ?? NO_LANGUAGE
+    let plan = plan_for(f, script, language, options, mut work)?
+    if language.known { return plan }
+    // Both tables usually list the same systems.
+    let seen: Set<u32> = Set.new()
+    for table in [f.gsub, f.gpos] {
+        let .Some(t) = table else { continue }
+        for system in all_systems(f.data, t, script, mut work)? {
+            if !seen.insert(system) { continue }
+            let other = plan_for(f, script, Language { systems: [system, 0, 0], known: true }, options, mut work)?
+            spend(mut work, plan.substitutions.len() * other.substitutions.len(), t, 0)?
+            let same_pairs = [r.lookup for r in other.positions] == [r.lookup for r in plan.positions]
+            let lost = plan.substitutions.any({ r => !other.substitutions.any({ o => o.lookup == r.lookup }) })
+            let always = lost || !same_pairs || other.fractions != plan.fractions || other.old_kerning != plan.old_kerning
+            let extra = [o for o in other.substitutions if !plan.substitutions.any({ r => r.lookup == o.lookup })]
+            if always || !extra.is_empty() { plan.doubts.push(Doubt { system, always, extra: move extra }) }
+        }
+    }
+    plan
+}
+
+priv fn plan_for(f: Font, script: u32, language: Language, options: ShapeOptions, mut work: u64) -> Plan fails { Malformed } {
     let d = f.data.view_of()
-    let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some() }
+    let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some(), doubts: [] }
     // Features can share lookups, so switched off ones must go before the lookups are collected.
     let wanted = [w for w in DEFAULT_FEATURES if (options.ligatures || !lists(LIGATURES, w)) && (options.kerning || w != KERN_FEATURE)]
     if f.gsub is .Some(t) {
-        plan.fractions = sets_fractions(d, t, script, mut work)?
-        plan.substitutions = active_rules(d, t, script, wanted, mut work)?
+        plan.fractions = sets_fractions(d, t, script, language, mut work)?
+        plan.substitutions = active_rules(d, t, script, language, wanted, mut work)?
     }
     if f.gpos is .Some(t) {
-        if sets_fractions(d, t, script, mut work)? { plan.fractions = true }
-        plan.positions = active_rules(d, t, script, wanted, mut work)?
+        if sets_fractions(d, t, script, language, mut work)? { plan.fractions = true }
+        plan.positions = active_rules(d, t, script, language, wanted, mut work)?
         // Browsers use the old table only if GPOS does not name kerning for this script.
-        if has_feature(d, t, script, KERN_FEATURE, mut work)? { plan.old_kerning = false }
+        if has_feature(d, t, script, language, KERN_FEATURE, mut work)? { plan.old_kerning = false }
     }
     plan
 }
 
 /// Whether the table has rules for fractions. A required feature of another kind does not count.
-priv fn sets_fractions(d: [u8], t: Table, script: u32, mut work: u64) -> bool fails { Malformed } {
-    active_rules(d, t, script, FRACTIONS, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
+priv fn sets_fractions(d: [u8], t: Table, script: u32, language: Language, mut work: u64) -> bool fails { Malformed } {
+    active_rules(d, t, script, language, FRACTIONS, mut work)?.any({ r => lists(FRACTIONS, r.feature) })
+}
+
+/// The first glyph that another language's rules would change, if the language is in doubt.
+priv fn in_doubt(f: Font, line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed } {
+    for doubt in plan.doubts {
+        if doubt.always { return .Some(Hit { glyph: line.places[0], feature: doubt.system }) }
+        let .Some(t) = f.gsub else { continue }
+        if find_substitution(f.data, t, f.gdef, doubt.extra, line, mut starters, mut work)? is .Some(h) {
+            return .Some(Hit { glyph: h.glyph, feature: doubt.system })
+        }
+    }
+    .None
 }
 
 priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {

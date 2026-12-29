@@ -55,6 +55,9 @@ pub enum Feature {
     Script
     /// The font replaces these glyphs by default, for example an fi ligature.
     Substitution
+    /// We do not know which of the font's language rules a browser would use, and they matter here.
+    /// `tag` is one of them.
+    Language
     /// Digits around U+2044, which browsers set as a fraction when the font can.
     AutomaticFraction
     /// The font moves these glyphs with a rule other than pair kerning.
@@ -89,6 +92,7 @@ pub fn Unsupported.message(u: Unsupported) -> str {
         .BidirectionalText => "right-to-left text",
         .Script => "this script",
         .Substitution => "glyph substitution such as ligatures",
+        .Language => "language rules for this language tag",
         .AutomaticFraction => "automatic fractions",
         .Positioning => "glyph positioning other than pair kerning",
     }

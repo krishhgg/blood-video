@@ -29,8 +29,8 @@ priv const LIGATURES: [u32; 3] = [0x6C696761, 0x636C6967, 0x63616C74]
 /// Features that browsers turn on for digits around a fraction slash: frac, numr and dnom.
 priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
 
-/// Offset of the rules for the script's default language, or 0 without any.
-priv fn default_language(d: [u8], t: Table, script: u32, mut work: u64) -> u64 fails { Malformed } {
+/// Offset of the rules for the script, or 0 if the font has none.
+priv fn script_table(d: [u8], t: Table, script: u32, mut work: u64) -> u64 fails { Malformed } {
     let scripts = u16_at(d, t, 4)?
     let count = u16_at(d, t, scripts)?
     // The script itself, then the fallbacks browsers try, in order.
@@ -38,25 +38,50 @@ priv fn default_language(d: [u8], t: Table, script: u32, mut work: u64) -> u64 f
         spend(mut work, count, t, scripts)?
         for i in 0..count {
             let at = scripts + 2 + i * 6
-            if u32_at(d, t, at)? != wanted { continue }
-            let entry = part_at(d, t, scripts, at + 4)?
-            return follow(d, t, entry, entry)?
+            if u32_at(d, t, at)? == wanted { return part_at(d, t, scripts, at + 4)? }
         }
     }
     0
 }
 
+/// Offset of the first language system that the script has, else of its default one, else 0.
+priv fn language_system(d: [u8], t: Table, script: u32, language: Language, mut work: u64) -> u64 fails { Malformed } {
+    let entry = script_table(d, t, script, mut work)?
+    if entry == 0 { return 0 }
+    let count = u16_at(d, t, entry + 2)?
+    for wanted in language.systems {
+        if wanted == 0 { break }
+        spend(mut work, count, t, entry)?
+        for i in 0..count {
+            let at = entry + 4 + i * 6
+            if u32_at(d, t, at)? == wanted { return part_at(d, t, entry, at + 4)? }
+        }
+    }
+    follow(d, t, entry, entry)?
+}
+
+/// All language systems that the script has rules for.
+priv fn all_systems(d: [u8], t: Table, script: u32, mut work: u64) -> Vec<u32> fails { Malformed } {
+    let entry = script_table(d, t, script, mut work)?
+    let found: Vec<u32> = []
+    if entry == 0 { return found }
+    let count = u16_at(d, t, entry + 2)?
+    spend(mut work, count, t, entry)?
+    for i in 0..count { found.push(u32_at(d, t, entry + 4 + i * 6)?.to_u32()) }
+    found
+}
+
 /// The lookups of the wanted features, once each, in the order they apply. A feature that the font
 /// marks as required is always wanted.
-priv fn active_rules(d: [u8], t: Table, script: u32, wanted: [u32], mut work: u64) -> Vec<Rule> fails { Malformed } {
+priv fn active_rules(d: [u8], t: Table, script: u32, language: Language, wanted: [u32], mut work: u64) -> Vec<Rule> fails { Malformed } {
     let rules: Vec<Rule> = []
-    let language = default_language(d, t, script, mut work)?
-    if language == 0 { return rules }
+    let system = language_system(d, t, script, language, mut work)?
+    if system == 0 { return rules }
     let features = u16_at(d, t, 6)?
-    let required = u16_at(d, t, language + 2)?
+    let required = u16_at(d, t, system + 2)?
     if required != 0xFFFF { add_rules(d, t, features, required, [], mut rules, mut work)? }
-    for i in 0..u16_at(d, t, language + 4)? {
-        add_rules(d, t, features, u16_at(d, t, language + 6 + i * 2)?, wanted, mut rules, mut work)?
+    for i in 0..u16_at(d, t, system + 4)? {
+        add_rules(d, t, features, u16_at(d, t, system + 6 + i * 2)?, wanted, mut rules, mut work)?
     }
     rules.sort_by { a, b => a.lookup.cmp(b.lookup) }
     rules
@@ -77,17 +102,17 @@ priv fn add_rules(d: [u8], t: Table, features: u64, index: u64, wanted: [u32], m
     }
 }
 
-/// Whether the script's default language lists the feature, even if it has no lookups. A required
+/// Whether the language's rules list the feature, even if it has no lookups. A required
 /// feature does not count, as in HarfBuzz.
-priv fn has_feature(d: [u8], t: Table, script: u32, wanted: u32, mut work: u64) -> bool fails { Malformed } {
-    let language = default_language(d, t, script, mut work)?
-    if language == 0 { return false }
+priv fn has_feature(d: [u8], t: Table, script: u32, language: Language, wanted: u32, mut work: u64) -> bool fails { Malformed } {
+    let system = language_system(d, t, script, language, mut work)?
+    if system == 0 { return false }
     let features = u16_at(d, t, 6)?
     let count = u16_at(d, t, features)?
-    let listed = u16_at(d, t, language + 4)?
-    spend(mut work, 2 * listed, t, language)?
+    let listed = u16_at(d, t, system + 4)?
+    spend(mut work, 2 * listed, t, system)?
     for i in 0..listed {
-        let index = u16_at(d, t, language + 6 + i * 2)?
+        let index = u16_at(d, t, system + 6 + i * 2)?
         if index < count && u32_at(d, t, features + 2 + index * 6)? == wanted { return true }
     }
     false

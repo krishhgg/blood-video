@@ -65,9 +65,28 @@ test "ligatures and fractions in PT Serif are reported" {
     }
 }
 
-priv fn why(f: Font, text: str, ligatures: bool) -> Option<Feature> fails { Malformed, OutOfRange } {
+test "Romanian forms in PT Serif are reported only for Romanian" {
+    provide { std.sys.Host } {
+        let serif = reference_font(2)?
+        let cases: [(str, str, Option<Feature>); 9] = [
+            ("ro", "Ţara", .Some(.Substitution)), ("RO_ro", "Ţara", .Some(.Substitution)), ("ro-MD", "Ţara", .Some(.Substitution)),
+            ("ro", "Tara", .None), ("tr", "Ţara", .None), ("", "Ţara", .None),
+            // There is no measurement for three-letter tags, so only text with special forms is refused.
+            ("fil", "Ţara", .Some(.Language)), ("fil", "Tara", .None), ("fil", "ҫ", .Some(.Language)),
+        ]
+        for (tag, text, expected) in cases {
+            assert refused(serif, text, ShapeOptions { language: .Some(Language.of(tag)) })? == expected
+        }
+        // Without a language it is English.
+        assert refused(serif, "Ţara", ShapeOptions {})? == .None
+    }
+}
+
+priv fn why(f: Font, text: str, ligatures: bool) -> Option<Feature> fails { Malformed, OutOfRange } { refused(f, text, ShapeOptions { ligatures })? }
+
+priv fn refused(f: Font, text: str, options: ShapeOptions) -> Option<Feature> fails { Malformed, OutOfRange } {
     try {
-        f.shape(text, 16 * ONE, ShapeOptions { ligatures })?
+        f.shape(text, 16 * ONE, options)?
         .None
     } catch {
         Unsupported { feature, .. } => .Some(feature),
@@ -144,39 +163,61 @@ priv fn u32_le(d: [u8], at: u64) -> u32 {
     d[at].to_u32() | (d[at + 1].to_u32() << 8) | (d[at + 2].to_u32() << 16) | (d[at + 3].to_u32() << 24)
 }
 
+/// Text colours in the order of glyphs.bin. The first two are the plain pairs, the others are from
+/// the title card.
+priv const TEXT_COLOURS: [u32; 7] = [0x000000, 0xFFFFFF, 0xF4EAD8, 0xA9C5C4, 0xD5DFDB, 0x8FB0B0, 0x0B1F24]
+
+/// Drawings outside a pass line, by name, for one combination of the two steps.
+priv fn misses(d: [u8], look: Look) -> (Vec<str>, u64) needs { std.sys.Fs } fails { Malformed, Unsupported, OutOfRange, std.sys.IoError } {
+    let fonts: Vec<Font> = []
+    for i in 0..4 { fonts.push(reference_font(i)?) }
+    let at = 0u64
+    let checked = 0u64
+    let found: Vec<str> = []
+    while at < d.len() {
+        let pair = u32_le(d, at).to_u64()
+        let font = u32_le(d, at + 4).to_u64()
+        let size = u32_le(d, at + 8)
+        let code = u32_le(d, at + 12)
+        let quarter = u32_le(d, at + 16)
+        let left = u32_le(d, at + 20).to_i32().to_i64()
+        let top = u32_le(d, at + 24).to_i32().to_i64()
+        let width = u32_le(d, at + 28).to_i64()
+        let height = u32_le(d, at + 32).to_i64()
+        at += 36
+        let area = (width * height).to_u64()
+        let f = fonts[font]
+        let rgb = TEXT_COLOURS[pair]
+        let tone = Tone.of((rgb >> 16).to_u8(), ((rgb >> 8) & 255).to_u8(), (rgb & 255).to_u8())
+        let m = draw(f, f.glyph_id(code)?, size.to_i64() * ONE, quarter.to_i64() * ONE / 4, 0, tone, look)?
+        let s = score(m, left, top, width, height, d[at..at + area])
+        at += area
+        checked += 1
+        // Not a number counts as a miss.
+        if !(s.ssim >= 0.95) || !(s.ink >= 0.95 && s.ink <= 1.05) {
+            found.push("$pair $font ${size}px U+${hex(code)} +$quarter")
+        }
+    }
+    found.sort()
+    (found, checked)
+}
+
+// docs/fonts.md explains the misses. A new miss fails here, and so does a fixed one, until the list
+// says so.
 test "drawn glyphs match Chromium except for the known misses" {
     provide { std.sys.Host } {
-        let fonts: Vec<Font> = []
-        for i in 0..4 { fonts.push(reference_font(i)?) }
         let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
-        let at = 0u64
-        let checked = 0u64
-        let misses: Vec<str> = []
-        while at < d.len() {
-            let font = u32_le(d, at).to_u64()
-            let size = u32_le(d, at + 4)
-            let code = u32_le(d, at + 8)
-            let quarter = u32_le(d, at + 12)
-            let left = u32_le(d, at + 16).to_i32().to_i64()
-            let top = u32_le(d, at + 20).to_i32().to_i64()
-            let width = u32_le(d, at + 24).to_i64()
-            let height = u32_le(d, at + 28).to_i64()
-            at += 32
-            let area = (width * height).to_u64()
-            let f = fonts[font]
-            let m = f.mask(f.glyph_id(code)?, size.to_i64() * ONE, quarter.to_i64() * ONE / 4, 0)?
-            let s = score(m, left, top, width, height, d.view_of()[at..at + area])
-            at += area
-            checked += 1
-            // Not a number counts as a miss.
-            if !(s.ssim >= 0.95) || !(s.ink >= 0.95 && s.ink <= 1.05) {
-                misses.push("$font ${size}px U+${hex(code)} +$quarter")
-            }
-        }
-        assert checked == 424
-        // docs/fonts.md explains these. A new miss fails here, and so does a fixed one, until the
-        // list says so.
-        misses.sort()
-        assert misses == std.sys.Fs.read_text("pkg/font/testdata/known_misses.txt")?.trim().lines()
+        let (found, checked) = misses(d, Look {})?
+        assert checked == 3576
+        assert found == std.sys.Fs.read_text("pkg/font/testdata/known_misses.txt")?.trim().lines()
+    }
+}
+
+// Of the same 3,576 drawings, with neither step, with rounding only and with contrast only.
+test "both steps are needed to match Chromium" {
+    provide { std.sys.Host } {
+        let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
+        let counts = [misses(d, look)?.0.len() for look in [EXACT, ROUNDED, Look { rounding: false }]]
+        assert counts == [694, 628, 317]
     }
 }

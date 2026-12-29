@@ -31,30 +31,47 @@ priv struct Spot {
     y: i64
 }
 
+/// The two steps that make exact coverage look like Chromium's. Drawing always uses both. Tests
+/// switch them off one by one to measure what each does.
+@derive(Copy)
+priv struct Look {
+    rounding: bool = true
+    contrast: bool = true
+}
+
 /// Draws a glyph at `size` with its origin `dx`, `dy` inside a pixel, both from 0 to below `ONE`.
 ///
-/// Coverage is the exact area of the outline inside each pixel, without hinting, contrast or gamma.
+/// `size` counts pixels on the screen, after any transform. `tone` comes from the text colour. The
+/// result is unhinted and is what Chromium shows: blend the colour with it as plain coverage.
 /// Overlapping contours that turn the same way fill as one shape.
-pub fn Font.mask(f: Font, glyph: u32, size: i64, dx: i64, dy: i64) -> Mask fails { Malformed, OutOfRange } {
+pub fn Font.mask(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -> Mask fails { Malformed, OutOfRange } {
+    draw(f, glyph, size, dx, dy, tone, Look {})?
+}
+
+/// Exact area coverage, changed by the steps that `look` turns on.
+priv fn draw(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
     if dx < 0 || dx >= ONE || dy < 0 || dy >= ONE { fail OutOfRange.Offset }
     let outline = f.outline(glyph)?
+    let rounding: Rounding = if !look.rounding { .Off } else if keeps_heights(f, outline, size, dx) { .Points } else { .Heights }
     let edges: Vec<Spot> = []
     let ends: Vec<u64> = []
     let first = 0u64
     for end in outline.ends {
-        flatten(f, outline.points.view_of()[first..end], size, dx, dy, mut edges)?
+        flatten(f, outline.points.view_of()[first..end], size, dx, dy, rounding, mut edges)?
         ends.push(edges.len())
         first = end
     }
-    fill(edges, ends)?
+    let m = fill(edges, ends)?
+    if look.contrast && size <= MAX_MASK_SIZE { apply_tone(mut m.coverage, tone) }
+    m
 }
 
 /// Appends one closed contour as straight pieces in 1/65536 px, y down, ending where it starts.
-priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, mut out: Vec<Spot>) fails { OutOfRange } {
+priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, rounding: Rounding, mut out: Vec<Spot>) fails { OutOfRange } {
     let n = points.len()
     if n < 2 { return }
-    let spots = [place(f, p, size, dx, dy) for p in points]
+    let spots = [place(f, p, size, dx, dy, rounding) for p in points]
     for p in spots {
         if distance(p.x, 0) > MAX_REACH || distance(p.y, 0) > MAX_REACH { fail OutOfRange.Mask }
     }
@@ -65,51 +82,66 @@ priv fn flatten(f: Font, points: [Point], size: i64, dx: i64, dy: i64, mut out: 
     let from = if start < n { start + 1 } else { 0 }
     let count = if start < n { n - 1 } else { n }
     let home = pen
-    out.push(pen)
+    out.push(if rounding == .Heights { to_quarter(pen) } else { pen })
     let control: Option<Spot> = .None
     for k in 0..count {
         let i = (from + k) % n
         let p = spots[i]
         if points[i].on_curve {
-            curve_to(mut out, pen, control, p)?
+            join_to(mut out, pen, control, p, rounding)?
             pen = p
             control = .None
         } else {
             if control is .Some(c) {
                 let between = middle(c, p)
-                curve_to(mut out, pen, control, between)?
+                join_to(mut out, pen, control, between, rounding)?
                 pen = between
             }
             control = .Some(p)
         }
     }
-    curve_to(mut out, pen, control, home)?
+    join_to(mut out, pen, control, home, rounding)?
 }
 
-priv fn place(f: Font, p: Point, size: i64, dx: i64, dy: i64) -> Spot {
-    Spot { x: mul_div(p.x, size, f.units * UNIT) + dx, y: dy - mul_div(p.y, size, f.units * UNIT) }
+priv fn place(f: Font, p: Point, size: i64, dx: i64, dy: i64, rounding: Rounding) -> Spot {
+    let x = mul_div(p.x, size, f.units * UNIT)
+    let y = mul_div(p.y, size, f.units * UNIT)
+    if rounding != .Off {
+        x = to_step(x, ONE / 64)
+        y = to_step(y, ONE / 64)
+    }
+    Spot { x: x + dx, y: dy - y }
 }
 
 priv fn middle(a: Spot, b: Spot) -> Spot {
     Spot { x: floor_div(a.x + b.x, 2), y: floor_div(a.y + b.y, 2) }
 }
 
-priv fn curve_to(mut out: Vec<Spot>, a: Spot, control: Option<Spot>, b: Spot) fails { OutOfRange } {
-    if control is .Some(c) {
-        // A quadratic curve split into n equal steps strays from its pieces by at most bend / 4n².
-        let bend = std.num.max(distance(a.x - c.x, c.x - b.x), distance(a.y - c.y, c.y - b.y))
-        let n = 1i64
-        while n < 1024 && bend / (4 * n * n) > TOLERANCE { n *= 2 }
-        for i in 1..n {
-            let j = n - i
-            out.push(Spot {
-                x: floor_div(j * j * a.x + 2 * i * j * c.x + i * i * b.x, n * n)
-                y: floor_div(j * j * a.y + 2 * i * j * c.y + i * i * b.y, n * n)
-            })
-        }
+priv fn join_to(mut out: Vec<Spot>, a: Spot, control: Option<Spot>, b: Spot, rounding: Rounding) fails { OutOfRange } {
+    match control {
+        .Some(c) => if rounding == .Heights { rounded_curve(mut out, a, c, b) } else { smooth_curve(mut out, a, c, b) },
+        .None => out.push(if rounding == .Heights { to_quarter(b) } else { b }),
     }
-    out.push(b)
     if out.len() > MAX_PIECES { fail OutOfRange.Mask }
+}
+
+/// Splits a curve finely enough that the pieces look exact.
+priv fn smooth_curve(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
+    // A quadratic curve split into n equal steps strays from its pieces by at most bend / 4n².
+    let bend = std.num.max(distance(a.x - c.x, c.x - b.x), distance(a.y - c.y, c.y - b.y))
+    let n = 1i64
+    while n < 1024 && bend / (4 * n * n) > TOLERANCE { n *= 2 }
+    for i in 1..n { out.push(along(a, c, b, i, n)) }
+    out.push(b)
+}
+
+/// The spot `i` of `n` equal steps along a curve.
+priv fn along(a: Spot, c: Spot, b: Spot, i: i64, n: i64) -> Spot {
+    let j = n - i
+    Spot {
+        x: floor_div(j * j * a.x + 2 * i * j * c.x + i * i * b.x, n * n)
+        y: floor_div(j * j * a.y + 2 * i * j * c.y + i * i * b.y, n * n)
+    }
 }
 
 priv fn distance(a: i64, b: i64) -> i64 { if a > b { a - b } else { b - a } }

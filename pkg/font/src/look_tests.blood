@@ -1,0 +1,102 @@
+namespace font
+
+// Checks the rounding and contrast steps on shapes that are not letters. testdata/look_font.py
+// builds the shapes and testdata/capture_look.mjs records how Chromium draws them.
+
+priv const EXACT: Look = Look { rounding: false, contrast: false }
+priv const ROUNDED: Look = Look { rounding: true, contrast: false }
+
+priv fn testdata(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/font/testdata/$name")? }
+
+test "every colour gets the curve that Chromium uses" {
+    provide { std.sys.Host } {
+        let checked = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/colours.txt")?.lines() {
+            let c = [std.num.parse_u64(n)?.to_u8() for n in row.split(" ")]
+            assert Tone.of(c[0], c[1], c[2]).curve == c[3]
+            checked += 1
+        }
+        // All 512 combinations of the top three bits, 52 greys and the title card's 5 colours.
+        assert checked == 569
+    }
+}
+
+test "the contrast curves are the measured ones" {
+    provide { std.sys.Host } {
+        let d = testdata("look.bin")?
+        let f = parse(testdata("look.ttf")?)?
+        for curve in 0..8 {
+            for c in 0..256 {
+                assert CURVES[curve * 256 + c] == d[curve * 257 + (c * 256 + 127) / 255]
+            }
+            // The same through drawing. A few exact halves round differently.
+            for k in 0..257 {
+                let m = f.mask(f.glyph_id(0xE000 + k.to_u32())?, 64 * ONE, 0, 0, Tone { curve: curve.to_u8() })?
+                let ours = if m.coverage.is_empty() { 0u8 } else { m.coverage[0] }
+                assert distance(ours.to_i64(), d[curve * 257 + k].to_i64()) <= 1
+            }
+        }
+    }
+}
+
+test "premultiplied colours give their curve back at any opacity" {
+    for i in 1..256 {
+        let a = i.to_f32() / 255.0f32
+        for v in 0..256 {
+            assert channel(fixed(v.to_f32() / 255.0f32 * a), fixed(a)) == v.to_u8()
+        }
+    }
+    assert Tone.from_premultiplied(0.0f32, 0.0f32, 0.0f32, 0.0f32) == Tone.of(0, 0, 0)
+    assert Tone.from_premultiplied(0.5f32, 0.5f32, 0.5f32, 0.5f32) == Tone.of(255, 255, 255)
+    // Each channel counts, for every combination of the top 3 bits.
+    let half = [(k * 32 + 16).to_f32() / 510.0f32 for k in 0..8]
+    for i in 0..512u64 {
+        let (r, g, b) = (i / 64, i / 8 % 8, i % 8)
+        let whole = Tone.of((r * 32 + 16).to_u8(), (g * 32 + 16).to_u8(), (b * 32 + 16).to_u8())
+        assert Tone.from_premultiplied(half[r], half[g], half[b], 0.5f32) == whole
+    }
+    // Values outside the range are clamped.
+    assert Tone.from_premultiplied(2.0f32, 1.0f32, 1.5f32, 0.5f32) == Tone.of(255, 255, 255)
+}
+
+/// Mean difference over the pixels that Chromium covers only in part, averaged over the shapes.
+///
+/// The shapes start at `first`, and their pictures at `at` in look.bin.
+priv fn misfit(f: Font, d: [u8], first: u32, count: u64, at: u64, width: i64, look: Look) -> f64 fails { Malformed, OutOfRange } {
+    let sum = 0.0
+    for i in 0..count {
+        let m = draw(f, f.glyph_id(first + i.to_u32())?, 64 * ONE, 0, 0, Tone { curve: 0 }, look)?
+        let size = (width * 16).to_u64()
+        let shown = d[at + i * size..at + (i + 1) * size]
+        let off = 0i64
+        let edge = 0u64
+        for y in 0..16 {
+            for x in 0i64..width {
+                let a = sample_at(m.coverage, m.left + 2, m.top + 14, m.width.to_i64(), m.height.to_i64(), x, y.to_i64()).to_i64()
+                let b = sample_at(shown, 0, 0, width, 16, x, y.to_i64()).to_i64()
+                off += distance(a, b)
+                if b > 0 && b < 255 { edge += 1 }
+            }
+        }
+        sum += off.to_f64() / std.num.max(edge, 1).to_f64()
+    }
+    sum / count.to_f64()
+}
+
+test "rounding brings shapes closer to Chromium" {
+    provide { std.sys.Host } {
+        let d = testdata("look.bin")?
+        let f = parse(testdata("look.ttf")?)?
+        let at = 8 * 257u64
+        // Where the pictures start, how wide they are, and the misfit without and with rounding.
+        let sets: [(u32, u64, u64, i64, f64, f64); 3] = [
+            (0xE200, 120, at, 16, 7.0, 2.1),
+            (0xE278, 120, at + 120 * 256, 16, 10.9, 5.8),
+            (0xE400, 54, at + 240 * 256, 40, 3.8, 0.22),
+        ]
+        for (first, count, start, width, without, with) in sets {
+            assert misfit(f, d, first, count, start, width, Look { rounding: false })? > without
+            assert misfit(f, d, first, count, start, width, Look {})? < with
+        }
+    }
+}
