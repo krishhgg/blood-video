@@ -142,16 +142,67 @@ static int bv_add_weak_classes(JSContext *ctx);
 #define BV_WEAK_JSContext JS_AddIntrinsicWeakRef(JSContext
 #define BV_WEAK_ctx bv_add_weak_classes(ctx
 
+/* Frees its arguments in every case, also if there is no memory. */
+static JSValue bv_bytecode_eval(JSContext *ctx, const uint8_t *code, size_t len, int argc, JSValue *argv);
+#define js_bytecode_eval(first, ...) BV_BYTECODE_##first, __VA_ARGS__)
+#define BV_BYTECODE_JSContext js_bytecode_eval(JSContext
+#define BV_BYTECODE_ctx bv_bytecode_eval(ctx
+
+/* Reserves the memory before it takes a reference to the new prototype. */
+static int bv_set_prototype(JSContext *ctx, JSValueConst v, JSValueConst proto, bool throws);
+#define JS_SetPrototypeInternal(first, ...) BV_PROTOTYPE_##first, __VA_ARGS__)
+#define BV_PROTOTYPE_JSContext JS_SetPrototypeInternal(JSContext
+#define BV_PROTOTYPE_ctx bv_set_prototype(ctx
+
 /* Renames the engine's function where it is defined. Its method table then uses ours, at the end of this file. */
 static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 #define js_function_toString(...) bv_own_text_to_string(__VA_ARGS__)
 
 #include "../vendor/quickjs-ng/quickjs.c"
 #undef js_function_toString
+#undef js_bytecode_eval
+#undef JS_SetPrototypeInternal
 #undef JS_AddIntrinsicWeakRef
 #undef js_malloc_rt
 #undef js_calloc_rt
 #undef js_realloc_rt
+
+/* Does the step that needs memory first, so that nothing after it can fail. */
+static int bv_set_prototype(JSContext *ctx, JSValueConst v, JSValueConst proto, bool throws) {
+    if (JS_IsObject(v)) {
+        JSObject *p = JS_VALUE_GET_OBJ(v);
+        JSObject *next = JS_IsObject(proto) ? JS_VALUE_GET_OBJ(proto) : NULL;
+        if (p->extensible && p->shape->proto != next && js_shape_prepare_update(ctx, p, NULL) < 0) {
+            return -1;
+        }
+    }
+    return JS_SetPrototypeInternal(ctx, v, proto, throws);
+}
+
+/* Makes Array.fromAsync, Iterator.zip or Iterator.zipKeyed. Consumes the arguments. */
+static JSValue bv_bytecode_eval(JSContext *ctx, const uint8_t *code, size_t len, int argc, JSValue *argv) {
+    bool complete = true;
+    for (int i = 0; i < argc; i++) {
+        complete = complete && !JS_IsException(argv[i]);
+    }
+    JSValue result = complete ? JS_ReadObject(ctx, code, len, JS_READ_OBJ_BYTECODE) : JS_EXCEPTION;
+    if (!JS_IsException(result)) {
+        result = JS_EvalFunction(ctx, result);
+    }
+    if (!JS_IsException(result)) {
+        JSValue make = result;
+        result = JS_Call(ctx, make, JS_UNDEFINED, argc, (JSValueConst *)argv);
+        JS_FreeValue(ctx, make);
+    }
+    for (int i = 0; i < argc; i++) {
+        JS_FreeValue(ctx, argv[i]);
+    }
+    if (!JS_IsException(result) && JS_SetPrototype(ctx, result, ctx->function_proto) < 0) {
+        JS_FreeValue(ctx, result);
+        return JS_EXCEPTION;
+    }
+    return result;
+}
 
 /* QuickJS seeds Math.random() once per context and has no call to seed it again. */
 void bv_set_random_state(JSContext *ctx, uint64_t state) {

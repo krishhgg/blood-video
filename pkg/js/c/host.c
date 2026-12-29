@@ -56,6 +56,7 @@ typedef struct Host {
     uint8_t *owned;
     size_t output_len;
     BvLimits limits;
+    size_t gc_threshold; /* to go back to after limits.ran_out */
     char text[128]; /* an error that must not need memory */
     char *diagnostics; /* JSON from the last evaluate */
     size_t diagnostics_len;
@@ -102,8 +103,11 @@ BvLimits *bv_limits(JSContext *ctx) {
 
 void bv_note_out_of_memory(JSRuntime *rt) {
     Host *h = JS_GetRuntimeOpaque(rt);
-    if (h) { /* not while the runtime is made */
+    if (h && !h->limits.ran_out) { /* NULL while the runtime is made */
         h->limits.ran_out = true;
+        /* The call fails anyway, so no garbage is collected until it is over. */
+        h->gc_threshold = JS_GetGCThreshold(rt);
+        JS_SetGCThreshold(rt, SIZE_MAX);
     }
 }
 
@@ -239,10 +243,17 @@ static int32_t take_exception(Host *h) {
     }
     static const char no_text[] = "exception value could not be converted to a string";
     int32_t code = h->ran_too_long ? BVJS_RUN_LIMIT : h->timers_spin ? BVJS_WAIT_LIMIT : BVJS_EXCEPTION;
-    set_error(h, code, no_text);
+    /* Without memory, QuickJS-ng may throw something that came of it, such as "not a function", or nothing. */
+    bool no_memory = h->limits.ran_out && code == BVJS_EXCEPTION && (!message || !strstr(message, "out of memory"));
+    set_error(h, code, no_memory ? "out of memory" : no_text);
+    const char *shown = message;
+    if (message && no_memory) {
+        shown = "InternalError: out of memory";
+        message_len = strlen(shown);
+    }
     char *text = message ? malloc(message_len + 1 + stack_len) : NULL;
     if (text) {
-        memcpy(text, message, message_len);
+        memcpy(text, shown, message_len);
         text[message_len] = '\n';
         if (stack_len > 0) {
             memcpy(text + message_len + 1, stack, stack_len);
@@ -817,7 +828,10 @@ static int32_t finish(Host *h, int rc) {
 static int32_t begin_call(Host *h) {
     enter(h);
     clear_output(h);
-    h->limits.ran_out = false;
+    if (h->limits.ran_out) {
+        h->limits.ran_out = false;
+        JS_SetGCThreshold(h->rt, h->gc_threshold);
+    }
     return h->failed || h->limits.passed ? set_error(h, BVJS_FAILED, "an earlier call failed") : BVJS_OK;
 }
 
