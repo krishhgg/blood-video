@@ -1,0 +1,33 @@
+/// Regular expressions with the flag v, see `c/regexp.c`.
+namespace bvideo.js
+
+test "punctuation in regular expressions gives what V8 gives" {
+    provide { std.sys.Host, Engine } {
+        let rt = open_with(std.sys.Fs.read_text("pkg/js/fixtures/regexp-v.js")?)?
+        defer Runtime.close(move rt)
+        let frame = 0u32
+        for expected in std.sys.Fs.read_text("pkg/js/fixtures/regexp-v.v8.txt")?.lines() {
+            assert rt.render(frame, 0.0)? == std.bytes.of_str(expected)
+            frame += 1
+        }
+        assert frame == 128
+        assert rt.render(frame, 0.0)?.len() == 0
+    }
+}
+
+test "the rules for v inside of brackets still hold, and strings and nested classes work" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            const tests = [
+                () => /^(\/\/\/)\p{space}*(?=<(path|lib)\p{space}*=)/v.exec("///  <path =")[2] === "path",
+                () => /[[a-z]--[aeiou]]::[\q{abc|d}]/v.test("b::abc"),
+                () => /\p{RGI_Emoji}-/v.exec("👍🏽-")[0].length === 5,
+                () => /(?<=::)\p{L}/v.exec("a::é").index === 3,
+                () => new RegExp("é/-中", "v").test("é/-中"),
+                ...["[a&&&b]", "[(]", "[a-z&&b-c]", "[/]", "}", "]", "(", "a**", "[a", "\\-", "[a--b-c]"].map((bad) => () => { try { new RegExp(bad, "v") } catch (e) { return e instanceof SyntaxError } }),
+            ];
+            bloodVideo.onFrame(() => Uint8Array.from(tests, (test) => Number(test() === true)))"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [1u8; 16]
+    }
+}

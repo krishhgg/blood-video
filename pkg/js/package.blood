@@ -12,7 +12,7 @@ Package {
                 "c/engine.c",
                 "c/dtoa.c",
                 "c/scalbn.c",
-                "vendor/quickjs-ng/libregexp.c",
+                "c/regexp.c",
                 "vendor/quickjs-ng/libunicode.c",
                 "vendor/fdlibm/e_acos.c",
                 "vendor/fdlibm/e_acosh.c",
