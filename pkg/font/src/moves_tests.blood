@@ -1,0 +1,185 @@
+namespace font
+
+// testdata/moves_font.py builds fonts whose outlines change with the weight, and
+// testdata/capture_moves.mjs records how Chromium draws them, whole and damaged.
+
+priv const MOVES_CHARS: str = "ABCDEFGHIJKLMNOP "
+
+/// moves.ttf, moves_free.ttf, and moves.ttf with an HVAR that Chromium does not accept.
+priv fn moves_fonts() -> Vec<Font> needs { std.sys.Fs } fails { std.sys.IoError, Malformed, Unsupported } {
+    let mapped = testdata("moves.ttf")?
+    let broken = mapped.clone()
+    broken[place_of(broken, "HVAR") + 33] = 0
+    [read_font(move mapped)?, read_font(testdata("moves_free.ttf")?)?, read_font(move broken)?]
+}
+
+test "widths follow the outlines in a font without HVAR" {
+    provide { std.sys.Host } {
+        let fonts = moves_fonts()?
+        let seen = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/moves.tsv")?.lines() {
+            let p = row.split("\t")
+            let f = fonts[if p[0] == "moves" { 0 } else if p[0] == "moves_free" { 1 } else { 2 }]
+            let weight = f.weight_at(std.num.parse_u64(p[1])?.to_u32(), 1, 1000)?
+            let ours = ""
+            for g in f.shape(MOVES_CHARS, 256 * ONE, ShapeOptions { weight })?.glyphs {
+                if !ours.is_empty() { ours.push(",") }
+                ours.push("${g.advance * 64 / ONE}")
+            }
+            assert "${p[0]} ${p[1]}: $ours" == "${p[0]} ${p[1]}: ${p[2]}"
+            seen += 1
+        }
+        assert seen == 309
+    }
+}
+
+test "outlines follow the weight as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = moves_fonts()?
+        let d = testdata("moves.bin")?
+        let at = 0u64
+        let seen = 0u64
+        let off = ""
+        while at < d.len() {
+            let n = [u32_le(d, at + 4 * k).to_i32().to_i64() for k in 0u64..8]
+            let shown = d[at + 32..at + 32 + (n[6] * n[7]).to_u64()]
+            at += 32 + shown.len()
+            let f = fonts[n[0].to_u64()]
+            let weight = f.weight_at(n[1].to_u32(), 1, 1000)?
+            let m = f.mask_turned(f.glyph_id(n[3].to_u32())?, weight, Turn.upright(n[2] * ONE), 0, 0, Tone.of(0, 0, 0))?
+            let s = score(m, n[4], n[5], n[6], n[7], shown)
+            if !(s.ssim > 0.96 && s.ink > 0.97 && s.ink < 1.03) { off.push("${n[0]} ${n[1]} ${n[2]} ${n[3]} ${(s.ssim * 1000.0).to_i64()} ${(s.ink * 1000.0).to_i64()} [${n[4]} ${n[5]} ${n[6]} ${n[7]}] [${m.left} ${m.top} ${m.width} ${m.height}]\n") }
+            seen += 1
+        }
+        assert off == ""
+        assert seen == 480
+    }
+}
+
+/// How a glyph is drawn at 32 px and weight 700, and its width in 1/64 px. None if its moves are damaged.
+priv fn drawn_at_700(f: Font, c: str) -> Option<(Mask, i64)> fails { Unsupported, OutOfRange } {
+    try {
+        let weight = f.weight_at(700, 1, 1000)?
+        let g = f.shape(c, 32 * ONE, ShapeOptions { weight })?.glyphs[0]
+        Option.Some((f.mask_turned(g.id, weight, Turn.upright(32 * ONE), 0, 0, Tone.of(0, 0, 0))?, g.advance * 64 / ONE))
+    } catch {
+        Malformed { .. } => .None,
+        _ => ?
+    }
+}
+
+priv fn drawn_as(m: Mask, other: Option<(Mask, i64)>) -> bool {
+    if other is .Some(o) { m.left == o.0.left && m.top == o.0.top && m.width == o.0.width && m.coverage == o.0.coverage } else { false }
+}
+
+test "damaged moves draw what Chromium draws, or nothing" {
+    provide { std.sys.Host } {
+        let healthy = testdata("moves_free.ttf")?
+        let gvar = place_of(healthy, "gvar")
+        let chars: [str; 17] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", " "]
+        // Under another name the table is not found.
+        let still = healthy.clone()
+        still[entry_of(still, "gvar")] = 0x78
+        let whole = [drawn_at_700(read_font(healthy.clone())?, c)? for c in chars]
+        let unmoved = [drawn_at_700(read_font(still.clone())?, c)? for c in chars]
+        let agree = 0u64
+        let refused = 0u64
+        let off = ""
+        for row in std.sys.Fs.read_text("pkg/font/testdata/moves_damage.tsv")?.lines() {
+            let p = row.split("\t")
+            let data = healthy.clone()
+            data[gvar + std.num.parse_u64(p[0])?] = std.num.parse_u64(p[1])?.to_u8()
+            let f = read_font(move data)?
+            let widths = p[4].split(",")
+            for i in 0..chars.len() {
+                let .Some(ours) = drawn_at_700(f, chars[i])? else {
+                    refused += 1
+                    continue
+                }
+                let same = drawn_as(ours.0, whole[i])
+                if p[3][i..i + 1] == "h" && !same { off.push("h ${p[0]} ${p[1]} ${chars[i]} ") }
+                if p[3][i..i + 1] == "n" && !drawn_as(ours.0, unmoved[i]) { off.push("n ${p[0]} ${p[1]} ${chars[i]} ") }
+                assert "${p[0]} ${p[1]} ${chars[i]} ${ours.1}" == "${p[0]} ${p[1]} ${chars[i]} ${widths[i]}"
+                agree += 1
+            }
+        }
+        assert "$agree $refused $off" == "45701 1355 "
+    }
+}
+
+/// The sample font with an axis, and with moves for glyph 1. `points` are the points that all sets share, or
+/// empty. Each of the sets has the same `steps` and counts fully at the end of the axis.
+priv fn sample_with_moves(points: [u8], steps: [u8], sets: u64) -> Vec<u8> {
+    let start = 4 + 6 * sets
+    let size = start + points.len() + sets * steps.len()
+    let parts: Vec<Vec<u8>> = [words([1, 0, 1, 0, 0, 0, 5, 1, 0, 44, 0, 0, 0, 0])]
+    // Where the moves of each glyph end.
+    for _ in 1..5 { parts.push(words([(size >> 16).to_i64(), (size & 0xFFFF).to_i64()])) }
+    let shared: i64 = if points.is_empty() { 0 } else { 0x8000 }
+    parts.push(words([shared + sets.to_i64(), start.to_i64()]))
+    for _ in 0..sets { parts.push(words([steps.len().to_i64(), 0x8000, 16384])) }
+    parts.push(points.to_vec())
+    for _ in 0..sets { parts.push(steps.to_vec()) }
+    assemble(replace(replace(sample_parts(), "fvar", fvar(["wght"])), "gvar", join(parts)))
+}
+
+/// The width of the drawn glyph 1 at the boldest weight.
+priv fn drawn_width(data: Vec<u8>) -> str {
+    try {
+        let f = read_font(data.clone())?
+        let m = f.mask_turned(1, f.weight_at(900, 1, 1000)?, Turn.upright(100 * ONE), 0, 0, Tone.of(0, 0, 0))?
+        "${m.left} ${m.width}"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
+    }
+}
+
+test "an origin that moves too far fails" {
+    // Glyph 1 is a box of 4 points, and the next one is its origin. It moves by 100 units, then 4,000
+    // times by 32,767.
+    assert drawn_width(sample_with_moves(b"\x01\x00\x04", b"\x40\x00\x64\x80", 1)) == "0 40"
+    assert drawn_width(sample_with_moves(b"\x01\x00\x04", b"\x40\x7F\xFF\x80", 4000)) == "glyf Problem.BadValue"
+}
+
+test "a set of moves without a list of points fails" {
+    // All eight points move by one unit.
+    let steps = b"\x07\x01\x01\x01\x01\x01\x01\x01\x01\x87"
+    assert drawn_width(sample_with_moves(b"\x00", steps, 1)) == "10 40"
+    assert drawn_width(sample_with_moves([], steps, 1)) == "gvar Problem.BadValue"
+}
+
+test "the move of a part is not scaled with its offset" {
+    provide { std.sys.Host } {
+        let data = testdata("moves.ttf")?
+        let plain = read_font(data.clone())?
+        let glyph = plain.glyph_id('J')?
+        let (start, _) = range_of(Glyphs { glyf: plain.glyf, loca: plain.loca, long_loca: plain.long_loca, count: plain.glyphs }, plain.data, glyph.to_u64())?
+        // SCALED_COMPONENT_OFFSET of the first part, which has half the size and lies at (1, 2).
+        data[plain.glyf.at + start + 10] |= 8
+        let scaled = read_font(move data)?
+        for wanted in [400u32, 912] {
+            let weight = plain.weight_at(wanted, 1, 1000)?
+            let a = plain.outline_at(glyph, weight)?.points
+            let b = scaled.outline_at(glyph, weight)?.points
+            for i in 0u64..4 { assert b[i].x - a[i].x == -UNIT / 2 && b[i].y - a[i].y == -UNIT }
+        }
+    }
+}
+
+test "an HVAR table without room for its header counts as missing" {
+    provide { std.sys.Host } {
+        let whole = testdata("moves.ttf")?
+        let short = whole.clone()
+        short[entry_of(whole, "HVAR") + 15] = 19
+        let none = whole.clone()
+        none[entry_of(whole, "HVAR")] = 0x78
+        let (a, b) = (read_font(move short)?, read_font(move none)?)
+        for i in 0..MOVES_CHARS.len() {
+            let c = MOVES_CHARS[i..i + 1]
+            assert drawn_as(drawn_at_700(a, c)?.get()?.0, drawn_at_700(b, c)?)
+            assert drawn_at_700(a, c)?.get()?.1 == drawn_at_700(b, c)?.get()?.1
+        }
+    }
+}

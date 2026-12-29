@@ -28,36 +28,67 @@ priv const MAX_DEPTH: u64 = 8
 priv const MAX_COORDINATE: i64 = 1073741824
 
 /// The glyph's outline, empty for a space. Composite glyphs come back as one outline.
-pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } {
+pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } { f.outline_at(glyph, Weight.fixed())? }
+
+/// The glyph's outline at a weight from `Font.weight_at`.
+pub fn Font.outline_at(f: Font, glyph: u32, weight: Weight) -> Outline fails { Malformed } {
     if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
     let out = Outline { points: [], ends: [] }
-    let parts = MAX_PARTS
-    let origin = add_glyph(f, glyph.to_u64(), 0, mut parts, mut out)?
+    let left = Left { parts: MAX_PARTS, moves: MAX_MOVES }
+    let origin = add_glyph(f, glyph.to_u64(), weight, 0, mut left, mut out)?.origin
     if origin != 0 {
         for p in mut out.points { p.x -= origin }
+        check_range(f.glyf, out, 0)?
     }
     out
 }
 
-/// Appends a glyph and returns the x of its origin: where its left side bearing says zero is.
-priv fn add_glyph(f: Font, glyph: u64, depth: u64, mut parts: u64, mut out: Outline) -> i64 fails { Malformed } {
+/// What one outline may still use.
+@derive(Copy)
+priv struct Left {
+    parts: u64
+    moves: u64
+}
+
+/// Where a glyph begins and how much wider it is than in the font's own weight.
+@derive(Copy)
+priv struct Frame {
+    /// The x that its left side bearing says is zero, as in `Outline`.
+    origin: i64
+    /// In whole font units.
+    wider: i64
+}
+
+/// Appends a glyph.
+priv fn add_glyph(f: Font, glyph: u64, weight: Weight, depth: u64, mut left: Left, mut out: Outline) -> Frame fails { Malformed } {
     let d = f.data.view_of()
     if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
     let outlines = Glyphs { glyf: f.glyf, loca: f.loca, long_loca: f.long_loca, count: f.glyphs }
     let (start, end) = range_of(outlines, d, glyph)?
-    spend(mut parts, 1, f.glyf, start)?
-    if start == end { return 0 }
+    spend(mut left.parts, 1, f.glyf, start)?
+    let own = Frame { origin: 0, wider: 0 }
+    if start == end { return moved_frame(own, f.hvar.is_some(), moves_of(f, glyph, weight, [], [], mut left.moves)?) }
     let t = Table { tag: GLYF, at: f.glyf.at + start, len: end - start }
     let contours = i16_at(d, t, 0)?
-    let origin = (i16_at(d, t, 2)? - bearing_units(f, glyph)?) * UNIT
+    own.origin = (i16_at(d, t, 2)? - bearing_units(f, glyph)?) * UNIT
     // Such a glyph may end here, without the length of its instructions.
-    if contours == 0 { return origin }
+    if contours == 0 { return moved_frame(own, f.hvar.is_some(), moves_of(f, glyph, weight, [], [], mut left.moves)?) }
     if contours > 0 {
+        let first = out.points.len()
+        let contour = out.ends.len()
         add_simple(d, t, contours.to_u64(), mut out)?
-        return origin
+        let ends = [e - first for e in out.ends.view_of()[contour..]]
+        let moves = moves_of(f, glyph, weight, out.points.view_of()[first..], ends, mut left.moves)?
+        if moves.is_empty() { return own }
+        for i in first..out.points.len() {
+            out.points[i].x += fine_units(moves[i - first].x)
+            out.points[i].y += fine_units(moves[i - first].y)
+        }
+        check_range(t, out, first)?
+        return moved_frame(own, f.hvar.is_some(), moves)
     }
     if depth == MAX_DEPTH { fail malformed(t, 0, .TooComplex) }
-    add_composite(f, t, depth, origin, mut parts, mut out)?
+    add_composite(f, t, glyph, weight, depth, own, mut left, mut out)?
 }
 
 priv fn add_simple(d: [u8], t: Table, contours: u64, mut out: Outline) fails { Malformed } {
@@ -123,11 +154,13 @@ priv fn check_range(t: Table, out: Outline, first: u64) fails { Malformed } {
     }
 }
 
-priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64, mut out: Outline) -> i64 fails { Malformed } {
+priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64, start: Frame, mut left: Left, mut out: Outline) -> Frame fails { Malformed } {
     let d = f.data.view_of()
     let base = out.points.len()
     let at = 10u64
-    let found_origin = origin
+    let moves = if weight.place == 0 { [] } else { moves_of(f, glyph, weight, Vec.filled(count_parts(d, t)?, Point { x: 0, y: 0, on_curve: true }), [], mut left.moves)? }
+    let frame = moved_frame(start, true, moves)
+    let number = 0u64
     let more = true
     while more {
         let flags = u16_at(d, t, at)?
@@ -161,8 +194,8 @@ priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64
         }
 
         let first = out.points.len()
-        let child_origin = add_glyph(f, child, depth + 1, mut parts, mut out)?
-        if flags & 0x200 != 0 { found_origin = child_origin }
+        let part_frame = add_glyph(f, child, weight, depth + 1, mut left, mut out)?
+        if flags & 0x200 != 0 { frame = part_frame }
         if a != 16384 || b != 0 || c != 0 || e != 16384 {
             for i in first..out.points.len() {
                 let p = out.points[i]
@@ -184,6 +217,11 @@ priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64
                 dx = floor_div(dx * length(a, c) + 8192, 16384)
                 dy = floor_div(dy * length(b, e) + 8192, 16384)
             }
+            // Chromium does not scale the moves.
+            if !moves.is_empty() {
+                dx += whole_units(moves[number].x)
+                dy += whole_units(moves[number].y)
+            }
         } else {
             // The arguments name a point already placed and a point of this part to put on it.
             let placed = base + (if words { u16_at(d, t, args_at)? } else { u8_at(d, t, args_at)? })
@@ -197,8 +235,40 @@ priv fn add_composite(f: Font, t: Table, depth: u64, origin: i64, mut parts: u64
             out.points[i].y += dy
         }
         check_range(t, out, first)?
+        number += 1
     }
-    found_origin
+    frame
+}
+
+priv fn count_parts(d: [u8], t: Table) -> u64 fails { Malformed } {
+    let at = 10u64
+    let count = 0u64
+    let more = true
+    while more {
+        let flags = u16_at(d, t, at)?
+        at += part_bytes(flags)
+        more = flags & 0x20 != 0
+        count += 1
+    }
+    count
+}
+
+/// A move in 1/65536 as `outline` gives it, rounded to a font unit, halves up. Chromium does that to the
+/// moves of whole parts.
+priv fn whole_units(units: i64) -> i64 { floor_div(units + 32768, 65536) * UNIT }
+
+/// The same rounded to 1/64 font unit, halves up, which Chromium does to the moves of points.
+priv fn fine_units(units: i64) -> i64 { floor_div(units + 512, 1024) * (UNIT / 64) }
+
+/// Chromium rounds the move of the origin to whole units, but not that of a simple glyph in a font
+/// without HVAR.
+priv fn moved_frame(own: Frame, whole: bool, moves: [Move]) -> Frame {
+    if moves.is_empty() { return own }
+    let x = moves[moves.len() - 4].x
+    Frame {
+        origin: own.origin + (if whole { whole_units(x) } else { fine_units(x) })
+        wider: floor_div(moves[moves.len() - 3].x - x + 32768, 65536)
+    }
 }
 
 priv fn argument(d: [u8], t: Table, at: u64, words: bool) -> i64 fails { Malformed } {

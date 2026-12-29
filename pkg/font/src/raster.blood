@@ -78,24 +78,25 @@ pub fn Turn.is_small(t: Turn) -> bool {
 /// keys of masks that are kept.
 pub fn Turn.shared_tone(t: Turn, tone: Tone) -> Tone { if t.is_small() { tone } else { Tone { curve: 0 } } }
 
-/// The same as `mask` for turned, skewed, mirrored or stretched text.
-pub fn Font.mask_turned(f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone) -> Mask fails { Malformed, OutOfRange } {
-    draw_turned(f, glyph, turn, dx, dy, tone, Look {})?
+/// The same as `mask` at any weight from `Font.weight_at`, and for turned, skewed, mirrored or stretched
+/// text.
+pub fn Font.mask_turned(f: Font, glyph: u32, weight: Weight, turn: Turn, dx: i64, dy: i64, tone: Tone) -> Mask fails { Malformed, OutOfRange } {
+    draw_turned(f, glyph, weight, turn, dx, dy, tone, Look {})?
 }
 
 /// Exact area coverage, changed by the steps that `look` turns on.
 priv fn draw(f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
     if size < 0 { fail OutOfRange.Size }
-    draw_turned(f, glyph, Turn.upright(size), dx, dy, tone, look)?
+    draw_turned(f, glyph, Weight.fixed(), Turn.upright(size), dx, dy, tone, look)?
 }
 
-priv fn draw_turned(f: Font, glyph: u32, turn: Turn, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
+priv fn draw_turned(f: Font, glyph: u32, weight: Weight, turn: Turn, dx: i64, dy: i64, tone: Tone, look: Look) -> Mask fails { Malformed, OutOfRange } {
     let Turn { a, b, c, d } = turn
     for v in [a, b, c, d] {
         if v < -MAX_SIZE || v > MAX_SIZE { fail OutOfRange.Size }
     }
     if dx < 0 || dx >= ONE || dy < 0 || dy >= ONE { fail OutOfRange.Offset }
-    let outline = f.outline(glyph)?
+    let outline = f.outline_at(glyph, weight)?
     let rounding: Rounding = if !look.rounding { .Off } else if b == 0 && c == 0 && keeps_heights(f, outline, turn, dx) { .Points } else { .Heights }
     let edges: Vec<Spot> = []
     let ends: Vec<u64> = []

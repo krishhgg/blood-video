@@ -1,0 +1,221 @@
+namespace font
+
+// How outlines change with the weight. For each glyph, `gvar` has a few sets of moves. Each set applies
+// in its own region of the axis and names the points it moves. The others follow their neighbours.
+
+/// How far a point moves, in 1/65536 font unit.
+@derive(Copy)
+priv struct Move {
+    x: i64
+    y: i64
+}
+
+/// Points moved by all sets of one request together. A set can move 65,535 points with 1 KB, so its size
+/// alone does not bound the time. The heaviest glyph of 32 real fonts needs 872.
+priv const MAX_MOVES: u64 = 4194304
+priv const GVAR: u32 = 0x67766172
+
+/// Whether the header of `gvar` can be used. If not, Chromium draws the font as if it had no such table.
+/// It does not mind another version, or another number of glyphs.
+priv fn moves_usable(d: [u8], t: Table) -> bool {
+    try {
+        need(t, 20, (u16_at(d, t, 12)? + 1) * (if u16_at(d, t, 14)? & 1 != 0 { 4 } else { 2 }))?
+        let peaks = u32_at(d, t, 8)?
+        u16_at(d, t, 4)? <= 1 && peaks <= t.len && (peaks > 0 || u16_at(d, t, 6)? == 0)
+    } catch {
+        Malformed { .. } => false,
+    }
+}
+
+/// The moves of a glyph's points at this weight, then those of its four measuring points: the origin, the
+/// end of its width, and two for vertical text. Empty if nothing moves. `ends` are the ends of the
+/// contours. For a composite glyph, `points` has one entry for each part and `ends` none.
+priv fn moves_of(f: Font, glyph: u64, weight: Weight, points: [Point], ends: [u64], mut work: u64) -> Vec<Move> fails { Malformed } {
+    if weight.place == 0 { return [] }
+    let .Some(t) = f.gvar else { return [] }
+    let d = f.data.view_of()
+    if glyph >= u16_at(d, t, 12)? { return [] }
+    let long = u16_at(d, t, 14)? & 1 != 0
+    let at = 20 + glyph * (if long { 4 } else { 2 })
+    let start = if long { u32_at(d, t, at)? } else { u16_at(d, t, at)? * 2 }
+    let end = if long { u32_at(d, t, at + 4)? } else { u16_at(d, t, at + 2)? * 2 }
+    if start == end { return [] }
+    let base = u32_at(d, t, 16)?
+    // Chromium draws a glyph whose moves are outside of the table as if it had none.
+    if end < start || base + end > t.len { return [] }
+    let g = Table { tag: GVAR, at: t.at + base + start, len: end - start }
+
+    let total = points.len() + 4
+    let out = Vec.filled(total, Move { x: 0, y: 0 })
+    let sets = u16_at(d, g, 0)?
+    let data = u16_at(d, g, 2)?
+    if sets & 0x0FFF == 0 { return [] }
+    if data < 8 { fail malformed(g, 2, .BadValue) }
+    // Empty stands for all points.
+    let shared: Vec<u64> = []
+    if sets & 0x8000 != 0 { shared = read_points(d, g, mut data)? }
+    if u16_at(d, t, 4)? == 0 { fail malformed(t, 4, .BadValue) }
+    let peaks = shared_peaks(d, t)?
+    let head = 4u64
+    for _ in 0..sets & 0x0FFF {
+        // Chromium keeps the sets it could read if the glyph says that there are more.
+        if head + 4 > g.len { break }
+        let size = u16_at(d, g, head)?
+        let kind = u16_at(d, g, head + 2)?
+        head += 4
+        let peak = 0i64
+        let known = true
+        if kind & 0x8000 != 0 {
+            peak = i16_at(d, g, head)?
+            head += 2
+        } else {
+            let row = kind & 0x0FFF
+            known = row < peaks
+            if known { peak = i16_at(d, t, u32_at(d, t, 8)? + 2 * row)? }
+        }
+        let from = std.num.min(peak, 0)
+        let to = std.num.max(peak, 0)
+        if kind & 0x4000 != 0 {
+            from = i16_at(d, g, head)?
+            to = i16_at(d, g, head + 2)?
+            head += 4
+        }
+        let body = data
+        data += size
+        // Chromium skips a set whose peak is not in the font.
+        if !known { continue }
+        let part = part_of(from, peak, to, weight.place.to_i64())
+        if part == 0 { continue }
+        // Chromium then changes the width of the glyph but does not move its points.
+        if kind & 0x2000 == 0 && sets & 0x8000 == 0 { fail malformed(g, body, .BadValue) }
+        need(g, body, size)?
+        let s = Table { tag: GVAR, at: g.at + body, len: size }
+        let at = 0u64
+        let own: Vec<u64> = []
+        if kind & 0x2000 != 0 { own = read_points(d, s, mut at)? }
+        let listed = if kind & 0x2000 != 0 { own.view_of() } else { shared.view_of() }
+        let count = if listed.is_empty() { total } else { listed.len() }
+        spend(mut work, total + count, s, at)?
+        let xs = read_steps(d, s, mut at, count)?
+        let ys = read_steps(d, s, mut at, count)?
+        if listed.is_empty() {
+            for i in 0..count {
+                out[i].x += xs[i] * part
+                out[i].y += ys[i] * part
+            }
+            continue
+        }
+        let set = Vec.filled(total, Move { x: 0, y: 0 })
+        let named = Vec.filled(total, false)
+        for i in 0..count {
+            // Chromium passes over numbers that no point has.
+            if listed[i] >= total { continue }
+            set[listed[i]] = Move { x: xs[i] * part, y: ys[i] * part }
+            named[listed[i]] = true
+        }
+        let first = 0u64
+        for end in ends {
+            follow_neighbours(points, named, mut set, first, end)
+            first = end
+        }
+        for i in 0..total {
+            out[i].x += set[i].x
+            out[i].y += set[i].y
+        }
+    }
+    out
+}
+
+/// How many peaks the glyphs share. Without room for them Chromium knows none.
+priv fn shared_peaks(d: [u8], t: Table) -> u64 fails { Malformed } {
+    let count = u16_at(d, t, 6)?
+    if u32_at(d, t, 8)? + 2 * count > t.len { 0 } else { count }
+}
+
+/// A list of point numbers. Empty means all points.
+priv fn read_points(d: [u8], t: Table, mut at: u64) -> Vec<u64> fails { Malformed } {
+    let count = u8_at(d, t, at)?
+    at += 1
+    if count & 0x80 != 0 {
+        count = ((count & 0x7F) << 8) | u8_at(d, t, at)?
+        at += 1
+    }
+    let out: Vec<u64> = []
+    let point = 0u64
+    while out.len() < count {
+        let run = u8_at(d, t, at)?
+        at += 1
+        for _ in 0..(run & 0x7F) + 1 {
+            if out.len() == count { fail malformed(t, at, .BadValue) }
+            // Each number counts on from the one before.
+            let step = if run & 0x80 != 0 { u16_at(d, t, at)? } else { u8_at(d, t, at)? }
+            if step == 0 && !out.is_empty() { fail malformed(t, at, .BadValue) }
+            point += step
+            at += if run & 0x80 != 0 { 2 } else { 1 }
+            if point > 65535 { fail malformed(t, at, .BadValue) }
+            out.push(point)
+        }
+    }
+    out
+}
+
+priv fn read_steps(d: [u8], t: Table, mut at: u64, count: u64) -> Vec<i64> fails { Malformed } {
+    let out = Vec.with_capacity<i64>(count)
+    while out.len() < count {
+        let run = u8_at(d, t, at)?
+        at += 1
+        // Newer fonts may use both bits together, for 32-bit steps. Chromium does not know them.
+        if run & 0xC0 == 0xC0 { fail malformed(t, at - 1, .BadValue) }
+        for _ in 0..(run & 0x3F) + 1 {
+            if out.len() == count { fail malformed(t, at, .BadValue) }
+            if run & 0x80 != 0 {
+                out.push(0)
+            } else if run & 0x40 != 0 {
+                out.push(i16_at(d, t, at)?)
+                at += 2
+            } else {
+                out.push(u8_at(d, t, at)?.to_i8().to_i64())
+                at += 1
+            }
+        }
+    }
+    out
+}
+
+/// Moves the points of one contour that the set does not name, by the moves of the named points before
+/// and after them.
+priv fn follow_neighbours(points: [Point], named: [bool], mut set: Vec<Move>, first: u64, end: u64) {
+    let start = first
+    while start < end && !named[start] { start += 1 }
+    if start == end { return }
+    let n = end - first
+    let before = start
+    // Once around the contour, from one named point to the next.
+    let k = 1u64
+    while k <= n {
+        let after = first + (start - first + k) % n
+        if !named[after] {
+            k += 1
+            continue
+        }
+        let i = first + (before - first + 1) % n
+        while i != after {
+            let (p, a, b) = (points[i], points[before], points[after])
+            set[i] = Move { x: move_between(p.x, a.x, b.x, set[before].x, set[after].x), y: move_between(p.y, a.y, b.y, set[before].y, set[after].y) }
+            i = first + (i - first + 1) % n
+        }
+        before = after
+        k += 1
+    }
+}
+
+/// The move at `v`, between `a` that moves by `x` and `b` that moves by `y`. Outside of them it is that
+/// of the nearer one.
+priv fn move_between(v: i64, a: i64, b: i64, x: i64, y: i64) -> i64 {
+    if x == y { return x }
+    if a == b { return 0 }
+    if a > b { return move_between(v, b, a, y, x) }
+    if v <= a { return x }
+    if v >= b { return y }
+    x + mul_div(y - x, v - a, b - a)
+}

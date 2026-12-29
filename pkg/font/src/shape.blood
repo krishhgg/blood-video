@@ -88,7 +88,7 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
             if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
         }
         // No glyph is narrower than nothing.
-        let units = std.num.max(0, advance_units(f, c.glyph)? + width_change(f, c.glyph, options.weight, mut work)?)
+        let units = std.num.max(0, units_at(f, c.glyph, options.weight, mut work)?)
         // Chromium's numbers overflow here, which only a damaged font can reach. Ours do much later.
         if units > MAX_UNITS { fail OutOfRange.Position }
         let advance = advance_of(f, units, drawn_size(size))

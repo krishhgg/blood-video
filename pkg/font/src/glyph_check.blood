@@ -139,11 +139,16 @@ priv fn check_parts(d: [u8], t: Table, start: u64, glyphs: u64, mut parts: Vec<u
         let part = u16_at(d, t, at + 2)?
         if part >= glyphs { fail malformed(t, at + 2, .BadValue) }
         parts.push(part)
-        let len: u64 = 4 + (if flags & 1 != 0 { 4 } else { 2 })
-        len += if flags & 0x08 != 0 { 2 } else if flags & 0x40 != 0 { 4 } else if flags & 0x80 != 0 { 8 } else { 0 }
+        let len = part_bytes(flags)
         need(t, at, len)?
         at += len
     }
     // Instructions follow if the last part says so.
     if flags & 0x100 != 0 { need(t, at + 2, u16_at(d, t, at)?)? }
+}
+
+/// The length of one part of a composite glyph.
+priv fn part_bytes(flags: u64) -> u64 {
+    let scale: u64 = if flags & 0x08 != 0 { 2 } else if flags & 0x40 != 0 { 4 } else if flags & 0x80 != 0 { 8 } else { 0 }
+    scale + (if flags & 1 != 0 { 8 } else { 6 })
 }

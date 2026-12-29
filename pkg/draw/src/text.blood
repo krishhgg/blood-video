@@ -63,7 +63,7 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
         }
         let (column, row) = (floor_div(x, ONE), floor_div(y, ONE))
         let (dx, dy) = (x - column * ONE, y - row * ONE)
-        let mask = masks.mask_turned(number, f, g.id, turn, dx, dy, tone)?
+        let mask = masks.mask_turned(number, f, g.id, font.Weight.fixed(), turn, dx, dy, tone)?
         let left = column + mask.left
         let top = row + mask.top
         let from_x = std.num.max(left, 0)
