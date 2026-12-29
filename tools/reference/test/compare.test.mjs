@@ -217,6 +217,7 @@ test("a limit that is misspelled, not a number or out of range is an error, neve
     }
   }
   for (const name of ["ssim", "boxSsim", "worstWindow"]) assert.throws(run({ boxes: { text }, limits: { [name]: 1.001 } }), /from 0 to 1,/);
+  for (const value of [0.5, 1.5, 254.9]) assert.throws(run({ limits: { maxDifference: value } }), /must be a whole number/);
   assert.throws(run({ limits: { boxSsim: 0.99 } }), /needs at least one box/);
   assert.throws(run({ limits: null }), /Limits must be an object/);
   assert.throws(run({ limits: [0.99] }), /Limits must be an object/);

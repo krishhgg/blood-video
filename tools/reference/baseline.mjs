@@ -2,7 +2,7 @@
 //
 //   node tools/reference/baseline.mjs [--concurrency 1,2,4] [--runs 5] [--frames N] [--out FILE.json]
 //
-// Each run is a new process: start Node, bundle, open the browser, render, encode, exit. The order of
+// Each run is a new process: start Node, bundle, open one browser, render, encode, exit. The order of
 // the concurrency values rotates between rounds. One extra run at the start warms the caches and is
 // thrown away. --frames shortens the render, to test the script. Leave it out for a real baseline.
 import { spawn } from "node:child_process";
@@ -12,14 +12,14 @@ import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { save } from "./lib/files.mjs";
-import { watchMemory } from "./lib/processes.mjs";
+import { processor, watchMemory } from "./lib/processes.mjs";
 import { machine, versions } from "./lib/remotion.mjs";
-import { choose, summarise } from "./lib/statistics.mjs";
+import { choose, concurrencyLevels, summarise } from "./lib/statistics.mjs";
 
 const cores = cpus().length;
 const { values: args } = parseArgs({
   options: {
-    concurrency: { type: "string", default: [1, 2, 4, 8, 16, 32, 64].filter((n) => n < cores).concat(cores).join(",") },
+    concurrency: { type: "string", default: concurrencyLevels(cores).join(",") },
     runs: { type: "string", default: "5" },
     frames: { type: "string" },
     out: { type: "string", default: "out/baseline.json" },
@@ -60,9 +60,15 @@ async function renderOnce(concurrency) {
   let stderr = "";
   child.stdout.on("data", (chunk) => (stdout += chunk));
   child.stderr.on("data", (chunk) => (stderr += chunk));
-  const code = await new Promise((done, fail) => child.on("error", fail).on("close", done));
-  const total = performance.now() - started;
-  const memory = stop();
+  let code;
+  let total;
+  let memory;
+  try {
+    code = await new Promise((done, fail) => child.on("error", fail).on("close", done));
+    total = performance.now() - started;
+  } finally {
+    memory = stop();
+  }
   const result = stdout.match(/^RESULT (.*)$/m);
   if (code !== 0 || !result) throw new Error(`The render at concurrency ${concurrency} failed with code ${code}:\n${stderr.trim().split("\n")[0]}`);
   const outputBytes = statSync(output).size;
@@ -98,13 +104,13 @@ try {
   const options = [`--concurrency ${levels.join(",")}`, `--runs ${runs}`, ...(args.frames ? [`--frames ${frames}`] : [])].join(" ");
   save(resolve(args.out), {
     command: `node tools/reference/baseline.mjs ${options}`,
-    machine: { ...machine(), cpu: cpus()[0].model.trim(), cores, memoryBytes: totalmem() },
+    machine: { ...machine(), cpu: processor(), cores, memoryBytes: totalmem() },
     versions,
     project: "fixtures/title-card",
     frames,
     complete: frames === 150,
     definitions: {
-      totalMs: "from starting the Node process to its exit: bundle, browser start, render, encode",
+      totalMs: "from starting the Node process to its exit: bundle, one browser start, render, encode",
       firstFrameMs: "from the start of the Node process to the first progress report with a finished frame",
       renderMs: "the renderMedia() call alone",
       peakRssBytes: "highest sum of resident memory over the process tree; pages shared between processes count once for each",

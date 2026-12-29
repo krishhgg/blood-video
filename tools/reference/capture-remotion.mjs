@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { checkGreyText } from "./lib/edges.mjs";
 import { hashList, listFiles, save } from "./lib/files.mjs";
 import * as lab from "./lib/remotion.mjs";
 
@@ -30,7 +31,8 @@ rmSync(out, { recursive: true, force: true });
 process.chdir(lab.FIXTURES); // Remotion keeps its browser in the node_modules of the current folder.
 
 const { path: browserPath } = await lab.ensureBrowser({ logLevel: "error" });
-const browser = await lab.openBrowser("chrome", { logLevel: "error" });
+// Remotion's default draws LCD text on Linux, with coloured edges. Our renderer draws grey edges, so the reference must too.
+const browser = await lab.openBrowser("chrome", { logLevel: "error", chromiumOptions: { flags: { "disable-lcd-text": true } } });
 const shared = { puppeteerInstance: browser, logLevel: "error" };
 const serve = {};
 const composition = async (project, id) => {
@@ -60,12 +62,15 @@ async function observe(id) {
 }
 
 try {
+  const browserFlags = lab.runningBrowser();
+  if (!browserFlags.includes("--disable-lcd-text")) throw new Error("The browser runs without --disable-lcd-text");
   save(join(out, "environment.json"), {
     command: "node tools/reference/capture-remotion.mjs",
     ...lab.machine(),
     versions: lab.versions,
     browser: execFileSync(browserPath, ["--version"], { encoding: "utf8" }).trim(),
-    browserFlags: lab.runningBrowser(),
+    changedFromRemotionDefaults: ["--disable-lcd-text"],
+    browserFlags,
   });
 
   if (args.part.includes("frames")) {
@@ -80,6 +85,7 @@ try {
       onStart: () => {},
       onFrameUpdate: () => {},
     });
+    checkGreyText(join(out, "frames"));
   }
   if (args.part.includes("video")) {
     await lab.renderMedia({

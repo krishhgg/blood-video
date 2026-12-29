@@ -12,23 +12,33 @@ const lab = await import("./lib/remotion.mjs");
 process.chdir(lab.FIXTURES);
 const serveUrl = await lab.bundleProject("title-card");
 const bundled = sinceStart();
-const composition = await lab.selectComposition({ serveUrl, id: "TitleCard", inputProps: {}, logLevel: "error" });
-const selected = sinceStart();
+// One browser for both calls, with Remotion's own flags. Without it, each call would start its own.
+const browser = await lab.openBrowser("chrome", { logLevel: "error" });
+const opened = sinceStart();
+const shared = { puppeteerInstance: browser, logLevel: "error" };
+let selected;
+let rendered;
 let firstFrame = null;
-await lab.renderMedia({
-  serveUrl,
-  composition,
-  inputProps: {},
-  codec: "h264",
-  outputLocation,
-  concurrency: Number(concurrency),
-  frameRange: frames ? [0, Number(frames) - 1] : null,
-  logLevel: "error",
-  onProgress: ({ renderedFrames }) => {
-    if (renderedFrames > 0) firstFrame ??= sinceStart();
-  },
-});
-const rendered = sinceStart();
-rmSync(serveUrl, { recursive: true, force: true });
+try {
+  const composition = await lab.selectComposition({ serveUrl, id: "TitleCard", inputProps: {}, ...shared });
+  selected = sinceStart();
+  await lab.renderMedia({
+    serveUrl,
+    composition,
+    ...shared,
+    inputProps: {},
+    codec: "h264",
+    outputLocation,
+    concurrency: Number(concurrency),
+    frameRange: frames ? [0, Number(frames) - 1] : null,
+    onProgress: ({ renderedFrames }) => {
+      if (renderedFrames > 0) firstFrame ??= sinceStart();
+    },
+  });
+  rendered = sinceStart();
+} finally {
+  await browser.close({ silent: true });
+  rmSync(serveUrl, { recursive: true, force: true });
+}
 if (firstFrame === null) throw new Error("The render reported no frames");
-process.stdout.write(`RESULT ${JSON.stringify({ bundle: bundled, select: selected - bundled, firstFrame, render: rendered - selected })}\n`);
+process.stdout.write(`RESULT ${JSON.stringify({ bundle: bundled, openBrowser: opened - bundled, select: selected - opened, firstFrame, render: rendered - selected })}\n`);

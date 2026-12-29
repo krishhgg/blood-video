@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashList, listFiles, save } from "../lib/files.mjs";
-import { tree, watchMemory } from "../lib/processes.mjs";
-import { choose, summarise } from "../lib/statistics.mjs";
+import { processor, tree, watchMemory } from "../lib/processes.mjs";
+import { choose, concurrencyLevels, summarise } from "../lib/statistics.mjs";
 import { hashDifferences } from "../lib/verify.mjs";
 import { temporaryFolder } from "./folder.mjs";
 
@@ -18,6 +18,20 @@ test("choose takes the lowest median and names overlapping rows", () => {
   const row = (concurrency, ...values) => ({ concurrency, totalMs: summarise(values) });
   assert.deepEqual(choose([row(1, 10, 11, 12), row(2, 5, 6, 7), row(4, 6.5, 8, 9)]), { concurrency: 2, tiedWith: [4] });
   assert.deepEqual(choose([row(1, 10, 11), row(2, 5, 6)]), { concurrency: 2, tiedWith: [] });
+});
+
+test("concurrencyLevels includes half of the cores, at most 8, and every core", () => {
+  const expected = { 1: [1], 2: [1, 2], 3: [1, 2, 3], 6: [1, 2, 3, 4, 6], 8: [1, 2, 4, 8], 10: [1, 2, 4, 5, 8, 10], 12: [1, 2, 4, 6, 8, 12], 20: [1, 2, 4, 8, 16, 20] };
+  for (const [cores, levels] of Object.entries(expected)) assert.deepEqual(concurrencyLevels(Number(cores)), levels, `${cores} cores`);
+});
+
+test("processor falls back to the part number, and then says that it has nothing", () => {
+  const arm = "processor\t: 0\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU part\t: 0xd0c\n";
+  assert.equal(processor(" Some CPU ", arm), "Some CPU");
+  assert.equal(processor("unknown", arm), "no name given; implementer 0x41, part 0xd0c");
+  assert.equal(processor("unknown", ""), "not available");
+  assert.equal(processor("", ""), "not available");
+  assert.ok(processor().length > 0);
 });
 
 test("tree finds descendants only, at any depth and in any order", () => {

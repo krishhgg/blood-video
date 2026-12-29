@@ -37,3 +37,14 @@ test("settle refuses a broken image", async (t) => {
   await page.setContent('<div id="root"><img src="data:image/png;base64,AAAA"></div>');
   await assert.rejects(settle(page), /decode|EncodingError/i);
 });
+
+test("settle keeps the display value that a page gives #root", async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  for (const style of ["display: flex;", "display: grid !important;", ""]) {
+    await page.setContent(`<div id="root" style="${style}">text</div>`);
+    await settle(page);
+    assert.equal(await page.evaluate(() => document.getElementById("root").style.cssText), style);
+  }
+});

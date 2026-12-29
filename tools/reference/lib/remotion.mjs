@@ -1,8 +1,7 @@
 // Runs the installed Remotion through its documented API only. See the clean-room rule in CONTRIBUTING.md.
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { createReadStream, existsSync, readFileSync } from "node:fs";
-import { arch, platform } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { arch, platform, release } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO } from "./files.mjs";
@@ -35,11 +34,5 @@ export function runningBrowser() {
 
 export function machine() {
   const os = platform() === "linux" ? readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] ?? null : null;
-  return { platform: platform(), arch: arch(), linux: os, node: process.version };
-}
-
-export async function sha256File(path) {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest("hex");
+  return { platform: platform(), arch: arch(), osRelease: release(), linux: os, node: process.version };
 }

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { cpus } from "node:os";
 
 const onLinux = process.platform === "linux";
 
@@ -75,4 +76,13 @@ export function watchMemory(root, interval = 100) {
     clearInterval(timer);
     return peak;
   };
+}
+
+/** The processor's name. Linux on arm64 often has no name, only the maker's and the part's number. */
+export function processor(model = cpus()[0]?.model, cpuinfo = onLinux ? readFileSync("/proc/cpuinfo", "utf8") : "") {
+  const name = model?.trim();
+  if (name && name !== "unknown") return name;
+  const field = (key) => cpuinfo.match(new RegExp(`^${key}\\s*:\\s*(\\S+)`, "m"))?.[1];
+  const [implementer, part] = [field("CPU implementer"), field("CPU part")];
+  return implementer && part ? `no name given; implementer ${implementer}, part ${part}` : "not available";
 }

@@ -1,3 +1,12 @@
+/**
+ * The concurrency values to try on a machine: powers of two, every core, and Remotion's documented
+ * default, which is half of the CPU threads and at most 8.
+ */
+export function concurrencyLevels(cores) {
+  const usual = Math.min(8, Math.max(1, Math.floor(cores / 2)));
+  return [...new Set([1, 2, 4, 8, 16, 32, 64, usual, cores])].filter((n) => n <= cores).sort((a, b) => a - b);
+}
+
 export function summarise(values) {
   if (values.length === 0) throw new Error("No values");
   const sorted = [...values].sort((a, b) => a - b);

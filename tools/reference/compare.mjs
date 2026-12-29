@@ -7,7 +7,7 @@
 //   --min-ssim N                  fail when the whole-frame SSIM is lower
 //   --min-box-ssim N              fail when the SSIM of a box is lower (default: --min-ssim)
 //   --min-worst-window N          fail when any single SSIM window scores lower, in the frame or a box
-//   --max-difference N            fail when any channel of any pixel differs by more, 0 to 255
+//   --max-difference N            fail when any channel of any pixel differs by more, a whole number from 0 to 255
 //   --diff PATH                   write a diff PNG, or a folder of them for folders
 //   --json FILE                   write every number
 //

@@ -1,0 +1,75 @@
+name: Remotion reference
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - fixtures/**
+      - "!fixtures/layout/**"
+      - tools/reference/**
+      # These cannot change what Remotion renders or what we measure.
+      - "!tools/reference/compare.mjs"
+      - "!tools/reference/lib/compare.mjs"
+      - "!tools/reference/capture-layout.mjs"
+      - "!tools/reference/verify-layout.mjs"
+      - "!tools/reference/test/**"
+      - .github/workflows/remotion.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  remotion:
+    name: Title card ${{ matrix.part }} (Linux)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [frames, video, values]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix fixtures ci
+      - run: npm --prefix tools/reference ci
+      - run: npx playwright install-deps chromium
+        working-directory: tools/reference
+      - run: node tools/reference/verify-remotion.mjs --part ${{ matrix.part }} --out out/remotion --against fixtures/title-card/reference/linux-x64
+      # The frames are 200 MB. When the check passes, the references in Git already describe them.
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() || github.event_name == 'workflow_dispatch' }}
+        with:
+          name: title-card-${{ matrix.part }}-linux-x64
+          path: out/remotion/run-1
+          if-no-files-found: error
+
+  baseline:
+    name: Baseline script (Linux, short render)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix fixtures ci
+      - run: npm --prefix tools/reference ci
+      - run: npx playwright install-deps chromium
+        working-directory: tools/reference
+      # Proves that the script works. Shared runners are too noisy for a real baseline.
+      - run: node tools/reference/baseline.mjs --concurrency 1,2 --runs 2 --frames 30 --out out/baseline.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baseline-smoke-linux-x64
+          path: out/baseline.json
+          if-no-files-found: error
