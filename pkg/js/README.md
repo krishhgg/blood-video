@@ -119,6 +119,31 @@ One case still depends on which frames a runtime rendered: a random number that 
 
 NaN is the other exception. The Math functions return one fixed NaN, but plain arithmetic such as `0 / 0` sets a different sign bit on x86-64 and arm64. Code that writes raw floats should write one fixed NaN.
 
+## Changed built-in objects
+
+If a component runs `Array.prototype.flat = …`, every later frame of that runtime has the change, and the frames of other runtimes do not. The video would depend on the number of runtimes. So after every `evaluate`, the host compares the built-in objects with their state after loading. Each object that differs gives an error `BV3015` in `diagnostics`, for at most eight objects. It names the object and one property. The report comes again with every later frame, because the change is still there.
+
+**Changes at the top of a module are fine**, so polyfills work. They run in every runtime before the first frame. The same holds for timers that the project sets there.
+
+A bundle may go on loading in its first call. The writing API does, because it runs the project's first timers itself. Such a bundle calls `bloodVideo.loaded()` once when nothing of its loading is left and no frame has begun. The built-in objects as they are then count as right.
+
+The check covers everything that can be reached from the global names of the engine: functions, prototypes, accessors and what replaced them while loading, such as the `Date` of the writing API. It also covers `FontFace` and its prototype, `Error.prepareStackTrace` and `Error.stackTraceLimit`, `performance`, `queueMicrotask`, and the prototype of `globalThis`. It does not find:
+
+- a change that is undone before the frame ends
+- new global names, and variables of modules
+- properties of a built-in method, such as `Array.prototype.push.x = 1`
+- objects inside of what the project added to a built-in object while loading, such as `Math.mine.x` after `Math.mine = { x: 1 }`
+- other values in the elements of `Array.prototype`, if it already had elements after loading. Only their number is compared.
+- `Array.fromAsync`, `Iterator.zip` or `Iterator.zipKeyed` in the place of another one of these three
+- `console`, `process`, timers and what the writing API adds, such as `document`, except `FontFace`
+- changes in `Runtime.render`, which has no diagnostics
+
+**The check is for changes by accident, by a library or by a polyfill.** A project that hides its own changes on purpose, for example with a `Proxy` as the prototype of `Array.prototype`, can always deceive itself. We do not try to prevent that. The host keeps a number of 32 bits for each property and not the property itself. That finds mistakes, but someone could look for another value with the same number.
+
+It also reports changes that would do no harm, such as a polyfill that a component installs when it is first used. Install it at the top of a module instead.
+
+A change while the compositions are listed is reported by the next frame of the same runtime.
+
 ## Waiting
 
 While a frame's promise is pending, the host runs promise jobs, then the next timer, and repeats. It fails the frame when:

@@ -23,6 +23,7 @@ double bv_scalbn(double, int);
 #include "../vendor/quickjs-ng/cutils.h"
 #include "../vendor/quickjs-ng/dtoa.h"
 #include "bv_limits.h"
+#include "bv_watch.h"
 
 /* One NaN for every platform: x86-64 and arm64 generate different sign bits. */
 static inline double bv_canon(double r) {
@@ -551,3 +552,5 @@ int bv_is_array(JSContext *ctx, JSValueConst value) {
 bool bv_is_raw_json(JSValueConst value) {
     return JS_GetClassID(value) == JS_CLASS_RAWJSON;
 }
+
+#include "bv_watch.c"

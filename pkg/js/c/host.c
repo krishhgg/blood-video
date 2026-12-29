@@ -19,6 +19,7 @@
 
 #include "../vendor/quickjs-ng/quickjs.h"
 #include "bv_limits.h"
+#include "bv_watch.h"
 #include "scene_writer.h"
 
 /* Stack kept free below the JS limit for the C frames that run when it is hit. */
@@ -57,6 +58,7 @@ typedef struct Host {
     size_t output_len;
     BvLimits limits;
     size_t gc_threshold; /* to go back to after limits.ran_out */
+    BvWatch *watch; /* the built-in objects as they were after loading */
     char text[128]; /* an error that must not need memory */
     /* These three are from QuickJS, so memory_limit_bytes covers them. */
     char *compositions; /* JSON, which `view` shows */
@@ -205,7 +207,7 @@ static int32_t set_error(Host *h, int32_t code, const char *text) {
 }
 
 static int32_t passed_limit(Host *h) {
-    return set_error(h, BVJS_OUT_OF_MEMORY, "the code of the bundle takes more memory than memory_limit_bytes");
+    return set_error(h, BVJS_OUT_OF_MEMORY, "the bundle takes more memory than memory_limit_bytes");
 }
 
 /* JavaScript strings can hold half of a surrogate pair, which QuickJS writes as three
@@ -656,6 +658,26 @@ static int install_process(JSContext *ctx, JSValueConst global) {
     return set_property(ctx, global, "process", process);
 }
 
+/* Takes the built-in objects as they are now for right. -1 with an exception, and then the runtime must not be used again. */
+static int accept_builtins(Host *h) {
+    if (bv_watch_accept(h->ctx, h->watch) == 0) {
+        return 0;
+    }
+    h->limits.passed = true;
+    if (!JS_HasException(h->ctx)) {
+        JS_ThrowOutOfMemory(h->ctx);
+    }
+    return -1;
+}
+
+/* bloodVideo.loaded(), for a bundle that goes on loading after bvjs_load. */
+static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
+}
+
 static int install_globals(Host *h) {
     JSContext *ctx = h->ctx;
     JSValue api = JS_NewObject(ctx);
@@ -666,6 +688,7 @@ static int install_globals(Host *h) {
     int failed = 0;
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
     failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
+    failed |= set_property(ctx, api, "loaded", JS_NewCFunction(ctx, js_loaded, "loaded", 0)) < 0;
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
     failed |= set_property(ctx, global, "setTimeout",
@@ -990,9 +1013,13 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     if (h->ctx) {
         JS_SetContextOpaque(h->ctx, h);
         bv_protect_parser(h->ctx);
+        h->watch = bv_watch_open(h->ctx); /* before our own globals, which are no built-ins */
     }
     /* QuickJS-ng ignores some failures here, and a built-in such as Array.prototype.with is then missing. */
-    if (!h->ctx || install_globals(h) != 0 || h->limits.ran_out) {
+    if (!h->watch || install_globals(h) != 0 || h->limits.ran_out) {
+        if (h->watch) {
+            bv_watch_close(h->ctx, h->watch);
+        }
         if (h->ctx) {
             JS_FreeContext(h->ctx);
         }
@@ -1013,6 +1040,7 @@ void bvjs_close(uint64_t handle) {
     clear_output(h);
     JS_FreeValue(h->ctx, h->on_frame);
     JS_FreeValue(h->ctx, h->project);
+    bv_watch_close(h->ctx, h->watch);
     JS_FreeContext(h->ctx);
     JS_FreeRuntime(h->rt);
     while (h->limits.texts) {
@@ -1166,7 +1194,8 @@ int32_t bvjs_load(uint64_t handle, const uint8_t *name, size_t name_len, const u
     }
     bool failed = JS_IsException(result);
     JS_FreeValue(ctx, result);
-    return end_turn(h, finish(h, failed ? -1 : run_load_timers(h)));
+    int done = failed ? -1 : run_load_timers(h);
+    return end_turn(h, finish(h, done < 0 ? done : accept_builtins(h)));
 }
 
 /* Header, functions and code, in h->owned. */
@@ -1683,6 +1712,43 @@ static JSValue read_details(JSContext *ctx, JSValueConst result) {
     return details;
 }
 
+#define MAX_CHANGES 8
+
+static bool add_text_member(JSContext *ctx, Text *json, const char *before, char *text) {
+    make_utf8((uint8_t *)text, strlen(text));
+    bool absent;
+    JSValue value = JS_NewString(ctx, text);
+    bool added = !JS_IsException(value) && add_bytes(ctx, json, before, strlen(before)) && add_json_of(ctx, json, value, &absent);
+    JS_FreeValue(ctx, value);
+    return added;
+}
+
+/* Adds an error to the diagnostics for each built-in object that is not as it was after loading. Another runtime, which made
+ * other frames before, does not have the change and could give another picture. -1 with an exception. */
+static int add_changes(Host *h, char **diagnostics, size_t *len) {
+    static const char fix[] = ",\"source\":null,\"fix\":\"Change built-in objects only at the top of a module, before the first frame.\"}";
+    JSContext *ctx = h->ctx;
+    BvChange changes[MAX_CHANGES];
+    int count = bv_watch_check(ctx, h->watch, changes, MAX_CHANGES);
+    if (count == 0) {
+        return 0;
+    }
+    Text json = {*diagnostics, *len - 1, *len + 1}; /* without the ] */
+    bool added = true;
+    for (int i = 0; i < count && added; i++) {
+        char message[256];
+        snprintf(message, sizeof message, "%s while a frame was made or the compositions were listed, so a picture could depend on the frames before it",
+                 changes[i].what);
+        added = (json.len == 1 || add_bytes(ctx, &json, ",", 1)) &&
+                add_text_member(ctx, &json, "{\"code\":\"BV3015\",\"severity\":\"error\",\"feature\":", changes[i].name) &&
+                add_text_member(ctx, &json, ",\"message\":", message) && add_bytes(ctx, &json, fix, sizeof fix - 1);
+    }
+    added = added && add_bytes(ctx, &json, "]", 1);
+    *diagnostics = json.bytes;
+    *len = json.len;
+    return added ? 0 : -1;
+}
+
 /* `request` is consumed. */
 static int32_t evaluate(Host *h, JSValue request) {
     JSContext *ctx = h->ctx;
@@ -1725,6 +1791,9 @@ static int32_t evaluate(Host *h, JSValue request) {
     }
     /* Last, because everything before could run code that changes the bytes. */
     rc = output_bytes(h, ops, "evaluate() must return ops as a Uint8Array");
+    if (rc == BVJS_OK) {
+        rc = finish(h, add_changes(h, &json, &len));
+    }
     if (rc != BVJS_OK) {
         js_free(ctx, json);
         js_free(ctx, details_json);

@@ -27,7 +27,7 @@ typedef struct BvLimits {
     size_t memory; /* 0 = none */
     size_t source;
     BvLoadedTexts *texts; /* newest first */
-    bool passed; /* code took more than `memory`. The runtime must not be used again. */
+    bool passed; /* code took more than `memory`, or none was left for bv_watch.c. The runtime must not be used again. */
     bool ran_out; /* an allocation failed since the call began */
 } BvLimits;
 

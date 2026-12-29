@@ -6,6 +6,7 @@ import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, 
 import { addNew, type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
+import { tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
 
 export type Request = { kind: "list" } | { kind: "frame"; composition: string; /** A JSON object. */ props: string; frame: number };
@@ -89,10 +90,12 @@ function start(next: Request): void {
 const keyOf = (one: Request) => (one.kind === "list" ? "" : listKey([one.composition, one.props]));
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
+  const first = !loaded;
   stillLoading = false;
   loaded = true;
   finished = true; // Until nothing below can throw any more.
   beginEvaluating();
+  if (first) tellLoaded?.();
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
   finished = false;

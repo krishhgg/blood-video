@@ -140,7 +140,9 @@ test "a project cannot take reports or fonts out of a result with toJSON" {
             defer Runtime.close(move rt)
             for frame in 0u32..2u32 {
                 let result = rt.evaluate("Title", "{}", frame, 0.0)?
-                assert result.diagnostics == r#"[{"code":"BV7001","line":3}]"#
+                let own = r#"[{"code":"BV7001","line":3}"#
+                assert result.diagnostics.starts_with(own)
+                assert (result.diagnostics == "${own}]") == !when.contains("frame")
                 assert result.fonts.len() == 1
                 assert result.stack == .Some("Error: x")
             }

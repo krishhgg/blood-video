@@ -2,5 +2,6 @@
 // The order counts. React's scheduler keeps the timers and the clock that it finds when it loads, and those are only for React.
 // reconciler.ts loads React and then puts the timers and the clock for the project in place. A module of the project must never
 // see the first ones, even if the project imports it before "remotion".
+import "./host.ts"; // Takes what the host offers before anything else.
 import "./install.ts";
 import "./reconciler.ts";

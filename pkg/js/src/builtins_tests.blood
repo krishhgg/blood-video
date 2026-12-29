@@ -1,0 +1,221 @@
+/// Built-in objects that a project changes while it makes a frame.
+namespace bvideo.js
+
+/// Frame 1 runs `change`. Every frame has one report of its own.
+priv fn project(change: str) -> str {
+    r#"
+        class FontFace { load() { return 1 } }
+        globalThis.FontFace = FontFace;
+        const change = (frame) => { CHANGE };
+        bloodVideo.connect({
+            compositions: ({ props }) => (props.change && change(1), []), waitingFor: () => [],
+            evaluate({ frame }) {
+                if (frame === 1) change(frame);
+                return { ops: new Uint8Array(1), diagnostics: [{ code: "BV7001" }], fonts: [], stack: null };
+            },
+        })"#.replace("CHANGE", change)
+}
+
+const OWN: str = r#"[{"code":"BV7001"}]"#
+
+priv fn report(feature: str, what: str) -> str {
+    let start = r#"{"code":"BV3015","severity":"error","feature":""#
+    let why = " while a frame was made or the compositions were listed, so a picture could depend on the frames before it"
+    let fix = r#"","source":null,"fix":"Change built-in objects only at the top of a module, before the first frame."}"#
+    "${start}${feature}\",\"message\":\"${what}${why}${fix}"
+}
+
+test "a built-in object that changes in a frame is an error, in that frame and in every later one" {
+    provide { Engine } {
+        let cases = [
+            ("Array.prototype.flat = () => []", "Array.prototype.flat", "it was changed"),
+            ("delete Array.prototype.flatMap", "Array.prototype.flatMap", "it was deleted"),
+            ("Object.prototype.extra = 1", "Object.prototype.extra", "it was added"),
+            ("Object.prototype['\\ud800 \"中'] = 1", "Object.prototype.\u{fffd} \\\"中", "it was added"),
+            ("Array.prototype[Symbol.iterator] = null", "Array.prototype[Symbol.iterator]", "it was changed"),
+            ("Object.defineProperty(Math, 'PI', { value: Math.PI }); Object.defineProperty(Math, 'abs', { enumerable: true })", "Math.abs", "it was changed"),
+            ("Object.defineProperty(Map.prototype, 'size', { get: () => 1 })", "Map.prototype.size", "it was changed"),
+            ("Array.fromAsync = async function () {}", "Array.fromAsync", "it was changed"),
+            ("globalThis.Math = {}", "Math", "it was changed"),
+            ("delete globalThis.Map", "Map", "it was deleted"),
+            ("Object.freeze(Array.prototype)", "Array.prototype", "it was frozen, sealed or closed to new properties"),
+            ("Object.setPrototypeOf(Math, null)", "Math", "its prototype was changed"),
+            ("Array.prototype.push(1)", "Array.prototype", "its elements were changed"),
+            ("const { at } = Array.prototype; delete Array.prototype.at; Object.defineProperty(Array.prototype, 'at', { value: at, writable: true, configurable: true })", "Array.prototype", "the order of its properties was changed"),
+            ("Object.getPrototypeOf([].values()).next = null", "(prototype of Array Iterator).next", "it was changed"),
+            ("Object.getPrototypeOf(Uint8Array).from = null", "(prototype of Uint8ClampedArray).from", "it was changed"),
+            ("Error.stackTraceLimit = 3", "Error.prepareStackTrace or Error.stackTraceLimit", "it was changed"),
+            ("Error.prepareStackTrace = () => 1", "Error.prepareStackTrace or Error.stackTraceLimit", "it was changed"),
+            ("FontFace.prototype.load = null", "FontFace.prototype.load", "it was changed"),
+        ]
+        for (change, feature, what) in cases {
+            let rt = open_with(project(change))?
+            defer Runtime.close(move rt)
+            assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == OWN
+            let expected = "[{\"code\":\"BV7001\"},${report(feature, what)}]"
+            assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == expected
+            assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == expected
+        }
+    }
+}
+
+test "a function from a cache is not taken for one of the engine" {
+    provide { Engine } {
+        let source = project("Array.fromAsync = async function () {}")
+        let compiler = Runtime.open(Config {})?
+        defer Runtime.close(move compiler)
+        let cache = compiler.compile("test.js", source)?
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        rt.load("test.js", source, .Some(cache))?
+        assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == OWN
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics.contains(report("Array.fromAsync", "it was changed"))
+    }
+}
+
+test "each changed object has one report, and there are at most eight" {
+    provide { Engine } {
+        let rt = open_with(project("for (const { prototype } of [Array, Map]) { prototype.a = 1; prototype.b = 1 }"))?
+        defer Runtime.close(move rt)
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[{\"code\":\"BV7001\"},${report("Array.prototype.a", "it was added")},${report("Map.prototype.a", "it was added")}]"
+        let many = open_with(project("for (const { prototype } of [Object, Array, String, Number, Date, RegExp, Map, Set, Promise, Error]) prototype.a = 1"))?
+        defer Runtime.close(move many)
+        let first = many.evaluate("Title", "{}", 1, 0.0)?.diagnostics
+        let reported: u32 = 0
+        for name in ["Object", "Array", "String", "Number", "Date", "RegExp", "Map", "Set", "Promise", "Error"] {
+            if first.contains("\"${name}.prototype.a\"") {
+                reported += 1
+            }
+        }
+        assert reported == 8
+    }
+}
+
+test "a change while the compositions are listed is reported by the next frame" {
+    provide { Engine } {
+        let rt = open_with(project("Set.prototype.add = null"))?
+        defer Runtime.close(move rt)
+        assert rt.compositions("{\"change\":true}")? == "[]"
+        assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics.contains("Set.prototype.add")
+    }
+}
+
+test "using built-in objects is no change, and neither is a polyfill at the top of a module" {
+    provide { Engine } {
+        let source = r#"
+            Array.prototype.last = function () { return this[this.length - 1] };
+            globalThis.Promise = class extends Promise {};
+            globalThis.Map = function () {};
+            delete String.prototype.at;
+            const { from } = Array;
+            setTimeout(() => { Array.from = (...all) => from.apply(Array, all) }, 50);
+            const touch = (value, seen) => {
+                if ((typeof value !== "object" && typeof value !== "function") || value === null || seen.has(value)) return;
+                seen.add(value);
+                touch(Object.getPrototypeOf(value), seen);
+                for (const key of Reflect.ownKeys(value)) {
+                    const { value: held, get, set } = Object.getOwnPropertyDescriptor(value, key);
+                    for (const next of [held, get, set]) touch(next, seen);
+                }
+            };
+            bloodVideo.connect({
+                compositions: () => [], waitingFor: () => [],
+                async evaluate({ frame }) {
+                    const seen = new Set();
+                    touch(globalThis, seen);
+                    const { push, slice } = Array.prototype;
+                    Array.prototype.push = null;
+                    Array.prototype.push = push;
+                    new Map();
+                    const list = [await Array.fromAsync([frame]), [...Iterator.zip([[1], [2]])], [1].last(), JSON.stringify(/a(?<b>c)/.exec("ac").groups), new Date().toISOString(), 5n ** 70n];
+                    try { null.x } catch (e) { list.push(e.stack) }
+                    globalThis.added = frame;
+                    return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: String(seen.size > 500 && list.length === 7) };
+                },
+            })"#
+        let rt = open_with(source)?
+        defer Runtime.close(move rt)
+        for frame in 0u32..3u32 {
+            let result = rt.evaluate("Title", "{}", frame, 0.0)?
+            assert result.diagnostics == "[]"
+            assert result.stack == .Some("true")
+        }
+    }
+}
+
+test "a changed prototype of the global object is reported" {
+    provide { Engine } {
+        let rt = open_with(project("Object.setPrototypeOf(globalThis, {})"))?
+        defer Runtime.close(move rt)
+        assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == OWN
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics.contains(report("globalThis", "its prototype was changed"))
+    }
+}
+
+/// The writing API runs the timers that a project sets while it loads, and only in the first call.
+test "what changes before bloodVideo.loaded() is no change, and what changes after it is one" {
+    provide { Engine } {
+        let source = r#"
+            const { loaded } = bloodVideo;
+            bloodVideo.connect({
+                compositions: () => [], waitingFor: () => [],
+                evaluate({ frame }) {
+                    if (frame === 0) { Array.prototype.last = 1; Array.from = 2; loaded(); }
+                    if (frame === 2) Array.prototype.last = 3;
+                    return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+                },
+            })"#
+        let rt = open_with(source)?
+        defer Runtime.close(move rt)
+        assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == "[]"
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[]"
+        let after = rt.evaluate("Title", "{}", 2, 0.0)?.diagnostics
+        assert after.contains("Array.prototype.last")
+        assert !after.contains("Array.from")
+    }
+}
+
+/// Raises the memory limit until loading `source` and frame 0 work. Returns every outcome on the way, once each.
+priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
+    let seen = ""
+    for step in 0u64..2000u64 {
+        let rt = match try Runtime.open(Config { memory_limit_bytes: 200000 + step * 2048 }) {
+            .Ok(open) => open,
+            .Err(_) => continue,
+        }
+        defer Runtime.close(move rt)
+        let now = match try { rt.load("test.js", source)?; let _ = rt.evaluate("Title", "{}", 0, 0.0)?; "ok" } {
+            .Ok(_) => "ok",
+            .Err(Error.OutOfMemory) => "OutOfMemory",
+            .Err(_) => "other",
+        }
+        if !seen.contains(now) {
+            seen = "${seen} ${now}"
+        }
+        if now == "OutOfMemory" {
+            assert try { let _ = rt.evaluate("Title", "{}", 1, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        }
+        if now == "ok" {
+            break
+        }
+    }
+    seen
+}
+
+test "without memory for the check of built-in objects, the call says so and the runtime is not used again" {
+    provide { Engine } {
+        // Many properties, so that the check needs more than what ran before it.
+        for (before, inside) in [("add()", ""), ("", "add(); loaded()")] {
+            let seen = outcomes(r#"
+                const { loaded } = bloodVideo;
+                const add = () => { for (let i = 0; i < 9000; i++) Math["a" + i] = i };
+                BEFORE;
+                bloodVideo.connect({
+                    compositions: () => [], waitingFor: () => [],
+                    evaluate() { INSIDE; return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null } },
+                })"#.replace("BEFORE", before).replace("INSIDE", inside))?
+            assert seen.contains("OutOfMemory")
+            assert seen.contains("ok")
+        }
+    }
+}
