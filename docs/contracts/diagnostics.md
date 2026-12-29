@@ -61,6 +61,10 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | Code | Meaning |
 |---|---|
 | BV2001 | CSS property not supported |
+| BV2002 | CSS value not supported |
+| BV2003 | Class on an element, while style sheets are not applied |
+| BV3020 | Element not supported |
+| BV3021 | Attribute not supported |
 | BV9002 | Scene message does not fit the element tree |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.
