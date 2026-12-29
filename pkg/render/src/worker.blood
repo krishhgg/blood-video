@@ -13,24 +13,33 @@ priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: MEM
 priv const MOST_CHECKED: u64 = 20
 
 /// Nanoseconds of work, added up over the frames of all workers.
-@derive(Copy, std.Json)
+@derive(std.Json)
 pub struct Times {
     pub open: u64 = 0
-    pub check: u64 = 0
+    /// JavaScript during the check.
+    pub check_script: u64 = 0
+    pub check_layout: u64 = 0
     pub script: u64 = 0
     pub layout: u64 = 0
     pub draw: u64 = 0
     /// Making PNG files or the hash, in the worker.
     pub store: u64 = 0
+    /// The encoder, in the writer. An encoder can also work in threads of its own.
+    pub encode: u64 = 0
+    /// The video file, in the writer.
+    pub write: u64 = 0
 }
 
 fn Times.add(mut t: Times, u: Times) {
     t.open += u.open
-    t.check += u.check
+    t.check_script += u.check_script
+    t.check_layout += u.check_layout
     t.script += u.script
     t.layout += u.layout
     t.draw += u.draw
     t.store += u.store
+    t.encode += u.encode
+    t.write += u.write
 }
 
 /// What all workers of one render read.
@@ -258,7 +267,8 @@ priv fn work(mut w: Worker, k: u64, job: Job, out: std.sync.Channel<Message>, go
     let first = (job.first.to_u64() + k).to_u32()
     let found = w.check_all(mut rt, job, first, out)
     // From here on, `script` and `layout` count the render alone.
-    w.times.check = w.times.script + w.times.layout
+    w.times.check_script = w.times.script
+    w.times.check_layout = w.times.layout
     w.times.script = 0
     w.times.layout = 0
     let _ = out.send(.Checked { found })
@@ -279,7 +289,7 @@ priv fn work(mut w: Worker, k: u64, job: Job, out: std.sync.Channel<Message>, go
         if is_last { return }
         at = next_of(job, n)
     }
-    let _ = out.send(.Done { times: w.times })
+    let _ = out.send(.Done { times: w.times.clone() })
 }
 
 /// What the check of 30 frames finds in a project whose `evaluate` does `body` and then returns nothing

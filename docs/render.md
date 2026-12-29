@@ -26,7 +26,7 @@ Any other name is an error, and says these two.
 | `--frames <first>-<last>` | Only these frames, both included |
 | `--workers <n>` | How many frames are made at the same time. The default follows from the number of processors, once we have measured which number is best. |
 | `--hashes <file>` | Writes the SHA-256 of the raw pixels of each frame. CI compares this file between platforms and worker counts. |
-| `--timings <file>` | Writes the time of each stage as JSON |
+| `--timings <file>` | Writes the time of each stage as JSON. [`benchmarks/render`](../benchmarks/render/README.md) uses it. |
 | `--json` | Prints problems as one diagnostics report instead of text |
 
 Nothing else. An option that changes the picture, such as a scale or a quality, comes only when somebody needs it.

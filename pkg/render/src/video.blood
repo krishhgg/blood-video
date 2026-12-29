@@ -30,9 +30,10 @@ linear struct Sink {
     file: Vec<bvideo.file.Writer<bvideo.mp4.Muxer>>
     has_track: bool
     packets: Vec<bvideo.contract.Packet>
+    times: Times
 }
 
-fn Sink.new(move output: Option<str>) -> Sink { Sink { output, linux: [], mac: [], file: [], has_track: false, packets: [] } }
+fn Sink.new(move output: Option<str>) -> Sink { Sink { output, linux: [], mac: [], file: [], has_track: false, packets: [], times: Times {} } }
 
 /// Bits for each pixel. This gives 20 Mbit/s for 1920x1080 at 30 fps.
 priv const BITS_PER_PIXEL: f64 = 0.32
@@ -67,8 +68,10 @@ fn Sink.put(mut sink: Sink, job: Job, n: u32, move frame: Option<bvideo.contract
     if sink.file.is_empty() { return [] }
     let time = time_of(job, n)?
     let picture = to_frame(move frame)?
+    let start = std.perf.now_ns()
     if !sink.linux.is_empty() { sink.linux[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
     if !sink.mac.is_empty() { sink.mac[0].encode(picture, time.pts, time.duration, mut sink.packets) catch { x => fail media(x) } }
+    sink.times.encode += std.perf.now_ns() - start
     sink.store()?
     memory_of(move picture)
 }
@@ -76,6 +79,7 @@ fn Sink.put(mut sink: Sink, job: Job, n: u32, move frame: Option<bvideo.contract
 /// Stores the packets. The encoder knows its track once the first packet exists.
 fn Sink.store(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
     if sink.packets.is_empty() { return }
+    let start = std.perf.now_ns()
     try {
         if !sink.has_track {
             for e in sink.linux { let _ = sink.file[0].add_track(e.track()?)? }
@@ -85,14 +89,19 @@ fn Sink.store(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.open
         for p in sink.packets { sink.file[0].write(0, p)? }
     } catch { e => fail media(e) }
     sink.packets.clear()
+    sink.times.write += std.perf.now_ns() - start
 }
 
 /// Writes the rest. The file gets its name here, and not before.
 fn Sink.finish(mut sink: Sink) -> () needs { bvideo.encode_mac.Apple, bvideo.openh264.Native, std.Unsafe, std.sys.Fs } fails { Stopped } {
+    let start = std.perf.now_ns()
     if !sink.linux.is_empty() { let _ = sink.linux[0].finish(mut sink.packets) catch { x => fail media(x) } }
     if !sink.mac.is_empty() { let _ = sink.mac[0].finish(mut sink.packets) catch { x => fail media(x) } }
+    sink.times.encode += std.perf.now_ns() - start
     sink.store()?
+    let packed = std.perf.now_ns()
     if !sink.file.is_empty() { sink.file[0].finish() catch { x => fail media(x) } }
+    sink.times.write += std.perf.now_ns() - packed
 }
 
 /// Deletes the file if it is not finished.
@@ -109,5 +118,6 @@ priv fn save_video(job: Job, signals: std.sys.SignalWatcher, output: str) -> Sum
     defer sink.close()
     let summary = run_frames(job, signals, mut sink)?
     sink.finish()?
+    summary.times.add(sink.times)
     summary
 }

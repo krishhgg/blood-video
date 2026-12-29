@@ -121,7 +121,7 @@ priv fn save_extras(o: Options, job: Job, summary: Summary, start: u64, bundled:
     let timings = Timings {
         workers: job.workers, width: job.video.width, height: job.video.height, frames: job.last - job.first + 1
         bundled_ns: bundled - start, checked_ns: summary.checked - start, first_frame_ns: summary.first_frame - start, total_ns: std.perf.now_ns() - start
-        work: summary.times, peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0
+        work: summary.times.clone(), peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0
     }
     save_text(o.timings, std.json.encode(timings))?
 }
