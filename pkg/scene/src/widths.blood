@@ -1,0 +1,76 @@
+/// The narrowest and the widest useful width of a box, from CSS Box Sizing section 5.
+namespace bvideo.scene
+
+/// Widths of the content box: when every possible line break is taken, and when none is.
+/// `height` is the height of the content box, if it is known without them.
+priv fn widths_of(boxes: Vec<LayoutBox>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    if l.widths[at] is .Some((known, widths)) && known == height { return widths }
+    spend(mut l, 1)?
+    let (least, most) = match boxes[at].content {
+        .Lines => line_widths(),
+        .Blocks | .Flex | .Image { .. } => {
+            let least = 0i64
+            let most = 0i64
+            for child in boxes[at].children {
+                if boxes[child].style.position == .Absolute { continue }
+                let (a, b) = outer_widths(boxes, at, child, height, mut l)?
+                least = std.num.max(least, a)
+                most = std.num.max(most, b)
+            }
+            (least, most)
+        },
+    }
+    let result = (limited(std.num.max(least, 0)), limited(std.num.max(std.num.max(most, least), 0)))
+    l.widths[at] = .Some((height, result))
+    result
+}
+
+/// The same for the border box of a child, whatever its own `width` is. `base_height` and `base` are
+/// the size of the parent, as far as it is known.
+priv fn child_widths(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: Option<i64>, base: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let s = boxes[at].style
+    // Without a base, percentages count as 0 in a padding or margin.
+    let height = height_for(boxes, parent, at, base_height, base ?? 0)
+    let padding = paddings(s, base ?? 0)
+    if boxes[at].content is .Image { width: w, height: h } {
+        let down = borders(s).down() + padding.down()
+        let space = Space { height: height.map({ move x => x + down }), base: 0, base_height }
+        let (width, _) = image_size(s, .Auto, w, h, space, base, borders(s), padding)
+        return (width, width)
+    }
+    let frame = borders(s).across() + padding.across()
+    let (least, most) = widths_of(boxes, at, height, mut l)?
+    (least + frame, most + frame)
+}
+
+/// What the box adds to the widths of its parent: with its own width and limits, and its margins.
+priv fn outer_widths(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let s = boxes[at].style
+    let frame = borders(s).across() + paddings(s, 0).across()
+    let set = outer(s.width, .None, s.border_box, frame)
+    let (least, most) = child_widths(boxes, parent, at, base_height, .None, mut l)?
+    let low = outer(s.min_width, .None, s.border_box, frame)
+    let high = outer(s.max_width, .None, s.border_box, frame)
+    if boxes[at].content is .Image { .. } && (s.width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_))) {
+        // An image that takes a share of the width can become as narrow as needed.
+        least = frame
+        most = set ?? most
+    } else if set is .Some(w) {
+        least = w
+        most = w
+    }
+    let margin = margins(s, 0).across()
+    (between(least, low, high) + margin, between(most, low, high) + margin)
+}
+
+/// As wide as the contents want to be, but no wider than the space and no narrower than their
+/// longest word.
+priv fn shrink_to_fit(widths: (i64, i64), available: i64) -> i64 { std.num.min(std.num.max(widths.0, available), widths.1) }
+
+/// The height of the content box, if it is known before the width. `base` is the width of the parent.
+priv fn height_for(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: Option<i64>, base: i64) -> Option<i64> {
+    let s = boxes[at].style
+    let down = borders(s).down() + paddings(s, base).down()
+    if outer(s.height, base_height, s.border_box, down) is .Some(h) { return .Some(fit_height(s, h, base_height, down) - down) }
+    .None
+}
