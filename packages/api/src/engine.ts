@@ -120,8 +120,8 @@ function waiting(on: string[], fonts: FontRequest[]): Result {
   return { status: "waiting", on, fonts };
 }
 function settle(id: number, error: string | null): void {
-  settleFont(id, error);
-  unanswered = false;
+  // A late answer for a font that nobody waits for any more is not the one that poll() needs.
+  if (settleFont(id, error)) unanswered = false;
 }
 
 /** To be called when the host has run all promise jobs and, if the last answer listed fonts, has settled at least one of them. */

@@ -99,6 +99,20 @@ export function find(parent: Container, tag: string): HostElement[] {
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
+// Only what is certainly valid and certainly names a family. Anything else could leave the choice to a stylesheet.
+const isFamilyList = (value: string) =>
+  value.split(",").every((one) => /^\s*("[^"]+"|'[^']+'|(?!(inherit|initial|unset|revert|revert-layer|default)\s*$)-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*(\s+-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*)*)\s*$/i.test(one));
+const FONT_BEFORE_FAMILY = /^\s*((normal|italic|oblique|small-caps|bold|bolder|lighter|[1-9]00)\s+)*\d*\.?\d+(px|em|rem|%|pt|vw|vh)(\s*\/\s*\d*\.?\d+(px|em|rem|%|pt|vw|vh)?)?(\s+|(?=["']))/i;
+/** Whether an element's own style decides its family. Of "font" and "font-family", the later one counts. */
+function setsFamily({ names, values }: Texts): boolean {
+  let sets = false;
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] === "font-family") sets = isFamilyList(values[i]!);
+    else if (names[i] === "font") sets = FONT_BEFORE_FAMILY.test(values[i]!) && isFamilyList(values[i]!.replace(FONT_BEFORE_FAMILY, ""));
+    else if (names[i] === "all") sets = false;
+  }
+  return sets;
+}
 /**
  * Whether anything in the frame could be drawn with one of these fonts. Stylesheets are not visible from here, so any class counts, and
  * so does text whose own element does not set a font. Layout knows the real family of each element and can make this exact later.
@@ -116,9 +130,7 @@ export function couldUse(parent: Container, families: readonly string[]): boolea
       const { className, style, attributes } = child.content;
       if (className !== "" || mentions("font-family", attributes.get("font-family") ?? "")) return true;
       if (style.names.some((name, at) => isFont(name) && mentions(name, style.values[at]!))) return true;
-      // "font: 20px" is not valid, and the others leave the choice to something else.
-      const own = style.names.some((name, at) => (name === "font-family" || (name === "font" && /\S\s+\S/.test(style.values[at]!))) && !/var\(|^\s*(inherit|initial|unset|revert|revert-layer)\s*$/i.test(style.values[at]!));
-      return inside(child, own);
+      return inside(child, setsFamily(style));
     });
   return inside(parent as HostElement, false);
 }

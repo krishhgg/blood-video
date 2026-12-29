@@ -147,6 +147,8 @@ const First = () => {
 };
 ```
 
+The clean-up function of an effect belongs to this too. If its component is only there in some frames, the function runs in the next frame that is rendered, and only if an earlier one had the component.
+
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
 ### Fonts in components

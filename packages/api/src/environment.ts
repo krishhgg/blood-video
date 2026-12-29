@@ -29,6 +29,18 @@ export function undoChanges(): void {
   askedNow.clear();
 }
 
+/** An object that a frame may write to, but only for itself. */
+function untilFrameEnds(target: object): object {
+  const keep = (name: string | symbol) => {
+    const before = Reflect.getOwnPropertyDescriptor(target, name);
+    undoAfterFrame(() => void (before ? Reflect.defineProperty(target, name, before) : Reflect.deleteProperty(target, name)));
+  };
+  return new Proxy(target, {
+    defineProperty: (_, name, property) => (keep(name), Reflect.defineProperty(target, name, property)), // Also for "=".
+    deleteProperty: (_, name) => (keep(name), Reflect.deleteProperty(target, name)),
+  });
+}
+
 // ---- Timers. There is no real time: a timer fires when nothing else is left to do and the frame is still waiting.
 // None outlives its frame, because it would then change a later one.
 
@@ -245,27 +257,36 @@ function idOf(font: Omit<FontRequest, "id">): number {
   return ids.get(key)!;
 }
 export const pendingFonts = (): FontRequest[] => [...new Map([...openJobs].map(({ request }) => [request.id, request])).values()];
-/** The outcome of one request: null when the font is ready to draw. An answer for a frame that is over changes nothing. */
-export function settleFont(id: number, error: string | null): void {
-  if (!(id >= 1 && id <= ids.size)) throw new Error(`There was no font request ${id}`);
+/** The outcome of one request: null when the font is ready to draw. An answer for a frame that is over changes nothing, and gives false. */
+export function settleFont(id: number, error: string | null): boolean {
+  if (!(Number.isInteger(id) && id >= 1 && id <= ids.size)) throw new Error(`There was no font request ${id}`);
+  let isOpen = false;
   for (const job of [...openJobs]) {
     if (job.request.id !== id) continue;
     openJobs.delete(job);
     job.settle(error);
+    isOpen = true;
   }
+  return isOpen;
 }
 
+/** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
+let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
+
 class FontFace {
+  static {
+    readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
+  }
   readonly family: string;
   readonly weight: string;
   readonly style: string;
   readonly stretch: string;
   readonly unicodeRange: string;
-  status: "unloaded" | "loading" | "loaded" | "error" = "unloaded";
+  #status: "unloaded" | "loading" | "loaded" | "error" = "unloaded";
   readonly #url: string;
   #loaded!: Promise<FontFace>;
   #finish!: (error: string | null) => void;
-  request: FontRequest | null = null;
+  #request: FontRequest | null = null;
 
   constructor(family: string, source: unknown, { weight = "normal", style = "normal", stretch = "normal", unicodeRange = "U+0-10FFFF" }: Record<string, string> = {}) {
     this.family = String(family).replace(/^(["'])(.*)\1$/, "$2");
@@ -275,15 +296,18 @@ class FontFace {
     this.#url = url[1] ?? url[2] ?? url[3] ?? "";
     this.#unload();
   }
+  get status() {
+    return this.#status;
+  }
   get loaded(): Promise<FontFace> {
     return this.#loaded;
   }
   #unload() {
-    this.status = "unloaded";
-    this.request = null;
+    this.#status = "unloaded";
+    this.#request = null;
     this.#loaded = new Promise((resolve, reject) => {
       this.#finish = (error) => {
-        this.status = error === null ? "loaded" : "error";
+        this.#status = error === null ? "loaded" : "error";
         if (error === null) return resolve(this);
         note(problem("fontFailed", `font ${this.family}`, error, "Check that the file is in public/ and is a TrueType font."));
         reject(new Error(`${this.family}: ${error}`));
@@ -292,14 +316,15 @@ class FontFace {
     this.#loaded.catch(() => {}); // It has been reported, whether or not the project looks at it.
   }
   load(): Promise<FontFace> {
-    if (this.status === "unloaded") {
-      this.status = "loading";
+    if (this.#status === "unloaded") {
+      this.#status = "loading";
       const { family, weight, style, stretch, unicodeRange } = this;
       const font = { family, url: this.#url, weight, style, stretch, unicodeRange };
-      this.request = { id: idOf(font), ...font };
-      const job = { request: this.request, settle: this.#finish };
+      const request = { id: idOf(font), ...font };
+      this.#request = request;
+      const job = { request, settle: this.#finish };
       openJobs.add(job);
-      rememberFont(this.request, false);
+      rememberFont(request, false);
       undoAfterFrame(() => {
         openJobs.delete(job);
         this.#unload();
@@ -319,7 +344,7 @@ function changeFaces(change: () => void): void {
   });
 }
 /** Fonts that text may use, in the order in which the project added them. */
-export const addedFonts = (): FontRequest[] => [...faces].filter((face) => face.status === "loaded").map((face) => face.request!);
+export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
 const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
@@ -327,7 +352,7 @@ const fontSet = {
     const isNew = !faces.has(face);
     if (isNew) changeFaces(() => void faces.add(face));
     void face.load();
-    if (isNew) rememberFont(face.request!, true);
+    if (isNew) rememberFont(readFace(face).request!, true);
     return pageFonts;
   },
   delete(face: FontFace) {
@@ -365,7 +390,7 @@ export function afterHostJobs(run: () => void): void {
 export function installEnvironment(): void {
   const NO_BROWSER = "there is no browser page";
   const missing: Record<string, unknown> = {
-    process: { env: {} },
+    process: untilFrameEnds({ env: untilFrameEnds({}) }),
     queueMicrotask: (run: () => void) => void Promise.resolve().then(run),
     console: Object.fromEntries(["log", "info", "debug", "warn", "error", "trace"].map((name) => [name, () => {}])),
     FontFace,

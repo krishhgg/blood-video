@@ -18,6 +18,7 @@ const PROJECT = `// @ts-nocheck
   const opened = delayRender("opened by a component");
   setTimeout(() => continueRender(opened), 1);
   let leaked = "clean";
+  process.env.LOADED = "yes";
   const Text = () => h("p", { style: { fontFamily: "Display" } }, useCurrentFrame() + " " + leaked);
   const Hold = () => { const [handle] = useState(() => delayRender("hold")); return () => continueRender(handle); };
   /** The usual way: a component that is always there loads the font and holds the frame. */
@@ -35,6 +36,9 @@ const PROJECT = `// @ts-nocheck
     Always: () => h(Fragment, null, h(Loads, { name: "Display" }), h(Text)),
     Sometimes: () => h(Fragment, null, h(Text), first(() => h(Loads, { name: "Display" }))),
     SometimesAdds: onlyFirst(() => void document.fonts.add(face("Display"))),
+    AddsTwo: onlyFirst(() => { document.fonts.add(face("Display")); document.fonts.add(face("Second")); }),
+    Ready: () => { const done = Hold(); useEffect(() => void document.fonts.ready.then(done), []); return h(Text); },
+    Env: () => { const [text, set] = useState(""); const f = useCurrentFrame(); useEffect(() => { set(JSON.stringify([process.env, process.mine ?? null])); if (f === 0) { process.env.SHOWN = "leaked"; delete process.env.LOADED; process.mine = 1; } if (f === 1) process.env = { SHOWN: "replaced" }; }, [f]); return h("p", null, text); },
     ByFrame: inEffect((f) => { if (f === 0) document.fonts.add(face("Display")); }),
     Deletes: onlyFirst(() => void document.fonts.delete(added)),
     SharedStatus: () => { const [text, set] = useState(""); useEffect(() => set(shared.status), []); const f = useCurrentFrame(); useEffect(() => { if (f === 1) shared.load(); }, [f]); return h("p", null, text); },
@@ -93,6 +97,8 @@ test("the frames alone are what the cases are meant to show", () => {
   assert.deepEqual([0, 1].map((at) => of(`Always ${at}`).fonts), [["/added.ttf", "/Display.ttf"], ["/added.ttf", "/Display.ttf"]]);
   for (const name of ["Sometimes", "SometimesAdds", "ByFrame"]) assert.deepEqual([0, 1].map((at) => of(`${name} ${at}`).fonts.length), [2, 1], name);
   assert.deepEqual([0, 1].map((at) => of(`Deletes ${at}`).fonts.length), [0, 1]);
+  assert.deepEqual([0, 1].map((at) => of(`AddsTwo ${at}`).fonts.length), [3, 1]);
+  for (const at of FRAMES) assert.match(JSON.stringify(of(`Env ${at}`).tree), /LOADED.{1,9}yes/);
   assert.deepEqual([codes("Bad 0"), codes("Bad 1"), codes("Silent 0"), codes("Silent 1"), codes("LeavesHold 0"), codes("Cancels 0")], [["BV4002"], [], ["BV4002"], ["BV4002"], ["BV3009"], ["BV3002"]]);
   for (const name of ["AsksThenThrows", "AddsThenThrows", "BadThenThrows"]) assert.deepEqual([of(`${name} 0`).status, of(`${name} 1`).status === "frame" || name === "BadThenThrows"], ["failed", true], name);
   assert.ok(![...alone.values()].some(({ tree }) => JSON.stringify(tree).includes("polluted")));
@@ -235,6 +241,15 @@ test("a font that only some frames add is refused where a frame could use it, an
     ["OnlyAround", 'h("div", other, h("b", null, "text"))', true],
     ["Inherits", 'h("p", { style: { fontFamily: "inherit" } }, "text")', true],
     ["Variable", 'h("p", { style: { fontFamily: "var(--x)" } }, "text")', true],
+    ["LaterInherits", 'h("p", { style: { font: "20px Other", fontFamily: "inherit" } }, "text")', true],
+    ["LaterVariable", 'h("p", { style: { font: "20px Other", fontFamily: "var(--f)" } }, "text")', true],
+    ["LaterShorthandInherits", 'h("p", { style: { fontFamily: "Other", font: "inherit" } }, "text")', true],
+    ["NotValid", 'h("p", { style: { font: "italic 20px" } }, "text")', true],
+    ["NoSize", 'h("p", { style: { font: "italic Other" } }, "text")', true],
+    ["NotValidEither", 'h("p", { style: { font: "20px 30px Other" } }, "text")', true],
+    ["LaterSets", 'h("p", { style: { font: "inherit", fontFamily: "Other" } }, "text")', false],
+    ["LongShorthand", 'h("p", { style: { font: "italic 700 1.5em/1.2 \\"Other One\\", sans-serif" } }, "text")', false],
+    ["List", 'h("p", { style: { fontFamily: "Inter Tight, \'Other\', system-ui, -apple-system" } }, "text")', false],
   ];
   const title = 'h(Sequence, { from: 0, durationInFrames: 1, layout: "none" }, h(Loader, { load: addFont }), h("h1", { style: { fontFamily: "My Font" } }, "Title"))';
   const project = FONT_PROJECT(beside.map(([name, code]) => `${name}: () => h("main", null, ${title}, ${code})`).join(",\n"));
@@ -244,4 +259,25 @@ test("a font that only some frames add is refused where a frame could use it, an
 test("a font that is added and fails is reported once", async () => {
   const project = FONT_PROJECT('Fails: () => { useEffect(() => void document.fonts.add(new FontFace("Bad", "url(/bad.ttf)")), []); return h("p", null, "text"); }');
   assert.deepEqual(await codesOf(project, "Fails", [0, 1]), [["BV4002 font Bad"], ["BV4002 font Bad"]]);
+});
+
+test("a project cannot say that a font is loaded", async () => {
+  const project = FONT_PROJECT('Says: () => { useEffect(() => { const font = new FontFace("Bad", "url(/bad.ttf)"); document.fonts.add(font); try { font.request = { id: 9 }; font.status = "loaded"; } catch {} }, []); return h("p", null, "text"); }');
+  const show = viewer(await load(bareRealm(), await scriptOf(project)));
+  const { fonts, diagnostics } = await show("Says", 0);
+  assert.deepEqual([fonts, (diagnostics as Diagnostic[]).map(({ code }) => code)], [[], ["BV4002"]]);
+});
+
+test("a late answer for a font of an earlier frame is not the answer that the next one needs", async () => {
+  const project = FONT_PROJECT(`Asks: () => { const f = useCurrentFrame(); const [handle] = useState(() => delayRender("font")); useEffect(() => { new FontFace("F" + f, "url(/" + f + ".ttf)").load().then(() => continueRender(handle)); }, [f]); return null; }`);
+  const host = await load(bareRealm(), await scriptOf(project));
+  const answers = (id: number | null): Host => ({ ...host, engine: { ...host.engine, settleFont: () => void (id !== null && host.engine.settleFont(id, null)) } });
+  const ends = async (by: Host, at: number) => {
+    const { status, diagnostics } = await ask(by, { kind: "frame", composition: "Asks", props: "{}", frame: at });
+    return [status, ...diagnostics.map(({ code }) => code)];
+  };
+  assert.deepEqual(await ends(answers(null), 0), ["failed", "BV4002"]);
+  assert.deepEqual(await ends(answers(1), 1), ["failed", "BV4002"], "only font 1 is answered, and the frame waits for font 2");
+  assert.deepEqual(await ends(host, 1), ["frame"]);
+  for (const id of [0, 1.5, 3, NaN]) assert.throws(() => host.engine.settleFont(id, null), /no font request/);
 });
