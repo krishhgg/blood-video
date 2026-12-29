@@ -152,8 +152,16 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
                 // The narrowest width is measured without setting anything again.
                 ends[i].past = if is_free { seen } else if is_narrowest && seen == next { char_end(p.text, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
             }
-            let own = width_of(p, faces, line.part, from, ends[i], mut l)?
+            spend(mut l, 1 + (ends[i].next - from) / STEP)?
+            let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
+            let own = 0i64
+            for s in shaped { own += s.width }
+            // What the line takes, and the room that Chromium wants for it.
             let width = alone ?? own
+            if alone.is_none() && !shaped.is_empty() {
+                let last = shaped[shaped.len() - 1]
+                width += needed_width(p, last, if i == 0 || ends[i].is_last { last.to } else { ends[i - 1].next }) - last.width
+            }
             is_too_long = width > most + 1
             // The width of `width_alone` only helps if it is shorter by a pixel or more.
             let is_near = own > most + 1 && own - width < PX
@@ -274,9 +282,35 @@ priv fn width_alone(p: Paragraph, first: u64, from: u64, seen: u64, next: u64) -
         // The space can also be in another node than the last glyph.
         if a > from || !is_alone(p, from, next) { return .None }
         let longer = if is_alone(p, from, b) { p.ends[i] } else { 0 }
-        return .Some(round_up(p.pen[seen] - p.pen[from] + longer))
+        let safe = std.num.min(seen + 1, b)
+        while safe < b && !p.is_safe[safe] { safe += 1 }
+        return .Some(round_up(p.pen[safe] - p.pen[from] + longer) - round_up(p.pen[safe] - p.pen[a]) + round_up(p.pen[seen] - p.pen[a]))
     }
     .None
+}
+
+/// The room that Chromium wants for the last node of a line. It sets only the glyphs at the ends of a
+/// line again, as far as they depend on the text around, and rounds up the width of each end. What is
+/// between them goes from one place in the text of the node to another, and both are rounded up. The
+/// right end counts only if an earlier break is in the same node. `before` is the break before this one.
+/// Measured in Chromium: `testdata/fits.txt`.
+priv fn needed_width(p: Paragraph, s: Shaped, before: u64) -> i64 {
+    let .Text { from, .. } = p.parts[s.part] else { return s.width }
+    let (first, last) = (s.from, s.to)
+    while first < s.to && !p.is_safe[first] { first += 1 }
+    while last > s.from && !p.is_safe[last] { last -= 1 }
+    if first > last { return s.width }
+    let (start, rest) = (0i64, 0i64)
+    for g in s.glyphs {
+        if s.from + g.at < first { start += g.advance }
+        if s.from + g.at >= last { rest += g.advance }
+    }
+    // The end can also be as it is in the middle of the text.
+    let is_set = before > from && before < s.to && rest != p.pen[s.to] - p.pen[last]
+    if !is_set && first == s.from { return s.width }
+    let place = p.pen[first] - p.pen[from]
+    let end = if is_set { p.pen[last] - p.pen[from] } else { place + s.exact - start }
+    round_up(start) + round_up(end) - round_up(place) + if is_set { round_up(rest) } else { 0 }
 }
 
 /// Chromium sets the last glyphs of a line again if the space after them moves them. If that space

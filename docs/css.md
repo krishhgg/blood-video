@@ -105,10 +105,7 @@ Known differences from Chromium:
 - **1/64 px:** Chromium adds up the widths of a long text in 32 bits, in an order that we have not found. About one of 10,000 random layouts has a text that is 1/64 px wider or narrower for that.
 - **A line that just fits:** if the room ends within 2/64 px of the last glyph, or of the space after it, that glyph can have the distance it has in the middle of a text instead of the one at an end. We saw this in one of 50,000 random layouts, and it moved the glyph by 0.8 px. In an element whose `letter-spacing` differs from the one around it, it moves by the difference of the two, which can be several pixels.
 
-The place of a break was the same in all of them. It can differ in two cases, which we saw only in boxes made as wide as a part of their text:
-
-- **A box that is 1/64 px too narrow:** if a line needs exactly 1/64 px more than there is, Chromium sometimes breaks it earlier than we do, or later. That was so in 8 of 4,000 such boxes with much kerned text. With 1/64 px more or less, all 8 were right.
-- **A last glyph that moves by one pixel:** if a break moves the last glyph of a line by less than 1 px, Chromium asks if the line fits after that, and else before. Where it moves by 1 px to within 1/64 px, for example the "A" in "A “A”" in PT Serif at 52 px, we can choose the other one.
+The place of a break can differ only if the first of the two happens in a line that fits the box to exactly 1/64 px. That was so in one of 11,400 layouts with much kerned text, in boxes made as wide as one of their lines or up to 3/64 px less.
 
 Chromium itself does not always give the same answer. It remembers how it set the first text in a font, and a later one can differ from the same text on a fresh page. We compare with a fresh page. For some kerned glyphs before a space, `Range.getClientRects()` gives other places than the picture has, or leaves the glyph out. We follow the picture and the boxes.
 
@@ -122,7 +119,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 47 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_breaks.mjs` records where the browser breaks lines in 5,044 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, and random ones. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 

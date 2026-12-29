@@ -75,6 +75,10 @@ test "texts for each rule are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("lines.txt")? == (335, 0, 0) }
 }
 
+test "lines fit a box to 1/64 px as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("fits.txt")? == (120, 0, 0) }
+}
+
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }
