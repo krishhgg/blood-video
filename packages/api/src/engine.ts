@@ -2,7 +2,7 @@
 import { createElement, type ReactElement } from "react";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, failedFonts, fireLoadTimer, fireNextTimer, type FontRequest, pendingFonts, problemsWhileLoading, settleFont } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, failedFonts, fireLoadTimer, fireNextTimer, type FontRequest, keepNoted, pendingFonts, problemsWhileLoading, settleFont } from "./environment.ts";
 import { type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { find, LISTED, Scene, STAGE } from "./tree.ts";
@@ -36,6 +36,11 @@ let thrown: { error: unknown } | null = null;
 let diagnostics: Diagnostic[] = [];
 let finished = true;
 let settles = true;
+/** The project has asked for fonts while it loaded. Nothing is rendered until they are settled and what waits for them has run. */
+let stillLoading = false;
+let loaded = false;
+/** The host has been given fonts, and has not settled any of them yet. */
+let unanswered = false;
 
 function unmount() {
   if (!mounted) return;
@@ -59,11 +64,23 @@ function collect() {
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
 function start(next: Request): void {
+  request = next;
+  diagnostics = [];
+  thrown = null;
+  unanswered = false;
+  stillLoading ||= !loaded && pendingFonts().length > 0;
+  if (stillLoading) finished = false;
+  else begin(next);
+}
+/** Loading is over, and the first render begins. */
+function begin(next: Request): void {
+  stillLoading = false;
+  loaded = true;
+  finished = true; // Until nothing below can throw any more.
   beginEvaluating();
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
   if (messageLost) throw new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
-  request = next;
   finished = false;
   const key = next.kind === "list" ? "" : JSON.stringify([next.composition, next.props]);
   if (mounted?.key !== key) {
@@ -74,7 +91,7 @@ function start(next: Request): void {
     rootElement = createElement(Root);
   }
   diagnostics = [];
-  thrown = null;
+  thrown = null; // Also what a clean-up function has thrown just now.
   mounted.mount.render(createElement(Playhead.Provider, { value: next.kind === "list" ? 0 : next.frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
   settles = finishReactWork();
 }
@@ -87,7 +104,27 @@ function fail(...found: Diagnostic[]): Result {
   return { status: "failed", diagnostics: [...lasting(), ...diagnostics, ...found], stack };
 }
 
+const fontName = ({ family, weight, style }: FontRequest) => `font ${family} ${weight} ${style}`;
+function waiting(on: string[], fonts: FontRequest[]): Result {
+  // The host must settle the fonts before it polls again. If it never does, asking again would go on forever.
+  if (fonts.length > 0 && unanswered) {
+    return fail(...fonts.map((font) => problem("fontFailed", fontName(font), `the renderer was asked for ${font.url} and gave no answer`, "This is a fault in the renderer and not in the project. Please report it.")));
+  }
+  unanswered = fonts.length > 0;
+  return { status: "waiting", on, fonts };
+}
+function settle(id: number, error: string | null): void {
+  settleFont(id, error);
+  unanswered = false;
+}
+
 function poll(): Result {
+  if (!finished && request && stillLoading) {
+    keepNoted();
+    const fonts = pendingFonts();
+    if (fonts.length === 0 && !fireLoadTimer()) begin(request);
+    return waiting(["the project, which is still loading", ...fonts.map(fontName)], fonts);
+  }
   if (finished || !request || !mounted) throw new Error("There is no open request. Call start() first.");
   const before = commitCount();
   settles &&= finishReactWork();
@@ -105,12 +142,12 @@ function poll(): Result {
   // While a component is loading, React commits nothing, keeps the last frame, or shows the fallback of a <Suspense>.
   const isLoading = commitCount() === mounted.commits || mounted.mount.isWaiting() || (request.kind === "frame" && tops.some((stage) => stage.props["frame"] !== wanted));
   const fonts = pendingFonts();
-  const on = [...openHolds(), ...fonts.map(({ family, weight, style }) => `font ${family} ${weight} ${style}`), ...(isLoading ? ["a component that is loading"] : [])];
+  const on = [...openHolds(), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : [])];
   // Whatever React has just done may have started a promise.
-  if (commitCount() !== before) return { status: "waiting", on, fonts };
+  if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) {
     try {
-      if (fonts.length > 0 || fireNextTimer()) return { status: "waiting", on, fonts };
+      if (fonts.length > 0 || fireNextTimer()) return waiting(on, fonts);
     } catch (error) {
       thrown = { error };
       return poll();
@@ -147,5 +184,5 @@ function poll(): Result {
 const repeated = (compositions: CompositionInfo[]) =>
   [...new Set(compositions.map(({ id }) => id).filter((id, index, ids) => ids.indexOf(id) !== index))].map((id) => problem("badComposition", `composition "${id}"`, "more than one composition has this id", "Give each one its own id."));
 
-export const engine = { version: 0, fireLoadTimer, start, poll, settleFont } as const;
+export const engine = { version: 0, fireLoadTimer, start, poll, settleFont: settle } as const;
 export type Engine = typeof engine;

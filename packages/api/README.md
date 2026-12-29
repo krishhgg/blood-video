@@ -115,6 +115,7 @@ The same frame must look the same in every run and from every starting point. Re
 - While the project loads they give the same values in every run, with a warning.
 - Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
 - A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
+- **Fonts that the project asks for while it loads are settled before the first frame.** The code that waits for them, the fonts it asks for next and the timers it sets still count as loading. Loading and a frame settle fonts before any timer fires.
 - An error in a timer fails the frame, like an error in a component. An error in a timer while the project loads is reported once with every frame, and the timer is stopped.
 - A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
 - After an error boundary has caught an error, the next frame starts from a fresh tree.
@@ -124,7 +125,20 @@ The same frame must look the same in every run and from every starting point. Re
 
 A promise that is rejected and never handled cannot be seen from inside JavaScript. The host has to report it.
 
-State that a component keeps from earlier frames is not detected: a counter in `useState` or `useRef` still depends on the order of the frames.
+**State that a component keeps from earlier frames is not detected.** The picture then depends on which frames were rendered before, and nothing reports it. This holds for `useState`, `useRef` and variables outside the component. For example, this counts how often the component has run:
+
+```tsx
+let count = 0;
+const Counter = () => <p>{++count}</p>;
+```
+
+Calculate the value from the frame instead:
+
+```tsx
+const Counter = () => <p>{useCurrentFrame() + 1}</p>;
+```
+
+The same holds for work that a component starts and does not wait for, such as a promise that sets a variable of the module. Start it outside the component, or keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
 ## Interface for the engine
 
@@ -139,10 +153,10 @@ If a diagnostic is an error, do not draw the frame. `ops` is then still a valid 
 
 **Any other host** uses the global `bloodVideo`:
 
-1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again.
+1. Run the bundle, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.
 2. Call `start({ kind: "list" })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
 3. Run the promise jobs until there are none, then call `poll()`.
-4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for.
+4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for. If no font has been settled when `poll()` is called again, the request fails with BV4002.
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
 
 The same composition and props stay mounted from frame to frame, in any order. Other props start again. Messages go on from the last one in both cases, so the receiver keeps one tree for the life of the bundle. After BV9001 the bundle has to be loaded again.

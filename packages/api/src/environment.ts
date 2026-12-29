@@ -76,10 +76,14 @@ export function dropTimers(): Diagnostic[] {
   return [...names].map((name) => problem("timerLeft", name, "it was still running when everything else was done, so it was stopped", "Use useCurrentFrame() to animate, or delayRender() to wait for the timer.", null, "warning"));
 }
 
-/** For timers that the project set while it loaded. Returns false when loading is over. */
+/** What the project has noted while it loaded holds for every frame, even if it caught the error. */
+export const keepNoted = (): void => keep(takeNoted());
+/** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
 export function fireLoadTimer(): boolean {
   if (evaluating) return false;
-  keep(takeNoted());
+  keepNoted();
+  // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
+  if (pendingFonts().length > 0) return false;
   try {
     return fireNextTimer();
   } catch (error) {
@@ -91,8 +95,8 @@ export function fireLoadTimer(): boolean {
 }
 export function beginEvaluating(): void {
   if (evaluating) return;
-  // What the project has noted by now also holds for every frame, even if it caught the error.
-  keep([...takeNoted(), ...dropTimers()]);
+  keepNoted();
+  keep(dropTimers());
   evaluating = true;
 }
 
