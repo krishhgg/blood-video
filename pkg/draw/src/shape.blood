@@ -8,8 +8,9 @@ namespace bvideo.draw
 priv const ONE: i64 = 65536
 /// The area of a pixel, doubled.
 priv const FULL: i64 = 8589934592
-/// A curve that bends less than this many pixels becomes two pieces. Four times the bend, twice the pieces.
-priv const BEND: f64 = 3.75
+/// A curve becomes two pieces if it bends less than 1/4 px below this many pixels. Four times as many, twice the
+/// pieces, and always from 1/4 px below.
+priv const BEND: f64 = 4.0
 /// Curves for a quarter of an ellipse: one if `P0 - 2 P1 + P2` is at most this long, where P1 is the
 /// corner of the box around it. Four times the length, twice the curves. A circle reaches it at a
 /// radius of 4.12 px.
@@ -231,20 +232,29 @@ priv fn add_pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     let bend = std.f64.max(x, y) + std.f64.min(x, y) / 2.0
     let n = 2u64
     let limit = BEND
-    while n < 1024 && bend >= limit {
+    while n < 1024 && bend + 0.25 >= limit {
         n *= 2
         limit *= 4.0
     }
-    let last = to_quarter(a)
-    out.push(last)
+    let up = b.y < a.y
+    let (top, low) = if up { (b, a) } else { (a, b) }
+    out.push(to_quarter(a))
+    let height = to_quarter(top).y
+    let first = out.len()
     for i in 1..n {
         let t = i.to_f64() / n.to_f64()
-        let p = to_quarter(between(between(a, c, t), between(c, b, t), t))
-        // A point that stays on the same height is left out.
-        if p.y != last.y {
-            out.push(p)
-            last = p
+        let p = between(between(top, c, t), between(c, low, t), t)
+        // Rounded from the upper end, and never below the lower one.
+        let y = std.f64.min(to_quarter(top).y + to_step(p.y - top.y, 4.0), to_quarter(low).y)
+        // A point on the same height as the one above it is left out.
+        if y != height {
+            out.push(Spot { x: p.x, y })
+            height = y
         }
+    }
+    if up {
+        let count = out.len() - first
+        for k in 0..count / 2 { out.swap(first + k, first + count - 1 - k) }
     }
     out.push(to_quarter(b))
 }

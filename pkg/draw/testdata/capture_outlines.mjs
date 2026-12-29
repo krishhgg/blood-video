@@ -49,6 +49,11 @@ for (const way of [1, -1]) {
   const [s, c] = [Math.sin(Math.PI / 4), Math.cos(Math.PI / 4)];
   shear(9, 9, 8, 8, [10 * c, 10 * s, way * 10 * c - 2 * s, way * 10 * s + 2 * c]);
 }
+// The same kind, with curves that bend by 14.6 to 15.9 px. Between 15.75 and 16 px a curve becomes 8 pieces.
+for (const way of [1, -1]) {
+  const [s, c] = [Math.sin(Math.PI / 4), Math.cos(Math.PI / 4)];
+  for (const k of [9, 9.3, 9.5, 9.65, 9.72, 9.8]) shear(9, 9, 8, 8, [k * c, k * s, way * k * c - 2 * s, way * k * s + 2 * c]);
+}
 
 const browser = await chromium.launch({ headless: true, args: FLAGS });
 const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
