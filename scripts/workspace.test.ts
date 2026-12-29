@@ -34,6 +34,12 @@ test("this workspace follows its own rules", () => {
   for (const folder of [".", ...packageFolders(root)]) assert.deepEqual(workspaceProblems(root, folder), []);
 });
 
+test("only node_modules itself is left out", (t) => {
+  const temp = workspace(t, { "packages/a/src/my_node_modules/b.ts": "", "packages/a/node_modules/c/c.ts": "" });
+  assert.deepEqual(filesBelow(temp, "packages/a/src"), ["packages/a/src/a.ts", "packages/a/src/my_node_modules/b.ts"]);
+  assert.ok(!filesBelow(temp, "packages/a").some((file) => file.endsWith("c.ts")));
+});
+
 test("package mistakes are reported", (t) => {
   const manifest = {
     dependencies: { a: "^1.0.0", b: "1.0.0" },

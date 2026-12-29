@@ -8,7 +8,7 @@ export function filesBelow(root: string, folder: string): string[] {
   return readdirSync(join(root, folder), { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter((file) => !file.includes("node_modules/"))
+    .filter((file) => !/(^|\/)node_modules\//.test(file))
     .sort();
 }
 

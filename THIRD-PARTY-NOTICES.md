@@ -72,7 +72,9 @@ These npm packages build, check and test the TypeScript code. They are not part 
 | `esbuild` | 0.28.2 | MIT | https://github.com/evanw/esbuild |
 | `react`, `react-reconciler` | 19.3.1, 0.34.0 | MIT | https://github.com/facebook/react |
 | `@types/react`, `@types/react-reconciler` | 19.3.4, 0.34.1 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
-| `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync` | 0.32.0 | MIT | https://github.com/justjake/quickjs-emscripten |
+| `csstype` | 3.2.4 | MIT | https://github.com/frenic/csstype |
+| `scheduler` | 0.28.0 | MIT | https://github.com/facebook/react |
+| `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, `@jitl/quickjs-ffi-types` | 0.32.0 | MIT | https://github.com/justjake/quickjs-emscripten |
 
 ## Fonts
 

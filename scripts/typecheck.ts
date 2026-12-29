@@ -24,7 +24,7 @@ for (const folder of [".", ...packageFolders(root)]) {
     if (kind === "test" && !existsSync(join(root, config))) continue;
     console.log(`typecheck ${config}`);
     if (run(config, "--noEmit", "inherit").status !== 0) failed = true;
-    for (const file of run(config, "--listFilesOnly", "pipe").stdout.split("\n")) covered[kind].add(resolve(root, file));
+    for (const file of run(config, "--listFilesOnly", "pipe").stdout.split(/\r?\n/)) covered[kind].add(resolve(root, file));
   }
   for (const file of filesBelow(root, folder === "." ? "scripts" : folder)) {
     if (!/\.[cm]?tsx?$/.test(file) || isFixture(file)) continue;

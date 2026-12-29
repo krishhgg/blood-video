@@ -40,11 +40,14 @@ export const CODES = {
   invalidCode: "BV1017",
   badOption: "BV1018",
   suspiciousCode: "BV1019",
+  outsideRoot: "BV1020",
 } as const;
 export type Code = keyof typeof CODES;
 
 export function problem(code: Code, feature: string, message: string, fix: string, source: SourcePosition | null = null): Diagnostic {
-  return { code: CODES[code], severity: "error", feature, message, source, fix };
+  // The contract allows no backslash in a file name, and text in a data: URL is not in a file.
+  const at = source === null || /^<?data:/.test(source.file) ? null : { ...source, file: source.file.replaceAll("\\", "%5C") };
+  return { code: CODES[code], severity: "error", feature, message, source: at, fix };
 }
 
 /** The parts of a diagnostic without its position. Our esbuild plugin carries them in `detail`. */
@@ -121,6 +124,7 @@ function explain(message: Message): Explanation {
     case "unsupported-jsx-comment":
       return { code: "customJsx", feature, message: "only the standard React JSX runtime is supported", fix: "Remove the JSX comment." };
     case "":
+    case "css-syntax-error":
       return { code: "invalidCode", feature, message: text, fix: "Correct the code at this position." };
     default:
       return { code: "suspiciousCode", feature, message: text, fix: "" };

@@ -20,7 +20,9 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
 
-The project root is the nearest folder above the entry file that has a `package.json`. The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
+The folder must be missing, empty or hold an earlier bundle. The bundler replaces that bundle's files and deletes nothing else.
+
+The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
 ### Assets
 
@@ -30,6 +32,10 @@ The project root is the nearest folder above the entry file that has a `package.
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
 - Equal files with the same name share one URL, and `bundle.json` lists it once.
+
+## Project root
+
+The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. For anything else, pass a larger folder with `--root`.
 
 ## What the writing API must provide
 
@@ -46,7 +52,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 ```
 
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
-- `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1.
+- `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
@@ -65,7 +71,7 @@ The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"product
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1019, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1020, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 
@@ -75,7 +81,7 @@ The bundler reports BV1001 to BV1019, listed in the [Diagnostics contract](../..
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
-- Bundling into a folder that already holds a bundle leaves its old files in `assets/`. `bundle.json` lists the current ones.
+- A file or folder with a backslash in its name cannot be imported.
 
 ## Tests
 

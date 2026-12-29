@@ -64,20 +64,31 @@ export function describeAsset(root: string, publicFolder: string, file: string):
   };
 }
 
-/** Every file below `folder`, and the real location of every folder read. Links are followed, except back into a folder that contains them. */
-export function walk(folder: string, parents: readonly string[] = []): { files: string[]; folders: string[] } {
+export interface PublicFiles {
+  files: string[];
+  /** The real location of every folder. */
+  folders: string[];
+  /** Links that lead nowhere, and things that are not files. */
+  unreadable: string[];
+  /** Folders that are links out of the root. Not read. */
+  outside: string[];
+}
+
+/** Every file below `folder`. Links are followed, except out of `root` or back into a folder that contains them. */
+export function walk(root: string, folder: string, found: PublicFiles = { files: [], folders: [], unreadable: [], outside: [] }, parents: readonly string[] = []): PublicFiles {
   const real = realpathSync(folder);
-  if (parents.includes(real)) return { files: [], folders: [] };
-  const found = { files: [] as string[], folders: [real] };
+  if (parents.includes(real)) return found;
+  found.folders.push(real);
+  if (!isInside(root, real)) {
+    found.outside.push(folder);
+    return found;
+  }
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
-    if (statSync(path).isDirectory()) {
-      const below = walk(path, [...parents, real]);
-      found.files.push(...below.files);
-      found.folders.push(...below.folders);
-    } else {
-      found.files.push(path);
-    }
+    const target = statSync(path, { throwIfNoEntry: false });
+    if (target?.isDirectory()) walk(root, path, found, [...parents, real]);
+    else if (!target?.isFile()) found.unreadable.push(path);
+    else found.files.push(path);
   }
   return found;
 }

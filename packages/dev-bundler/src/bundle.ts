@@ -1,7 +1,7 @@
 // The phase 1 development bundler. esbuild does the parsing, linking and printing.
 // This file only decides where imports go and what is reported. A Blood bundler replaces it before release.
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -9,16 +9,19 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
-import { type NpmRemotion, NpmRemotionFinder } from "./npm-remotion.ts";
+import { addKeyedPositions, KEYED_JSX } from "./keyed-jsx.ts";
+import { type Import, Origins } from "./origin.ts";
+import { type BundleFile, replaceableFiles } from "./output.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
 export { type Diagnostic, formatDiagnostic } from "./diagnostics.ts";
+export { type BundleFile, writeBundle } from "./output.ts";
 
 export interface BundleOptions {
   /** The project's entry file, such as src/index.ts. */
   entry: string;
-  /** Where the caller will write the result. Only used to refuse a folder that would feed the next run. */
+  /** Where the caller will write the result. Only used to refuse a folder that is not for bundles. */
   outFolder?: string;
   /** Default: the nearest folder above the entry with a package.json. */
   root?: string;
@@ -37,8 +40,6 @@ export interface BundleInput {
   /** Bytes this file contributed to bundle.js and styles.css. Zero when all of it was unused. */
   sizeInOutput: number;
 }
-
-export type BundleFile = "bundle.json" | "bundle.js" | "bundle.js.map" | "styles.css";
 
 interface Report {
   bundler: { name: "dev-bundler"; temporary: true; engine: string };
@@ -110,19 +111,13 @@ interface Context {
   publicFolder: string;
   api: ApiPackage;
   own: OwnFiles;
-  npm: NpmRemotionFinder;
   /** By absolute path. */
   assets: Map<string, Asset>;
+  /** Assets that stylesheets use. esbuild does not list them as inputs. */
+  styleAssets: Import[];
 }
 
-const npmRemotion = (feature: string, { name }: NpmRemotion): Explanation => ({
-  code: "remotionNpmPackage",
-  feature,
-  message: `this leads to the npm package "${name}", which must not be bundled`,
-  fix: `Import "${name}" by its name, not through an alias, a link or a file path.`,
-});
-
-function redirects({ root, publicFolder, api, own, npm, assets }: Context): esbuild.Plugin {
+function redirects({ root, publicFolder, api, own, assets, styleAssets }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (file: string): Asset => {
     const asset = assets.get(file) ?? describeAsset(root, publicFolder, file);
@@ -181,6 +176,7 @@ function redirects({ root, publicFolder, api, own, npm, assets }: Context): esbu
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
+      build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readFileSync(file), loader: "default", resolveDir: dirname(file) };
@@ -199,8 +195,7 @@ function redirects({ root, publicFolder, api, own, npm, assets }: Context): esbu
         }
         const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0) return { errors: found.errors };
-        const remotion = npm.find(found.path);
-        if (remotion) return failure(npmRemotion(`url(${path})`, remotion));
+        styleAssets.push({ file: realpathSync(found.path), importer, specifier: path });
         if (!isImportableAsset(found.path)) {
           return failure({
             code: "fileType",
@@ -213,6 +208,10 @@ function redirects({ root, publicFolder, api, own, npm, assets }: Context): esbu
       });
 
       build.onLoad({ filter: /\.[a-z0-9]+$/i, namespace: "file" }, ({ path, suffix }) => {
+        if (toPosix(relative(root, path)).includes("\\")) {
+          // esbuild lists such a file under a name that does not exist.
+          return failure({ code: "notFound", feature: toPosix(relative(root, path)), message: "a backslash in a file name is not supported", fix: "Rename the file or folder." });
+        }
         if (suffix !== "") {
           return failure({ code: "importSuffix", feature: suffix, message: "this import suffix is not supported", fix: `Remove "${suffix}" from the import.` });
         }
@@ -232,43 +231,56 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Files that esbuild made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<)/.test(input);
+/** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:(entry|keyed-jsx)$)/.test(input);
 
-/**
- * The redirect works on import names. This looks at the files that really went in, so it catches every other way.
- * It reports the imports that lead into the package, not the hundreds inside it.
- */
-function npmRemotionProblems({ root, own, npm }: Context, inputs: esbuild.Metafile["inputs"]): Diagnostic[] {
-  const found = new Map<string, NpmRemotion>();
-  for (const input of Object.keys(inputs)) {
-    if (!isOnDisk(input) || input === `${OWN}:entry`) continue;
-    const remotion = npm.find(input.startsWith(`${OWN}:`) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input));
-    if (remotion) found.set(input, remotion);
-  }
-  const problems: Diagnostic[] = [];
-  const add = (feature: string, remotion: NpmRemotion, at: SourcePosition | null) => {
-    const { code, message, fix } = npmRemotion(feature, remotion);
-    problems.push(problem(code, feature, message, fix, at));
-  };
-  const reported = new Set<string>();
-  for (const importer of Object.keys(inputs).sort(byText)) {
-    if (found.has(importer)) continue;
-    for (const { path, original } of inputs[importer]?.imports ?? []) {
-      const remotion = found.get(path);
-      if (!remotion) continue;
-      const feature = original ?? path;
-      const onDisk = isOnDisk(importer) && !importer.startsWith(`${OWN}:`);
-      add(feature, remotion, onDisk ? (locate(importer, readFileSync(resolve(root, importer), "utf8"), new RegExp(`(["'])${literal(feature)}\\1`))?.at ?? { file: importer, line: 1, column: 1 }) : null);
-      reported.add(remotion.folder);
+const outsideRoot = (feature: string, at: SourcePosition | null) =>
+  problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
+
+/** The last check on everything that goes into the output folder. It looks at real files, however they were reached. */
+function originProblems({ root, own, styleAssets }: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
+  const isOwn = (input: string) => input.startsWith(`${OWN}:`);
+  const files = new Map(
+    Object.keys(inputs)
+      .filter(isOnDisk)
+      .sort(byText)
+      .map((input) => [input, realpathSync(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input))]),
+  );
+  const ownFiles = new Set([...files].filter(([input]) => isOwn(input)).map(([, file]) => file));
+  // Our own files may lie anywhere, but not when the project reaches them by a path.
+  const uses: (Import & { fromOwn: boolean })[] = styleAssets.map((use) => ({ ...use, fromOwn: ownFiles.has(use.importer) }));
+  for (const [input, importer] of files) {
+    for (const { path, original } of inputs[input]?.imports ?? []) {
+      const file = files.get(path);
+      if (file !== undefined && !(isOwn(path) && !isOwn(input))) uses.push({ file, importer, specifier: original ?? path, fromOwn: isOwn(input) });
     }
   }
-  // An import with a pattern does not say which files it brought in.
-  for (const [input, remotion] of found) {
-    if (reported.has(remotion.folder)) continue;
-    reported.add(remotion.folder);
-    add(input, remotion, { file: input, line: 1, column: 1 });
+  const publicReal = new Map(publicFiles.map((file) => [file, realpathSync(file)]));
+  const origins = new Origins(root, [...files.values(), ...uses.map(({ file }) => file), ...publicReal.values()], uses);
+  const check = (file: string, fromOwn: boolean, feature: string, at: SourcePosition | null): Diagnostic[] => {
+    const remotion = origins.remotion(file);
+    if (remotion) {
+      return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion.name}", which must not be bundled`, `Import "${remotion.name}" by its name, not through an alias, a link or a file path.`, at)];
+    }
+    return !fromOwn && origins.isOutside(file) ? [outsideRoot(feature, at)] : [];
+  };
+  const start = (file: string): SourcePosition => ({ file: toPosix(relative(root, file)), line: 1, column: 1 });
+
+  const bad = new Map<string, Diagnostic>();
+  for (const [input, file] of files) for (const found of check(file, isOwn(input), start(file).file, start(file))) bad.set(file, found);
+  for (const { file, fromOwn } of uses) for (const found of check(file, fromOwn, start(file).file, start(file))) bad.set(file, found);
+
+  const problems: Diagnostic[] = [];
+  for (const { file, importer, specifier, fromOwn } of uses) {
+    // Only the imports that lead into a bad package or folder, not the hundreds inside it.
+    if (!bad.has(file) || bad.has(importer)) continue;
+    const written = new RegExp(`(url\\(\\s*["']?|["'])${literal(specifier)}`);
+    const { file: name } = start(importer);
+    problems.push(...check(file, fromOwn, specifier, fromOwn ? null : (locate(name, readFileSync(importer, "utf8"), written)?.at ?? start(importer))));
   }
+  // An import with a pattern does not say which files it brought in.
+  if (problems.length === 0) problems.push(...bad.values());
+  for (const [file, real] of publicReal) problems.push(...check(real, false, start(file).file, start(file)));
   return problems;
 }
 
@@ -359,7 +371,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   });
   const fail = (...diagnostics: Diagnostic[]): BundleResult => ({ ...report(diagnostics), ok: false });
 
-  if (!existsSync(options.entry)) {
+  if (!statSync(options.entry, { throwIfNoEntry: false })?.isFile()) {
     return fail(problem("badOption", options.entry, "this entry file does not exist", "Pass the file that calls registerRoot(), such as src/index.ts."));
   }
   const entry = realpathSync(options.entry);
@@ -371,11 +383,17 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (entryPath.startsWith("../") || isAbsolute(entryPath)) {
     return fail(problem("badOption", options.entry, "this entry file is outside the project root", "Pass a root that contains the entry file."));
   }
-  const publicFolder = join(root, "public");
-  const publicFiles = existsSync(publicFolder) ? walk(publicFolder) : { files: [], folders: [publicFolder] };
+  if (lstatSync(join(root, "public"), { throwIfNoEntry: false }) && !statSync(join(root, "public"), { throwIfNoEntry: false })?.isDirectory()) {
+    return fail(problem("notFound", "public", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", { file: "public", line: 1, column: 1 }));
+  }
+  const publicFolder = realLocation(join(root, "public"));
+  const publicFiles = existsSync(publicFolder) ? walk(root, publicFolder) : { files: [], folders: [publicFolder], unreadable: [], outside: [] };
   const outFolder = options.outFolder === undefined ? null : realLocation(resolve(options.outFolder));
   if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
     return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
+  }
+  if (options.outFolder !== undefined && replaceableFiles(options.outFolder) === null) {
+    return fail(problem("badOption", options.outFolder, "the output folder holds something other than a bundle", "Choose a new or empty folder, or one with an earlier bundle."));
   }
 
   const api = readApiPackage(options.apiPackage ?? resolve(import.meta.dirname, "../../api"));
@@ -384,7 +402,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     project: installedReact(root),
   };
   if (react.project !== null && major(react.project) !== major(react.bundled)) {
-    const at = locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null;
+    const at = existsSync(join(root, "package.json")) ? (locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null) : null;
     return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Run "npm install react@${major(react.bundled)}" in the project.`, at));
   }
 
@@ -393,7 +411,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const context: Context = { root, publicFolder, api, own: new OwnFiles(api), npm: new NpmRemotionFinder(root), assets: new Map() };
+  const context: Context = { root, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
   const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
   const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
   let built: esbuild.BuildResult<{ write: false; metafile: true }>;
@@ -407,7 +425,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     built = await esbuild.build({
       absWorkingDir: root,
       stdin: {
-        contents: `import ${JSON.stringify(`${OWN}:setup`)};\nimport ${JSON.stringify(`./${entryPath}`)};\n`,
+        contents: `import ${JSON.stringify(`${OWN}:setup`)};\nimport ${JSON.stringify(`${OWN}:keyed-jsx`)};\nimport ${JSON.stringify(`./${entryPath}`)};\n`,
         resolveDir: root,
         sourcefile: `${OWN}:entry`,
       },
@@ -433,12 +451,14 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         "unsupported-require-call": "warning",
         "indirect-require": "warning",
         "empty-import-meta": "error",
+        "css-syntax-error": "error",
         "unsupported-jsx-comment": "error",
       },
       plugins: [
         {
           name: "blood-video-setup",
           setup(build) {
+            build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
             build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(setup), namespace: OWN }));
           },
         },
@@ -461,7 +481,18 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
     return breaks && !inDependency ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
-  const diagnostics = [...messages, ...npmRemotionProblems(context, built.metafile.inputs), ...(await silentProblems(root, built.metafile.inputs)), ...settings];
+  const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
+  const publicProblems = [
+    ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
+    ...publicFiles.outside.map(nameOf).map((file) => outsideRoot(file, { file, line: 1, column: 1 })),
+  ];
+  const diagnostics = [
+    ...messages,
+    ...publicProblems,
+    ...originProblems(context, built.metafile.inputs, publicFiles.files),
+    ...(await silentProblems(root, built.metafile.inputs)),
+    ...settings,
+  ];
 
   const usedIn = (path: string) => Object.values(built.metafile.outputs).reduce((sum, output) => sum + (output.inputs[path]?.bytesInOutput ?? 0), 0);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: usedIn(path) }));
@@ -475,7 +506,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const code = output("bundle.js");
   const map = output("bundle.js.map");
   if (!code || !map) throw new Error("esbuild returned no script or no source map.");
-  const script = Buffer.concat([code, Buffer.from("//# sourceMappingURL=bundle.js.map\n")]);
+  const script = Buffer.from(`${addKeyedPositions(Buffer.from(code).toString(), Buffer.from(map).toString())}//# sourceMappingURL=bundle.js.map\n`);
   const styles = output("bundle.css") ?? new Uint8Array();
   return {
     ...report(diagnostics),
@@ -491,11 +522,4 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     assets,
     react,
   };
-}
-
-export function writeBundle(result: Extract<BundleResult, { ok: true }>, folder: string): void {
-  mkdirSync(join(folder, "assets"), { recursive: true });
-  // Shares the data instead of duplicating it where the file system can.
-  for (const [to, from] of result.copies) copyFileSync(from, join(folder, to), constants.COPYFILE_FICLONE);
-  for (const [name, contents] of Object.entries(result.files)) writeFileSync(join(folder, name), contents);
 }
