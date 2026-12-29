@@ -2,15 +2,22 @@
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
+//   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
+//   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
+//   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
-// More arguments: the seed, the number of layouts, and how deep they go.
+// "images" has only columns with images that follow a height. The last one records the layouts of a
+// file again. The others take more arguments: the seed, the
+// number of layouts, and how deep they go.
 //
 // Each layout takes two lines: the HTML, and x,y,width,height of every border box in 1/64 px, or -
 // for an element without a box. Uses the browser of the reference pages.
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
+const again = process.argv[2] === "again";
 const withFlex = process.argv[2] === "flex";
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
@@ -139,15 +146,47 @@ const flexRules = [
   box("position: absolute; display: flex; flex-wrap: wrap", box("flex-basis: 50px; width: 120px; height: 9px; overflow: hidden")),
   box("width: 90px", box("position: absolute; left: 600px; display: flex; flex-wrap: wrap", box("flex-basis: 50px; width: 120px; height: 9px; overflow: hidden") + box(small))),
 ];
-const rules = withFlex ? flexRules : blockRules;
+const rules = process.argv[2] === "images" ? [] : withFlex ? flexRules : blockRules;
+
+// A column with items that may have to shrink, and images in them that follow a height.
+const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);
+function css(...list) {
+  return list.filter(([chance]) => some(chance)).map(([, name, value]) => `${name}: ${value()}`).join("; ");
+}
+function image() {
+  const limits = [[0.3, "min-height", high], [0.4, "max-height", high]];
+  return `<img src="../title-card/public/river.png" style="display: block; ${css([0.7, "height", high], ...limits, [0.15, "width", size], [0.1, "max-width", limit], [0.1, "padding", space])}" />`;
+}
+function inItem(depth) {
+  let out = "";
+  for (let n = 1 + Math.floor(next() * 2); n > 0; n--) {
+    if (some(depth === 3 ? 1 : 0.5)) out += image();
+    else {
+      const flex = [[1, "display", () => "flex"], [0.5, "flex-direction", () => "column"], [0.3, "align-items", () => pick(align)]];
+      out += box(css([0.7, "height", high], [0.1, "min-height", high], [0.1, "max-height", high], [0.1, "width", size], ...(some(0.25) ? flex : [])), inItem(depth + 1));
+    }
+  }
+  return out + (some(0.5) ? box(`padding-top: ${pick(["50%", "10%"])}`) : "");
+}
+function column() {
+  const place = () => pick(["flex-start", "flex-end", "center", "stretch"]);
+  const items = [];
+  for (let n = 1 + Math.floor(next() * 2); n > 0; n--) {
+    const own = css([0.7, "height", high], [0.1, "min-height", high], [0.1, "max-height", high], [0.1, "flex-basis", () => pick(["0", "80px", "30%"])], [0.2, "flex-shrink", () => pick(["0", "3"])], [0.6, "align-self", place], [0.1, "width", size], [0.1, "overflow", () => "hidden"], [0.1, "padding", space]);
+    items.push(some(0.1) ? image() : box(own, inItem(1)));
+  }
+  const own = css([0.7, "width", () => pick(["240px", "100px", "50%"])], [0.4, "height", () => pick(["50px", "200px", "50%"])], [0.4, "max-height", () => pick(["50px", "120px"])], [0.3, "align-items", place], [0.1, "flex-wrap", () => "wrap"], [0.2, "position", () => "absolute"]);
+  return box(`display: flex; flex-direction: ${pick(["column", "column", "column-reverse"])}; ${own}`, items.join(""));
+}
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
-for (let i = 0; i < rules.length + count; i++) {
+const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
+for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
-  const html = `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? element(0, false) + element(0, false)}</div>`;
+  const html = pages[i] ?? `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`;
   const boxes = await page.evaluate(async (html) => {
     document.body.innerHTML = html;
     await Promise.all([...document.images].map((image) => image.decode()));

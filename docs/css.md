@@ -56,14 +56,38 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 ## Layout
 
-`lay_out` gives every box a place, by the rules of CSS 2.2 chapters 8 to 10. Lengths are whole numbers of 1/64 px, as in Chromium. It reports:
+`lay_out` gives every box a place, by the rules of CSS 2.2 chapters 8 to 10 and CSS Flexible Box Layout. Lengths are whole numbers of 1/64 px, as in Chromium. It reports:
 
-- **BV5001:** a kind of layout that is not supported, for now text and flex boxes. Also `align-content` on other boxes, and `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them.
-- **BV5002:** boxes inside each other, so deep that measuring them takes too long.
+- **BV5001:** a kind of layout that is not supported: for now text, and what the table below lists.
+- **BV5002:** flex boxes inside each other, so deep that measuring them takes too long. 100 levels are fine.
 - **BV5003:** an image that is missing.
+
+These layouts are refused with BV5001, because Chromium's result depends on the order in which it measures things:
+
+| Refused | What to do |
+|---|---|
+| A column with `flex-wrap` that takes its width from its contents, unless the items are no images, have all lengths in px, and do not share a baseline. A gap in % and an image with a height in % further down also count, and so does a `min-height` or `max-height` in % that changes how many columns there are. | Give the column a width, or remove `flex-wrap`. |
+| Top or bottom margins in % of flex items, or of absolute boxes with both `top` and `bottom`, and such a padding of images, inside a column item whose width is not known early. It is known if the item has a width, or if it is stretched or has no image in it, and the same is true of the boxes around it. In a `flex-wrap` column or in a box of unknown width, only a width in px makes it known, without limits in %, and with `border-box` also without a left or right padding in %. | Give the margins or padding in px, or give the item a width in px. |
+| A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
+| `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
+| `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+
+In random layouts all others are at most 1/32 px off, except for a few flex layouts that are 3/64 px off, because Chromium rounds a share of the free space another way. We have not found the rule. The recorded layouts have none of these.
 
 ## How it is checked
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. The pages in `fixtures/layout` that have no text must match exactly.
+
+`reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
+
+Longer runs with other seeds look for more. The last ones had no layout in 100,000 that differed without a report. To make such a run, record more layouts over one of the files, for example 20,000 with seed 7, up to 4 levels deep:
+
+```
+node pkg/scene/testdata/record_boxes.mjs flex 7 20000 4 > pkg/scene/testdata/flex.txt
+blood test -k "random flex"
+git checkout pkg/scene/testdata/flex.txt
+```
+
+The test stops at the first layout that is off by more than 1/32 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.
