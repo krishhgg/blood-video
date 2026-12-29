@@ -71,7 +71,8 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         if lists(done, c.script) { continue }
         done.push(c.script)
         let (line, starters) = line_of(chars, c.script)
-        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
+        // Text without any letter, such as "11", counts as Latin in every language.
+        let plan = make_plan(f, if c.script == COMMON { LATN } else { c.script }, options, mut work)?
         if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }

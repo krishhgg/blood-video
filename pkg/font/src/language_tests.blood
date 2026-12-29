@@ -78,3 +78,20 @@ test "a language listed in both tables is compared once" {
     let plan = make_plan(f, 0x6C61746E, ShapeOptions { language: .Some(Language.of("ron")) }, mut work)?
     assert plan.doubts.len() == 1
 }
+
+/// Rules that replace a space: `rlig` for the default script and `ccmp` for another one.
+priv fn two_scripts(high: i64, low: i64) -> Vec<u8> {
+    let scripts: [i64] = [2, 0x4446, 0x4C54, 14, high, low, 26, 4, 0, 0, 0xFFFF, 1, 0, 4, 0, 0, 0xFFFF, 1, 1]
+    let features = join([words([2]), b"rlig", words([14]), b"ccmp", words([20, 0, 1, 0, 0, 1, 0])])
+    sample_with("GSUB", join([words([1, 0, 10, 48, 74]), words(scripts), move features, words([1, 4, 1, 0, 1, 8, 1, 6, -1, 1, 1, 4])]))
+}
+
+// Measured in Chromium with a font that turns "1" into another glyph for each script.
+test "text without letters is Latin in every language" {
+    for tag in ["", "en", "ru", "el", "ja"] {
+        let options = ShapeOptions { language: .Some(Language.of(tag)) }
+        assert width_of(two_scripts(0x6C61, 0x746E), " ", options) == "Feature.Substitution 0 ccmp"
+        // Without rules for Latin the default ones count.
+        assert width_of(two_scripts(0x6379, 0x726C), " ", options) == "Feature.Substitution 0 rlig"
+    }
+}

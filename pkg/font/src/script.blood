@@ -4,7 +4,6 @@ namespace font
 priv const LATN: u32 = 0x6C61746E
 priv const GREK: u32 = 0x6772656B
 priv const CYRL: u32 = 0x6379726C
-priv const DFLT: u32 = 0x44464C54
 priv const COMMON: u32 = 0
 
 /// The script of a character, or the reason text with it cannot be set yet.
