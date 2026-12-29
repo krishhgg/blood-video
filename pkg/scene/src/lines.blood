@@ -1,0 +1,11 @@
+/// Text and inline elements. Not laid out yet, so they are reported.
+namespace bvideo.scene
+
+priv fn lines(boxes: Vec<LayoutBox>, at: u64, write: bool, mut l: Layout) -> Filled {
+    if write { l.found.error("BV5001", "text", "text and inline elements are not laid out yet", boxes[at].source, "Use boxes and images only for now.") }
+    Filled { height: 0 }
+}
+
+priv fn line_widths() -> (i64, i64) {
+    (0, 0)
+}

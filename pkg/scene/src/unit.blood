@@ -1,0 +1,46 @@
+/// Lengths in layout are whole numbers of 1/64 px, as in Chromium. That keeps every sum exact and
+/// the same on all machines.
+namespace bvideo.scene
+
+/// Layout units in one pixel.
+pub const PX: i64 = 64
+/// Longest distance in layout, about 33 million pixels. Chromium stops there too. With at most a
+/// million boxes no sum can overflow.
+priv const MAX_UNITS: i64 = 2147483647
+
+/// Rounds towards zero.
+priv fn units(px: f64) -> i64 { limit((px * 64.0).trunc()) }
+priv fn limit(x: f64) -> i64 { std.f64.clamp(x, -2147483647.0, 2147483647.0).to_i64() }
+priv fn limited(x: i64) -> i64 { std.num.clamp(x, -MAX_UNITS, MAX_UNITS) }
+
+priv fn resolve(length: Length, base: i64) -> i64 {
+    match length {
+        .Px(px) => units(px),
+        .Percent(p) => limit((base.to_f64() * p / 100.0).trunc()),
+    }
+}
+
+/// None if it is a share of something that is not known.
+priv fn resolve_in(length: Length, base: Option<i64>) -> Option<i64> {
+    match (length, base) {
+        (.Px(px), _) => .Some(units(px)),
+        (.Percent(_), .None) => .None,
+        (.Percent(_), .Some(whole)) => .Some(resolve(length, whole)),
+    }
+}
+
+/// Distances on the four sides of a box.
+@derive(Copy, Eq, Show)
+pub struct Edges { pub top: i64 = 0, pub right: i64 = 0, pub bottom: i64 = 0, pub left: i64 = 0 }
+
+fn Edges.across(e: Edges) -> i64 { e.left + e.right }
+fn Edges.down(e: Edges) -> i64 { e.top + e.bottom }
+
+/// Margins that meet. Of the positive ones only the largest counts, and of the negative ones the
+/// lowest.
+@derive(Copy, Eq, Show)
+pub struct Strut { priv above: i64 = 0, priv below: i64 = 0 }
+
+fn Strut.of(margin: i64) -> Strut { Strut { above: std.num.max(margin, 0), below: std.num.min(margin, 0) } }
+fn Strut.join(a: Strut, b: Strut) -> Strut { Strut { above: std.num.max(a.above, b.above), below: std.num.min(a.below, b.below) } }
+fn Strut.sum(s: Strut) -> i64 { s.above + s.below }

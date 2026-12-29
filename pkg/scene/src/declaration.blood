@@ -128,7 +128,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "row-gap" => c.style.row_gap = read_gap(mut v, em)?,
         "column-gap" => c.style.column_gap = read_gap(mut v, em)?,
         "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
-        "align-content" => c.style.align_content = read_spread(mut v, .Stretch)?,
+        "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
         "align-items" => c.style.align_items = read_align(mut v)?,
         "align-self" => c.style.align_self = if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) },
 

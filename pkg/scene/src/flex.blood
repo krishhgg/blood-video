@@ -1,0 +1,7 @@
+/// Flex containers. Not laid out yet, so they are reported.
+namespace bvideo.scene
+
+priv fn flex(boxes: Vec<LayoutBox>, at: u64, write: bool, mut l: Layout) -> Filled {
+    if write { l.found.error("BV5001", "display: flex", "flex boxes are not laid out yet", boxes[at].source, "Use blocks or absolute boxes for now.") }
+    Filled {}
+}

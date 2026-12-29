@@ -102,6 +102,9 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
+| BV5001 | Layout of this kind not supported |
+| BV5002 | Layout takes too many steps |
+| BV5003 | Image missing, or not among the loaded files |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
