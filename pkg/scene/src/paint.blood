@@ -66,8 +66,9 @@ priv struct Painter {
 priv const LARGEST_SCALE: f64 = 10_000_000.0
 /// How far that box reaches, in pixels.
 priv const FARTHEST: f64 = 300_000_000.0
-/// What the painting of one box opens and closes again: a clip and a transform.
-priv const MOST_OPEN_IN_A_BOX: u64 = 2
+/// What the painting of one box opens and closes again. An image with a background and a border of several
+/// colours opens the most: a clip around all of it, and a clip and a transform for a corner of the border.
+priv const MOST_OPEN_IN_A_BOX: u64 = 3
 
 /// A part of the page.
 @derive(Copy, Eq)
@@ -280,7 +281,8 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
 
 /// A display list has a limit for what is open at the same time.
 fn Painter.check_depth(mut p: Painter, at: u64, feature: str) {
-    if p.open.len() + p.maps.len() + p.layers + MOST_OPEN_IN_A_BOX > bvideo.contract.MAX_DEPTH {
+    // The first of the maps is that of the page, without a transform.
+    if p.open.len() + p.maps.len() - 1 + p.layers + MOST_OPEN_IN_A_BOX > bvideo.contract.MAX_DEPTH {
         p.refuse(at, feature, "too many elements with a transform, an opacity or `overflow: hidden` are inside each other", "Remove some of them. About ${bvideo.contract.MAX_DEPTH} are possible.")
     }
 }

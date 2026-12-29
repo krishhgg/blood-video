@@ -129,7 +129,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 54 |
 | Round borders of 1 px | 49 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
-| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale | 42 |
+| Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale | 55 |
 | A blurred shadow on whole pixels, stretched by up to 4 to 1. A browser ends it with a hard edge. Above 4 to 1 there is a warning, see below. | 14 |
 
 What is laid out but cannot be painted exactly is refused with BV5010:

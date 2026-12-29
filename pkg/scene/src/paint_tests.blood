@@ -326,6 +326,28 @@ test "what is too large, too far away or too deep is reported" {
             let _ = list.encode()?
         }
     }
+    // At the limit, an image that opens three more: 1,021 around it are possible.
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
+    for (clips, wanted) in [(1u64, false), (2, true)] {
+        let open = "${std.text.repeat("<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">", 340)}${std.text.repeat("<div style=\"overflow: hidden\">", clips)}"
+        let html = "$open<img src=\"a.png\" style=\"display: block; background-color: #fff; border: 4px solid #000; border-top-color: #f00\"/>${std.text.repeat("</div>", 340 + clips)}"
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let Painted { list, found } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        assert found.list.is_empty() == !wanted
+        if !wanted {
+            let (open, deepest) = (0u64, 0u64)
+            for command in list.commands {
+                match command {
+                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } => { open += 1; deepest = std.num.max(deepest, open) },
+                    .PopClip | .PopTransform | .PopLayer => open -= 1,
+                    _ => {},
+                }
+            }
+            assert deepest == bvideo.contract.MAX_DEPTH
+            let _ = list.encode()?
+        }
+    }
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
 }
 
@@ -505,29 +527,36 @@ test "turns that end upright have an exact matrix" {
     assert left is .Some(m) && m.b != 0.0 && m.b.abs() < 0.000000000000001
 }
 
-/// Values that are valid CSS, ordinary ones and extreme ones, with "|" between them.
-priv const RANDOM_STYLES: [(str, str); 14] = [
-    ("transform", "none|scale(1000000)|scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000)|scale(1e300) scale(1e-300)|scale(0)|scale(1e-300)|skewX(90deg)|skewY(90deg)|skew(90deg, 90deg)|skewX(270deg)|skewX(90deg) skewX(-90deg)|skewX(20deg)|translate(0px)|translate(9999999px, -1e30%)|rotate(1e30deg)|rotate(12deg) scale(0.5, 2)|matrix(1e300, 0, 0, 1, 0, 0)|matrix(1, 2, 3, 4, 5, 6)"),
-    ("transform-origin", "0 0|1e300% 50%|-9999999px 9999999px|right bottom"),
-    ("background-image", "none|linear-gradient(red)|linear-gradient(red 50%)|linear-gradient(1e300deg, red, blue)|linear-gradient(red -1e300%, blue 1e300%)|linear-gradient(to top left, red 9999999px, blue 0.0000001px)|linear-gradient(red, blue)|linear-gradient(red 5px 5px, blue, rgba(0, 0, 0, 0) 3px)"),
+/// Values that are valid CSS, ordinary ones and extreme ones, with "|" between them. Reading a style refuses
+/// numbers above 1e10, so larger ones would test nothing here.
+priv const RANDOM_STYLES: [(str, str); 17] = [
+    ("transform", "none|scale(1000000)|scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000)|scale(1e10) scale(1e-10)|scale(0)|scale(1e-10)|skewX(90deg)|skewY(90deg)|skew(90deg, 90deg)|skewX(270deg)|skewX(90deg) skewX(-90deg)|skewX(20deg)|translate(0px)|translate(9999999px, -1e10%)|rotate(1e10deg)|rotate(12deg) scale(0.5, 2)|matrix(1e10, 0, 0, 1, 0, 0)|matrix(1, 2, 3, 4, 5, 6)"),
+    ("transform-origin", "0 0|1e10% 50%|-9999999px 9999999px|right bottom"),
+    ("background-image", "none|linear-gradient(red)|linear-gradient(red 50%)|linear-gradient(1e10deg, red, blue)|linear-gradient(red -1e10%, blue 1e10%)|linear-gradient(to top left, red 9999999px, blue 0.0000001px)|linear-gradient(red, blue)|linear-gradient(red 5px 5px, blue, rgba(0, 0, 0, 0) 3px)"),
     ("background-color", "transparent|red|rgba(9, 200, 30, 0.4)|rgba(9, 200, 30, 0.999)"),
-    ("border-radius", "0px|4px|50%|1e300%|9999999px 0.0000001px|1e300% 1px / 0px 1e300%"),
-    ("border", "0px solid red|1px solid red|3px solid rgba(0, 0, 0, 0.5)|9999999px solid blue"),
+    ("border-radius", "0px|4px|50%|1e10%|9999999px 0.0000001px|1e10% 1px / 0px 1e10%"),
+    ("border", "0px solid red|1px solid red|3px solid rgba(0, 0, 0, 0.5)|999999px solid blue"),
+    ("border-top", "2px solid blue|0px solid transparent|5px solid rgba(9, 9, 9, 0.999)|1px solid transparent"),
+    ("left", "0px|-700px|3.4px|50%|999999px"),
+    ("top", "0px|-400px|0.6px|-999999px"),
     ("border-left-width", "0px|0.3px|7px"),
     ("box-shadow", "none|0 0 0 9999999px red|-9999999px 9999999px 9999999px -9999999px red|1px 2px 3px 4px rgba(0, 0, 0, 0.3), 0 0 5px transparent"),
     ("opacity", "1|0.99|0.5|0|1e-30"),
     ("overflow", "visible|hidden"),
     ("position", "static|relative|absolute"),
     ("display", "block|flex"),
-    ("width", "auto|0px|0.1px|50%|130px|9999999px"),
-    ("height", "auto|0px|0.3px|50%|70px|9999999px"),
+    ("width", "auto|0px|0.1px|50%|130px|999999px"),
+    ("height", "auto|0px|0.3px|50%|70px|999999px"),
 ]
+
+priv const RANDOM_SPANS: [str; 5] = ["color: transparent", "background-color: red", "background-color: rgba(9, 9, 9, 0.3); font-size: 40px", "box-shadow: 0 0 3px red", "box-shadow: 0 0 0 2px transparent; letter-spacing: 3px"]
 
 test "every page can be written or is reported" (seed: u64) {
     provide { std.sys.Host } {
         let fonts = faces()?
         let state = seed | 1
-        let written = 0u64
+        let (reached, written) = (0u64, 0u64)
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: true, sha256: [7; 32] }]
         for _ in 0..60 {
             let html = "<div style=\"width: 640px; height: 360px; font-family: 'Poppins'\">"
             let open = 1u64
@@ -540,7 +569,8 @@ test "every page can be written or is reported" (seed: u64) {
                 }
                 html.push("<div style=\"$style\">")
                 open += 1
-                if next_random(mut state) % 3 == 0 { html.push("a <span style=\"color: transparent\">b</span>") }
+                if next_random(mut state) % 3 == 0 { html.push("<div>a <span style=\"${RANDOM_SPANS[next_random(mut state) % RANDOM_SPANS.len()]}\">b</span></div>") }
+                if next_random(mut state) % 3 == 0 { html.push("<img src=\"a.png\" style=\"display: block; width: 40px; $style\"/>") }
                 while open > 1 && next_random(mut state) % 3 == 0 {
                     html.push("</div>")
                     open -= 1
@@ -549,14 +579,16 @@ test "every page can be written or is reported" (seed: u64) {
             for _ in 0..open { html.push("</div>") }
             let t = Tree.new()
             t.apply(operations(html))?
-            let laid = lay_out(t, [], fonts, 640, 360)
+            let laid = lay_out(t, images, fonts, 640, 360)
             if !laid.found.list.is_empty() { continue }
-            let painted = paint(move laid, [], fonts, 640, 360)
+            reached += 1
+            let painted = paint(move laid, images, fonts, 640, 360)
             if painted.found.list.any({ d => d.severity == .Error }) { continue }
             let why = try { let _ = painted.list.encode()?; "" } catch { e => "$e: $html" }
             assert why == ""
             written += 1
         }
-        assert written > 0
+        // Layout refuses the others.
+        assert reached >= 30 && written > 0
     }
 }
