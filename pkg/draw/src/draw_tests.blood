@@ -372,7 +372,7 @@ test "a corner costs what is visible of it" {
     for (start, limit) in [(0.0f64, 100u64), (-14644660940672624000.0, 3000)] {
         for flip in [false, true] {
             let spots: Vec<Spot> = []
-            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, Spot { x: 64.0, y: 64.0 })
+            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, .None, Spot { x: 64.0, y: 64.0 })
             assert spots.len() >= 4 && spots.len() <= limit
         }
     }

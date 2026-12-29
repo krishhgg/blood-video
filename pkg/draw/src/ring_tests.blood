@@ -5,7 +5,9 @@ test "rounded borders look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/rings.png")?, image.Caps.default())?
         let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, want.w.to_f32(), want.h.to_f32()), 0x0b1f24)]
-        let cases = 0u64
+        let (cases, over) = (0u64, 0u64)
+        // The largest difference that each may have.
+        let limits: Vec<u32> = []
         for line in std.sys.Fs.read_text("pkg/draw/testdata/rings.tsv")?.lines() {
             let field = line.split("\t")
             let (b, w, r, alpha, m, back) = (floats(field[0]), floats(field[1]), floats(field[2])[0], floats(field[3])[0], floats(field[4]), floats(field[5])[0])
@@ -16,6 +18,10 @@ test "rounded borders look as in Chromium" {
             if back > 0.0 { commands.push(.FillRoundedRect { shape: outer.inside(half[0], half[1], half[2], half[3])?, color: hex(0xc0566a, back) }) }
             commands.push(.FillRing { outer, inner: outer.inside(w[0], w[1], w[2], w[3])?, color: hex(0xf4ead8, alpha) })
             commands.push(.PopTransform)
+            // Sides of one width of 2 px or more are as in Chromium, but for the mean of pixels with two edges in
+            // them. Lines of 1 px and sides of different widths have rules that we do not know.
+            let even = w[0] >= 2.0 && w.all({ v => v == w[0] })
+            limits.push(if !even { 100 } else if alpha < 1.0 { 50 } else if m[0] < 1.0 { 31 } else { 13 })
             cases += 1
         }
         let frame = draw_once(bvideo.contract.DisplayList { width: want.w, height: want.h, resources: [], commands }, [])?
@@ -24,8 +30,14 @@ test "rounded borders look as in Chromium" {
             let d = compare(crop(frame.bytes, want.w.to_u64(), part), crop(want.pixels, want.w.to_u64(), part), 128, 128)
             assert d.ssim >= 0.995
             assert d.flat == 0
+            assert d.largest <= limits[i]
+            for y in 0..128u64 {
+                for x in 0..128u64 {
+                    if channel_gap(frame.bytes, want.pixels, ((part[1] + y) * want.w.to_u64() + part[0] + x) * 4) > 2 { over += 1 }
+                }
+            }
         }
-        assert cases == 58
+        assert cases == 58 && over <= 5722
     }
 }
 
@@ -77,5 +89,39 @@ test "a ring under a transform that flattens draws nothing" {
             for _ in 0..before.len() { commands.push(.PopTransform) }
             assert draw_once(small(300, 300, commands), [])?.bytes == Vec.filled<u8>(360000, 0)
         }
+    }
+}
+
+test "a ring of one width has the curves of a wide line" {
+    // Where one curve no longer does: for a quarter, for its halves, and for the outer and the inner halves of those.
+    // Each pair of radii is from captures.
+    for (from, to, one, more) in [(0.0f64, 1.0f64, 4.12f64, 4.13f64), (0.0, 0.5, 76.6, 76.8), (0.5, 1.0, 76.6, 76.8), (0.0, 0.25, 1515.0, 1585.0), (0.25, 0.5, 1115.0, 1125.0)] {
+        assert is_one_curve(from, to, one) && !is_one_curve(from, to, more)
+    }
+    // A quarter of the way is not a quarter of the angle, which would be 22.5 degrees.
+    let p = on_quarter(0.25)
+    assert (p.y / p.x - 0.395891).abs() < 0.00001
+
+    let width_of: fn([f32; 4], [f32; 4]) -> f64 = { w, r =>
+        let outer = rounded(box(18.3, 20.7, 90.0, 86.0), r[0], r[1], r[2], r[3])
+        match try outer.inside(w[0], w[1], w[2], w[3]) { .Ok(inner) => line_width(outer, inner), .Err(_) => -1.0 }
+    }
+    // A corner may be square, or as wide as the ring, but not less.
+    for r in [[20.0f32, 20.0, 20.0, 20.0], [0.0, 10.0, 20.0, 30.0], [4.0, 4.0, 20.0, 20.0], [0.0, 0.0, 0.0, 0.0]] { assert (width_of([4.0, 4.0, 4.0, 4.0], r) - 4.0).abs() < 0.001 }
+    assert width_of([4.0, 4.0, 4.0, 4.0], [3.0, 10.0, 20.0, 30.0]) == 0.0
+    assert width_of([4.0, 4.0, 4.0, 3.0], [20.0, 20.0, 20.0, 20.0]) == 0.0
+    // An ellipse.
+    let shape = rounded(box(0.0, 0.0, 90.0, 80.0), 20.0, 20.0, 20.0, 20.0)
+    shape.radii.top_right = at(30.0, 15.0)
+    assert line_width(shape, shape.inside(4.0, 4.0, 4.0, 4.0)?) == 0.0
+}
+
+test "a ring as thin as a pixel on the surface is not a wide line" {
+    let shape = rounded(box(5.0, 5.0, 90.0, 80.0), 40.0, 40.0, 40.0, 40.0)
+    for (scale, width, wide) in [(1.0f64, 1.0f32, false), (1.0, 1.5, true), (0.5, 2.0, false), (0.5, 3.0, true)] {
+        let m = Matrix { a: scale, b: 0.0, c: 0.0, d: scale, e: 0.0, f: 0.0 }
+        let inner = shape.inside(width, width, width, width)?
+        let (outside, _) = outlines_of_ring(shape, inner, m, 100, 100)
+        assert ([e.ax for e in outside.edges] != [e.ax for e in outline(shape, m, 100, 100).edges]) == wide
     }
 }
