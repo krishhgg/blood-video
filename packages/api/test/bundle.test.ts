@@ -103,6 +103,45 @@ test("dates, random values and timers are the same in V8 and in QuickJS, in any 
   assert.deepEqual(seen[2], seen[0]);
 });
 
+// A module that does things while it loads. The project imports it before "remotion", after it, or before React.
+const EARLY = `
+  export const seen = { late: "early", ticks: 0, values: [Math.random(), Date.now(), String(new Date()), performance.now(), crypto.randomUUID(), Math.random(), typeof Temporal, typeof setInterval, typeof clearTimeout] };
+  for (const use of [() => new Intl.NumberFormat("en"), () => (1.5).toLocaleString()]) try { use(); } catch (error) { seen.values.push(String(error)); }
+  setTimeout((text) => (seen.late = text), 20, "late");
+  clearTimeout(setTimeout(() => (seen.late = "stopped"), 30));
+  const ticking = setInterval(() => { if (++seen.ticks === 3) clearInterval(ticking); }, 5);
+`;
+const LATER = `
+  registerRoot(() => createElement(Composition, { id: "Order", component: () => createElement("p", { title: String(useCurrentFrame()) }, JSON.stringify(seen)), width: 6, height: 4, fps: 30, durationInFrames: 9 }));
+`;
+const IMPORTS = ['import { seen } from "./early";', 'import { Composition, registerRoot, useCurrentFrame } from "remotion";', 'import { createElement } from "react";'];
+test("a module that uses timers, clocks and random values gives the same wherever the project imports it", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "early.ts"), `// @ts-nocheck\n${EARLY}`);
+  const [early, remotion, react] = IMPORTS as [string, string, string];
+  let expected: unknown = null;
+  for (const order of [[remotion, react, early], [react, early, remotion], [early, remotion, react], [early, react, remotion]]) {
+    writeFileSync(join(folder, "index.ts"), `${order.join("\n")}\n${LATER}`);
+    const script = await bundled(join(folder, "index.ts"));
+    for (const [engine, realm] of [["V8", bareRealm()], ["QuickJS", await quickJsRealm()]] as const) {
+      const host = await load(realm, script);
+      const replayer = new Replayer();
+      const shown = [];
+      for (const at of [4, 0, 8]) {
+        const { bytes, diagnostics } = await frame(host, "Order", at);
+        shown.push([Array.from(bytes), diagnostics, replayer.apply(bytes).tree()]);
+      }
+      if ("dispose" in realm) realm.dispose();
+      const what = `${order[0]} first, in ${engine}`;
+      assert.match(JSON.stringify(shown[0]![2]), /late.{1,9}:.{1,9}late.*ticks.{1,9}:3/, what);
+      expected ??= shown;
+      assert.deepEqual(shown, expected, what);
+    }
+  }
+});
+
 test("a text means the same date in V8 and in QuickJS, in any time zone", async (t) => {
   const zone = process.env["TZ"];
   const quickjs = await quickJsRealm();
