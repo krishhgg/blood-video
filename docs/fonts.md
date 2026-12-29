@@ -13,7 +13,12 @@ let em = f.units_per_em()      // font units in one em
 let size = font.px(48.0)
 let run = f.shape("Hello", size, font.ShapeOptions {})?   // glyph ids and positions on one line
 let line = f.line_metrics(size)?                          // ascent, descent, line gap
+
+let g = run.glyphs[0]
+let mask = f.mask(g.id, size, 0, 0)?                      // 8-bit coverage, origin at (0, 0) in its pixel
 ```
+
+`mask` takes the part of the glyph's position that is inside a pixel, from 0 to below `font.ONE`. `mask.left` and `mask.top` say where its first pixel goes relative to that pixel. `font.MaskCache` keeps masks up to a byte limit and draws each one once.
 
 Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px` convert from and to `f64`.
 
@@ -21,7 +26,7 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 
 - `font.Malformed`: the file is damaged. It names the table and the byte offset.
 - `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
-- `font.OutOfRange`: the size is negative or above 8192 px, or a damaged font moves glyphs by an absurd distance.
+- `font.OutOfRange`: the size is negative or above 8192 px, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
 
 ## Supported
 
@@ -61,6 +66,58 @@ Measured with Chromium 143.0.7499.4 on Linux, `--font-render-hinting=none`, scal
 - Kerning applies across spaces in page text. Canvas `measureText` leaves it out in PT Serif.
 - A `letter-spacing` other than 0 turns the fi and fl ligatures off. Pass `ligatures: false`.
 
+## How Chromium draws glyphs
+
+`mask` gives the exact area of the outline in each pixel, without hinting, contrast or gamma. Chromium differs in ways that show in its screenshots:
+
+- **Position.** The x of a glyph is rounded to the nearest quarter pixel, halves up, and the baseline to a whole pixel, halves up. For the same pixels, round `x` that way before splitting it into a whole and a fractional part.
+- **Outline.** Points act as if rounded to 1/64 px and then, vertically only, to 1/4 px. The em dash of Poppins Regular at 96 px has edges at 31.488 and 38.88 px. It is drawn from 31.5 to 38.75.
+- **Contrast.** Coverage is changed depending on the text colour. The typical results for greyscale text:
+
+| Coverage | 32 | 64 | 96 | 128 | 160 | 192 | 224 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Black text | 32 | 64 | 95 | 125 | 156 | 187 | 220 |
+| White text | 44 | 80 | 112 | 143 | 172 | 201 | 230 |
+
+- **LCD text.** On an opaque page Chromium uses coloured subpixel antialiasing unless it is started with `--disable-lcd-text`. All numbers here use that flag.
+
+### Compared with Chromium
+
+7,880 drawings: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. SSIM is taken over the box around the glyph, with 7 by 7 windows, or smaller ones if the box is smaller.
+
+| | SSIM below 0.95 | Ink off by more than 5% |
+| --- | --- | --- |
+| Black text on white, as drawn | 12 | 265 |
+| Black text, after the contrast table | 8 | 137 |
+| Black text, contrast table and Chromium's point rounding | 1 | 55 |
+| White text on black, as drawn | 23 | 2,158 |
+
+The first and last rows are this package. The two in the middle are experiments that show the cause. The black-text misses:
+
+- SSIM: the hyphen and em dash in Poppins Regular at 96 px, 0.88 to 0.89, and at 12 px the equals sign and em dash in PT Serif Regular, 0.94, and the equals sign in PT Serif Bold, 0.70 to 0.77.
+- Ink: 164 at 12 px, 67 at 16 px, 32 at 24 px, none at 48 px, 2 at 96 px and none at 160 px. The worst is 14.6% too little. About half are the characters `. : ; = + "`.
+
+Fractional y offsets have no reference, because Chromium does not draw them.
+
+## Speed
+
+Glyphs per second on one core of an Arm Neoverse-V2 running Linux, release build, median of 5 runs of 1 second and the range. The machine was shared. The text is a 69-character English sentence.
+
+| Font and size | Drawn each time | From the cache |
+| --- | --- | --- |
+| Poppins Regular 12 px | 303,000 (285,000 to 305,000) | 76 million |
+| Poppins Regular 16 px | 281,000 (280,000 to 282,000) | 73 million |
+| Poppins Regular 48 px | 130,000 (126,000 to 130,000) | 76 million |
+| Poppins Regular 160 px | 41,300 (41,300 to 41,300) | 76 million |
+| PT Serif Regular 12 px | 263,000 (255,000 to 267,000) | 76 million |
+| PT Serif Regular 16 px | 229,000 (207,000 to 230,000) | 73 million |
+| PT Serif Regular 48 px | 120,000 (120,000 to 121,000) | 75 million |
+| PT Serif Regular 160 px | 40,600 (40,600 to 40,700) | 75 million |
+
+Placing text at 16 px runs at 12.5 million glyphs per second in Poppins and 2.9 million in PT Serif, which has substitution and kerning rules to check.
+
+The whole process peaked at 2.1 MB of memory without the cache and 2.5 MB with it. The cache itself held at most 0.44 MB, for 58 masks at 160 px.
+
 ## Untrusted files
 
 Every read is checked against the length of its table. Composite glyphs may nest 8 deep and use at most 512 parts and 65,536 points, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
@@ -70,3 +127,5 @@ Every read is checked against the length of its table. Composite glyphs may nest
 Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 23 real fonts, 17 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,532 for each character in a line of nothing but `<` in JetBrains Mono. All 23 can set lines of 20,000 characters.
 
 Fonts of up to 1 MB that were made to waste time took 27 ms at most for 1,000 characters, on one core of an Arm Neoverse-V2.
+
+Drawing has limits on points, pieces, pixels and steps too.
