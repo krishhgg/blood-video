@@ -61,13 +61,14 @@ priv fn between(a: Spot, b: Spot, t: i64) -> Spot {
     Spot { x: a.x + floor_div((b.x - a.x) * t, ONE), y: a.y + floor_div((b.y - a.y) * t, ONE) }
 }
 
-/// Two pieces for a bend below 4 px, and twice as many each time the bend is four times larger.
+/// Two pieces for a bend below 3.75 px, 4 below 15.75, 8 below 63.75 and so on: always 1/4 px below a
+/// power of four. Measured up to 255.75 px.
 priv fn pieces(mut out: Vec<Spot>, a: Spot, c: Spot, b: Spot) {
     let x = distance(a.x - c.x, c.x - b.x)
     let y = distance(a.y - c.y, c.y - b.y)
     let bend = std.num.max(x, y) + std.num.min(x, y) / 2
     let n = 2i64
-    while n < 1024 && bend >= ONE * n * n { n *= 2 }
+    while n < 1024 && bend + ONE / 4 >= ONE * n * n { n *= 2 }
     let height = to_quarter(a).y
     for i in 1..n {
         let p = to_quarter(along(a, c, b, i, n))
