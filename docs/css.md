@@ -125,7 +125,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 
 | Known difference | How far off |
 |---|---|
-| **A scaled element that `overflow: hidden` cuts at an edge between two pixels.** Chromium cuts all layers of the element at once, and we cut each one. It shows in a line of one pixel, where a background lies under a border or something else. An element that is only moved is right, and so is a cut on a whole pixel. | 62 |
+| **A scaled element that `overflow: hidden` cuts at an edge between two pixels.** Chromium cuts all layers of the element at once, and we cut each one. It shows in a line of one pixel, where a background lies under a border or something else. The drawing can do it, but the painter does not tell it yet which elements are only scaled: it always sends `pure_scale: false`. An element that is only moved is right, and so is a cut on a whole pixel. | 62 |
 | Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 54 |
 | Round borders of 1 px | 49 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |

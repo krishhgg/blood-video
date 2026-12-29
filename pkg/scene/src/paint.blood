@@ -224,7 +224,8 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
         // Also if one of them is not a number.
         if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
-        p.commands.push(.PushTransform { matrix: m })
+        // `pure_scale` is not told yet. The table in docs/css.md has what differs because of this.
+        p.commands.push(.PushTransform { matrix: m, pure_scale: false })
         p.maps.push(map)
     }
     if s.opacity < 1.0 {
@@ -517,7 +518,7 @@ fn Painter.sides(mut p: Painter, at: u64) {
         if cw == 0.0 || ch == 0.0 || color == under { continue }
         let k = slope * ch / cw
         p.commands.push(.PushClip { shape: bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(cx), y: f(cy), width: f(cw), height: f(ch) }, radii: SQUARE_RADII } })
-        p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: f(k), c: 0.0, d: 1.0, e: 0.0, f: f(-k * cx) } })
+        p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: f(k), c: 0.0, d: 1.0, e: 0.0, f: f(-k * cx) }, pure_scale: false })
         p.fill(cx, cy + off, cw, ch, color)
         p.commands.push(.PopTransform)
         p.commands.push(.PopClip)

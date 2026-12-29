@@ -505,7 +505,7 @@ test "a warning does not take the place of an error" {
 priv fn painted_matrix(transform: str) -> Option<bvideo.contract.Transform> fails { BadScene } {
     let t = Tree.new()
     t.apply(operations("<div style=\"width: 103px; height: 77px; background-color: #000; transform: $transform\"></div>"))?
-    for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .PushTransform { matrix } { return .Some(matrix) } }
+    for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .PushTransform { matrix, .. } { return .Some(matrix) } }
     .None
 }
 
