@@ -22,12 +22,7 @@ test "a font loads without a part of its tables only if it does in Chromium" {
                     part[at + 1] = (value & 255).to_u8()
                 }
             }
-            let place = data.len()
-            for b in part[..len] { data.push(b) }
-            for i in 0..4u64 {
-                data[entry + 8 + i] = ((place >> (24 - 8 * i)) & 255).to_u8()
-                data[entry + 12 + i] = ((len >> (24 - 8 * i)) & 255).to_u8()
-            }
+            put_table(mut data, p[0], part[..len])
             if p[1] == "-" { data[entry] = 0x78 }
             let ours = try {
                 let f = parse(move data)?
@@ -46,4 +41,115 @@ test "a font loads without a part of its tables only if it does in Chromium" {
         assert off == ""
         assert "$loaded $refused" == "164 1004"
     }
+}
+
+// Whole tables: maps of characters, names in other languages, names of glyphs, and fonts with fewer glyphs.
+test "a font with other tables loads only if it does in Chromium, and takes the same map" {
+    provide { std.sys.Host } {
+        let curves = std.sys.Fs.read("pkg/font/testdata/curves.ttf")?
+        let look = std.sys.Fs.read("pkg/font/testdata/look.ttf")?
+        let (loaded, refused, unsupported) = (0u64, 0u64, 0u64)
+        let off = ""
+        for row in std.sys.Fs.read_text("pkg/font/testdata/bodies.tsv")?.lines() {
+            let p = row.split("\t")
+            // In the recording, a character that the font lacks comes from the other font.
+            let is_curves = p[0] == "curves"
+            let data = if is_curves { curves.clone() } else { look.clone() }
+            let other: i64 = if is_curves { 400 } else { 1600 }
+            for change in p[1].split(";") {
+                let c = change.split("=")
+                put_table(mut data, c[0], from_hex(c[1]))
+            }
+            let ours = try {
+                let f = parse(move data)?
+                // Chromium draws nothing for a glyph that does not exist, and `glyph_id` fails.
+                let id: Option<u32> = try { .Some(f.glyph_id(0xE000)?) } catch { Malformed { .. } => .None }
+                let m = f.line_metrics(100 * ONE)?
+                let work = LINE_WORK
+                let width: i64 = if id.is_none() { 0 } else if (id ?? 0) == 0 { other } else { advance_of(f, units_at(f, (id ?? 0).to_u64(), Weight.fixed(), mut work)?, 100 * ONE) * 64 / ONE }
+                "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},$width"
+            } catch {
+                Malformed { .. } => "refused",
+                Unsupported { feature: .CharacterMap, .. } => "unsupported",
+                _ => ?
+            }
+            if ours == "unsupported" && p[2] != "refused" {
+                unsupported += 1
+                continue
+            }
+            if ours == "refused" { refused += 1 } else { loaded += 1 }
+            if ours != p[2] { off.push("${p[0]} ${p[1]} ${p[2]} | $ours\n") }
+        }
+        assert off == ""
+        assert "$loaded $refused $unsupported" == "512 637 33"
+    }
+}
+
+test "maps that share their bytes many times are refused" {
+    // Selectors that all have the same list of characters.
+    for (count, expected) in [(20u64, "ok 5"), (243, "cmap Problem.TooComplex")] {
+        let map = std.bytes.Bytes.new()
+        map.push_u16_be(14)
+        map.push_u32_be((10 + 11 * count + 4 + 5 * 6000).to_u32())
+        map.push_u32_be(count.to_u32())
+        for i in 0..count {
+            map.push_u32_be((if i < 3 { 0x180B + i } else { 0xE0100 + i - 3 }).to_u32() << 8)
+            // The last byte of that number is the first one of an empty place.
+            map.push_u16_be(0)
+            map.push_bytes(b"\x00")
+            map.push_u32_be((10 + 11 * count).to_u32())
+        }
+        map.push_u32_be(6000)
+        for i in 0..6000u64 {
+            map.push_u32_be((i + 1).to_u32() << 8)
+            map.push_bytes(b"\x01")
+        }
+        let letters = words([4, 40, 0, 6, 4, 1, 2, 0x20, 0x43, 0xFFFF, 0, 0x20, 0x41, 0xFFFF, 4 - 0x20, 1 - 0x41, 1, 0, 0, 0])
+        assert verdict(sample_with("cmap", join([words([0, 2, 0, 3, 0, 20, 0, 5, 0, 60]), move letters, std.bytes.Bytes.into_vec(move map)]))) == expected
+    }
+    // Maps of 255 ranges that all lead to the same 256 glyphs.
+    let ranges = [i * 256 for i in 0..255i64]
+    let one: Vec<i64> = [4, 2568, 0, 512, 512, 8, 0]
+    for r in ranges { one.push(r + 255) }
+    for v in [0xFFFFi64, 0] { one.push(v) }
+    for r in ranges { one.push(r) }
+    one.push(0xFFFF)
+    for _ in ranges { one.push(0) }
+    one.push(1)
+    for i in 0..255i64 { one.push(512 - 2 * i) }
+    for _ in 0..257 { one.push(0) }
+    one[1] = 2 * one.len().to_i64()
+    for (count, expected) in [(4i64, "ok 5"), (40, "cmap Problem.TooComplex")] {
+        let rows: Vec<i64> = [0, count]
+        for i in 0..count {
+            let at = 4 + 8 * count + i * one[1]
+            for v in [0i64, 3, at >> 16, at & 0xFFFF] { rows.push(v) }
+        }
+        let parts: Vec<Vec<u8>> = [words(rows)]
+        for _ in 0..count { parts.push(words(one)) }
+        assert verdict(sample_with("cmap", join(parts))) == expected
+    }
+}
+
+/// Adds another table at the end of a font, and makes the font use that one.
+priv fn put_table(mut data: Vec<u8>, tag: str, body: [u8]) {
+    let entry = entry_of(data, tag)
+    let place = data.len()
+    for b in body { data.push(b) }
+    for i in 0..4u64 {
+        data[entry + 8 + i] = ((place >> (24 - 8 * i)) & 255).to_u8()
+        data[entry + 12 + i] = ((body.len() >> (24 - 8 * i)) & 255).to_u8()
+    }
+}
+
+priv fn from_hex(text: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let high = 0u8
+    let is_low = false
+    for c in std.bytes.of_str(text) {
+        let v: u8 = if c >= 'a' { c - 'a' + 10 } else { c - '0' }
+        if is_low { out.push(high * 16 + v) } else { high = v }
+        is_low = !is_low
+    }
+    out
 }

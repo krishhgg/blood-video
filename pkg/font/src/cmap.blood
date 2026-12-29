@@ -7,26 +7,34 @@ priv struct CharMap {
     table: Table
 }
 
-/// Prefers the full Unicode map (format 12) over the 16-bit one (format 4).
+/// Finds the map that Chromium takes, by the system that it is for and not by its place. `check_maps` has been
+/// through them.
 priv fn find_char_map(d: [u8], t: Table) -> CharMap fails { Malformed, Unsupported } {
     let best = 0u64
     let chosen = CharMap { format: 0, table: t }
     for i in 0..u16_at(d, t, 2)? {
         let platform = u16_at(d, t, 4 + i * 8)?
         let encoding = u16_at(d, t, 6 + i * 8)?
-        let unicode = (platform == 0 && encoding != 5) || (platform == 3 && (encoding == 1 || encoding == 10))
-        if !unicode { continue }
         let at = u32_at(d, t, 8 + i * 8)?
         let format = u16_at(d, t, at)?
-        let rank: u64 = if format == 12 { 2 } else if format == 4 { 1 } else { 0 }
+        if !is_usable(platform, encoding, format) { continue }
+        let rank: u64 = match (platform, encoding) {
+            (3, 0) => 8,
+            (3, 10) => 7,
+            (0, 4) => 6,
+            (0, 3) => if format == 12 { 5 } else { 1 },
+            (3, 1) => 4,
+            (0, 1) => 3,
+            _ => 2,
+        }
         if rank > best {
             best = rank
             chosen = CharMap { format, table: Table { tag: t.tag, at: t.at + at, len: t.len - at } }
         }
     }
-    if best == 0 { fail Unsupported { feature: .CharacterMap, tag: "cmap" } }
-    // Chromium does not load a font whose map says that it is longer than the table.
-    need(chosen.table, 0, if chosen.format == 12 { u32_at(d, chosen.table, 4)? } else { u16_at(d, chosen.table, 2)? })?
+    // A map for symbols comes before all others, but its characters are not those of Unicode. Format 13 has one
+    // glyph for many characters.
+    if best == 8 || chosen.format == 13 { fail Unsupported { feature: .CharacterMap, tag: "cmap" } }
     chosen
 }
 
@@ -57,9 +65,8 @@ priv fn segment_mapping(d: [u8], t: Table, c: u64) -> u64 fails { Malformed } {
     let delta = u16_at(d, t, 16 + doubled * 2 + lo * 2)?
     let offset_at = 16 + doubled * 3 + lo * 2
     let offset = u16_at(d, t, offset_at)?
-    if offset == 0 { return (c + delta) & 0xFFFF }
-    // Some old fonts mark an empty last segment this way.
-    if offset == 0xFFFF { return 0 }
+    // Some old fonts have an odd offset in the last segment, which then counts as none.
+    if offset == 0 || offset % 2 != 0 { return (c + delta) & 0xFFFF }
     let id = u16_at(d, t, offset_at + offset + (c - start) * 2)?
     if id == 0 { 0 } else { (id + delta) & 0xFFFF }
 }

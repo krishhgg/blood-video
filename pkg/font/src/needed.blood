@@ -1,8 +1,8 @@
 namespace font
 
 // The tables without which Chromium does not load a font at all. It then sets the text in another font, so
-// `parse` refuses these too. Recorded in testdata/tables.tsv. The other parts of `parse` check `hmtx`, `loca`,
-// `glyf` and `cmap`.
+// `parse` refuses these too. Recorded in testdata/tables.tsv. The other parts of `parse` check `hmtx`, `loca`
+// and `glyf`.
 
 /// The names that every font has without listing them in `post`.
 priv const COMMON_NAMES: u64 = 258
@@ -12,6 +12,10 @@ priv fn check_heads(d: [u8], head: Table, hhea: Table, maxp: Table) fails { Malf
     if u16_at(d, head, 0)? != 1 { fail malformed(head, 0, .BadValue) }
     if u32_at(d, head, 12)? != 0x5F0F3CF5 { fail malformed(head, 12, .BadValue) }
     if u16_at(d, head, 52)? != 0 { fail malformed(head, 52, .BadValue) }
+    // The box around all glyphs: left and bottom, then right and top.
+    for at in [36u64, 38] {
+        if i16_at(d, head, at)? > i16_at(d, head, at + 4)? { fail malformed(head, at, .BadValue) }
+    }
 
     need(hhea, 0, 36)?
     if u16_at(d, hhea, 0)? != 1 { fail malformed(hhea, 0, .BadValue) }
@@ -20,7 +24,12 @@ priv fn check_heads(d: [u8], head: Table, hhea: Table, maxp: Table) fails { Malf
     let version = u16_at(d, maxp, 0)?
     if version > 1 { fail malformed(maxp, 0, .BadValue) }
     need(maxp, 0, if version == 1 { 32 } else { 6 })?
+    // How many zones the hints use. Only two exist.
+    if version == 1 && u16_at(d, maxp, 14)? > 3 { fail malformed(maxp, 14, .BadValue) }
 }
+
+/// Reads for the maps of a font, besides 8 for each byte of `cmap`. Parts of a map can share the same bytes.
+priv const MAP_WORK: u64 = 1048576
 
 /// Later versions added numbers at the end. A table may end before them, but not inside of some.
 priv fn check_os2(d: [u8], t: Table) fails { Malformed } {
@@ -36,11 +45,16 @@ priv fn check_name(d: [u8], t: Table) fails { Malformed } {
     let format = u16_at(d, t, 0)?
     if format > 1 { fail malformed(t, 0, .BadValue) }
     let end = 6 + 12 * u16_at(d, t, 2)?
-    // The second format also lists languages.
-    if format == 1 { end += 2 + 4 * u16_at(d, t, end)? }
+    // The second format also lists languages, each with the length and the place of its name.
+    let languages = end + 2
+    if format == 1 { end = languages + 4 * u16_at(d, t, end)? }
     let texts = u16_at(d, t, 4)?
     if texts < end { fail malformed(t, 4, .BadValue) }
     need(t, 0, texts)?
+    while format == 1 && languages < end {
+        need(t, texts + u16_at(d, t, languages + 2)?, u16_at(d, t, languages)?)?
+        languages += 4
+    }
 }
 
 /// `glyphs` is how many the font has.
@@ -50,18 +64,196 @@ priv fn check_post(d: [u8], t: Table, glyphs: u64) fails { Malformed } {
     if version == 0x10000 || version == 0x30000 { return }
     if version != 0x20000 { fail malformed(t, 0, .BadValue) }
     let count = u16_at(d, t, 32)?
-    if count == 0 { return }
+    if count == 0 && glyphs <= COMMON_NAMES { return }
     if count != glyphs { fail malformed(t, 32, .BadValue) }
     // The font's own names follow the list, each with its length before it.
     let own = 0u64
     let at = 34 + 2 * count
     need(t, 0, at)?
     while at < t.len {
-        at += 1 + u8_at(d, t, at)?
-        need(t, 0, at)?
+        let len = u8_at(d, t, at)?
+        need(t, at + 1, len)?
+        for i in 1..=len {
+            if u8_at(d, t, at + i)? == 0 { fail malformed(t, at + i, .BadValue) }
+        }
+        at += 1 + len
         own += 1
     }
     for i in 0..count {
         if u16_at(d, t, 34 + 2 * i)? >= COMMON_NAMES + own { fail malformed(t, 34 + 2 * i, .BadValue) }
     }
+}
+
+@derive(Copy)
+priv struct Span {
+    at: u64
+    len: u64
+    format: u64
+    /// Chromium reads the map, and refuses the font if it is damaged.
+    is_read: bool
+}
+
+/// Chromium checks all maps that it can use, not only the one that it takes. Maps of other formats or for
+/// other systems only have to begin inside of the table.
+priv fn check_maps(d: [u8], t: Table, glyphs: u64) fails { Malformed } {
+    if u16_at(d, t, 0)? != 0 { fail malformed(t, 0, .BadValue) }
+    let end = 4 + 8 * u16_at(d, t, 2)?
+    need(t, 0, end)?
+    let spans: Vec<Span> = []
+    let row = 4u64
+    while row < end {
+        let at = u32_at(d, t, row + 4)?
+        if at < end { fail malformed(t, row + 4, .BadValue) }
+        let format = u16_at(d, t, at)?
+        let len: u64 = match format {
+            0 | 4 => u16_at(d, t, at + 2)?,
+            12 | 13 => u32_at(d, t, at + 4)?,
+            14 => u32_at(d, t, at + 2)?,
+            _ => 0,
+        }
+        need(t, at, len)?
+        let (platform, encoding) = (u16_at(d, t, row)?, u16_at(d, t, row + 2)?)
+        if format == 0 && platform == 1 && encoding == 0 && len != 262 { fail malformed(t, at + 2, .BadValue) }
+        let is_read = is_usable(platform, encoding, format) || (format == 14 && platform == 0 && encoding == 5)
+        if len > 0 || is_read { spans.push(Span { at, len, format, is_read }) }
+        row += 8
+    }
+    // Two rows can name the same map, but maps cannot share a part. Each is read once.
+    spans.sort_by { a, b => a.at.cmp(b.at).then(b.is_read.cmp(a.is_read)) }
+    let is_found = false
+    let work = MAP_WORK + 8 * t.len
+    for i in 0..spans.len() {
+        let s = spans[i]
+        if i > 0 && s.at == spans[i - 1].at { continue }
+        if i > 0 && s.at < spans[i - 1].at + spans[i - 1].len { fail malformed(t, s.at, .BadValue) }
+        if !s.is_read { continue }
+        let map = Table { tag: t.tag, at: t.at + s.at, len: s.len }
+        // `find_char_map` refuses format 13.
+        match s.format {
+            4 => check_segments(d, map, glyphs, mut work)?,
+            12 => check_groups(d, map, glyphs)?,
+            14 => check_variants(d, map, mut work)?,
+            _ => {},
+        }
+        if s.format != 14 { is_found = true }
+    }
+    if !is_found { fail malformed(t, 2, .BadValue) }
+}
+
+/// Which of the maps for a system Chromium takes characters from.
+priv fn is_usable(platform: u64, encoding: u64, format: u64) -> bool {
+    match (platform, encoding) {
+        (0, 0) | (0, 1) | (3, 0) | (3, 1) => format == 4,
+        (0, 3) => format == 4 || format == 12,
+        (0, 4) => format == 12,
+        (3, 10) => format == 12 || format == 13,
+        _ => false,
+    }
+}
+
+/// Format 4: ranges of characters in order, the last one only U+FFFF, and every glyph has to exist.
+priv fn check_segments(d: [u8], t: Table, glyphs: u64, mut work: u64) fails { Malformed } {
+    need(t, 0, 16)?
+    if u16_at(d, t, 4)? != 0 { fail malformed(t, 4, .BadValue) }
+    let doubled = u16_at(d, t, 6)?
+    if doubled == 0 || doubled % 2 != 0 { fail malformed(t, 6, .BadValue) }
+    // Numbers for a binary search, which follow from the count.
+    let (power, log) = (2u64, 0u64)
+    while power * 2 <= doubled {
+        power *= 2
+        log += 1
+    }
+    if u16_at(d, t, 8)? != power { fail malformed(t, 8, .BadValue) }
+    if u16_at(d, t, 10)? != log { fail malformed(t, 10, .BadValue) }
+    if u16_at(d, t, 12)? != doubled - power { fail malformed(t, 12, .BadValue) }
+    need(t, 0, 16 + 4 * doubled)?
+    if u16_at(d, t, 14 + doubled)? != 0 { fail malformed(t, 14 + doubled, .BadValue) }
+
+    let (last_start, last_end) = (0u64, 0u64)
+    let i = 0u64
+    while i < doubled {
+        let end = u16_at(d, t, 14 + i)?
+        let start = u16_at(d, t, 16 + doubled + i)?
+        if i > 0 && (start <= last_end || end <= last_end) && !(start == 0xFFFF && last_start == 0xFFFF && last_end == 0xFFFF) {
+            fail malformed(t, 14 + i, .BadValue)
+        }
+        last_start = start
+        last_end = end
+        let delta = u16_at(d, t, 16 + 2 * doubled + i)?
+        let offset_at = 16 + 3 * doubled + i
+        let offset = u16_at(d, t, offset_at)?
+        i += 2
+        // Some old fonts have an odd offset at the end, which then counts as none.
+        if offset % 2 != 0 && i < doubled { fail malformed(t, offset_at, .BadValue) }
+        if start > end { continue }
+        if offset % 2 != 0 || offset == 0 {
+            if ((start + delta) & 0xFFFF) + (end - start) >= glyphs { fail malformed(t, offset_at - doubled, .BadValue) }
+            continue
+        }
+        need(t, offset_at + offset, 2 * (end - start + 1))?
+        spend(mut work, end - start + 1, t, offset_at)?
+        for k in 0..=end - start {
+            // Chromium does not add the delta here. `glyph_id` fails if that leads to no glyph.
+            if u16_at(d, t, offset_at + offset + 2 * k)? >= glyphs { fail malformed(t, offset_at + offset + 2 * k, .BadValue) }
+        }
+    }
+    if last_start != 0xFFFF || last_end != 0xFFFF { fail malformed(t, 12 + doubled, .BadValue) }
+}
+
+/// Format 12: groups of characters in order.
+priv fn check_groups(d: [u8], t: Table, glyphs: u64) fails { Malformed } {
+    need(t, 0, 16)?
+    if u32_at(d, t, 8)? != 0 { fail malformed(t, 8, .BadValue) }
+    let count = u32_at(d, t, 12)?
+    if count == 0 { fail malformed(t, 12, .BadValue) }
+    need(t, 16, 12 * count)?
+    let next = 0u64
+    for i in 0..count {
+        let at = 16 + 12 * i
+        let (start, end) = (u32_at(d, t, at)?, u32_at(d, t, at + 4)?)
+        if start < next || end < start || end > 0x10FFFF { fail malformed(t, at, .BadValue) }
+        next = end + 1
+        // The last glyph may be one too far for Chromium. `glyph_id` then fails.
+        if u32_at(d, t, at + 8)? + (end - start) > glyphs { fail malformed(t, at + 8, .BadValue) }
+    }
+}
+
+/// Format 14: for each variation selector, the characters that keep their glyph and those that get another one.
+/// These lists follow each other up to the end.
+priv fn check_variants(d: [u8], t: Table, mut work: u64) fails { Malformed } {
+    need(t, 0, 10)?
+    let start = 10 + 11 * u32_at(d, t, 6)?
+    if start == 10 { fail malformed(t, 6, .BadValue) }
+    need(t, 0, start)?
+    let (last, end) = (0u64, start)
+    let row = 10u64
+    while row < start {
+        let selector = u32_at(d, t, row)? >> 8
+        let is_selector = (selector >= 0x180B && selector <= 0x180D) || (selector >= 0xFE00 && selector <= 0xFE0F) || (selector >= 0xE0100 && selector <= 0xE01EF)
+        if !is_selector || selector <= last { fail malformed(t, row, .BadValue) }
+        last = selector
+        let (same, other) = (u32_at(d, t, row + 3)?, u32_at(d, t, row + 7)?)
+        if same == 0 && other == 0 { fail malformed(t, row + 3, .BadValue) }
+        // The first list has a character and how many follow it, the second one a character and its glyph.
+        for (list, size) in [(same, 4u64), (other, 5)] {
+            if list == 0 { continue }
+            if list < start { fail malformed(t, row + 3, .BadValue) }
+            let count = u32_at(d, t, list)?
+            if count == 0 { fail malformed(t, list, .BadValue) }
+            need(t, list + 4, size * count)?
+            spend(mut work, count, t, list)?
+            end = list + 4 + size * count
+            let before = 0u64
+            let at = list + 4
+            while at < end {
+                let c = u32_at(d, t, at)? >> 8
+                if c <= before || c > 0x10FFFF { fail malformed(t, at, .BadValue) }
+                before = if size == 4 { c + u8_at(d, t, at + 3)? } else { c }
+                if size == 5 && u16_at(d, t, at + 3)? == 0 { fail malformed(t, at + 3, .BadValue) }
+                at += size
+            }
+        }
+        row += 11
+    }
+    if end != t.len { fail malformed(t, end, .BadValue) }
 }
