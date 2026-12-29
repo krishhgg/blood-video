@@ -249,7 +249,7 @@ test "every band height gives the same bytes" {
 test "all machines and any number of threads give these bytes" {
     provide { std.tasks.PoolTasks } {
         let f = draw_once(mixed(), [])?
-        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "f7213b840b6fe5da34bc712b023829b3ecb87e19ee838cab6fdea33bc0bb2643"
+        assert std.enc.hex_str(std.crypto.sha256(f.bytes)) == "16c0a6710643cad7f59a40ea2dc872ce9c5998048d20d6dd33e44e01c6aca0da"
         assert draw_once(mixed(), [])?.bytes == f.bytes
     }
 }
@@ -362,7 +362,7 @@ priv fn large_corners() -> bvideo.contract.DisplayList {
 
 test "a corner that is partly on the surface keeps its curve" {
     provide { std.tasks.PoolTasks } {
-        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "64870cff2cf5af845aa8d1dc3303da058d87d7d390a599acdcd3ac3eed2e566a"
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(large_corners(), [])?.bytes)) == "386485066a6dacaf0733b3c869d0b56e73508022c1ef512d2530a144ab5d58b3"
     }
 }
 
@@ -371,9 +371,13 @@ test "a corner costs what is visible of it" {
     let radius = at(50000000000000000000.0, 50000000000000000000.0)
     for (start, limit) in [(0.0f64, 100u64), (-14644660940672624000.0, 3000)] {
         for flip in [false, true] {
-            let spots: Vec<Spot> = []
-            add_corner(mut spots, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, .None, Spot { x: 64.0, y: 64.0 })
-            assert spots.len() >= 4 && spots.len() <= limit
+            // Once whole, and once cut at the borders of the surface.
+            for cut in [false, true] {
+                let size = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: 64.0, y: 64.0 } }
+                let pen = Pen { spots: [], room: if cut { .Some(size) } else { .None }, at: .None, first: .None, size }
+                add_corner(mut pen, IDENTITY, Spot { x: start, y: start }, radius, 1.0, 1.0, flip, false, .None)
+                assert pen.spots.len() <= limit && (cut || pen.spots.len() >= 4)
+            }
         }
     }
 }
@@ -435,5 +439,70 @@ test "a path is refused, not left out" {
         for command in [fill, line] {
             assert problem(small(10, 10, [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command.clone(), .PopTransform])) == .Some(Error.Unsupported { command: 1, why: "paths are not drawn yet" })
         }
+    }
+}
+
+/// The places of `spots`, to compare them.
+priv fn places_of(spots: Vec<Spot>) -> Vec<[f64; 2]> { [[p.x, p.y] for p in spots] }
+
+test "a curve is cut at the clip before it becomes straight pieces" {
+    // It goes from 20 px down to the top, and is at 5, 5 halfway.
+    let (a, c, b) = (Spot { x: 0.0, y: 20.0 }, Spot { x: 0.0, y: 0.0 }, Spot { x: 20.0, y: 0.0 })
+    let (half, near, far) = (Spot { x: 5.0, y: 5.0 }, Spot { x: 0.0, y: 10.0 }, Spot { x: 10.0, y: 0.0 })
+    let end = Spot { x: 100.0, y: 100.0 }
+    for (from, p, q, r) in [(Spot { x: 0.0, y: 5.0 }, a, near, half), (Spot { x: 5.0, y: 0.0 }, half, far, b)] {
+        let room = Bounds { from, to: end }
+        let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+        draw_curve(mut pen, a, c, b)
+        let want: Vec<Spot> = []
+        add_pieces(mut want, p, q, r)
+        let got = places_of(pen.spots)
+        // The part left of the clip goes along its side.
+        let start = got.len() - want.len()
+        assert start == (if from.x > 0.0 { 2u64 } else { 0 })
+        assert got[start..got.len()].to_vec() == places_of(want)
+    }
+}
+
+/// A white box with round corners and a ring in a box, upright and turned, in a clip.
+priv fn cut_by(x: f32, y: f32, w: f32, h: f32) -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 120.0, 140.0), 0x0b1f24), .PushClip { shape: rounded(box(x, y, w, h), 0.0, 0.0, 0.0, 0.0) }]
+    for m in [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }, bvideo.contract.Transform { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 20.0, f: 50.0 }] {
+        let shape = rounded(box(20.0, 20.0, 60.0, 50.0), 16.0, 16.0, 16.0, 16.0)
+        commands.push(transform(m))
+        commands.push(.FillRoundedRect { shape, color: hex(0xffffff, 0.8) })
+        commands.push(.FillRing { outer: shape, inner: shape.inside(5.0, 5.0, 5.0, 5.0) ?? shape, color: hex(0xc0566a, 1.0) })
+        commands.push(.PopTransform)
+    }
+    commands.push(.PopClip)
+    small(120, 140, commands)
+}
+
+test "clips through, beside and far from round corners" {
+    provide { std.tasks.PoolTasks } {
+        let whole = draw_once(cut_by(0.0, 0.0, 120.0, 140.0), [])?.bytes
+        let none = draw_once(small(120, 140, [fill(box(0.0, 0.0, 120.0, 140.0), 0x0b1f24)]), [])?.bytes
+        // Around all of it, and outside of the frame on all sides.
+        assert draw_once(cut_by(-9000000.0, -9000000.0, 18000000.0, 18000000.0), [])?.bytes == whole
+        // Far outside, and where a corner only touches.
+        for (x, y, w, h) in [(5000000.0f32, 20.0f32, 30.0f32, 30.0f32), (20.0, -5000000.0, 30.0, 30.0), (0.0, 0.0, 20.0, 140.0), (0.0, 0.0, 120.0, 20.0)] {
+            assert draw_once(cut_by(x, y, w, h), [])?.bytes == none
+        }
+        // In parts of a pixel through the corners: nothing changes outside, and flat areas stay as they are.
+        let all: Vec<u8> = []
+        for (x, y, w, h) in [(24.4f32, 25.3f32, 51.7f32, 39.6f32), (20.0, 20.0, 60.0, 4.5), (20.25, 20.25, 6.5, 6.5)] {
+            let cut = draw_once(cut_by(x, y, w, h), [])?.bytes
+            assert cut != none && cut != whole
+            all.push_bytes(cut)
+            for row in 0..140u64 {
+                for column in 0..120u64 {
+                    let i = (row * 120 + column) * 4
+                    let inside = column.to_f32() + 1.0 > x && column.to_f32() < x + w && row.to_f32() + 1.0 > y && row.to_f32() < y + h
+                    if !inside { assert cut[i] == none[i] }
+                }
+            }
+        }
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "18d5ffe4d6a17d197f08d6740d98177c2d615fbedbc5fd25952c5ff211b6f9b7"
     }
 }
