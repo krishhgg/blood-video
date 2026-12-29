@@ -2,13 +2,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { beginEvaluating, hasChanges, undoChanges, untilFrameEnds } = await import("../src/environment.ts");
+const { beginEvaluating, hasChanges, startNextFrameFresh, undoAfterFrame, undoChanges, untilFrameEnds } = await import("../src/environment.ts");
 
 test("an object is protected once", () => {
   const target = {};
   const once = untilFrameEnds("it", target);
   assert.equal(untilFrameEnds("it", once), once);
   assert.equal(untilFrameEnds("it", target), once);
+});
+
+// First, because the tests below leave changes that cannot be undone.
+test("a timer that is set while a frame is undone is refused", () => {
+  beginEvaluating();
+  let runs = 0;
+  undoAfterFrame(() => void (runs++ === 0 && startNextFrameFresh())); // As setTimeout() does.
+  assert.throws(undoChanges, /while a frame is undone/);
+  undoChanges();
+  assert.equal(hasChanges(), false);
 });
 
 test("undoing ends, also if it runs code of the project", () => {

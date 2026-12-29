@@ -1,8 +1,9 @@
 import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
-import { cancelReactWork, doReactWork, handOverToProject, planReactWork } from "./environment.ts";
-import { refuse } from "./problem.ts";
+import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh } from "./environment.ts";
+import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
+import { type Diagnostic, refuse } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { ID_PREFIX } from "./style.ts";
 import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
@@ -11,21 +12,14 @@ let commits = 0;
 /** Grows each time React changes the tree. */
 export const commitCount = (): number => commits;
 
-// The parts of React's own tree that we read. React has no function for this question. react-reconciler is pinned to one version.
-interface Fiber {
-  tag: number;
-  subtreeFlags: number;
-  memoizedState: unknown;
-  alternate: Fiber | null;
-  child: Fiber | null;
-  sibling: Fiber | null;
-}
+// The parts of React's own tree that we read. React has no function for these questions. react-reconciler is pinned to one version.
 interface Root {
   current: Fiber;
 }
 interface MountContainer extends Container {
   root: Root | null;
   mayWait: boolean;
+  hasMotion: boolean;
 }
 /** Set in a commit in which a <Suspense> hides or shows its children. */
 const VISIBILITY = 8192;
@@ -43,8 +37,9 @@ let priority = 0;
 /** What a ref gets. There is no DOM element, so using it is reported instead of giving undefined. */
 function publicInstance(node: HostNode): object {
   const tag = node instanceof HostElement ? node.tag : "text";
+  const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
-    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", node instanceof HostElement ? node.source : null);
+    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
   return new Proxy({}, { get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();
@@ -88,7 +83,13 @@ const reconciler = createReconciler({
   resetAfterCommit(container: MountContainer) {
     commits++;
     // The tree that React has just finished. It becomes the current one right after this.
-    if (((container.root!.current.alternate?.subtreeFlags ?? 0) & VISIBILITY) !== 0) container.mayWait = true;
+    const finished = container.root!.current.alternate;
+    if (finished === null) return;
+    if ((finished.subtreeFlags & VISIBILITY) !== 0) container.mayWait = true;
+    if (meetMotion(finished)) {
+      container.hasMotion = true;
+      startNextFrameFresh();
+    }
   },
   preparePortalMount: nothing,
   // React would show a loaded component a little later, to avoid flicker. A frame has to have it at once.
@@ -133,7 +134,7 @@ const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
-  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false };
+  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false, hasMotion: false };
   /** An error boundary of the project has caught an error. It keeps showing that, although a later frame may be fine. */
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;
@@ -148,6 +149,10 @@ export class Mount {
   isWaiting(): boolean {
     if (this.container.mayWait) this.container.mayWait = hasFallback(this.container.root!.current);
     return this.container.mayWait;
+  }
+  /** To be asked when the frame is complete. */
+  motionProblems(): Diagnostic[] {
+    return this.container.hasMotion ? motionProblems(this.container.root!.current) : [];
   }
   render(element: ReactNode): void {
     reconciler.updateContainerSync(element, this.#root, null, null);

@@ -26,6 +26,8 @@ export function undoAfterFrame(undo: () => void, what = "something"): void {
   if (undoing) refuse("browserGlobal", `a change to ${what} while a frame is undone`, "it would never be undone itself", "Remove the Proxy that makes it.");
   if (evaluating) changes.push(undo);
 }
+/** For what a tree would keep from this frame, so that a later one would differ from the same frame rendered alone. */
+export const startNextFrameFresh = (): void => undoAfterFrame(() => {});
 export const hasChanges = (): boolean => changes.length > 0;
 export function undoChanges(): void {
   takeNoted(); // The frame is over, so what a clean-up function did changes nothing.
@@ -112,7 +114,7 @@ function startTimer(repeat: boolean) {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
     const wait = milliseconds(delay);
     timers.set(++lastTimer, { due: now + wait, every: repeat ? Math.max(wait, 1) : null, run: () => run(...args) });
-    undoAfterFrame(() => {}); // It is gone by then, but what it did or would have done is not.
+    startNextFrameFresh(); // It is gone by then, but what it did or would have done is not.
     return lastTimer;
   };
 }

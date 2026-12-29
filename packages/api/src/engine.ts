@@ -216,6 +216,7 @@ function poll(): Result {
     const what = failedIn !== null ? `this font could not be read in ${failedIn}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
     diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failedIn !== null ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
+  for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
   leaveIfChanged(mounted.mount);
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };

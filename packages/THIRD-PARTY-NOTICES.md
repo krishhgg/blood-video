@@ -46,3 +46,4 @@ These npm packages build, check and test the TypeScript code. They are not part 
 | `@types/react`, `@types/react-dom`, `@types/react-reconciler` | 19.3.4, 19.3.0, 0.34.1 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `csstype` | 3.2.4 | MIT | https://github.com/frenic/csstype |
 | `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, `@jitl/quickjs-ffi-types` | 0.32.0 | MIT | https://github.com/justjake/quickjs-emscripten |
+| `motion`, `framer-motion`, `motion-dom` and `motion-utils` | 15.0.3, `motion-utils` 15.0.0 | MIT | https://github.com/motiondivision/motion |
