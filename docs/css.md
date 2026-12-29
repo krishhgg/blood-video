@@ -47,7 +47,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%` |
-| `font-weight` | `normal`, `bold`, whole numbers from 1 to 1000 |
+| `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length |
@@ -156,6 +156,26 @@ Drawn with the warning BV5013:
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
+## Tags
+
+These have the styles that a browser gives them, from the [HTML standard, "Rendering"](https://html.spec.whatwg.org/multipage/rendering.html#non-replaced-elements). `own_styles` in `tags.blood` has the values.
+
+| Tag | Starts with |
+|---|---|
+| `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`, `search`, `hgroup`, `figcaption` | `display: block` |
+| `h1` to `h6` | also bold, with a size of 2, 1.5, 1.17, 1, 0.83 and 0.67 em, and margins above and below |
+| `p` | also margins of 1em above and below |
+| `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
+| `strong`, `b` | `font-weight: bolder` |
+| `mark` | black on yellow |
+| `span`, `time`, `data` | nothing |
+| `img`, `br` | see [Layout](#layout) and [Text](#text) |
+
+- **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
+- **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
+- **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
+- **All other tags** are reported with BV3020 and their name. Lists need markers, `em` and `i` need italic text, `code` and `pre` need a font of the computer, and tables and forms have a layout of their own. `small`, `a`, `u` and others are not supported either.
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -170,7 +190,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
-`words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights and with styles of their own. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match.
+
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

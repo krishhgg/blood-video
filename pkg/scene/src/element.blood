@@ -44,8 +44,8 @@ priv fn is_known(tag: str, a: Named) -> bool {
 /// What to write in place of an element.
 priv fn instead_of(tag: str) -> str {
     match tag {
-        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "section" | "article" | "main" | "header" | "footer" | "aside" | "nav" | "ul" | "ol" | "li" | "figure" | "pre" | "blockquote" => "Use a <div> instead, with the size, weight and margins in `style`.",
-        "strong" | "b" | "em" | "i" | "small" | "a" | "code" | "u" | "mark" | "label" => "Use a <span> instead, with the look in `style`.",
+        "ul" | "ol" | "li" | "dl" | "dt" | "dd" | "pre" | "table" | "form" | "address" => "Use a <div> instead, with the size, weight and margins in `style`.",
+        "em" | "i" | "small" | "a" | "code" | "u" | "label" => "Use a <span> instead, with the look in `style`.",
         "picture" | "video" | "svg" | "canvas" => "Use an <img> with a still picture instead.",
         _ => "Use a <div>, <span>, <img> or <br> instead, with inline `style`.",
     }
@@ -54,11 +54,8 @@ priv fn instead_of(tag: str) -> str {
 /// The style of an element, given the text style of its parent.
 priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let start = Style { text: parent.clone() }
-    match n.text {
-        "div" => start.display = .Block,
-        "span" | "img" | "br" => {},
-        tag => found.error("BV3020", "<$tag>", "this element is not supported", n.source, instead_of(tag)),
-    }
+    let own = own_styles(n.text)
+    if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
         if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
@@ -66,7 +63,7 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     if !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
-    let s = read_style(n.style, move start, mut found, n.source)
+    let s = read_style(own ?? [], n.style, move start, mut found, n.source)
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static

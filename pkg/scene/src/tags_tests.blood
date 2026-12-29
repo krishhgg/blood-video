@@ -1,0 +1,146 @@
+namespace bvideo.scene
+
+/// The style of an element with this tag and `style`, in a parent with this text style.
+priv fn tag_style(tag: str, parent: TextStyle, own: str, mut found: Findings) -> Style {
+    let n = Node { style: declarations(own), ..element(tag, [], "") }
+    style_of(n, parent, mut found)
+}
+
+/// The browser writes six digits.
+priv fn near(a: f64, b: f64) -> bool { (a - b).abs() <= 0.00001 * std.f64.max(a.abs(), 1.0) }
+
+priv fn same_px(a: Size, b: Size) -> bool {
+    match (a, b) {
+        (.Set(.Px(x)), .Set(.Px(y))) => near(x, y),
+        _ => false,
+    }
+}
+
+/// Whether a style has what `getComputedStyle` gave. None for a property that says nothing about our text.
+priv fn has_value(s: Style, name: str, value: str) -> Option<bool> {
+    let wanted = styled("$name: $value")
+    .Some(match name {
+        "display" => s.display == wanted.display,
+        "font-size" => near(s.text.size, wanted.text.size),
+        "font-weight" => s.text.weight == wanted.text.weight,
+        "margin-top" => same_px(s.margin.a, wanted.margin.a),
+        "margin-right" => same_px(s.margin.b, wanted.margin.b),
+        "margin-bottom" => same_px(s.margin.c, wanted.margin.c),
+        "margin-left" => same_px(s.margin.d, wanted.margin.d),
+        "color" => s.text.color == wanted.text.color,
+        "background-color" => s.background == wanted.background,
+        // Only text from right to left could show it.
+        "unicode-bidi" if value == "isolate" => return .None,
+        _ => false,
+    })
+}
+
+priv const COMPARED: [str; 9] = ["display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
+
+/// The value of one of these properties as text, to see whether it is that of a plain element.
+priv fn shown_value(s: Style, name: str) -> str {
+    match name {
+        "display" => "${s.display}",
+        "font-size" => "${s.text.size}",
+        "font-weight" => "${s.text.weight}",
+        "margin-top" => "${s.margin.a}",
+        "margin-right" => "${s.margin.b}",
+        "margin-bottom" => "${s.margin.c}",
+        "margin-left" => "${s.margin.d}",
+        "color" => "${s.text.color}",
+        _ => "${s.background}",
+    }
+}
+
+test "every tag has the computed style of Chromium or is refused" { provide { std.sys.Host } {
+    let wrong: Vec<str> = []
+    let drawn: Vec<str> = []
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/tags.tsv")?.lines() {
+        let p = line.split("\t")
+        let (tag, own) = (p[0].clone(), p[2].clone())
+        let parent = styled(p[1]).text
+        if !p[1].contains("color") { parent.color = BLACK }
+        let found = Findings { list: [] }
+        let s = tag_style(tag, parent, own, mut found)
+        if own_styles(tag) is .None {
+            if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
+            continue
+        }
+        // They have rules of their own.
+        if tag == "img" || tag == "br" { continue }
+        if !drawn.contains(tag) { drawn.push(tag.clone()) }
+        let is_right = found.list.is_empty()
+        let other: Vec<str> = []
+        for value in p[3].split("; ") {
+            let colon = value.find(": ") ?? continue
+            other.push(value[0..colon].clone())
+            if !(has_value(s, value[0..colon], value[colon + 2..]) ?? true) { is_right = false }
+        }
+        let plain = tag_style("span", parent, "", mut found)
+        for name in COMPARED {
+            if !other.contains(name) && shown_value(s, name) != shown_value(plain, name) { is_right = false }
+        }
+        if !is_right { wrong.push(line.clone()) }
+    }
+    assert wrong == []
+    assert std.text.join(drawn, " ") == "article aside b blockquote data div figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup main mark nav p search section span strong time"
+} }
+
+test "layouts with the browser's own styles are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("tags.txt")? == (360, 0, 0) }
+}
+
+test "own values win, and what they count from is the parent" {
+    let found = Findings { list: [] }
+    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3) }
+    // Not twice as large as the heading would be.
+    assert tag_style("h1", parent, "font-size: 3em; margin-bottom: 1em", mut found).text.size == 30.0
+    assert tag_style("h1", parent, "font-size: 150%", mut found).text.size == 15.0
+    assert tag_style("h1", parent, "margin-bottom: 1em; font-size: 3em", mut found).margin == Four { a: px((30.0f64 * 0.67).to_f32().to_f64()), b: ZERO_SIZE, c: px(30.0), d: ZERO_SIZE }
+    assert tag_style("h1", parent, "margin: 0", mut found).margin == ZERO_SIZES
+    assert tag_style("h1", parent, "font-weight: 400", mut found).text.weight == 400
+    assert tag_style("h1", parent, "font-weight: lighter", mut found).text.weight == 100
+    assert tag_style("strong", parent, "", mut found).text.weight == 400
+    let mark = tag_style("mark", parent, "background-color: currentcolor; color: currentcolor", mut found)
+    assert mark.text.color == color(1, 2, 3) && mark.background == color(1, 2, 3)
+    assert tag_style("section", parent, "display: flex", mut found).display == .Flex
+    assert found.list.is_empty()
+}
+
+test "a tag that is not drawn is named, with what to write instead" {
+    for tag in ["ul", "ol", "li", "table", "form", "dl", "pre", "address"] {
+        let text = element_refusals(element(tag, [], ""))[0].clone()
+        assert text.starts_with("a.tsx:4:5: error[BV3020]: <$tag>: ") && text.contains("Use a <div> instead")
+    }
+    for tag in ["em", "i", "a", "code", "small", "u"] { assert element_refusals(element(tag, [], ""))[0].contains("Use a <span> instead") }
+    // A name in capital letters does not come from React for an HTML tag.
+    assert element_refusals(element("P", [], "")).len() == 1
+}
+
+test "bold text without a bold face stays an error" { provide { std.sys.Host } {
+    let all = faces()?
+    let regular: Vec<Face> = []
+    for f in move all { if f.weight == 400 { regular.push(f) } }
+    for (html, weight) in [("<strong>a</strong>", 700u32), ("<h2>a</h2>", 700), ("<h2><b>a</b></h2>", 900)] {
+        let (_, laid) = lay_out_page(regular, "<div style=\"font-family: 'Poppins'\">$html</div>", 640, 360)?
+        assert laid.found.list[laid.found.list.len() - 1].code == "BV4005" && laid.found.list[laid.found.list.len() - 1].feature == "font-weight: $weight"
+    }
+    let (_, laid) = lay_out_page(regular, "<div style=\"font-family: 'Poppins'\"><h2 style=\"font-weight: 400\">a</h2></div>", 640, 360)?
+    assert laid.found.list.is_empty()
+} }
+
+test "a tag is painted like an element with the same values" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let lists: Vec<Vec<u8>> = []
+    for html in [
+        "<section><h1>Ada <strong>To</strong></h1><p>a <mark>b</mark></p><figure><figcaption>c</figcaption></figure></section>"
+        "<div><div style=\"font-size: 32px; font-weight: 700; margin: 21.44px 0\">Ada <span style=\"font-weight: 900\">To</span></div><div style=\"margin: 16px 0\">a <span style=\"background-color: yellow; color: black\">b</span></div><div style=\"margin: 16px 40px\"><div>c</div></div></div>"
+    ] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'; color: red\">$html</div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        let painted = paint(move laid, [], fonts, 640, 360)
+        assert painted.found.list.is_empty()
+        lists.push(painted.list.encode()?)
+    }
+    assert lists[0] == lists[1] && lists[0].len() > 300
+} }

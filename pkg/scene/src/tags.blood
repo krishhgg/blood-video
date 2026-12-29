@@ -1,0 +1,35 @@
+/// The browser's own styles for tags that need only what this package can draw.
+namespace bvideo.scene
+
+/// The declarations of a tag, before those of the project. None if the tag is not supported. They depend
+/// only on the tag, so `em` and `bolder` are still to be resolved.
+///
+/// From the HTML standard, chapter 15 "Rendering". `margin-block` and `margin-inline` are written as sides,
+/// because all text goes from left to right. Every tag here had no other computed style in Chromium that can
+/// be seen in such text. `testdata/tags.txt` has the recorded values.
+priv fn own_styles(tag: str) -> Option<Vec<(str, str)>> {
+    .Some(match tag {
+        // `img` and `br` have rules of their own elsewhere.
+        "span" | "img" | "br" | "data" | "time" => [],
+        // 15.3.3 Flow content, 15.3.6 Sections and headings
+        "div" | "article" | "aside" | "figcaption" | "footer" | "header" | "hgroup" | "main" | "nav" | "search" | "section" => [("display", "block")],
+        // 15.3.3 Flow content
+        "p" => [("display", "block"), ("margin-top", "1em"), ("margin-bottom", "1em")],
+        "blockquote" | "figure" => [("display", "block"), ("margin", "1em 40px")],
+        // 15.3.4 Phrasing content
+        "strong" | "b" => [("font-weight", "bolder")],
+        "mark" => [("background-color", "yellow"), ("color", "black")],
+        // 15.3.6 Sections and headings. An `h1` is as large inside of a `section` as anywhere else.
+        "h1" => heading("2em", "0.67em"),
+        "h2" => heading("1.5em", "0.83em"),
+        "h3" => heading("1.17em", "1em"),
+        "h4" => heading("1em", "1.33em"),
+        "h5" => heading("0.83em", "1.67em"),
+        "h6" => heading("0.67em", "2.33em"),
+        _ => return .None,
+    })
+}
+
+priv fn heading(size: str, margin: str) -> Vec<(str, str)> {
+    [("display", "block"), ("font-size", size.clone()), ("font-weight", "bold"), ("margin-top", margin.clone()), ("margin-bottom", margin.clone())]
+}
