@@ -135,6 +135,27 @@ priv fn png_name(folder: str, n: u32) -> str {
     std.path.join(folder, "${std.text.repeat("0", std.num.max(digits.len(), 6) - digits.len())}$digits.png")
 }
 
+/// A video has no alpha. The colours are multiplied by it already, so on black they stay as they are.
+priv fn put_on_black(mut pixels: Vec<u8>) { for i in 0..pixels.len() / 4 { pixels[i * 4 + 3] = 255 } }
+
+/// PNG stores colours that are not multiplied by alpha.
+priv fn divide_by_alpha(mut pixels: Vec<u8>) {
+    for i in 0..pixels.len() / 4 {
+        let alpha = pixels[i * 4 + 3].to_u32()
+        if alpha == 0 || alpha == 255 { continue }
+        for c in i * 4..i * 4 + 3 { pixels[c] = std.num.min((pixels[c].to_u32() * 255 + alpha / 2) / alpha, 255).to_u8() }
+    }
+}
+
+test "a picture that is not opaque goes on black in a video, and keeps its alpha in a PNG file" {
+    let video: Vec<u8> = [128, 0, 0, 128, 0, 0, 0, 0, 0, 128, 255, 255]
+    let png = video.clone()
+    put_on_black(mut video)
+    assert video == [128, 0, 0, 255, 0, 0, 0, 255, 0, 128, 255, 255]
+    divide_by_alpha(mut png)
+    assert png == [255, 0, 0, 128, 0, 0, 0, 0, 0, 128, 255, 255]
+}
+
 priv fn Worker.draw(mut w: Worker, job: Job, n: u32, list: bvideo.contract.DisplayList, move buffer: Vec<u8>) -> Message needs { std.sys.Fs, std.tasks.Tasks } fails { bvideo.contract.Diagnostic } {
     let start = std.perf.now_ns()
     let frame = w.drawer.draw(list, move buffer) catch {
@@ -147,11 +168,14 @@ priv fn Worker.draw(mut w: Worker, job: Job, n: u32, list: bvideo.contract.Displ
     let sent: Option<bvideo.contract.CpuFrame> = .None
     if job.pngs is .Some(folder) {
         let path = png_name(folder, n)
-        // PNG stores colours that are not multiplied by alpha.
-        if frame.picture.alpha != .Opaque { fail problem("BV6020", "frame $n", "it is not opaque, and such a PNG file cannot be written yet", "Give the outermost element a background colour.") }
+        if frame.picture.alpha != .Opaque { divide_by_alpha(mut frame.bytes) }
         let packed = image.png_encode(image.Image { w: frame.picture.width, h: frame.picture.height, pixels: frame.bytes }) catch { e => fail problem("BV6020", path, "the PNG file cannot be made: $e", "") }
         std.sys.Fs.write(path, packed) catch { std.sys.IoError { kind, .. } => fail problem("BV6020", path, "cannot be written: ${kind.message()}", "Check the free space and your rights in that folder.") }
     } else {
+        if frame.picture.alpha != .Opaque {
+            put_on_black(mut frame.bytes)
+            frame.picture.alpha = .Opaque
+        }
         sent = .Some(frame)
     }
     w.times.store += std.perf.now_ns() - drawn

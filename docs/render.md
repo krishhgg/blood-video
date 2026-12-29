@@ -104,7 +104,7 @@ One type, `Sink`, holds the encoder, and the system decides which: Apple's on ma
 
 A rate such as 29.97 becomes 30000/1001. A rate that has no exact fraction with a small denominator is an error.
 
-A picture that is not opaque goes into H.264 on black, as a player shows it, and into PNG as it is.
+A picture that is not opaque goes into H.264 on black. Remotion 4.0.550 does the same: in a video that it wrote, 50% white over nothing was grey (128 of 255), and an empty area was black. Its PNG still kept the alpha.
 
 ## Checking a video
 
@@ -112,8 +112,7 @@ A picture that is not opaque goes into H.264 on black, as a player shows it, and
 
 ## Open questions
 
-1. What a video does with a frame that is not opaque has to be compared with the reference before it is fixed.
-2. For phase 2: the check could give the frames to the workers in another order than the render, and compare the hashes of the display lists. That finds projects whose picture depends on the order of the frames.
+1. For phase 2: the check could give the frames to the workers in another order than the render, and compare the hashes of the display lists. That finds projects whose picture depends on the order of the frames.
 
 ## A known difference from the reference
 
