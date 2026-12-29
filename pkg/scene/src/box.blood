@@ -40,6 +40,8 @@ priv struct LayoutBox {
     /// The inline elements with an opacity that this box is in, up to the page. They are not painted as groups,
     /// so the painter has to report them.
     faded_by: Vec<Option<bvideo.contract.SourcePos>> = []
+    /// An image in a line that is not right in the box around the line, but in an inline element.
+    is_in_element: bool = false
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content

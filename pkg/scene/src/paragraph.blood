@@ -28,7 +28,8 @@ priv struct Look {
     /// element, wherever the line starts.
     is_decorated: bool
     /// Whether it has a box on each of its lines, also where it has nothing. That is so with a
-    /// decoration, without visible text, and around an element whose font reaches higher or lower.
+    /// decoration, without visible text, right around an image, and around an element whose font reaches
+    /// higher or lower.
     has_box: bool
     /// Place in the list of faces of the first file that is for the space. It gives the element its
     /// height.
@@ -45,6 +46,9 @@ priv struct Look {
     /// How far a line reaches from the baseline because of this element.
     up: i64 = 0
     down: i64 = 0
+    /// How far up the middle of an image goes with `vertical-align: middle`: half the height of a small x. None
+    /// if the font does not state it.
+    middle: Option<i64> = .None
 }
 
 /// `at`, `from` and `to` are bytes of the paragraph's text.
@@ -52,6 +56,8 @@ priv struct Look {
 priv enum Part {
     /// Text of one node. After an absolute box it `is_apart`: glyphs do not reach across.
     Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
+    /// An image, its place in the list of boxes and among the images here. The text has an `OBJECT` for it.
+    Image { look: u64, from: u64, to: u64, box: u64, nth: u64 },
     /// An absolute box, and its place in `box_sources`.
     Box { at: u64, source: u64 },
     /// An inline element starts. It is empty if there is no text in it.
@@ -90,6 +96,8 @@ priv struct Paragraph {
     ends: Vec<i64> = []
     /// Whether an absolute box comes after the last text so far.
     is_apart: bool = false
+    /// How many there are.
+    images: u64 = 0
     /// Of each absolute box.
     box_sources: Vec<Option<bvideo.contract.SourcePos>> = []
 }
@@ -117,7 +125,22 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
+    check_images(p, mut b)
     b.boxes[at].paragraph = move p
+}
+
+/// Reports what is not supported for an image in a line and depends on the text around it.
+priv fn check_images(p: Paragraph, mut b: Builder) {
+    for part in p.parts {
+        let .Image { look, box, .. } = part else { continue }
+        let s = b.boxes[box].style
+        if s.vertical_align == .Middle && p.looks[look].middle.is_none() {
+            b.found.error("BV5001", "vertical-align: middle", "the font does not state the height of a small x, which this depends on", b.boxes[box].source, "Give `vertical-align` a length, or use another font.")
+        }
+        if s.vertical_align is .Raised(.Percent(_)) && s.text.line_height == .Normal {
+            b.found.error("BV5001", "vertical-align in %", "it is a share of the line height, which is `normal` here", b.boxes[box].source, "Set `lineHeight`, or use a length.")
+        }
+    }
 }
 
 priv fn start_paragraph(b: LayoutBox) -> Paragraph {
@@ -149,19 +172,18 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
         place_box(n, mut p)
-        // What is around the box here is not a box, so it counts for as long as this one is added.
-        let outside = b.boxes[at].faded_by.clone()
-        let around = look
-        while around > 0 {
-            if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
-            around = p.looks[around].parent
-        }
-        add(t, images, faces, at, place, move s, mut b)
-        b.boxes[at].faded_by = outside
+        add_among(t, images, faces, at, place, look, p, move s, mut b)
         return
     }
     if n.text == "br" {
         p.text.push("\n")
+        return
+    }
+    if n.text == "img" && s.display == .Inline {
+        let box = b.boxes.len()
+        place_image(box, look, mut p)
+        add_among(t, images, faces, at, place, look, p, move s, mut b)
+        b.boxes[box].is_in_element = look > 0
         return
     }
     if !is_supported(n, s, p, mut b.found) { return }
@@ -176,10 +198,11 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
 
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
-    if n.text == "img" || s.display != .Inline {
-        found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
+    if s.display != .Inline {
+        found.error("BV5001", "<${n.text}> among text", "only text, images and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own.")
         return false
     }
+    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images", n.source, "Remove it, or make the element a flex item.") }
     if s.position != .Static || s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
         found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
     }
@@ -196,30 +219,64 @@ priv fn place_box(n: Node, mut p: Paragraph) {
     p.box_sources.push(n.source.clone())
 }
 
+priv fn place_image(box: u64, look: u64, mut p: Paragraph) {
+    let from = p.text.len()
+    p.text.push(OBJECT_TEXT)
+    p.parts.push(.Image { look, from, to: p.text.len(), box, nth: p.images })
+    p.images += 1
+    p.is_apart = false
+    p.looks[look].has_box = true
+}
+
 priv fn open_look(n: Node, place: u64, parent: u64, move style: Style, mut p: Paragraph) -> u64 {
     let is_decorated = is_decorated(style)
     p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box: is_decorated })
     p.looks.len() - 1
 }
 
+/// Adds a box that is in an inline element of this look.
+priv fn add_among(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, p: Paragraph, move s: Style, mut b: Builder) {
+    // What is around the box here is not a box, so it counts for as long as this one is added.
+    let outside = b.boxes[at].faded_by.clone()
+    let around = look
+    while around > 0 {
+        if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
+        around = p.looks[around].parent
+    }
+    add(t, images, faces, at, place, move s, mut b)
+    b.boxes[at].faded_by = outside
+}
+
 /// Finds the fonts and the possible breaks. False if something is reported.
 priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
     let is_good = true
+    let has_text = p.images == 0 || !p.text.replace(OBJECT_TEXT, "").trim_view().is_empty()
     for look in mut p.looks {
-        if !find_font(faces, mut look, mut found) { is_good = false }
+        if !find_font(faces, has_text, mut look, mut found) { is_good = false }
     }
     if !is_good || !find_files(faces, mut p, mut choices, mut found) { return false }
     for i in 1..p.looks.len() {
         let outer = p.looks[i].parent
         if p.looks[i].ascent != p.looks[outer].ascent || p.looks[i].descent != p.looks[outer].descent { p.looks[outer].has_box = true }
     }
-    let (breaks, unknown) = breaks_of(p.text, [])
-    p.breaks = move breaks
+    let images: Vec<u64> = []
+    // Text after an image is read as if it began there.
+    let ends: Vec<u64> = []
     let starts: Vec<u64> = []
     for part in p.parts {
-        if part is .Text { from, .. } { starts.push(from) }
+        match part {
+            .Text { from, .. } => starts.push(from),
+            .Image { from, to, .. } => {
+                images.push(from)
+                ends.push(to)
+            },
+            _ => {},
+        }
     }
-    p.node_breaks = breaks_of(p.text, starts).0
+    let (breaks, unknown) = breaks_of(p.text, ends, images, false)
+    p.breaks = move breaks
+    p.node_breaks = breaks_of(p.text, starts, images, true).0
+    allow_before_forced(mut p)
     p.pen = [0]
     find_scripts(mut p)
     let n = p.text.len()
@@ -237,6 +294,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         }
     }
     while p.pen.len() <= p.text.len() { p.pen.push(pen) }
+    while p.owners.len() < p.text.len() { p.owners.push(0) }
     if unknown is .Some(c) {
         // Most of these are refused by the font already.
         found.error("BV5001", "text with U+${hex(c)}", "we do not know where a line may break at this character", p.looks[0].source, "Remove the character.")
@@ -245,6 +303,43 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
     find_safe(faces, mut p)
     find_ends(faces, mut p)
     true
+}
+
+/// A line can also end between an image and a <br> if an element starts there, or an absolute box is there. It
+/// does so if the image is too wide: `testdata/inline.txt`.
+priv fn allow_before_forced(mut p: Paragraph) {
+    for i in 0..p.parts.len() {
+        let .Image { to, .. } = p.parts[i] else { continue }
+        let at = if to < p.text.len() && p.text.byte(to) == ' ' { to + 1 } else { to }
+        if at < p.text.len() && p.text.byte(at) == '\n' && start_after(p, i + 1, at, true) is .Some(_) { p.breaks[at] = true }
+    }
+}
+
+/// The first part from `first` on where an element starts or an absolute box is, before the text goes on at `end`.
+/// Elements that end before that count only `with_empty`.
+priv fn start_after(p: Paragraph, first: u64, end: u64, with_empty: bool) -> Option<u64> {
+    let open: Vec<u64> = []
+    for i in first..p.parts.len() {
+        match p.parts[i] {
+            .Open { at, .. } => {
+                if at > end { break }
+                if with_empty { return .Some(i) }
+                open.push(i)
+            },
+            .Box { at, .. } => {
+                if at > end { break }
+                if open.is_empty() { open.push(i) }
+                break
+            },
+            .Text { to, .. } | .Image { to, .. } => if to > end { break },
+            .Close { at } => {
+                if at > end { break }
+                let _ = open.pop() ?? 0
+            },
+            .Blank { .. } => {},
+        }
+    }
+    if open.is_empty() { .None } else { .Some(open[0]) }
 }
 
 priv fn hex(c: u32) -> str {
@@ -257,27 +352,28 @@ priv fn hex(c: u32) -> str {
     out
 }
 
-priv fn report_kind(feature: str, family: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
-    found.error("BV4004", feature, "\"$family\" stands for a font of the computer, which differs between computers", source, "Put a loaded font first.")
+priv fn report_kind(feature: str, family: str, help: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    found.error("BV4004", feature, "\"$family\" stands for a font of the computer, which differs between computers", source, help)
 }
 
 /// Chooses a face by the rules of CSS Fonts, and reads its measures. Only the first family counts:
 /// Chromium takes one that is not loaded from the computer, if it is there, and a generic one always.
-priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool {
+/// Without `has_text` there are only images, and what helps is something else.
+priv fn find_font(faces: Vec<Face>, has_text: bool, mut look: Look, mut found: Findings) -> bool {
     let s = look.style.text
     let names = ""
     for f in s.families { names.push(if names.is_empty() { f } else { ", $f" }) }
     let feature = "font-family: $names"
     if s.families.is_empty() {
-        found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
+        found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, if has_text { "Load a font file, and name it in `fontFamily` of the element around the text." } else { NO_TEXT })
         return false
     }
     let family = s.families[0]
     let is_kind = holds(FONT_KINDS, family.lower())
     let (files, gap) = files_of(faces, family, s)
     if files.is_empty() {
-        if is_kind { report_kind(feature, family, look.source, mut found) } else {
-            found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
+        if is_kind { report_kind(feature, family, if has_text { "Put a loaded font first." } else { NO_TEXT }, look.source, mut found) } else {
+            found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, if has_text { "Load a font file with this name, or put a loaded font first." } else { NO_TEXT })
         }
         return false
     }
@@ -314,6 +410,11 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     let (up, down) = split_height(height, look.ascent, look.descent)
     look.up = up
     look.down = down
+    // To the nearest unit. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
+    if face.font.x_height() is .Some(x) {
+        let em = face.font.units_per_em() * UNIT
+        look.middle = .Some((x * look.size + em).div_floor(2 * em))
+    }
     true
 }
 
@@ -331,6 +432,9 @@ priv fn times_size(n: f64, size: f64) -> i64 {
     // Without a size, a number can still be too large for 32 bits.
     if size == 0.0 { 0 } else { units(share.to_f64() / 100.0) }
 }
+
+/// How to get rid of the font that a line with nothing but images has.
+priv const NO_TEXT: str = "The height of a line depends on its font, also around an image. Give the image `display: block`, or name a loaded font in `fontFamily` of the element around it."
 
 /// Units of `font` in one of layout.
 priv const UNIT: i64 = 1024
@@ -381,6 +485,8 @@ priv struct End {
     is_kept: bool
     /// Whether the text or a forced break ends here.
     is_last: bool
+    /// Whether the line is too long because of an image at its end.
+    is_image_over: bool = false
 }
 
 /// The glyphs of a line from `from`, which is in part `first`. The text up to `past` can move them,
@@ -477,7 +583,8 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
         let c = code(char).to_u64()
         let from = at
         at = char_end(p.text, from)
-        if c == 0x0A {
+        // Nothing reaches across an image.
+        if c == 0x0A || c == OBJECT.to_u64() {
             p.is_safe[at] = true
             continue
         }
@@ -510,11 +617,26 @@ priv fn char_end(text: str, at: u64) -> u64 {
     end
 }
 
+/// The text as the scripts are found in it. An image changes none, as a line feed does not: `scripts-boxes.txt` in
+/// `testdata`. A U+FFFC that the text itself has stays, and is reported. The places of all bytes are the same.
+priv fn text_for_scripts(p: Paragraph) -> str {
+    let out = ""
+    let at = 0u64
+    for part in p.parts {
+        let .Image { from, to, .. } = part else { continue }
+        out.push(p.text[at..from])
+        out.push("\n\n\n")
+        at = to
+    }
+    out.push(p.text[at..])
+    out
+}
+
 /// Spaces and punctuation have the script of the text around them, also if that is in another element or line.
 priv fn find_scripts(mut p: Paragraph) {
     // If a character has a script that `font` does not know, it says so when it sets the text, or else has_scripts() does.
     p.is_joined = Vec.filled(p.text.len(), false)
-    let .Ok(found) = (try font.scripts_of(p.text)) else { return }
+    let .Ok(found) = (try font.scripts_of(text_for_scripts(p))) else { return }
     p.is_joined = font.joined_bytes(p.text, found)
     p.scripts = move found
 }
@@ -523,7 +645,7 @@ priv fn find_scripts(mut p: Paragraph) {
 priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> bool {
     if p.scripts.len() == p.text.len() { return true }
     let message = try {
-        let _ = font.scripts_of(p.text)?
+        let _ = font.scripts_of(text_for_scripts(p))?
         "it has none"
     } catch {
         font.Unsupported { feature, at, codepoint, tag } => font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message(),

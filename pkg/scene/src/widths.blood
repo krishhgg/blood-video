@@ -7,7 +7,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
     if l.widths[at] is .Some((known, widths)) && known == height { return widths }
     spend(mut l, 1)?
     let (least, most) = match boxes[at].content {
-        .Lines => line_widths(boxes, faces, at, mut l)?,
+        .Lines => line_widths(boxes, faces, at, height, mut l)?,
         .Blocks | .Image { .. } => {
             let least = 0i64
             let most = 0i64

@@ -160,6 +160,10 @@ test "signs take the script of their paragraph as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("paragraph-scripts.txt")? == (900, 0, 0) }
 }
 
+test "images change no script, as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("scripts-boxes.txt")? == (96, 0, 0) }
+}
+
 /// A character that the layout puts into the text but never sets would hide that there are no scripts.
 test "a paragraph whose scripts are not known is refused" {
     for (text, report) in [
@@ -205,6 +209,11 @@ test "absolute boxes in text that wraps are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inside.txt")? == (196, 0, 0) }
 }
 
+/// 13 of them have something that is reported.
+test "images in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("inline.txt")? == (608, 13, 0) }
+}
+
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
 priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
     let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
@@ -230,7 +239,14 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
-            ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"b\" />", "BV5001 <img> among text"),
+            ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
+            ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", "BV5001 <img> among text"),
+            // This character stands for an image, but only we may put it there.
+            ("", "a \u{FFFC}", "BV4006 text \"a \u{FFFC}\""),
+            ("", "a <span style=\"vertical-align: top\">b</span>", "BV5001 vertical-align"), ("", "<div style=\"vertical-align: top\">b</div>", ""),
+            ("", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", "BV5001 vertical-align in %"), ("line-height: 1", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", ""),
+            ("", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", "BV5001 margin"), ("white-space: nowrap", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", ""),
+            ("font-family: Arial", "<img src=\"lantern.png\" />", "BV4004 font-family: Arial"), ("font-family: Arial", "<img src=\"lantern.png\" style=\"display: block\" />", ""),
             // Letters that end before they start, or are wider than Chromium allows.
             ("font-family: Poppins; letter-spacing: -4px", "iiii", ""), ("font-family: Poppins; letter-spacing: -6px", "iiii", "BV5001 letter-spacing: -6.0px"),
             ("", "A <span style=\"letter-spacing: -20px\">aaaa</span>", "BV5001 letter-spacing: -20.0px"),
@@ -260,6 +276,15 @@ test "text that we cannot set as Chromium does is refused" {
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
         assert reports(twice, "", "Text")? == ""
+    }
+}
+
+test "a line with nothing but an image says how to get rid of its font" {
+    provide { std.sys.Host } {
+        for (inner, has_text) in [("<img src=\"lantern.png\" />", false), ("<img src=\"lantern.png\" /> ", false), ("<img src=\"lantern.png\" />a", true)] {
+            let (_, laid) = lay_out_page(faces()?, "<div>$inner</div>", 640, 360)?
+            assert laid.found.list[0].fix.contains("display: block") == !has_text
+        }
     }
 }
 

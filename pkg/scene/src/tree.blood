@@ -3,7 +3,7 @@
 namespace bvideo.scene
 
 /// Deepest nesting of elements. The root is at depth 0. The functions that lay out and paint a page call
-/// themselves for each level. In a debug build that took up to 17 KB of stack for a level, on Linux arm64, so
+/// themselves for each level. In a debug build that took up to 18 KB of stack for a level, on Linux arm64, so
 /// this leaves about half of the 8 MiB of a thread.
 pub const MAX_DEPTH: u64 = 256
 /// Most declarations or attributes of one element. Finding one is a search through all of them.
