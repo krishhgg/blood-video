@@ -1,0 +1,108 @@
+/// Times the 500-node React scene in QuickJS-ng, with one or more runtimes in one process.
+namespace bvideo.bench.js
+
+/// Length of the scene. Longer runs start it again.
+const FRAMES: u32 = 150
+
+/// How one runtime spent its time. `frame_ns[i]` covers the JavaScript call and the copy into Blood.
+@derive(std.Json)
+pub struct Lane {
+    first_frame: u32
+    open_ns: u64
+    load_ns: u64
+    frame_ns: Vec<u64>
+    output_bytes: u64
+    operations: u64
+    heap_used_bytes: u64
+    stack_limit_bytes: u64
+    error: str
+}
+
+@derive(std.Json)
+pub struct Report {
+    engine: str
+    runtimes: u64
+    /// Threads available. With fewer than `runtimes`, some runtimes waited for others to finish.
+    threads: u64
+    /// From before the first thread starts until the last runtime is closed.
+    wall_ns: u64
+    /// Peak resident memory of the whole process, engine code and buffers included.
+    peak_rss_bytes: u64
+    lanes: Vec<Lane>
+}
+
+@derive(Copy)
+pub struct Bundle {
+    pub name: view str
+    pub source: view str
+    pub cache: Option<view bvideo.js.Cache>
+}
+
+priv fn operation_count(bytes: [u8]) -> u64 {
+    bytes[8].to_u64() | bytes[9].to_u64() << 8 | bytes[10].to_u64() << 16 | bytes[11].to_u64() << 24
+}
+
+priv fn fill_lane(mut lane: Lane, bundle: Bundle, frames: [u32]) needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let t0 = std.perf.now_ns()
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    defer bvideo.js.Runtime.close(move rt)
+    let t1 = std.perf.now_ns()
+    rt.load(bundle.name, bundle.source, bundle.cache)?
+    lane.open_ns = t1 - t0
+    lane.load_ns = std.perf.now_ns() - t1
+    for frame in frames {
+        let start = std.perf.now_ns()
+        let bytes = rt.render(frame, frame.to_f64() * 1000.0 / 30.0)?
+        lane.frame_ns.push(std.perf.now_ns() - start)
+        lane.output_bytes = lane.output_bytes + bytes.len()
+        lane.operations = lane.operations + operation_count(bytes)
+    }
+    let stats = rt.stats()
+    lane.heap_used_bytes = stats.heap_used_bytes
+    lane.stack_limit_bytes = stats.stack_limit_bytes
+}
+
+priv fn run_lane(bundle: Bundle, frames: [u32]) -> Lane needs { bvideo.js.Engine } {
+    let lane = Lane {
+        first_frame: frames[0], open_ns: 0, load_ns: 0, frame_ns: Vec.with_capacity<u64>(frames.len()),
+        output_bytes: 0, operations: 0, heap_used_bytes: 0, stack_limit_bytes: 0, error: "",
+    }
+    try {
+        fill_lane(mut lane, bundle, frames)?
+    } catch {
+        e => lane.error = "$e",
+    }
+    lane
+}
+
+priv fn report(runtimes: u64, threads: u64, wall_ns: u64, move lanes: Vec<Lane>) -> Report {
+    Report { engine: "quickjs-ng 0.19.0", runtimes, threads, wall_ns, peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0, lanes }
+}
+
+/// Splits `total` frames into contiguous ranges, one per runtime, and runs them at once.
+pub fn run_split(bundle: Bundle, runtimes: u64, total: u64) -> Report needs { bvideo.js.Engine, std.tasks.Tasks } {
+    let start = std.perf.now_ns()
+    let lanes = std.tasks.for_n_bounded(runtimes, runtimes) { lane =>
+        let frames = Vec.new<u32>()
+        for f in (total * lane / runtimes)..(total * (lane + 1) / runtimes) {
+            frames.push(f.to_u32() % FRAMES)
+        }
+        run_lane(bundle, frames)
+    }
+    report(runtimes, std.tasks.Tasks.width(), std.perf.now_ns() - start, move lanes)
+}
+
+/// One runtime: the first `count` frames in an order where every step is a random jump.
+pub fn run_jumps(bundle: Bundle, count: u64) -> Report needs { bvideo.js.Engine } {
+    let frames = Vec.with_capacity<u32>(count)
+    let state = 1u32
+    for _ in 0..count {
+        // Park-Miller generator, so every engine jumps through the same frames.
+        state = (state.to_u64() * 48271 % 2147483647).to_u32()
+        frames.push(state % FRAMES)
+    }
+    let start = std.perf.now_ns()
+    let lanes = Vec.new<Lane>()
+    lanes.push(run_lane(bundle, frames))
+    report(1, 1, std.perf.now_ns() - start, move lanes)
+}

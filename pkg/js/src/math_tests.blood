@@ -1,0 +1,72 @@
+/// The same hashes must hold on every platform. CI runs this on Linux x86-64, Linux arm64 and macOS arm64.
+namespace bvideo.js
+
+/// Order as in `fixtures/math-sweep.js`.
+const MATH_HASHES: [(str, u64); 37] = [
+    ("sin", 0x5d9540730c66bc5a),
+    ("cos", 0xdeb377fc23d6cd2b),
+    ("tan", 0xda9fa7a877c73d02),
+    ("asin", 0x24dc0f48ca98e0c2),
+    ("acos", 0xdf3a09958fe002f5),
+    ("atan", 0x38015fff3abea875),
+    ("sinh", 0xeef2f66c724fa1b5),
+    ("cosh", 0x5e6d200f6caf0850),
+    ("tanh", 0x972a8e309b123c99),
+    ("asinh", 0x1010e95e697d8aea),
+    ("acosh", 0x6e6f4879f5b0405e),
+    ("atanh", 0xd86996a84f86b3d9),
+    ("exp", 0xb69955a1038a539e),
+    ("expm1", 0x4e8da9932b85fe19),
+    ("log", 0x5bfe9ac53968a12c),
+    ("log1p", 0x6e18ee359a1f46e5),
+    ("log2", 0xafb772284df39922),
+    ("log10", 0x907379b5f6d560a0),
+    ("cbrt", 0x87bdcc40004e09f0),
+    ("atan2", 0xbfa66a86c6cf8564),
+    ("pow", 0x57816e2d8dfcd491),
+    ("**", 0x57816e2d8dfcd491),
+    ("hypot", 0xbacd5b7c8bb5efd5),
+    ("hypot3", 0xa4479201f22cf3fa),
+    ("%", 0xb0a88b8a90e92d07),
+    ("% near 0", 0x1acdbc1ae22188da),
+    ("sqrt", 0x1c5a1f8031acd76c),
+    ("floor", 0xc92fd3580fe71175),
+    ("ceil", 0xcb890ca9ef96f435),
+    ("trunc", 0xabbbb3c0b0d70951),
+    ("round", 0x9e195bb23f45bb34),
+    ("fround", 0x9657b7f2bca96d2f),
+    ("f16round", 0x7b454de80b454708),
+    ("clamp to byte", 0x5db8f836a0d9ff49),
+    ("modf", 0x74c0a4c0e611f225),
+    ("pow near 0", 0xe8b3a65f95f4a38a),
+    ("JSON.parse", 0xa80a0fe401421476),
+]
+
+@overflow(wrap)
+priv fn hash(bytes: [u8]) -> u64 {
+    let h = 0xcbf2_9ce4_8422_2325u64
+    for b in bytes {
+        h = (h ^ b.to_u64()) * 0x100_0000_01b3u64
+    }
+    h
+}
+
+test "Math functions give identical bits on every platform" {
+    provide { std.sys.Host, Engine } {
+        let rt = open_with(std.sys.Fs.read_text("pkg/js/fixtures/math-sweep.js")?)?
+        defer Runtime.close(move rt)
+        let differing: i64 = 0
+        for i in 0..MATH_HASHES.len() {
+            let (name, expected) = MATH_HASHES[i]
+            let bits = rt.render(i.to_u32(), 0.0)?
+            assert bits.len() == 480000
+            let actual = hash(bits)
+            if actual != expected {
+                std.sys.Stdio.eprintln("    (\"$name\", $actual),")
+                differing += 1
+            }
+        }
+        // After the loop, so that one run reports every function that differs.
+        assert differing == 0
+    }
+}

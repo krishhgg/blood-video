@@ -1,0 +1,61 @@
+Package {
+    name: "bvideo.js"
+    version: "0.1.0"
+    src: "src"
+    caps: []
+    test_caps: [.Fs, .Stdio, .Scheduler]
+    ffi: .Some { value: Ffi {
+        symbols: ["bvjs_*"]
+        common: Link {
+            c_sources: [
+                "c/host.c",
+                "c/engine.c",
+                "c/dtoa.c",
+                "c/scalbn.c",
+                "vendor/quickjs-ng/libregexp.c",
+                "vendor/quickjs-ng/libunicode.c",
+                "vendor/fdlibm/e_acos.c",
+                "vendor/fdlibm/e_acosh.c",
+                "vendor/fdlibm/e_asin.c",
+                "vendor/fdlibm/e_atan2.c",
+                "vendor/fdlibm/e_atanh.c",
+                "vendor/fdlibm/e_cosh.c",
+                "vendor/fdlibm/e_exp.c",
+                "vendor/fdlibm/e_hypot.c",
+                "vendor/fdlibm/e_log.c",
+                "vendor/fdlibm/e_log10.c",
+                "vendor/fdlibm/e_log2.c",
+                "vendor/fdlibm/e_pow.c",
+                "vendor/fdlibm/e_rem_pio2.c",
+                "vendor/fdlibm/e_sinh.c",
+                "vendor/fdlibm/k_cos.c",
+                "vendor/fdlibm/k_exp.c",
+                "vendor/fdlibm/k_rem_pio2.c",
+                "vendor/fdlibm/k_sin.c",
+                "vendor/fdlibm/k_tan.c",
+                "vendor/fdlibm/s_asinh.c",
+                "vendor/fdlibm/s_atan.c",
+                "vendor/fdlibm/s_cbrt.c",
+                "vendor/fdlibm/s_cos.c",
+                "vendor/fdlibm/s_expm1.c",
+                "vendor/fdlibm/s_log1p.c",
+                "vendor/fdlibm/s_sin.c",
+                "vendor/fdlibm/s_tan.c",
+                "vendor/fdlibm/s_tanh.c",
+            ]
+            include_dirs: ["c"]
+            c_flags: [
+                "-std=c11",
+                "-D_GNU_SOURCE",
+                "-O2",
+                "-Wno-sign-compare",
+                "-Wno-missing-field-initializers",
+                "-Wno-unused-parameter",
+                "-Wno-implicit-fallthrough",
+                "-Wno-unused-but-set-variable",
+            ]
+        }
+        macos: Link { ld_flags: ["-pthread"] }
+        linux: Link { libs: ["m"], ld_flags: ["-pthread"] }
+    } }
+}

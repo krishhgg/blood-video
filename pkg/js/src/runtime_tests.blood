@@ -1,0 +1,409 @@
+namespace bvideo.js
+
+priv fn open_with(source: str) -> Runtime needs { Engine } fails { Error } {
+    let rt = Runtime.open(Config {})?
+    errdefer Runtime.close(move rt)
+    rt.load("test.js", source)?
+    rt
+}
+
+test "renders bytes for a frame" {
+    provide { Engine } {
+        let rt = open_with("bloodVideo.onFrame((f, ms) => new Uint8Array([f, ms / 100]))")?
+        defer Runtime.close(move rt)
+        assert rt.render(7, 200.0)? == [7u8, 2u8]
+        assert rt.render(3, 100.0)? == [3u8, 1u8]
+    }
+}
+
+priv fn load_error(source: str) -> str needs { Engine } fails { Error } {
+    let rt = Runtime.open(Config {})?
+    defer Runtime.close(move rt)
+    try {
+        rt.load("bundle.js", source)?
+        "no error"
+    } catch {
+        Error.Exception { message } => message,
+        e => fail e,
+    }
+}
+
+test "exceptions carry the message and a stack with positions" {
+    provide { Engine } {
+        let message = load_error("function broken() {\n  throw new TypeError('bad colour');\n}\nbroken();")?
+        assert message.starts_with("TypeError: bad colour\n")
+        assert message.contains("at broken (bundle.js:2:")
+        assert message.contains("(bundle.js:4:")
+        assert load_error("throw 'x'")? == "x"
+        assert load_error("bloodVideo.onFrame(1)")?.starts_with("TypeError: bloodVideo.onFrame needs a function")
+        assert load_error("throw 'plain text'")? == "plain text"
+        assert load_error("let = ;")?.starts_with("SyntaxError")
+        assert load_error("throw { toString() { throw 1 } }")? == "exception value could not be converted to a string"
+    }
+}
+
+test "endless recursion is an exception, not a crash" {
+    provide { Engine } {
+        let message = load_error("(function deep() { return deep() + 1 })()")?
+        assert message.starts_with("RangeError: Maximum call stack size exceeded")
+    }
+}
+
+test "a missing handler or a wrong result is reported" {
+    provide { Engine } {
+        let empty = open_with("1")?
+        defer Runtime.close(move empty)
+        let missing = try { empty.render(0, 0.0)?; false } catch { Error.NoFrameHandler => true, e => fail e }
+        assert missing
+        let wrong = open_with("bloodVideo.onFrame(() => [1, 2])")?
+        defer Runtime.close(move wrong)
+        let refused = try { wrong.render(0, 0.0)?; false } catch { Error.BadFrameResult { .. } => true, e => fail e }
+        assert refused
+    }
+}
+
+const SOURCE: str = "bloodVideo.onFrame((f) => {\n  if (f > 9) throw new Error('late');\n  return new Uint8Array([f * 2]);\n})"
+
+test "a cache runs like its source and keeps stack positions" {
+    provide { Engine } {
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        let cache = rt.compile("bundle.js", SOURCE)?
+        rt.load("bundle.js", SOURCE, .Some(cache))?
+        assert rt.render(4, 0.0)? == [8u8]
+        let message = try { rt.render(10, 0.0)?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert message.contains("(bundle.js:2:")
+    }
+}
+
+priv fn cache_error(mut rt: Runtime, name: str, source: str, bytes: [u8]) -> str needs { Engine } fails { Error } {
+    let cache = Cache.from_trusted_bytes(bytes.to_vec())
+    try {
+        rt.load(name, source, .Some(cache))?
+        "accepted"
+    } catch {
+        Error.BadCache { reason } => reason,
+        e => fail e,
+    }
+}
+
+test "a damaged, stale or foreign cache is refused" {
+    provide { Engine } {
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        let cache = rt.compile("a.js", "1 + 1")?.bytes()
+        assert cache_error(mut rt, "a.js", "1 + 1", cache)? == "accepted"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..0])? == "empty"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..32])? == "too short to be a cache"
+        assert cache_error(mut rt, "a.js", "1 + 1", cache[0..cache.len() - 1])? == "length or checksum does not match"
+        let flipped = cache.clone()
+        flipped[40] = flipped[40] ^ 1
+        assert cache_error(mut rt, "a.js", "1 + 1", flipped)? == "length or checksum does not match"
+        let older = cache.clone()
+        older[5] = 18
+        assert cache_error(mut rt, "a.js", "1 + 1", older)? == "not compiled by this QuickJS-ng version"
+        assert cache_error(mut rt, "a.js", "1 + 2", cache)? == "compiled from another name or source"
+        assert cache_error(mut rt, "b.js", "1 + 1", cache)? == "compiled from another name or source"
+        // The same bytes, split differently between name and source.
+        assert cache_error(mut rt, "a.js1", " + 1", cache)? == "compiled from another name or source"
+    }
+}
+
+test "endless recursion is an exception with any stack limit" {
+    provide { Engine } {
+        for max_stack_bytes in [0u64, 1, 1u64 << 40, 0xffff_ffff_ffff_ff9b] {
+            let rt = Runtime.open(Config { max_stack_bytes })?
+            defer Runtime.close(move rt)
+            let message = try { rt.load("a.js", "(function deep() { return deep() + 1 })()")?; "" } catch { Error.Exception { message } => message, e => fail e }
+            assert message.starts_with("RangeError: Maximum call stack size exceeded")
+            assert rt.stats().stack_limit_bytes >= 65536
+        }
+        let small = Runtime.open(Config { max_stack_bytes: 100000 })?
+        defer Runtime.close(move small)
+        assert small.stats().stack_limit_bytes == 100000
+    }
+}
+
+test "times that do not fit the clocks are refused" {
+    provide { Engine } {
+        for epoch_ms in [1e14f64, -1e14, 0.0 / 0.0, 1.0 / 0.0] {
+            let refused = try {
+                Runtime.close(move Runtime.open(Config { epoch_ms })?)
+                false
+            } catch {
+                Error.BadInput { .. } => true,
+                e => fail e,
+            }
+            assert refused
+        }
+        let rt = open_with("bloodVideo.onFrame(() => new Uint8Array(1))")?
+        defer Runtime.close(move rt)
+        for time_ms in [1e12f64, 0.0 / 0.0, -1.0 / 0.0] {
+            let refused = try { rt.render(0, time_ms)?; false } catch { Error.BadInput { .. } => true, e => fail e }
+            assert refused
+        }
+    }
+}
+
+test "clocks are exact to the millisecond far from 1970" {
+    provide { Engine } {
+        let rt = Runtime.open(Config { epoch_ms: 1767225600001.0 })?
+        defer Runtime.close(move rt)
+        rt.load("a.js", "bloodVideo.onFrame((f) => new Uint8Array([Date.now() - 1767225600000 === f + 1 && performance.now() === f]))")?
+        for frame in 0u32..300 { assert rt.render(frame, frame.to_f64())? == [1u8] }
+    }
+}
+
+test "the seed and the memory limit reach the engine" {
+    provide { Engine } {
+        let draw = "bloodVideo.onFrame(() => new Uint8Array(new Float64Array([Math.random()]).buffer))"
+        let results = Vec.new<Vec<u8>>()
+        for random_seed in [1u64, 1, 2] {
+            let rt = Runtime.open(Config { random_seed })?
+            defer Runtime.close(move rt)
+            rt.load("a.js", draw)?
+            results.push(rt.render(0, 0.0)?)
+        }
+        assert results[0] == results[1]
+        assert results[0] != results[2]
+        let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
+        defer Runtime.close(move small)
+        let message = try { small.load("a.js", "const keep = []; for (;;) keep.push(new Uint8Array(1 << 20))")?; "" } catch { Error.Exception { message } => message, e => fail e }
+        assert message.contains("out of memory")
+    }
+}
+
+priv fn outcome(mut rt: Runtime, source: str) -> str needs { Engine } fails { Error } {
+    try {
+        rt.load("a.js", source)?
+        "ok"
+    } catch {
+        Error.Exception { message } => message,
+        Error.BadInput { reason } => reason,
+        Error.OutOfMemory => "OutOfMemory",
+        Error.Failed => "Failed",
+        e => fail e,
+    }
+}
+
+test "code that takes more than the memory limit ends the runtime" {
+    provide { Engine } {
+        // The parser runs without the limit, so look at it right after. The project cannot catch the error.
+        for source in [
+            "f``;".repeat(20000),
+            "new Function('f``;'.repeat(20000))",
+            "try { new Function('f``;'.repeat(20000)) } catch {}",
+            "(async () => eval('() => {' + 'f``;'.repeat(20000) + '}'))().catch(() => {})",
+        ] {
+            let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+            defer Runtime.close(move rt)
+            assert outcome(mut rt, source)? == "OutOfMemory"
+            assert outcome(mut rt, "1")? == "Failed"
+            assert try { let _ = rt.compile("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
+            assert try { let _ = rt.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        }
+        // The same in a frame.
+        let drawing = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move drawing)
+        let frames = "bloodVideo.onFrame((frame) => { if (frame === 1) try { eval('() => {' + 'f``;'.repeat(20000) + '}') } catch {} return new Uint8Array([frame]) })"
+        assert outcome(mut drawing, frames)? == "ok"
+        assert drawing.render(0, 0.0)? == [0u8]
+        assert try { let _ = drawing.render(1, 0.0)?; false } catch { Error.OutOfMemory => true, e => fail e }
+        assert try { let _ = drawing.render(0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        // compile() runs nothing, but the runtime is over its limit all the same.
+        let compiling = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move compiling)
+        assert try { let _ = compiling.compile("a.js", "f``;".repeat(20000))?; false } catch { Error.OutOfMemory => true, e => fail e }
+        assert outcome(mut compiling, "1")? == "Failed"
+        // Memory that only the parser needs does not count. This takes it about 3 MiB.
+        let rt = Runtime.open(Config { memory_limit_bytes: 1048576 })?
+        defer Runtime.close(move rt)
+        assert outcome(mut rt, "if (eval('1+'.repeat(100000) + '1') !== 100001) throw 'wrong sum'")? == "ok"
+    }
+}
+
+test "the memory limit holds for regular expressions while code is parsed" {
+    provide { Engine } {
+        // Each of these needs about 20 KiB. There are 4,096, so 80 MiB without the limit.
+        let source = "[${"/\\p{L}/u,".repeat(4096)}1]"
+        let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
+        defer Runtime.close(move small)
+        assert outcome(mut small, source)?.contains("out of memory")
+        let large = Runtime.open(Config {})?
+        defer Runtime.close(move large)
+        assert outcome(mut large, source)? == "ok"
+    }
+}
+
+test "code over the size limit is refused before it is parsed" {
+    provide { Engine } {
+        let rt = Runtime.open(Config { max_source_bytes: 100 })?
+        defer Runtime.close(move rt)
+        let fits = "0;".repeat(50)
+        let over = "${fits}0"
+        let reason = "the source has 101 bytes, more than the limit of 100 (max_source_bytes)"
+        assert outcome(mut rt, fits)? == "ok"
+        assert outcome(mut rt, over)? == reason
+        assert outcome(mut rt, ")".repeat(101))? == reason
+        assert try { let _ = rt.compile("a.js", over)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        assert outcome(mut rt, "eval(' '.repeat(100)); (0, eval)(' '.repeat(100))")? == "ok"
+        // The project may catch it, and the runtime stays usable.
+        assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
+        assert outcome(mut rt, "try { new Function(')'.repeat(101)) } catch {}")? == "ok"
+        // A cache does not get around it.
+        let maker = Runtime.open(Config {})?
+        defer Runtime.close(move maker)
+        let cache = maker.compile("test.js", over)?
+        assert try { rt.load("test.js", over, .Some(cache))?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        for (code, start) in [
+            ("eval(')'.repeat(101))", "RangeError: ${reason}"),
+            ("(0, eval)(')'.repeat(101))", "RangeError: ${reason}"),
+            ("new Function(')'.repeat(101))", "RangeError: the source has "),
+        ] {
+            let other = Runtime.open(Config { max_source_bytes: 100 })?
+            defer Runtime.close(move other)
+            assert outcome(mut other, code)?.starts_with(start)
+        }
+        for max_source_bytes in [0u64, 8388608] {
+            let usual = Runtime.open(Config { max_source_bytes })?
+            defer Runtime.close(move usual)
+            assert outcome(mut usual, " ".repeat(8388608))? == "ok"
+            assert outcome(mut usual, " ".repeat(8388609))? == "the source has 8388609 bytes, more than the limit of 8388608 (max_source_bytes)"
+        }
+    }
+}
+
+test "due timers and promise jobs run after a frame without waiting" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            const out = new Uint8Array(4);
+            let n = 0;
+            bloodVideo.onFrame(() => {
+                setTimeout((v) => { out[n++] = v }, 0, 2);
+                Promise.resolve().then(() => { out[n++] = 1 });
+                const never = setTimeout(() => { out[n++] = 9 }, 0);
+                clearTimeout(never);
+                setTimeout(() => { out[n++] = 8 }, 3600000);
+                return out;
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [1u8, 2u8, 0u8, 0u8]
+        assert rt.stats().left_timers()
+    }
+}
+
+test "eight runtimes on worker threads give the same bytes, and deep recursion there is an exception" {
+    provide { Engine, std.tasks.PoolTasks } {
+        let source = r#"
+            bloodVideo.onFrame(async (frame) => {
+                if (frame === 99) (function deep() { return deep() + 1 })();
+                await new Promise((done) => setTimeout(done, frame));
+                let sum = Math.random();
+                for (let i = 0; i < 2000; i++) sum += Math.sin(sum + i);
+                return new Uint8Array(new Float64Array([sum, performance.now()]).buffer);
+            })"#
+        let results = std.tasks.for_n_bounded(8, 8) { lane =>
+            try {
+                let rt = open_with(source)?
+                defer Runtime.close(move rt)
+                let all = Vec.new<Vec<u8>>()
+                for step in 0u32..8 { all.push(rt.render((step + lane.to_u32()) % 8, 0.0)?) }
+                let deep = match try rt.render(99, 0.0) { .Err(.Exception { message }) => message, _ => "" }
+                (all, deep)
+            } catch {
+                e => (Vec.new<Vec<u8>>(), "$e"),
+            }
+        }
+        assert results.len() == 8
+        for lane in 0..8 {
+            let (all, deep) = results[lane]
+            assert deep.starts_with("RangeError: Maximum call stack size exceeded")
+            assert all.len() == 8
+            for step in 0..8 { assert all[step] == results[0].0[(step + lane) % 8] }
+        }
+    }
+}
+
+test "eval and new Function see the variables that JavaScript says they see" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            var outer = 1;
+            bloodVideo.onFrame((frame, time) => {
+                const outer = 2;
+                class Shape { #side = 5; read() { return eval('this.#side + outer') } }
+                return new Uint8Array([
+                    eval('outer + frame'), (0, eval)('outer'), new Function('n', 'return n + outer')(frame),
+                    eval('(() => { let inner = 7; return eval("inner + outer") })()'), new Shape().read(),
+                    (function () { return eval('arguments.length') })(0, 0, 0),
+                ]);
+            })"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(3, 0.0)? == [5u8, 1u8, 4u8, 9u8, 7u8, 3u8]
+    }
+}
+
+// Three targets that can be freed, one before a frame and two in it, and a registry that counts them.
+const WEAK: str = """
+    let calls = 0;
+    const registry = new FinalizationRegistry(() => { calls++ });
+    let target = {};
+    const early = new WeakRef(target);
+    registry.register(target, 1);
+    const ring = () => { const o = {}; o.o = o; registry.register(o, 1); return new WeakRef(o) };
+    const late = ring();
+    bloodVideo.onFrame((frame) => {
+        const own = ring();
+        if (frame === 1) target = null;
+        for (let i = 0; i < 9000; i++) { const o = {}; o.o = o }
+        return new Uint8Array([early, late, own].map((weak) => weak.deref() ? 1 : 0).concat(calls));
+    });
+    """
+
+test "weak references do not show what earlier frames did to memory" {
+    provide { Engine } {
+        for order in [[0u32, 1u32, 2u32], [2u32, 1u32, 0u32]] {
+            let rt = open_with(WEAK)?
+            defer Runtime.close(move rt)
+            for frame in order {
+                let fresh = open_with(WEAK)?
+                defer Runtime.close(move fresh)
+                assert rt.render(frame, 0.0)? == [1u8, 1u8, 1u8, 0u8]
+                assert fresh.render(frame, 0.0)? == [1u8, 1u8, 1u8, 0u8]
+            }
+        }
+    }
+}
+
+// The output is the numbers of the checks that are false.
+const WEAK_CLASSES: str = """
+    const o = {}, s = Symbol(), F = FinalizationRegistry, f = () => {};
+    const no = (call) => { try { call() } catch (e) { return e instanceof TypeError } return false };
+    const r = new F(f);
+    class W extends WeakRef {}
+    class R extends F {}
+    const checks = [
+        String(new WeakRef(o)) + new F(f) === '[object WeakRef][object FinalizationRegistry]',
+        WeakRef.length === 1 && F.length === 1 && F.prototype.register.length === 2,
+        new WeakRef(o).deref() === o && new WeakRef(s).deref() === s,
+        new WeakRef(o) instanceof WeakRef && r instanceof F,
+        new W(o) instanceof W && new W(o).deref() === o,
+        new R(f) instanceof R && new R(f).unregister(o) === false,
+        [undefined, 1, 'x', Symbol.for('x')].every((bad) => no(() => new WeakRef(bad)) && no(() => r.register(bad, 2))),
+        [undefined, 1, 'x', Symbol.for('x')].every((bad) => no(() => r.unregister(bad))),
+        no(() => r.register(o, 1, 1)) && no(() => r.register(o, o)),
+        no(() => WeakRef(o)) && no(() => F(f)) && no(() => new F({})),
+        no(() => WeakRef.prototype.deref.call(r)),
+        no(() => F.prototype.register.call({}, o, 1)) && no(() => F.prototype.unregister.call({}, o)),
+        r.register(o, 1, o) === undefined && r.register({}, 1, o) === undefined,
+        r.unregister(o) === true && r.unregister(o) === false && r.unregister(s) === false,
+    ];
+    bloodVideo.onFrame(() => Uint8Array.from(checks.flatMap((ok, i) => ok ? [] : [i])));
+    """
+
+test "WeakRef and FinalizationRegistry otherwise behave as the language says" {
+    provide { Engine } {
+        let rt = open_with(WEAK_CLASSES)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)?.len() == 0
+    }
+}
