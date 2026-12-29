@@ -21,6 +21,9 @@ priv struct MaskKey {
     size: i64
     dx: i64
     dy: i64
+    /// Eight values, so text in many colours shares masks. Always the same above the size where
+    /// colour stops mattering.
+    tone: Tone
 }
 
 pub fn MaskCache.new(limit: u64) -> MaskCache { MaskCache { places: Map.new(), masks: [], bytes: 0, limit } }
@@ -32,11 +35,11 @@ pub fn MaskCache.len(c: MaskCache) -> u64 { c.masks.len() }
 
 /// The same as `f.mask`, from the cache if it was drawn before. `font` is any number the caller
 /// gives each font, such as its id in the display list.
-pub fn MaskCache.mask(mut c: MaskCache, font: u32, f: Font, glyph: u32, size: i64, dx: i64, dy: i64) -> view Mask from { c } fails { Malformed, OutOfRange } {
-    let key = MaskKey { font, glyph, size, dx, dy }
+pub fn MaskCache.mask(mut c: MaskCache, font: u32, f: Font, glyph: u32, size: i64, dx: i64, dy: i64, tone: Tone) -> view Mask from { c } fails { Malformed, OutOfRange } {
+    let key = MaskKey { font, glyph, size, dx, dy, tone: if size > MAX_MASK_SIZE { Tone { curve: 0 } } else { tone } }
     let found = c.places.lookup(key)
     if found is .Some(i) { return c.masks[i] }
-    let m = f.mask(glyph, size, dx, dy)?
+    let m = f.mask(glyph, size, dx, dy, tone)?
     let cost = m.coverage.len() + ENTRY
     if c.bytes + cost > c.limit {
         c.places = Map.new()

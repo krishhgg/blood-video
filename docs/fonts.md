@@ -15,7 +15,8 @@ let run = f.shape("Hello", size, font.ShapeOptions {})?   // glyph ids and posit
 let line = f.line_metrics(size)?                          // ascent, descent, line gap
 
 let g = run.glyphs[0]
-let mask = f.mask(g.id, size, 0, 0)?                      // 8-bit coverage, origin at (0, 0) in its pixel
+let tone = font.Tone.of(244, 234, 216)                    // from the text colour, as sRGB bytes
+let mask = f.mask(g.id, size, 0, 0, tone)?                // 8-bit coverage, origin at (0, 0) in its pixel
 ```
 
 `mask` takes the part of the glyph's position that is inside a pixel, from 0 to below `font.ONE`. `mask.left` and `mask.top` say where its first pixel goes relative to that pixel. `font.MaskCache` keeps masks up to a byte limit and draws each one once.
@@ -47,16 +48,22 @@ In text:
 - Digits next to U+2044, if the font can set fractions.
 - Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
 
-A font can have rules for one language, such as Romanian. `shape` does not know the language of the text and uses the script's default rules.
-
 Both checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
 
 Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
 
+### Languages
+
+A font can have rules for one language. PT Serif has other forms of Ş and Ţ for Romanian, for example. `ShapeOptions.language` takes the nearest `lang` attribute: `font.Language.of("ro")`.
+
+- `shape` uses the font's rules for that language, or the script's default ones if it has none. Kerning is applied. A substitution is reported like any other, with the tag `locl` for local forms, and only if the text contains such a glyph.
+- Which rules belong to a tag was measured: all two-letter codes, with common scripts and regions. For other tags, such as `fil`, `zh` or `el-polyton`, we do not know the browser's choice. If any language's rules would change the text, `shape` reports `Feature.Language`.
+- Without a language, text counts as English. Chromium takes the language it runs in when a page has no `lang`, or an empty one: English with `LANG` unset, C or English, and Romanian with `LANG=ro_RO.UTF-8`. We fix it to English, so that all machines agree. Page settings such as `navigator.language` do not matter. A `Content-Language` meta tag does, and counts as `lang` on the page.
+
 ## What layout must do
 
 - **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two.
-- **Pass on `lang`.** A `lang` attribute can change glyphs, so it must reach `shape`. Until `shape` takes a language, layout must report text with a `lang` attribute and not drop it.
+- **Pass on `lang`.** A `lang` attribute can change glyphs, so the nearest one must reach `shape`.
 
 ## How Chromium lays out a line
 
@@ -71,59 +78,120 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 - A `letter-spacing` other than 0 turns off liga, clig and calt, in GSUB and in GPOS. So does `font-variant-ligatures: none`. Pass `ligatures: false` for both.
 - `font-variant-ligatures: no-common-ligatures` turns off liga and clig but not calt. `shape` has no option for that yet, so layout must report it.
 
-## How Chromium draws glyphs
+## Drawing like Chromium
 
-`mask` gives the exact area of the outline in each pixel, without hinting, contrast or gamma. Chromium differs in ways that show in its screenshots:
+`mask` starts from the exact area of the outline in each pixel, without hinting. Two steps then make it look like Chromium. They are always on. Tests can switch each one off.
 
-- **Position.** The x of a glyph is rounded to the nearest quarter pixel, halves up, and the baseline to a whole pixel, halves up. For the same pixels, round `x` that way before splitting it into a whole and a fractional part.
-- **Outline.** Points act as if rounded to 1/64 px and then, vertically only, to 1/4 px. The em dash of Poppins Regular at 96 px has edges at 31.488 and 38.88 px. It is drawn from 31.5 to 38.75.
-- **Contrast.** Coverage is changed depending on the text colour. The typical results for greyscale text:
+### Step 1: rounding the outline
 
-| Coverage | 32 | 64 | 96 | 128 | 160 | 192 | 224 |
+`rounding.blood`, before filling, at every size:
+
+1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
+2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 4 px, and twice as many each time the bend is four times larger. The ends of the pieces are rounded the same way, and an inner end at the same height as the one before is left out.
+3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px.
+
+### Step 2: contrast
+
+`tone.blood`, after filling, up to 256 px per em. A table replaces each coverage value. There are 8 curves of 256 bytes, from black text, which gets slightly lighter edges, to white text, which gets bolder ones. `Tone` picks the curve from the text colour: each channel keeps its top 3 bits, and `(54 r + 183 g + 19 b) / 256` is divided into 8 equal parts. The background and the opacity play no part.
+
+| Exact coverage | 32 | 64 | 96 | 128 | 160 | 192 | 224 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Black text | 32 | 64 | 95 | 125 | 156 | 187 | 220 |
 | White text | 44 | 80 | 112 | 143 | 172 | 201 | 230 |
 
-- **LCD text.** On an opaque page Chromium uses coloured subpixel antialiasing unless it is started with `--disable-lcd-text`. All numbers here use that flag.
+### Where this comes from
 
-### Compared with Chromium
+Both steps were worked out from Chromium's output for shapes that are not letters. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
 
-7,880 drawings: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. SSIM is taken over the box around the glyph, with 7 by 7 windows, or smaller ones if the box is smaller.
+- The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
+- The 8 curves equal the measured ones.
+- Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 5.8 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were made after the rules were fixed. So curves are the part that is still approximate. Bends above about 96 px were not measured.
 
-| | SSIM below 0.95 | Ink off by more than 5% |
+### What a renderer does
+
+Every backend must do the same, on the CPU, and only upload the masks:
+
+1. **Size:** font size times the scale of all transforms. 24 px text scaled by 2 is drawn like 48 px text.
+2. **Position:** apply the transforms to the glyph's origin. Round y to a whole pixel, halves up, and pass 0 for `dy`. Up to `font.MAX_MASK_SIZE` round x to a quarter pixel, halves up, and pass the part inside the pixel as `dx`. Above that size do not round x.
+3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
+4. **Mask:** `MaskCache.mask(font, f, glyph, size, dx, dy, tone)`. The key is font, glyph, size, dx, dy and now the tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
+5. **Blend:** the colour with the mask as plain coverage, on sRGB values. Add no gamma or contrast.
+
+The mask is computed with integers and tables only. `from_premultiplied` turns the four floats into integers with an exact step first. The display list needs no new field.
+
+Rotated, skewed or unevenly scaled text cannot be drawn from these masks, and has not been compared.
+
+On an opaque page Chromium uses coloured subpixel antialiasing unless it is started with `--disable-lcd-text`. All numbers here use that flag.
+
+## Compared with Chromium
+
+Chrome Headless Shell 161.0.8219.4, `--font-render-hinting=none`, scale factor 1. The pass lines are an SSIM of at least 0.95 over the box around the glyph, with 7 by 7 windows or smaller ones for smaller boxes, and ink within 5%.
+
+### Single glyphs
+
+Linux arm64. 7,880 drawings for each colour pair: about 100 characters in Poppins and PT Serif, Regular and Bold, at 12, 16, 24, 48, 96 and 160 px. Up to 48 px each is drawn at x offsets of 0, 1/4, 1/2 and 3/4 px, above that at 0 and 1/4. Each cell gives the SSIM misses, then the ink misses.
+
+| Text on background | Exact | Rounding only | Contrast only | Both |
+| --- | --- | --- | --- | --- |
+| #000000 on #ffffff | 12, 265 | 1, 18 | 13, 168 | **1, 5** |
+| #ffffff on #000000 | 23, 2,158 | 1, 2,327 | 16, 138 | **1, 0** |
+| #f4ead8 on #0b1f24 | 22, 2,006 | 1, 2,109 | 16, 156 | **1, 2** |
+| #a9c5c4 on #0b1f24 | 17, 758 | 1, 485 | 16, 174 | **1, 3** |
+| #d5dfdb on #0b1f24 | 17, 806 | 1, 543 | 16, 166 | **1, 3** |
+| #8fb0b0 on #0b1f24 | 17, 394 | 1, 128 | 16, 182 | **1, 5** |
+| #0b1f24 on #e8a35c | 13, 211 | 1, 3 | 13, 156 | **1, 6** |
+
+Every miss that is left with both steps. The worst ink is 6.4% off, and was 28.9% off without the steps.
+
+| Glyph | Offset | Colours and result |
 | --- | --- | --- |
-| Black text on white, as drawn | 12 | 265 |
-| Black text, after the contrast table | 8 | 137 |
-| Black text, contrast table and Chromium's point rounding | 1 | 55 |
-| White text on black, as drawn | 23 | 2,158 |
+| PT Serif Regular 12 px em dash | 1/4 | All seven pairs, SSIM 0.942, 0.915, 0.915, 0.929, 0.929, 0.942, 0.942 in the order above |
+| PT Serif Regular 12 px full stop | 0 | #a9c5c4 +5.8%, #d5dfdb +5.2%, #8fb0b0 +5.8% |
+| PT Serif Regular 12 px full stop | 1/4 | #000000 +5.5%, #f4ead8 +5.1%, #a9c5c4 +6.2%, #d5dfdb +5.7%, #8fb0b0 +5.5%, #0b1f24 +5.1% |
+| PT Serif Regular 12 px full stop | 1/2 | #000000 +5.7%, #f4ead8 +5.6%, #a9c5c4 +6.0%, #d5dfdb +5.8%, #8fb0b0 +6.4%, #0b1f24 +5.1% |
+| PT Serif Regular 12 px full stop | 3/4 | #8fb0b0 +5.7% |
+| PT Serif Bold 16 px full stop | 3/4 | #8fb0b0 +5.1% |
+| Poppins Regular 12 px full stop | 0 | #000000 -5.6%, #0b1f24 -5.9% |
+| Poppins Regular 12 px full stop | 1/4 | #000000 -5.0%, #0b1f24 -5.7% |
+| Poppins Regular 12 px full stop | 1/2 | #000000 -5.3%, #0b1f24 -5.9% |
+| Poppins Regular 12 px full stop | 3/4 | #0b1f24 -5.4% |
 
-The first and last rows are this package. The two in the middle are experiments that show the cause. The black-text misses:
+The full stops are about 2 px wide, so small errors in their curves count for much. The em dash is a rectangle, and why it differs at this one offset is not known.
 
-- SSIM: the hyphen and em dash in Poppins Regular at 96 px, 0.88 to 0.89, and at 12 px the equals sign and em dash in PT Serif Regular, 0.94, and the equals sign in PT Serif Bold, 0.70 to 0.77.
-- Ink: 164 at 12 px, 67 at 16 px, 32 at 24 px, none at 48 px, 2 at 96 px and none at 160 px. The worst is 14.6% too little. About half are the characters `. : ; = + "`.
+A further 720 drawings each in black and white, of 12 characters at 255, 256, 257, 300 and 400 px, have no miss with or without the steps. The mean SSIM is 0.998 with them and 0.996 without.
 
-`reference_tests.blood` checks a stored sample of 424 of these drawings on every platform. 42 miss a pass line, and `testdata/known_misses.txt` lists them. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both, with Chrome Headless Shell 161.0.8219.4.
+### Lines of text
 
-Fractional y offsets have no reference, because Chromium does not draw them.
+The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pairs, 12 to 160 px. Glyphs are placed by `shape`, drawn over the page's background and compared one by one.
 
-## Speed
+| About 1,662 glyphs | Exact | Rounding only | Contrast only | Both |
+| --- | --- | --- | --- | --- |
+| SSIM misses | 0 | 0 | 0 | **0** |
+| Lowest SSIM | 0.952 | 0.962 | 0.953 | **0.962** |
+| Ink misses | 77 | 57 | 1 | **0** |
+| Worst ink | 9.2% | 8.2% | 5.0% | **4.6%** |
 
-Glyphs per second on one core of an Arm Neoverse-V2 running Linux, release build, median of 5 runs of 1 second and the range. The machine was shared. The text is a 69-character English sentence.
+37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. The rotated text was not compared, nor the two pages that draw text with opacity or a rounded clip.
 
-| Font and size | Drawn each time | From the cache |
-| --- | --- | --- |
-| Poppins Regular 12 px | 303,000 (285,000 to 305,000) | 76 million |
-| Poppins Regular 16 px | 281,000 (280,000 to 282,000) | 73 million |
-| Poppins Regular 48 px | 130,000 (126,000 to 130,000) | 76 million |
-| Poppins Regular 160 px | 41,300 (41,300 to 41,300) | 76 million |
-| PT Serif Regular 12 px | 263,000 (255,000 to 267,000) | 76 million |
-| PT Serif Regular 16 px | 229,000 (207,000 to 230,000) | 73 million |
-| PT Serif Regular 48 px | 120,000 (120,000 to 121,000) | 75 million |
-| PT Serif Regular 160 px | 40,600 (40,600 to 40,700) | 75 million |
+`reference_tests.blood` checks a stored sample of 1,864 single glyphs on every platform, with all four combinations of steps. They miss 369, 324, 173 and 23 times. `testdata/known_misses.txt` lists the 23, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both.
 
-Placing text at 16 px runs at 12.5 million glyphs per second in Poppins and 2.9 million in PT Serif, which has substitution and kerning rules to check.
+## Speed and memory
 
-The whole process peaked at 2.1 MB of memory without the cache and 2.5 MB with it. The cache itself held at most 0.44 MB, for 58 masks at 160 px.
+Glyphs per second on one core of an Arm Neoverse-V2 running Linux, release build, white text. Median of 5 runs of 1 second, with the four cases taking turns. The machine was busy, so single runs vary by up to 15%. The text is a 69-character English sentence.
+
+| Font and size | Exact | Rounding only | Contrast only | Both |
+| --- | --- | --- | --- | --- |
+| Poppins Regular 12 px | 295,000 | 633,000 | 288,000 | **616,000** |
+| Poppins Regular 48 px | 124,000 | 274,000 | 118,000 | **241,000** |
+| Poppins Regular 160 px | 40,100 | 56,600 | 33,600 | **45,300** |
+| PT Serif Regular 12 px | 253,000 | 428,000 | 251,000 | **418,000** |
+| PT Serif Regular 48 px | 116,000 | 211,000 | 110,000 | **193,000** |
+| PT Serif Regular 160 px | 38,900 | 55,900 | 33,500 | **45,100** |
+| Peak memory of the process | 2.1 MB | 2.0 MB | 2.1 MB | **2.0 MB** |
+
+Rounding makes drawing faster, because curves become fewer pieces. From the cache it is about 77 million glyphs per second in all cases. The process then peaked at 2.3 MB. The cache held at most 0.44 MB, for 58 masks at 160 px. Text in colours with different tones needs that once for each tone.
+
+Placing text at 16 px runs at 12.3 million glyphs per second in Poppins and 2.9 million in PT Serif, which has substitution and kerning rules to check.
 
 ## Untrusted files
 

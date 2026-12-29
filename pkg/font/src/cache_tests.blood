@@ -2,23 +2,39 @@ namespace font
 
 test "a cached glyph is the drawn glyph" {
     let f = parse(sample())?
+    let black = Tone.of(0, 0, 0)
     let c = MaskCache.new(10_000)
-    let drawn = f.mask(2, 20 * ONE, 0, 0)?
+    let drawn = f.mask(2, 20 * ONE, 0, 0, black)?
     for _ in 0..2 {
-        assert c.mask(7, f, 2, 20 * ONE, 0, 0)?.coverage == drawn.coverage
+        assert c.mask(7, f, 2, 20 * ONE, 0, 0, black)?.coverage == drawn.coverage
         assert c.len() == 1 && c.bytes() == drawn.coverage.len() + ENTRY
     }
-    c.mask(7, f, 2, 20 * ONE, ONE / 2, 0)?
-    c.mask(8, f, 2, 20 * ONE, 0, 0)?
+    c.mask(7, f, 2, 20 * ONE, ONE / 2, 0, black)?
+    c.mask(8, f, 2, 20 * ONE, 0, 0, black)?
     assert c.len() == 3
 }
 
 test "the cache stays inside its limit" {
     let f = parse(sample())?
+    let black = Tone.of(0, 0, 0)
     let c = MaskCache.new(400)
     for i in 10..30 {
-        c.mask(0, f, 1, i.to_i64() * ONE, 0, 0)?
+        c.mask(0, f, 1, i.to_i64() * ONE, 0, 0, black)?
         // One mask larger than the limit is still kept, alone.
         assert c.bytes() <= 400 || c.len() == 1
     }
+}
+
+test "colours share masks where they look the same" {
+    let f = parse(sample())?
+    let c = MaskCache.new(1_000_000)
+    // All of these get the curve for light text, then one for dark text.
+    for v in [230u8, 240, 255] { c.mask(0, f, 2, 20 * ONE, 0, 0, Tone.of(v, v, v))? }
+    assert c.len() == 1
+    let light = c.mask(0, f, 2, 20 * ONE, 0, 0, Tone.of(255, 255, 255))?.coverage.clone()
+    assert c.mask(0, f, 2, 20 * ONE, 0, 0, Tone.of(0, 0, 0))?.coverage != light
+    assert c.len() == 2
+    // Above 256 px the colour does not matter.
+    for v in [0u8, 128, 255] { c.mask(0, f, 2, MAX_MASK_SIZE + 1, 0, 0, Tone.of(v, v, v))? }
+    assert c.len() == 3
 }

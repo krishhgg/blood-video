@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--font-render-hinting=none', '--
 const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 });
 const faces = FONTS.map((f, i) => `@font-face{font-family:F${i};src:url(data:font/ttf;base64,${readFileSync(`fixtures/fonts/${f}.ttf`, 'base64')})}`);
 const start = async () => {
-  await page.setContent(`<meta charset=utf8><style>${faces.join('')}body{margin:0;background:#fff;color:#000}p{position:absolute;margin:0;left:0;top:0;white-space:pre}</style>`);
+  await page.setContent(`<meta charset=utf8><style>${faces.join('')}body{margin:0}p{position:absolute;margin:0;left:0;top:0;white-space:pre}</style>`);
   await page.evaluate((n) => Promise.all([...Array(n).keys()].map((i) => document.fonts.load(`16px F${i}`))), FONTS.length);
 };
 
@@ -81,43 +81,62 @@ for (let font = 0; font < FONTS.length; font++) {
 }
 writeFileSync('pkg/font/testdata/lines.tsv', rows.join('\n') + '\n');
 
-// Each record: font, size, character (u32), quarter-pixel offset, then left, top, width and height
-// of the drawn box from the origin pixel (i32) and its ink, 0 to 255. Little endian.
+// Text and background colours. The last six are from the title card.
+const PAIRS = [['#000000', '#ffffff'], ['#ffffff', '#000000'], ['#f4ead8', '#0b1f24'], ['#a9c5c4', '#0b1f24'], ['#d5dfdb', '#0b1f24'], ['#8fb0b0', '#0b1f24'], ['#0b1f24', '#e8a35c']];
+const channels = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+
+// Each record: colour pair, font, size, character, quarter-pixel offset (u32), then left, top,
+// width and height of the drawn box from the origin pixel (i32) and how far each pixel is from the
+// background to the text colour, 0 to 255. Little endian.
 await start();
 const records = [];
-for (let font = 0; font < FONTS.length; font++) {
-  for (const size of SIZES) {
-    for (const c of size < 160 ? GLYPHS : GLYPHS.slice(0, 3)) {
-      for (const quarter of size < 48 ? [0, 1, 2, 3] : [0, 1]) {
-        const origin = [Math.ceil(size / 2), Math.ceil(size * 1.5)];
-        const clip = { x: 0, y: 0, width: size * 2 + 4, height: size * 2 + 4 };
-        await page.evaluate(([f, s, t, x, y]) => {
-          document.body.innerHTML = '';
+for (let pair = 0; pair < PAIRS.length; pair++) {
+  const [fg, bg] = PAIRS[pair].map(channels);
+  const spread = fg.map((v, i) => Math.abs(v - bg[i]));
+  const channel = spread.indexOf(Math.max(...spread));
+  for (let font = 0; font < FONTS.length; font++) {
+    for (const size of pair === 0 ? SIZES : [12, 16, 24]) {
+      // One cell for each drawing, 8 to a row.
+      const cell = size * 2 + 4;
+      const items = (size < 160 ? GLYPHS : GLYPHS.slice(0, 3)).flatMap((c) => (pair > 0 ? [1, 2] : size < 48 ? [0, 1, 2, 3] : [0, 1]).map((quarter) => ({ c, quarter })));
+      items.forEach((item, i) => {
+        item.x = (i % 8) * cell + Math.ceil(size / 2);
+        item.y = Math.floor(i / 8) * cell + Math.ceil(size * 1.5);
+      });
+      const clip = { x: 0, y: 0, width: 8 * cell, height: Math.ceil(items.length / 8) * cell };
+      await page.setViewportSize({ width: Math.max(clip.width, 100), height: clip.height });
+      await page.evaluate(([f, s, all, [text, back]]) => {
+        document.body.innerHTML = '';
+        document.body.style.cssText = `color:${text};background:${back}`;
+        for (const { c, quarter, x, y } of all) {
           const p = document.createElement('p');
-          p.style.cssText = `font:${s}px F${f};line-height:normal;left:${x}px`;
-          p.textContent = t;
+          p.style.cssText = `font:${s}px F${f};line-height:normal;left:${x + quarter / 4}px`;
+          p.textContent = c;
           const mark = document.createElement('i');
           mark.style.cssText = 'display:inline-block;width:0;height:0';
           p.append(mark);
           document.body.append(p);
           p.style.top = `${y - mark.getBoundingClientRect().bottom}px`;
-        }, [font, size, c, origin[0] + quarter / 4, origin[1]]);
-        const png = PNG.sync.read(await page.screenshot({ clip }));
-        const ink = (x, y) => 255 - png.data[(y * png.width + x) * 4];
-        let [x0, y0, x1, y1] = [png.width, png.height, 0, 0];
-        for (let y = 0; y < png.height; y++) {
-          for (let x = 0; x < png.width; x++) {
+        }
+      }, [font, size, items, PAIRS[pair]]);
+      const png = PNG.sync.read(await page.screenshot({ clip }));
+      const ink = (x, y) => Math.round((255 * (png.data[(y * png.width + x) * 4 + channel] - bg[channel])) / (fg[channel] - bg[channel]));
+      items.forEach(({ c, quarter, x: ox, y: oy }) => {
+        const [cx, cy] = [ox - Math.ceil(size / 2), oy - Math.ceil(size * 1.5)];
+        let [x0, y0, x1, y1] = [Infinity, Infinity, 0, 0];
+        for (let y = cy; y < cy + cell; y++) {
+          for (let x = cx; x < cx + cell; x++) {
             if (ink(x, y) === 0) continue;
             [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
           }
         }
-        const head = Buffer.alloc(32);
-        [font, size, c.codePointAt(0), quarter].forEach((v, i) => head.writeUInt32LE(v, i * 4));
-        [x0 - origin[0], y0 - origin[1], x1 - x0, y1 - y0].forEach((v, i) => head.writeInt32LE(v, 16 + i * 4));
+        const head = Buffer.alloc(36);
+        [pair, font, size, c.codePointAt(0), quarter].forEach((v, i) => head.writeUInt32LE(v, i * 4));
+        [x0 - ox, y0 - oy, x1 - x0, y1 - y0].forEach((v, i) => head.writeInt32LE(v, 20 + i * 4));
         const body = Buffer.alloc((x1 - x0) * (y1 - y0));
         for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) body[(y - y0) * (x1 - x0) + x - x0] = ink(x, y);
         records.push(head, body);
-      }
+      });
     }
   }
 }
