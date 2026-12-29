@@ -54,6 +54,74 @@ test "values are read as Chromium reads them" {
     }
 }
 
+/// What a length is for boxes of several sizes.
+priv fn push_length(mut out: Vec<f64>, l: Length) { for whole in [0.0f64, 10.0, 100.0, 1000.0] { out.push(l.of(whole)) } }
+
+priv fn push_size(mut out: Vec<f64>, s: Size) {
+    if s is .Set(l) { push_length(mut out, l) } else { out.push(-77777.0) }
+}
+
+/// Every length of a style.
+priv fn numbers(s: Style) -> Vec<f64> {
+    let out = [s.text.letter_size(), s.text.letter_spacing, s.grow, s.shrink]
+    out.push(match s.text.line_height {
+        .Normal => -1.0,
+        .Times(n) => n * s.text.letter_size(),
+        .Px(n) => n,
+    })
+    for size in [s.width, s.height, s.min_width, s.min_height, s.max_width, s.max_height, s.basis, s.margin.a, s.margin.b, s.margin.c, s.margin.d, s.inset.a, s.inset.b, s.inset.c, s.inset.d] { push_size(mut out, size) }
+    for l in [s.padding.a, s.padding.b, s.padding.c, s.padding.d, s.row_gap, s.column_gap, s.origin_x, s.origin_y] { push_length(mut out, l) }
+    for c in [s.corners.a, s.corners.b, s.corners.c, s.corners.d] {
+        push_length(mut out, c.x)
+        push_length(mut out, c.y)
+    }
+    for b in [s.border.a, s.border.b, s.border.c, s.border.d] { out.push(b.width.to_f64()) }
+    for h in s.shadows { for n in [h.x, h.y, h.blur, h.spread] { out.push(n) } }
+    for t in s.transform { if t is .Translate { x, y } { for l in [x, y] { push_length(mut out, l) } } }
+    if s.gradient is .Some(g) { for stop in g.stops { if stop.at is .Some(at) { push_length(mut out, at) } } }
+    out
+}
+
+/// A computed value has six digits.
+priv fn is_near(a: Vec<f64>, b: Vec<f64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] && !((a[i] - b[i]).abs() <= 0.00002 * std.f64.max(1.0, a[i].abs())) { return false } }
+    true
+}
+
+test "sums have the values that Chromium computes" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let missed: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/values.tsv")?.lines() {
+            let p = line.split("\t")
+            let first = if p[0].starts_with("border-") && p[0].ends_with("width") { "border-style: solid; " } else if p.len() > 4 { "${p[4]}; " } else { "" }
+            let is_taken = refusals("$first${p[0]}:${p[1]}").is_empty()
+            if p[2] == "0" {
+                if is_taken { wrong.push(line.clone()) }
+            } else if !is_taken { missed.push(line.clone()) } else {
+                assert refusals("$first${p[0]}:${p[3]}") == []
+                if !is_near(numbers(styled("$first${p[0]}:${p[1]}")), numbers(styled("$first${p[0]}:${p[3]}"))) { wrong.push(line.clone()) }
+            }
+        }
+        assert wrong == []
+        // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
+        let gaps: Vec<str> = []
+        for line in missed { gaps.push(line.split("\t")[1].clone()) }
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "calc(5px + 1vw)", "-webkit-calc(5px + 1px)"]
+    }
+}
+
+// CSS Values 4 §10.2: the outer function decides, whatever the `%` is, and so also below a minus.
+test "a limit outside of another limit wins" {
+    for (value, wanted) in [("max(min(50%, 100px), 200px)", 200.0f64), ("min(max(50%, 200px), 100px)", 100.0f64)] {
+        for (sum, n) in [(value.clone(), wanted), ("calc(-1 * $value)", -wanted)] {
+            let left = styled("margin-left: $sum").margin.d
+            for whole in [0.0f64, 300.0f64, 1000.0f64] { assert left is .Set(l) && l.of(whole) == n }
+        }
+    }
+}
+
 priv fn color(r: u8, g: u8, b: u8) -> bvideo.contract.Color { bvideo.contract.Color.from_srgb8(r, g, b, 1.0) }
 priv fn px(x: f64) -> Size { .Set(.Px(x)) }
 
@@ -198,7 +266,7 @@ test "elements start as in the page of a Remotion project" {
 
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
-    assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without var().
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
@@ -287,4 +355,13 @@ test "long values take time in proportion" {
     assert found.list.is_empty()
     let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32769) }], mut found)
     assert found.list.len() == 1
+}
+
+test "a division by 0 is refused where its result would not matter" {
+    assert refusals("width: min(5px, 1px / 0); height: calc(5px + 0px / 0); top: max(5px, -1px / (1 - 1))") == ["BV2002", "BV2002", "BV2002"]
+}
+
+test "deep sums are read or refused" {
+    assert refusals("width: calc(${std.text.repeat("(", 31)}5px${std.text.repeat(")", 31)})") == []
+    assert refusals("width: calc(${std.text.repeat("(", 20000)}5px${std.text.repeat(")", 20000)})") == ["BV2002"]
 }

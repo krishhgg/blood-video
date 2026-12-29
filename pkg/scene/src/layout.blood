@@ -115,6 +115,10 @@ priv fn outer(size: Size, base: Option<i64>, is_border_box: bool, frame: i64) ->
     .Some(if is_border_box { std.num.max(value, frame) } else { limited(value + frame) })
 }
 
+/// The same for a lower limit. CSS Box Sizing 3, section 5.2.1: a share of something that is not known is 0
+/// here. What `calc()` adds to it counts all the same.
+priv fn least_outer(size: Size, base: Option<i64>, is_border_box: bool, frame: i64) -> Option<i64> { outer(size, .Some(base ?? 0), is_border_box, frame) }
+
 /// The smaller limit wins over the larger one.
 priv fn between(value: i64, least: Option<i64>, most: Option<i64>) -> i64 {
     let v = if most is .Some(m) { std.num.min(value, m) } else { value }
@@ -122,12 +126,12 @@ priv fn between(value: i64, least: Option<i64>, most: Option<i64>) -> i64 {
 }
 
 priv fn fit_width(s: Style, width: i64, base: Option<i64>, frame: i64) -> i64 {
-    let limits = between(width, outer(s.min_width, base, s.border_box, frame), outer(s.max_width, base, s.border_box, frame))
+    let limits = between(width, least_outer(s.min_width, base, s.border_box, frame), outer(s.max_width, base, s.border_box, frame))
     std.num.max(limits, frame)
 }
 
 priv fn fit_height(s: Style, height: i64, base: Option<i64>, frame: i64) -> i64 {
-    let limits = between(height, outer(s.min_height, base, s.border_box, frame), outer(s.max_height, base, s.border_box, frame))
+    let limits = between(height, least_outer(s.min_height, base, s.border_box, frame), outer(s.max_height, base, s.border_box, frame))
     std.num.max(limits, frame)
 }
 
@@ -159,7 +163,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? limited(space.base - margin.left - margin.right)
         width = fit_width(s, wanted, .Some(space.base), frame.across())
     }
-    let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
+    let least = std.num.max((least_outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
     let inside = Inside {
         x: frame.left
@@ -170,7 +174,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         least: if space.is_natural { 0 } else { least }
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
-        is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height is .Set(.Percent(_)))
+        is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if write {
@@ -195,7 +199,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let top = Strut.of(margin.top)
     let bottom = Strut.of(margin.bottom)
     let content = filled.height
-    if write && space.is_late && s.height is .Set(.Percent(_)) && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(content + frame.down()) {
+    if write && space.is_late && s.height.is_share() && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(content + frame.down()) {
         // Chromium keeps the measured box if the height is the same, and then the margin moves out.
         l.found.error("BV5001", "height in %", "the margin of the last child may move out of this box, because its height is a share of one that follows from the contents", boxes[at].source, "Remove the height, or the bottom margin of the last child.")
     }
@@ -222,7 +226,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
 /// Where the items of a column wrap while only its contents are measured: at the height that the
 /// box asks for. A height or limit in % does not count here.
 priv fn wrap_height(s: Style, space: Space, frame: i64) -> Option<i64> {
-    let least = outer(s.min_height, .None, s.border_box, frame)
+    let least = least_outer(s.min_height, .None, s.border_box, frame)
     let most = outer(s.max_height, .None, s.border_box, frame)
     let wanted = outer(s.height, .None, s.border_box, frame)
     let height = if wanted.is_some() { wanted } else { most }

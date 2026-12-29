@@ -19,11 +19,15 @@ pub enum Token {
     /// Without the `#`.
     Hash(str),
     Text(str),
-    /// A name and its opening parenthesis.
+    /// A name and its opening parenthesis. The name is empty for a parenthesis alone.
     Open(str),
     Close,
     Comma,
     Slash,
+    Star,
+    /// Only with white space on both sides, as `calc()` needs it.
+    Plus,
+    Minus,
 }
 
 /// The value cannot be read, or means something that is not supported. The two are not told apart,
@@ -59,6 +63,8 @@ priv fn starts_number(b: [u8], i: u64) -> bool {
     let at = if peek_byte(b, i) == '+' || peek_byte(b, i) == '-' { i + 1 } else { i }
     is_digit(peek_byte(b, at)) || (peek_byte(b, at) == '.' && is_digit(peek_byte(b, at + 1)))
 }
+
+priv fn is_apart(b: [u8], i: u64) -> bool { i > 0 && is_space(b[i - 1]) && is_space(peek_byte(b, i + 1)) }
 
 priv fn number_end(b: [u8], from: u64) -> u64 {
     let i = from + 1
@@ -143,7 +149,11 @@ fn Values.read(text: str) -> Values fails { BadValue } {
             i = end + 1
         } else {
             match c {
+                '(' => tokens.push(.Open("")),
                 ')' => tokens.push(.Close),
+                '*' => tokens.push(.Star),
+                '+' if is_apart(b, i) => tokens.push(.Plus),
+                '-' if is_apart(b, i) => tokens.push(.Minus),
                 ',' => tokens.push(.Comma),
                 '/' if peek_byte(b, i + 1) != '*' => tokens.push(.Slash),
                 _ => fail BadValue {},

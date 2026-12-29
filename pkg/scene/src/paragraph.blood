@@ -262,19 +262,19 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     }
     let face = faces[at]
     look.face = at
-    look.size = font.page_size(s.size)
+    look.size = font.page_size(s.letter_size())
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.size))) else {
-        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.letter_size()))) else {
+        found.error("BV5001", "font-size: ${s.letter_size()}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
         return false
     }
     look.ascent = m.ascent / UNIT
     look.descent = m.descent / UNIT
     let height = match s.line_height {
         .Normal => m.normal_height() / UNIT,
-        .Times(n) => times_size(n, s.size),
+        .Times(n) => times_size(n, s.letter_size()),
         .Px(px) => units(rounded(px)),
     }
     let (up, down) = split_height(height, look.ascent, look.descent)

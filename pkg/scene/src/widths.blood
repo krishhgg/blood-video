@@ -50,10 +50,10 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let frame = borders(s).across() + paddings(s, 0).across()
     let set = outer(s.width, .None, s.border_box, frame)
     let (least, most) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height, 0), base_height, .None, mut l)?
-    let low = outer(s.min_width, .None, s.border_box, frame)
+    let low = least_outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)
     // An image that takes a share of the width can become as narrow as needed.
-    let gives = boxes[at].content is .Image { .. } && (s.width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)))
+    let gives = boxes[at].content is .Image { .. } && (s.width.is_share() || s.max_width.is_share())
     let margin = margins(s, 0).across()
     if boxes[parent].content == .Flex && !boxes[parent].style.direction.column {
         let (a, b) = as_item(s, boxes[parent].style.wrap, least, most, set, high, gives, frame)

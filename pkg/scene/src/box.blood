@@ -202,7 +202,7 @@ priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
     let p = parent.style
     let is_column = parent.content == .Flex && p.direction.column && s.position != .Absolute
     if !parent.knows_width || (is_column && p.wrap != .NoWrap) {
-        let shares = s.min_width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)) || (s.border_box && (s.padding.b is .Percent(_) || s.padding.d is .Percent(_)))
+        let shares = s.min_width.is_share() || s.max_width.is_share() || (s.border_box && (s.padding.b.is_share() || s.padding.d.is_share()))
         return s.width is .Set(.Px(_)) && !shares
     }
     // The size of an image may count in one pass and not in another.

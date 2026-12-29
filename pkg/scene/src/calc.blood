@@ -1,0 +1,134 @@
+/// `calc()`, `min()`, `max()` and `clamp()` for lengths and percentages, by CSS Values and Units 4,
+/// section 10. The arithmetic is done once, here. What is left is a [[Length]].
+namespace bvideo.scene
+
+/// Deepest nesting of brackets in one value.
+priv const MAX_BRACKETS: u64 = 32
+
+/// A number, or a length with a share. A length is `amount` px plus `share` percent, and from `low` to `high`
+/// px. `low` is never above `high`.
+@derive(Copy)
+priv struct Sum { is_number: bool = false, amount: f64 = 0.0, has_px: bool = false, share: f64 = 0.0, has_share: bool = false, low: f64 = no_least(), high: f64 = no_most() }
+
+priv fn no_least() -> f64 { -std.f64.INFINITY }
+priv fn no_most() -> f64 { std.f64.INFINITY }
+
+/// Whether one of these functions is next.
+fn Values.is_at_sum(v: Values) -> bool {
+    if v.is_empty() { return false }
+    v.tokens[v.at] is .Open("calc" | "min" | "max" | "clamp")
+}
+
+priv fn read_sum(mut v: Values, em: f64) -> Sum fails { BadValue } { sum_value(mut v, em, 0)? }
+
+/// Section 10.8: a sum has products, and a product has values.
+priv fn sum(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } {
+    let out = sum_product(mut v, em, depth)?
+    while true {
+        if v.take(.Plus) { out = plus(out, sum_product(mut v, em, depth)?)? } else if v.take(.Minus) { out = plus(out, times_number(sum_product(mut v, em, depth)?, -1.0)?)? } else { return out }
+    }
+    out
+}
+
+priv fn sum_product(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } {
+    let out = sum_value(mut v, em, depth)?
+    while true {
+        if v.take(.Star) {
+            let next = sum_value(mut v, em, depth)?
+            out = if next.is_number { times_number(out, next.amount)? } else if out.is_number { times_number(next, out.amount)? } else { fail BadValue {} }
+        } else if v.take(.Slash) {
+            let next = sum_value(mut v, em, depth)?
+            // A browser also divides a length by a length, and has a result for a division by 0.
+            if !next.is_number || next.amount == 0.0 { fail BadValue {} }
+            out = divided(out, next.amount)?
+        } else {
+            return out
+        }
+    }
+    out
+}
+
+priv fn sum_value(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } {
+    if depth > MAX_BRACKETS { fail BadValue {} }
+    match v.next()? {
+        .Number { value, .. } => Sum { is_number: true, amount: value },
+        .Percent(p) => Sum { share: p, has_share: true },
+        .Dimension { number, unit } => Sum {
+            amount: match unit {
+                "px" => number,
+                "em" => number * em,
+                "rem" => number * ROOT_SIZE,
+                _ => fail BadValue {},
+            }
+            has_px: true
+        },
+        .Open(name) => {
+            let out = match name {
+                "" | "calc" => sum(mut v, em, depth + 1)?,
+                "min" | "max" => {
+                    let all = sum(mut v, em, depth + 1)?
+                    while v.take(.Comma) { all = limit_by(all, sum(mut v, em, depth + 1)?, name == "max")? }
+                    all
+                },
+                "clamp" => {
+                    let least = sum(mut v, em, depth + 1)?
+                    v.expect(.Comma)?
+                    let wanted = sum(mut v, em, depth + 1)?
+                    v.expect(.Comma)?
+                    limit_by(limit_by(wanted, sum(mut v, em, depth + 1)?, false)?, least, true)?
+                },
+                _ => fail BadValue {},
+            }
+            v.expect(.Close)?
+            out
+        },
+        _ => fail BadValue {},
+    }
+}
+
+priv fn has_limit(a: Sum) -> bool { a.low.is_finite() || a.high.is_finite() }
+
+priv fn plus(a: Sum, b: Sum) -> Sum fails { BadValue } {
+    if a.is_number != b.is_number { fail BadValue {} }
+    if (has_limit(a) && b.has_share) || (has_limit(b) && a.has_share) { fail BadValue {} }
+    let (low, high) = if has_limit(a) { (a.low + b.amount, a.high + b.amount) } else if has_limit(b) { (b.low + a.amount, b.high + a.amount) } else { (a.low, a.high) }
+    Sum { is_number: a.is_number, amount: a.amount + b.amount, has_px: a.has_px || b.has_px, share: a.share + b.share, has_share: a.has_share || b.has_share, low, high }
+}
+
+priv fn times_number(a: Sum, n: f64) -> Sum fails { BadValue } {
+    let out = Sum { amount: a.amount * n, share: a.share * n, ..a }
+    if !has_limit(a) { return out }
+    if n == 0.0 { fail BadValue {} }
+    // A negative number makes the limits change places. `low` is never above `high`, see `limit_by`.
+    if n < 0.0 { Sum { low: a.high * n, high: a.low * n, ..out } } else { Sum { low: a.low * n, high: a.high * n, ..out } }
+}
+
+priv fn divided(a: Sum, n: f64) -> Sum fails { BadValue } {
+    let limits = times_number(Sum { low: a.low, high: a.high }, 1.0 / n)?
+    Sum { amount: a.amount / n, share: a.share / n, low: limits.low, high: limits.high, ..a }
+}
+
+/// The smaller or the larger one. If one of them has a share, the other one is a limit. Two shares can be compared only if nothing is added to them.
+priv fn limit_by(a: Sum, b: Sum, is_least: bool) -> Sum fails { BadValue } {
+    if a.is_number != b.is_number { fail BadValue {} }
+    if !a.has_share && !b.has_share { return if (a.amount < b.amount) != is_least { a } else { b } }
+    if a.has_share && b.has_share {
+        if a.has_px || b.has_px { fail BadValue {} }
+        return if (a.share < b.share) != is_least { a } else { b }
+    }
+    let (whole, limit) = if a.has_share { (a, b.amount) } else { (b, a.amount) }
+    // Recorded in `testdata/sums.txt`: 0% is then a length, also where 1% would be a share of something unknown.
+    if whole.share == 0.0 { return limit_by(Sum { amount: whole.amount, has_px: true }, Sum { amount: limit, has_px: true }, is_least)? }
+    let out = Sum { has_px: true, ..whole }
+    if is_least { return Sum { low: std.f64.max(whole.low, limit), high: std.f64.max(whole.high, limit), ..out } }
+    Sum { low: std.f64.min(whole.low, limit), high: std.f64.min(whole.high, limit), ..out }
+}
+
+/// Rounded to 32 bits at the end only, as recorded in `testdata/values.tsv`.
+fn sum_length(a: Sum) -> Length fails { BadValue } {
+    if a.is_number { fail BadValue {} }
+    for n in [a.amount, a.share] { if !(n.abs() <= MAX_LENGTH) { fail BadValue {} } }
+    if !a.has_share { return .Px(a.amount.to_f32().to_f64()) }
+    if !a.has_px { return .Percent(a.share) }
+    .Mixed { px: a.amount.to_f32(), percent: a.share.to_f32(), low: a.low.to_f32(), high: a.high.to_f32() }
+}

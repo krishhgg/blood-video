@@ -16,19 +16,13 @@ priv fn limit(x: f64) -> i64 { std.f64.clamp(x, -2147483647.0, 2147483647.0).to_
 priv fn limited(x: i64) -> i64 { std.num.clamp(x, -MAX_UNITS, MAX_UNITS) }
 
 priv fn resolve(length: Length, base: i64) -> i64 {
-    match length {
-        .Px(px) => units(px),
-        .Percent(p) => limit((base.to_f64() * p / 100.0).trunc()),
-    }
+    units(length.of(base.to_f64() / 64.0))
 }
 
 /// None if it is a share of something that is not known.
 priv fn resolve_in(length: Length, base: Option<i64>) -> Option<i64> {
-    match (length, base) {
-        (.Px(px), _) => .Some(units(px)),
-        (.Percent(_), .None) => .None,
-        (.Percent(_), .Some(whole)) => .Some(resolve(length, whole)),
-    }
+    if length is .Px(px) { return .Some(units(px)) }
+    base.map({ move whole => resolve(length, whole) })
 }
 
 /// Distances on the four sides of a box.

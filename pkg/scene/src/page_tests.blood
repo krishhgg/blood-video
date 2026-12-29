@@ -294,6 +294,10 @@ test "layouts with every other word are as in Chromium" {
     provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
 }
 
+test "layouts with calc() and its like are as in Chromium" {
+    provide { std.sys.Host } { assert compare("sums.txt")? == (47, 7) }
+}
+
 test "layouts that once differed are as in Chromium or refused" {
     provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }

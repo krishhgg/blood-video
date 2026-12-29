@@ -3,7 +3,29 @@ namespace bvideo.scene
 
 /// A distance in pixels, or a share of a length that only layout knows.
 @derive(Copy, Eq, Show)
-pub enum Length { Px(f64), Percent(f64) }
+pub enum Length {
+    Px(f64),
+    Percent(f64),
+    /// Both together, from `calc()`, and from `low` to `high` px. `low` is never above `high`.
+    Mixed { px: f32, percent: f32, low: f32, high: f32 },
+}
+
+/// Whether it depends on another length.
+fn Length.is_share(l: Length) -> bool { !(l is .Px(_)) }
+fn Size.is_share(s: Size) -> bool { if s is .Set(length) { length.is_share() } else { false } }
+
+priv fn in_32(x: f64) -> f64 { x.to_f32().to_f64() }
+
+/// The length in px, as a share of `whole` px. Chromium does each step in 32 bits, in another order for a
+/// share alone. Compared with 2,000 to 3,000 lengths of each kind that end on a whole 1/64 px, where the last
+/// bit decides. `testdata/sums.txt` has some of them.
+fn Length.of(l: Length, whole: f64) -> f64 {
+    match l {
+        .Px(px) => px,
+        .Percent(p) => in_32(in_32(whole * in_32(p)) / 100.0),
+        .Mixed { px, percent, low, high } => std.f64.max(low.to_f64(), std.f64.min(high.to_f64(), in_32(in_32(in_32(percent.to_f64() / 100.0) * whole) + px.to_f64()))),
+    }
+}
 
 @derive(Copy, Eq, Show)
 pub enum Size { Auto, Set(Length) }
@@ -79,7 +101,8 @@ pub struct TextStyle {
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0
-    /// Whether an element up to here has a size that is more than a share of its parent's, in `px` or `rem`.
+    /// Whether an element up to here has a size that is more than a share of its parent's: in `px` or `rem`, or a
+    /// `calc()` with a length.
     pub has_size: bool = false
     pub weight: u32 = 400
     pub italic: bool = false
@@ -98,6 +121,11 @@ pub struct TextStyle {
     /// `fixtures/title-card/reference/linux-x64/values/page.json`.
     pub language: Option<str> = .Some("en")
 }
+
+/// The size that letters are drawn with. Chromium goes no smaller than 6 px while the size is only a share of the
+/// page's own. Then `em` still means the smaller size, but a number or a `%` for `line-height` does not. All
+/// recorded in `testdata/values.tsv`, also the smallest size that is not taken for 0.
+fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > 0.00000011920929 { std.f64.max(t.size, 6.0) } else { t.size } }
 
 pub struct Style {
     pub text: TextStyle = TextStyle {}
