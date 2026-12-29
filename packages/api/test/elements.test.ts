@@ -116,7 +116,8 @@ const Wrong = () => {
 const cases: Record<string, { show: ComponentType; status?: "frame"; text?: string; expected: [code: string, severity: string, feature: string, line?: number][] }> = {
   Audio: { show: () => at(Audio, { src: staticFile("a.wav") }, 5), status: "frame", expected: [["BV7001", "error", "Audio", 5]] },
   AudioLate: { show: () => h(Sequence, { from: 1 }, at(Audio, {}, 5)), status: "frame", expected: [] },
-  Loop: { show: () => at(Sequence as never, { loop: true, children: "x" }, 3), status: "frame", text: "x", expected: [["BV3004", "error", "<Sequence loop>", 3]] },
+  Speed: { show: () => at(Sequence as never, { loop: true, durationInFrames: 2, playbackRate: 2, children: "x" }, 3), status: "frame", text: "x", expected: [["BV3004", "error", "<Sequence playbackRate>", 3]] },
+  LoopNoEnd: { show: () => h(Sequence, { loop: true, children: "x" }), expected: [["BV3001", "error", "component"]] },
   LoopOff: { show: () => at(Sequence as never, { loop: false, playbackRate: 1, children: "x" }, 3), status: "frame", text: "x", expected: [] },
   Effects: { show: () => at(Img as never, { src: "/public/a.png", effects: [{}], playbackRate: 2 }, 4), status: "frame", expected: [["BV3004", "error", "<Img playbackRate>", 4], ["BV3004", "error", "<Img effects>", 4]] },
   EffectsText: { show: () => at(Img as never, { src: "/public/a.png", effects: "blur" }, 4), status: "frame", expected: [["BV3004", "error", "<Img effects>", 4]] },
@@ -145,7 +146,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   TicksForever: { show: () => h(Ticks, { every: 1000 }), expected: [["BV3009", "error", "never"]] },
   TicksFast: { show: () => h(Ticks, { every: 0 }), expected: [["BV3009", "error", "never"]] },
   // Every other report that names a line, also through components of ours and of the project.
-  FillLoop: { show: () => at(AbsoluteFill as never, { loop: true, children: "x" }, 11), status: "frame", text: "x", expected: [["BV3004", "error", "<AbsoluteFill loop>", 11]] },
+  FillCrop: { show: () => at(AbsoluteFill as never, { cropLeft: 0.5, children: "x" }, 11), status: "frame", text: "x", expected: [["BV3004", "error", "<AbsoluteFill cropLeft>", 11]] },
   FillStyle: { show: () => at(AbsoluteFill as never, { style: { width: NaN }, onLoad: () => {} }, 12), status: "frame", expected: [["BV3011", "error", "width: NaN", 12], ["BV3005", "error", "onLoad", 12]] },
   SequenceStyle: { show: () => at(Sequence as never, { style: { color: "red !important" } }, 13), status: "frame", expected: [["BV3011", "warning", "color: red !important", 13]] },
   ImgEvent: { show: () => at(Img as never, { src: "/public/a.png", onLoad: () => {} }, 14), status: "frame", expected: [["BV3005", "error", "onLoad", 14]] },

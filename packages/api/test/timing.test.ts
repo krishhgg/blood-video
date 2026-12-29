@@ -19,7 +19,7 @@ const { margin } = await import("./fixtures/observe/src/margin.ts");
 const { small } = await import("./fixtures/observe/src/small.ts");
 const { trees: heldoutTrees } = await import("./fixtures/observe/src/heldout.ts");
 
-const { AbsoluteFill, Composition, Folder, Freeze, Img, registerRoot, Sequence, Series, useCurrentFrame, useVideoConfig } = api;
+const { AbsoluteFill, Composition, Folder, Freeze, Img, Loop, registerRoot, Sequence, Series, useCurrentFrame, useVideoConfig } = api;
 const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small }).map(([set, { trees }]) => [set, trees])) };
 
 const Probe = ({ id }: { id: string }) => {
@@ -29,10 +29,11 @@ const Probe = ({ id }: { id: string }) => {
 const AroundRoot = createContext("no value");
 const Context = () => h("i", null, useContext(AroundRoot));
 const Config = () => h("i", null, Object.keys(useVideoConfig()).join());
+const LoopProbe = ({ id }: { id: string }) => h("i", { id }, JSON.stringify(plain([useCurrentFrame(), useVideoConfig().durationInFrames, Loop.useLoop()])));
 const FreezeBelow = ({ below, ...props }: { below: number; frame: number }) => h(Freeze, { ...props, active: (frame) => frame < below });
 const FreezeWhen = ({ value, ...props }: { value: unknown; frame: number }) => h(Freeze, { ...props, active: () => value as boolean });
 const Wrapped = (props: { durationInFrames: number }) => h(Series.Sequence, props);
-const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Wrapped };
+const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Wrapped };
 
 const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
 const Classes = () => classNames.map((name) => h(AbsoluteFill, { key: name, className: name }));
@@ -85,6 +86,7 @@ for (const [set, trees] of Object.entries(sets)) {
     for (const [index, tree] of trees.entries()) {
       const name = JSON.stringify(tree);
       if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
+      if (/^\["Loop",\{[^}]*"from"/.test(name)) continue; // Not in the documentation, and refused with BV3004. See scenes.test.ts.
       const nan = name.includes('"durationInFrames":"#NaN"'); // On purpose: we refuse this mistake, and Remotion shows nothing.
       for (const [first, last, seen] of observed[index]!) {
         for (let frame = first; frame <= last; frame++) {

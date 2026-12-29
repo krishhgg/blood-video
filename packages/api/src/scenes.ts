@@ -1,7 +1,9 @@
-// Components that place others in time. "Docs" is a page of https://www.remotion.dev/docs, and "recorded" is a page in test/observed-freeze.json or -series.json.
+// Components that place others in time. "Docs" is a page of https://www.remotion.dev/docs, and "recorded" is a page in test/observed-freeze.json, -series.json or -loop.json.
 import { Children, createElement, Fragment, isValidElement, type ReactElement, type ReactNode, useContext, useMemo } from "react";
 import { container, type SequenceProps } from "./components.ts";
-import { Clock, frozenAt, useCurrentFrame } from "./timeline.ts";
+import { Clock, frozenAt, Iteration, type LoopInfo, report, useCurrentFrame } from "./timeline.ts";
+import { problem } from "./problem.ts";
+import { sourceOf } from "./sources.ts";
 
 export interface FreezeProps {
   frame: number;
@@ -19,6 +21,23 @@ export function Freeze({ frame, active = true, children }: FreezeProps): ReactNo
   const time = useMemo(() => (stops ? frozenAt(clock, frame) : clock), [stops, clock, frame]);
   return createElement(Clock.Provider, { value: time }, children);
 }
+
+/** Docs, loop: these props, and those that a Sequence has for loading ahead in a player. */
+export interface LoopProps extends Omit<SequenceProps, "from" | "loop" | "ref" | "durationInFrames"> {
+  durationInFrames: number;
+  times?: number;
+}
+
+export function Loop(props: LoopProps): ReactNode {
+  const { durationInFrames, times = Infinity } = props;
+  if (!(typeof durationInFrames === "number" && durationInFrames > 0 && Number.isFinite(durationInFrames))) throw new RangeError(`A <Loop> needs a finite "durationInFrames" above 0, but got ${String(durationInFrames)}`);
+  // Recorded: 0 shows nothing, and these are errors.
+  if (!(typeof times === "number" && times >= 0 && (Number.isInteger(times) || times === Infinity))) throw new RangeError(`"times" of a <Loop> must be a whole number, but got ${String(times)}`);
+  if ("from" in props && props.from !== undefined) return report(problem("componentProp", "<Loop from>", "a <Loop> has no such prop", 'Put the <Loop> into a <Sequence> with this "from".', sourceOf(props)));
+  return container("Loop", props, { loop: true }, "absolute-fill", times);
+}
+/** Docs, loop: the nearest loop around the component, or null. */
+Loop.useLoop = (): LoopInfo | null => useContext(Iteration);
 
 export interface SeriesProps extends SequenceProps {}
 export interface SeriesSequenceProps extends Omit<SequenceProps, "from" | "loop"> {
@@ -60,10 +79,11 @@ export function Series(props: SeriesProps): ReactNode {
     // Docs, series: only the last one may go on for ever.
     if (durationInFrames === Infinity && index < scenes.length - 1) throw new RangeError(`${which} has no end, so nothing can come after it.`);
     if (offset != null && !Number.isInteger(offset)) throw new RangeError(`${which} needs a whole number as its "offset", but got ${String(offset)}`);
+    if ("loop" in scene && (scene as SequenceProps).loop) throw new Error(`${which} cannot loop. Put a <Sequence loop> inside it.`); // Docs, series.
     const from = next + (offset ?? 0);
     next += (offset ?? 0) + durationInFrames; // Learned from the mixed2 set: in this order, which decides the last digit of a fraction.
     return createElement(Placed, { key, scene, from });
   });
-  return container("Series", props, {}, "none", placed);
+  return container("Series", props, {}, "none", undefined, placed);
 }
 Series.Sequence = SeriesSequence;

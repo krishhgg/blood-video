@@ -49,7 +49,7 @@ export interface SequenceProps extends TimingProps {
 export const Sequence = (props: SequenceProps): ReactNode => container("Sequence", props);
 
 /** What all components have in common that can bring an element of their own. `over` wins against the timing in the props. */
-export function container(component: string, props: object, over: TimingProps = {}, usual = "absolute-fill", inside?: ReactNode): ReactNode {
+export function container(component: string, props: object, over: TimingProps = {}, usual = "absolute-fill", times?: number, inside?: ReactNode): ReactNode {
   const { timing, rest, problems } = splitProps(component, props, sourceOf(props));
   const { children: given, layout = usual, style, className, width, height, ref } = rest as SequenceProps;
   const children = inside ?? given;
@@ -62,7 +62,7 @@ export function container(component: string, props: object, over: TimingProps = 
     const base = { ...FILL, width: width ?? FILL.width, height: height ?? FILL.height };
     content = host("div", { style: fillStyle(base, className, style), className, ref, children }, props);
   } else throw new Error(`The layout of a <${component}> is "absolute-fill" or "none", but got ${String(layout)}`);
-  return [createElement(Timed, { key: "timed", timing: { ...timing, ...over }, width, height }, content), ...problems];
+  return [createElement(Timed, { key: "timed", timing: { ...timing, ...over }, width, height, ...(times === undefined ? {} : { times }) }, content), ...problems];
 }
 
 export interface AbsoluteFillProps extends TimingProps {

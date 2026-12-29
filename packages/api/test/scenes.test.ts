@@ -1,4 +1,4 @@
-// Folder, Still, Freeze and Series: what they report, and what stays the same from frame to frame. Their timing is compared
+// Folder, Still, Freeze, Series and Loop: what they report, and what stays the same from frame to frame. Their timing is compared
 // with recorded pages in timing.test.ts.
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { type ComponentType, createElement as h, type ReactNode, useState } from
 import type { Diagnostic } from "../src/problem.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
-const { Composition, Folder, Freeze, registerRoot, Series, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
+const { Composition, Folder, Freeze, Loop, registerRoot, Series, Still, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
 
@@ -17,9 +17,15 @@ const at = (type: unknown, props: object, line: number) => jsxDEV(type as never,
 const scene = (props: object, line = 1) => at(Series.Sequence, { durationInFrames: 5, children: "x", ...props }, line);
 
 const cases: Record<string, { show: ComponentType; text?: string; error?: RegExp; expected?: [code: string, feature: string, line: number][] }> = {
+  LoopFrom: { show: () => at(Loop, { durationInFrames: 5, from: 2, children: "x" }, 3), expected: [["BV3004", "<Loop from>", 3]] },
+  LoopSpeed: { show: () => at(Loop, { durationInFrames: 5, playbackRate: 2, children: "x" }, 4), text: "x", expected: [["BV3004", "<Loop playbackRate>", 4]] },
+  LoopStyle: { show: () => at(Loop, { durationInFrames: 5, style: { color: "red !important" }, children: "x" }, 5), text: "x", expected: [["BV3011", "color: red !important", 5]] },
+  LoopNoLength: { show: () => h(Loop, { children: "x" } as never), error: /A <Loop> needs a finite "durationInFrames" above 0, but got undefined/ },
+  LoopTimes: { show: () => h(Loop, { durationInFrames: 5, times: 1.5 }), error: /"times" of a <Loop> must be a whole number, but got 1.5/ },
   SceneSpeed: { show: () => h(Series, null, scene({ playbackRate: 2 }, 6)), text: "x", expected: [["BV3004", "<Series.Sequence playbackRate>", 6]] },
   SeriesSpeed: { show: () => at(Series, { playbackRate: 2, children: scene({}) }, 7), text: "x", expected: [["BV3004", "<Series playbackRate>", 7]] },
   SceneStyle: { show: () => h(Series, null, scene({ style: { width: NaN } }, 8)), text: "x", expected: [["BV3011", "width: NaN", 8]] },
+  SceneLoop: { show: () => h(Series, null, scene({}), scene({ loop: true })), error: /number 2 cannot loop. Put a <Sequence loop> inside it/ },
   SceneAfterEnd: { show: () => h(Series, null, scene({ durationInFrames: Infinity }), scene({})), error: /number 1 has no end/ },
   SceneOffset: { show: () => h(Series, null, scene({ offset: 0.5 })), error: /number 1 needs a whole number as its "offset", but got 0.5/ },
   SceneOther: { show: () => h(Series, null, h(function Title() { return null; })), error: /may only contain <Series.Sequence>, but has <Title>/ },
