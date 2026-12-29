@@ -47,7 +47,8 @@ pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], ma
 /// Adds the font that a list names by the SHA-256 of its file.
 pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: font.Font) { d.fonts.push(LoadedFont { sha256, face, font }) }
 
-/// Adds the picture that a list names by the SHA-256 of its file.
+/// Adds the picture that a list names by the SHA-256 of its file. Its pixels have to be multiplied by alpha, as
+/// `bvideo.picture.decode` returns them. A colour above its alpha would give wrong colours, and nothing checks it.
 pub fn Drawer.add_picture(mut d: Drawer, sha256: [u8; 32], move picture: bvideo.picture.Picture) { put_picture(mut d.album, sha256, move picture) }
 
 /// Most memory for clips that are open at the same time, for each worker. A clip takes `BAND` bytes for
@@ -61,7 +62,8 @@ priv enum Step {
     Fill { shape: Shape, paint: Paint },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
-    /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer.
+    /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
+    /// `plain` says whether the picture itself allows that.
     Image { shape: Shape, view: View, weight: u32, plain: bool },
     PushClip { shape: Shape },
     PopClip,
@@ -126,8 +128,9 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .PushClip { shape } => {
                 if groups.len() > 0 { groups[groups.len() - 1].real = true }
                 if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
-                let shape = outline(shape, matrix, w, h)
-                fences.push(Fence { step: steps.len(), area: common(room_of(fences, w, h), area_of(shape, w)) })
+                let shape = outline_of_clip(shape, matrix, w, h)
+                let sides = within(sides_around(fences, groups), sides_of(shape))
+                fences.push(Fence { area: common(room_of(fences, w, h), area_of(shape, w)), sides })
                 steps.push(Step.PushClip { shape })
             },
             .PopClip => {
@@ -156,11 +159,10 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .PopLayer => {
                 if (counted.pop() ?? false) && (try groups.pop()) is .Ok(group) {
                     let n = groups.len()
-                    // The clips between this group and the layer that it is drawn on.
-                    let around = fences[if n > 0 { groups[n - 1].fences } else { 0 }..fences.len()]
-                    let deep = close(mut steps, group, list, matrix, around)
+                    let deep = close(mut steps, group, list, matrix, sides_around(fences, groups))
                     if deep * w.to_u64() * BAND * 4 > MAX_LAYER_BYTES { fail Error.TooManyLayers { command: group.command } }
-                    if n > 0 && group.seen > 0 && weight_of(group.opacity) is .Some(_) {
+                    // One that is too weak to be seen still counts, unless it is below 0.0004.
+                    if n > 0 && group.seen > 0 && group.opacity >= 0.0004 {
                         groups[n - 1].seen += 1
                         groups[n - 1].real = true
                         groups[n - 1].area = both(groups[n - 1].area, group.area)
@@ -176,7 +178,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 // A picture that cannot be seen needs no copy.
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of(mut d.album, number, from, to, matrix)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
-                if view is .Some(view) { steps.push(Step.Image { shape, view, weight: 256, plain: true }) }
+                if view is .Some(view) { steps.push(Step.Image { shape, plain: is_as_is(view) && is_whole(d.album, number, from) && is_move(matrix), view, weight: 256 }) }
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
@@ -196,6 +198,12 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
 /// What the open clips leave of the surface.
 priv fn room_of(fences: Vec<Fence>, width: u32, height: u32) -> Area {
     if fences.is_empty() { Area { left: 0, top: 0, right: width.to_u64(), bottom: height.to_u64() } } else { fences[fences.len() - 1].area }
+}
+
+/// The sides of the open clips between the innermost open group and what is drawn now.
+priv fn sides_around(fences: Vec<Fence>, groups: Vec<Group>) -> Sides {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    if fences.len() == base { NO_SIDES } else { fences[fences.len() - 1].sides }
 }
 
 /// Counts the last step for the group that it is in, if any of it can be seen.
@@ -218,14 +226,14 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, width: u32) {
 
 /// Ends a group: with a layer, without one, or with nothing if it cannot be seen. Returns how many layers
 /// lie inside each other now.
-priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList, m: Matrix, around: [Fence]) -> u64 {
+priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList, m: Matrix, around: Sides) -> u64 {
     let weight = weight_of(g.opacity) ?? 0
     if weight == 0 || g.seen == 0 {
         steps.truncate(g.step)
         return 0
     }
     if g.real || g.seen > 1 {
-        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(steps, around, g.area, list.height.to_u64(), false), end: steps.len() }
+        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(around, g.area, list.height.to_u64(), false), end: steps.len() }
         steps.push(Step.PopLayer)
         return g.depth + 1
     }
@@ -237,7 +245,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
-        .Image { shape, view, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: is_as_is(view) && is_plain(steps, around, g.area, list.height.to_u64(), true) },
+        .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }
     steps[at] = changed
@@ -360,7 +368,15 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, width: u64, top: u64, mu
                 read(album, view, y, whole.from, span.from, span.to, mut s.colors)
                 if plain && weight < 256 { blend_layer(mut rows, i * width * 4, mut s.colors, weight, s.coverage, span, true) } else {
                     fade(mut s.colors, weight, span, is_upright(view.map))
-                    blend_picture(mut rows, i * width * 4, s.colors, s.coverage, span, is_upright(view.map))
+                    let start = i * width * 4
+                    if weight < 256 && is_as_is(view) && span.from < span.to {
+                        // The columns that the picture itself covers completely, and those beside them.
+                        let from = std.num.clamp(whole.full_from, span.from, span.to)
+                        let to = std.num.clamp(whole.full_to, from, span.to)
+                        blend_edge(mut rows, start, s.colors, s.coverage, Span { from: span.from, to: from, ..NOTHING })
+                        blend_picture(mut rows, start, s.colors, s.coverage, Span { from, to, ..span }, true)
+                        blend_edge(mut rows, start, s.colors, s.coverage, Span { from: to, to: span.to, ..NOTHING })
+                    } else { blend_picture(mut rows, start, s.colors, s.coverage, span, is_upright(view.map)) }
                 }
             }
         },

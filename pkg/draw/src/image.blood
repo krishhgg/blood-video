@@ -235,6 +235,15 @@ priv fn is_as_is(v: View) -> bool {
     is_upright(m) && m.a == 1.0 && m.d == 1.0 && m.e == m.e.floor() && m.f == m.f.floor()
 }
 
+/// Whether `from` is all of a picture.
+priv fn is_whole(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
+    let r = a.pictures[number].raster
+    from.x == 0.0 && from.y == 0.0 && from.width.to_f64() == r.width.to_f64() && from.height.to_f64() == r.height.to_f64()
+}
+
+/// Whether the transform only moves.
+priv fn is_move(m: Matrix) -> bool { is_upright(m) && m.a == 1.0 && m.d == 1.0 }
+
 priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
     let m = view.map
     let (left, top) = (view.part.x.to_f64(), view.part.y.to_f64())
@@ -293,5 +302,16 @@ priv fn blend_picture(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec
             let left = 255 - ((alpha * part + 255) >> 8)
             for c in x * 4..x * 4 + 4 { rows[start + c] = (((source[c].to_u32() * part + 255) >> 8) + mul255(rows[start + c].to_u32(), left)).to_u8() }
         }
+    }
+}
+
+/// Draws faded colours at the edges of a picture whose pixels fall exactly on those of the surface, where it covers
+/// only a part of a pixel. The colours are rounded once more than in `blend_picture`.
+priv fn blend_edge(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec<u8>, span: Span) {
+    for x in span.from..span.to {
+        let part = coverage[x].to_u32() + 1
+        if part == 1 { continue }
+        let left = 256 - (source[x * 4 + 3].to_u32() * part >> 8)
+        for c in x * 4..x * 4 + 4 { rows[start + c] = ((source[c].to_u32() * part >> 8) + (rows[start + c].to_u32() * left >> 8)).to_u8() }
     }
 }

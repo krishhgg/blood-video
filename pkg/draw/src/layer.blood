@@ -95,31 +95,73 @@ priv fn fade(mut colors: Vec<u8>, weight: u32, span: Span, upright: bool) {
     for k in span.from * 4..span.to * 4 { colors[k] = (if upright { colors[k].to_u32() * weight >> 8 } else { (colors[k].to_u32() * (weight - 1) + 255) >> 8 }).to_u8() }
 }
 
-/// An open clip: its step, and what it and those around it leave of the surface.
-@derive(Copy)
-priv struct Fence { step: u64, area: Area }
+/// Where one or more clips cut straight down, in 1/65536 px.
+@derive(Copy, Eq, Show)
+priv struct Sides {
+    /// Whether all of them are boxes on whole pixels.
+    whole: bool
+    /// The rows in which both sides of all of them are upright.
+    top: i64
+    bottom: i64
+    /// Their innermost sides in these rows, and the innermost of those that lie inside of a pixel.
+    left: i64
+    right: i64
+    soft_left: i64
+    soft_right: i64
+}
+
+priv const FAR_AWAY: i64 = 1000000000000
+priv const NO_SIDES: Sides = Sides { whole: true, top: -FAR_AWAY, bottom: FAR_AWAY, left: -FAR_AWAY, right: FAR_AWAY, soft_left: -FAR_AWAY, soft_right: FAR_AWAY }
+
+/// The sides of one shape. It is convex, so its upright sides are where it is widest.
+priv fn sides_of(shape: Shape) -> Sides {
+    if shape.edges.is_empty() { return Sides { whole: true, top: 0, bottom: 0, ..NO_SIDES } }
+    let (left, right, whole) = (FAR_AWAY, -FAR_AWAY, true)
+    for e in shape.edges {
+        left = std.num.min(left, std.num.min(e.ax, e.bx))
+        right = std.num.max(right, std.num.max(e.ax, e.bx))
+        if e.ax != e.bx || e.ax % ONE != 0 || e.ay % ONE != 0 || e.by % ONE != 0 { whole = false }
+    }
+    let rows: [(i64, i64); 2] = [(FAR_AWAY, -FAR_AWAY); 2]
+    for e in shape.edges {
+        if e.ax != e.bx { continue }
+        for (i, side) in [(0u64, left), (1, right)] {
+            if e.ax == side { rows[i] = (std.num.min(rows[i].0, e.ay), std.num.max(rows[i].1, e.by)) }
+        }
+    }
+    Sides {
+        whole
+        top: std.num.max(rows[0].0, rows[1].0)
+        bottom: std.num.min(rows[0].1, rows[1].1)
+        left, right
+        soft_left: if left % ONE == 0 { -FAR_AWAY } else { left }
+        soft_right: if right % ONE == 0 { FAR_AWAY } else { right }
+    }
+}
+
+priv fn within(a: Sides, b: Sides) -> Sides {
+    Sides {
+        whole: a.whole && b.whole
+        top: std.num.max(a.top, b.top)
+        bottom: std.num.min(a.bottom, b.bottom)
+        left: std.num.max(a.left, b.left)
+        right: std.num.min(a.right, b.right)
+        soft_left: std.num.max(a.soft_left, b.soft_left)
+        soft_right: std.num.min(a.soft_right, b.soft_right)
+    }
+}
+
+/// An open clip: what it and those around it leave of the surface, and the sides of it and of those around it
+/// that belong to the same layer. Adding them up here keeps the time for a group the same for any number of clips.
+priv struct Fence { area: Area, sides: Sides }
 
 /// Whether Chromium takes these clips as a plain cut for something in `area`. A box on whole pixels always is
 /// one. All others have to go straight down beside `area` and one row more at both ends, and may cover a part
 /// of a pixel only outside of its columns. If `uncut`, they may not cut off columns either.
-priv fn is_plain(steps: Vec<Step>, fences: [Fence], area: Area, height: u64, uncut: bool) -> bool {
+priv fn is_plain(clips: Sides, area: Area, height: u64, uncut: bool) -> bool {
+    if clips.whole { return true }
     let (top, bottom) = ((std.num.max(area.top, 1) - 1).to_i64() * ONE, std.num.min(area.bottom + 1, height).to_i64() * ONE)
-    let boxes = true
-    let straight = true
-    for f in fences {
-        let .PushClip { shape } = steps[f.step] else { continue }
-        // The rows that both sides cover.
-        let covered = 0i64
-        for e in shape.edges {
-            let whole = e.ax % ONE == 0
-            if e.ax != e.bx || !whole || e.ay % ONE != 0 || e.by % ONE != 0 { boxes = false }
-            let (from, to) = (std.num.max(e.ay, top), std.num.min(e.by, bottom))
-            if from >= to { continue }
-            covered += to - from
-            let beside = e.ax <= area.left.to_i64() * ONE || e.ax >= area.right.to_i64() * ONE
-            if e.ax != e.bx || !(beside || whole && !uncut) { straight = false }
-        }
-        if covered != 2 * (bottom - top) { straight = false }
-    }
-    boxes || straight
+    if clips.top > top || clips.bottom < bottom { return false }
+    let (left, right) = (area.left.to_i64() * ONE, area.right.to_i64() * ONE)
+    clips.soft_left <= left && clips.soft_right >= right && (!uncut || clips.left <= left && clips.right >= right)
 }
