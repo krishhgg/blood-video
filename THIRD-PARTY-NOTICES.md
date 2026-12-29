@@ -69,3 +69,19 @@ These npm packages check and test the TypeScript code. They are not part of any 
 | `typescript` | 7.1.2 | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | `@types/node` | 22.20.8 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `undici-types` | 6.21.0 | MIT | https://github.com/nodejs/undici |
+
+## Fonts
+
+Unmodified files from [google/fonts](https://github.com/google/fonts) at commit `d50d12f162efc7bde4ce60f64b03949c56c9f317`, SIL Open Font License 1.1. They are in `fixtures/fonts/`, and the title card has the same files in `fixtures/title-card/public/fonts/`. `fixtures/fonts/SHA256SUMS` lists the hashes.
+
+- Poppins Regular and Bold, from `ofl/poppins`. Copyright 2020 The Poppins Project Authors. Licence: `fixtures/fonts/poppins/OFL.txt`.
+- PT Serif Regular and Bold, from `ofl/ptserif`. Copyright 2010 ParaType Ltd. Licence: `fixtures/fonts/ptserif/OFL.txt`.
+
+## Test projects
+
+The projects under `fixtures/` install these from npm. They are not copied into this repository and are not part of the renderer.
+
+- `remotion` and `@remotion/cli` 4.0.550, [Remotion License](https://www.remotion.dev/docs/license.md). Free for individuals and companies of up to three people. Larger companies need a paid licence to run these fixtures.
+- `react` and `react-dom` 19.3.1, MIT.
+- `@types/react` 19.3.4, MIT.
+- `typescript` 5.9.3, Apache-2.0.
