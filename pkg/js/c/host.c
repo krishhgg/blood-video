@@ -619,7 +619,8 @@ static int install_console(JSContext *ctx, JSValueConst global) {
     return set_property(ctx, global, "console", console);
 }
 
-/* Many packages read process.env.NODE_ENV while they load. */
+/* Many packages read process.env.NODE_ENV while they load. Without `versions`, because the writing
+ * API would take the engine for Node. */
 static int install_process(JSContext *ctx, JSValueConst global) {
     JSValue process = JS_NewObject(ctx);
     JSValue env = JS_NewObject(ctx);
