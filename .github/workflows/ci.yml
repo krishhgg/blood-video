@@ -60,11 +60,18 @@ jobs:
         run: |
           blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
           python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
+      # Only the owner of this repository can agree to Cisco's terms. They do that by setting the variable.
+      - name: Say that the OpenH264 tests do not run
+        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED != 'true'
+        run: |
+          text="The H.264 encoder tests with the real OpenH264 library did NOT run. The repository variable OPENH264_TERMS_ACCEPTED is not true, so nobody has agreed to Cisco's terms for CI, and the library was not downloaded."
+          echo "::warning title=OpenH264 tests did not run::$text"
+          echo "$text" >> "$GITHUB_STEP_SUMMARY"
       - name: Download Cisco's OpenH264 library for the encoder tests
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED == 'true'
         run: BLOOD_VIDEO_DATA="$RUNNER_TEMP/openh264" blood run bvideo.openh264.main -- install --accept
       - name: Test the H.264 encoder with the real library
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && vars.OPENH264_TERMS_ACCEPTED == 'true'
         run: BLOOD_VIDEO_TEST_OPENH264="$RUNNER_TEMP/openh264" blood test pkg/openh264
 
   node:

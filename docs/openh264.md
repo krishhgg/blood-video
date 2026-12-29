@@ -55,4 +55,4 @@ The file goes to `$BLOOD_VIDEO_DATA`, or else to `blood-video` in `$XDG_DATA_HOM
 
 ## Tests
 
-The tests of the encoder need the real library. They run when `BLOOD_VIDEO_TEST_OPENH264` names a folder that has it, and otherwise print that they were skipped. CI downloads it in a step of its own.
+The tests of the encoder need the real library. They run when `BLOOD_VIDEO_TEST_OPENH264` names a folder that has it, and otherwise print that they were skipped. CI downloads it in a step of its own, and only if the owner of the repository has agreed to Cisco's terms by setting the repository variable `OPENH264_TERMS_ACCEPTED` to `true`. Without that, the job says in its log and summary that these tests did not run.
