@@ -109,7 +109,7 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 
 1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
 2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The inner ends of the pieces are rounded from the upper end of the part down: how far a point lies below that end is rounded to 1/4 px and added to the rounded height of the end. A point never comes to lie below the lower end, and one at the same height as the point above it is left out.
-3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px.
+3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px. For large ones this is probably wrong, see [Single glyphs](#single-glyphs).
 
 ### Step 2: contrast
 
@@ -198,7 +198,9 @@ Linux x86-64. 7,880 drawings for each colour pair: about 100 characters in Poppi
 
 One glyph still misses with both steps: the em dash of PT Serif Regular at 12 px and an offset of 1/4 px. Its SSIM is 0.942, 0.915, 0.915, 0.929, 0.929, 0.942 and 0.942 in the order above. The cause is one pixel: the dash reaches 1/64 px into its last column. Chromium leaves that pixel empty, and we draw it with 3 of 255 in black on white. The dash is one pixel high, so SSIM sees a wider box. The worst ink of all glyphs is 4.1% off, and was 28.9% off without the steps.
 
-We do not copy this. Chromium leaves an edge pixel of an upright rectangle empty if at most 1/32 of it is covered, but only in rectangles of 3 to 32 columns, and not in all of them. 3,425 new rectangles in 6 setups, recorded on Linux x86-64, contradict the rule for some large and some stretched ones, and it would have added 5 misses there. In large rectangles, such as the "l" of Poppins Bold at 96 px, Chromium also leaves out a top or bottom row of up to 4/64 px. So rule 3 of step 1 does not hold for all of them either. Where the limit lies is not settled.
+We do not copy this. Chromium leaves an edge pixel of an upright rectangle empty if at most 1/32 of it is covered, but only in rectangles of 3 to 32 columns, and not in all of them. 3,425 new rectangles in 6 setups, recorded on Linux x86-64, contradict the rule for some large and some stretched ones, and it would have added 5 misses there.
+
+Rule 3 of step 1 does not hold for large rectangles either. In them Chromium seems to round heights to 1/4 px, as in other glyphs. On the same rectangles, the top and bottom rows differ from ours by at most 8 of 255 up to a size of 1,024, and above it by up to 34, or 38 if stretched. That is about 1/8 px. The size is the number of columns, rounded up to a multiple of 4, times the number of rows. So the "l" of Poppins Bold at 96 px is above the limit with 16 x 72, and that of Poppins Regular is below it with 12 x 72. This limit was found in the captures afterwards and not confirmed with new ones. We do not apply it.
 
 A further 720 drawings each in black and white, of 12 characters at 255, 256, 257, 300 and 400 px, have no miss with or without the steps. The mean SSIM is 0.998 with them and 0.996 without.
 
