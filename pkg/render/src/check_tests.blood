@@ -53,6 +53,27 @@ test "the check goes on after an error, and stops at a limit of time or memory o
     }
 }
 
+test "a warning about the whole video comes once, as in its first frame, with any number of workers" {
+    // As from the real runtime: once there, the warning stays, and names what was first in this worker.
+    let body = "if (frame >= 5) { globalThis.first ??= frame; for (const [code, feature] of [['BV3017', 'random()'], ['BV3008', 'the time in a'], ['BV3008', 'the time in b']]) diagnostics.push({ code, severity: 'warning', feature, message: 'first seed ' + first, source: null, fix: '' }); } if (frame >= 9) for (const line of [1, 2]) diagnostics.push({ code: 'BV3003', severity: 'warning', feature: 'style', message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' });"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted("", body)), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 2, 4, 8] {
+            let found = p.check(film(20)?, "{}", 0, 19, workers)?
+            // The two places in a style stay apart.
+            assert [("${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}", f.frame) for f in found] == [
+                ("BV3008 the time in a: first seed 5", .Some(5)), ("BV3008 the time in b: first seed 5", .Some(5)), ("BV3017 random(): first seed 5", .Some(5))
+                ("BV3003 style: no", .Some(9)), ("BV3003 style: no", .Some(9))
+            ]
+            assert to_text(found) == to_text(p.check(film(20)?, "{}", 0, 19, 1)?)
+        }
+    }
+}
+
 test "every part of a frame is checked, in every frame, with any number of workers" {
     let whole = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) })?
     // In the pixels, before their checksum and the 12 bytes of the end.

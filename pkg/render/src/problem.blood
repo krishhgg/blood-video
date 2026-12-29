@@ -46,18 +46,25 @@ priv fn by_stack(a: Found, b: Found) -> std.Ordering {
     if step != .Equal { step } else { a.stack.cmp(b.stack) }
 }
 
-/// Adds what is new. A problem that is there already counts its frames together, and keeps the first frame and
-/// its stack, so that the result does not depend on who comes first.
+/// Warnings about the whole video. JavaScript gives them from the first frame that has the cause, and then in every
+/// frame of the same runtime. The text can name that first cause, which is another one in each worker.
+priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017") }
+
+/// Whether two reports become one.
+priv fn is_same(a: bvideo.contract.Diagnostic, b: bvideo.contract.Diagnostic) -> bool { a == b || (is_for_the_video(a) && is_for_the_video(b) && a.code == b.code && a.feature == b.feature) }
+
+/// Adds what is new. A problem that is there already counts its frames together, and keeps the first frame with
+/// its text and stack, so that the result does not depend on who comes first.
 priv fn collect(mut all: Vec<Found>, move more: Vec<Found>) {
     for new in move more {
         let known = false
         for old in mut all {
-            if old.diagnostic != new.diagnostic { continue }
+            if !is_same(old.diagnostic, new.diagnostic) { continue }
             known = true
             old.frames += new.frames
-            let step = by_frame(new, old)
-            if step == .Less || (step == .Equal && by_stack(new, old) == .Less) {
+            if order(new, old) == .Less {
                 old.frame = new.frame
+                old.diagnostic = new.diagnostic.clone()
                 old.stack = new.stack.clone()
             }
         }
@@ -132,9 +139,8 @@ priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem(CUT, 
 /// In which frames a problem is, as a line. `is_complete` says whether every frame was checked for it.
 priv fn frames_of(f: Found, is_complete: bool) -> str {
     let .Some(first) = f.frame else { return "" }
-    // This warning about a package stays in a worker after the frame that caused it.
-    if f.diagnostic.code == "BV3008" && !is_error(f) { return "" }
-    if !is_complete || f.frames == 0 { return "  first in frame $first\n" }
+    // How many frames have such a warning depends on the workers, but the first one does not.
+    if !is_complete || is_for_the_video(f.diagnostic) || f.frames == 0 { return "  first in frame $first\n" }
     if f.frames == 1 { return "  in frame $first\n" }
     "  in ${f.frames} frames, first in frame $first\n"
 }
@@ -248,6 +254,8 @@ test "reports do not depend on the number of workers" {
         }
         // One worker sees this in more frames than each of several.
         if n >= 5 { out.push(warning(n, "BV3008", "stays")) }
+        // The text names another frame in each worker.
+        if n >= 6 { out.push(warning(n, "BV3017", "since ${std.num.min(n, 12)}")) }
         out
     }
     let one = shared_out(40, 1, few)
@@ -255,7 +263,8 @@ test "reports do not depend on the number of workers" {
     assert text.contains("in all\n  in 40 frames, first in frame 0\n    stack of 0\n")
     assert text.contains("in twelve\n  in 12 frames, first in frame 7\n")
     assert text.contains("a, in one\n  in frame 11\n")
-    assert text.contains("stays\n    stack of 5\n")
+    assert text.contains("stays\n  first in frame 5\n    stack of 5\n")
+    assert text.contains("since 6\n  first in frame 6\n") && !text.contains("since 7")
     // The first 200 of 250 different warnings, which come in another order than their text.
     let many: fn(u32) -> Vec<Found> = { n => [warning(n, "BV3001", "warning ${n * 7 % 250}"), warning(n, "BV3001", "again ${n % 100}")].to_vec() }
     let most = shared_out(500, 1, many)
