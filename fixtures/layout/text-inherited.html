@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>text-inherited</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 16px; top: 16px; width: 290px; font-family: 'PT Serif'; font-size: 20px; line-height: 1.5; color: #12282e; letter-spacing: 0.5px">
+        <div style="background-color: #ddd3c0">Parent size, set in the serif</div>
+        <div style="font-size: 36px; background-color: #e8a35c">Larger child wraps here</div>
+        <div style="font-size: 13px; background-color: #7c9a5e">Smaller child, which also wraps on to a second line</div>
+        <div style="font-weight: 700; text-align: right; color: #c0566a">
+          <div style="background-color: #ddd3c0">Bold, right, two levels up</div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 334px; top: 16px; width: 290px; font-family: 'PT Serif'; font-size: 20px; line-height: 30px; color: #12282e; letter-spacing: 0.5px">
+        <div style="background-color: #ddd3c0">Parent size, set in the serif</div>
+        <div style="font-size: 36px; background-color: #e8a35c">Larger child wraps here</div>
+        <div style="font-size: 13px; background-color: #7c9a5e">Smaller child, which also wraps on to a second line</div>
+        <div style="font-weight: 700; text-align: right; color: #c0566a">
+          <div style="background-color: #ddd3c0">Bold, right, two levels up</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

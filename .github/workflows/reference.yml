@@ -1,0 +1,44 @@
+name: Reference
+
+on:
+  pull_request:
+    paths:
+      - fixtures/**
+      - tools/reference/**
+      - .github/workflows/reference.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    name: Layout references (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix fixtures ci
+      - run: npm --prefix fixtures run typecheck
+      - run: npm --prefix tools/reference ci
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: tools/reference
+      - run: npm --prefix tools/reference test
+      - run: node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout-linux-x64
+          path: out/layout/run-1
+          if-no-files-found: error
+      # After the upload, because these tests need references for new pages, and the upload provides them.
+      - run: npm --prefix fixtures test
+        if: ${{ !cancelled() }}

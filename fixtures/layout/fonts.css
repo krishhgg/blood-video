@@ -1,0 +1,5 @@
+@font-face { font-family: "Poppins"; font-weight: 400; src: url("../fonts/poppins/Poppins-Regular.ttf"); }
+@font-face { font-family: "Poppins"; font-weight: 700; src: url("../fonts/poppins/Poppins-Bold.ttf"); }
+@font-face { font-family: "PT Serif"; font-weight: 400; src: url("../fonts/ptserif/PT_Serif-Web-Regular.ttf"); }
+@font-face { font-family: "PT Serif"; font-weight: 700; src: url("../fonts/ptserif/PT_Serif-Web-Bold.ttf"); }
+body { margin: 0; }

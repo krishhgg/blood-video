@@ -1,0 +1,87 @@
+{
+  "name": "flex-wrap",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "flex",
+      "box": { "x": 0, "y": 0, "width": 520, "height": 261 },
+      "padding": [10, 10, 10, 10],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 10, "width": 150, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 180, "y": 10, "width": 90, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 290, "y": 10, "width": 200, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 82, "width": 220, "height": 50 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 250, "y": 82, "width": 120, "height": 45 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 144, "width": 180, "height": 25 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 10, "y": 181, "width": 310, "height": 35 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 181, "width": 60, "height": 70 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}

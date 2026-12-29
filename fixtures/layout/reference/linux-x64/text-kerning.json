@@ -1,0 +1,423 @@
+{
+  "name": "text-kerning",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "normal", "ascent": 42, "descent": 11 },
+          "lines": [
+            {
+              "x": 0,
+              "y": -5,
+              "width": 452.640625,
+              "height": 53,
+              "baseline": 37,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 23.203125 },
+                { "index": 1, "text": "V", "x": 23.1875, "width": 23.265625 },
+                { "index": 2, "text": "A", "x": 46.4375, "width": 24.09375 },
+                { "index": 3, "text": "T", "x": 70.515625, "width": 21.53125 },
+                { "index": 4, "text": "A", "x": 92.03125, "width": 27.34375 },
+                { "index": 5, "text": "R", "x": 119.359375, "width": 25.484375 },
+                { "index": 6, "text": " ", "x": 144.828125, "width": 9.734375 },
+                { "index": 7, "text": "T", "x": 154.546875, "width": 22.265625 },
+                { "index": 8, "text": "o", "x": 176.796875, "width": 22.125 },
+                { "index": 9, "text": " ", "x": 198.90625, "width": 9.734375 },
+                { "index": 10, "text": "W", "x": 208.625, "width": 34.78125 },
+                { "index": 11, "text": "e", "x": 243.390625, "width": 20.140625 },
+                { "index": 12, "text": " ", "x": 263.515625, "width": 9.734375 },
+                { "index": 13, "text": "Y", "x": 273.234375, "width": 22.140625 },
+                { "index": 14, "text": "o", "x": 295.359375, "width": 22.125 },
+                { "index": 15, "text": ".", "x": 317.46875, "width": 9.578125 },
+                { "index": 16, "text": " ", "x": 327.03125, "width": 9.734375 },
+                { "index": 17, "text": "L", "x": 336.75, "width": 18.140625 },
+                { "index": 18, "text": "T", "x": 354.875, "width": 24.765625 },
+                { "index": 19, "text": " ", "x": 379.625, "width": 9.75 },
+                { "index": 20, "text": "P", "x": 389.359375, "width": 18.921875 },
+                { "index": 21, "text": ",", "x": 408.265625, "width": 9.734375 },
+                { "index": 22, "text": " ", "x": 417.984375, "width": 9.75 },
+                { "index": 23, "text": "r", "x": 427.71875, "width": 13.765625 },
+                { "index": 24, "text": ".", "x": 441.46875, "width": 11.171875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 44, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "none", "ascent": 42, "descent": 11 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 39,
+              "width": 489.6875,
+              "height": 53,
+              "baseline": 81,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 27.328125 },
+                { "index": 1, "text": "V", "x": 27.3125, "width": 27.375 },
+                { "index": 2, "text": "A", "x": 54.671875, "width": 27.328125 },
+                { "index": 3, "text": "T", "x": 81.984375, "width": 24.78125 },
+                { "index": 4, "text": "A", "x": 106.75, "width": 27.34375 },
+                { "index": 5, "text": "R", "x": 134.078125, "width": 25.484375 },
+                { "index": 6, "text": " ", "x": 159.546875, "width": 9.734375 },
+                { "index": 7, "text": "T", "x": 169.265625, "width": 24.78125 },
+                { "index": 8, "text": "o", "x": 194.03125, "width": 22.140625 },
+                { "index": 9, "text": " ", "x": 216.15625, "width": 9.734375 },
+                { "index": 10, "text": "W", "x": 225.875, "width": 37.375 },
+                { "index": 11, "text": "e", "x": 263.234375, "width": 20.140625 },
+                { "index": 12, "text": " ", "x": 283.359375, "width": 9.734375 },
+                { "index": 13, "text": "Y", "x": 293.078125, "width": 25.765625 },
+                { "index": 14, "text": "o", "x": 318.828125, "width": 22.140625 },
+                { "index": 15, "text": ".", "x": 340.953125, "width": 11.171875 },
+                { "index": 16, "text": " ", "x": 352.109375, "width": 9.734375 },
+                { "index": 17, "text": "L", "x": 361.828125, "width": 21.984375 },
+                { "index": 18, "text": "T", "x": 383.796875, "width": 24.765625 },
+                { "index": 19, "text": " ", "x": 408.546875, "width": 9.734375 },
+                { "index": 20, "text": "P", "x": 418.265625, "width": 23.859375 },
+                { "index": 21, "text": ",", "x": 442.109375, "width": 11.34375 },
+                { "index": 22, "text": " ", "x": 453.4375, "width": 9.734375 },
+                { "index": 23, "text": "r", "x": 463.15625, "width": 15.375 },
+                { "index": 24, "text": ".", "x": 478.515625, "width": 11.171875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 88, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "normal", "ascent": 42, "descent": 11 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 83,
+              "width": 490.609375,
+              "height": 53,
+              "baseline": 125,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 23.96875 },
+                { "index": 1, "text": "V", "x": 23.953125, "width": 24.171875 },
+                { "index": 2, "text": "A", "x": 48.109375, "width": 25.578125 },
+                { "index": 3, "text": "T", "x": 73.671875, "width": 23.09375 },
+                { "index": 4, "text": "A", "x": 96.75, "width": 29.171875 },
+                { "index": 5, "text": "R", "x": 125.90625, "width": 27.90625 },
+                { "index": 6, "text": " ", "x": 153.796875, "width": 10.8125 },
+                { "index": 7, "text": "T", "x": 164.59375, "width": 24.5 },
+                { "index": 8, "text": "o", "x": 189.078125, "width": 23.765625 },
+                { "index": 9, "text": " ", "x": 212.828125, "width": 10.8125 },
+                { "index": 10, "text": "W", "x": 223.625, "width": 38.265625 },
+                { "index": 11, "text": "e", "x": 261.875, "width": 21.5 },
+                { "index": 12, "text": " ", "x": 283.359375, "width": 10.8125 },
+                { "index": 13, "text": "Y", "x": 294.15625, "width": 24.015625 },
+                { "index": 14, "text": "o", "x": 318.15625, "width": 23.765625 },
+                { "index": 15, "text": ".", "x": 341.90625, "width": 10.46875 },
+                { "index": 16, "text": " ", "x": 352.359375, "width": 10.8125 },
+                { "index": 17, "text": "L", "x": 363.15625, "width": 19.484375 },
+                { "index": 18, "text": "T", "x": 382.625, "width": 26.703125 },
+                { "index": 19, "text": " ", "x": 409.3125, "width": 10.8125 },
+                { "index": 20, "text": "P", "x": 420.109375, "width": 21.5 },
+                { "index": 21, "text": ",", "x": 441.59375, "width": 10.859375 },
+                { "index": 22, "text": " ", "x": 452.4375, "width": 10.8125 },
+                { "index": 23, "text": "r", "x": 463.234375, "width": 15.53125 },
+                { "index": 24, "text": ".", "x": 478.75, "width": 11.859375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 132, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "none", "ascent": 42, "descent": 11 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 127,
+              "width": 529.890625,
+              "height": 53,
+              "baseline": 169,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 29.171875 },
+                { "index": 1, "text": "V", "x": 29.15625, "width": 29.375 },
+                { "index": 2, "text": "A", "x": 58.515625, "width": 29.171875 },
+                { "index": 3, "text": "T", "x": 87.671875, "width": 26.703125 },
+                { "index": 4, "text": "A", "x": 114.359375, "width": 29.171875 },
+                { "index": 5, "text": "R", "x": 143.515625, "width": 27.890625 },
+                { "index": 6, "text": " ", "x": 171.390625, "width": 10.8125 },
+                { "index": 7, "text": "T", "x": 182.1875, "width": 26.703125 },
+                { "index": 8, "text": "o", "x": 208.875, "width": 23.765625 },
+                { "index": 9, "text": " ", "x": 232.625, "width": 10.828125 },
+                { "index": 10, "text": "W", "x": 243.4375, "width": 41.328125 },
+                { "index": 11, "text": "e", "x": 284.75, "width": 21.5 },
+                { "index": 12, "text": " ", "x": 306.234375, "width": 10.8125 },
+                { "index": 13, "text": "Y", "x": 317.03125, "width": 27.9375 },
+                { "index": 14, "text": "o", "x": 344.953125, "width": 23.78125 },
+                { "index": 15, "text": ".", "x": 368.71875, "width": 11.84375 },
+                { "index": 16, "text": " ", "x": 380.546875, "width": 10.828125 },
+                { "index": 17, "text": "L", "x": 391.359375, "width": 23.328125 },
+                { "index": 18, "text": "T", "x": 414.671875, "width": 26.703125 },
+                { "index": 19, "text": " ", "x": 441.359375, "width": 10.8125 },
+                { "index": 20, "text": "P", "x": 452.15625, "width": 25.609375 },
+                { "index": 21, "text": ",", "x": 477.75, "width": 12.25 },
+                { "index": 22, "text": " ", "x": 489.984375, "width": 10.828125 },
+                { "index": 23, "text": "r", "x": 500.796875, "width": 17.25 },
+                { "index": 24, "text": ".", "x": 518.03125, "width": 11.859375 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 176, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "normal", "ascent": 42, "descent": 14 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 170,
+              "width": 479.734375,
+              "height": 56,
+              "baseline": 212,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 26.96875 },
+                { "index": 1, "text": "V", "x": 26.953125, "width": 27.046875 },
+                { "index": 2, "text": "A", "x": 53.984375, "width": 26.984375 },
+                { "index": 3, "text": "T", "x": 80.953125, "width": 21.65625 },
+                { "index": 4, "text": "A", "x": 102.59375, "width": 26.96875 },
+                { "index": 5, "text": "R", "x": 129.546875, "width": 24.34375 },
+                { "index": 6, "text": " ", "x": 153.875, "width": 10.6875 },
+                { "index": 7, "text": "T", "x": 164.546875, "width": 21.65625 },
+                { "index": 8, "text": "o", "x": 186.1875, "width": 25.625 },
+                { "index": 9, "text": " ", "x": 211.796875, "width": 10.6875 },
+                { "index": 10, "text": "W", "x": 222.46875, "width": 39.0625 },
+                { "index": 11, "text": "e", "x": 261.515625, "width": 24.8125 },
+                { "index": 12, "text": " ", "x": 286.3125, "width": 10.6875 },
+                { "index": 13, "text": "Y", "x": 296.984375, "width": 23.390625 },
+                { "index": 14, "text": "o", "x": 320.359375, "width": 25.609375 },
+                { "index": 15, "text": ".", "x": 345.953125, "width": 8.421875 },
+                { "index": 16, "text": " ", "x": 354.359375, "width": 10.6875 },
+                { "index": 17, "text": "L", "x": 365.03125, "width": 17.296875 },
+                { "index": 18, "text": "T", "x": 382.3125, "width": 21.65625 },
+                { "index": 19, "text": " ", "x": 403.953125, "width": 10.6875 },
+                { "index": 20, "text": "P", "x": 414.625, "width": 23.1875 },
+                { "index": 21, "text": ",", "x": 437.796875, "width": 7.9375 },
+                { "index": 22, "text": " ", "x": 445.71875, "width": 10.6875 },
+                { "index": 23, "text": "r", "x": 456.390625, "width": 14.9375 },
+                { "index": 24, "text": ".", "x": 471.3125, "width": 8.421875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 220, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "none", "ascent": 42, "descent": 14 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 214,
+              "width": 479.734375,
+              "height": 56,
+              "baseline": 256,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 26.96875 },
+                { "index": 1, "text": "V", "x": 26.953125, "width": 27.046875 },
+                { "index": 2, "text": "A", "x": 53.984375, "width": 26.984375 },
+                { "index": 3, "text": "T", "x": 80.953125, "width": 21.65625 },
+                { "index": 4, "text": "A", "x": 102.59375, "width": 26.96875 },
+                { "index": 5, "text": "R", "x": 129.546875, "width": 24.34375 },
+                { "index": 6, "text": " ", "x": 153.875, "width": 10.6875 },
+                { "index": 7, "text": "T", "x": 164.546875, "width": 21.65625 },
+                { "index": 8, "text": "o", "x": 186.1875, "width": 25.625 },
+                { "index": 9, "text": " ", "x": 211.796875, "width": 10.6875 },
+                { "index": 10, "text": "W", "x": 222.46875, "width": 39.0625 },
+                { "index": 11, "text": "e", "x": 261.515625, "width": 24.8125 },
+                { "index": 12, "text": " ", "x": 286.3125, "width": 10.6875 },
+                { "index": 13, "text": "Y", "x": 296.984375, "width": 23.390625 },
+                { "index": 14, "text": "o", "x": 320.359375, "width": 25.609375 },
+                { "index": 15, "text": ".", "x": 345.953125, "width": 8.421875 },
+                { "index": 16, "text": " ", "x": 354.359375, "width": 10.6875 },
+                { "index": 17, "text": "L", "x": 365.03125, "width": 17.296875 },
+                { "index": 18, "text": "T", "x": 382.3125, "width": 21.65625 },
+                { "index": 19, "text": " ", "x": 403.953125, "width": 10.6875 },
+                { "index": 20, "text": "P", "x": 414.625, "width": 23.1875 },
+                { "index": 21, "text": ",", "x": 437.796875, "width": 7.9375 },
+                { "index": 22, "text": " ", "x": 445.71875, "width": 10.6875 },
+                { "index": 23, "text": "r", "x": 456.390625, "width": 14.9375 },
+                { "index": 24, "text": ".", "x": 471.3125, "width": 8.421875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 264, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "normal", "ascent": 42, "descent": 14 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 258,
+              "width": 505.25,
+              "height": 56,
+              "baseline": 300,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 29.484375 },
+                { "index": 1, "text": "V", "x": 29.46875, "width": 29.21875 },
+                { "index": 2, "text": "A", "x": 58.671875, "width": 29.5 },
+                { "index": 3, "text": "T", "x": 88.15625, "width": 23.65625 },
+                { "index": 4, "text": "A", "x": 111.796875, "width": 29.484375 },
+                { "index": 5, "text": "R", "x": 141.265625, "width": 26.109375 },
+                { "index": 6, "text": " ", "x": 167.359375, "width": 8.484375 },
+                { "index": 7, "text": "T", "x": 175.828125, "width": 23.65625 },
+                { "index": 8, "text": "o", "x": 199.46875, "width": 25.5 },
+                { "index": 9, "text": " ", "x": 224.953125, "width": 8.5 },
+                { "index": 10, "text": "W", "x": 233.4375, "width": 42.09375 },
+                { "index": 11, "text": "e", "x": 275.515625, "width": 24.65625 },
+                { "index": 12, "text": " ", "x": 300.15625, "width": 8.484375 },
+                { "index": 13, "text": "Y", "x": 308.625, "width": 26.859375 },
+                { "index": 14, "text": "o", "x": 335.46875, "width": 25.5 },
+                { "index": 15, "text": ".", "x": 360.953125, "width": 11.296875 },
+                { "index": 16, "text": " ", "x": 372.234375, "width": 8.5 },
+                { "index": 17, "text": "L", "x": 380.71875, "width": 19.09375 },
+                { "index": 18, "text": "T", "x": 399.796875, "width": 23.65625 },
+                { "index": 19, "text": " ", "x": 423.4375, "width": 8.484375 },
+                { "index": 20, "text": "P", "x": 431.90625, "width": 24.984375 },
+                { "index": 21, "text": ",", "x": 456.875, "width": 11.5 },
+                { "index": 22, "text": " ", "x": 468.359375, "width": 8.484375 },
+                { "index": 23, "text": "r", "x": 476.828125, "width": 17.140625 },
+                { "index": 24, "text": ".", "x": 493.953125, "width": 11.296875 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 308, "width": 640, "height": 44 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 40, "lineHeight": 44, "letterSpacing": 0, "kerning": "none", "ascent": 42, "descent": 14 },
+          "lines": [
+            {
+              "x": 0,
+              "y": 302,
+              "width": 505.25,
+              "height": 56,
+              "baseline": 344,
+              "text": "AVATAR To We Yo. LT P, r.",
+              "glyphs": [
+                { "index": 0, "text": "A", "x": 0, "width": 29.484375 },
+                { "index": 1, "text": "V", "x": 29.46875, "width": 29.21875 },
+                { "index": 2, "text": "A", "x": 58.671875, "width": 29.5 },
+                { "index": 3, "text": "T", "x": 88.15625, "width": 23.65625 },
+                { "index": 4, "text": "A", "x": 111.796875, "width": 29.484375 },
+                { "index": 5, "text": "R", "x": 141.265625, "width": 26.109375 },
+                { "index": 6, "text": " ", "x": 167.359375, "width": 8.484375 },
+                { "index": 7, "text": "T", "x": 175.828125, "width": 23.65625 },
+                { "index": 8, "text": "o", "x": 199.46875, "width": 25.5 },
+                { "index": 9, "text": " ", "x": 224.953125, "width": 8.5 },
+                { "index": 10, "text": "W", "x": 233.4375, "width": 42.09375 },
+                { "index": 11, "text": "e", "x": 275.515625, "width": 24.65625 },
+                { "index": 12, "text": " ", "x": 300.15625, "width": 8.484375 },
+                { "index": 13, "text": "Y", "x": 308.625, "width": 26.859375 },
+                { "index": 14, "text": "o", "x": 335.46875, "width": 25.5 },
+                { "index": 15, "text": ".", "x": 360.953125, "width": 11.296875 },
+                { "index": 16, "text": " ", "x": 372.234375, "width": 8.5 },
+                { "index": 17, "text": "L", "x": 380.71875, "width": 19.09375 },
+                { "index": 18, "text": "T", "x": 399.796875, "width": 23.65625 },
+                { "index": 19, "text": " ", "x": 423.4375, "width": 8.484375 },
+                { "index": 20, "text": "P", "x": 431.90625, "width": 24.984375 },
+                { "index": 21, "text": ",", "x": 456.875, "width": 11.5 },
+                { "index": 22, "text": " ", "x": 468.359375, "width": 8.484375 },
+                { "index": 23, "text": "r", "x": 476.828125, "width": 17.140625 },
+                { "index": 24, "text": ".", "x": 493.953125, "width": 11.296875 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

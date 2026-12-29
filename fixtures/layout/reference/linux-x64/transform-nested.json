@@ -1,0 +1,59 @@
+{
+  "name": "transform-nested",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 80, "y": 60, "width": 220, "height": 160 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.978148, -0.207912, 0.207912, 0.978148, 0, 0)",
+      "transformOrigin": "110px 80px",
+      "paintedBounds": { "x": 65.77082824707031, "y": 38.877906799316406, "width": 248.4583282470703, "height": 202.24420166015625 }
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 100, "y": 80, "width": 120, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.12763, 0.410424, -0.410424, 1.12763, 0, 0)",
+      "transformOrigin": "120px 80px",
+      "paintedBounds": { "x": 80.904052734375, "y": 38.21893310546875, "width": 155.959228515625, "height": 115.10667419433594 }
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 380, "y": 80, "width": 180, "height": 140 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.990268, 0.139173, -0.139173, 0.990268, 0, 0)",
+      "transformOrigin": "90px 70px",
+      "paintedBounds": { "x": 371.1337585449219, "y": 68.15565490722656, "width": 197.73251342773438, "height": 163.68869018554688 }
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 360, "y": 130, "width": 220, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.939693, -0.34202, 0.34202, 0.939693, 0, 0)",
+      "transformOrigin": "110px 30px",
+      "paintedBounds": { "x": 354.7746887207031, "y": 107.6879653930664, "width": 227.66714477539062, "height": 104.4294204711914 }
+    }
+  ]
+}
