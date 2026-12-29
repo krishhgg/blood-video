@@ -265,13 +265,36 @@ test "deep and wide trees are laid out or refused" {
     for style in ["", "display: flex", "display: flex; flex-direction: column", "display: flex; flex-wrap: wrap; height: 50%", "position: absolute", "padding: 9e6px; margin: -9e6px"] {
         let open = "<div style=\"$style\">"
         let reaches_far = style.contains("9e6px")
-        for (depth, limited) in [(100u64, false), (512, style.contains("flex"))] {
+        for (depth, limited) in [(100u64, false), (256, style.contains("flex"))] {
             let (boxes, codes) = page("${repeated(open, depth)}${repeated("</div>", depth)}", 1920, 1080)?
             assert boxes.len() == depth
             assert codes == if reaches_far { ["BV5001"] } else { [] } || (limited && codes.contains("BV5002"))
         }
         let (boxes, codes) = page("$open${repeated("$open</div>", 5000)}</div>", 1920, 1080)?
         assert boxes.len() == 5001 && codes == if reaches_far { ["BV5001"] } else { [] }
+    }
+}
+
+/// Lays out and paints a page with so many levels. Returns how many boxes it has, or the error.
+priv fn deep_page(open: str, levels: u64) -> str {
+    let t = Tree.new()
+    if (try t.apply(operations("${repeated(open, levels)}${repeated("</div>", levels)}"))).err() is .Some(e) { return e.to_diagnostic().message }
+    let laid = lay_out(t, [], [], 640, 360)
+    let boxes = laid.boxes.len()
+    let _ = paint(laid, [], [], 640, 360)
+    "$boxes"
+}
+
+test "the deepest tree fits on the stack of a thread" {
+    provide { std.tasks.PoolTasks } {
+        // An absolute box after white space takes the most stack, with a group for each it is as much.
+        for style in ["position: absolute", "", "display: flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
+            for open in ["<div style=\"$style\">", " <div style=\"$style\">"] {
+                // More than one, so that they run in threads of the pool and not only in this one.
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 256) }) { assert "$open: $found" == "$open: 257" }
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 257) }) { assert found == "elements are nested more than 256 deep" }
+            }
+        }
     }
 }
 
@@ -359,7 +382,7 @@ test "huge and strange texts are laid out or refused" {
         for inner in [
             repeated("AV", 4000), repeated("a ", 4000), repeated("a-", 4000), repeated(" ", 4000), repeated("<br />", 4000),
             repeated("<span>AV</span>", 1000), repeated("<span> A</span>", 1000), repeated("<span></span>", 1000), repeated("€.,(", 2000), repeated("unbreakable", 1000), "a\u{FFFD}b",
-            "${repeated("<span>", 500)}$word $word${repeated("</span>", 500)}",
+            "${repeated("<span>", 250)}$word $word${repeated("</span>", 250)}",
         ] {
             for style in ["", "width: 0", "letter-spacing: -9px", "letter-spacing: 1e6px", "font-size: 0", "font-size: 1e6px", "text-align: center; width: 1px; letter-spacing: -1px", "display: flex; flex-wrap: wrap; font-size: 3px", "white-space: nowrap", "line-height: 1e9"] {
                 let (t, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'\"><div style=\"$style\">$inner</div></div>", 640, 360)?
