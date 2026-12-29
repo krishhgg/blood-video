@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>flex-min-max</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="display: flex; height: 60px; width: 600px">
+        <div style="flex: 1; max-width: 100px; background-color: #2f6f7a"></div>
+        <div style="flex: 1; min-width: 300px; background-color: #e8a35c"></div>
+        <div style="flex: 1; background-color: #c0566a"></div>
+      </div>
+      <div style="display: flex; height: 90px; width: 600px; margin-top: 20px; background-color: #ddd3c0">
+        <div style="width: 400px; max-width: 25%; background-color: #2f6f7a"></div>
+        <div style="width: 100px; max-height: 40px; height: 80px; background-color: #e8a35c"></div>
+        <div style="width: 100px; min-height: 70px; height: 10px; background-color: #c0566a"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; height: 140px; width: 300px; margin-top: 20px; background-color: #cfc3ab">
+        <div style="flex: 1; max-height: 20px; background-color: #2f6f7a"></div>
+        <div style="flex: 1; min-height: 80px; background-color: #e8a35c"></div>
+        <div style="flex: 1; background-color: #c0566a"></div>
+      </div>
+    </div>
+  </body>
+</html>

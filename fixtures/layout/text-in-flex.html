@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>text-in-flex</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="display: flex; width: 600px; gap: 16px; align-items: flex-start; font-family: 'Poppins'; font-size: 22px; line-height: 30px">
+        <div style="background-color: #e8a35c">Fits content</div>
+        <div style="flex: 1; background-color: #ddd3c0">This one takes the remaining width and wraps when it has to</div>
+        <div style="background-color: #7c9a5e; padding: 4px 12px">Label</div>
+      </div>
+      <div style="display: flex; width: 300px; margin-top: 24px; font-family: 'PT Serif'; font-size: 22px; line-height: 30px">
+        <div style="background-color: #e8a35c">Shrinks to its longest word</div>
+        <div style="background-color: #7c9a5e">incomprehensibilities stay whole</div>
+      </div>
+    </div>
+  </body>
+</html>
