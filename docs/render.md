@@ -14,7 +14,7 @@ The kind of output follows from its name:
 | Output | Result |
 |---|---|
 | `video.mp4` | H.264 in MP4 |
-| `frames/` (ends with `/`) | One PNG file for each frame, `000000.png` and up. Needs no encoder. The folder must be new or empty. |
+| `frames/` (ends with `/`) | One PNG file for each frame, `000000.png` and up. Needs no encoder. Nothing with this name may exist. |
 
 Any other name is an error, and says these two.
 
@@ -75,7 +75,7 @@ All problems are [diagnostics](contracts/diagnostics.md) with a code, a file, a 
 | 2 | Wrong arguments |
 | 130 | Stopped with Ctrl-C |
 
-After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached a limit of time or memory, because every such frame can take a minute, and after 20 different problems. The report then says with BV3032 that some frames were not checked. During the render everything stops.
+After an error, a runtime refuses more calls. During the check, the worker goes on with a new runtime from the next frame, so that the report is complete. It stops its check when a frame reached a limit of time or memory, because every such frame can take a minute, and after 20 different problems. The report then says with BV3032 that some frames were not checked. As text it has at most 20 problems and the number of the others, with `--json` all of them. During the render everything stops.
 
 **Nothing with the final name exists after an error.** A video is written to temporary files beside it, and `rename` is the last step. PNG files go to a temporary folder beside the final one, which is renamed in the same way. A file that was there before stays as it was.
 
@@ -83,7 +83,9 @@ After an error, a runtime refuses more calls. During the check, the worker goes 
 
 ### Projects from strangers
 
-The runtime checks its time limit between steps of JavaScript, so one long built-in call can run past it, and a thread cannot be stopped from inside the process. The command therefore does not promise to end. Whoever renders projects that they do not trust must start `blood-video render` as a process of its own, with a time limit and a memory limit from outside, and kill it when it passes one. That is safe for the output: a killed render never leaves a file with the final name, and its temporary files can be recognised by theirs.
+**`blood-video render` is for projects that you trust.** The JavaScript engine is not a security border: its code runs inside our process, and a mistake in it could give a project everything that the process can reach. A project from a stranger needs a closed-off process of its own.
+
+The runtime checks its time limit between steps of JavaScript, so one long built-in call can run past it, and a thread cannot be stopped from inside the process. The command therefore does not promise to end. Whoever renders projects from strangers must therefore start `blood-video render` in such a closed-off process, with a time limit and a memory limit from outside, and kill it when it passes one. That is safe for the output: a killed render never leaves a file with the final name, and its temporary files can be recognised by theirs.
 
 This limit belongs to the service that starts the command. A `--timeout` option could later do the same by starting the render as a child process. Phase 1 does not have it.
 

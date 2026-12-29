@@ -40,6 +40,7 @@ priv struct Job {
     /// The folder for PNG files. Without one, the pixels go to the writer.
     pngs: Option<str>
     hashes: bool
+    engine: bvideo.js.Config = bvideo.js.Config {}
 }
 
 priv enum Message {
@@ -164,8 +165,10 @@ priv fn next_of(job: Job, n: u32) -> Option<u32> {
 }
 
 /// Checks its frames, waits for the word, and renders them. Ends early when a channel is closed.
+priv fn new_worker() -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE), fonts: [], times: Times {} } }
+
 priv fn run_worker(k: u64, job: Job, out: std.sync.Channel<Message>, go: std.sync.Channel<bool>, back: std.sync.Channel<Vec<u8>>) needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
-    let w = Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE), fonts: [], times: Times {} }
+    let w = new_worker()
     try { work(mut w, k, job, out, go, back)? } catch {
         e => { let _ = out.send(.Failed { found: [explain(e)] }) },
     }
@@ -198,29 +201,33 @@ priv fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u
     .None
 }
 
+/// What is wrong in the frames of this worker. Each problem has its first frame here.
+priv fn Worker.check_all(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, first: u32, out: std.sync.Channel<Message>) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
+    let found: Vec<Found> = []
+    let rest = w.check(mut rt, job, first, mut found, out)
+    while rest is .Some(n) { rest = w.check_again(job, n, mut found, out) }
+    found
+}
+
 /// Goes on with a new runtime, and a new tree, because the first message of a runtime builds one.
 priv fn Worker.check_again(mut w: Worker, job: Job, from: u32, mut found: Vec<Found>, out: std.sync.Channel<Message>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
     w.tree = bvideo.scene.Tree.new()
     try {
-        let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+        let rt = bvideo.js.Runtime.open(job.engine)?
         defer bvideo.js.Runtime.close(move rt)
         rt.load("bundle.js", job.project.script)?
         w.check(mut rt, job, from, mut found, out)
     } catch { e => { collect(mut found, [explain(e)]); .None } }
 }
 
-priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem("BV3032", "check", "some frames were not checked, because $why", "Correct the other problems, and start again.") } }
-
 priv fn work(mut w: Worker, k: u64, job: Job, out: std.sync.Channel<Message>, go: std.sync.Channel<bool>, back: std.sync.Channel<Vec<u8>>) -> () needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { bvideo.js.Error } {
     let start = std.perf.now_ns()
-    let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
+    let rt = bvideo.js.Runtime.open(job.engine)?
     defer bvideo.js.Runtime.close(move rt)
     rt.load("bundle.js", job.project.script)?
     w.times.open = std.perf.now_ns() - start
     let first = (job.first.to_u64() + k).to_u32()
-    let found: Vec<Found> = []
-    let rest = w.check(mut rt, job, first, mut found, out)
-    while rest is .Some(n) { rest = w.check_again(job, n, mut found, out) }
+    let found = w.check_all(mut rt, job, first, out)
     // From here on, `script` and `layout` count the render alone.
     w.times.check = w.times.script + w.times.layout
     w.times.script = 0
@@ -244,4 +251,38 @@ priv fn work(mut w: Worker, k: u64, job: Job, out: std.sync.Channel<Message>, go
         at = next_of(job, n)
     }
     let _ = out.send(.Done { times: w.times })
+}
+
+/// What the check of 30 frames finds in a project whose `evaluate` does `body` and then returns nothing
+/// to draw. As `code first-frame` for each problem.
+priv fn check_project(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.contract.Error, bvideo.js.Error } {
+    let empty = bvideo.contract.SceneOps { frame: 0, ops: [], audio: [] }.encode()?
+    let script = "bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { $body; return { ops: new Uint8Array($empty), diagnostics: [], fonts: [], stack: null }; } })"
+    let .Some(rate) = rate_of(30.0) else { return [] }
+    let job = Job {
+        project: Project { folder: "", script, assets: [], images: [] }
+        video: Composition { id: "A", width: 16, height: 16, duration: 30, fps: 30.0, rate }
+        props: "{}", first: 0, last: 29, workers: 1, pngs: .None, hashes: false
+        engine: bvideo.js.Config { run_limit_ms: 200.0 }
+    }
+    let rt = bvideo.js.Runtime.open(job.engine)?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.load("bundle.js", job.project.script)?
+    let out: std.sync.Channel<Message> = std.sync.Channel.new(1)
+    defer std.sync.Channel.release(move out)
+    let w = new_worker()
+    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in w.check_all(mut rt, job, 0, out)]
+}
+
+test "the check goes on after an error, and stops at a limit or after twenty problems" {
+    provide { std.sys.MemFs, std.tasks.PoolTasks, bvideo.js.Engine, std.Unsafe } {
+        assert check_project("")? == []
+        assert check_project("if (frame === 3) throw new Error('a'); if (frame === 9 || frame === 12) throw new Error('b')")? == ["BV3030 3", "BV3030 9"]
+        assert check_project("if (frame === 3) throw new Error('a'); if (frame === 5) for (;;) {} if (frame === 9) throw new Error('b')")? == ["BV3030 3", "BV3030 5", "BV3032 0"]
+        // Nothing is left out if the last frame reaches the limit.
+        assert check_project("if (frame === 29) for (;;) {}")? == ["BV3030 29"]
+        let many = check_project("if (frame > 1) throw new Error('at ' + frame)")?
+        assert many.len() == 21
+        assert many[19] == "BV3030 21" && many[20] == "BV3032 0"
+    }
 }

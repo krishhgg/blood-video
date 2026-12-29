@@ -6,13 +6,17 @@ priv const LOOK_NS: u64 = 100_000_000
 
 priv fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", "")) }
 
+priv fn is_interrupted(signals: std.sys.SignalWatcher) -> bool needs { std.sys.Signals } {
+    let signal = std.sys.Signals.try_recv(signals) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
+    signal.is_some()
+}
+
 /// The next message of a worker. Looks for a signal while it waits.
 priv fn wait_for(out: std.sync.Channel<Message>, signals: std.sys.SignalWatcher) -> Message needs { std.sys.Signals } fails { Stopped } {
     while true {
-        let signal = std.sys.Signals.try_recv(signals) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
-        if signal.is_some() { fail interrupted() }
+        if is_interrupted(signals) { fail interrupted() }
         try { return out.recv_timeout(LOOK_NS)? } catch {
-            std.sync.RecvTimeoutError.Timeout => {},
+            std.sync.RecvTimeoutError.Timeout => continue,
             std.sync.RecvTimeoutError.Closed => fail stopped(problem("BV9003", "render", "a worker ended without a word", "")),
         }
     }

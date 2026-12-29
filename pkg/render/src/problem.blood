@@ -10,7 +10,7 @@ pub struct Found { pub frame: Option<u32>, pub diagnostic: bvideo.contract.Diagn
 pub struct Stopped { pub list: Vec<Found> }
 
 /// Most problems that are printed one by one.
-priv const MOST_SHOWN: u64 = 50
+priv const MOST_SHOWN: u64 = 20
 
 priv fn problem(code: str, feature: str, message: str, fix: str) -> bvideo.contract.Diagnostic {
     bvideo.contract.Diagnostic { code: code.clone(), severity: .Error, feature: feature.clone(), message: message.clone(), source: .None, fix: fix.clone() }
@@ -39,6 +39,7 @@ priv fn order(a: Found, b: Found) -> std.Ordering {
     let (file, line, column) = place(a)
     let (other_file, other_line, other_column) = place(b)
     let steps = [
+        (a.diagnostic.code == CUT).cmp(b.diagnostic.code == CUT),
         (a.frame ?? 0).cmp(b.frame ?? 0), file.cmp(other_file), line.cmp(other_line), column.cmp(other_column),
         a.diagnostic.code.cmp(b.diagnostic.code), a.diagnostic.feature.cmp(b.diagnostic.feature),
     ]
@@ -51,19 +52,38 @@ priv fn in_order(mut all: Vec<Found>) {
     all.sort_by({ (a: Found, b: Found) -> std.Ordering => order(a, b) })
 }
 
+/// BV3032: the list is not complete. It comes last, and is never left out.
+priv const CUT: str = "BV3032"
+
+priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem(CUT, "check", "some frames were not checked, because $why", "Correct the other problems, and start again.") } }
+
+/// The problems as text. `all` is in order.
+priv fn to_text(all: Vec<Found>) -> str {
+    let out = ""
+    let shown = 0u64
+    let left = 0u64
+    for f in all {
+        if f.diagnostic.code == CUT { continue }
+        if shown == MOST_SHOWN { left += 1; continue }
+        shown += 1
+        out.push("${f.diagnostic.to_text().trim()}\n")
+        if (f.frame ?? 0) > 0 { out.push("  first in frame ${f.frame ?? 0}\n") }
+        if !f.stack.is_empty() { out.push("${f.stack.trim()}\n") }
+    }
+    if left > 0 { out.push("and $left more. --json lists all.\n") }
+    for f in all { if f.diagnostic.code == CUT { out.push("${f.diagnostic.to_text().trim()}\n") } }
+    out
+}
+
 priv fn print(all: Vec<Found>, as_json: bool) needs { std.sys.Stdio } {
     if as_json {
         let list = [f.diagnostic.clone() for f in all]
-        let text = try { bvideo.contract.Report.new(move list).to_json()? } catch { _ => "a problem has text that the report cannot hold" }
+        let text = try { bvideo.contract.Report.new(move list).to_json()? } catch { e => "the report cannot hold a problem: $e" }
         std.sys.Stdio.eprintln(text)
         return
     }
-    for i in 0..std.num.min(all.len(), MOST_SHOWN) {
-        std.sys.Stdio.eprintln(all[i].diagnostic.to_text().trim())
-        if (all[i].frame ?? 0) > 0 { std.sys.Stdio.eprintln("  first in frame ${all[i].frame ?? 0}") }
-        if !all[i].stack.is_empty() { std.sys.Stdio.eprintln(all[i].stack) }
-    }
-    if all.len() > MOST_SHOWN { std.sys.Stdio.eprintln("and ${all.len() - MOST_SHOWN} more. --json lists all.") }
+    let text = to_text(all)
+    if !text.is_empty() { std.sys.Stdio.eprintln(text.trim()) }
 }
 
 test "the same problem is kept once, with its first frame, in a fixed order" {
@@ -74,4 +94,14 @@ test "the same problem is kept once, with its first frame, in a fixed order" {
     collect(mut all, [Found { frame: .Some(2), diagnostic: blur.clone() }, Found { frame: .Some(7), diagnostic: sound.clone() }])
     in_order(mut all)
     assert all == [Found { frame: .Some(2), diagnostic: blur }, Found { frame: .Some(4), diagnostic: sound }]
+}
+
+test "twenty problems are printed, then the number of the others, then that the list is not complete" {
+    let all: Vec<Found> = [cut("there are many different problems")]
+    for n in 0u32..25u32 { all.push(Found { frame: .Some(24 - n), diagnostic: problem("BV3001", "component", "problem ${24 - n}", "") }) }
+    in_order(mut all)
+    let text = to_text(all)
+    assert text.contains("problem 0") && text.contains("problem 19") && !text.contains("problem 20")
+    assert text.contains("and 5 more.")
+    assert (text.find("and 5 more.") ?? 0) < (text.find(CUT) ?? 0)
 }

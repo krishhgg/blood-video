@@ -33,40 +33,64 @@ priv fn beside(path: str, end: str) -> str needs { std.sys.Fs } {
     "$path.$process-$number.$end"
 }
 
-priv fn remove_all(path: str) needs { std.sys.Fs } { std.sys.Fs.remove_tree(path) catch { std.sys.IoError { .. } => {} } }
+/// Deletes temporary files. If that fails, the user has to know where they are.
+priv fn remove_all(path: str) needs { std.sys.Fs, std.sys.Stdio } {
+    std.sys.Fs.remove_tree(path) catch {
+        std.sys.IoError { kind, .. } => if kind != .NotFound { std.sys.Stdio.eprintln("temporary files are left in $path: ${kind.message()}") }
+    }
+}
+
+priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signals, std.sys.Stdio } {
+    std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
+}
 
 priv fn default_workers() -> u64 needs { std.tasks.Tasks } { std.num.clamp(std.tasks.Tasks.width() / 2, 1, 8) }
 
-/// Whether frames can go to `folder`: it does not exist, or is empty.
-priv fn is_free(folder: str) -> bool needs { std.sys.Fs } fails { Stopped } {
-    if !(std.sys.Fs.exists(folder) catch { e => fail disk(folder, e) }) { return true }
-    // A name that cannot be listed belongs to a file, which stays.
-    let names = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return false }
-    names.is_empty()
+/// Refuses a name that the result cannot take, before any work is done. A file with the name of a video
+/// is fine: the finished video takes its place.
+priv fn check_name(o: Options) -> () needs { std.sys.Fs } fails { Stopped } {
+    let there = std.sys.Fs.stat(o.output) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return
+        e => fail disk(o.output, e)
+    }
+    if o.kind == .Png { fail stopped(problem("BV6020", o.output, "something with this name exists", "Give the name of a new folder, or remove the old one.")) }
+    if there.kind == .Dir { fail stopped(problem("BV6020", o.output, "this is a folder", "Give the name of a file.")) }
 }
 
-test "frames never replace a file or a folder with something in it" {
-    provide { std.sys.MemFs } {
-        std.sys.Fs.make_dir_all("/w/empty")?
-        std.sys.Fs.make_dir_all("/w/full")?
-        std.sys.Fs.write("/w/full/a", std.bytes.of_str("a"))?
-        assert is_free("/w/new")?
-        assert is_free("/w/empty")?
-        assert !is_free("/w/full")?
-        assert !is_free("/w/full/a")?
+priv fn is_refused(output: str, kind: Kind) -> bool needs { std.sys.Fs } {
+    (try check_name(Options { entry: "", composition: "", output: output.clone(), kind })).is_err()
+}
+
+test "a result never takes the name of something else, but a video may replace a file" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close()?
+        let at = temp.path().clone()
+        for folder in ["empty", "full", "closed"] { std.sys.Fs.make_dir_all("$at/$folder")? }
+        for file in ["file", "full/a"] { std.sys.Fs.write("$at/$file", std.bytes.of_str("mine"))? }
+        for (name, target) in [("to-file", "file"), ("to-empty", "empty"), ("to-full", "full"), ("to-nothing", "nothing")] { std.sys.Fs.symlink("$at/$target", "$at/$name")? }
+        let chmod = std.sys.command("chmod")
+        chmod.args = ["000", "$at/closed"]
+        let _ = std.sys.Process.run_status(chmod)?
+        assert std.sys.Fs.stat("$at/closed")?.mode & 0x1ff == 0
+        for name in ["file", "empty", "full", "closed", "to-file", "to-empty", "to-full", "to-nothing"] {
+            assert is_refused("$at/$name", .Png)
+        }
+        assert !is_refused("$at/new", .Png)
+        for name in ["empty", "full", "closed"] { assert is_refused("$at/$name", .Mp4) }
+        for name in ["file", "to-file", "to-nothing", "new"] { assert !is_refused("$at/$name", .Mp4) }
     }
 }
 
 /// PNG files in a new folder. The folder gets its name when all of them are there.
 priv fn pngs(job: Job, signals: std.sys.SignalWatcher, output: str) -> Summary
-    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+    needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks } fails { Stopped } {
     let .Some(folder) = job.pngs else { fail stopped(problem("BV9003", "render", "there is no folder for the frames", "")) }
-    if !is_free(output)? { fail stopped(problem("BV6020", output, "this is a file, or a folder that is not empty", "Give the name of a new folder.")) }
     defer remove_all(folder)
     let sink = Sink.new(.None)
     defer sink.close()
     let summary = run_frames(job, signals, mut sink)?
-    // This takes the place of an empty folder, and fails if somebody put a file into it meanwhile.
+    // This fails if somebody made something with the name and content meanwhile.
     std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
     summary
 }
@@ -115,16 +139,19 @@ priv fn compositions(p: Project, props: str) -> str needs { bvideo.js.Engine } f
     rt.compositions(props)?
 }
 
-priv fn run(o: Options) -> Vec<Found> needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.tasks.Tasks } fails { Stopped } {
+priv fn run(o: Options) -> Vec<Found> needs { bvideo.encode_mac.Apple, bvideo.js.Engine, bvideo.openh264.Native, std.Unsafe, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks } fails { Stopped } {
     let start = std.perf.now_ns()
+    check_name(o)?
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV9003", "signals", "Ctrl-C cannot be watched: ${kind.message()}", "")) }
+    defer close_signals(move signals)
     let folder = beside(o.output, "bundle")
     defer remove_all(folder)
-    let (job, warnings) = prepare(o, folder)?
+    // The bundler gets Ctrl-C too, and then fails. That is no problem of the project.
+    let prepared = try prepare(o, folder)
+    if is_interrupted(signals) { fail interrupted() }
+    let (job, warnings) = prepared?
     let bundled = std.perf.now_ns()
-    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV9003", "signals", "Ctrl-C cannot be watched: ${kind.message()}", "")) }
-    let done = if o.kind == .Png { try pngs(job, signals, o.output) } else { try save_video(job, signals, o.output) }
-    std.sys.Signals.close(move signals) catch { std.sys.IoError { .. } => {} }
-    let summary = done?
+    let summary = if o.kind == .Png { pngs(job, signals, o.output)? } else { save_video(job, signals, o.output)? }
     save_extras(o, job, summary, start, bundled)?
     collect(mut warnings, summary.found.clone())
     warnings
