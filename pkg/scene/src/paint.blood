@@ -378,7 +378,12 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
 
 /// `feature` is what a report about its edges names.
 fn Painter.push_clip(mut p: Painter, at: u64, feature: str, shape: bvideo.contract.RoundedRect) {
-    p.cut_by.push(CutBy { feature: feature.clone(), source: p.boxes[at].source.clone() })
+    p.push_clip_of(p.boxes[at].source.clone(), feature, shape)
+}
+
+/// The same for an inline element, which has no box of its own: with its place in the project.
+fn Painter.push_clip_of(mut p: Painter, move source: Option<bvideo.contract.SourcePos>, feature: str, shape: bvideo.contract.RoundedRect) {
+    p.cut_by.push(CutBy { feature: feature.clone(), source })
     p.commands.push(.PushClip { shape })
 }
 
@@ -1036,9 +1041,9 @@ fn Painter.ring(mut p: Painter, images: Vec<ImageFacts>, at: u64, part: Fragment
     let edge = square(rounded_box(p.sites[at].x + part.x, p.sites[at].y + part.y, part.width, part.height, SQUARE))
     p.check_depth(at, "border-radius")
     if !p.cut_piece(at, part.look, place) { return }
-    p.commands.push(.PushClip { shape: edge })
-    p.commands.push(.PushClip { shape: without_ends(edge, part, 0.0) })
-    p.commands.push(.PushClip { shape: without_ends(edge, part, FAR) })
+    for shape in [edge, without_ends(edge, part, 0.0), without_ends(edge, part, FAR)] {
+        p.push_clip_of(p.boxes[at].paragraph.looks[part.look].source.clone(), "border-radius", shape)
+    }
     let new = p.stand_in(at, long, move s)
     p.decorate(images, new)
     p.drop_stand_in()
@@ -1056,7 +1061,8 @@ fn Painter.cut_piece(mut p: Painter, at: u64, look: u64, place: Extent) -> bool 
         p.found.warning("BV5013", "an inline element over several lines", "it is turned or skewed, so the picture may differ. Look at the edges of its pieces: they can be smoother than in Chromium", p.boxes[at].paragraph.looks[look].source.clone(), "Keep the element on one line, or remove its shadow, gradient and round corners.")
     }
     if cut.right <= cut.left || cut.bottom <= cut.top { return false }
-    p.commands.push(.PushClip { shape: bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(cut.left), y: f(cut.top), width: f(cut.right - cut.left), height: f(cut.bottom - cut.top) }, radii: SQUARE_RADII } })
+    let shape = bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(cut.left), y: f(cut.top), width: f(cut.right - cut.left), height: f(cut.bottom - cut.top) }, radii: SQUARE_RADII }
+    p.push_clip_of(p.boxes[at].paragraph.looks[look].source.clone(), "an inline element over several lines", shape)
     true
 }
 
