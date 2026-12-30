@@ -14,7 +14,8 @@ priv linear struct Helper { thread: std.sys.Thread<()>, page: std.sync.Shared<st
 
 /// What the helper needs for an answer. The worker lends its state while the script makes a frame, and this has a stand-in at all other
 /// times. The script waits for each answer. Only if it reaches a limit of time does it end before the answer, and then the worker waits
-/// for the lock.
+/// for the lock. That late answer reaches no other question: `expects` in `pkg/js/c/desk.c` takes one only while the desk waits for it, and the
+/// helper hears the next question only after it.
 priv struct Page { w: Worker, is_lent: bool = false, n: u32, time: Option<f64>, found: Vec<Found> }
 
 priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.Mutex<Page>>, project: Content, width: u32, height: u32 }
