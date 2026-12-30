@@ -177,10 +177,10 @@ The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a n
 - **Opacity** of a stop, a fill or a stroke is multiplied into `a`.
 - **Offsets** are cut to 0 to 1, and raised to the one before if they are below it.
 - **One stop** is Solid.
-- **A gradient without a length** is Solid: a linear one whose ends are equal, and a radial one whose two radii are 0 and whose focus is the centre. With pad it has the last colour, as [SVG 2](https://www.w3.org/TR/SVG2/pservers.html) says. With reflect and repeat SVG 2 says the last colour too, but Chromium shows the mean over `t` from 0 to 1, and so do we. Each channel and alpha have their own mean, and are multiplied after that.
+- **A gradient without a length** is Solid: a linear one whose ends are equal, and a radial one whose two radii are 0 and whose focus is the centre. With pad it has the last colour, as [SVG 2](https://www.w3.org/TR/SVG2/pservers.html) says. With reflect and repeat SVG 2 says the last colour too, but Chromium shows the mean over `t` from 0 to 1, and so do we. Each sRGB-encoded channel and alpha have their own mean, and are multiplied after that. This holds for `mix` 4 too. The channels are not cut before the mean, and below 0 the curve is mirrored.
 - **The colour after the `url()`**, or nothing if there is none, is painted if the determinant of the transform is 0, or if `gradientUnits` is `objectBoundingBox` and the box of the shape has no width or no height. This holds whatever the stops are.
 - **Nothing is painted**, even with a colour after the `url()`, for two radii of 0 with a focus that is not the centre, and without stops.
-- **Reported, not sent:** a focus almost on the circle, as above, with the advice to move `fx` and `fy` inward, two equal circles, `color-interpolation: linearRGB`, and a stop with a newer form of colour, such as `oklch()`. If one stop has such a colour, Chromium mixes the whole gradient in oklab, without multiplying by alpha first.
+- **Reported, not sent:** a focus almost on the circle, as above, with the advice to move `fx` and `fy` inward, two equal circles, `color-interpolation: linearRGB`, and a refused stop, as above.
 
 **Gradients of CSS.** The writer turns them into a paint like this:
 

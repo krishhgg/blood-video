@@ -6,7 +6,7 @@ priv fn stop(offset: f32, r: f32, g: f32, b: f32, a: f32) -> bvideo.contract.Pla
 
 priv fn from_red_to_blue() -> Vec<bvideo.contract.PlainStop> { [stop(0.0, 1.0, 0.0, 0.0, 1.0), stop(1.0, 0.0, 0.0, 1.0, 1.0)] }
 
-priv fn gradient(shape: GradientShape) -> Gradient { Gradient { shape, box: .None, transform: SAME, spread: .Pad, stops: from_red_to_blue(), linear_rgb: false } }
+priv fn gradient(shape: GradientShape) -> Gradient { Gradient { shape, box: .None, transform: SAME, spread: .Pad, stops: from_red_to_blue(), oklab: false, linear_rgb: false } }
 
 priv fn across() -> Gradient { gradient(.Linear { start: at(10.0, 0.0), end: at(30.0, 0.0) }) }
 
@@ -61,19 +61,38 @@ test "a gradient without a length has one colour, as in Chromium" {
     let half_clear: Vec<bvideo.contract.PlainStop> = [stop(0.2, 1.0, 0.0, 0.0, 0.3), stop(0.7, 0.0, 0.0, 1.0, 0.9)]
     let at_the_end: Vec<bvideo.contract.PlainStop> = [stop(1.0, 1.0, 0.0, 0.0, 1.0), stop(1.0, 0.0, 0.0, 1.0, 1.0)]
     // Pixels of Chromium on white, with pad and with the other two.
-    let cases: Vec<(Vec<bvideo.contract.PlainStop>, [i64; 3], [i64; 3])> = [
-        (clear_end, [255, 255, 255], [191, 127, 191]), (uneven, [0, 0, 255], [115, 64, 153]), (half_clear, [25, 25, 255], [166, 94, 182]), (at_the_end, [0, 0, 255], [255, 0, 0]),
+    let cases: Vec<(bool, Vec<bvideo.contract.PlainStop>, [i64; 3], [i64; 3])> = [
+        (false, clear_end, [255, 255, 255], [191, 127, 191]), (false, uneven, [0, 0, 255], [115, 64, 153]), (false, half_clear, [25, 25, 255], [166, 94, 182]), (false, at_the_end, [0, 0, 255], [255, 0, 0])
+        // Newer forms of colour, also outside of sRGB. The mean is not taken in Oklab, and not of cut channels.
+        (true, [stop(0.0, 0.7, 0.1, 0.05, 1.0), stop(1.0, 0.5, -0.05, -0.1, 1.0)], [24, 105, 158], [121, 117, 139])
+        (true, [stop(0.2, 0.75, -0.2, 0.14, 1.0), stop(0.7, 0.45, 0.25, -0.2, 0.6)], [195, 102, 214], [112, 101, 154])
+        (true, [stop(0.0, 0.3, 0.2, -0.25, 0.25), stop(0.5, 0.9, -0.25, 0.2, 1.0), stop(1.0, 0.6, 0.25, 0.15, 0.0)], [255, 255, 255], [158, 170, 112])
     ]
-    for (stops, pad, other) in cases {
+    for (oklab, stops, pad, other) in cases {
         for spread in [bvideo.contract.Spread.Pad, .Reflect, .Repeat] {
             for shape in [GradientShape.Linear { start: at(5.0, 5.0), end: at(5.0, 5.0) }, .Radial { focus: at(5.0, 5.0), focus_radius: 0.0, centre: at(5.0, 5.0), radius: 0.0 }] {
-                let .Some(got) = on_white(paint_of(Gradient { spread, stops: stops.clone(), ..gradient(shape) }, 1.0)) else { assert false; return }
+                let .Some(got) = on_white(paint_of(Gradient { spread, oklab, stops: stops.clone(), ..gradient(shape) }, 1.0)) else { assert false; return }
                 let want = if spread is .Pad { pad } else { other }
                 // Chromium rounds alpha before it blends.
                 for c in 0..3u64 { assert (got[c] - want[c]).abs() <= 1 }
             }
         }
     }
+}
+
+test "with a newer form of colour the stops go on in Oklab, as they are" {
+    // The first lies outside of sRGB.
+    let stops: Vec<bvideo.contract.PlainStop> = [stop(0.0, 0.75, -0.2, 0.14, 1.0), stop(1.0, 0.45, 0.25, -0.2, 0.5)]
+    for g in [across(), around(45.0, 0.0, 10.0)] {
+        let .Paint { paint: .Linear { mix, stops: got, .. } | .Radial { mix, stops: got, .. } } = paint_of(Gradient { oklab: true, stops: stops.clone(), ..g }, 1.0) else { assert false; return }
+        assert mix is .PlainOklab && got == stops
+    }
+    // This one lies outside of sRGB, and its first cone is almost 0. Without a length nothing is mixed in Oklab.
+    let unsure: Vec<bvideo.contract.PlainStop> = [stop(0.0, 0.7, 0.0, 0.0, 1.0), stop(1.0, 0.1732, -0.2815, -0.2245, 1.0)]
+    for g in [across(), around(45.0, 0.0, 10.0)] { assert why(Gradient { oklab: true, stops: unsure.clone(), ..g }) == .Some(.UnsureOklab) }
+    assert why(Gradient { oklab: true, stops: unsure, ..gradient(.Linear { start: at(5.0, 5.0), end: at(5.0, 5.0) }) }) == .None
+    // One alone is converted. In Chromium this is rgb(24, 105, 158).
+    assert on_white(paint_of(Gradient { oklab: true, stops: [stop(0.3, 0.5, -0.05, -0.1, 1.0)], ..across() }, 1.0)) == .Some([24, 105, 158])
 }
 
 test "what is painted where there is no gradient" {
