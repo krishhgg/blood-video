@@ -38,6 +38,22 @@ test("the title card has 150 frames without a diagnostic, and it moves", () => {
   assert.match(text(expected.get(100)!), /The.*River.*Keeps.*Its.*Own.*Time/s);
 });
 
+test("the six harbour notes draw without a diagnostic, with the late text only in the second half", async () => {
+  const script = await bundled(join(fixture("harbour-notes"), "src/index.ts"));
+  for (const id of ["Wide", "Tall", "Small", "WideRich", "TallRich", "SmallRich"]) {
+    const host = await load(bareRealm(), script), replayer = new Replayer(), different = new Set<string>();
+    for (let at = 0; at < 60; at++) {
+      const { bytes, diagnostics } = await frame(host, id, at);
+      assert.deepEqual(diagnostics, [], `${id}, frame ${at}`);
+      const tree = JSON.stringify(replayer.apply(bytes).tree());
+      assert.equal(tree.includes("High water"), at >= 30, `${id}, frame ${at}`);
+      assert.ok(tree.includes("Harbour notes"), `${id}, frame ${at}`);
+      different.add(tree);
+    }
+    assert.ok(different.size > 40, `${id} moves`);
+  }
+});
+
 // The Math functions that engines round differently. The Blood engine replaces them after the bundle could have kept the old ones,
 // so this does the same, with functions that are only good enough to be equal everywhere.
 const SHARED_MATH = `{
