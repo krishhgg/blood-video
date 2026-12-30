@@ -411,7 +411,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 steps.push(Step.Glyphs { text })
             },
         }
-        count_step(list.commands[i], i, if steps.len() > before { steps } else { [] }, mut groups, mut fences, cull, matrix, w, h)
+        // Two calls: an `if` that gives the list would copy all of it for each command.
+        if steps.len() > before { count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h) } else { count_step(list.commands[i], i, [], mut groups, mut fences, cull, matrix, w, h) }
     }
     Prepared { steps, area: NO_AREA, end: list.commands.len() }
 }
