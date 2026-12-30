@@ -131,6 +131,11 @@ test("where nothing is drawn, the picture is transparent", async () => {
   await page.close();
 });
 
+test("react-dom/server is the one for browsers", async () => {
+  const found = await texts(1, `import { renderToString } from "react-dom/server"; const Main = () => <p>{renderToString(<b>drawn</b>)}</p>;`);
+  assert.deepEqual(found, ["<b>drawn</b>"]);
+});
+
 test("motion moves with the frames", async () => {
   const main = `import { motion } from ${JSON.stringify(join(REPO, "node_modules/motion/dist/es/react.mjs"))};
     const Main = () => <motion.div id="box" style={{ width: 10, height: 10 }} initial={{ opacity: 0, x: 0 }} animate={{ opacity: 1, x: 100 }} transition={{ duration: 0.4, ease: "linear" }} />;`;

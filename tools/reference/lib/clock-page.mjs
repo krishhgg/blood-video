@@ -20,11 +20,9 @@ function apiModule() {
 export async function clockPages({ entry, publicFolder }) {
   if (!existsSync(entry)) throw new Error(`There is no file ${entry}`);
   let esbuild;
-  let resolveReact;
   try {
     esbuild = createRequire(join(REPO, "packages/dev-bundler/package.json"))("esbuild");
-    resolveReact = createRequire(join(API, "package.json")).resolve;
-    resolveReact("react-dom/client");
+    createRequire(join(API, "package.json")).resolve("react-dom/client");
   } catch (error) {
     if (error.code !== "MODULE_NOT_FOUND") throw error;
     throw new Error("Run `npm ci` in the root of the repository first");
@@ -44,8 +42,8 @@ export async function clockPages({ entry, publicFolder }) {
       build.onResolve({ filter: /^\.\/tree\.ts$/ }, ({ resolveDir }) => (resolveDir === join(API, "src") ? { path: "problems", namespace: "reference" } : undefined));
       build.onResolve({ filter: /^blood-video-tools$/ }, () => ({ path: join(import.meta.dirname, "page-tools.mjs") }));
       build.onResolve({ filter: /^blood-video-api\// }, ({ path }) => ({ path: join(API, "src", `${path.slice("blood-video-api/".length)}.ts`) }));
-      // One React for all, the one that our renderer uses too.
-      build.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({ path }) => ({ path: resolveReact(path) }));
+      // One React for all, the one that our renderer uses too. esbuild looks it up, because Node would give its own files for react-dom/server.
+      build.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({ path, kind, pluginData }) => (pluginData === "found" ? undefined : build.resolve(path, { resolveDir: API, kind, pluginData: "found" })));
       build.onLoad({ filter: /.*/, namespace: "reference" }, ({ path }) => ({ contents: virtual[path], resolveDir: API, loader: "js" }));
     },
   };
