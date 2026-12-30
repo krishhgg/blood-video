@@ -13,7 +13,7 @@ priv fn declarations(text: str) -> Vec<Named> {
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
     let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
-    read_style(style, Style { text: move parent }, mut found, .None)
+    read_style([], style, Style { text: move parent }, mut found, .None)
 }
 
 priv fn styled(text: str) -> Style {
@@ -229,8 +229,6 @@ test "elements, attributes and classes" {
     for tag in ["div", "span", "img", "br"] { assert element_refusals(element(tag, [], " ")) == [] }
     assert element_refusals(element("video", [], ""))[0].starts_with("a.tsx:4:5: error[BV3020]: <video>: ")
     assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
-    assert element_refusals(element("h2", [], ""))[0].contains("Use a <div> instead")
-    assert element_refusals(element("strong", [], ""))[0].contains("Use a <span> instead")
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
     assert element_refusals(element("img", fine, "")) == []
     for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("width", "3")] {

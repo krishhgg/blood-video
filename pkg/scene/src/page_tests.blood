@@ -37,8 +37,9 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         for i in 1..parts.len() {
             if parts[i - 1] == "style=" {
                 for d in declarations(parts[i]) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
-            } else if parts[i - 1] == "src=" || parts[i - 1] == "lang=" {
-                ops.push(.SetAttribute { id, name: if parts[i - 1] == "src=" { "src" } else { "lang" }, value: parts[i].clone() })
+            }
+            for name in ["src", "lang", "href", "title"] {
+                if parts[i - 1] == "$name=" { ops.push(.SetAttribute { id, name: name.clone(), value: parts[i].clone() }) }
             }
         }
         ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })

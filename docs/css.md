@@ -24,7 +24,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex` |
+| `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
 | `padding` and its sides | length, `%` |
@@ -46,8 +47,9 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `transform-origin` | one or two values |
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
-| `font-size` | length, `%` |
-| `font-weight` | `normal`, `bold`, whole numbers from 1 to 1000 |
+| `font-size` | length, `%`, `smaller`, `larger` |
+| `font-style` | `normal`, `italic` |
+| `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length |
@@ -87,7 +89,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
-- **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
+- **BV4005:** the bold or the italic file is missing, or two loaded files have the same family, weight and style. Artificial bold and slanted text are not supported.
 - **BV4006:** the font has no glyph for a character, or needs a font feature that is not supported.
 
 These are refused with BV5001:
@@ -155,6 +157,40 @@ Drawn with the warning BV5013:
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
+## Tags
+
+These have the styles that a browser gives them, from the [HTML standard, "Rendering"](https://html.spec.whatwg.org/multipage/rendering.html#non-replaced-elements). `own_styles` in `tags.blood` has the values.
+
+| Tag | Starts with |
+|---|---|
+| `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`, `search`, `hgroup`, `figcaption` | `display: block` |
+| `h1` to `h6` | also bold, with a size of 2, 1.5, 1.17, 1, 0.83 and 0.67 em, and margins above and below |
+| `p` | also margins of 1em above and below |
+| `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
+| `strong`, `b` | `font-weight: bolder` |
+| `em`, `i`, `cite`, `dfn`, `var` | `font-style: italic` |
+| `address` | `display: block` and `font-style: italic` |
+| `small`, `big` | the size divided by 1.2, or 1.2 times as large |
+| `ul`, `ol`, `menu`, `dir` | `display: block`, 40 px of padding at the left, a marker for each item, and margins of 1em above and below. In another list, at any depth, they have no margins. |
+| `li` | `display: list-item` |
+| `dl`, `dt`, `dd` | `display: block`. `dl` has the margins of the other lists, `dd` one of 40 px at the left. |
+| `a` with `href` | blue and underlined, see below |
+| `u`, `ins`, `s`, `del`, `strike`, `abbr` with `title` | a line under or through the text, see below |
+| `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
+| `mark` | black on yellow |
+| `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
+| `img`, `br` | see [Layout](#layout) and [Text](#text) |
+
+- **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
+- **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
+- **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
+- **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
+- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
+- **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
+- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
+- **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
+- **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -169,7 +205,11 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
-`words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
+
+`record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
+
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

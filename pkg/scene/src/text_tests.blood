@@ -52,6 +52,9 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
     let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
     let fonts = faces()?
     fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
+    if file == "lists.txt" {
+        for (weight, name) in [(400u32, "Regular"), (700, "Bold")] { fonts.push(Face { family: "Poppins", weight, italic: true, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-$name.ttf")?)? }) }
+    }
     let (refused, inexact) = (0u64, 0u64)
     let wrong: Vec<str> = []
     for i in 0..lines.len() / 3 {

@@ -4,13 +4,18 @@
 //   node pkg/scene/testdata/record_text.mjs random > pkg/scene/testdata/text.txt
 //   node pkg/scene/testdata/record_text.mjs edges 3 150 > pkg/scene/testdata/edges.txt
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
+//   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
+//   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
 // layouts. "edges" makes boxes that are as wide as the text up to the end of one of its letters, or a
 // few 1/64 px more or less, with elements that start and end with spaces. "spacing" has letter spacing on
 // texts with the narrow space of "1 000", in a font that has all of its characters, from
-// pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too.
+// pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too. "tags" has headings,
+// paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
+// "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
+// choice shows.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -153,9 +158,129 @@ function spacingLayouts() {
   return out;
 }
 
+/** Chosen layouts, then random trees that the HTML parser leaves as they are. */
+function tagLayouts() {
+  const box = (inner, style = "") => `<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; ${style}">${inner}</div></div>`;
+  const tag = (name, inner, style) => `<${name}${style ? ` style="${style}"` : ""}>${inner}</${name}>`;
+  const headings = ["h1", "h2", "h3", "h4", "h5", "h6"];
+  const sections = ["section", "article", "nav", "aside", "main", "header", "footer", "search", "hgroup"];
+  const blocks = [...headings, "p", "blockquote", "figure", "figcaption", ...sections];
+  const inlines = ["strong", "b", "mark", "time", "data"];
+  const out = [];
+  for (const name of blocks) for (const own of ["", "margin: 0", "font-weight: 400", "font-size: 24px", "font-size: 0.8em; margin-top: 1em"]) out.push(box(tag(name, "Ada", own) + tag("div", "To")));
+  for (const name of inlines) for (const own of ["", "font-weight: 400", "background-color: transparent; color: currentcolor"]) out.push(box(`Va ${tag(name, "Ada", own)}To`));
+  // Bold in bold, and in headings.
+  for (const [a, b] of [["strong", "strong"], ["b", "strong"], ["strong", "span"], ["mark", "b"]]) out.push(box(`a ${tag(a, `To ${tag(b, "Ada")} Va`)} x`));
+  for (const name of headings) out.push(box(tag(name, `To ${tag("strong", "Ada")} ${tag("mark", "Va")}`)));
+  // Headings in sections, also two deep.
+  for (const name of sections) {
+    out.push(box(tag(name, tag("h1", "Ada") + tag("p", "To"))));
+    for (const inner of ["section", "article"]) out.push(box(tag(name, tag(inner, tag("h1", "Ada") + tag("h2", "To")))));
+  }
+  // Margins that touch, through the edges of a parent and through empty blocks, and those of flex items.
+  const texts = tag("h2", "Ada") + tag("p", "To") + tag("p", "Va");
+  for (const around of ["div", "section", "blockquote", "figure"]) for (const style of ["", "padding: 1px", "border: 1px solid red", "overflow: hidden", "height: 50px", "display: flex; flex-direction: column", "display: flex", "display: flex; flex-direction: column; gap: 10px"]) out.push(box(tag("div", "x") + tag(around, texts, style) + tag("div", "x")));
+  for (const empty of ["p", "h1", "h3", "section", "blockquote"]) out.push(box(tag("p", "Ada") + tag(empty, "") + tag("p", "To")), box(tag(empty, "") + tag("div", "To")), box(tag("div", "To") + tag("section", tag(empty, "") + tag(empty, "")) + tag("div", "To")));
+  for (const name of blocks) out.push(box(tag(name, "Ada", "flex: 1") + tag(name, "To", "margin: 0") + tag("strong", "x") + "a", "display: flex; align-items: center"));
+  // Products that reach a whole 1/64 px only after rounding to 32 bits.
+  for (const [name, size] of [["h6", 55.8], ["h6", 111.6], ["h5", 132.6]]) out.push(box(tag(name, "") + tag("div", "x"), `font-size: ${size}px; display: flex; flex-direction: column`));
+  for (const [width, size] of [[2.01, 12.5], [2.5, 8.9]]) out.push(box(tag("div", "", `width: ${width}em; height: 9px`), `font-size: ${size}px`));
+
+  const own = () => {
+    const styles = [];
+    const add = (chance, name, list) => some(chance) && styles.push(`${name}: ${pick(list)}`);
+    add(0.2, "margin", ["0", "0 0 0.5em", "10px", "0 auto", "-5px 0"]);
+    add(0.1, "margin-top", ["0", "1em", "-0.5em", "3px"]);
+    add(0.1, "margin-bottom", ["0", "2em"]);
+    add(0.15, "font-size", ["1em", "30px", "80%", "1.2rem"]);
+    add(0.15, "font-weight", ["400", "700", "normal", "bold", "bolder", "lighter", "900", "300"]);
+    add(0.15, "line-height", ["1", "1.2", "30px"]);
+    add(0.1, "padding", ["1px", "0.5em", "0 10px"]);
+    add(0.1, "width", ["200px", "50%"]);
+    add(0.1, "text-align", ["center", "right"]);
+    add(0.08, "display", ["flex"]);
+    return styles.join("; ");
+  };
+  const line = (depth) => {
+    let text = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      if (some(0.4) && depth < 3) text += tag(pick([...inlines, "span"]), line(depth + 1), some(0.3) ? pick(["font-weight: 400", "font-size: 1.2em", "color: red", "font-weight: lighter", "font-weight: bolder"]) : "");
+      else for (let k = 1 + Math.floor(next() * 4); k > 0; k--) text += gap().replace("\n", " ") + pick(words) + (some(0.5) ? " " : "");
+    }
+    return text;
+  };
+  const tree = (depth) => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const kind = next();
+      if (kind < 0.55 || depth > 3) inner += tag(pick([...headings, "p", "p", "p", "figcaption"]), some(0.1) ? "" : line(0), own());
+      else inner += tag(pick([...sections, "div", "blockquote", "figure"]), tree(depth + 1), some(0.3) ? pick(["display: flex", "display: flex; flex-direction: column; gap: 8px", "padding: 10px", "border: 2px solid red", "overflow: hidden"]) : own());
+    }
+    return inner;
+  };
+  while (out.length < Number(process.argv[4] ?? 250)) out.push(box(tree(0), `font-size: ${pick(["20px", "16px", "13.3px", "11px"])}; font-weight: ${pick(["400", "400", "700", "300", "500"])}`));
+  return out;
+}
+
+/** Lists without markers, and text in the other tags. */
+function listLayouts() {
+  const box = (inner, style = "") => `<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; list-style: none; ${style}">${inner}</div></div>`;
+  const tag = (name, inner, style = "") => `<${name}${name === "a" ? ' href="#a"' : ""}${style ? ` style="${style}"` : ""}>${inner}</${name}>`;
+  // An element in a list has the marker of its list again.
+  const list = (name, inner, style = "") => tag(name, inner, `list-style: none${style ? `; ${style}` : ""}`);
+  const inlines = ["em", "i", "cite", "dfn", "var", "small", "big", "label", "abbr", "strong", "a"];
+  const lists = ["ul", "ol", "menu"];
+  const out = [];
+  for (const name of inlines) for (const own of ["", "font-style: normal", "font-size: 24px", "font: italic 700 18px/1.5 'Poppins'"]) out.push(box(`Va ${tag(name, "Ada", [own, name === "a" ? "text-decoration: none" : ""].filter(Boolean).join("; "))}To`));
+  for (const name of [...lists, "dl", "address"]) for (const own of ["", "margin: 0", "padding: 0", "font-size: 24px", "font-size: smaller", "display: flex", "display: flex; flex-direction: column; gap: 4px"]) out.push(box(list(name, tag(name === "dl" ? "dd" : name === "address" ? "p" : "li", "Ada") + tag(name === "dl" ? "dt" : "div", "To"), own) + tag("div", "Va")));
+  for (const a of [...lists, "dl"]) for (const b of [...lists, "dl"]) out.push(box(list(a, tag("li", "Ada" + list(b, tag("li", "To"))) + tag("div", list(b, tag("li", "Va")))) + tag("p", "x")));
+  const own = () => {
+    const styles = [];
+    const add = (chance, name, values) => some(chance) && styles.push(`${name}: ${pick(values)}`);
+    add(0.2, "margin", ["0", "0 0 0.5em", "10px", "-5px 0"]);
+    add(0.2, "padding", ["0", "1px", "0 10px", "0.5em"]);
+    add(0.15, "font-size", ["1em", "30px", "80%", "smaller", "larger"]);
+    add(0.1, "line-height", ["1", "30px"]);
+    add(0.1, "font-style", ["italic", "normal"]);
+    add(0.1, "display", ["flex", "list-item", "block"]);
+    add(0.1, "width", ["200px", "50%"]);
+    add(0.05, "text-align", ["center"]);
+    return styles.join("; ");
+  };
+  const line = (depth) => {
+    let text = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const name = pick(inlines);
+      const css = [name === "a" ? "text-decoration: none" : "", some(0.3) ? pick(["font-weight: 400", "font-size: 1.2em", "font-style: normal", "font-style: italic", "font-size: larger"]) : ""].filter(Boolean).join("; ");
+      if (some(0.45) && depth < 3 && name !== "a") text += tag(name, line(depth + 1), css);
+      else if (name === "a" && depth === 0) text += tag(name, `${pick(words)} ${pick(words)}`, css);
+      else for (let k = 1 + Math.floor(next() * 4); k > 0; k--) text += gap().replace("\n", " ") + pick(words) + (some(0.5) ? " " : "");
+    }
+    return text;
+  };
+  const items = (depth) => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const kind = next();
+      if (kind < 0.15) inner += tag("dl", tag("dt", line(1), own()) + tag("dd", depth < 3 && some(0.4) ? blocks(depth + 1) : line(1), own()), own());
+      else inner += tag(pick(["li", "li", "li", "div"]), (some(0.85) ? line(0) : "") + (depth < 3 && some(0.4) ? blocks(depth + 1) : ""), own());
+    }
+    return inner;
+  };
+  const blocks = (depth) => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 2); n > 0; n--) inner += some(0.75) ? list(pick(lists), items(depth), own()) : some(0.5) ? tag("address", line(0), own()) : tag("p", line(0), own());
+    return inner;
+  };
+  while (out.length < Number(process.argv[4] ?? 400)) out.push(box(blocks(0), `font-size: ${pick(["20px", "16px", "13.3px", "11px"])}`));
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
+else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
+else if (process.argv[2] === "lists") layouts.push(...listLayouts());
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
@@ -164,6 +289,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
   await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
+  if (["lists", "again"].includes(process.argv[2])) await page.addStyleTag({ content: ["Regular", "Bold"].map((name) => `@font-face { font-family: Poppins; font-style: italic; font-weight: ${name === "Bold" ? 700 : 400}; src: url(${pathToFileURL(`${REPO}/fixtures/fonts/ptserif/PT_Serif-Web-${name}.ttf`).href}) }`).join(" ") });
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   return page;
 }
@@ -199,6 +325,9 @@ for (const html of layouts) {
   const page = await open();
   const [boxes, text] = await page.evaluate(async (html) => {
     document.body.innerHTML = html;
+    // The parser moves some tags, such as a <div> in a <p>. Then this is not the layout that we test.
+    const tags = (text) => text.match(/<\/?[a-z]\w*/g)?.join() ?? "";
+    if (tags(document.body.innerHTML) !== tags(html)) throw new Error(`The HTML parser changes ${html}`);
     await Promise.all([...document.images].map((i) => i.decode()));
     const units = (r) => [r.x, r.y, r.width, r.height].map((v) => v * 64).join(",");
     const boxes = [...document.body.querySelectorAll("*")].filter((e) => e.tagName !== "BR").map((e) => (e.getClientRects().length === 0 ? "-" : units(e.getBoundingClientRect())));

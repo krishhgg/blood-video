@@ -15,42 +15,52 @@ priv struct UnknownProperty {}
 @derive(Copy)
 priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
 
-/// A style while its declarations are applied, one after the other.
-priv struct Cascade { style: Style, sides: Four<Side> }
+/// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are those of
+/// the parent, which the properties of the same name count from.
+priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
 priv const WITHOUT_EFFECT: [(str, str); 26] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
-    ("font-style", "normal"), ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
+    ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
     ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
-/// The style of an element from its declarations. `start` is what it has without any. Reports
-/// each declaration that a browser might apply and this package does not.
-priv fn read_style(declarations: Vec<Named>, move start: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
-    let c = Cascade { style: move start, sides: Four.all(Side { solid: false, width: 3.0, color: .None }) }
+/// The style of an element from its declarations. `start` is what it has without any, and `own` are those
+/// that the browser has for its tag. Reports each declaration that a browser might apply and this package
+/// does not.
+priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
+    let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.color, start.text.weight)
+    let c = Cascade { style: move start, sides: Four.all(Side { solid: false, width: 3.0, color: .None }), size, has_size, color, weight }
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
     for first in [true, false] {
-        for d in declarations {
-            if (d.name == "font-size" || d.name == "color") != first { continue }
-            // Nothing reads custom properties, because `var()` is refused.
-            if d.name.starts_with("--") { continue }
-            try {
-                let v = Values.read(d.value)?
-                c.declare(d.name, mut v)?
-                v.finish()?
-            } catch {
-                BadValue { .. } => found.error("BV2002", "${d.name}: ${d.value}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for ${d.name}."),
-                UnknownProperty { .. } => found.error("BV2001", "${d.name}: ${d.value}", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
-            }
+        for (name, value) in own {
+            // A line under a link is not drawn, but nobody has to know if the project takes it away.
+            if is_first(name) == first && !declarations.any({ d => d.name == name || d.name == "text-decoration" && name == "text-decoration-line" }) { c.read(name, value, mut found, source) }
         }
+        for d in declarations { if is_first(d.name) == first { c.read(d.name, d.value, mut found, source) } }
     }
-    let Cascade { style, sides } = move c
+    let Cascade { style, sides, .. } = move c
     let color = style.text.color
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
+}
+
+priv fn is_first(name: str) -> bool { name == "font-size" || name == "color" }
+
+priv fn Cascade.read(mut c: Cascade, name: str, value: str, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+    // Nothing reads custom properties, because `var()` is refused.
+    if name.starts_with("--") { return }
+    try {
+        let v = Values.read(value)?
+        c.declare(name, mut v)?
+        v.finish()?
+    } catch {
+        BadValue { .. } => found.error("BV2002", "$name: $value", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for $name."),
+        UnknownProperty { .. } => found.error("BV2001", "$name: $value", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+    }
 }
 
 /// Widths go down to whole pixels, but not to none.
@@ -63,22 +73,22 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
     let em = c.style.text.size
     let current = c.style.text.color
     match name {
-        "color" => c.style.text.color = read_color(mut v, current)?,
-        // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
-        "font-size" => c.style.text.size = match read_length(mut v, em)? {
-            .Px(size) if size >= 0.0 => std.f64.min(size, MAX_FONT_SIZE),
-            .Percent(p) if p >= 0.0 => std.f64.min(em * p / 100.0, MAX_FONT_SIZE),
-            _ => fail BadValue {},
-        }.to_f32().to_f64(),
+        "color" => c.style.text.color = read_color(mut v, c.color)?,
+        "font-size" => read_font_size(mut v, mut c)?,
         "font-family" => c.style.text.families = read_families(mut v)?,
-        "font-weight" => c.style.text.weight = read_weight(mut v)?,
+        "font-weight" => c.style.text.weight = if v.take_word("bolder") { bolder(c.weight) } else if v.take_word("lighter") { lighter(c.weight) } else { read_weight(mut v)? },
+        "font-style" => c.style.text.italic = pick(mut v, [("normal", false), ("italic", true)])?,
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
+        "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
-        "display" => c.style.display = pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])?,
+        "display" => {
+            c.style.is_list_item = v.take_word("list-item")
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
+        },
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
@@ -169,6 +179,58 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
     }
 }
 
+/// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
+/// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second
+/// `inside` or `outside` is the name of a type. The only image that is read is `url("…")`, and `symbols()` is not read.
+priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails { BadValue } {
+    let is_all = name == "list-style"
+    let (nones, types, images, has_position) = (0u64, 0u64, 0u64, false)
+    while !v.is_empty() {
+        if v.take_word("none") {
+            nones += 1
+        } else if is_all && !has_position && (v.take_word("inside") || v.take_word("outside")) {
+            has_position = true
+        } else {
+            match v.next()? {
+                .Word { name: word, .. } => {
+                    if holds(NOT_A_FAMILY, word) { fail BadValue {} }
+                    types += 1
+                },
+                .Text(_) => types += 1,
+                .Open("url") => {
+                    let .Text(_) = v.next()? else { fail BadValue {} }
+                    v.expect(.Close)?
+                    images += 1
+                },
+                _ => fail BadValue {},
+            }
+        }
+    }
+    let parts = nones + types + images
+    let fits = match name {
+        "list-style" => types <= 1 && images <= 1 && parts <= 2 && (parts > 0 || has_position),
+        "list-style-type" => parts == 1 && images == 0,
+        _ => parts == 1 && types == 0,
+    }
+    if !fits { fail BadValue {} }
+    if name != "list-style-image" { s.has_marker = types == 1 || nones == 0 }
+    if name != "list-style-type" { s.has_marker_image = images == 1 }
+}
+
+priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
+    let is_em = !v.is_empty() && v.tokens[v.at] is .Dimension { unit: "em", .. }
+    // CSS Fonts 4, section 2.5, leaves the ratio of the words open. Recorded for 21 sizes, with a width of 30000em.
+    let (size, is_share) = if v.take_word("smaller") { (c.size / 1.2, true) } else if v.take_word("larger") { (c.size * 1.2, true) } else {
+        match read_extent(mut v, c.size)? {
+            .Px(px) => (px, is_em),
+            .Percent(p) => (c.size * p / 100.0, true),
+        }
+    }
+    // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
+    c.style.text.size = std.f64.min(size, MAX_FONT_SIZE).to_f32().to_f64()
+    c.style.text.has_size = c.has_size || !is_share
+}
+
 /// The value that belongs to the next word.
 priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
     for (word, value) in choices {
@@ -183,7 +245,8 @@ priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
         .Number { value: n, .. } if n == 0.0 => 0.0,
         .Dimension { number, unit } => match unit {
             "px" => number,
-            "em" => number * em,
+            // Rounded to 32 bits, as recorded in `testdata/tags.txt`. It decides where the product is a whole 1/64 px.
+            "em" => (number * em).to_f32().to_f64(),
             "rem" => number * ROOT_SIZE,
             _ => fail BadValue {},
         },
@@ -375,6 +438,11 @@ priv fn read_weight(mut v: Values) -> u32 fails { BadValue } {
     if n < 1.0 || n > 1000.0 || n.floor() != n { fail BadValue {} }
     n.to_u32()
 }
+
+/// CSS Fonts 4, section 2.2.1 "Relative Weights". Chromium gives the same for all weights in
+/// `testdata/tags.txt`.
+priv fn bolder(parent: u32) -> u32 { if parent < 350 { 400 } else if parent < 550 { 700 } else if parent < 900 { 900 } else { parent } }
+priv fn lighter(parent: u32) -> u32 { if parent < 100 { parent } else if parent < 550 { 100 } else if parent < 750 { 400 } else { 700 } }
 
 priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue } {
     if v.take_word("normal") { return .Normal }
