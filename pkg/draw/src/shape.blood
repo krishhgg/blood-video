@@ -160,51 +160,99 @@ priv fn step_of_clip(v: f64) -> f64 {
     std.f32.from_bits(size.to_bits() + 1).to_f64() - size.to_f64()
 }
 
-/// How much the edge of a clip can differ from Chromium's at most, in steps of 255, because the last digit decides where
+/// How much the edge of a clip can differ from Chromium's at most, in steps of 255, because the last digits decide where
 /// a side of it goes. 0 if no side is that close, or if it changes nothing. The caller should warn from 3 steps on: a flat
 /// area may differ by 2.
 ///
-/// The upper and the lower side of an upright clip go to 1/4 px. Half way between two quarters, Chromium may take the other
-/// one. If all four sides of a box are then on whole pixels, the left and the right one move too. A clip with round corners
-/// counts with its straight sides. For one that is turned this is 0.
+/// The upper and the lower side of an upright clip go to 1/4 px. Near the middle of two quarters, Chromium may take the
+/// other one. If all four sides of a box are then on whole pixels, the left and the right one move too. A clip with round
+/// corners counts with its straight sides. For one that is turned this is 0.
 ///
-/// `m` is the product of all open transforms in `f64`, and `nested` says that there are more than one. A product can look
-/// like a single transform, so the numbers do not tell. The product also does not show large moves that cancel each other
-/// out, such as 1000.3 and -1000.175 px: Chromium loses digits on the way, and this can then return 0 although the edge
-/// differs. All moves count that are still in the product, against the place of the side. The picture has `width` by `height` pixels. This does not know what
-/// the clip cuts off, or which other clips hide its edge.
-pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested: bool, width: u32, height: u32) -> u32 {
-    let matrix = Matrix { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
-    if !is_axial(matrix) { return 0 }
+/// `open` has all open transforms, the outermost first. How near a side has to be depends on their number and on how large
+/// the places are on the way: also moves that cancel each other out count with their size. The picture has `width` by
+/// `height` pixels. This does not know what the clip cuts off, or which other clips hide its edge.
+pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>, width: u32, height: u32) -> u32 {
+    match doubt_of(shape, open) {
+        .Some(d) => most_change(d, pixels_at(d.sides[0], d.sides[2], width), pixels_at(d.sides[1], d.sides[3], height)),
+        .None => 0,
+    }
+}
+
+/// The sides of a clip on the surface, the quarters where we put them, those where Chromium may put them, and how far it
+/// may be from our places before it rounds.
+priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4] }
+
+/// None if the clip is turned, or if it cannot be drawn.
+priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>) -> Option<Doubt> {
+    let m = IDENTITY
+    for t in open {
+        let .Some(next) = combine(m, t) else { return .None }
+        m = next
+    }
+    if !is_axial(m) { return .None }
     let square = is_box(shape.radii)
     let r = frame_of(shape)
-    let (p, q) = (place(matrix, r.from), place(matrix, r.to))
+    let (p, q) = (place(m, r.from), place(m, r.to))
+    let (far, wide) = (largest_on_the_way(open, r.from), largest_on_the_way(open, r.to))
     let sides = [p.x, p.y, q.x, q.y]
-    let ours = if square { quarters_of_clip(sides, nested) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
-    let others = ours
-    // Steps also get lost where a large number and a large move give a small place.
-    let move_by = [matrix.e, matrix.f, matrix.e, matrix.f]
+    let largest = [far.x, far.y, wide.x, wide.y]
+    let ours = if square { quarters_of_clip(sides, open.len() > 1) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
+    let (others, away) = (ours, [0.0f64; 4])
     for i in 0..4u64 {
+        away[i] = rounding_of(largest[i], open.len())
         if !square && i % 2 == 0 { continue }
-        let step = step_of_clip(std.f64.max(sides[i].abs(), std.f64.max(move_by[i].abs(), (sides[i] - move_by[i]).abs())))
         let half = to_step(sides[i] - 0.125, 4.0) + 0.125
-        let away = (sides[i] - half).abs()
-        let unsure = if nested { away <= UNSURE_MORE * step } else { away > 0.0 && away <= UNSURE_ONE * step }
-        if unsure { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
+        let gap = (sides[i] - half).abs()
+        // With one transform an exact tie is sure.
+        if gap <= away[i] && (open.len() > 1 || gap > 0.0) { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
     }
-    if others == ours { return 0 }
-    let drawn = sides_of_clip(sides, ours)
-    let (columns, rows) = (pixels_at(sides[0], sides[2], width), pixels_at(sides[1], sides[3], height))
+    .Some(Doubt { sides, ours, others, away })
+}
+
+/// The place of a point on the surface if nothing could cancel out: with the absolute value of every number. Whatever the
+/// order of the steps is, no number on the way is larger on the surface.
+priv fn largest_on_the_way(open: Vec<bvideo.contract.Transform>, p: Spot) -> Spot {
+    let at = Spot { x: p.x.abs(), y: p.y.abs() }
+    for i in 0..open.len() {
+        let m = matrix_of(open[open.len() - 1 - i])
+        at = Spot { x: m.a.abs() * at.x + m.c.abs() * at.y + m.e.abs(), y: m.b.abs() * at.x + m.d.abs() * at.y + m.f.abs() }
+    }
+    at
+}
+
+/// How far the rounding to `f32` after each step can move a place, if no number on the way is above `largest`.
+priv fn rounding_of(largest: f64, transforms: u64) -> f64 {
+    if transforms <= 1 { return UNSURE_ONE * step_of_clip(largest) }
+    if transforms <= 3 { return UNSURE_MORE * step_of_clip(largest) }
+    // One rounding moves it by at most 1/2^24 of that. We allow eight for each transform: an element goes to its place and to
+    // its origin, is scaled, and goes back, each with a product and a sum.
+    largest * transforms.to_f64() * 8.0 / 16777216.0
+}
+
+/// The most that one of these pixels can differ.
+priv fn most_change(d: Doubt, columns: Vec<f64>, rows: Vec<f64>) -> u32 {
+    if columns.is_empty() || rows.is_empty() { return 0 }
     let most = 0.0f64
-    // Each side can be the only one that Chromium moves.
-    for mask in 1..16u64 {
-        let quarters = ours
-        for i in 0..4u64 { if mask >> i & 1 == 1 { quarters[i] = others[i] } }
-        let other = sides_of_clip(sides, quarters)
-        for x in columns {
-            for y in rows {
-                let change = share_of(x, drawn[0], drawn[2]) * share_of(y, drawn[1], drawn[3]) - share_of(x, other[0], other[2]) * share_of(y, other[1], other[3])
-                most = std.f64.max(most, change.abs())
+    for i in 0..4u64 {
+        let near = (if i % 2 == 0 { columns } else { rows }).any { at => at <= d.sides[i] + d.away[i] && at + 1.0 >= d.sides[i] - d.away[i] }
+        if !near { continue }
+        // Then it can be more than one quarter.
+        if d.away[i] >= 0.125 { return 255 }
+        // The left and the right side go to 1/256 px.
+        if i % 2 == 0 && d.away[i] > 1.0 / 256.0 { most = std.f64.max(most, d.away[i] + 1.0 / 256.0) }
+    }
+    if d.others != d.ours {
+        let drawn = sides_of_clip(d.sides, d.ours)
+        // Each side can be the only one that Chromium moves.
+        for mask in 1..16u64 {
+            let quarters = d.ours
+            for i in 0..4u64 { if mask >> i & 1 == 1 { quarters[i] = d.others[i] } }
+            let other = sides_of_clip(d.sides, quarters)
+            for x in columns {
+                for y in rows {
+                    let change = share_of(x, drawn[0], drawn[2]) * share_of(y, drawn[1], drawn[3]) - share_of(x, other[0], other[2]) * share_of(y, other[1], other[3])
+                    most = std.f64.max(most, change.abs())
+                }
             }
         }
     }
@@ -212,7 +260,7 @@ pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested
 }
 
 /// How far a side can be from the middle of two quarters so that Chromium may take the other one, in steps of an `f32`.
-/// For one transform, and for nested ones. Of 7,932 sides recorded on Linux x86-64 the farthest were 0.9 and 3.0 steps away.
+/// For one transform, and for two or three. Of 7,932 sides recorded on Linux x86-64 the farthest were 0.9 and 3.0 steps away.
 priv const UNSURE_ONE: f64 = 2.0
 priv const UNSURE_MORE: f64 = 5.0
 

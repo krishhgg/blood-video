@@ -322,18 +322,19 @@ test "a clip without an area is not joined with a round one" {
     assert merged(none, tiny) is .None && merged(tiny, none) is .None
 }
 
-/// One line of clip-ties.tsv, drawn: the most that a pixel at a side differs from Chromium, and what we say about it.
-priv fn tie_case(line: str) -> (u32, u32) needs { std.tasks.Tasks } fails { Error } {
+/// One line of clip-ties.tsv, drawn. For each of the two sides: the most that a pixel at it differs from Chromium, and what
+/// we say about these pixels.
+priv fn tie_case(line: str) -> [(u32, u32); 2] needs { std.tasks.Tasks } fails { Error } {
     let field = line.split("\t")
     let across = field[0] == "across"
     let commands: Vec<bvideo.contract.Command> = []
-    let whole = IDENTITY
+    let open: Vec<bvideo.contract.Transform> = []
     let levels = field[1].split(";")
     for level in levels {
         let v = [n.to_f32() for n in numbers(level)]
         let t = if across { bvideo.contract.Transform { a: v[0], b: 0.0, c: 0.0, d: 1.0, e: v[1], f: 0.0 } } else { bvideo.contract.Transform { a: v[0], b: 0.0, c: 0.0, d: v[0], e: 0.0, f: v[1] } }
         commands.push(transform(t))
-        if combine(whole, t) is .Some(both) { whole = both }
+        open.push(t)
     }
     let ends = [n.to_f32() for n in numbers(field[2])]
     let shape = rounded(if across { box(ends[0], 0.0, ends[1], 20.0) } else { box(-200.0, ends[0], 900.0, ends[1]) }, ends[2], ends[2], ends[2], ends[2])
@@ -343,37 +344,44 @@ priv fn tie_case(line: str) -> (u32, u32) needs { std.tasks.Tasks } fails { Erro
     for _ in levels { commands.push(.PopTransform) }
     let (width, height) = if across { (240u32, 4u32) } else { (4u32, 240u32) }
     let frame = draw_once(small(width, height, move commands), [])?
-    let most = 0u32
+    let out: [(u32, u32); 2] = [(0, 0); 2]
+    let .Some(doubt) = doubt_of(shape, open) else { return out }
     for i in 3..5u64 {
+        let most = 0u32
         let seen = numbers(field[i])
         for k in 0..3u64 {
             let at = (seen[0].to_i64() + k.to_i64()).to_u64()
             let pixel = if across { (2 * 240 + at) * 4 } else { (at * 4 + 2) * 4 }
             most = std.num.max(most, (frame.bytes[pixel].to_i64() - seen[k + 1].to_i64()).abs().to_u32())
         }
+        let along: Vec<f64> = [seen[0] + k.to_f64() for k in 0..3u64]
+        let beside: Vec<f64> = [2.0]
+        out[i - 3] = (most, if across { most_change(doubt, along, beside) } else { most_change(doubt, beside, along) })
     }
-    (most, unsure_clip_steps(shape, [whole.a, whole.b, whole.c, whole.d, whole.e, whole.f], levels.len() > 1, width, height))
+    out
 }
 
 test "sides of clips half way between two quarters are right, or we say that they are unsure" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        // By kind: ties of upper and lower sides, others very near to one, ties of left and right sides, and
+        // Sides by kind: ties of upper and lower ones, others very near to one, ties of left and right sides, and
         // ties of upper and lower sides of clips with round corners.
         let (cases, wrong, warned) = ([0u64; 4], [0u64; 4], [0u64; 4])
         let lines = std.sys.Fs.read_text("pkg/draw/testdata/clip-ties.tsv")?.lines()
         for i in 0..lines.len() {
-            let (differs, told) = tie_case(lines[i])?
             let kind = i / 90
             cases[kind] += 1
-            if told > 2 { warned[kind] += 1 }
-            if differs > 2 {
-                wrong[kind] += 1
-                assert told + 1 >= differs
+            // Each side by itself, so that none is excused by the other one.
+            for (differs, told) in tie_case(lines[i])? {
+                if told > 2 { warned[kind] += 1 }
+                if differs > 2 {
+                    wrong[kind] += 1
+                    assert told + 1 >= differs
+                }
             }
         }
         assert cases == [90, 90, 90, 90]
-        assert wrong == [8, 1, 6, 17]
-        assert warned == [60, 41, 60, 60]
+        assert wrong == [8, 1, 11, 19]
+        assert warned == [73, 45, 103, 69]
     }
 }
 
@@ -388,13 +396,40 @@ test "nested transforms count as nested, also if their product looks like one" {
         let one = draw_once(small(4, 40, [scaled(2.0 * half), .PushClip { shape: clip }, paint, .PopClip, .PopTransform]), [])?
         // A top at 10.25 covers 3/4 of the row, and one at 10 all of it.
         assert nested.bytes[10 * 16] == 191 && one.bytes[10 * 16] == 255
-        let whole = [2.0 * half.to_f64(), 0.0, 0.0, 2.0 * half.to_f64(), 0.0, 0.0]
-        assert unsure_clip_steps(clip, whole, true, 4, 40) == 64
+        let open = [bvideo.contract.Transform { a: s, b: 0.0, c: 0.0, d: s, e: 0.0, f: 0.0 } for s in [2.0f32, half]]
+        assert unsure_clip_steps(clip, open, 4, 40) == 64
     }
 }
 
+/// One open transform, or the same inside of one that does nothing.
+priv fn opened(m: [f64; 6], nested: bool) -> Vec<bvideo.contract.Transform> {
+    let own = bvideo.contract.Transform { a: m[0].to_f32(), b: m[1].to_f32(), c: m[2].to_f32(), d: m[3].to_f32(), e: m[4].to_f32(), f: m[5].to_f32() }
+    if nested { [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }, own] } else { [own] }
+}
+
+test "a warning for a clip covers any number of transforms, and moves that cancel each other out" {
+    let clip = rounded(box(0.0, 14.0, 40.0, 1.0), 0.0, 0.0, 0.0, 0.0)
+    let scaled: fn(f32, f32) -> bvideo.contract.Transform = { s, y => bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: s, e: 0.0, f: y } }
+    // Step by step in `f32` the top is at 15.1250010, and in `f64` at 15.1249928. That is 7.6 steps below the middle.
+    let deep = [scaled(1.003872036933899, 0.0) for _ in 0..20u64]
+    assert unsure_clip_steps(clip, deep, 100, 100) == 64
+    // The same place with one transform is far enough from the middle.
+    assert unsure_clip_steps(rounded(box(0.0, 15.1249928, 40.0, 1.0), 0.0, 0.0, 0.0, 0.0), [scaled(1.0, 0.0)], 100, 100) == 0
+    // The sizes count, not only the number: 0.125 step by step, and 0.10000000149 in `f64`.
+    let back: fn(f32) -> Vec<bvideo.contract.Transform> = { far => [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f } for f in [far, 0.1f32, -far]] }
+    assert unsure_clip_steps(clip, back(1048576.0), 100, 100) == 255
+    assert unsure_clip_steps(clip, back(1024.0), 100, 100) == 0
+    // The left and the right side go to 1/256 px. A few of these are lost here, and nothing is at a quarter.
+    let across = [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e, f: 0.0 } for e in [16384.0f32, 0.3, -16384.0]]
+    let seen = unsure_clip_steps(clip, across, 100, 100)
+    assert seen >= 3 && seen < 10
+    // Far beside the picture nothing of that can be seen.
+    let outside = [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f } for f in [1048576.0f32, 0.1, 1048576.0]]
+    assert unsure_clip_steps(clip, outside, 100, 100) == 0
+}
+
 test "a warning for a clip tells what can change" {
-    let steps: fn(bvideo.contract.Rect, [f64; 6], bool) -> u32 = { r, m, nested => unsure_clip_steps(rounded(r, 0.0, 0.0, 0.0, 0.0), m, nested, 100, 100) }
+    let steps: fn(bvideo.contract.Rect, [f64; 6], bool) -> u32 = { r, m, nested => unsure_clip_steps(rounded(r, 0.0, 0.0, 0.0, 0.0), opened(m, nested), 100, 100) }
     let moved: fn(f64, f64) -> [f64; 6] = { x, y => [1.0, 0.0, 0.0, 1.0, x, y] }
     let r = box(10.0, 10.0, 20.0, 20.0)
     let step = 1.0 / 524288.0
@@ -411,18 +446,16 @@ test "a warning for a clip tells what can change" {
     assert steps(r, moved(0.125, 0.5), true) == 0 && steps(r, moved(0.125, 0.0), true) == 32
     // Half of the pixels beside it are also covered partly above and below.
     assert steps(box(10.0, 10.0, 0.5, 20.0), moved(0.0, 0.125), true) == 32
-    // A large move with a large place gives a small one, with the steps of the large ones.
-    assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.03), true) == 64
-    assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.05), true) == 0
-    // Moves of 1048576, 0.1 and -1048576 px give 0.125 step by step in `f32`. Their product does not show it, and no warning comes.
-    assert steps(r, moved(0.0, 0.1f32.to_f64()), true) == 0
+    // A large move with a large place gives a small one. Their sum is 199,990, which has steps of 1/64 px.
+    assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.07), true) == 64
+    assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.09), true) == 0
     // Turned by 90 degrees and mirrored, the sides are others.
     assert steps(r, [0.0, 1.0, -1.0, 0.0, 50.0, 0.125], true) == 64 && steps(r, [1.0, 0.0, 0.0, -1.0, 0.0, 50.125], true) == 64
     // Outside of the picture nothing changes, but sides far outside can cut a column in it.
     assert steps(box(10.0, 110.0, 20.0, 20.0), moved(0.0, 0.125), true) == 0
     assert steps(box(-500.0, 10.0, 5000.0, 20.0), moved(0.0, 0.125), true) == 64
     // With round corners left and right are never moved. Turned clips are not looked at.
-    let round: fn(f64, f64) -> u32 = { x, y => unsure_clip_steps(rounded(box(10.0, 10.0, 20.0, 20.0), 2.0, 2.0, 2.0, 2.0), [1.0, 0.0, 0.0, 1.0, x, y], true, 100, 100) }
+    let round: fn(f64, f64) -> u32 = { x, y => unsure_clip_steps(rounded(box(10.0, 10.0, 20.0, 20.0), 2.0, 2.0, 2.0, 2.0), opened([1.0, 0.0, 0.0, 1.0, x, y], true), 100, 100) }
     assert round(0.0, 0.125) == 64 && round(0.125, 0.0) == 0
     assert steps(r, [0.8, 0.6, -0.6, 0.8, 0.0, 0.125], true) == 0
 }
