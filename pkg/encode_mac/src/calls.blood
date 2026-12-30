@@ -5,19 +5,22 @@ namespace bvideo.encode_mac
 /// How long one call may take. A 2160p picture takes about 14 ms.
 pub const STUCK_MS: u64 = 60000
 
-/// In the place of the picture's number, for a call that is about no picture.
-priv const NO_PICTURE: u64 = 4294967295
+/// In the place of the picture's number: a call that opens an encoder, and one that is about sound.
+priv const OPENING: u64 = 4294967294
+priv const SOUND: u64 = 4294967293
 priv const LOW: u64 = 4294967295
 
 /// A call that takes too long.
 @derive(Copy, Eq, Show)
 pub struct StuckCall {
     pub ms: u64
-    /// The picture that the encoder has not answered, from 0 on. None while the encoder is opened.
+    /// The picture that the encoder has not answered, from 0 on. None while the encoder is opened, and for sound.
     pub picture: Option<u64>
+    /// Whether it is the encoder of the sound.
+    pub sound: bool
 }
 
-/// One for each video. The thread that encodes writes it, and any other can read it. End it with [[CallTime.close]].
+/// One for each video, for its pictures and its sound: one thread encodes both, so only one call runs at a time. That thread writes it, and any other can read it. End it with [[CallTime.close]].
 ///
 /// It holds 0, or the picture's number plus one in the upper half and the time of the start in the lower half.
 pub linear struct CallTime { priv running: std.sync.Shared<std.sync.Atomic<u64>> }
@@ -43,13 +46,16 @@ pub fn CallTime.stuck(c: CallTime, now: u64) -> Option<StuckCall> {
     // The other thread can have begun a call after `now` was read. That is no long call.
     if ms < STUCK_MS || ms > LOW / 2 { return .None }
     let picture = (held >> 32) - 1
-    .Some(StuckCall { ms, picture: if picture == NO_PICTURE - 1 { .None } else { .Some(picture) } })
+    .Some(StuckCall { ms, picture: if picture >= SOUND { .None } else { .Some(picture) }, sound: picture == SOUND })
 }
 
 fn CallTime.begin(c: CallTime, picture: Option<u64>, now: u64) {
-    let number = std.num.min(picture ?? NO_PICTURE, NO_PICTURE - 1)
-    c.running.with({ a => a.store((number + 1) << 32 | now & LOW, .SeqCst) })
+    c.store(if picture is .Some(n) { std.num.min(n, SOUND - 1) } else { OPENING }, now)
 }
+
+fn CallTime.begin_sound(c: CallTime, now: u64) { c.store(SOUND, now) }
+
+priv fn CallTime.store(c: CallTime, number: u64, now: u64) { c.running.with({ a => a.store((number + 1) << 32 | now & LOW, .SeqCst) }) }
 
 fn CallTime.end(c: CallTime) { c.running.with({ a => a.store(0, .SeqCst) }) }
 
@@ -67,7 +73,7 @@ test "only one call that takes a minute is stuck" {
     c.begin(.Some(7), 5000)
     // The clock stands still while the Mac sleeps, so the same time comes again and again.
     for now in [5000u64, 5000, 64999] { assert c.stuck(now).is_none() }
-    assert c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .Some(7) })
+    assert c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .Some(7), sound: false })
     c.end()
     assert c.stuck(65000).is_none()
     // Many short calls never add up.
@@ -82,9 +88,23 @@ test "a call without a picture, and one that began after the look at the clock" 
     let c = CallTime.new()
     defer c.close()
     c.begin(.None, 0)
-    assert c.stuck(59999).is_none() && c.stuck(60001) == .Some(StuckCall { ms: 60001, picture: .None })
+    assert c.stuck(59999).is_none() && c.stuck(60001) == .Some(StuckCall { ms: 60001, picture: .None, sound: false })
     c.begin(.Some(0), 100)
-    assert c.stuck(99).is_none() && c.stuck(60100) == .Some(StuckCall { ms: 60000, picture: .Some(0) })
+    assert c.stuck(99).is_none() && c.stuck(60100) == .Some(StuckCall { ms: 60000, picture: .Some(0), sound: false })
+}
+
+test "a call about sound is told apart from the pictures and from opening" {
+    let c = CallTime.new()
+    defer c.close()
+    c.begin_sound(5000)
+    assert c.stuck(64999).is_none() && c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .None, sound: true })
+    c.end()
+    assert c.stuck(65000).is_none()
+    // No picture's number is so large that it looks like one of the others.
+    for n in [SOUND - 1, SOUND, OPENING, 1 << 40] {
+        c.begin(.Some(n), 0)
+        assert c.stuck(60000) == .Some(StuckCall { ms: 60000, picture: .Some(SOUND - 1), sound: false })
+    }
 }
 
 test "the clock may pass the end of its lower half" {
@@ -92,7 +112,7 @@ test "the clock may pass the end of its lower half" {
     defer c.close()
     let start = 3 * (LOW + 1) - 10
     c.begin(.Some(3), start)
-    assert c.stuck(start + 59999).is_none() && c.stuck(start + 60000) == .Some(StuckCall { ms: 60000, picture: .Some(3) })
+    assert c.stuck(start + 59999).is_none() && c.stuck(start + 60000) == .Some(StuckCall { ms: 60000, picture: .Some(3), sound: false })
 }
 
 test "another thread sees the call" {
