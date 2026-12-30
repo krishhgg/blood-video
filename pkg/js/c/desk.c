@@ -235,6 +235,7 @@ static Kind answer_to(int32_t about) {
     switch (about) {
     case BVJS_ABOUT_COMPUTED:
     case BVJS_ABOUT_FETCH:
+    case BVJS_ABOUT_RULE:
         return TEXT;
     case BVJS_ABOUT_BODY:
     case BVJS_ABOUT_SOUND_SAMPLES:

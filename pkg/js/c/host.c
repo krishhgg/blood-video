@@ -748,6 +748,7 @@ static const char *const ASK_NAMES[] = {
     [BVJS_ABOUT_SIZES] = "sizes",           [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
     [BVJS_ABOUT_SOUND_LENGTH] = "soundLength", [BVJS_ABOUT_FETCH] = "fetch",           [BVJS_ABOUT_BODY] = "body",
     [BVJS_ABOUT_SOUND_RANGE] = "soundRange", [BVJS_ABOUT_SOUND_SAMPLES] = "soundSamples",
+    [BVJS_ABOUT_RULE] = "rule",
 };
 
 /* A text of a question, which JS_FreeCString must free, or NULL with an exception. */
@@ -841,7 +842,8 @@ static JSValue new_web_text(JSContext *ctx, const uint8_t *bytes, size_t len) {
  *   elements, so the operations wait for the next question of this kind or the end of the frame.
  * - bloodVideo.soundLength(asset), bloodVideo.soundRange(asset, channel) and bloodVideo.soundSamples(asset, channel, start, count)
  * - bloodVideo.fetch(requests) and bloodVideo.body(number, asText)
- * None of it is looked at. Returns the numbers of the answer, its text for `computed` and `fetch`, for `body` an ArrayBuffer or a text, and for
+ * - bloodVideo.rule(text)
+ * None of it is looked at. Returns the numbers of the answer, its text for `computed`, `fetch` and `rule`, for `body` an ArrayBuffer or a text, and for
  * `soundSamples` an ArrayBuffer. */
 static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
@@ -870,6 +872,9 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
         break;
     case BVJS_ABOUT_FETCH:
         asked = text_of(ctx, argv[0], name, "the requests as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_RULE:
+        asked = text_of(ctx, argv[0], name, "the rule as text", &question.name, &question.name_len);
         break;
     case BVJS_ABOUT_BODY:
         if (!whole_number(ctx, argv[0], UINT32_MAX, name, "the number of a body", &number)) {
