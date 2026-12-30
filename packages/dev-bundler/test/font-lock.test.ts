@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -80,6 +80,47 @@ test("a folder in the place of a font counts as missing", (t) => {
   rmSync(path);
   mkdirSync(path);
   assert.deepEqual(said(root), [`BV4010 fonts/poppins/400.ttf: this file is missing (listed in ${FONT_LOCK})`]);
+});
+
+test("names every file that the system cannot read, and goes on with the others", (t) => {
+  const { root, lock } = project(t);
+  const { license, files } = lock.families[0]!;
+  const [regular, bold] = files;
+  for (const path of [license.path, regular!.path]) {
+    rmSync(join(root, path));
+    symlinkSync(join(root, path), join(root, path));
+  }
+  rmSync(join(root, bold!.path));
+  assert.deepEqual(said(root), [
+    `BV4010 ${license.path}: this file cannot be read (ELOOP) (listed in ${FONT_LOCK})`,
+    `BV4010 ${regular!.path}: this file cannot be read (ELOOP) (listed in ${FONT_LOCK})`,
+    `BV4010 ${bold!.path}: this file is missing (listed in ${FONT_LOCK})`,
+  ]);
+});
+
+test("a file without permission to read it is named", { skip: process.getuid?.() === 0 || process.platform === "win32" }, (t) => {
+  const { root, lock } = project(t);
+  const { path } = lock.families[0]!.files[0]!;
+  chmodSync(join(root, path), 0);
+  assert.deepEqual(said(root), [`BV4010 ${path}: this file cannot be read (EACCES) (listed in ${FONT_LOCK})`]);
+  chmodSync(join(root, FONT_LOCK), 0);
+  assert.deepEqual(said(root), [`BV4009 ${FONT_LOCK}: cannot be read (EACCES)`]);
+});
+
+test("a lock file that is a link must lead to a file", (t) => {
+  const { root } = project(t);
+  const path = join(root, FONT_LOCK);
+  const contents = readFileSync(path);
+  for (const [target, message] of [
+    [FONT_LOCK, "cannot be read (ELOOP)"],
+    ["gone.json", "is a link to a file that is not there"],
+  ] as const) {
+    rmSync(path);
+    symlinkSync(target, path);
+    assert.deepEqual(said(root), [`BV4009 ${FONT_LOCK}: ${message}`]);
+  }
+  writeFileSync(join(root, "gone.json"), contents);
+  assert.deepEqual(said(root), []);
 });
 
 test("follows a link inside the project, but not out of it", (t) => {
@@ -171,5 +212,8 @@ test("refuses the same family or the same font twice", (t) => {
   save(root, { version: 0, families: [{ ...family, files: [regular, regular] }] });
   assert.deepEqual(said(root), [`BV4009 ${FONT_LOCK}: families[0].files[1]: has the same style, weight, subset and unicode_range as one before it`]);
   save(root, { version: 0, families: [{ ...family, files: [regular, { ...regular, unicode_range: "U+0100-02BA" }] }] });
+  assert.deepEqual(said(root), []);
+  // Ranges count as they are written.
+  save(root, { version: 0, families: [{ ...family, files: [{ ...regular, unicode_range: "U+41" }, { ...regular, unicode_range: "U+0041" }] }] });
   assert.deepEqual(said(root), []);
 });

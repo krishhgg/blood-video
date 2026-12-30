@@ -32,7 +32,7 @@
 - **style** is `normal` or `italic`.
 - **weight** is a whole number from 1 to 1000. A file holds one weight. Variable fonts need a later version of this format.
 - **subset** is the name of a set of characters, such as `latin`: lowercase letters, digits and hyphens. Several files can have the same one if their `unicode_range` differs.
-- **unicode_range** says which characters the file is for, as in CSS: `U+` and hexadecimal digits, one character or a range, separated by commas. The form with `?` is not supported.
+- **unicode_range** says which characters the file is for, as in CSS: `U+` and hexadecimal digits, one character or a range, separated by commas. The form with `?` is not supported. Whether two ranges are the same is decided by how they are written: `U+41` and `U+0041` count as different.
 - **path** is relative to the lock file and follows the rules for [paths in a bundle](bundle.md). The file must really lie inside the project, also if the path is a link.
 - **bytes** and **sha256** are as in a bundle.
 - **source** is the `https:` address that the file came from, or `null`. It is only for people. Nothing is loaded from it.
@@ -43,7 +43,7 @@ Unlike the other JSON formats here, this one is a file that people read, review 
 
 The reader is `readFontLock` in `packages/dev-bundler`. It reports everything it finds, not only the first problem:
 
-- **BV4009:** the lock file breaks one of the rules above. The files are then not checked.
-- **BV4010:** a listed file is missing, lies outside the project, or has other contents than the lock file says.
+- **BV4009:** the lock file breaks one of the rules above, cannot be read, or is a link that leads nowhere. The files are then not checked.
+- **BV4010:** a listed file is missing, cannot be read, lies outside the project, or has other contents than the lock file says.
 
 It does not look into the fonts. A file that is no font, or has another weight than the lock file says, is found later or not at all.

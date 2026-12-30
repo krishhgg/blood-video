@@ -1,5 +1,5 @@
 // The font lock file, version 0: docs/contracts/font-lock.md.
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { hashFile, isInside } from "./assets.ts";
 import { type Diagnostic, problem } from "./diagnostics.ts";
@@ -97,7 +97,7 @@ const LOCK = object({
   ),
 });
 
-/** Where the same thing is there twice. */
+/** Where the same thing is there twice. Ranges are compared as they are written. */
 function repeated(families: readonly LockedFamily[], wrong: Problems): void {
   const names = new Map<string, string>();
   for (const [index, { family, files }] of families.entries()) {
@@ -115,12 +115,24 @@ function repeated(families: readonly LockedFamily[], wrong: Problems): void {
   }
 }
 
+/** What the system says, without the message of Node, which has the full path in it. Any other error is a fault of ours. */
+function systemCode(error: unknown): string {
+  const code = error instanceof Error && "syscall" in error ? (error as NodeJS.ErrnoException).code : undefined;
+  if (code === undefined) throw error;
+  return code;
+}
+
 function fileProblem(root: string, { path, bytes, sha256 }: LockedFile): Diagnostic | null {
   const wrong = (message: string, fix: string) => problem("lockedFile", path, `${message} (listed in ${FONT_LOCK})`, fix);
   const file = join(root, path);
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return wrong("this file is missing", "Put it back from where the project is stored, such as its Git repository.");
-  if (!isInside(root, realPath(file))) return wrong("this is a link to a file outside the project", "Put the file itself into the project.");
-  const found = hashFile(file);
+  let found: { size: number; sha256: string };
+  try {
+    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return wrong("this file is missing", "Put it back from where the project is stored, such as its Git repository.");
+    if (!isInside(root, realPath(file))) return wrong("this is a link to a file outside the project", "Put the file itself into the project.");
+    found = hashFile(file);
+  } catch (error) {
+    return wrong(`this file cannot be read (${systemCode(error)})`, "Check the file, its permissions, and any links on the way to it.");
+  }
   if (found.size === bytes && found.sha256 === sha256) return null;
   const difference = found.size === bytes ? `the SHA-256 is ${found.sha256}, not ${sha256}` : `it has ${found.size} bytes, not ${bytes}`;
   return wrong(`this file has changed: ${difference}`, `Put the old file back. If the new one is right, write its size and SHA-256 into ${FONT_LOCK}.`);
@@ -134,15 +146,24 @@ export function readFontLock(projectRoot: string): { families: LockedFamily[]; p
     void problems.push(problem("fontLock", where === "" ? FONT_LOCK : `${FONT_LOCK}: ${where}`, message, "The format is in docs/contracts/font-lock.md."));
   const failed = () => ({ families: [], problems });
 
-  const target = statSync(join(root, FONT_LOCK), { throwIfNoEntry: false });
-  if (target === undefined) return failed();
-  if (!target.isFile()) {
-    wrong("", "must be a file");
+  const path = join(root, FONT_LOCK);
+  let contents: Buffer;
+  try {
+    // The link itself, because one that leads nowhere is a mistake and not a project without fonts.
+    if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return failed();
+    const target = statSync(path, { throwIfNoEntry: false });
+    if (!target?.isFile()) {
+      wrong("", target === undefined ? "is a link to a file that is not there" : "must be a file");
+      return failed();
+    }
+    contents = readFileSync(path);
+  } catch (error) {
+    wrong("", `cannot be read (${systemCode(error)})`);
     return failed();
   }
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(root, FONT_LOCK))));
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(contents));
   } catch (error) {
     wrong("", error instanceof SyntaxError ? `is not JSON: ${error.message}` : "is not UTF-8");
     return failed();
