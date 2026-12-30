@@ -1,0 +1,80 @@
+// One element that both React and the project's own code write to: the steps, and what the element should show after them.
+//
+// These expectations were written before anything was recorded. record.mjs runs the steps in Chrome with react-dom, and compares the real
+// element with a new one that has only what is expected here. So a style is right if every computed style is the same, whatever the order.
+// REFUSED is where Blood Video cannot say what a browser shows, so it reports an error. What Chrome shows there is only recorded.
+export const REFUSED = "refused";
+
+const render = (props) => ["render", props];
+const assign = (name, value) => ["assign", name, value];
+const setProperty = (name, value) => ["setProperty", name, value];
+const removeProperty = (name) => ["removeProperty", name];
+const setAttribute = (name, value) => ["setAttribute", name, value];
+const removeAttribute = (name) => ["removeAttribute", name];
+const text = (value) => ["text", value];
+const styled = (style, more = {}) => render({ style, ...more });
+
+/** After a step: the style as CSS text, all other attributes, and the text. What is not named is as it was after the step before. */
+export const CASES = [
+  // ---- A write stays until the same name is written again.
+  { name: "a write stays when React renders the same", steps: [[styled({ opacity: 1 }), { style: "opacity: 1" }], [assign("opacity", "0.5"), { style: "opacity: 0.5" }], [styled({ opacity: 1 }), {}]] },
+  { name: "a write stays when React changes another style", steps: [[styled({ opacity: 1, color: "red" }), { style: "opacity: 1; color: red" }], [assign("opacity", "0.5"), { style: "color: red; opacity: 0.5" }], [styled({ opacity: 1, color: "blue" }), { style: "color: blue; opacity: 0.5" }]] },
+  { name: "React wins when it changes the same style", steps: [[styled({ opacity: 1 }), { style: "opacity: 1" }], [assign("opacity", "0.5"), { style: "opacity: 0.5" }], [styled({ opacity: 0.8 }), { style: "opacity: 0.8" }], [styled({ opacity: 0.8 }), {}]] },
+  { name: "React writes the value that the project has written", steps: [[styled({ opacity: 1 }), { style: "opacity: 1" }], [assign("opacity", "0.5"), { style: "opacity: 0.5" }], [styled({ opacity: 0.5 }), {}], [styled({ opacity: 1 }), { style: "opacity: 1" }]] },
+  { name: "another value with the same text counts as a change for React", steps: [[styled({ opacity: 1 }), { style: "opacity: 1" }], [assign("opacity", "0.5"), { style: "opacity: 0.5" }], [styled({ opacity: "1" }), { style: "opacity: 1" }]] },
+  { name: "a new style that React never had stays", steps: [[styled({}), { style: "" }], [assign("transform", "translateX(10px)"), { style: "transform: translateX(10px)" }], [styled({ color: "red" }), { style: "transform: translateX(10px); color: red" }], [render({}), { style: "transform: translateX(10px)" }]] },
+  { name: "React takes away a style that the project has written", steps: [[styled({ opacity: 1, color: "red" }), { style: "opacity: 1; color: red" }], [assign("opacity", "0.5"), { style: "color: red; opacity: 0.5" }], [styled({ color: "red" }), { style: "color: red" }], [styled({ color: "red", opacity: 1 }), { style: "color: red; opacity: 1" }]] },
+  { name: "React has no style any more", steps: [[styled({ opacity: 1 }), { style: "opacity: 1" }], [assign("opacity", "0.5"), { style: "opacity: 0.5" }], [render({}), { style: "" }]] },
+
+  // ---- Taking away.
+  { name: "an empty text takes the style away", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", ""), { style: "" }], [styled({ opacity: 0.4 }), {}], [styled({ opacity: 0.3 }), { style: "opacity: 0.3" }]] },
+  { name: "null takes the style away", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", null), { style: "" }]] },
+  { name: "removeProperty()", steps: [[styled({ backgroundColor: "red", width: 10 }), { style: "background-color: red; width: 10px" }], [removeProperty("background-color"), { style: "width: 10px" }], [removeProperty("height"), {}]] },
+  { name: "removeProperty() does not know camel case", steps: [[styled({ backgroundColor: "red" }), { style: "background-color: red" }], [removeProperty("backgroundColor"), {}]] },
+
+  // ---- Names.
+  { name: "setProperty() with a custom property", steps: [[styled({ "--a": 1 }), { style: "--a: 1" }], [setProperty("--a", "2"), { style: "--a: 2" }], [setProperty("--B", " x "), { style: "--a: 2; --B: x" }], [removeProperty("--a"), { style: "--B: x" }]] },
+  { name: "setProperty() with a hyphen, and in capital letters", steps: [[styled({}), { style: "" }], [setProperty("background-color", "red"), { style: "background-color: red" }], [setProperty("COLOR", "blue"), { style: "background-color: red; color: blue" }]] },
+  { name: "setProperty() does not know camel case", steps: [[styled({}), { style: "" }], [setProperty("backgroundColor", "red"), {}]] },
+  { name: "a custom property cannot be assigned", steps: [[styled({}), { style: "" }], [assign("--a", "1"), {}]] },
+  { name: "names with a hyphen, float and cssFloat can be assigned", steps: [[styled({}), { style: "" }], [assign("background-color", "red"), { style: "background-color: red" }], [assign("cssFloat", "left"), { style: "background-color: red; float: left" }], [assign("float", "right"), { style: "background-color: red; float: right" }]] },
+  { name: "the prefix webkit in both spellings", steps: [[styled({}), { style: "" }], [assign("webkitLineClamp", "2"), { style: "-webkit-line-clamp: 2" }], [assign("WebkitLineClamp", "3"), { style: "-webkit-line-clamp: 3" }]] },
+
+  // ---- Numbers.
+  { name: "a number has no unit", steps: [[styled({ width: 20 }), { style: "width: 20px" }], [assign("width", 5), {}], [assign("width", 0), { style: "width: 0" }], [assign("opacity", 0.5), { style: "width: 0; opacity: 0.5" }]] },
+  { name: "a number as text has no unit either", steps: [[styled({ width: 20 }), { style: "width: 20px" }], [assign("width", "5"), {}], [setProperty("width", "7"), {}], [assign("width", "7px"), { style: "width: 7px" }]] },
+  { name: "properties where a number is enough", steps: [[styled({}), { style: "" }], [assign("lineHeight", 2), { style: "line-height: 2" }], [assign("zIndex", 3), { style: "line-height: 2; z-index: 3" }], [assign("flexGrow", 1), { style: "line-height: 2; z-index: 3; flex-grow: 1" }]] },
+  { name: "NaN is ignored", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", NaN), REFUSED]] },
+  { name: "a word that is no value is ignored by a browser", steps: [[styled({ width: 20 }), { style: "width: 20px" }], [assign("width", "wide"), REFUSED]] },
+  { name: "important in setProperty()", steps: [[styled({ color: "red" }), { style: "color: red" }], [["setProperty", "color", "blue", "important"], REFUSED]] },
+
+  // ---- Short and long forms. The last write goes last.
+  { name: "a short form written over a long form of React", steps: [[styled({ marginTop: 5, color: "red" }), { style: "margin-top: 5px; color: red" }], [assign("margin", "10px"), { style: "margin-top: 5px; color: red; margin: 10px" }], [styled({ marginTop: 5, color: "red" }), {}], [styled({ marginTop: 7, color: "red" }), { style: "color: red; margin: 10px; margin-top: 7px" }], [assign("margin", "1px"), { style: "color: red; margin-top: 7px; margin: 1px" }]] },
+  { name: "a long form written over a short form of React", steps: [[styled({ margin: 10 }), { style: "margin: 10px" }], [assign("marginTop", "5px"), { style: "margin: 10px; margin-top: 5px" }], [styled({ margin: 20 }), { style: "margin: 20px" }]] },
+  { name: "the same with a background", steps: [[styled({ backgroundColor: "red" }), { style: "background-color: red" }], [assign("background", "blue"), { style: "background-color: red; background: blue" }], [styled({ backgroundColor: "green" }), { style: "background: blue; background-color: green" }], [assign("background", "none"), { style: "background-color: green; background: none" }]] },
+  { name: "the same with a border, whose forms cross each other", steps: [[styled({ borderTop: "4px solid red" }), { style: "border-top: 4px solid red" }], [assign("borderColor", "blue"), { style: "border-top: 4px solid red; border-color: blue" }], [styled({ borderTop: "2px solid green" }), { style: "border-color: blue; border-top: 2px solid green" }], [assign("borderWidth", "8px"), { style: "border-color: blue; border-top: 2px solid green; border-width: 8px" }]] },
+  { name: "the same with inset, font and gap", steps: [[styled({ top: 1, lineHeight: 3, rowGap: 4 }), { style: "top: 1px; line-height: 3; row-gap: 4px" }], [assign("inset", "9px"), { style: "top: 1px; line-height: 3; row-gap: 4px; inset: 9px" }], [assign("font", "20px serif"), { style: "top: 1px; line-height: 3; row-gap: 4px; inset: 9px; font: 20px serif" }], [assign("gap", "6px"), { style: "top: 1px; line-height: 3; row-gap: 4px; inset: 9px; font: 20px serif; gap: 6px" }], [styled({ top: 2, lineHeight: 3, rowGap: 4 }), { style: "inset: 9px; font: 20px serif; gap: 6px; top: 2px" }]] },
+  { name: "removing a short form takes its parts along", steps: [[styled({ margin: 10 }), { style: "margin: 10px" }], [assign("marginTop", "5px"), { style: "margin: 10px; margin-top: 5px" }], [removeProperty("margin"), { style: "" }]] },
+  { name: "React takes a short form away, with a part that the project has written", steps: [[styled({ margin: 10 }), { style: "margin: 10px" }], [assign("marginTop", "5px"), { style: "margin: 10px; margin-top: 5px" }], [styled({}), { style: "" }]] },
+  { name: "removing a part of a short form", steps: [[styled({ margin: 10 }), { style: "margin: 10px" }], [removeProperty("margin-top"), REFUSED]] },
+  { name: "React takes away a part of a short form that the project has written", steps: [[styled({ marginTop: 5 }), { style: "margin-top: 5px" }], [assign("margin", "10px"), { style: "margin-top: 5px; margin: 10px" }], [styled({}), REFUSED]] },
+  { name: "names that begin alike but are no parts", steps: [[styled({ flex: "1 1 0px", flexDirection: "column" }), { style: "flex: 1 1 0px; flex-direction: column" }], [removeProperty("flex-direction"), { style: "flex: 1 1 0px" }]] },
+
+  // ---- Attributes.
+  { name: "attributes", steps: [[render({ id: "a", title: "t" }), { attributes: { id: "a", title: "t" } }], [setAttribute("title", "u"), { attributes: { id: "a", title: "u" } }], [render({ id: "a", title: "t" }), {}], [setAttribute("data-n", 5), { attributes: { id: "a", title: "u", "data-n": "5" } }], [render({ id: "b", title: "t" }), { attributes: { id: "b", title: "u", "data-n": "5" } }], [removeAttribute("id"), { attributes: { title: "u", "data-n": "5" } }], [render({ id: "b" }), { attributes: { "data-n": "5" } }]] },
+  { name: "null and true become text in setAttribute()", steps: [[render({}), { attributes: {} }], [setAttribute("data-a", null), { attributes: { "data-a": "null" } }], [setAttribute("data-b", true), { attributes: { "data-a": "null", "data-b": "true" } }]] },
+  { name: "names of attributes are written small in HTML", steps: [[render({}), { attributes: {} }], [setAttribute("DATA-Big", "1"), { attributes: { "data-big": "1" } }], [removeAttribute("Data-BIG"), { attributes: {} }]] },
+  { name: "the class", steps: [[render({ className: "a" }), { attributes: { class: "a" } }], [setAttribute("class", "a b"), { attributes: { class: "a b" } }], [render({ className: "a" }), {}], [render({ className: "c" }), { attributes: { class: "c" } }], [setAttribute("class", "d"), { attributes: { class: "d" } }], [removeAttribute("class"), { attributes: {} }]] },
+  { name: "the attribute style", steps: [[styled({ color: "red" }), { style: "color: red" }], [setAttribute("style", "color: blue"), REFUSED]] },
+  { name: "names keep their letters in SVG", tag: "svg", steps: [[render({ viewBox: "0 0 10 10" }), { attributes: { viewBox: "0 0 10 10" } }], [setAttribute("viewBox", "0 0 20 20"), { attributes: { viewBox: "0 0 20 20" } }], [setAttribute("viewbox", "1"), { attributes: { viewBox: "0 0 20 20", viewbox: "1" } }]] },
+  { name: "an attribute of SVG that JSX writes in camel case", tag: "svg", steps: [[render({ strokeWidth: 2 }), { attributes: { "stroke-width": "2" } }], [setAttribute("stroke-width", 4), { attributes: { "stroke-width": "4" } }], [render({ strokeWidth: 2 }), {}], [render({ strokeWidth: 3 }), { attributes: { "stroke-width": "3" } }]] },
+
+  // ---- Text.
+  { name: "text stays when React renders the same", steps: [[render({ children: "0" }), { text: "0" }], [text("5"), { text: "5" }], [render({ children: "0" }), {}], [render({ children: "1" }), { text: "1" }]] },
+  { name: "text in an element that is empty for React", steps: [[render({}), { text: "" }], [text(12), { text: "12" }], [render({ title: "x" }), { attributes: { title: "x" } }], [text(null), { text: "" }]] },
+  { name: "React writes text into an element that was empty", steps: [[render({}), { text: "" }], [text("a"), { text: "a" }], [render({ children: "b" }), { text: "b" }], [render({}), { text: "" }]] },
+  { name: "text in an element with two texts of React", steps: [[render({ children: ["a", "b"] }), { text: "ab" }], [text("c"), { text: "c" }], [render({ children: ["a", "d"] }), {}]] },
+  { name: "text in an element with an element of React", steps: [[render({ children: { tag: "b", children: "x" } }), { text: "x" }], [text("c"), { text: "c" }], [render({ children: { tag: "b", children: "y" } }), {}]] },
+  { name: "React adds an element where the project has written text", steps: [[render({}), { text: "" }], [text("c"), { text: "c" }], [render({ children: { tag: "b", children: "y" } }), REFUSED]] },
+  { name: "React takes away an element that the text has replaced", steps: [[render({ children: { tag: "b", children: "x" } }), { text: "x" }], [text("c"), { text: "c" }], [render({}), REFUSED]] },
+];
