@@ -77,7 +77,6 @@ priv fn shows_back(m: [f64; 16]) -> bool { !is_edge_on(m) && (area_of(m) < 0.0) 
 priv fn is_deep(s: Style) -> bool { s.keeps_depth && !s.clips && s.opacity == 1.0 && s.clip.is_empty() && !s.is_fading }
 
 /// The space in which the content of an element is.
-@derive(Copy)
 priv struct Solid {
     /// From the coordinates of the element to those around the whole space.
     m: [f64; 16]

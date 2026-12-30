@@ -275,7 +275,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
 /// Opens the group of a box. Returns what was so before.
 fn Painter.enter(mut p: Painter, at: u64) -> Outer {
     let s = p.boxes[at].style
-    let outer = Outer { base: p.base, is_away: p.is_away, space: p.space, depth: p.depth, closed: .None, planes: .None }
+    let outer = Outer { base: p.base, is_away: p.is_away, space: p.space.clone(), depth: p.depth, closed: .None, planes: .None }
     if !is_group(s) { return outer }
     p.clip_to(p.sites[at].clips.clone(), at)
     p.base = p.open.len()
@@ -351,7 +351,7 @@ fn Painter.solid(p: Painter, at: u64) -> [f64; 16] {
 }
 
 /// The space around a box, if its parent leaves it in one.
-fn Painter.space_around(p: Painter, at: u64) -> Option<Solid> { if at != 0 && is_deep(p.boxes[p.parents[at]].style) { p.space } else { .None } }
+fn Painter.space_around(p: Painter, at: u64) -> Option<Solid> { if at != 0 && is_deep(p.boxes[p.parents[at]].style) { p.space.clone() } else { .None } }
 
 /// Whether a box without a place of its own in the space shows its back, together with all that is in it.
 fn Painter.is_turned_away(p: Painter, at: u64) -> bool {
