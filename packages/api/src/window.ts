@@ -3,6 +3,7 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { getComputedStyle } from "./computed-style.ts";
 import { elementOf } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
@@ -77,7 +78,7 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const ours = new Map(Object.entries(PARTS));
+  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle] as const]);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
   for (const [name, get] of ours) {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });

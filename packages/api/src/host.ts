@@ -14,6 +14,8 @@ interface Offered {
   inputProps?: string;
   /** "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. */
   time?: string;
+  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
+  styles?: string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -33,4 +35,6 @@ const offeredProps: unknown = offered?.inputProps;
 export const inputProps = offeredProps === undefined ? null : objectText(offeredProps, "bloodVideo.inputProps");
 /** The one switch for it. Nothing else has a default of its own. */
 export const timeFollowsVideo = offered?.time === "video";
+const offeredStyles: unknown = offered?.styles;
+export const sheetText = typeof offeredStyles === "string" ? offeredStyles : null;
 delete globals.bloodVideo;
