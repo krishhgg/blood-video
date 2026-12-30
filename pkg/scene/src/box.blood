@@ -92,6 +92,7 @@ priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move host: Sty
     b.boxes.push(move root)
     fill(t, images, faces, 0, mut b)
     mark_widths(mut b.boxes)
+    check_tables(b.boxes, mut b.found)
     b
 }
 
@@ -210,7 +211,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
-    let isolated = style.clips || was_inline || style.position == .Absolute || b.boxes[parent].content == .Flex
+    let isolated = style.clips || style.is_table || was_inline || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     let holds_blocks = std.mem.take(mut b.holds_blocks)
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
@@ -233,6 +234,34 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
     .Image { width: 0, height: 0, image: 0 }
+}
+
+/// A table around blocks or text gets one cell for all of it: CSS 2.2, section 17.2.1. With `min-width: 100%` it is as wide as the box around it,
+/// if its content fits, and then it is like a block whose margins stay inside. `testdata/tables.txt` was recorded for that. This reports the
+/// tables that are not so. The layout finds those whose content does not fit.
+priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
+    // Whether something outside of a box may use the baseline in it. That of a table is another one.
+    let gives_baseline = Vec.filled(boxes.len(), false)
+    // Children come after their parents.
+    for at in 0..boxes.len() {
+        let is_flex = boxes[at].content == .Flex
+        for child in boxes[at].children {
+            let s = boxes[child].style
+            let is_out = s.position == .Absolute
+            let is_aligned = is_flex && (s.align_self ?? boxes[at].style.align_items) == .Baseline
+            gives_baseline[child] = !is_out && (gives_baseline[at] || boxes[child].was_inline || is_aligned)
+            if !s.is_table { continue }
+            let why = if s.min_width != .Set(.Percent(100.0)) { "it is supported only with `min-width: 100%`" }
+                else if s.max_width != .Auto { "it is not supported with a `max-width`" }
+                else if s.height != .Auto { "it is not supported with a `height`" }
+                else if is_out && s.inset.a != .Auto && s.inset.c != .Auto { "it is not supported as an absolute box with both `top` and `bottom`" }
+                else if s.clips { "it is not supported with `overflow: hidden`" }
+                else if is_flex && !is_out { "it is not supported as an item of a flex box" }
+                else if gives_baseline[child] { "it is not supported where its text is lined up with other text" }
+                else { continue }
+            found.error("BV5001", "display: table", why, boxes[child].source, "Use `display: block`, or `display: flex`.")
+        }
+    }
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

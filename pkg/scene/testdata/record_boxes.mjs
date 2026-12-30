@@ -5,12 +5,14 @@
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
 //   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
+//   node pkg/scene/testdata/record_boxes.mjs tables 1 450 > pkg/scene/testdata/tables.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
+// "tables" is "flex" with `display: table` around the children of many boxes, most of them as docs/css.md lists it.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -24,8 +26,9 @@ import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
 const withWords = process.argv[2] === "words";
+const withTables = process.argv[2] === "tables";
 const inPage = process.argv[2] === "page";
-const withFlex = process.argv[2] === "flex" || withWords || inPage;
+const withFlex = process.argv[2] === "flex" || withWords || inPage || withTables;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -165,8 +168,14 @@ function element(depth, parentIsFlex) {
   if (some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
   let inner = "";
   if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex);
+  if (withTables && inner !== "" && !flex && some(0.6)) inner = box(table(), inner);
   const tag = isInline && some(0.5) ? "span" : "div";
   return `<${tag} style="${isInline && tag === "div" && !flex ? "display: inline; " : ""}${css}">${inner}</${tag}>`;
+}
+
+function table() {
+  const own = [[0.12, "margin", side], [0.12, "padding", space], [0.1, "border", () => "2px solid red"], [0.08, "max-width", limit], [0.08, "min-height", limit], [0.05, "width", size], [0.05, "box-sizing", () => "border-box"], [0.05, "position", () => pick(["relative", "absolute"])]];
+  return ["display: table", some(0.95) ? "min-width: 100%" : "min-width: 50%", css(...own), some(0.05) ? "height: 90px" : ""].filter(Boolean).join("; ");
 }
 
 // Rules that random layouts rarely meet, one per layout.
@@ -235,6 +244,16 @@ wordRules.push(
   // Lengths that together are longer than the longest one are refused. These are not.
   box("display: flex", box("width: 9000000px; height: 9px; flex-shrink: 0").repeat(3)),
 );
+// What a table has besides `min-width: 100%`, around different contents and in different boxes. They come after the random ones.
+const tableRules = [];
+for (const parent of ["position: relative; width: 100px; height: 100px", "position: relative; width: 100px", "position: absolute"]) {
+  const lengths = ["min-height: 20px", "min-height: 90px", "min-height: 50%", "min-height: 90px; padding: 9px", "min-height: 90px; padding: 9px; box-sizing: border-box", "padding: 5%", "padding: 5%; box-sizing: border-box", "padding-top: 10%", "margin: auto", "margin: 5%", "border: 2px solid red"];
+  const widths = ["30px", "300px", "50%", "100%", "200%", "min-content", "max-content", "fit-content"].map((one) => `width: ${one}`);
+  const places = ["", "top: 10px; bottom: 10px", "top: 10px; bottom: 10px; margin: auto 0", "top: 0; bottom: 0; padding: 9px", "left: 10px; right: 10px", "left: 0; right: 0; margin: 0 auto", "left: 0; right: 0; margin: auto", "inset: 0", "inset: 0; margin: auto", "inset: 0; width: 30px; margin: auto", "inset: 10px; min-height: 90px", "right: 0; bottom: 0", "bottom: 0; min-height: 50%"].map((one) => `position: absolute; ${one}`);
+  for (const own of [...lengths, ...widths, ...places]) for (const inner of ["", box("width: 40px; height: 20px"), box("width: 40px; height: 20px") + box("height: 50%", box("height: 9px")), box("width: 50%; height: 200px; margin: 9px 0")]) {
+    tableRules.push(box(parent, box(`display: table; min-width: 100%; ${own}`, inner) + box("width: 9px; height: 9px")));
+  }
+}
 const rules = { images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
@@ -297,12 +316,13 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
+const last = withTables ? tableRules : [];
 if (inPage) rules.splice(0, rules.length, ...cells);
 if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
-for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
+for (let i = 0; i < (again ? pages.length : rules.length + count + last.length); i++) {
   depthHere = pick([1, deepest]);
-  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
+  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? last[i - rules.length - count] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
   const boxes = await page.evaluate(async ([html, inPage]) => {
     // The elements around a composition, recorded from the output of an installed copy, version 4.0.550.
     document.body.innerHTML = inPage ? '<div><div style="width: 640px; height: 360px; display: flex"><div id="page" style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div>' : "";
