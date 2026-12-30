@@ -98,6 +98,35 @@ test("props of a request that are no object are refused, and the next request go
   assert.equal((await ask(host, { kind: "list", props: "{}" })).status, "compositions");
 });
 
+test("props that are no text are refused, also null, and a frame needs them", async () => {
+  for (const code of [script, `globalThis.bloodVideo = { inputProps: "{}" }; ${script}`]) {
+    const host = await load(bareRealm(), code);
+    const values = { kind: "frame", composition: "Values", frame: 0 };
+    for (const props of [null, 1, {}, undefined]) {
+      if (props !== undefined) await assert.rejects(ask(host, { kind: "list", props } as never), /The props of a request must be the JSON text of an object/, String(props));
+      await assert.rejects(ask(host, { ...values, props } as never), /The props of a request must be the JSON text of an object/, String(props));
+    }
+    // Nothing has changed: the frame that was there goes on.
+    assert.equal((await ask(host, { ...values, props: "{}" } as never)).status, "frame");
+    await assert.rejects(ask(host, values as never), /must be the JSON text of an object/);
+    assert.equal((await ask(host, { ...values, frame: 1, props: "{}" } as never)).status, "frame");
+    assert.equal((await ask(host, { kind: "list" })).status, "compositions");
+  }
+});
+
+test("bloodVideo.inputProps is read once", async () => {
+  const realm = bareRealm();
+  const host = await load(realm, `globalThis.reads = 0; globalThis.bloodVideo = { get inputProps() { return ++globalThis.reads === 1 ? '{"a":1}' : '{"a":2}'; } }; ${script}`);
+  assert.equal(realm.run("reads"), "1");
+  assert.equal((await ask(host, { kind: "list", props: '{"a":1}' })).status, "compositions");
+});
+
+test("the text of early props is written anew, so -0 is 0 and a number that is too large is null", async () => {
+  const host = await load(bareRealm(), `globalThis.asksEarly = true; globalThis.bloodVideo = { inputProps: '{"a":-0,"b":1e999}' }; ${script}`);
+  const result = await frame(host, "Early", 0, { a: 0, b: null });
+  assert.deepEqual(JSON.parse(new Replayer().apply(result.bytes).tree()[0]!.text!), [{ a: 0, b: null }, { a: 0, b: null }]);
+});
+
 test("1, 4 and 8 workers give the same frames in any order when a module has read the props", async () => {
   const props = { list: [1, 2], title: "given" };
   const jobs = Array.from({ length: 24 }, (_, index) => index);

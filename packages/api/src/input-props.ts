@@ -11,8 +11,8 @@ export const setInputProps = (props: string): void => void (given = props);
  * Before a request begins. A module may have kept the props from loading. Nobody can see that, so with others the picture could be wrong
  * without a word.
  */
-export function checkInputProps(props: string): void {
-  if (props === given) return;
+export function checkInputProps(props: unknown): void {
+  if (typeof props === "string" && props === given) return;
   const text = objectText(props, "The props of a request");
   if (inputProps !== null && text !== inputProps) throw new Error("This request has other props than bloodVideo.inputProps. Load the bundle again for them.");
 }

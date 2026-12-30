@@ -25,6 +25,8 @@ export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offere
 export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
+// Read once, because a getter could give another value the second time.
+const offeredProps: unknown = offered?.inputProps;
 /** Null for a host that gives the props only with a request. */
-export const inputProps = offered?.inputProps === undefined ? null : objectText(offered.inputProps, "bloodVideo.inputProps");
+export const inputProps = offeredProps === undefined ? null : objectText(offeredProps, "bloodVideo.inputProps");
 delete globals.bloodVideo;
