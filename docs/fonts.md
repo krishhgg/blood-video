@@ -163,7 +163,7 @@ A damaged `gvar` does not stop Chromium from loading a font, unless the table is
 
 One case is known to differ. In a font without `HVAR`, a set of moves with its peak at the font's own weight changes the widths in Chromium even at that weight. `font` does not look at `gvar` there.
 
-On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. The heaviest glyph of 32 real fonts moves 872, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
+On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. Each point of a glyph counts once itself, and once more for each composite glyph that it is in, and each part counts 8. The heaviest glyph of 495 variable fonts from Google Fonts needs 41,576, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
 
 ## How Chromium lays out a line
 
@@ -365,7 +365,7 @@ The number of parts and the depth of nesting do not matter to Chromium: it loade
 
 The check follows each part once, however often its glyph is used, so its time depends only on the size of the file. On one core of an Arm Neoverse-V2 it takes 0.4 ms for Noto Sans (0.55 MB) and 1.4 ms for Google Sans (2 MB). Fonts with 65,535 glyphs take 2 ms if all are nested in each other (1.6 MB), and 12 ms if each uses the next one 20 times (11.5 MB).
 
-`shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`.
+`shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`. At another weight than its own, a font without `HVAR` also pays for the outline of each letter. The twelve such fonts among those 495 need up to 2,302 steps for a glyph, and lines of 200,000 letters do not reach the limit in any of them. A font that needs more than 3,000 for each letter is refused in long lines only: with 4,000, after about 2,000 letters.
 
 Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 24 real fonts, 18 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,544 for each character in a line of nothing but `<` in JetBrains Mono. All 24 can set lines of 20,000 characters.
 

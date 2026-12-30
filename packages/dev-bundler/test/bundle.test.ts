@@ -699,6 +699,57 @@ test("unsupported code is an error with file, line and column", async (t) => {
   }
 });
 
+test("a package that was not found: the advice fits the reason", async (t) => {
+  const title = (specifier: string) => ({ "src/Title.tsx": `import x from "${specifier}";\nexport const Title = () => x;` });
+  const own = (manifest: object) => ({ "packages/ui/package.json": JSON.stringify({ name: "@repo/ui", ...manifest }), "packages/ui/src/index.ts": "export default 1;" });
+  const kit = (folder: string) => ({ [`${folder}/kit/package.json`]: '{ "name": "@repo/kit" }' });
+  const NOT_FOUND = "this import was not found";
+  const UNKNOWN = "Check how the name is written. If it is an alias, add it to compilerOptions.paths in tsconfig.json.";
+  const LINK = "List @repo/kit in the package.json of the package that imports it, as a package of the workspace, and install the workspace again.";
+  const both = { node: "./server.js", import: "./client.js" };
+  const some = "this package is installed, but not all files that its package.json names for this import exist";
+  const cases: [name: string, specifier: string, changes: Files, message: string, fix: string][] = [
+    ["not known",  "@a/b/c", {}, NOT_FOUND, UNKNOWN],
+    ["alias", "@/words", {}, NOT_FOUND, UNKNOWN],
+    ["name of the package itself", "#internal", { "package.json": '{ "imports": { "#other": "./src/x.ts" } }' }, NOT_FOUND, 'A name with # is one of the package itself. Check "imports" in package.json and that the file exists.'],
+    ["listed", "lib/x", { "package.json": '{ "dependencies": { "lib": "1" } }' }, "this package is in package.json, but it is not installed", "Install the dependencies of this project."],
+    ["listed under its name on npm only", "lib", { "package.json": '{ "dependencies": { "other": "npm:lib@1" } }' }, NOT_FOUND, UNKNOWN],
+    ["in the workspace, and not linked", "@repo/kit", { "package.json": '{ "workspaces": ["packages/*"], "dependencies": { "@repo/kit": "*" } }', ...kit("packages") }, "this package of the workspace is not linked. It is in packages/kit", LINK],
+    ["in a workspace with a list in it", "@repo/kit", { "package.json": '{ "workspaces": { "packages": ["./libs/**"] } }', ...kit("libs/a/b") }, "this package of the workspace is not linked. It is in libs/a/b/kit", LINK],
+    ["in the workspace of pnpm", "@repo/kit/x", { "pnpm-workspace.yaml": "# ours\npackages:\n  # libraries\n  - 'libs/k*' # all\n  - \"!libs/old\"\ncatalog:\n  - x\n", ...kit("libs") }, "this package of the workspace is not linked. It is in libs/kit", LINK],
+    ["in a folder that is not of the workspace", "@repo/kit", { "package.json": '{ "workspaces": ["apps/*"] }', ...kit("packages") }, NOT_FOUND, UNKNOWN],
+    ["not built", "@repo/ui", own({ exports: { ".": { types: "./dist/gone.d.ts", import: "./dist/index.js" } } }), "this package is installed, but its file ./dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not built, with main", "@repo/ui", own({ main: "dist/index.js" }), "this package is installed, but its file dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["two files, both gone", "broken", npmPackage("broken", {}, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
+    ["two files, one gone", "broken", npmPackage("broken", { "server.js": "" }, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
+    ["file of a package", "@repo/ui/gone", own({}), "this package is installed, but its file ./gone does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not offered", "@repo/ui/inner", own({ exports: { ".": "./src/index.ts" } }), "this package is installed, but it does not offer this import", 'See "exports" and "main" in packages/ui/package.json for what it offers.'],
+    ["broken npm package", "broken", npmPackage("broken", {}, { main: "./gone.js" }), "this package is installed, but its file ./gone.js does not exist", "Install broken again. If the file is still missing, use another version."],
+  ];
+  for (const [name, specifier, changes, message, fix] of cases) {
+    await t.test(name, async (t) => {
+      const root = installSample(tempFolder(t), { ...title(specifier), ...changes });
+      mkdirSync(join(root, "node_modules/@repo"));
+      if (Object.hasOwn(changes, "packages/ui/package.json")) symlinkSync("../../packages/ui", join(root, "node_modules/@repo/ui"));
+      const { diagnostics } = await run(root);
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.feature, d.message, d.fix]), [["BV1004", specifier, message, fix]]);
+    });
+  }
+  await t.test("a package that another one asks for", async (t) => {
+    for (const [name, key, value] of [["peer", "peerDependencies", "1"], ["internal-ui", "devDependencies", "file:../ui"], ["odd", "dependencies", { a: 1 }]] as const) {
+      const root = installSample(tempFolder(t), { ...title("lib"), ...npmPackage("lib", { "index.js": `export { default } from "${name}";\n` }, { [key]: { [name]: value } }) });
+      // The name alone may be that of a stranger's package, so there is no advice to install it.
+      const fix = `lib asks for it. Look at how it does: "${key}" in node_modules/lib/package.json has "${name}":${JSON.stringify(value)}.`;
+      assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [["this package is in node_modules/lib/package.json, but it is not installed", fix]]);
+    }
+  });
+  await t.test("a pnpm-workspace.yaml that cannot be read", async (t) => {
+    const root = installSample(tempFolder(t), title("gone"));
+    mkdirSync(join(root, "pnpm-workspace.yaml"));
+    assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [[NOT_FOUND, UNKNOWN]]);
+  });
+});
+
 test("settings for other bundlers are errors until the user accepts that they are not applied", async (t) => {
   const settings = {
     "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => c);\n',

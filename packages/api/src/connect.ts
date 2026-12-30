@@ -18,9 +18,15 @@ export interface Evaluation {
   /** Of the error that the project threw, if there was one. */
   stack: string | null;
 }
+/** What is wrong with the project as a whole. It stands first in the list of compositions, and only if there is an error. */
+export interface ProjectProblems {
+  diagnostics: Diagnostic[];
+  /** Of the error that the project threw, if there was one. No composition has this field. */
+  stack: string | null;
+}
 export interface Project {
   /** The props change nothing until calculateMetadata is supported. */
-  compositions(request: { props: object }): Promise<CompositionInfo[]>;
+  compositions(request: { props: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
   evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
   waitingFor(): string[];
 }
@@ -69,11 +75,12 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     async compositions() {
       await settle({ kind: "list" });
       const result = takeAnswer();
-      if (result.status !== "compositions") throw new Error(texts(result.diagnostics));
-      const errors = result.diagnostics.filter(({ severity }) => severity === "error");
-      if (errors.length > 0) throw new Error(texts(errors));
-      defineProperty(result.compositions, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
-      return result.compositions;
+      const { diagnostics } = result;
+      const list: (ProjectProblems | CompositionInfo)[] = result.status === "compositions" ? result.compositions : [];
+      // Warnings alone come again with each frame.
+      if (result.status !== "compositions" || diagnostics.some(({ severity }) => severity === "error")) list.unshift({ diagnostics, stack: result.status === "failed" ? result.stack : null });
+      defineProperty(list, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
+      return list;
     },
     async evaluate({ composition, frame, props }) {
       await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
@@ -83,5 +90,3 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     },
   };
 }
-
-const texts = (diagnostics: Diagnostic[]) => diagnostics.map(({ code, feature, message }) => `${code}: ${feature}: ${message}`).join("\n");

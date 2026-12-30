@@ -185,6 +185,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 15) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 16) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
                 // Edges of letters and round corners are up to 51 off, and text that is not cut off by far more.
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
+                // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
+                if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
@@ -271,6 +273,19 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
         })
     }
     std.text.join(out, " ")
+}
+
+test "the sides of a border are drawn by themselves where Chromium does" {
+    for (style, wanted) in [
+        // Four sides and one colour.
+        ("border-width: 3px", "border"), ("border-width: 1px 6px 3px 2px", "border")
+        ("border-width: 1px 6px 3px 0", "fill fill fill"), ("border-width: 0 0 3px 3px", "fill fill"), ("border-width: 2px 0", "fill fill"), ("border-width: 0 0 0 4px", "fill")
+        // Two translucent ones would cover a pixel twice.
+        ("border-width: 1px 6px 3px 0; border-color: rgba(0, 0, 0, 0.5)", "border"), ("border-width: 0 0 0 4px; border-color: rgba(0, 0, 0, 0.5)", "fill"), ("border-width: 0", "")
+    ] {
+        let html = "<div style=\"width: 40px; height: 30px; border: 1px solid #000; $style\"></div>"
+        assert "$style: ${painted_words([], html)?}" == "$style: $wanted"
+    }
 }
 
 test "a box cuts off its own text, but not its background, border and shadow" {

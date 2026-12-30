@@ -28,7 +28,7 @@
 typedef struct BvjsConfig {
     uint64_t max_stack_bytes;
     uint64_t memory_limit_bytes; /* 0 = no limit. The parser may take more, and one block may go over by its rounding, see README.md. */
-    uint64_t max_source_bytes;   /* also for eval() and new Function(), 0 = BVJS_MAX_SOURCE */
+    uint64_t max_source_bytes;   /* also for eval() and new Function(), but not for a cache, 0 = BVJS_MAX_SOURCE */
     uint64_t random_seed;
     double epoch_ms;
     double wait_limit_ms; /* virtual time one frame may wait for */

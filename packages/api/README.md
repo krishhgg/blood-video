@@ -176,6 +176,22 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Google Fonts
+
+`loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.
+
+```ts
+import { loadFont } from "@remotion/google-fonts/Inter";
+const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["latin"] });
+```
+
+- The style, `weights` and `subsets` must be given, and only the subset `latin` works. Without them Remotion 4 loads everything, which is an error here (BV3003). So are `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
+- **A font that is not in the project is an error** (BV4010) that says which one it is and where it belongs. All missing fonts are reported at once, also if the project catches errors.
+- Every error of this module stays for all later frames of the same bundle, because a project can keep what `loadFont()` returned.
+- Each file is one weight, declared with its `unicode-range`. Remotion 4.0.550 declares single weights too, as recorded for three families.
+- `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
+- The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
+
 ### Fonts in components
 
 Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:
@@ -194,7 +210,9 @@ A bundle connects itself in one of two ways.
 - `fonts` lists the font files that text may use. They are in the order in which the project added them to `document.fonts`, and one that was deleted and added again counts from the last time. This order is a promise, because with several files for one family the one added last wins. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
 - `stack` belongs to an error that the project threw.
 
-If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
+`compositions` returns the list of compositions, each with its own `diagnostics`. If something is wrong with the project as a whole, such as two compositions with one id or a component that throws, the first entry is `{ diagnostics, stack }` instead of a composition. No composition has a `stack`.
+
+If a diagnostic of a frame is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
 
 Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the SceneOps message. If it is there when the bundle loads, it is used instead of the one in `src/wire.ts`. It must have the same methods and write the same bytes.
 

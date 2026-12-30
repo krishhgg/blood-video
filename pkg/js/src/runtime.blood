@@ -17,6 +17,9 @@ pub struct Config {
     pub memory_limit_bytes: u64 = 0
     /// Longer code is refused before it is parsed: a bundle with `BadInput`, and code for `eval`
     /// or `new Function` with a `RangeError`. 0 means the default of 8 MiB.
+    ///
+    /// [[Runtime.load]] parses nothing, so there a bundle may be larger. A runtime that only loads a cache
+    /// can therefore have a small limit, see README.md.
     pub max_source_bytes: u64 = 8388608
     /// Seeds `Math.random()`, which restarts from this seed and the frame number at every frame.
     pub random_seed: u64 = 0
@@ -147,6 +150,13 @@ pub fn Cache.close(move cache: Cache) needs { Engine } {
     Engine.cache_close(id)
 }
 
+/// The number of a [[Cache]], for a thread that cannot borrow the cache itself. It keeps nothing alive. A number is
+/// never used twice, so after [[Cache.close]] a `load_key` fails with `BadCache`.
+@derive(Copy, Eq, Show)
+pub struct CacheKey { priv id: u64 }
+
+pub fn Cache.key(cache: Cache) -> CacheKey { CacheKey { id: cache.id } }
+
 /// Compiles a bundle without running it. `name` appears in stack traces. The cache has its own copy of `source`, and it
 /// outlives this runtime.
 pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Cache needs { Engine } fails { Error } {
@@ -157,12 +167,16 @@ pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Cache needs {
 
 /// Runs a compiled bundle as a classic script. It must call `bloodVideo.connect(project)` or `bloodVideo.onFrame(handler)`.
 ///
-/// This may be called at any time before [[Cache.close]]. The limits of this runtime count, not those of the one that compiled.
+/// This may be called at any time before [[Cache.close]]. The limits of this runtime count, not those of the one that compiled. The
+/// size of the source has no limit here, because nothing is parsed.
 ///
 /// Timers it sets while loading run now, in virtual time, up to `Config.wait_limit_ms`. Intervals
 /// that are left after that are dropped, and [[Stats.left_timers]] says so.
-pub fn Runtime.load(mut rt: Runtime, cache: Cache) needs { Engine } fails { Error } {
-    check(rt.host, Engine.load(rt.host, cache.id))?
+pub fn Runtime.load(mut rt: Runtime, cache: Cache) needs { Engine } fails { Error } { rt.load_key(cache.key())? }
+
+/// The same with only the number of the cache.
+pub fn Runtime.load_key(mut rt: Runtime, key: CacheKey) needs { Engine } fails { Error } {
+    check(rt.host, Engine.load(rt.host, key.id))?
 }
 
 /// The same without compiling first. With several runtimes, [[Runtime.compile]] and [[Runtime.load]] take less time and memory.

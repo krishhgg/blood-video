@@ -10,8 +10,9 @@ priv struct Move {
     y: i64
 }
 
-/// Points moved by all sets of one request together. A set can move 65,535 points with 1 KB, so its size
-/// alone does not bound the time. The heaviest glyph of 32 real fonts needs 872.
+/// Steps for one outline: its parts, their points at each level, and the points moved by all sets. A set can
+/// move 65,535 points with 1 KB, so its size alone does not bound the time. The heaviest glyph of 495 variable
+/// fonts needs 41,576.
 priv const MAX_MOVES: u64 = 4194304
 priv const GVAR: u32 = 0x67766172
 
@@ -53,7 +54,9 @@ priv fn moves_of(f: Font, glyph: u64, weight: Weight, points: [Point], ends: [u6
     if data < 8 { fail malformed(g, 2, .BadValue) }
     // Empty stands for all points.
     let shared: Vec<u64> = []
-    if sets & 0x8000 != 0 { shared = read_points(d, g, mut data)? }
+    // Many glyphs and parts can share these sets, also those that do not apply.
+    spend(mut work, 4 * (sets & 0x0FFF), g, 0)?
+    if sets & 0x8000 != 0 { shared = read_points(d, g, mut data, mut work)? }
     if u16_at(d, t, 4)? == 0 { fail malformed(t, 4, .BadValue) }
     let peaks = shared_peaks(d, t)?
     let head = 4u64
@@ -92,10 +95,11 @@ priv fn moves_of(f: Font, glyph: u64, weight: Weight, points: [Point], ends: [u6
         let s = Table { tag: GVAR, at: g.at + body, len: size }
         let at = 0u64
         let own: Vec<u64> = []
-        if kind & 0x2000 != 0 { own = read_points(d, s, mut at)? }
+        if kind & 0x2000 != 0 { own = read_points(d, s, mut at, mut work)? }
         let listed = if kind & 0x2000 != 0 { own.view_of() } else { shared.view_of() }
         let count = if listed.is_empty() { total } else { listed.len() }
-        spend(mut work, total + count, s, at)?
+        // `read_points` has taken 1 for each point of the set's own list.
+        spend(mut work, if own.is_empty() { total + count } else { total }, s, at)?
         let xs = read_steps(d, s, mut at, count)?
         let ys = read_steps(d, s, mut at, count)?
         if listed.is_empty() {
@@ -132,14 +136,15 @@ priv fn shared_peaks(d: [u8], t: Table) -> u64 fails { Malformed } {
     if u32_at(d, t, 8)? + 2 * count > t.len { 0 } else { count }
 }
 
-/// A list of point numbers. Empty means all points.
-priv fn read_points(d: [u8], t: Table, mut at: u64) -> Vec<u64> fails { Malformed } {
+/// A list of point numbers. Empty means all points. Takes 1 from `work` for each.
+priv fn read_points(d: [u8], t: Table, mut at: u64, mut work: u64) -> Vec<u64> fails { Malformed } {
     let count = u8_at(d, t, at)?
     at += 1
     if count & 0x80 != 0 {
         count = ((count & 0x7F) << 8) | u8_at(d, t, at)?
         at += 1
     }
+    spend(mut work, count, t, at)?
     let out: Vec<u64> = []
     let point = 0u64
     while out.len() < count {

@@ -123,10 +123,10 @@ test "functions have the same text with and without a cache" {
     }
 }
 
-priv fn load_and_close(mut rt: Runtime, move cache: Cache) -> u64 needs { Engine } fails { Error } {
+priv fn load_and_close(mut rt: Runtime, move cache: Cache) -> CacheKey needs { Engine } fails { Error } {
     defer Cache.close(move cache)
     rt.load(cache)?
-    cache.id
+    cache.key()
 }
 
 test "a runtime goes on after its cache was closed, and nobody else can load it" {
@@ -134,19 +134,17 @@ test "a runtime goes on after its cache was closed, and nobody else can load it"
         let first = Runtime.open(Config {})?
         defer Runtime.close(move first)
         let cache = compiled("bundle.js", "bloodVideo.onFrame(function f() { return new Uint8Array([String(f).length]) })")?
-        // The number that the closed cache had. Outside of this package, nobody can get it.
-        let id = load_and_close(mut first, move cache)?
+        let key = load_and_close(mut first, move cache)?
         assert first.render(0, 0.0)? == [58u8]
         let second = Runtime.open(Config {})?
         defer Runtime.close(move second)
-        assert Engine.load(second.host, id) == BAD_CACHE
-        assert output_text(second.host) == "the cache was closed"
-        Engine.cache_close(id)
+        assert (try second.load_key(key)) == .Err(.BadCache { reason: "the cache was closed" })
+        Engine.cache_close(key.id)
         // A new one does not get the number of an old one, and `second` can still be used.
         let next = second.compile("bundle.js", SOURCE)?
         defer Cache.close(move next)
-        assert next.id != id
-        assert Engine.load(second.host, id) == BAD_CACHE
+        assert next.key() != key
+        assert (try second.load_key(key)) == .Err(.BadCache { reason: "the cache was closed" })
         second.load(next)?
         assert second.render(4, 0.0)? == [8u8]
     }
@@ -318,12 +316,7 @@ test "code over the size limit is refused before it is parsed" {
         // The project may catch it, and the runtime stays usable.
         assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
         assert outcome(mut rt, "try { new Function(')'.repeat(101)) } catch {}")? == "ok"
-        // A cache does not get around it.
-        let maker = Runtime.open(Config {})?
-        defer Runtime.close(move maker)
-        let cache = maker.compile("test.js", over)?
-        defer Cache.close(move cache)
-        assert try { rt.load(cache)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        assert try { rt.load_source("test.js", over)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
         for (code, start) in [
             ("eval(')'.repeat(101))", "RangeError: ${reason}"),
             ("(0, eval)(')'.repeat(101))", "RangeError: ${reason}"),
@@ -342,26 +335,37 @@ test "code over the size limit is refused before it is parsed" {
     }
 }
 
-test "a cache counts towards the size limit of the runtime that loads it" {
+test "a cache may be larger than the size limit, but the same text for new Function may not" {
     provide { Engine } {
-        let fits = "bloodVideo.onFrame(function f() { return new Uint8Array([String(f).length]) })"
-        let over = "$fits "
-        let limit = fits.len()
+        let source = r#"
+            bloodVideo.onFrame(function draw(frame) {
+                if (frame === 0) {
+                    try {
+                        new Function(String(draw));
+                        return new Uint8Array([0]);
+                    } catch (e) {
+                        const right = /^the source has \d+ bytes, more than the limit of 100 \(max_source_bytes\)$/.test(e.message);
+                        return new Uint8Array([e instanceof RangeError && right ? 1 : 2]);
+                    }
+                }
+                return new Uint8Array([frame, String(draw).length % 251, new Function("return 7")()]);
+            });
+        "#
         let large = Runtime.open(Config {})?
         defer Runtime.close(move large)
-        let fits_cache = large.compile("a.js", fits)?
-        defer Cache.close(move fits_cache)
-        let over_cache = large.compile("a.js", over)?
-        defer Cache.close(move over_cache)
-        // A runtime with a smaller limit gets only the one that fits.
-        large.load(over_cache)?
-        large.load(fits_cache)?
-        let small = Runtime.open(Config { max_source_bytes: limit })?
+        let cache = large.compile("a.js", source)?
+        defer Cache.close(move cache)
+        let small = Runtime.open(Config { max_source_bytes: 100 })?
         defer Runtime.close(move small)
-        let reason = "the source has ${limit + 1} bytes, more than the limit of $limit (max_source_bytes)"
-        assert try { small.load(over_cache)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
-        small.load(fits_cache)?
-        assert small.render(0, 0.0)? == large.render(0, 0.0)?
+        let reason = "the source has ${source.len()} bytes, more than the limit of 100 (max_source_bytes)"
+        assert try { small.load_source("a.js", source)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        large.load(cache)?
+        small.load(cache)?
+        assert large.render(0, 0.0)? == [0u8]
+        assert small.render(0, 0.0)? == [1u8]
+        let next = small.render(5, 0.0)?
+        assert next == large.render(5, 0.0)?
+        assert next.len() == 3 && next[0] == 5 && next[2] == 7
     }
 }
 

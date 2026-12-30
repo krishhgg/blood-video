@@ -68,7 +68,6 @@ export const BROWSER_FIX = "Return the elements from the component instead of re
 const isExplanation = (detail: unknown): detail is Explanation => typeof detail === "object" && detail !== null && "code" in detail && "fix" in detail;
 
 const builtins = new Set(builtinModules);
-const packageName = (specifier: string) => specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
 
 function explain(message: Message): Explanation {
   if (isExplanation(message.detail)) return message.detail;
@@ -93,7 +92,7 @@ function explain(message: Message): Explanation {
       message: "this import was not found",
       fix: /^[./]/.test(unresolved)
         ? "Check that the file exists and that the path matches its name, including upper and lower case."
-        : `If it is a package, run "npm install ${packageName(unresolved)}". If it is an alias, add it to compilerOptions.paths in tsconfig.json.`,
+        : "Check how the name is written. If it is an alias, add it to compilerOptions.paths in tsconfig.json.",
     };
   }
   const missing = (/^No matching export in "blood-video:.*" for import "(.*)"/.exec(text) ?? /^Import "(.*)" will always be undefined .* in "blood-video:/.exec(text))?.[1];
