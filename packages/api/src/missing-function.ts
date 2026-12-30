@@ -10,8 +10,10 @@ export const isStandIn = (value: unknown): boolean => standIns.has(value as obje
 
 let isElement: (value: unknown) => boolean = () => false;
 let isTarget = isElement;
-/** Elements, and everything that is certainly an EventTarget. Their files cannot be imported here, because they need environment.ts, which needs this. */
-export function knowKinds(elements: typeof isElement, targets: typeof isElement): void {
+let prototypeOf: (name: string) => object | null = () => null;
+/** Elements, everything that is certainly an EventTarget, and what `X.prototype` gives for the few classes where packages look at it. Their files cannot be imported here, because they need environment.ts, which needs this. */
+export function knowKinds(elements: typeof isElement, targets: typeof isElement, prototypes: typeof prototypeOf): void {
+  prototypeOf = prototypes;
   isElement = elements;
   isTarget = targets;
 }
@@ -45,6 +47,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
       if (key === "bind") return () => made;
       if (key === "call" || key === "apply") return target[key];
       if (key === Symbol.hasInstance) return isOne;
+      if (key === "prototype") return prototypeOf(name) ?? report(part(key));
       return report(part(key));
     },
     apply: () => report(`${name}()`),

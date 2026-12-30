@@ -9,6 +9,7 @@ import { MessageChannel, MessagePort } from "./message-channel.ts";
 import { getComputedStyle } from "./computed-style.ts";
 import { elementById, elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
 import { IntersectionObserver } from "./intersection-observer.ts";
+import { DOMTokenList, NodeList, prototypeOfList } from "./lists.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
 import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
@@ -75,11 +76,11 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS });
+  addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS, all: undefined });
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
-  knowKinds(isElement, (value) => isElement(value) || value === page || AbortSignal.isSignal(value) || MessagePort.isPort(value));
+  knowKinds(isElement, (value) => isElement(value) || value === page || AbortSignal.isSignal(value) || MessagePort.isPort(value), prototypeOfList);
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -88,7 +89,7 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal], ["MessageChannel", () => MessageChannel], ["MessagePort", () => MessagePort], ["ResizeObserver", () => ResizeObserver], ["IntersectionObserver", () => IntersectionObserver]] as [string, () => unknown][]);
+  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal], ["NodeList", () => NodeList], ["DOMTokenList", () => DOMTokenList], ["MessageChannel", () => MessageChannel], ["MessagePort", () => MessagePort], ["ResizeObserver", () => ResizeObserver], ["IntersectionObserver", () => IntersectionObserver]] as [string, () => unknown][]);
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));

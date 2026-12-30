@@ -147,6 +147,13 @@ scrollbars self status statusbar toolbar viewport visualViewport`;
 export const WINDOW_READ_ONLY = `
 caches closed cookieStore crashReport credentialless crossOriginIsolated crypto customElements document documentPictureInPicture frameElement history
 indexedDB isSecureContext launchQueue localStorage navigator originAgentCluster sessionStorage speechSynthesis styleMedia top trustedTypes window`;
+/** Classes whose prototype has the iterator of an array. */
+export const WINDOW_LISTS = `
+CSSFunctionDescriptors CSSKeyframesRule CSSNumericArray CSSPositionTryDescriptors CSSRuleList CSSStyleDeclaration CSSTransformValue CSSUnparsedValue
+DOMRectList DOMStringList DOMTokenList DataTransferItemList FileList HTMLAllCollection HTMLCollection HTMLFormControlsCollection HTMLFormElement
+HTMLOptionsCollection HTMLSelectElement ImageTrackList MediaList MimeTypeArray NamedNodeMap NodeList Plugin PluginArray RadioNodeList SVGLengthList
+SVGNumberList SVGPointList SVGStringList SVGTransformList SourceBufferList SpeechGrammarList StyleSheetList TextTrackCueList TextTrackList
+TimelineTriggerRangeList TouchList XRInputSourceArray`;
 /** The functions of `document`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
 export const DOCUMENT_METHODS = `
 addEventListener adoptNode append appendChild ariaNotify captureEvents caretPositionFromPoint caretRangeFromPoint clear cloneNode close
