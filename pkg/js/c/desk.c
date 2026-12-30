@@ -21,6 +21,8 @@ struct BvDesk {
     size_t ops_len;
     uint8_t *fonts;
     size_t fonts_len;
+    uint8_t *name;
+    size_t name_len;
     double numbers[BVJS_MAX_NUMBERS];
     size_t count;
     char *text;
@@ -54,6 +56,7 @@ static void release(BvDesk *desk) {
     pthread_cond_destroy(&desk->changed);
     free(desk->ops);
     free(desk->fonts);
+    free(desk->name);
     free(desk->text);
     free(desk);
 }
@@ -165,12 +168,18 @@ bool bvjs_desk_has_ops(uint64_t id) {
     return has;
 }
 
-/* The length of one of the two texts. Copies it too if it fits into `out`. */
-static uint64_t read_text(uint64_t id, bool fonts, uint8_t *out, size_t out_len) {
+typedef enum Part { OPS, FONTS, NAME } Part;
+
+/* The length of one part of the question. Copies it too if it fits into `out`. */
+static uint64_t read_part(uint64_t id, Part part, uint8_t *out, size_t out_len) {
     pthread_mutex_lock(&desks_lock);
     BvDesk *desk = find(id);
-    const uint8_t *text = !desk ? NULL : fonts ? desk->fonts : desk->ops;
-    size_t len = !text ? 0 : fonts ? desk->fonts_len : desk->ops_len;
+    const uint8_t *text = NULL;
+    size_t len = 0;
+    if (desk) {
+        text = part == OPS ? desk->ops : part == FONTS ? desk->fonts : desk->name;
+        len = part == OPS ? desk->ops_len : part == FONTS ? desk->fonts_len : desk->name_len;
+    }
     if (out && len > 0 && len <= out_len) {
         memcpy(out, text, len);
     }
@@ -179,33 +188,63 @@ static uint64_t read_text(uint64_t id, bool fonts, uint8_t *out, size_t out_len)
 }
 
 uint64_t bvjs_desk_ops_len(uint64_t id) {
-    return read_text(id, false, NULL, 0);
+    return read_part(id, OPS, NULL, 0);
 }
 
 uint64_t bvjs_desk_ops_read(uint64_t id, uint8_t *out, size_t out_len) {
-    return read_text(id, false, out, out_len);
+    return read_part(id, OPS, out, out_len);
 }
 
 uint64_t bvjs_desk_fonts_len(uint64_t id) {
-    return read_text(id, true, NULL, 0);
+    return read_part(id, FONTS, NULL, 0);
 }
 
 uint64_t bvjs_desk_fonts_read(uint64_t id, uint8_t *out, size_t out_len) {
-    return read_text(id, true, out, out_len);
+    return read_part(id, FONTS, out, out_len);
 }
+
+uint64_t bvjs_desk_name_len(uint64_t id) {
+    return read_part(id, NAME, NULL, 0);
+}
+
+uint64_t bvjs_desk_name_read(uint64_t id, uint8_t *out, size_t out_len) {
+    return read_part(id, NAME, out, out_len);
+}
+
+static const char WRONG_KIND[] = "the renderer gave an answer of the wrong kind";
 
 void bvjs_desk_answer(uint64_t id, const double *numbers, size_t count) {
     static const char TOO_MANY[] = "the renderer answered with too many numbers";
     pthread_mutex_lock(&desks_lock);
     BvDesk *desk = find(id);
     if (desk && desk->state == TAKEN) {
-        if (count > BVJS_MAX_NUMBERS) {
+        if (desk->about == BVJS_ABOUT_COMPUTED) {
+            refuse(desk, WRONG_KIND, sizeof WRONG_KIND - 1);
+        } else if (count > BVJS_MAX_NUMBERS) {
             refuse(desk, TOO_MANY, sizeof TOO_MANY - 1);
         } else {
             if (count > 0) {
                 memcpy(desk->numbers, numbers, count * sizeof *numbers);
             }
             desk->count = count;
+            desk->state = ANSWERED;
+            pthread_cond_broadcast(&desk->changed);
+        }
+    }
+    pthread_mutex_unlock(&desks_lock);
+}
+
+void bvjs_desk_answer_text(uint64_t id, const uint8_t *text, size_t text_len) {
+    static const char NO_ROOM[] = "there is no memory for the answer of the renderer";
+    pthread_mutex_lock(&desks_lock);
+    BvDesk *desk = find(id);
+    if (desk && desk->state == TAKEN) {
+        if (desk->about != BVJS_ABOUT_COMPUTED) {
+            refuse(desk, WRONG_KIND, sizeof WRONG_KIND - 1);
+        } else if (!copy((uint8_t **)&desk->text, &desk->text_len, text, text_len)) {
+            refuse(desk, NO_ROOM, sizeof NO_ROOM - 1);
+        } else {
+            desk->count = 0;
             desk->state = ANSWERED;
             pthread_cond_broadcast(&desk->changed);
         }
@@ -288,7 +327,8 @@ BvReply bv_desk_ask(BvDesk *desk, const BvQuestion *question, bool (*go_on)(void
     if (desk->closed) {
         reply = BV_NOBODY;
     } else if ((question->ops && !copy(&desk->ops, &desk->ops_len, question->ops, question->ops_len))
-               || !copy(&desk->fonts, &desk->fonts_len, question->fonts, question->fonts_len)) {
+               || !copy(&desk->fonts, &desk->fonts_len, question->fonts, question->fonts_len)
+               || !copy(&desk->name, &desk->name_len, question->name, question->name_len)) {
         reply = BV_NO_MEMORY;
     } else {
         desk->about = question->about;
@@ -301,16 +341,16 @@ BvReply bv_desk_ask(BvDesk *desk, const BvQuestion *question, bool (*go_on)(void
             pthread_cond_timedwait(&desk->changed, &desks_lock, &at);
             in_time = go_on(opaque);
         }
-        if (desk->state == ANSWERED) {
-            memcpy(numbers, desk->numbers, desk->count * sizeof *numbers);
-            *count = desk->count;
-            reply = BV_ANSWERED;
-        } else if (desk->state == REFUSED) {
+        if (desk->state == ANSWERED || desk->state == REFUSED) {
+            reply = desk->state == ANSWERED ? BV_ANSWERED : BV_REFUSED;
+            if (reply == BV_ANSWERED) {
+                memcpy(numbers, desk->numbers, desk->count * sizeof *numbers);
+                *count = desk->count;
+            }
             *text = desk->text;
             *text_len = desk->text_len;
             desk->text = NULL;
             desk->text_len = 0;
-            reply = BV_REFUSED;
         } else {
             reply = desk->closed ? BV_NOBODY : BV_TOO_LATE;
         }

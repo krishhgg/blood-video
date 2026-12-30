@@ -744,13 +744,13 @@ static bool may_wait(void *opaque) {
     return on_interrupt(h->ctx, h) == 0;
 }
 
-static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart"};
+static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed"};
 
-/* bloodVideo.sizes(ops, node, fonts) and bloodVideo.visiblePart(ops, node, fonts): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
- * since the last question, and `fonts` is text. Neither is looked at. Returns the numbers of the answer. */
+/* bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
+ * since the last question, and `fonts` is text. None of it is looked at. Returns the numbers of the answer, or the text for `computed`. */
 static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
-    (void)argc; /* QuickJS fills up to three */
+    (void)argc; /* QuickJS fills up to four */
     Host *h = JS_GetContextOpaque(ctx);
     const char *name = ASK_NAMES[about];
     BvQuestion question = {.about = about};
@@ -766,24 +766,44 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
         return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
     }
+    if (about == BVJS_ABOUT_COMPUTED && !JS_IsString(argv[3])) {
+        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the name of a property", name);
+    }
     JS_ToUint32(ctx, &question.node, argv[1]);
     const char *fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
     if (!fonts) {
         return JS_EXCEPTION;
     }
     question.fonts = (const uint8_t *)fonts;
+    const char *property = NULL;
+    if (about == BVJS_ABOUT_COMPUTED) {
+        property = JS_ToCStringLen(ctx, &question.name_len, argv[3]);
+        if (!property) {
+            JS_FreeCString(ctx, fonts);
+            return JS_EXCEPTION;
+        }
+        question.name = (const uint8_t *)property;
+    }
     double numbers[BVJS_MAX_NUMBERS];
     size_t count = 0;
     char *text = NULL;
     size_t text_len = 0;
     BvReply reply = bv_desk_ask(h->desk, &question, may_wait, h, numbers, &count, &text, &text_len);
     JS_FreeCString(ctx, fonts);
+    if (property) {
+        JS_FreeCString(ctx, property);
+    }
     switch (reply) {
     case BV_ANSWERED:
+        if (about == BVJS_ABOUT_COMPUTED) {
+            JSValue answer = JS_NewStringLen(ctx, text ? text : "", text_len);
+            free(text);
+            return answer;
+        }
         break;
     case BV_REFUSED: {
         JSValue error = JS_NewError(ctx);
-        JSValue message = text ? JS_NewStringLen(ctx, text, text_len) : JS_NewString(ctx, "the size is not known");
+        JSValue message = text ? JS_NewStringLen(ctx, text, text_len) : JS_NewString(ctx, "the renderer did not say why");
         free(text);
         if (JS_IsException(error) || JS_IsException(message)
             || JS_DefinePropertyValueStr(ctx, error, "message", message, JS_PROP_C_W_E) < 0) {
@@ -793,7 +813,7 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
         return JS_Throw(ctx, error);
     }
     case BV_NOBODY: /* Ends the call: neither `try` nor a promise catches an InternalError in QuickJS-ng. */
-        return JS_ThrowInternalError(ctx, "the renderer has stopped answering questions about sizes");
+        return JS_ThrowInternalError(ctx, "the renderer has stopped answering questions");
     case BV_TOO_LATE: /* may_wait has noted it, and `finish` reports it */
         return JS_ThrowInternalError(ctx, "interrupted");
     case BV_NO_MEMORY:
@@ -863,7 +883,7 @@ static int install_globals(Host *h) {
     if (h->desk) {
         for (int about = 0; about < (int)(sizeof ASK_NAMES / sizeof *ASK_NAMES); about++) {
             const char *name = ASK_NAMES[about];
-            failed |= set_property(ctx, api, name, JS_NewCFunctionMagic(ctx, js_ask, name, 3, JS_CFUNC_generic_magic, about)) < 0;
+            failed |= set_property(ctx, api, name, JS_NewCFunctionMagic(ctx, js_ask, name, 4, JS_CFUNC_generic_magic, about)) < 0;
         }
     }
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;

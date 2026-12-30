@@ -4,6 +4,7 @@ namespace bvideo.js
 const DESK_CALL_ENDED: i32 = 0
 const DESK_QUESTION: i32 = 1
 const ABOUT_VISIBLE_PART: i32 = 1
+const ABOUT_COMPUTED: i32 = 2
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -21,6 +22,8 @@ pub enum About {
     Sizes
     /// `bloodVideo.visiblePart`: what the elements around it leave of its border box.
     VisiblePart
+    /// `bloodVideo.computed`: the text that a browser gives for a property of the computed style. The name is in [[Question.name]].
+    Computed
 }
 
 pub struct Question {
@@ -29,12 +32,14 @@ pub struct Question {
     pub ops: Option<Vec<u8>>
     /// The id of the element in SceneOps.
     pub node: u32
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]]. Else empty.
+    pub name: str
     /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
     pub fonts: Vec<FontRequest>
 }
 
 pub enum Next {
-    /// Answer it with [[Desk.answer]] or [[Desk.refuse]]. If you do neither, the next [[Desk.next]] refuses it.
+    /// Answer it with [[Desk.answer]], [[Desk.answer_text]] or [[Desk.refuse]]. If you do nothing, the next [[Desk.next]] refuses it.
     Asked(Question)
     /// A [[Runtime.compositions]] or [[Runtime.evaluate]] has ended, with a result or an error. This comes once for each.
     CallEnded
@@ -83,15 +88,26 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
             let _ = Engine.desk_ops_read(desk.id, mut bytes)
             ops = .Some(bytes)
         }
-        let about: About = if Engine.desk_about(desk.id) == ABOUT_VISIBLE_PART { .VisiblePart } else { .Sizes }
-        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), fonts })
+        let about: About = match Engine.desk_about(desk.id) {
+            ABOUT_VISIBLE_PART => .VisiblePart,
+            ABOUT_COMPUTED => .Computed,
+            _ => .Sizes,
+        }
+        let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
+        let _ = Engine.desk_name_read(desk.id, mut name)
+        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), fonts })
     }
     .Left
 }
 
-/// At most 32 numbers. The script gets them as they are.
+/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] use [[Desk.answer_text]]: an answer of the wrong kind refuses the question.
 pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
     Engine.desk_answer(desk.id, numbers)
+}
+
+/// The answer for [[About.Computed]]. The script gets the text as it is.
+pub fn Desk.answer_text(mut desk: Desk, text: str) needs { Engine } {
+    Engine.desk_answer_text(desk.id, std.bytes.of_str(text))
 }
 
 /// The script gets an `Error` with this text.

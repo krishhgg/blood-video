@@ -11,9 +11,10 @@
 enum { PAIRS = 8, FRAMES = 40 };
 
 static const char BUNDLE[] =
-    "const { sizes, visiblePart } = bloodVideo;"
+    "const { sizes, visiblePart, computed } = bloodVideo;"
+    "const ask = (kind, ...args) => kind === 2 ? computed(...args, 'n'.repeat(args[1])).split(' ').map(Number) : (kind % 2 ? visiblePart : sizes)(...args);"
     "bloodVideo.connect({ waitingFor: () => [], compositions: () => [], async evaluate({ frame }) {"
-    "  const ops = await Promise.resolve().then(() => { const [a, b] = (frame % 2 ? visiblePart : sizes)(frame % 3 ? new Uint8Array(1000).fill(frame) : null, frame, 'x'.repeat(frame)); return new Uint8Array([a, b]); })"
+    "  const ops = await Promise.resolve().then(() => { const [a, b] = ask(frame % 4, frame % 3 ? new Uint8Array(1000).fill(frame) : null, frame, 'x'.repeat(frame)); return new Uint8Array([a, b]); })"
     "  .catch((error) => new Uint8Array([255, error.message.length]));"
     "  return { made: true, ops, diagnostics: [], fonts: [], stack: null }; } })";
 
@@ -50,14 +51,18 @@ static void *ask(void *opaque) {
 /* False if the desk was closed. */
 static bool reply(Pair *pair) {
     uint32_t node = bvjs_desk_node(pair->desk);
-    size_t len = bvjs_desk_ops_len(pair->desk), fonts_len = bvjs_desk_fonts_len(pair->desk);
-    uint8_t *ops = malloc(len + 1), *fonts = malloc(fonts_len + 1);
+    size_t len = bvjs_desk_ops_len(pair->desk), fonts_len = bvjs_desk_fonts_len(pair->desk), name_len = bvjs_desk_name_len(pair->desk);
+    uint8_t *ops = malloc(len + 1), *fonts = malloc(fonts_len + 1), *name = malloc(name_len + 1);
     bvjs_desk_ops_read(pair->desk, ops, len);
     bvjs_desk_fonts_read(pair->desk, fonts, fonts_len);
+    bvjs_desk_name_read(pair->desk, name, name_len);
+    bool is_text = node % 4 == 2;
     double numbers[] = {node, bvjs_desk_has_ops(pair->desk) ? ops[len - 1] : 200};
-    bool right = bvjs_desk_about(pair->desk) == (node % 2 ? BVJS_ABOUT_VISIBLE_PART : BVJS_ABOUT_SIZES) && fonts_len == node && len == (node % 3 ? 1000 : 0);
+    bool right = bvjs_desk_about(pair->desk) == (is_text ? BVJS_ABOUT_COMPUTED : node % 2 ? BVJS_ABOUT_VISIBLE_PART : BVJS_ABOUT_SIZES)
+                 && fonts_len == node && name_len == (is_text ? node : 0) && (name_len == 0 || name[name_len - 1] == 'n') && len == (node % 3 ? 1000 : 0);
     free(ops);
     free(fonts);
+    free(name);
     if (node + 1 == FRAMES && pair->way == CLOSES) {
         bvjs_desk_close(pair->desk);
         return false;
@@ -65,7 +70,13 @@ static bool reply(Pair *pair) {
     if (node + 1 == FRAMES && pair->way == REFUSES) {
         bvjs_desk_refuse(pair->desk, (const uint8_t *)"no", 2);
     } else if (right && !(node + 1 == FRAMES && pair->way == SAYS_NOTHING)) {
-        bvjs_desk_answer(pair->desk, numbers, 2);
+        char text[32];
+        int text_len = snprintf(text, sizeof text, "%.0f %.0f", numbers[0], numbers[1]);
+        if (is_text) {
+            bvjs_desk_answer_text(pair->desk, (const uint8_t *)text, (size_t)text_len);
+        } else {
+            bvjs_desk_answer(pair->desk, numbers, 2);
+        }
     }
     return true;
 }
