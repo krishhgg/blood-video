@@ -30,12 +30,14 @@ struct Content {
 priv struct Unreadable { url: str, why: str, fix: str }
 
 /// A composition as the project lists it. A list that does not come from our writing API can have any numbers.
-@derive(Copy, std.Json)
+@derive(std.Json)
 priv struct Listed {
     width: f64
     height: f64
     fps: f64
     @std.Json(rename: "durationInFrames") duration: f64
+    calculates: bool = false
+    metadata: Option<str> = .None
 }
 
 @derive(Eq, Show)
@@ -49,7 +51,15 @@ pub struct Composition {
     pub rate: timeline.Timebase
     /// How the time runs for the project. With `.Asks` the check finds out whether it has to follow the video.
     pub time: bvideo.js.Time = .Asks
+    /// What `calculateMetadata()` gave, as a text that only the writing API reads. Each worker hands it to the project.
+    pub metadata: Option<str> = .None
 }
+
+/// The composition that is rendered, and the warnings about it and about the project as a whole.
+pub struct Chosen { pub video: Composition, pub warnings: Vec<Found> }
+
+/// An entry of the project's list, as JSON.
+struct Entry { id: str, text: Vec<u8>, warnings: Vec<Found> }
 
 priv fn unreadable(path: str, why: str) -> Stopped { stopped(problem("BV1030", path, why, .Some("Bundle the project again."))) }
 
@@ -130,29 +140,46 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
 }
 
 /// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
-/// request to this runtime must have the same ones. `asks_time` becomes true if the project has asked for the time while it
-/// loaded, also if it cannot be loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+/// request to this runtime must have the same ones. `metadata` is that of the composition, if frames are made.
+/// `asks_time` becomes true if the project has asked for the time while it loaded, also if it cannot be loaded.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, metadata: Option<str>, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
-    let loaded: Result<(), bvideo.js.Error> = try { rt.set_input_props(props)?; rt.load_key(p.script)? }
+    let loaded: Result<(), bvideo.js.Error> = try {
+        rt.set_input_props(props)?
+        if metadata is .Some(text) { rt.set_metadata(text)? }
+        rt.load_key(p.script)?
+    }
     if rt.uses_time() { asks_time = true }
     if loaded is .Err(e) { bvideo.js.Runtime.close(move rt); fail e }
     rt
 }
 
-/// The composition with this id, or the only one that the project has. `props` is JSON. With `.Asks` its `time` is `.FollowsVideo` if the project has asked for
-/// the time already.
-pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
+/// The composition with this id, or the only one that the project has. `props` is JSON. Its `calculateMetadata()` runs
+/// here, once for the whole render, and never in a runtime that makes frames, because it can leave something behind.
+/// With `.Asks` the `time` of the video is `.FollowsVideo` if the project has asked for the time already.
+pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
     let asks_time = false
-    let list: Result<str, bvideo.js.Error> = try {
-        let rt = p.content.open_runtime(engine_with(time), props, mut asks_time)?
-        defer bvideo.js.Runtime.close(move rt)
-        let list = try rt.compositions(props)
-        if rt.uses_time() { asks_time = true }
-        list?
-    }
+    let read = try p.content.read_composition(props, id, time, mut asks_time)
     if time == .Asks && asks_time { return p.composition(props, id, .FollowsVideo)? }
-    match move list { .Ok(text) => Composition { time, ..choose(text, id)? }, .Err(e) => fail Stopped { list: [explain(e)] } }
+    let chosen = read?
+    chosen.video.time = time
+    chosen
+}
+
+priv fn Content.read_composition(p: Content, props: str, id: Option<str>, time: bvideo.js.Time, mut asks_time: bool) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
+    let rt = p.open_runtime(engine_with(time), props, .None, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
+    defer bvideo.js.Runtime.close(move rt)
+    let all = try rt.compositions(props)
+    if rt.uses_time() { asks_time = true }
+    let first = choose(list_or_stop(move all)?, id)?
+    let again = try rt.compositions(props, .Some(first.id.clone()))
+    if rt.uses_time() { asks_time = true }
+    // It has the warnings of the first list too.
+    choose(list_or_stop(move again)?, .Some(first.id.clone()))?.to_chosen()?
+}
+
+priv fn list_or_stop(move list: Result<str, bvideo.js.Error>) -> str fails { Stopped } {
+    match move list { .Ok(text) => text, .Err(e) => fail Stopped { list: [explain(e)] } }
 }
 
 priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { std.sys.Fs } fails { Stopped } {
@@ -212,8 +239,9 @@ priv fn rate_of(fps: f64) -> Option<timeline.Timebase> {
 /// A number as in JavaScript, without `.0`.
 priv fn plain(x: f64) -> str { if x == x.floor() && x >= 0.0 && x < 1e15 { "${x.to_u64()}" } else { "$x" } }
 
-/// Finds a composition in the project's list. What is wrong with another one does not matter.
-priv fn choose(list: str, given: Option<str>) -> Composition fails { Stopped } {
+/// Finds a composition in the project's list. What is wrong with another one does not matter. Its numbers are not looked at,
+/// because they can still change.
+priv fn choose(list: str, given: Option<str>) -> Entry fails { Stopped } {
     let names: Vec<str> = []
     let found = try {
         // An empty id fits to none, so the first look gives all the names.
@@ -228,11 +256,13 @@ priv fn choose(list: str, given: Option<str>) -> Composition fails { Stopped } {
         names.clear()
         find(list, id, mut names)?
     } catch {
-        std.json.Bad { .. } => fail stopped(problem("BV9004", "compositions", "the project's list of compositions has a form that is not known", .None)),
+        std.json.Bad { .. } => fail unknown_list(),
         Stopped { list: known } => fail Stopped { list: known },
     }
     found ?? fail stopped(problem("BV3010", if given is .Some(text) { text.clone() } else { "composition" }, if given.is_some() { "the project has no composition with this id" } else { "the project has no composition" }, .Some(if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })))
 }
+
+priv fn unknown_list() -> Stopped { stopped(problem("BV9004", "compositions", "the project's list of compositions has a form that is not known", .None)) }
 
 /// The problems of an entry, as they are.
 priv fn problems_of(c: std.json.Cursor, stack: str) -> Vec<Found> fails { std.json.Bad } {
@@ -250,15 +280,17 @@ priv fn whole(name: str, x: f64, most: u32, fix: str) -> u32 fails { Stopped } {
 }
 
 /// Reads the whole list, because the project can be wrong as a whole, and an id can be there twice.
-priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Composition> fails { Stopped, std.json.Bad } {
+priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Entry> fails { Stopped, std.json.Bad } {
     let all = std.json.Cursor.new(std.bytes.of_str(list))
     let found: Vec<Vec<u8>> = []
+    let warnings: Vec<Found> = []
     while all.next_elem()? is .Some(c) {
         // Not a composition, but what is wrong with the project: ProjectProblems in packages/api/src/connect.ts.
         if field_of(c, "stack") is .Some(stack) {
             let text = if stack.kind()? == .Str { stack.as_str()? } else { "" }
             let known = problems_of(c, text)?
             if errors_in(known) > 0 { fail Stopped { list: known } }
+            warnings.append_move(move known)
             continue
         }
         // An id that is not text is a mistake of that composition, and nobody can ask for it.
@@ -272,14 +304,24 @@ priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Composition> fai
     }
     if found.is_empty() { return .None }
     let c = std.json.Cursor.new(found[0])
-    // Its numbers may be anything if it has an error.
     let known = problems_of(c, "")?
     if errors_in(known) > 0 { fail Stopped { list: known } }
+    warnings.append_move(move known)
     if found.len() > 1 { fail stopped(problem("BV3010", "composition \"$id\"", "more than one composition has this id", .Some("Give each one its own id."))) }
-    let listed = c.decode<Listed>()?
+    .Some(Entry { id: id.clone(), text: found[0].clone(), warnings })
+}
+
+/// Reads the numbers of an entry when they are final.
+fn Entry.to_chosen(move e: Entry) -> Chosen fails { Stopped } {
+    let Entry { id, text, warnings } = move e
+    let c = std.json.Cursor.new(text)
+    let listed = c.decode<Listed>() catch { _ => fail unknown_list() }
+    // A list that does not come from our writing API may have no such text. But the numbers of `<Composition>` are never taken for
+    // those of a function.
+    if listed.calculates && listed.metadata.is_none() { fail stopped(problem("BV9004", "calculateMetadata", "the project did not give its result", .None)) }
     let side = "Use at most ${bvideo.contract.MAX_SIDE} pixels."
     let (width, height) = (whole("width", listed.width, bvideo.contract.MAX_SIDE, side)?, whole("height", listed.height, bvideo.contract.MAX_SIDE, side)?)
     let duration = whole("durationInFrames", listed.duration, std.u32.MAX, "Use fewer frames.")?
     let .Some(rate) = rate_of(listed.fps) else { fail stopped(problem("BV3010", "fps={${plain(listed.fps)}}", "this frame rate is not a fraction that a video can hold", .Some("Use a whole number, or a rate such as 29.97."))) }
-    .Some(Composition { id: id.clone(), width, height, duration, fps: listed.fps, rate })
+    Chosen { video: Composition { id, width, height, duration, fps: listed.fps, rate, metadata: listed.metadata.clone() }, warnings }
 }

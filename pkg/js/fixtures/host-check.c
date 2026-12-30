@@ -147,6 +147,7 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFailedLoad(async (e) => { throw e }); queueMicrotask(() => { throw 'in a job' })",
     "bloodVideo.onFailedLoad(() => { throw 1 }); throw undefined",
     "const given = bloodVideo.inputProps; delete globalThis.bloodVideo.inputProps; bloodVideo.onFrame(() => Uint8Array.from(given, (c) => c.charCodeAt(0)))",
+    "const text = bloodVideo.metadata; bloodVideo.connect({ compositions: async ({ props, composition, overrides }) => [composition, overrides, props, text], evaluate: () => 1, waitingFor: () => [] })",
     "syntax error",
     "",
     "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
@@ -223,6 +224,9 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     const uint8_t *props = bytes(PROPS);
     size_t props_len = sizeof PROPS - 1;
     int32_t rc = bvjs_set_input_props(host, props, props_len);
+    if (rc == BVJS_OK) {
+        rc = bvjs_set_metadata(host, props, props_len);
+    }
     if (rc != BVJS_OK && !(cache == 0 && rc == BVJS_FAILED)) { /* If compiling has failed, loading says so too. */
         record(run, host, rc);
         CHECK(rc == BVJS_OUT_OF_MEMORY || rc == BVJS_EXCEPTION); /* for lack of memory */
@@ -243,8 +247,12 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
         record(run, host, rc);
     }
     if (rc == BVJS_NO_FRAME_HANDLER) {
-        rc = bvjs_compositions(host, props, props_len);
+        rc = bvjs_compositions(host, NULL, 0, NULL, 0, props, props_len);
         record(run, host, rc);
+        if (rc == BVJS_OK) {
+            rc = bvjs_compositions(host, bytes("name"), 4, props, props_len, props, props_len);
+            record(run, host, rc);
+        }
         /* Its own runtime would have to be opened to look at evaluate() after a failure. */
         if (rc == BVJS_OK) {
             rc = bvjs_evaluate(host, bytes("name"), 4, props, props_len, 3, 100);
@@ -255,7 +263,7 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     run->allocations = allocations;
     if (rc != BVJS_OK && ran_the_bundle(rc)) {
         CHECK(bvjs_render(host, 0, 0) == BVJS_FAILED);
-        CHECK(bvjs_compositions(host, props, props_len) == BVJS_FAILED);
+        CHECK(bvjs_compositions(host, NULL, 0, NULL, 0, props, props_len) == BVJS_FAILED);
         CHECK(load(host, "") == BVJS_FAILED);
     }
     BvjsStats stats;

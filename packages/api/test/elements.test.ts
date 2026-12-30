@@ -273,7 +273,7 @@ test("a composition or a frame that does not exist", async () => {
 });
 
 test("the list has every composition, and its mistakes", async () => {
-  const bad = { component: Changing, ...size, fps: 0, width: 10.5, id: "no spaces", schema: {}, calculateMetadata: () => ({}) };
+  const bad = { component: Changing, ...size, fps: 0, width: 10.5, id: "no spaces", schema: {}, lazyComponent: () => null };
   listed = h(Fragment, null, h(Composition, { id: "Props", component: Changing, ...size, defaultProps: { a: 1, gone: undefined, list: [1, undefined] } }), at(Composition as never, bad, 9), h(Composition, { id: "Long", component: Changing, ...size, durationInFrames: 4294967297 }), h(Composition, { id: "Longest", component: Changing, ...size, durationInFrames: 4294967296 }), h(Composition, { id: "Lost", component: Changing, ...size, defaultProps: { f: () => 1, m: new Map() } }));
   const result = await ask(host, { kind: "list" });
   assert.equal(result.status, "compositions");

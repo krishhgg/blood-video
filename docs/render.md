@@ -77,7 +77,7 @@ Each is BV6023, and none shows its value.
 
 1. **Bundle**, only for an entry file. The bundle goes to a temporary folder beside the output.
 2. **Open** the bundle. Every file is checked against its SHA-256. A style sheet is an error (BV2005), because none is applied yet.
-3. **Choose** the composition, its props and its rate.
+3. **Choose** the composition, its props and its rate. Its `calculateMetadata()` runs here, once for the render, in a runtime that makes no frames. Every worker gets its result. If it fails, nothing is drawn. A video keeps an odd size that it returns, and the options `--width`, `--height`, `--fps` and `--duration` are still errors.
 4. **Check** every frame, without drawing it: JavaScript, fonts, layout, painting, pictures and the limits of the drawer (BV5011). A component can appear at any frame, so all of them are looked at. No frame has been written yet.
 5. **Draw** the frames and store them in a temporary folder beside the output. For a video, one thread encodes them in their order, and each worker has at most two frames that wait for it.
 6. **Rename** that folder or file to its final name.

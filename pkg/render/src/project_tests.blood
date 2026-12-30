@@ -39,9 +39,11 @@ priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
 
 priv fn reports(s: Stopped) -> str { std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in s.list], "\n") }
 
+priv fn read_entry(list: str, id: str) -> Chosen fails { Stopped } { choose(list, .Some(id.clone()))?.to_chosen()? }
+
 priv fn chosen(list: str, id: str) -> str {
-    match try choose(list, .Some(id.clone())) {
-        .Ok(c) => "${c.id} ${c.width}x${c.height}, ${c.duration} at ${c.rate.num()}/${c.rate.den()}"
+    match try read_entry(list, id) {
+        .Ok(Chosen { video: c, .. }) => "${c.id} ${c.width}x${c.height}, ${c.duration} at ${c.rate.num()}/${c.rate.den()}"
         .Err(s) => reports(s)
     }
 }
@@ -125,7 +127,7 @@ test "a project opens, and its script runs with the props" {
             bvideo.scene.ImageFacts { url: "d.png", width: 2, height: 5, opaque: true, sha256: std.crypto.sha256(opaque) }
         ]
         assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
-        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, .Some("A"))?.width == width }
+        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, .Some("A"))?.video.width == width }
         assert match try p.composition("{}", .Some("B")) { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
     }
 }
@@ -136,7 +138,35 @@ test "a project reads the props of the render while it loads" {
         write_bundle("/b", std.bytes.of_str("const { width = 8 } = JSON.parse(bloodVideo.inputProps); $script"), [])?
         let p = open_project("/b")?
         defer Project.close(move p)
-        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20), ("{}", 8)] { assert p.composition(props, .Some("A"))?.width == width }
+        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20), ("{}", 8)] { assert p.composition(props, .Some("A"))?.video.width == width }
+    }
+}
+
+/// A project whose composition gets its width in the second list, from `props.wide`.
+priv const CALCULATES: str = r#"[
+    { diagnostics: composition ? [{ code: "BV3008", severity: "warning", feature: "Date", message: "a", source: null, fix: "" }] : [], stack: null },
+    { id: "B", width: composition === "A" ? 1 : null, calculates: true, diagnostics: [] },
+    { id: "A", width: composition ? props.wide : null, height: 6, fps: 30, durationInFrames: 5, calculates: true,
+      ...(composition && !props.silent ? { metadata: "for " + composition } : {}),
+      diagnostics: composition ? [{ code: "BV3010", severity: props.wrong ?? "warning", feature: "props", message: "b", source: null, fix: "" }] : [] },
+]"#
+
+test "the numbers and warnings of calculateMetadata are those of the second list" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(CALCULATES).replace("({ props })", "({ props, composition })")
+        write_bundle("/b", std.bytes.of_str(script), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        let Chosen { video, warnings } = p.composition("{\"wide\":20}", .Some("A"))?
+        assert video.width == 20 && video.duration == 5 && video.metadata == .Some("for A")
+        assert ["${f.diagnostic.code} ${f.diagnostic.feature}" for f in warnings] == ["BV3008 Date", "BV3010 props"]
+        for (props, id, want) in [
+            ("{\"wide\":0}", "A", "BV3010 width={0}: this must be a whole number above 0"), ("{}", "A", "BV9004 compositions"), ("{\"wide\":20}", "C", "BV3010 C: ")
+            ("{\"wide\":20,\"wrong\":\"error\"}", "A", "BV3010 props: b"), ("{\"wide\":20,\"silent\":true}", "A", "BV9004 calculateMetadata: the project did not give its result")
+        ] {
+            let said = match try p.composition(props, .Some(id.clone())) { .Ok(_) => "ok", .Err(s) => reports(s) }
+            assert "$props $id ${said.starts_with(want)}" == "$props $id true"
+        }
     }
 }
 
