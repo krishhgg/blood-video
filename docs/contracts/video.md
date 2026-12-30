@@ -47,7 +47,7 @@ Then `time = position / fps`, in seconds. **The full time** is the same without 
 - **Sources.** The formulas and "to the end of the parent": documented, [timing](https://www.remotion.dev/docs/timing). `trimBefore` counts frames at normal speed: documented there, and recorded. Both loops are recorded at the speeds 0.5, 1 and 1.5. So `durationInFrames` counts frames of the source in a loop too, and what is left of a frame goes on into the next round: 20 at speed 1.5 is a round of 13 1/3 frames. The effect of `from` is recorded for sound only.
 - **A round of whole frames may be longer than the file.** Recorded with 30 frames of a clip of 10: the last picture stays until the round is over.
 - **The end is not rounded.** Recorded: 20 frames at speed 1.5 are shown for 14 frames, and 25 for 17.
-- **Only `Video` has `loop`.** [OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo#looping-a-offthreadvideo) does not have it, as documented, so there it is an error (BV3004). Inside `<Loop>` the rows above hold with the frame that `<Loop>` gives.
+- **`Video` and [`Html5Video`](https://www.remotion.dev/docs/html5-video) have `loop`.** [OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo#looping-a-offthreadvideo) does not have it, as documented, so there it is an error (BV3004). Inside `<Loop>` the rows above hold with the frame that `<Loop>` gives.
 - **`playbackRate` as a function** is [documented for `Video`](https://www.remotion.dev/docs/media/video#playbackrate). In the recorded version it is an error, and it stays one here.
 
 ### The frame rate, and how exact the time is
@@ -127,7 +127,7 @@ An MP4 file can say which part of a track is shown (`elst`), how the picture is 
 
 ## A clip that loops over its whole length
 
-Only for `Video`, as said above. The round is as long as the file, and not in whole frames. Recorded: a clip of 31.25 frames starts again at 31.25, and one with 31.25 frames of picture and 45 of sound starts again at 45. Its last picture stays until then. One with 45 frames of picture and 31.25 of sound also starts again at 45 (MP4 and MKV). So the longer of the two counts. At the speeds 0.5 and 1.5, a clip of 45 frames starts again after 90 and 30 frames of the film.
+For `Video` and `Html5Video`, as said above. Everything here was recorded with `Video`. What is known about `Html5Video` stands at the end of this part. The round is as long as the file, and not in whole frames. Recorded: a clip of 31.25 frames starts again at 31.25, and one with 31.25 frames of picture and 45 of sound starts again at 45. Its last picture stays until then. One with 45 frames of picture and 31.25 of sound also starts again at 45 (MP4 and MKV). So the longer of the two counts. At the speeds 0.5 and 1.5, a clip of 45 frames starts again after 90 and 30 frames of the film.
 
 **With `trimBefore`**, each round starts at the trimmed place and is shorter by it. Recorded: a clip of 31.25 frames with `trimBefore={5}` starts again after 26.25 frames, and again after 52.5, each time with the picture at frame 5.
 
@@ -151,6 +151,8 @@ time in the file = round_from + (time - round_from) modulo (length - round_from)
 7. The time in the file is `round_from + rest`.
 
 **The limit** is for all rounds before this one, each as long as the whole file: `rounds * ticks <= 500000 * timescale`. It is compared in whole numbers, and after step 6. In `f64` seconds two readers could disagree: seven rounds of a file of 500,000 ticks at 7 Hz are exactly 500,000 s, but `7 * (500000 / 7)` is 500000.00000000006. More is an error.
+
+**`Html5Video`** was recorded on arm64 with two clips of 60 pictures without sound, at 25 and 30 pictures a second, once with `trimBefore={25}` and once without, in films of 140 frames each. 538 of the 560 frames showed the picture of these steps. 21 showed an older one, and one a newer, from the end of the round before, which is late too. **With a sound of another length nothing was recorded,** so such a clip with this `loop` is an error (BV3004).
 
 ## Size and place
 
@@ -198,7 +200,7 @@ Recorded with H.264 clips of flat colours, made by libx264. `Html5Video` was rec
 | full range, and none of the three, at 640 x 360 or 1280 x 720 | BT.601, full | BT.601, full | not recorded: an error |
 
 - **The height alone decides** for `OffthreadVideo` if the file says nothing. Recorded at 15 heights from 64 to 2160 for each of the widths 64, 640 and 1280, at a few widths from 64 to 2560 for the heights 64, 360 and 720, and at 15 usual sizes. The heights were found by halving, so this is not every combination. For the heights between the recorded ones the same rule is our choice.
-- **No odd height was recorded.** The same rule is our choice there too, except for 719, which lies on the border: the layout refuses it, but only for `OffthreadVideo` and a file that says nothing.
+- **No odd height was recorded.** The same rule is our choice there too, except for 719, which lies on the border: the layout refuses it wherever the height decides, for `OffthreadVideo` and `Html5Video`. After a quarter turn nobody recorded which side is the height, so a clip whose two sides would give different matrices is refused there too.
 - **`Video`, if the file says nothing,** was recorded at 18 sizes from 128 x 128 to 1920 x 1080, among them heights below and above 720. That it holds at every size is our choice.
 - **The other rows were recorded at 640 x 360 and 1280 x 720 only.** That a named matrix holds at every size is our choice. Full range without a matrix is an error at every other size until it is recorded.
 - **Every other combination is an error** in the layout until it is recorded: any other choice of the three, or not all the same, BT.601 as code 5 (BT.470 BG) with the other two, any other matrix, a matrix without a range, limited range without a matrix apart from the row above, and a stream and a container that say different things.
@@ -248,7 +250,7 @@ The element is a `video` for [`Html5Video`](https://www.remotion.dev/docs/html5-
 | The scene tree | SetVideo for an id that does not exist, for a text node, for an element that is not an `img` with rule 2, a `canvas` with rule 1 or a `video` with rule 3, or for a node that had the other rule before | An error, as for the other operations |
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
 | The layout | With `loop` 1: a frame for which a picture behind the end of the round would be chosen, [as said above](#sceneops) | BV3004 |
-| The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
+| The layout | With `loop` 2: no round, or more than 500,000 s of rounds, or rule 3 and a sound of another length than the picture, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
 | The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it, and a file for which `info` answers ["not known" or "stream and container say different things"](#what-info-says-about-the-colours) | BV3004 |
 | The layout | With rule 3: a clip with an uneven rate, or one whose file cannot tell, [as said above](#html5video-the-rule-is-not-confirmed) | BV3004 |
 | The layout | With rule 3: every other clip | BV5013, a warning, [always with the same text](#html5video-the-rule-is-not-confirmed) |
@@ -317,6 +319,9 @@ These must be recorded before code depends on them:
 - **A picture behind the end of a round of whole frames** that rule 1 would choose with its 1 ms, [as said above](#sceneops). In a loop over the whole file it is not chosen. Until it is recorded, such a frame is an error, and only such a frame: that the 1 ms goes over the end is no error by itself.
 - **`object-position`.** Until it is recorded, it is an error.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip without a matrix differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. Part of that can be [the matrix](#colours). How much is left was not measured. Until it is, a `canvas` needs rules of its own. Later, on arm64, a clip was drawn at 0.6 and 1.5 of its size and compared with its own picture at the natural size, scaled by the rules for images. So the matrix plays no part there. Equal values: `OffthreadVideo` 99.8 % and 100 %, `Video` 95.0 % and 100 %. `Html5Video` does not round its weights as those rules do. With exact weights 100 % and 97.8 % were equal.
+- **`Html5Video` that loops over a whole file** whose sound has another length than its picture.
+- **The sound of a clip that loops over its whole length.** Its round is that of the clip, so the longer of the two tracks. The record of a sound says only that it loops and has no end. A mixer that takes the end of the sound track would drift away from the picture if the sound is shorter. This has to be settled before clips have sound.
+- **A file on the network that forbids reading (CORS).** The original documents that `Video` then becomes an `OffthreadVideo`, and so rule 2 would hold. It matters only once such files are loaded.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Pixels that are not square:** the size is recorded, the scaling is not compared.
 - **Why ties of `Html5Video`** sometimes show the older picture.
