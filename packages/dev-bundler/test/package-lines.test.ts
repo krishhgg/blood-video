@@ -153,7 +153,7 @@ test("what is not sure counts as the project's", (t) => {
   assert.deepEqual(lines(";;AAAA;;;ACAA", [0, 4]), [[1, 2, null], [3, 3, "a"], [5, 5, null], [6, 6, "a"]]);
 });
 
-test("a package that is turned off for one importer only stays empty there, and its source map gives nobody a name", async (t) => {
+test("a package that is turned off for one importer only stays empty there, and its source map gives it no other name", async (t) => {
   const root = project(t, {
     "package.json": "{}",
     ...pkg("lodash", { "index.js": 'mark("lodash");\nexport {};\n' }),
@@ -161,7 +161,7 @@ test("a package that is turned off for one importer only stays empty there, and 
     ...pkg("off", { "index.js": withMap('exports.a = mark("off");\n', "../lodash/other.js") }),
     "src/index.js": 'import "lodash"; import { off } from "dep"; import { a } from "off"; if (off !== 0 || a !== 1) throw new Error("wrong file");\n',
   });
-  await check(root, { lodash: "lodash", off: "project" });
+  await check(root, { lodash: "lodash", off: "off" });
 });
 
 test("a file that a package turns off stays empty, although others have source maps", async (t) => {
