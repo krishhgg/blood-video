@@ -91,7 +91,7 @@ priv struct Paragraph {
 /// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
 /// background colour has to be visible, and an outline, for example, does not count.
 priv fn is_decorated(s: Style) -> bool {
-    (s.background.a * 255.0).round() > 0.0 || s.gradient.is_some() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
+    (s.background.a * 255.0).round() > 0.0 || s.has_layer() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
 }
 
 /// Whether the place of an absolute box depends on what is around it.

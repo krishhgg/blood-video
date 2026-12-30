@@ -272,7 +272,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
         // CSS Backgrounds 4, section 2.4. The other boxes change where the picture ends.
         "background-clip" => c.style.clips_to_text = pick(mut v, [("border-box", false), ("text", true)])?,
-        "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
+        "background-image" => read_background_image(mut v, em, current, mut c.style)?,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
@@ -299,7 +299,7 @@ priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("nor
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second
-/// `inside` or `outside` is the name of a type. The only image that is read is `url("…")`, and `symbols()` is not read.
+/// `inside` or `outside` is the name of a type. The only image that is read is `url()`, and `symbols()` is not read.
 priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails { BadValue } {
     let is_all = name == "list-style"
     let (nones, types, images, has_position) = (0u64, 0u64, 0u64, false)
@@ -308,6 +308,9 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
             nones += 1
         } else if is_all && !has_position && (v.take_word("inside") || v.take_word("outside")) {
             has_position = true
+        } else if starts_url(v) {
+            let _ = read_url(mut v)?
+            images += 1
         } else {
             match v.next()? {
                 .Word { name: word, .. } => {
@@ -315,11 +318,6 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
                     types += 1
                 },
                 .Text(_) => types += 1,
-                .Open("url") => {
-                    let .Text(_) = v.next()? else { fail BadValue {} }
-                    v.expect(.Close)?
-                    images += 1
-                },
                 _ => fail BadValue {},
             }
         }

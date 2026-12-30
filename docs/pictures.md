@@ -94,6 +94,59 @@ These are the slowest and largest files that we made, not a proven maximum. Time
 | JPEG, 64 scans, 8192 by 8192 | 9 MB | 0.7 s | 480 MB |
 | The same, rotated | 9 MB | 2.2 s | 548 MB |
 
+## A picture as a background
+
+`background-size: cover` is not drawn like an `<img>` with `object-fit: cover`. The `<img>` goes to whole pixels before it is cut. A background keeps its place and size, cut to 1/64 px and counted from the inner edge of the border on whole pixels. In a picture with hard edges the two differ by up to 180 steps of 255.
+
+Chromium cuts out what the box shows first, and then makes that smaller. So the scene sends a DrawImage with a `from`, and not a TileImage, which makes the whole picture smaller.
+
+| Rule | Where it comes from |
+| --- | --- |
+| `cover`, and where `background-position` counts from | [CSS Backgrounds 3](https://drafts.csswg.org/css-backgrounds-3/#the-background-size) |
+| Size and place are cut to 1/64 px | Our recordings: 26 of 30 boxes on whole pixels fitted a canvas with these numbers, and pictures of plain ramps agreed |
+| Only the part that shows is made smaller | Our recordings: with the whole picture 168 of 240 cells were right, with the part 198 |
+| If all four edges of that part are within 1/64 px of whole pixels of the picture, it goes to those | Our recordings: of the limits 0.004 to 0.1 px this one was right most often, for 383 of 402 cells instead of 377. That browsers do something like this was a vague idea from before, source unknown |
+| The colour behind an opaque picture is left out | Our recordings: in 19 boxes, scaled and moved ones among them, a red colour behind the picture changed no byte, neither that of the box itself nor that of a box around it. Behind a file that can store alpha, with 255 everywhere, it changed 327 to 1,639 bytes in the 15 boxes with edges between two pixels, by up to 64 steps |
+
+### How close it is
+
+One set of 1,980 boxes was recorded with Chromium 161 on Linux x86-64 and judged once. A box counts as right if no pixel differs by more than 2 steps of 255. The line for it was set before the recording. It had two parts:
+
+1. Of the boxes with square corners, an opaque picture and no scale, 90 of 100 are right, and 85 of 100 of each kind.
+2. No box of any kind differs by more than 24 steps, in a row or column where the last digit does not decide, or has an SSIM below 0.985.
+
+It was the third line. The first one asked for 95 of 100 of each kind, and was given up when the open sets missed it, with 377 of 402. The second one asked for the shares of part 1 for all kinds, also round and translucent ones, and the open sets missed that too, with 805 of 960.
+
+**The set missed part 2.** Four boxes with round corners were wrong by up to 62 steps, with an SSIM down to 0.765. For a round box with nothing but a picture, we had taken from the open sets that Chromium draws the whole picture and cuts it off. Afterwards we compared 220 such boxes in Chromium with the same ones without round corners. In 206 it cuts out the part that shows, as in a square box, and in 14 it does not. We do not know when. So a picture in a box with round corners is refused.
+
+| Kind | Right in the set | Right in the open sets, arm64 |
+| --- | --- | --- |
+| Square corners, opaque picture, together | 673 of 720, 93.5% | 383 of 402 |
+| nothing else | 116 of 122 | 65 of 68 |
+| `padding` | 107 of 119 | 61 of 64 |
+| `border` | 106 of 108 | 59 of 59 |
+| `background-position` | 105 of 113 | 59 of 62 |
+| `no-repeat` | 97 of 103 | 56 of 59 |
+| between two pixels | 101 of 113, 89%, the lowest | 60 of 64 |
+| a colour behind it | 41 of 42 | 23 of 26 |
+| Translucent picture in one of these | 205 of 260 | 128 of 158 |
+| Under a scale | 123 of 140 | 71 of 80 |
+| All four edges within 1/64 px of whole pixels | 94 of 100 | 54 of 60 |
+| The same within 1/32 px, but not 1/64 | 94 of 100 | 55 of 60 |
+| Three edges within 1/64 px, one farther away | 93 of 100 | 57 of 60 |
+| Refused: round, nothing but a picture | 73 of 140 | 49 of 80 |
+| Refused: round with a border | 119 of 140 | 68 of 80 |
+| Refused: round with a colour | 95 of 140 | 47 of 80 |
+| Refused: inside of a round box that cuts it off | 99 of 140 | 59 of 80 |
+
+In the kinds that are drawn, every wrong pixel lies in a row or column whose place in the picture is within 1/1000 of a border between two weights of the filter. There the last digit of a 32-bit number decides, as for an `<img>`. The largest difference is 16 steps, and the lowest SSIM 0.994.
+
+In 95 of the 1,420 boxes every row or every column lies on such a border, because a step is 1.5 or 4 pixels of the picture, for example. The place says nothing there: a picture that is moved by 1/16 px can stay within 24 steps and an SSIM of 0.985. Four of the 138 wrong boxes are of this kind.
+
+A cell that counts as right may still differ by 1 or 2 steps. In the 1,282 right cells of that set, 1,212 are the same as Chromium's in every pixel. In the other 70, 5,379 of 14 million pixels are off by 1 step and 2 pixels by 2 steps.
+
+`pkg/scene/testdata/record_backgrounds.mjs` records the boxes, and `background_tests.blood` compares some of them, with the four that missed.
+
 ## Opaque pictures and the background behind them
 
 `opaque` says that the file has no way to store alpha: no alpha channel, no `tRNS`. The pixels do not count. An RGBA file whose alpha is 255 everywhere is not opaque, and neither is a palette whose `tRNS` is 255 for every colour. Chrome treats both like that, so the start of the file is enough and nothing has to be decoded.
