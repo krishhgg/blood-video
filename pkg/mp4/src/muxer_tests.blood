@@ -602,6 +602,21 @@ test "a sample rate is written if it fits in 16 bits" {
     }
 }
 
+test "sound says that each packet needs the one before it, and pictures do not" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0u32, packet(0, 0, 1, true, 4, 7)), (1, packet(-1024, -1024, 1024, true, 4, 7)), (1, packet(0, 0, 1024, true, 4, 7)), (1, packet(1024, 1024, 500, true, 4, 7))]
+    let file = mux([video(30), sound(48000)], packets)?
+    let roll: u64 = 0x726F6C6C
+    let (sgpd, sgpd_end) = in_track(file, 1, "mdia/minf/stbl/sgpd") ?? (0u64, 0u64)
+    // Version 1, then the length of an entry, their number, and -1 in 16 bits.
+    assert [be(file, sgpd + i * 4, 4) for i in 0u64..4] == [1 << 24, roll, 2, 1]
+    assert be(file, sgpd + 16, 2) == 0xFFFF && sgpd_end == sgpd + 18
+    let (sbgp, sbgp_end) = in_track(file, 1, "mdia/minf/stbl/sbgp") ?? (0u64, 0u64)
+    // One run of all three packets, with the first entry.
+    assert [be(file, sbgp + i * 4, 4) for i in 0u64..5] == [0, roll, 1, 3, 1]
+    assert sbgp_end == sbgp + 20
+    assert table(file, 0, "sgpd").is_none() && table(file, 0, "sbgp").is_none()
+}
+
 test "tracks are on, use this file and have square pixels" {
     let file = mux([video(30), sound(48000)], [(0, packet(0, 0, 1, true, 4, 7)), (1, packet(0, 0, 1024, true, 4, 7))])?
     for track in 0u64..2u64 {

@@ -5,10 +5,11 @@ The lines for each file:
 - AVFoundation calls it playable, and finds one track of pictures and one of sound.
 - All 150 pictures come out in the right order. Each one shows its own number in eight bars.
 - Each picture is shown at its time, to 1 ms.
-- The number of sound samples is exactly right, without those that the file marks as not to be played.
+- The number of sound samples is exactly right.
 - The tone starts at most 10 ms from its picture, and the last 100 ms of each channel are off by at most 10 %.
 
-The last two are the lines of check.py. Then come files that must be refused.
+The last two are the lines of check.py. Then come files that must be refused. One of them only lacks
+the sample group that says where its sound starts: AVFoundation then cuts off 2112 samples too many.
 
 It needs Xcode's command line tools. This encodes on the hardware, so close other programs that do.
 
@@ -76,7 +77,7 @@ def main():
                 print(f"FAILED: {rate}, channels: {channels}: {why}", flush=True)
                 failed = True
                 continue
-            print(f"ok: {rate}, channels: {channels}: {COUNT} pictures in order, all {len(sound[2][0])} samples ({said['dropped']} more are cut off), "
+            print(f"ok: {rate}, channels: {channels}: {COUNT} pictures in order, all {len(sound[2][0])} samples, "
                   f"sound {late * 1000:+.2f} ms, wave within {wave:.1%}, lasts {said['seconds']:.4f} s", flush=True)
 
         good = make_sound(folder, 2, 5)
@@ -90,11 +91,20 @@ def main():
             ("a video with two pictures swapped", swapped, good),
             ("a video without its last picture", range(COUNT - 1), good),
             ("half a file", None, good),
+            ("a file without the sample group of its sound", None, good),
         ):
             make(program, Numbers(), output, "30/1", numbers=numbers, sound=sound)
             if name == "half a file":
                 whole = output.read_bytes()
                 output.write_bytes(whole[: len(whole) // 2])
+            if name == "a file without the sample group of its sound":
+                whole = output.read_bytes()
+                for box in (b"sgpd\1\0\0\0roll", b"sbgp\0\0\0\0roll"):
+                    if whole.count(box) != 1:
+                        sys.exit(f"there is not one {box[:4].decode()} box")
+                    # A box called "free" is skipped, and everything stays in its place.
+                    whole = whole.replace(box, b"free" + box[4:])
+                output.write_bytes(whole)
             try:
                 check(opener, output, "30/1", good)
             except Wrong as why:

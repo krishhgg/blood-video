@@ -3,7 +3,7 @@
 //   swiftc open_mac.swift -o PROGRAM && PROGRAM VIDEO SOUND
 //
 // It prints one line of JSON, and writes the sound to the file SOUND: 32-bit floating point, one sample of each
-// channel in turn, without what the file marks as not to be played.
+// channel in turn. AVFoundation has already left out what the file says is not to be played.
 import AVFoundation
 import Foundation
 
@@ -18,14 +18,6 @@ func read(_ asset: AVAsset, _ track: AVAssetTrack, _ settings: [String: Any], _ 
     guard reader.startReading() else { throw Failure(text: "\(track.mediaType.rawValue) does not start: \(String(describing: reader.error))") }
     while let buffer = output.copyNextSampleBuffer() { try take(buffer) }
     guard reader.status == .completed else { throw Failure(text: "\(track.mediaType.rawValue) stopped: \(String(describing: reader.error))") }
-}
-
-/// How many samples at one end of a buffer are not to be played.
-func trimmed(_ buffer: CMSampleBuffer, _ key: CFString) throws -> Int {
-    guard let value = CMGetAttachment(buffer, key: key, attachmentModeOut: nil) else { return 0 }
-    let time = CMTimeMakeFromDictionary((value as! CFDictionary))
-    guard time.isNumeric else { throw Failure(text: "a trim is not a number") }
-    return Int((time.seconds * 48000).rounded())
 }
 
 func open(_ video: String, _ sound: String) async throws -> [String: Any] {
@@ -48,7 +40,7 @@ func open(_ video: String, _ sound: String) async throws -> [String: Any] {
         said["numbers"] = numbers
     }
     for track in tracks where track.mediaType == .audio {
-        var (samples, dropped, channels) = (Data(), 0, 0)
+        var (samples, channels) = (Data(), 0)
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false]
         try read(asset, track, settings) { buffer in
             guard let block = CMSampleBufferGetDataBuffer(buffer), let format = CMSampleBufferGetFormatDescription(buffer),
@@ -56,14 +48,10 @@ func open(_ video: String, _ sound: String) async throws -> [String: Any] {
             guard basic.mSampleRate == 48000 else { throw Failure(text: "the sound has \(basic.mSampleRate) samples a second") }
             let (frame, count) = (Int(basic.mBytesPerFrame), CMSampleBufferGetNumSamples(buffer))
             channels = Int(basic.mChannelsPerFrame)
-            let (first, last) = (try trimmed(buffer, kCMSampleBufferAttachmentKey_TrimDurationAtStart), try trimmed(buffer, kCMSampleBufferAttachmentKey_TrimDurationAtEnd))
-            dropped += min(count, first + last)
-            guard first + last < count else { return }
-            samples.append(try block.dataBytes().subdata(in: first * frame ..< (count - last) * frame))
+            samples.append(try block.dataBytes().prefix(count * frame))
         }
         try samples.write(to: URL(fileURLWithPath: sound))
         said["channels"] = channels
-        said["dropped"] = dropped
     }
     return said
 }

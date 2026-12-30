@@ -16,7 +16,7 @@ We have not done a listening test.
 
 An AAC decoder gives some samples before the first one of ours. We ask Apple's encoder how many (`kAudioConverterPrimeInfo`), when it opens and again at the end. If it does not say, or if the number has changed, the video fails: the sound would start at the wrong time.
 
-The first packet starts that many samples before time zero, and the edit list of the file cuts them off. The last packet gets a shorter duration, so a player that follows the file plays exactly as many samples as went in.
+The first packet starts that many samples before time zero, and the edit list of the file cuts them off. The last packet gets a shorter duration, so a player that follows the file plays exactly as many samples as went in. The file also has the sample group that Apple's players look for before they follow such an edit list, see [mp4.md](mp4.md).
 
 ## Checking the sound
 
