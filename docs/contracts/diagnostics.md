@@ -114,7 +114,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4004 | The first font named for this text is not loaded, or none is named |
 | BV4005 | Bold or italic font file missing |
 | BV4006 | Text that the font cannot set |
-| BV4007 | Setting of a font not supported, such as a range of weights or `unicodeRange` |
+| BV4007 | Setting of a font not supported, such as a range of weights, or a `unicodeRange` that cannot be read |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |
