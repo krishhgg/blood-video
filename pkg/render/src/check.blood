@@ -211,6 +211,10 @@ fn Seat.close(move s: Seat) {
     std.sync.Shared.release_atomic(move failed)
 }
 
+priv fn thread_of(k: u64) -> std.sys.Thread.Options { std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) } }
+
+priv fn no_thread(job: Job, k: u64, error: std.sys.IoError) -> Stopped { stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${error.kind.message()}", .Some("Use fewer workers."))) }
+
 /// The answers of all workers, in their order. Each worker has a thread of its own, with a known stack. A job of the
 /// pool can also run on the thread that waits for it, and that one may have a small stack. If one cannot start, the others stop.
 fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> fails { Stopped } {
@@ -219,13 +223,13 @@ fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std
     let failed = std.sync.Shared.new_atomic(std.u64.MAX)
     defer std.sync.Shared.release_atomic(move failed)
     for k in 0..job.workers {
-        match start(job.seat(k, folder, failed), std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) }) {
+        match start(job.seat(k, folder, failed), thread_of(k)) {
             .Ok(t) => threads.push(move t),
             .Err(e) => {
                 let std.sys.Thread.SpawnError { arg, error } = move e
                 Seat.close(move arg)
                 job.stop.ask()
-                failure = .Some(stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${error.kind.message()}", .Some("Use fewer workers."))))
+                failure = .Some(no_thread(job, k, error))
                 break
             }
         }

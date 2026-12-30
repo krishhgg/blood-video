@@ -49,14 +49,19 @@ fn Worker.load_pictures(mut w: Worker, p: Content, list: bvideo.contract.Display
     for i in w.drawer.missing_pictures(list) { w.drawer.add_picture(list.resources[i].sha256, p.decode(list.resources[i].sha256)?) }
 }
 
-/// Draws frame `n` and stores it. Returns the memory of its pixels for the next one.
-fn Worker.save(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, folder: str, move buffer: Vec<u8>) -> Vec<u8> needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
+/// Draws frame `n`. `buffer` is the memory for its pixels, and can be empty.
+fn Worker.draw(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, move buffer: Vec<u8>) -> bvideo.contract.CpuFrame needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
     let found: Vec<Found> = []
     let painted = w.look(mut rt, job, n, mut found) catch { e => fail Stopped { list: [Found { frame: .Some(n), frames: 1, ..explain(e) }] } }
     let .Some(page) = painted else { fail Stopped { list: move found } }
     if errors_in(found) > 0 { fail Stopped { list: move found } }
     w.load_pictures(job.project, page.list)?
-    let frame = w.drawer.draw(page.list, move buffer) catch { e => fail Stopped { list: [at_frame(n, cannot_draw(e))] } }
+    w.drawer.draw(page.list, move buffer) catch { e => fail Stopped { list: [at_frame(n, cannot_draw(e))] } }
+}
+
+/// Draws frame `n` and stores it. Returns the memory of its pixels for the next one.
+fn Worker.save(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, folder: str, move buffer: Vec<u8>) -> Vec<u8> needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
+    let frame = w.draw(mut rt, job, n, move buffer)?
     if frame.picture.alpha != .Opaque { divide_by_alpha(mut frame.bytes) }
     let path = png_name(folder, n)
     let picture = image.Image { w: frame.picture.width, h: frame.picture.height, pixels: move frame.bytes }
