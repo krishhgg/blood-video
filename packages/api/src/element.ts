@@ -7,6 +7,7 @@ import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
 import { HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 import { STYLE_NAMES } from "./style-names.ts";
+import { SVG_NAMES } from "./svg-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
 const words = (text: string) => new Set(text.trim().split(/\s+/));
@@ -27,7 +28,7 @@ const WORDS = words(`
 `);
 /** None of these takes a name that a project has made up, as animation-name does. */
 const isPlainValue = (name: string) => LENGTHS.has(name) || NUMBERS.has(name) || WORDS.has(name);
-const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name);
+const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name) || name === "transform-origin" || name === "transform-box";
 
 const IS_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
@@ -36,6 +37,7 @@ const PIXELS = `(?:${NUMBER}px|[+-]?0(?![\\d.]))`;
 const ANGLE = `(?:${NUMBER}deg|[+-]?0(?![\\d.]))`;
 const FUNCTION = `(?:translate(?:[XYZ]|3d)?\\(${LENGTH}(?:, *${LENGTH})*\\)|scale(?:[XYZ]|3d)?\\(${NUMBER}(?:, *${NUMBER})*\\)|(?:rotate[XYZ]?|skew[XY])\\(${ANGLE}\\))`;
 const IS_LENGTH = new RegExp(`^${LENGTH}$`);
+const IS_PLACE = new RegExp(`^${LENGTH} ${LENGTH}$`);
 const IS_TRANSFORM = new RegExp(`^${FUNCTION}(?: *${FUNCTION})*$`);
 const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
 
@@ -69,14 +71,13 @@ const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXE
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 export function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
-  if (LENGTHS.has(name)) {
-    if (text === "auto") return text;
-    if (IS_LENGTH.test(text)) {
-      // Some lengths lose decimals in px and %, others do not.
-      const short = shortNumbers(text, false);
-      return short !== null && short === shortNumbers(text, true) ? short.replace(/^0$/, "0px") : null;
-    }
+  if (LENGTHS.has(name) && text === "auto") return text;
+  if ((LENGTHS.has(name) && IS_LENGTH.test(text)) || (name === "transform-origin" && IS_PLACE.test(text))) {
+    // Some lengths lose decimals in px and %, others do not.
+    const short = shortNumbers(text, false);
+    return short !== null && short === shortNumbers(text, true) ? short.replace(/(^| )0(?= |$)/g, "$10px") : null;
   }
+  if (name === "transform-box" && /^(fill|view)-box$/.test(text)) return text;
   if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
   if (name === "transform" && IS_TRANSFORM.test(text)) {
     const short = shortNumbers(text, CUTS.test(text));
@@ -252,6 +253,13 @@ function positionOf(other: HostElement, node: HostElement): number | null {
   return their === -1 || mine === -1 ? null : their < mine ? 2 : 4;
 }
 
+let svgNames: ReadonlyMap<string, ReadonlySet<string>> | null = null;
+/** Whether an SVG element has a part with the name of this attribute, as `"x1" in element` asks. Null if that is not known here. */
+function hasSvgName(tag: string, name: string): boolean | null {
+  svgNames ??= new Map(SVG_NAMES.trim().split("\n").map((line) => [line.slice(0, line.indexOf(":")).trim(), words(line.slice(line.indexOf(":") + 1))] as const));
+  return svgNames.get(name)?.has(tag) ?? null;
+}
+
 /** Only HTML elements have these: https://drafts.csswg.org/cssom-view/#extensions-to-the-htmlelement-interface. They can be looked for, and are reported when they are read. */
 const SIZES = ["offsetHeight", "offsetLeft", "offsetParent", "offsetTop", "offsetWidth"];
 
@@ -309,7 +317,7 @@ function build(node: HostElement): object {
   else parts["isContentEditable"] = () => isEditable(node);
   // Packages ask for `length` to tell a list from an element. Only these two have one: https://html.spec.whatwg.org/multipage/forms.html#dom-form-length
   const absent = [...(node.isSvg ? [...SIZES, "isContentEditable"] : ["ownerSVGElement"]), ...(["form", "select"].includes(node.tag) ? [] : ["length"])];
-  return reporting(report, parts, (part) => report(part), write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || report(`${JSON.stringify(part)} in`));
+  return reporting(report, parts, (part) => report(part), write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || ((node.isSvg ? hasSvgName(node.tag, part) : null) ?? report(`${JSON.stringify(part)} in`)));
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */

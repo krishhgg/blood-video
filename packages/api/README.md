@@ -296,6 +296,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
+| `"x1" in element` | Only for SVG elements, and for the names of their attributes. Which element has which one is recorded from Chrome 161, in `src/svg-names.ts` |
 | `tagName`, `nodeType`, `ownerSVGElement`, `isContentEditable` | |
 | `parentElement`, `compareDocumentPosition()` | Only inside the project: a parent that is an element of the project, and two elements that are in one |
 | `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
@@ -306,6 +307,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
   - As in a browser, the value is not in `element.style`, and the style is back after `cancel()`.
   - 39 scenes with 24 frames were compared with the values of Chrome on Linux arm64, in `test/observed-animations.json`: at most 0.017 px and 0.0003 of opacity apart. Chrome draws some microseconds after the time of the frame.
   - Not found: a rule with `!important` in a style sheet, which in a browser counts more than an animation. A CSS transition of the same property is an error of the renderer.
+- **`motion` moves the attributes and styles of SVG elements**, such as `x1` of a gradient, `r`, `d`, `pathLength`, `viewBox` and `rotate`. 22 scenes with 24 frames give the attributes and styles that Chrome 161 on Linux arm64 gives, to the six digits that Chrome writes, in `test/observed-motion-svg.json`. Whether they can be drawn is up to the renderer, which reports what it does not have.
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
 - **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.

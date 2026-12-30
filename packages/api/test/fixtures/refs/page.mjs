@@ -1,7 +1,7 @@
 import { createElement, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED, SVG_ATTRIBUTES_ONLY, SVG_TAGS } from "./cases.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 const childrenOf = (children) => (Array.isArray(children) ? children : children?.tag ? createElement(children.tag, null, children.children) : children);
@@ -72,7 +72,13 @@ const inStyle = [];
 for (const name in style) if (typeof style[name] === "string" && name !== "cssText") inStyle.push(name);
 const names = [...new Set(inStyle.map((name) => (name === "cssFloat" ? "float" : name.replace(/^webkit/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`))))].sort();
 const spelled = SPELLED.map((name) => [name, name in style]);
+// What is an attribute: no method, no constant, and no part that every SVG element has.
+const svg = SVG_TAGS.map((tag) => document.createElementNS(SVG, tag));
+const shared = document.createElementNS(SVG, "title");
+const attributeNames = new Set(SVG_ATTRIBUTES_ONLY);
+for (const element of svg) for (const name in element) if (/^[a-z]/.test(name) && !name.startsWith("on") && !(name in shared) && typeof element[name] !== "function") attributeNames.add(name);
+const svgNames = [...attributeNames].sort().map((name) => [name, svg.filter((element) => name in element).map((element) => element.localName).join(" ")]);
 const [, browser] = /((?:Headless)?Chrome\/[\d.]+)/.exec(navigator.userAgent) ?? [];
 const out = document.body.appendChild(document.createElement("pre"));
 out.id = "out";
-out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases, reads, names, spelled, inStyle }))));
+out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases, reads, names, spelled, inStyle, svgNames }))));
