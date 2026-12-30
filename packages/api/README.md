@@ -165,7 +165,7 @@ Anything else in this table's right column is reported when it is used. Other na
   | By real time | `transitionend`, `animationend` and the like | An error |
 
   **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. An element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
-- **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. If [the time follows the video](#time-that-follows-the-video), it also works for the attributes of an element behind a ref. Any other use is an error.
+- **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. If [the time follows the video](#time-that-follows-the-video), it also works for the attributes of an element behind a ref, and it can wait for changes of its children. Any other use is an error.
 - **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
 
   | Name | Answer |
@@ -326,7 +326,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
 | `document.defaultView` | The `window` |
-| `MutationObserver` | For the attributes of an element behind a ref, whoever writes them: React or the project. Several observers are told in the order in which they were made, as in Chrome. These are BV3007: `childList`, `characterData`, `subtree`, `attributeOldValue`, and `addedNodes` and `removedNodes` of a record |
+| `MutationObserver` | For the attributes of an element behind a ref, whoever writes them: React or the project. Several observers are told in the order in which they were made, as in Chrome. `childList`, alone or with `subtree`, is taken too, but the function is not told of children yet: as soon as one is added, moved or taken away, that is BV3007. Another text in the same place is no such change, as in Chrome. These are BV3007 at once: `characterData`, `attributes` together with `subtree`, `attributeOldValue`, `childList` for `document.documentElement`, and `addedNodes` and `removedNodes` of a record |
 | `document.getElementById()` | The first element of the project with this id, or `null`. What else is on the page of a render is not known here |
 | `document.body` | An object to compare with. Every use of it is BV3007 |
 | `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |

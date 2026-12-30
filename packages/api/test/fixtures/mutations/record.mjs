@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { build } from "esbuild";
 import { version as react } from "react-dom";
 import { SCENES } from "./scenes.mjs";
+import { CHILDREN } from "./children.mjs";
 
 const [chrome] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
@@ -20,14 +21,17 @@ try {
   const html = execFileSync(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, "--virtual-time-budget=20000", "--dump-dom", `file://${page}`], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
   const [, encoded] = /<pre id="out">(.*?)<\/pre>/s.exec(html) ?? [];
   if (encoded === undefined) throw new Error("The page has not finished");
-  const { browser, steps, scenes } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { browser, steps, scenes, children } = JSON.parse(Buffer.from(encoded, "base64").toString());
   const what = `react-dom ${react} in ${browser} on ${process.platform} ${process.arch}`;
   const lines = (of) => Object.entries(of).map(([name, value]) => `  ${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(",\n");
-  writeFileSync(join(here, "../../observed-mutations.json"), `{\n "what": ${JSON.stringify(what)},\n "steps": {\n${lines(steps)}\n },\n "scenes": {\n${lines(scenes)}\n }\n}\n`);
+  writeFileSync(join(here, "../../observed-mutations.json"), `{\n "what": ${JSON.stringify(what)},\n "steps": {\n${lines(steps)}\n },\n "scenes": {\n${lines(scenes)}\n },\n "children": {\n${lines(children)}\n }\n}\n`);
   const other = Object.entries(SCENES).filter(([name, { expected }]) => JSON.stringify(scenes[name]) !== JSON.stringify(expected));
   console.log(what);
   console.log(`${Object.keys(SCENES).length - other.length} of ${Object.keys(SCENES).length} scenes as expected`);
   for (const [name, { expected }] of other) console.log(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(scenes[name])}`);
+  const unlike = CHILDREN.filter(({ name, own, below }) => JSON.stringify(children[name]) !== JSON.stringify({ own, below }));
+  console.log(`${CHILDREN.length - unlike.length} of ${CHILDREN.length} changes of children as expected`);
+  for (const { name, own, below } of unlike) console.log(`${name}: expected ${JSON.stringify({ own, below })}, got ${JSON.stringify(children[name])}`);
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

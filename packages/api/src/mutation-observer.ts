@@ -1,4 +1,5 @@
-// MutationObserver for the attributes of one element. Those of the page itself never change. An element behind a ref changes when React or the
+// MutationObserver for the attributes and the children of one element. A change of a child is an error, because its record is not built yet.
+// The attributes of the page itself never change. An element behind a ref changes when React or the
 // project writes to it, if the time follows the video. https://dom.spec.whatwg.org/#mutation-observers.
 // What Chrome says is in test/observed-mutations.json.
 import { refuse } from "./problem.ts";
@@ -37,6 +38,8 @@ interface Watch {
   /** Null for all attributes. */
   names: ReadonlySet<string> | null;
   hear: (name: string) => void;
+  children: "none" | "own" | "all";
+  hearOfChildren: (isBelow: boolean) => void;
 }
 type Tell = (target: object, name: string) => void;
 
@@ -92,25 +95,34 @@ export function observerFor(html: object): new (changed: unknown) => object {
       if (!characterData && characterDataOldValue) throw new TypeError(`${NAME} has characterDataOldValue, but characterData is false`);
       const node = elementOf(target);
       if (node === null && target !== html) stop("only document.documentElement and the element of a ref can be watched");
-      if (childList || characterData || subtree) stop("only the attributes of the element itself can be watched, and not its children or text");
-      if (node === null) return;
+      if (characterData) stop("a change of a text cannot be watched");
+      if (subtree && attributes) stop("only the attributes of the element itself can be watched, and not those of the elements in it");
+      if (node === null) return childList ? stop("of document.documentElement, only the attributes can be watched, and not the children") : undefined;
       if (attributeOldValue) stop("the value from before is not known here");
       // Step 7: an element that is watched already gets the new options, and keeps its place.
       const known = this.#watched.get(node);
-      const names = attributeFilter === undefined ? null : new Set(Array.from(attributeFilter as Iterable<unknown>, String));
-      if (known !== undefined) known.names = names;
+      const names = !attributes ? new Set<string>() : attributeFilter === undefined ? null : new Set(Array.from(attributeFilter as Iterable<unknown>, String));
+      const children = !childList ? "none" : subtree ? "all" : "own";
+      if (known !== undefined) Object.assign(known, { names, children });
       else {
-        const watch: Watch = { target: target as object, names, hear: (name) => {
+        const watch: Watch = { target: target as object, names, children, hearOfChildren: (isBelow) => {
+          if (watch.children === "all" || (watch.children === "own" && !isBelow)) stop("a child was added, moved or taken away, and the function cannot be told of that yet");
+        }, hear: (name) => {
+          if (watch.names?.size === 0) return;
           // React writes xlink:href with a namespace, and then its name here is only "href".
           if (name.includes(":")) stop(`it is not known here how a browser names the attribute "${name}"`);
           if (watch.names === null || watch.names.has(name)) this.#tell(watch.target, name);
         } };
         this.#watched.set(node, watch);
         node.watchers = [...node.watchers, watch.hear];
+        node.childWatchers = [...node.childWatchers, watch.hearOfChildren];
       }
     }
     disconnect(): void {
-      for (const [node, { hear }] of this.#watched) node.watchers = node.watchers.filter((one) => one !== hear);
+      for (const [node, { hear, hearOfChildren }] of this.#watched) {
+        node.watchers = node.watchers.filter((one) => one !== hear);
+        node.childWatchers = node.childWatchers.filter((one) => one !== hearOfChildren);
+      }
       this.#watched.clear();
       this.#records = [];
     }

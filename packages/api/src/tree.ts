@@ -71,6 +71,8 @@ export class HostElement {
   instance: object | null = null;
   /** Each is told the name of an attribute, once for each time that somebody writes it. See mutation-observer.ts. */
   watchers: readonly ((attribute: string) => void)[] = NO_WATCHERS;
+  /** Each is told when a child of this element, or of one in it (`isBelow`), is added, moved or taken away. */
+  childWatchers: readonly ((isBelow: boolean) => void)[] = NO_WATCHERS;
 
   constructor(tag: string, props: Props, isSvg = false) {
     this.tag = tag;
@@ -89,6 +91,7 @@ export class HostElement {
   }
   update(props: Props) {
     const before = this.props;
+    const hadChildren = this.shownChildren.length > 0;
     this.props = props;
     this.source = sourceOf(props);
     const { written } = this;
@@ -107,6 +110,8 @@ export class HostElement {
     }
     this.#show();
     this.#readText();
+    // Another text goes into the same node. Recorded in test/observed-mutations.json.
+    if (onlyText(props) !== null && hadChildren !== this.children.length > 0) this.#tellOfChildren();
   }
   #unclear(what: string, why: string) {
     note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));
@@ -150,6 +155,7 @@ export class HostElement {
   /** Puts a text in place of the children. */
   writeText(text: string) {
     writes++;
+    if (text !== "" || this.shownChildren.length > 0) this.#tellOfChildren();
     const written = this.#beWritten();
     const known = written.text?.[0];
     if (text === "") written.text = this.children.length === 0 ? null : (NO_NODES as readonly HostText[]);
@@ -160,12 +166,17 @@ export class HostElement {
     const own = this.writable;
     return (this.written ??= { own, shown: own, text: null });
   }
+  #tellOfChildren() {
+    for (let up: HostElement | null = this; up !== null; up = up.parent) for (const watcher of up.childWatchers) watcher(up !== this);
+  }
   /** React is about to add, move or take away a child. In a browser this gives a mix with the written text, or an exception. */
   childrenChange() {
+    this.#tellOfChildren();
     if (this.written?.text) this.#unclear("React changes the children", "the project has set textContent on this element, so a browser would show a mix of both or throw an error");
   }
   /** React takes away all text, before it adds elements. */
   clear() {
+    if (this.shownChildren.length > 0) this.#tellOfChildren();
     this.children = NO_NODES;
     if (this.written !== null) this.written.text = null;
   }
