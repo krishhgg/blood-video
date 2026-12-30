@@ -12,7 +12,7 @@ test "pictures are scaled, turned and cut as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/images.png")?, image.Caps.default())?
         let names: Vec<str> = ["even", "odd", "alpha", "wide", "tall"]
-        let drawer = Drawer.new(0, 0)
+        let drawer = Drawer.new(0, 1_000_000)
         for i in 0..5u64 { drawer.add_picture(hash(i.to_u8()), noise(names[i])?) }
         let resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) } for i in 0..5u8]
         let (cases, over, beside) = (0u64, 0u64, 0u64)
@@ -366,7 +366,7 @@ test "smaller copies are made once, and the limit changes no pixel" {
                 assert reds(d.draw(half, [])?) == [45, 65, 85, 0, 0, 0]
                 assert reds(d.draw(part, [])?) == [45, 65, 0, 0, 0, 0]
             }
-            trim(mut d.album)
+            let _ = start(mut d.album, [])
             assert d.album.copies.len() == kept
             // The one that was used last stays.
             if kept > 0 { assert d.album.copies.any { c => c.key.cut.width == 4 } }
@@ -443,6 +443,101 @@ test "check gives the answer of draw, and needs only the sizes of pictures" {
         d.add_picture(hash(7), six())
         assert reds(d.draw(draw_image(all, half), [])?) == [45, 65, 85, 0, 0, 0]
     }
+}
+
+/// Four pictures, and lists that show one or two of them, in their own size and smaller.
+priv fn many_lists() -> Vec<bvideo.contract.DisplayList> {
+    let out: Vec<bvideo.contract.DisplayList> = []
+    for i in 0u8..12u8 {
+        let (one, other) = (i % 4, i / 3)
+        let list = small(12, 2, [
+            .DrawImage { image: 0, from: box(0.0, 0.0, 6.0, 2.0), to: if i % 2 == 0 { box(0.0, 0.0, 3.0, 1.0) } else { box(0.0, 0.0, 6.0, 2.0) } }
+            .DrawImage { image: 1, from: box(0.0, 0.0, 6.0, 2.0), to: box(6.0, 0.0, 3.0, 1.0) }
+        ])
+        list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(one) }, bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(other) }]
+        out.push(list)
+    }
+    out
+}
+
+priv fn picture_of(sha256: [u8; 32]) -> bvideo.picture.Picture { grey_picture(6, 2, [sha256[0] * 40 + i * 5 for i in 0u8..12u8]) }
+
+test "pictures that are dropped and read again change no pixel, in any order of the frames" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let lists = many_lists()
+        let wanted: Vec<Vec<u8>> = []
+        for list in lists {
+            let d = Drawer.new(0, 0)
+            for i in d.missing_pictures(list) { d.add_picture(list.resources[i].sha256, picture_of(list.resources[i].sha256)) }
+            let frame = d.draw(list, [])?
+            wanted.push(frame.bytes.clone())
+        }
+        let r = std.rand.seeded(seed)
+        for limit in [0u64, 50, 100, 1000] {
+            let (d, reads) = (Drawer.new(0, limit), 0u64)
+            for _ in 0..60 {
+                let k = r.below(12)
+                let list = lists[k]
+                for i in d.missing_pictures(list) {
+                    d.add_picture(list.resources[i].sha256, picture_of(list.resources[i].sha256))
+                    reads += 1
+                    // At most two pictures of 48 bytes, and their copies of 12, are for this frame.
+                    assert d.picture_bytes() <= limit + 120
+                }
+                assert d.draw(list, [])?.bytes == wanted[k]
+                assert d.picture_bytes() <= limit + 120
+            }
+            assert if limit == 1000 { reads == 4 } else { reads > 4 }
+        }
+    }
+}
+
+test "what was not used for the longest time is dropped first, and nothing that the frame names" {
+    provide { std.tasks.PoolTasks } {
+        // Room for two pictures, or for more if a frame names more.
+        let d = Drawer.new(0, 100)
+        let named: fn([u8]) -> bvideo.contract.DisplayList = { all =>
+            let list = small(6, 2, [.DrawImage { image: 0, from: box(0.0, 0.0, 6.0, 2.0), to: box(0.0, 0.0, 6.0, 2.0) }])
+            list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) } for i in all]
+            list
+        }
+        let show: Vec<(Vec<u8>, Vec<u64>, Vec<u8>)> = [
+            // 1 was used before 0.
+            ([0u8], [0u64], [0u8]), ([1], [0], [0, 1]), ([0], [], [0, 1]), ([2], [0], [0, 2])
+            ([3], [0], [2, 3]), ([1], [0], [1, 3])
+            // A name that comes twice counts once. Of those that the last frame used together, the smaller number goes first.
+            ([0, 1, 2, 2], [0, 2], [0, 1, 2]), ([3], [0], [2, 3]), ([0, 1, 2, 3], [0, 1], [0, 1, 2, 3])
+        ]
+        for (names, missing, kept) in show {
+            let list = named(names)
+            let asked = d.missing_pictures(list)
+            assert asked == missing
+            for i in asked { d.add_picture(list.resources[i].sha256, six()) }
+            let _ = d.draw(list, [])?
+            assert [i for i in 0u8..4u8 if find_picture(d.album, hash(i)) is .Some(n) && !is_dropped(d.album.pictures[n])] == kept
+        }
+        // A picture that is not there is an error, and never a hole.
+        assert d.missing_pictures(named([0])) == []
+        for i in [1u8, 2] {
+            for _ in d.missing_pictures(named([i])) { d.add_picture(hash(i), six()) }
+            let _ = d.missing_pictures(named([i]))
+        }
+        assert (try d.draw(named([0]), [])).err() == .Some(Error.Missing { resource: 0 })
+    }
+}
+
+test "the pictures of one list may need 1 GiB" {
+    let d = Drawer.new(0, 0)
+    let list = draw_image(box(0.0, 0.0, 1.0, 1.0), box(0.0, 0.0, 1.0, 1.0))
+    list.resources = []
+    for i in 0u8..130u8 {
+        d.add_picture_size(hash(i), 1920, 1080)
+        list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
+        // The same one again needs nothing more.
+        if i < 100 { list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) }) }
+        if i == 128 { d.check(list)? }
+    }
+    assert (try d.check(list)).err() == .Some(Error.TooManyPictures { bytes: 1078272000 })
 }
 
 test "wild parts and transforms of pictures neither crash nor leave a colour stronger than its alpha" (seed: u64) {
