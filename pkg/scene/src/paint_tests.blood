@@ -7,7 +7,7 @@ priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Ve
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
-    let Painted { list, found } = paint(move laid, images, faces, width, height)
+    let Painted { list, found, .. } = paint(move laid, images, faces, width, height)
     for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
     if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
@@ -352,7 +352,7 @@ test "what is too large, too far away or too deep is reported" {
     // Each of these opens a clip, a layer and a transform. A display list holds 1,024.
     for (levels, wanted) in [(340u64, false), (350, true)] {
         let opens = Vec.filled(levels, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
-        let Painted { list, found } = paint(deep([], opens, "<div style=\"width: 9px; height: 9px; background-color: #000\"></div>")?, [], [], 640, 360)
+        let Painted { list, found, .. } = paint(deep([], opens, "<div style=\"width: 9px; height: 9px; background-color: #000\"></div>")?, [], [], 640, 360)
         if wanted { assert found.list.len() > 0 && found.list.all({ d => d.code == "BV5010" }) } else {
             assert found.list.is_empty()
             let _ = list.encode()?
@@ -364,7 +364,7 @@ test "what is too large, too far away or too deep is reported" {
         let opens = Vec.filled(340, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
         for _ in 0..clips { opens.push("<div style=\"overflow: hidden\">") }
         let html = "<img src=\"a.png\" style=\"display: block; background-color: #fff; border: 4px solid #000; border-top-color: #f00\"/>"
-        let Painted { list, found } = paint(deep(images, opens, html)?, images, [], 640, 360)
+        let Painted { list, found, .. } = paint(deep(images, opens, html)?, images, [], 640, 360)
         assert found.list.is_empty() == !wanted
         if !wanted {
             let (open, deepest) = (0u64, 0u64)

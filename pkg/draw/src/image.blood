@@ -17,7 +17,7 @@ priv struct Loaded { sha256: [u8; 32], raster: Raster }
 @derive(Copy, Eq, Hash)
 priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 
-/// `used` is the last frame that needed it.
+/// `used` is the last frame that needed it. The raster has its size, but no pixels before `make_copies`.
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
 /// The pictures of a drawer, and smaller copies of them. `limit` is for what is kept between frames,
@@ -47,18 +47,28 @@ priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], place
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
-    a.pictures.push(Loaded { sha256, raster: Raster { width, height, pixels: move picture.pixels } })
+    put(mut a, sha256, Raster { width, height, pixels: move picture.pixels })
+}
+
+/// In the place of the same picture, if it was there before.
+priv fn put(mut a: Album, sha256: [u8; 32], move raster: Raster) {
+    if find_picture(a, sha256) is .Some(i) { a.pictures[i].raster = move raster } else { a.pictures.push(Loaded { sha256, raster }) }
 }
 
 priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.pictures.find_index { p => p.sha256 == sha256 } }
+
+priv fn bytes_of(a: Album) -> u64 {
+    let bytes = 0u64
+    for p in a.pictures { bytes += p.raster.pixels.len() }
+    for c in a.copies { bytes += c.raster.pixels.len() }
+    bytes
+}
 
 /// Starts a frame, and forgets the copies that are over the limit, those used last at the end.
 priv fn trim(mut a: Album) {
     a.frame += 1
     a.in_use = 0
-    let bytes = 0u64
-    for p in a.pictures { bytes += p.raster.pixels.len() }
-    for c in a.copies { bytes += c.raster.pixels.len() }
+    let bytes = bytes_of(a)
     if bytes <= a.limit { return }
     let frame = a.frame
     a.copies.sort_by_key { c => frame - c.used }
@@ -186,7 +196,7 @@ priv fn level_for(cut: Cut, w: f64, h: f64) -> u64 {
 /// `side / 2^level`, rounded up.
 priv fn halved(side: u64, level: u64) -> u64 { (side + (1u64 << level) - 1) >> level }
 
-/// The copy with these sides. What a frame may use does not depend on what was kept from others.
+/// The copy with these sides, still without pixels if it is new. What a frame may use does not depend on what was kept from others.
 priv fn copy_of(mut a: Album, key: CopyKey) -> u64 fails { AlbumFull } {
     let kept = a.places.lookup(key)
     if kept is .Some(i) && a.copies[i].used == a.frame { return i }
@@ -198,10 +208,18 @@ priv fn copy_of(mut a: Album, key: CopyKey) -> u64 fails { AlbumFull } {
         a.copies[i].used = a.frame
         return i
     }
-    let raster = shrink(a.pictures[key.picture].raster, key.cut, width, height)
-    a.copies.push(Smaller { key, raster, used: a.frame })
+    a.copies.push(Smaller { key, raster: Raster { width, height, pixels: [] }, used: a.frame })
     a.places.insert(key, a.copies.len() - 1)
     a.copies.len() - 1
+}
+
+/// Makes the pixels of the copies that this frame needs and that have none.
+priv fn make_copies(mut a: Album) {
+    for i in 0..a.copies.len() {
+        let c = a.copies[i]
+        if c.used != a.frame || !c.raster.pixels.is_empty() { continue }
+        a.copies[i].raster = shrink(a.pictures[c.key.picture].raster, c.key.cut, c.raster.width, c.raster.height)
+    }
 }
 
 /// `cut` of a raster in a new size, which is not larger. It is halved as often as its area is at least

@@ -2,11 +2,13 @@ Package {
     name: "bvideo.render"
     deps: [
         Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.draw" }
         Dep { name: "bvideo.js", allow_ffi: true }
         Dep { name: "bvideo.picture" }
         Dep { name: "bvideo.scene" }
         Dep { name: "image", source: .Blood }
         Dep { name: "timeline", source: .Blood }
     ]
-    caps: [.Fs]
+    caps: [.Fs, .Scheduler]
+    test_caps: [.Env]
 }

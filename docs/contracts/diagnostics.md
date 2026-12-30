@@ -117,7 +117,10 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |
 | BV5010 | Cannot be drawn yet |
+| BV5011 | Frame that cannot be drawn |
+| BV5012 | Picture that cannot be read |
 | BV5013 | Drawn, but the picture may differ. A warning, and its message says what to look at. [css.md](../css.md#painting) says for each use how far it can be off |
+| BV6022 | The thread of a worker cannot be started |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |

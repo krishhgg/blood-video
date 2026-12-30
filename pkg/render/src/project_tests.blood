@@ -113,11 +113,11 @@ test "a project opens, and its script runs with the props" {
         write_bundle("/b", std.bytes.of_str(script), [("a.png", picture.clone()), ("b.ttf", b"no picture".to_vec()), ("cut.png", picture[0..20].to_vec()), ("d.png", opaque.clone())])?
         let p = open_project("/b")?
         defer Project.close(move p)
-        assert p.images == [
+        assert p.content.images == [
             bvideo.scene.ImageFacts { url: "a.png", width: 3, height: 2, opaque: false, sha256: std.crypto.sha256(picture) }
             bvideo.scene.ImageFacts { url: "d.png", width: 2, height: 5, opaque: true, sha256: std.crypto.sha256(opaque) }
         ]
-        assert ["${u.url}: ${u.why}" for u in p.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
+        assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
         for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, "A")?.width == width }
         assert match try p.composition("{}", "B") { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
     }
@@ -152,13 +152,15 @@ test "errors of the script are reports, with their stack" {
             ("function broken() { throw new Error('no') }\nbroken()", "BV3030 JavaScript: Error: no")
             ("1", "BV3030 JavaScript: the bundle does not use the writing API")
             (project_with("{ throw new Error('list') }"), "BV3030 JavaScript: Error: list")
+            ("function deep() { return deep() + 1 }\ndeep()", "BV3030 JavaScript: RangeError: Maximum call stack size exceeded")
         ] {
             write_bundle("/b", std.bytes.of_str(script), [])?
             let p = open_project("/b")?
             defer Project.close(move p)
             let list = match try p.composition("{}", "A") { .Ok(_) => [], .Err(s) => s.list }
             assert reports(Stopped { list: list.clone() }) == want
-            assert list[0].stack.contains("bundle.js:") == script.contains("throw")
+            assert list[0].stack.contains("bundle.js:") == (script.contains("throw") || script.contains("deep"))
+            if script.contains("deep") { assert list[0].diagnostic.fix == "Correct the project's code: components are nested too deep, or one calls itself without end." }
         }
     }
 }
