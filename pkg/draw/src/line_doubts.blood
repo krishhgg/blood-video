@@ -44,9 +44,13 @@ priv fn length_with_curves(subpath: Vec<bvideo.contract.Segment>) -> f64 {
     if bent { whole } else { 0.0 }
 }
 
-/// Whether a dash begins or ends between `low` and `high`. At least one dash of the list is drawn, so this looks at no more
-/// than two rounds of it.
+/// Whether a dash begins or ends between `low` and `high`. At least one dash of the list is drawn, so one does if two rounds of the
+/// list fit between them. Else they are over soon, however short the dashes are.
 priv fn ends_inside(lengths: Vec<f64>, offset: f64, has_dots: bool, low: f64, high: f64) -> bool {
+    if low >= high { return false }
+    let round = 0.0f64
+    for length in lengths { round += length }
+    if 2.0 * round < high - low { return true }
     let (i, place) = (0u64, -offset)
     while place < high {
         let end = place + lengths[i]
