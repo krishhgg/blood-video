@@ -62,12 +62,14 @@ fn Layers.sort(mut l: Layers) {
     }
 }
 
-/// The levels of the cascade from weak to strong: the browser, the layers, the `style` attribute, and the layers
-/// the other way round for `!important`. The browser has no `!important` for our tags, and React cannot set it inline.
+/// The levels of the cascade from weak to strong: the browser, attributes such as `width`, the layers, the `style`
+/// attribute, and the layers the other way round for `!important`. The browser has no `!important` for our tags, and React cannot set it inline.
 priv const BROWSER: u32 = 0
+/// Section 6.2: rules of the project without any weight, before all others.
+priv const HINTS: u32 = 1
 
-fn Layers.normal(l: Layers, layer: u32) -> u32 { l.ranks[layer.to_u64()] + 1 }
+fn Layers.normal(l: Layers, layer: u32) -> u32 { l.ranks[layer.to_u64()] + 2 }
 
-fn Layers.inline(l: Layers) -> u32 { l.list.len().to_u32() + 1 }
+fn Layers.inline(l: Layers) -> u32 { l.list.len().to_u32() + 2 }
 
 fn Layers.important(l: Layers, layer: u32) -> u32 { l.inline() + l.list.len().to_u32() - l.ranks[layer.to_u64()] }

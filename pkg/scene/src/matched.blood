@@ -68,7 +68,7 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
 }
 
 priv fn look_at(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
-    c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n))?
+    c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img")?
 }
 
 /// The inline style, if it has anything to do with custom properties.
