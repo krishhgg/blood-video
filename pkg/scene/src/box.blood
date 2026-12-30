@@ -26,12 +26,14 @@ priv enum Content {
     Image { width: i64, height: i64, image: u64 },
     /// An `<svg>`, and its natural size.
     Drawing { width: i64, height: i64 },
+    /// A `<canvas>`, and its natural size.
+    Canvas { width: i64, height: i64 },
 }
 
 /// The natural size of an image or a drawing. Their boxes have the same rules.
 priv fn natural_size(c: Content) -> Option<(i64, i64)> {
     match c {
-        .Image { width, height, .. } | .Drawing { width, height } => .Some((width, height)),
+        .Image { width, height, .. } | .Drawing { width, height } | .Canvas { width, height } => .Some((width, height)),
         _ => .None,
     }
 }
@@ -62,6 +64,8 @@ priv struct LayoutBox {
     paragraph: Paragraph
     /// What is in an `<svg>`.
     drawing: Drawing = Drawing {}
+    /// What is on a `<canvas>`.
+    canvas: Option<bvideo.contract.Drawing> = .None
 }
 
 priv struct Builder { boxes: Vec<LayoutBox>, found: Findings, choices: Choices }
@@ -172,14 +176,14 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if n.text == "svg" {
         let (width, height) = svg_size(n, style, drawing, mut b.found)
         Content.Drawing { width, height }
-    } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    } else if n.text == "canvas" { canvas_content(n) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {}, drawing })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {}, drawing, canvas: n.drawing.clone() })
     if natural_size(content).is_some() { return }
     fill(t, images, faces, at, mut b)
 }

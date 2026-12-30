@@ -1,0 +1,101 @@
+namespace bvideo.scene
+
+priv const RED: u32 = 0xff0000ff
+
+/// A canvas in a flex box with these shapes. What it draws, one word for each command, and the reports.
+priv fn canvas_drawn(attributes: str, shapes: Vec<bvideo.contract.CanvasShape>, around: str = "", width: u32 = 40, height: u32 = 30) -> (str, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; $around\"><canvas $attributes></canvas></div>"))?
+    t.apply([.SetDrawing { id: 2, drawing: bvideo.contract.Drawing { width, height, colors: [RED, 0x80fe0201], shapes: shapes.clone() } }])?
+    let laid = lay_out(t, [], [], 640, 360)
+    let painted = paint(move laid, [], [], 640, 360)
+    let bytes = painted.list.encode() catch { e => return ("not written: $e", []) }
+    let _ = bvideo.contract.DisplayList.decode(bytes) catch { e => return ("not read: $e", []) }
+    let out: Vec<str> = []
+    for command in painted.list.commands {
+        out.push(match command {
+            .PushTransform { matrix: m, .. } => "move(${m.a} ${m.e} ${m.f})",
+            .PopTransform => "back",
+            .PushClip { shape: s } => "clip(${s.rect.width} ${s.rect.height})",
+            .PopClip => "end",
+            .PushGroup => "group",
+            .PushLayer { opacity } => "layer($opacity)",
+            .PopLayer => "flat",
+            .FillRect { rect: r, color: c } => "rect(${r.x} ${r.y} ${r.width} ${r.height} ${(c.r / c.a * 255.0).round()},${(c.g / c.a * 255.0).round()},${(c.b / c.a * 255.0).round()},${(c.a * 255.0).round()})",
+            .FillPath { path, rule, smooth: true, .. } => "fill(${size_of(path)} $rule)",
+            _ => "other",
+        })
+    }
+    let words = std.text.join(out, " ")
+    for (from, to) in [(".0 ", " "), (".0)", ")"), (".0,", ","), (".0:", ":"), ("FillRule.", "")] { words = words.replace(from, to) }
+    (words, ["${d.code} ${d.feature}" for d in painted.found.list])
+}
+
+priv const SIZE: str = "width=\"40\" height=\"30\""
+priv fn one() -> Vec<bvideo.contract.CanvasShape> { [.Rectangle { color: 0, x: 1.0, y: 2.0, width: 3.0, height: 4.0 }] }
+
+test "the shapes on a canvas are one group, cut off at its sides" {
+    let shapes: Vec<bvideo.contract.CanvasShape> = [.Rectangle { color: 1, x: 0.5, y: 2.0, width: 3.0, height: 4.25 }, .Circle { color: 0, x: 9.0, y: 8.0, radius: 2.5 }]
+    assert canvas_drawn(SIZE, shapes)? == ("move(1 0 0) clip(40 30) group rect(0.5 2 3 4.25 1,2,254,128) fill(11.5,8:MOOOOZ NonZero) flat end back", [])
+    assert canvas_drawn(SIZE, one(), "padding: 5px 7px")? == ("move(1 7 5) clip(40 30) group rect(1 2 3 4 255,0,0,255) flat end back", [])
+    // One without a shape draws nothing.
+    assert canvas_drawn(SIZE, [])? == ("", [])
+}
+
+test "an ellipse has its turn, and a shape with four corners is one path" {
+    let shapes: Vec<bvideo.contract.CanvasShape> = [.Ellipse { color: 0, x: 9.0, y: 8.0, radius_x: 2.5, radius_y: 1.0, turn: 0.0 }, .Quadrilateral { color: 1, corners: [1.0, 1.0, 5.0, 2.0, 4.0, 6.0, 0.0, 5.0] }]
+    assert canvas_drawn(SIZE, shapes)? == ("move(1 0 0) clip(40 30) group move(1 9 8) fill(2.5,0:MOOOOZ NonZero) back fill(1,1:MLLLZ NonZero) flat end back", [])
+    let outside: Vec<bvideo.contract.CanvasShape> = [.Ellipse { color: 0, x: -9.0, y: 8.0, radius_x: 2.5, radius_y: 7.0, turn: 1.0 }, .Quadrilateral { color: 1, corners: [50.0, 1.0, 55.0, 2.0, 54.0, 6.0, 50.0, 5.0] }]
+    assert canvas_drawn(SIZE, outside)? == ("move(1 0 0) clip(40 30) group flat end back", [])
+    assert canvas_drawn(SIZE, [.Ellipse { color: 0, x: 0.0, y: 0.0, radius_x: 1.0, radius_y: 1e200, turn: 0.0 }])?.1 == ["BV5010 <canvas> with an ellipse that is too large"]
+    assert canvas_drawn(SIZE, [.Quadrilateral { color: 0, corners: [0.0, 0.0, 1e200, 0.0, 1e200, 5.0, 0.0, 5.0] }])?.1 == ["BV5010 <canvas> with a shape that is too large"]
+}
+
+test "numbers that a display list cannot hold are cut at the canvas" {
+    let far: Vec<bvideo.contract.CanvasShape> = [
+        .Rectangle { color: 0, x: -1e200, y: 2.0, width: 2e200, height: 4.0 }, .Rectangle { color: 0, x: 1e200, y: 2.0, width: 1.0, height: 4.0 }
+        .Circle { color: 0, x: -1e200, y: 0.0, radius: 5.0 }
+    ]
+    assert canvas_drawn(SIZE, far)? == ("move(1 0 0) clip(40 30) group rect(-1 2 42 4 255,0,0,255) flat end back", [])
+    assert canvas_drawn(SIZE, [.Circle { color: 0, x: 0.0, y: 0.0, radius: 1e200 }])?.1 == ["BV5010 <canvas> with a circle that is too large"]
+}
+
+test "the attributes of a canvas are its natural size" {
+    for (attributes, size) in [
+        ("", (300u32, 150u32)), ("width=\"40\"", (40, 150)), ("width=\" +40.9px\" height=\"-3\"", (40, 150)), ("width=\"4e1\" height=\"030\"", (4, 30)), ("width=\"2147483648\" height=\"30\"", (300, 30))
+    ] {
+        let (words, reports) = canvas_drawn(attributes, one(), "align-items: flex-start", size.0, size.1)?
+        assert reports == [] && words.contains("clip(${size.0} ${size.1})")
+    }
+}
+
+test "a canvas whose pixels are not those of the video is an error" {
+    let wanted = ["BV5010 <canvas> that is scaled or between two pixels"].to_vec()
+    for (attributes, around) in [
+        ("$SIZE style=\"width: 80px\"", ""), ("$SIZE style=\"height: 30.5px\"", ""), (SIZE, "padding-left: 0.5px"), (SIZE, "width: 40px; transform: scale(2)"), (SIZE, "width: 40px; transform: rotate(180deg)"), (SIZE, "transform: translateX(0.25px)")
+    ] {
+        assert "$attributes $around ${canvas_drawn(attributes, one(), around)?.1}" == "$attributes $around $wanted"
+        // Without a shape there is nothing to see, and where nobody sees it either.
+        assert canvas_drawn(attributes, [], around)?.1 == []
+        assert canvas_drawn(attributes, one(), "$around; position: absolute; left: 2000px")?.1 == []
+    }
+    assert canvas_drawn(SIZE, one(), "transform: translate(3px, 4px)")?.1 == []
+}
+
+test "a canvas has no box of its own yet" {
+    let wanted = ["BV5010 <canvas> with a box"].to_vec()
+    for style in ["padding: 1px", "border: 1px solid red", "background: red", "border-radius: 2px", "box-shadow: 0 0 2px red"] {
+        assert "$style ${canvas_drawn("$SIZE style=\"$style\"", one())?.1}" == "$style $wanted"
+    }
+}
+
+test "the opacity of an inline element around a canvas is reported, if something is on it" {
+    let drawn = bvideo.contract.Drawing { width: 40, height: 30, colors: [RED], shapes: one() }
+    for (place, drawing, wanted) in [("left: 0", drawn.clone(), true), ("left: 2000px", drawn, false), ("left: 0", bvideo.contract.Drawing { width: 40, height: 30, colors: [], shapes: [] }, false)] {
+        let t = Tree.new()
+        t.apply(operations("<div><span style=\"opacity: 0.5\"><canvas $SIZE style=\"position: absolute; top: 0; $place\"></canvas></span></div>"))?
+        t.apply([.SetDrawing { id: 3, drawing: drawing.clone() }])?
+        let reports = [d.feature.clone() for d in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list]
+        assert "$place $reports" == "$place ${if wanted { ["opacity"].to_vec() } else { [] }}"
+    }
+}

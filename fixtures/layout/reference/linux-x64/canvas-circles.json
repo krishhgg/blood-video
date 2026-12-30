@@ -1,0 +1,103 @@
+{
+  "name": "canvas-circles",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 320, "y": 0, "width": 320, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 8, "y": 8, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 168, "y": 8, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 8, "y": 124, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 168, "y": 124, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 8, "y": 240, "width": 304, "height": 112 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 328, "y": 8, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 488, "y": 8, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.8",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 328, "y": 124, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.9",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 488, "y": 124, "width": 144, "height": 104 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.10",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 328, "y": 240, "width": 304, "height": 112 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}
