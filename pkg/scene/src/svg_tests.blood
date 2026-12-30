@@ -90,6 +90,25 @@ test "viewBox puts the drawing into the middle" {
     assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
 }
 
+test "a shape has one matrix for all transforms around it" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect>"
+    for (outer, inner, wanted) in [
+        ("translate(3)", "scale(2 4)", "move(2 3 0)"), ("scale(2)", "translate(3,5)", "move(2 6 10)"), ("translate(3 5) scale(2)", "", "move(2 3 5)"), ("translate(3 5),scale(2)", "", "move(2 3 5)")
+        ("rotate(90 4 6)", "", "move(0 10 2)"), ("rotate(90)", "translate(4, 6)", "move(0 -6 4)"), ("matrix(3 0 0 1 7 8)", "", "move(3 7 8)"), ("skewX(45) translate(0 2)", "", "move(1 2 2)"), ("", "", "move(1 0 0)")
+    ] {
+        let (words, reports) = drawn("<g transform=\"$outer\"><g transform=\"$inner\">$rect</g></g>")?
+        assert reports == [] && words == "move(1 0 0) clip(40 40) $wanted rect(0 0 3 3 a1) back end back"
+    }
+    // Under the one of `viewBox`, and also on the shape itself.
+    let (words, _) = drawn("<rect width=\"3\" height=\"3\" transform=\"translate(5 1)\"></rect>", "viewBox=\"0 0 20 20\"")?
+    assert words == "move(1 0 0) clip(40 40) move(2 10 2) rect(0 0 3 3 a1) back end back"
+    // What is flat is not drawn, also if two transforms make it flat together.
+    for flat in ["scale(0)", "scale(1 0)", "matrix(1 1 1 1 0 0)", "scale(3) scale(0 1)"] { assert shapes("<g transform=\"$flat\">$rect</g>", "stroke=\"#000\"")? == "" }
+    // A line is as thin as it is on the page, and a dash on a curve is looked at there.
+    let line = "<path d=\"M0 0h9\" stroke=\"#000\" stroke-width=\"0.5\"></path>"
+    assert drawn("<g transform=\"scale(1 0.5)\">$line</g>")?.1 == ["BV5010 <path>"] && drawn("<g transform=\"scale(1 0.5) scale(1 2) rotate(20)\">$line</g>")?.1 == []
+}
+
 test "what an <svg> cannot have yet is reported" {
     for (inside, attributes, wanted) in [
         ("<path d=\"M0 0h9v\"></path>", "", "BV3022 d of a <path>"), ("<polygon points=\"0 0 9\"></polygon>", "", "BV3022 points of a <polygon>")
@@ -97,7 +116,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<path stroke-dasharray=\"3 -1\"></path>", "", "BV2002 stroke-dasharray: 3 -1")
         ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<rect width=\"50%\" height=\"9\"></rect>", "", "BV3021 width=\"50%\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
-        ("<g transform=\"scale(2)\"></g>", "", "BV3021 transform=\"scale(2)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
+        ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
         ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with a box"), ("", "style=\"padding: 3px\"", "BV5010 <svg> with a box"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {

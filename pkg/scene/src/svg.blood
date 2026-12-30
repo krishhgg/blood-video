@@ -31,7 +31,8 @@ priv enum Mark {
     Open(f64),
     Close,
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, fill: bvideo.contract.Color, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+    /// `matrix` has all transforms between the `<svg>` and the shape.
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, matrix: [f64; 6], fill: bvideo.contract.Color, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -40,6 +41,8 @@ priv struct Drawing {
     view: Option<[f64; 4]> = .None
     marks: Vec<Mark> = []
 }
+
+priv const SAME_PLACE: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
 /// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
 priv const SILENT: [str; 4] = ["defs", "title", "desc", "metadata"]
@@ -117,6 +120,45 @@ priv fn view_box(text: str) -> Option<[f64; 4]> {
     .Some(out)
 }
 
+/// The `transform` attribute. CSS Transforms 1, section 7: numbers without units, `rotate()` also around a point, and
+/// commas are optional. One mistake makes all of it wrong. The names count in this spelling only, so other capitals are refused.
+priv fn transform_in(text: str) -> Option<[f64; 6]> {
+    for c in std.bytes.of_str(text.replace("skewX", "").replace("skewY", "")) { if c >= 65 && c <= 90 { return .None } }
+    let v = Values.read(text) catch { BadValue { .. } => return .None }
+    let out = SAME_PLACE
+    while !v.is_empty() {
+        let .Open(name) = (v.next() catch { BadValue { .. } => return .None }) else { return .None }
+        let n: Vec<f64> = []
+        while !v.take(.Close) {
+            if !n.is_empty() { let _ = v.take(.Comma) }
+            let .Number { value, .. } = (v.next() catch { BadValue { .. } => return .None }) else { return .None }
+            if value.abs() > MAX_LENGTH { return .None }
+            n.push(value)
+        }
+        let one = match (name, n.len()) {
+            ("translate", 1) => [1.0f64, 0.0, 0.0, 1.0, n[0], 0.0],
+            ("translate", 2) => [1.0f64, 0.0, 0.0, 1.0, n[0], n[1]],
+            ("scale", 1) => [n[0], 0.0, 0.0, n[0], 0.0, 0.0],
+            ("scale", 2) => [n[0], 0.0, 0.0, n[1], 0.0, 0.0],
+            ("rotate", 1) | ("rotate", 3) => {
+                let (s, c) = sin_cos(n[0])
+                let turn = [c, s, -s, c, 0.0, 0.0]
+                if n.len() == 1 { turn } else { times([1.0f64, 0.0, 0.0, 1.0, n[1], n[2]], times(turn, [1.0f64, 0.0, 0.0, 1.0, -n[1], -n[2]])) }
+            },
+            ("skewx", 1) | ("skewy", 1) => {
+                let (s, c) = sin_cos(n[0])
+                if c == 0.0 { return .None }
+                if name == "skewx" { [1.0f64, 0.0, s / c, 1.0, 0.0, 0.0] } else { [1.0f64, s / c, 0.0, 1.0, 0.0, 0.0] }
+            },
+            ("matrix", 6) => [n[0], n[1], n[2], n[3], n[4], n[5]],
+            _ => return .None,
+        }
+        out = times(out, one)
+        if !v.is_empty() { let _ = v.take(.Comma) }
+    }
+    .Some(out)
+}
+
 priv fn refuse_attribute(a: Named, n: Node, mut found: Findings) {
     found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported on this <${n.text}>", n.source, "Remove it, or use one of the forms that docs/css.md lists for SVG.")
 }
@@ -135,11 +177,12 @@ priv fn is_known_on_svg(a: Named) -> bool {
 priv fn drawing_of(t: Tree, place: u64, style: Style, mut found: Findings) -> Drawing {
     let d = Drawing {}
     for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
-    for child in t.children(place) { add_marks(t, child, style.text, mut d, mut found) }
+    for child in t.children(place) { add_marks(t, child, style.text, SAME_PLACE, mut d, mut found) }
     d
 }
 
-priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut found: Findings) {
+/// `around` is the product of the transforms between the `<svg>` and this element.
+priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut d: Drawing, mut found: Findings) {
     let n = t.node(place)
     // Text that is not in a `<text>` is not drawn.
     if n.kind == .Text || holds(SILENT, n.text) { return }
@@ -150,10 +193,15 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
     if !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
+    let matrix = around
     for a in n.attributes {
         let is_place = holds(places, a.name)
         let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) }
-        if !is_known { refuse_attribute(a, n, mut found) }
+        if a.name == "transform" && transform_in(a.value) is .Some(own) {
+            matrix = times(around, own)
+            // Many large scales inside each other do not fit into an `f32`.
+            for v in matrix { if !(v.abs() <= MAX_LENGTH) { refuse_attribute(a, n, mut found); return } }
+        } else if !is_known { refuse_attribute(a, n, mut found) }
     }
     let declarations: Vec<Named> = []
     for s in n.style {
@@ -167,14 +215,16 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
     let is_group = s.opacity < 1.0
     if is_group { d.marks.push(.Open(s.opacity)) }
     if n.text == "g" {
-        for child in t.children(place) { add_marks(t, child, s.text, mut d, mut found) }
+        for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut found) }
     } else {
         let shape = s.text.shape.clone()
         let (fill, line) = (ink_color(shape.fill, shape.fill_opacity, s.text.color), ink_color(shape.stroke, shape.stroke_opacity, s.text.color))
         let stroke = if shape.stroke_width > 0.0 { line } else { CLEAR }
-        if fill.a > 0.0 || stroke.a > 0.0 {
+        // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
+        let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
+        if !has_no_area && (fill.a > 0.0 || stroke.a > 0.0) {
             let path = path_of(n, mut found)
-            if !path.is_empty() { d.marks.push(.Shape { path, rect: box_of(n), fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() { d.marks.push(.Shape { path, rect: box_of(n), matrix, fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -284,7 +334,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     let start = [1.0f64, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]
     p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
     p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
-    let map = matrix_of(times(p.map(), times(start, m)))
+    let page = times(p.map(), start)
     let before = p.layers
     for mark in d.marks {
         match mark {
@@ -297,8 +347,10 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path, rect, fill, stroke, style: s, tag, source } => {
-                p.commands.push(.PushTransform { matrix: matrix_of(m), pure_scale: false })
+            .Shape { path, rect, matrix, fill, stroke, style: s, tag, source } => {
+                let own = times(m, matrix)
+                p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
+                let map = matrix_of(times(page, own))
                 if fill.a > 0.0 {
                     p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
                 }
