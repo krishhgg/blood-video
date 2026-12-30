@@ -208,7 +208,7 @@ test("two folders with the same project give identical bytes and leak no path", 
   }
   const first = succeeded(await run(installSample(join(temp, "one"))));
   const second = succeeded(await run(installSample(join(temp, "deeper/folder/two")), { apiPackage: elsewhere }));
-  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css"] as const) {
+  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css", "styles.css.map"] as const) {
     assert.ok(Buffer.from(first.files[name]).equals(second.files[name]), `${name} differs`);
     for (const secret of [temp, tmpdir(), resolve(import.meta.dirname, "../../..")]) {
       assert.ok(!text(first.files[name]).includes(`${secret}/`), `${name} contains ${secret}`);
@@ -251,11 +251,12 @@ test("bundle.json follows the contract and every listed file is in the folder", 
     sha256: string;
   }
   const json = readFileSync(join(out, "bundle.json"), "utf8");
-  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: Listed[]; assets: { url: string; file: Listed }[] };
+  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: { file: Listed; source_map: Listed }[]; assets: { url: string; file: Listed }[] };
   assert.equal(json, JSON.stringify(manifest), "canonical: no space, no final newline");
   assert.deepEqual(Object.keys(manifest), ["version", "script", "source_map", "stylesheets", "assets"]);
   assert.equal(manifest.version, 0);
-  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets, ...manifest.assets.map((asset) => asset.file)]) {
+  assert.deepEqual(manifest.stylesheets.map((sheet) => [Object.keys(sheet), sheet.file.path, sheet.source_map.path]), [[["file", "source_map"], "styles.css", "styles.css.map"]]);
+  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets.flatMap((sheet) => [sheet.file, sheet.source_map]), ...manifest.assets.map((asset) => asset.file)]) {
     assert.deepEqual(Object.keys(file), ["path", "bytes", "sha256"]);
     assert.doesNotMatch(file.path, /[:\\\u0000-\u001f\u007f-\u009f]|\.\.|^\//);
     const contents = readFileSync(join(out, file.path));

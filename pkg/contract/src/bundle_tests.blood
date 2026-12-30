@@ -5,7 +5,7 @@ priv fn golden_bundle() -> Bundle {
         version: 0
         script: BundleFile.describe("bundle.js", b"script")
         source_map: BundleFile.describe("bundle.js.map", b"map")
-        stylesheets: [BundleFile.describe("styles/0.css", b"css")]
+        stylesheets: [Stylesheet { file: BundleFile.describe("styles/0.css", b"css"), source_map: BundleFile.describe("styles/0.css.map", b"css map") }]
         assets: [
             Asset { url: "public/logo.png", file: BundleFile.describe("assets/logo.png", b"logo") },
             Asset { url: "public/tïtle.woff2", file: BundleFile.describe("assets/title.woff2", b"font") },
@@ -27,7 +27,7 @@ test "Bundle survives write then read" {
         b.stylesheets = []
         b.assets = []
         for i in 0..t.pick(4) {
-            b.stylesheets.push(BundleFile.describe("styles/$i.css", t.bytes(8)))
+            b.stylesheets.push(Stylesheet { file: BundleFile.describe("styles/$i.css", t.bytes(8)), source_map: BundleFile.describe("styles/$i.css.map", t.bytes(8)) })
             b.assets.push(Asset { url: "$i${t.utf8(12)}", file: BundleFile.describe("assets/$i", t.bytes(8)) })
         }
         let .Ok(json) = try b.to_json() else { return false }
@@ -85,7 +85,9 @@ test "each bundle rule has a bundle that breaks only it" {
         let main = "script or source map entry breaks a rule"
         assert bundle_verdict(Bundle { script: f.clone(), ..golden_bundle() }) == main
         assert bundle_verdict(Bundle { source_map: f.clone(), ..golden_bundle() }) == main
-        assert bundle_verdict(Bundle { stylesheets: [f.clone()], ..golden_bundle() }) == "stylesheet entry breaks a rule"
+        for sheet in [Stylesheet { file: f.clone(), source_map: good.clone() }, Stylesheet { file: good.clone(), source_map: f.clone() }] {
+            assert bundle_verdict(Bundle { stylesheets: [sheet.clone()], ..golden_bundle() }) == "stylesheet entry breaks a rule"
+        }
         assert bundle_verdict(Bundle { assets: [Asset { url: "a", file: f.clone() }], ..golden_bundle() }) == "asset entry breaks a rule"
     }
     assert bundle_verdict(Bundle { assets: [Asset { url: "", file: good.clone() }], ..golden_bundle() }) == "asset entry breaks a rule"
