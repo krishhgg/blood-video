@@ -153,6 +153,8 @@ test "dashes that end along a curve give one warning" {
         (circle("stroke-dasharray=\"62.83\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"62.83\" stroke-linecap=\"round\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"30\""), true)
         // Dots, which butt caps do not have.
         (circle("stroke-dasharray=\"0 8\""), false), (circle("stroke-dasharray=\"0 8\" stroke-linecap=\"round\""), true)
+        // Soon, also for what a page computes for 0, as Math.cos(Math.PI / 2), and with an offset of very many dashes.
+        (circle("stroke-dasharray=\"6.123233995736766e-17\""), true), (circle("stroke-dasharray=\"5 3\" stroke-dashoffset=\"10000000\""), true), (circle("stroke-dasharray=\"5 3\" stroke-dashoffset=\"-10000000\""), true)
         // Straight lines, and a curve that is whole beside a line with dashes.
         ("<line x2=\"30\" stroke=\"#000\" stroke-dasharray=\"5 3\"></line><polygon points=\"0 0 20 0 9 20\" stroke=\"#000\" stroke-dasharray=\"5 3\"></polygon>", false)
         ("<path d=\"M0 0H40M5 20q5 5 10 0\" stroke=\"#000\" stroke-dasharray=\"15 5\"></path>", false)
@@ -163,6 +165,9 @@ test "dashes that end along a curve give one warning" {
     }
     let (_, reports) = drawn("${circle("stroke-dasharray=\"5 3\"")}${circle("stroke-dasharray=\"9 3\"")}")?
     assert reports.len() == 1
+    // An offset of any size ends, and one without a place on the line is refused.
+    let (_, reports) = drawn(circle("stroke-dasharray=\"5 3\" stroke-dashoffset=\"1e30\""))?
+    assert reports == ["BV2002 stroke-dashoffset: 1e30", "BV5013 stroke-dasharray"]
 }
 
 test "an element that could change a drawing is reported wherever it is" {
