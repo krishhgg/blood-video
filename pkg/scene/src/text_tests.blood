@@ -84,6 +84,26 @@ test "letter spacing stops where Chromium counts text as Mongolian" {
     provide { std.sys.Host } { assert compare_texts("spacing.txt")? == (296, 0, 0) }
 }
 
+/// Elements, sizes, line breaks, absolute boxes, brackets and texts without letters, in a font that kerns differently
+/// for each script.
+test "signs take the script of their paragraph as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("paragraph-scripts.txt")? == (900, 0, 0) }
+}
+
+/// A character that the layout puts into the text but never sets would hide that there are no scripts.
+test "a paragraph whose scripts are not known is refused" {
+    for (text, report) in [
+        ("", ""), ("а, b", ""), (" ,", ""),
+        ("а \u{FFFC}, b", "BV4006 text \"а \u{FFFC}, b\""),
+    ] {
+        let p = Paragraph { text: text.clone() }
+        let found = Findings { list: [] }
+        find_scripts(mut p)
+        assert has_scripts(p, .None, mut found) == (report == "")
+        assert std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ") == report
+    }
+}
+
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }

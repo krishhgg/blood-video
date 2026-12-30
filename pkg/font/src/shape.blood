@@ -14,6 +14,9 @@ pub struct ShapeOptions {
     pub language: Option<Language> = .None
     /// From `Font.weight_at`. It matters only in fonts that cover a range of weights.
     pub weight: Weight = Weight { place: 0 }
+    /// The script of the characters that all scripts share, such as spaces, digits and commas, as
+    /// `scripts_of` gives it for the whole paragraph. Without it, only this text decides.
+    pub script: Option<Script> = .None
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -63,7 +66,13 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         chars.push(read_char(f, c, at, mut work)?)
         at += utf8_len(c)
     }
-    resolve_scripts(mut chars)
+    if options.script is .Some(s) {
+        for c in mut chars {
+            if only_script(choices(c).0).is_none() { c.script = s.tag }
+        }
+    } else {
+        resolve_scripts(mut chars)
+    }
     for c in chars {
         if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
     }
@@ -163,6 +172,33 @@ priv fn utf8_len(c: u32) -> u64 {
     if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
 }
 
+/// Where each stretch of one script starts in a paragraph, as a byte offset, and its script. `text` is
+/// the text of all elements and fonts of the paragraph, because shared characters take the script of
+/// the text around them across those borders. A forced line break is a "\n" in it and changes no script.
+/// Text of an absolutely positioned element does not belong to it. Shape each stretch by itself with
+/// `ShapeOptions.script`.
+pub fn scripts_of(text: str) -> Vec<(u64, Script)> fails { Unsupported } {
+    let chars: Vec<Char> = []
+    let at = 0u64
+    for code in text.chars() {
+        let script = match script_of(code) {
+            .Ok(s) => s,
+            .Err(feature) => {
+                if code != '\n' { fail Unsupported { feature, at, codepoint: code } }
+                COMMON
+            }
+        }
+        chars.push(Char { code, at, glyph: 0, script })
+        at += utf8_len(code)
+    }
+    resolve_scripts(mut chars)
+    let found: Vec<(u64, Script)> = []
+    for c in chars {
+        if found.is_empty() || found[found.len() - 1].1.tag != c.script { found.push((c.at, Script { tag: c.script })) }
+    }
+    found
+}
+
 /// A stretch of text with one script, or none yet. `allowed` has the scripts that it can still get.
 @derive(Copy)
 priv struct Stretch {
@@ -236,6 +272,10 @@ priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fai
         if !has_script(f.data, t, script, mut work)? { continue }
         for c in chars {
             if c.script == script && choices(c).1 == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+        }
+        // The character that decided is in another part of the paragraph.
+        for c in chars {
+            if c.script == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
         }
     }
 }

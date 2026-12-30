@@ -61,6 +61,8 @@ priv struct Paragraph {
     node_breaks: Vec<bool> = []
     /// The look of each byte.
     owners: Vec<u32> = []
+    /// The script of each byte, which the rules of a font depend on. Empty if we do not know them all.
+    scripts: Vec<font.Script> = []
     /// Where each byte is if everything is on one line, in 1/65536 px.
     pen: Vec<i64> = []
     /// Whether the glyphs before each byte are the same if the text ends there.
@@ -177,10 +179,12 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool
     p.node_breaks = breaks_of(p.text, starts).0
     p.pen = [0]
     p.is_joined = font.joined_bytes(p.text)
+    find_scripts(mut p)
     let n = p.text.len()
     p.is_safe = Vec.filled(p.text.len() + 1, true)
     let pen = 0i64
     let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
+    if !has_scripts(p, p.looks[0].source, mut found) { return false }
     for s in shaped {
         let .Text { look, to, .. } = p.parts[s.part] else { continue }
         while p.owners.len() < to { p.owners.push(look.to_u32()) }
@@ -383,7 +387,7 @@ priv fn add_up(p: Paragraph, mut s: Shaped, is_cut_before: bool, is_cut_after: b
 /// The width of a part of the text if there is nothing around it. None if the font cannot set it.
 priv fn width_between(faces: Vec<Face>, p: Paragraph, k: Look, from: u64, to: u64) -> Option<i64> {
     try {
-        let run = faces[k.face].font.shape(p.text[from..to], k.size, options_of(k))?
+        let run = set_text(p, faces, k, from, to)?
         .Some(run.width + k.spacing * run.glyphs.count({ g => !p.is_joined[from + g.at] }).to_i64())
     } catch {
         font.Unsupported { .. } | font.Malformed { .. } => .None
@@ -448,6 +452,48 @@ priv fn char_end(text: str, at: u64) -> u64 {
     end
 }
 
+/// Spaces and punctuation have the script of the text around them, also if that is in another element or line.
+priv fn find_scripts(mut p: Paragraph) {
+    // If a character has a script that `font` does not know, it says so when it sets the text, or else has_scripts() does.
+    let .Ok(found) = (try font.scripts_of(p.text)) else { return }
+    for i in 0..found.len() {
+        let end = if i + 1 < found.len() { found[i + 1].0 } else { p.text.len() }
+        while p.scripts.len() < end { p.scripts.push(found[i].1) }
+    }
+}
+
+/// Without the scripts, every piece of text could still be set by itself, but with other kerning than in Chromium.
+priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> bool {
+    if p.scripts.len() == p.text.len() { return true }
+    let message = try {
+        let _ = font.scripts_of(p.text)?
+        "it has none"
+    } catch {
+        font.Unsupported { feature, at, codepoint, tag } => font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message(),
+    }
+    found.error("BV4006", "text \"${p.text.trim_view()}\"", "we do not know the script of each character: $message", source, "Change the text.")
+    false
+}
+
+/// The glyphs of the text between two bytes. No rule of a font reaches from one script into another,
+/// but the widths add up without rounding.
+priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) -> font.Run fails { font.Malformed, font.Unsupported, font.OutOfRange } {
+    let whole = faces[k.face].font
+    if p.scripts.is_empty() { return whole.shape(p.text[from..to], k.size, options_of(k))? }
+    let run = font.Run { glyphs: [], width: 0 }
+    let at = from
+    while at < to {
+        let end = at + 1
+        while end < to && p.scripts[end] == p.scripts[at] { end += 1 }
+        let part = whole.shape(p.text[at..end], k.size, font.ShapeOptions { script: .Some(p.scripts[at]), ..options_of(k) })?
+        if at == from && end == to { return part }
+        for g in part.glyphs { run.glyphs.push(font.Glyph { at: at - from + g.at, x: run.width + g.x, ..g }) }
+        run.width += part.width
+        at = end
+    }
+    run
+}
+
 priv fn options_of(k: Look) -> font.ShapeOptions {
     font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
@@ -456,7 +502,7 @@ priv fn options_of(k: Look) -> font.ShapeOptions {
 priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
     let k = p.looks[look]
     let message = try {
-        let run = faces[k.face].font.shape(p.text[from..to], k.size, options_of(k))?
+        let run = set_text(p, faces, k, from, to)?
         // The next glyph, and where it is without letter spacing.
         let (at, pen) = (0u64, 0i64)
         for i in first..out.len() {

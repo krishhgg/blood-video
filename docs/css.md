@@ -100,9 +100,8 @@ These are refused with BV5001:
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
 
-Two differences from Chromium are known, and both come without a report:
+One difference from Chromium is known, and it comes without a report:
 
-- **Text that is not all Latin.** Digits, punctuation and spaces in another element, or behind a line break, can get the kerning of the wrong script. That happens in Cyrillic text too, such as `а <span>00</span>`. It moved text by up to 5 px in 48 of 1,200 random layouts in Latin and Cyrillic. Text in Latin alone is not affected.
 - **Lines wider than 1,024 px.** Their width can be off by 1/64 px if its exact value lies in the middle between two 32-bit numbers. We chose 69,502 pieces of large text, most of them close to a rounding step, and 3 were off.
 
 On 29 December 2026 we had compared about 90,000 layouts with Chrome Headless Shell 161.0.8219.4, most of them random. We know of no other in which text lies elsewhere. Many of them have lines that fit their box to 1/64 px. That does not prove that there is none.
