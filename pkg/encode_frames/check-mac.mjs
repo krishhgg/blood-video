@@ -2,9 +2,11 @@
 //
 //   node pkg/encode_frames/check-mac.mjs PATH_TO_ENCODE_FRAMES
 //
-// It makes 60 frames in which something clearly moves each time. The right film has to pass every line but the one for
-// flat colours: the encoder misses that one, as docs/h264.md says, and the check prints by how much. The same film with
+// The first film has 60 frames in which something clearly moves each time. It has to pass every line. The same film with
 // two frames swapped, and with one doubled, must miss the line for the order in exactly those pictures.
+//
+// The second film has boxes that move over strong colours. The encoder misses the line for flat colours there, as
+// docs/h264.md says. The check counts by how much, and fails if that is more than what is known.
 //
 // It needs ffmpeg and a Mac with a hardware encoder. This encodes on the hardware, so close other programs that do.
 //
@@ -16,12 +18,11 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { flatMisses, sumMisses } from "../../tools/check-video/flat-misses.mjs";
 
-const [WIDTH, HEIGHT, COUNT] = [640, 360, 60];
 const LIMIT_MS = 60000;
 /** The line of check-video for flat colours. */
 const FLAT_LINE = 4;
-/** The encoder misses that line. These are the largest error and the largest part of all flat pixels that may be over it. More is a new fault. */
-const KNOWN = { error: 14, share: 0 };
+/** What the boxes may miss: the largest error, and the part of all flat pixels over the line. Measured: 14 and 0.0036%. */
+const KNOWN = { error: 14, share: 0.00005 };
 const root = resolve(import.meta.dirname, "../..");
 if (process.argv.length !== 3) {
   console.error("usage: node pkg/encode_frames/check-mac.mjs PATH_TO_ENCODE_FRAMES");
@@ -29,17 +30,30 @@ if (process.argv.length !== 3) {
 }
 const program = resolve(process.argv[2]);
 
-/** A checkerboard that moves by 7 pixels in each frame, on flat colour, with a still flat square beside it. */
-function frame(number) {
-  const picture = Buffer.alloc(WIDTH * HEIGHT * 4, Buffer.from([24, 60, 96, 255]));
-  const fill = (x, y, w, h, colour) => {
+/** Makes a picture. `paint` gets a function that fills a rectangle with a colour. */
+function draw(width, height, paint) {
+  const data = Buffer.alloc(width * height * 4);
+  paint((x, y, w, h, colour) => {
     const row = Buffer.alloc(w * 4, Buffer.from([...colour, 255]));
-    for (let at = y; at < y + h; at++) row.copy(picture, (at * WIDTH + x) * 4);
-  };
+    for (let at = y; at < y + h; at++) row.copy(data, (at * width + x) * 4);
+  });
+  return data;
+}
+
+/** A checkerboard that moves by 7 pixels in each frame, on flat colour, with a still flat square beside it. */
+const board = (number) => draw(640, 360, (fill) => {
+  fill(0, 0, 640, 360, [24, 60, 96]);
   for (let i = 0; i < 16; i++) fill(20 + number * 7 + (i % 4) * 25, 40 + (i >> 2) * 25, 25, 25, (i + (i >> 2)) % 2 ? [255, 255, 255] : [0, 0, 0]);
   fill(60, 200, 120, 120, [200, 40, 40]);
-  return picture;
-}
+});
+
+const STRONG = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255], [255, 0, 255], [200, 40, 40], [40, 60, 200], [30, 140, 90]];
+
+/** Nine large areas, and six boxes that move over them at different speeds. */
+const boxes = (number) => draw(1920, 1080, (fill) => {
+  for (let i = 0; i < 9; i++) fill((i % 3) * 640, Math.floor(i / 3) * 360, 640, 360, STRONG[i]);
+  for (let i = 0; i < 6; i++) fill((number * (3 + i) + i * 300) % 1720, 40 + i * 170, 200, 120, STRONG[(i * 4 + 2) % 9]);
+});
 
 function finish(name, done) {
   if (done.error) throw new Error(`${name} cannot be run or took too long: ${done.error.message}`);
@@ -47,18 +61,34 @@ function finish(name, done) {
   return done.stdout.toString();
 }
 
-function encode(frames, video) {
-  return finish("encode_frames", spawnSync(program, [video, `${WIDTH}`, `${HEIGHT}`, "30/1"], { input: Buffer.concat(frames), timeout: LIMIT_MS, killSignal: "SIGKILL" }));
+const raw = ({ width, height }) => ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", "30", "-i", "-"];
+
+/** Writes the frames as PNG files. */
+function store(film, folder) {
+  mkdirSync(folder);
+  finish("ffmpeg", spawnSync("ffmpeg", ["-v", "error", ...raw(film), "-start_number", "0", "-compression_level", "1", join(folder, "%06d.png")], { input: Buffer.concat(film.frames) }));
 }
 
-const percent = (part) => `${(part * 100).toFixed(3)}%`;
+function encode({ width, height, frames }, video) {
+  return finish("encode_frames", spawnSync(program, [video, `${width}`, `${height}`, "30/1"], { input: Buffer.concat(frames), timeout: LIMIT_MS, killSignal: "SIGKILL" })).trim();
+}
 
-/** The pictures of a video as I420. */
-function decode(video) {
-  const size = (WIDTH * HEIGHT * 3) / 2;
-  const done = spawnSync("ffmpeg", ["-v", "error", "-i", video, "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"], { maxBuffer: size * (COUNT + 1) });
-  if (done.error || done.status !== 0 || done.stdout.length !== size * COUNT) throw new Error(`ffmpeg cannot decode ${COUNT} pictures: ${done.error?.message ?? done.stderr}`);
-  return Array.from({ length: COUNT }, (_, i) => done.stdout.subarray(i * size, (i + 1) * size));
+const percent = (part) => `${(part * 100).toFixed(4)}%`;
+
+/** Counts the flat pixels that are off, and says where they lie. Returns the miss in one line, or nothing. */
+function countMisses({ width, height, frames }, video) {
+  const size = (width * height * 3) / 2;
+  const done = spawnSync("ffmpeg", ["-v", "error", "-i", video, "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"], { maxBuffer: size * (frames.length + 1) });
+  if (done.error || done.status !== 0 || done.stdout.length !== size * frames.length) throw new Error(`ffmpeg cannot decode ${frames.length} pictures: ${done.error?.message ?? done.stderr}`);
+  const flat = sumMisses(frames.map((own, i) => flatMisses(own, done.stdout.subarray(i * size, (i + 1) * size), width, height, FLAT_LINE)));
+  const share = flat.over / flat.flat;
+  if (flat.error > KNOWN.error) problems.push(`boxes: flat colours are off by ${flat.error}, and ${KNOWN.error} is the most that is known`);
+  if (!(share <= KNOWN.share)) problems.push(`boxes: ${percent(share)} of the flat pixels are off by more than ${FLAT_LINE}, and ${percent(KNOWN.share)} is the most that is allowed`);
+  if (flat.over === 0) return "";
+  for (const { upTo, flat: all, over } of flat.groups) if (all > 0) console.log(`  up to ${upTo} px from another colour: ${percent(over / all)} of ${all} flat pixels are off`);
+  const { worst } = flat;
+  console.log(`  the worst area, in picture ${worst.picture} at ${worst.x},${worst.y}: ${worst.over} of ${worst.flat} flat pixels, ${worst.nearest} to ${worst.furthest} px from another colour`);
+  return `${percent(share)} of the flat pixels in the film with boxes are off by more than ${FLAT_LINE}, by up to ${flat.error}, in ${flat.pictures} of ${frames.length} pictures. Allowed: ${percent(KNOWN.share)}, by up to ${KNOWN.error}`;
 }
 
 /** What check-video says about the video, as in its JSON file. */
@@ -77,45 +107,39 @@ const temporary = mkdtempSync(join(tmpdir(), "check-mac-"));
 const problems = [];
 let missed = "";
 try {
-  const right = Array.from({ length: COUNT }, (_, n) => frame(n));
-  const folder = join(temporary, "frames");
-  mkdirSync(folder);
-  finish("ffmpeg", spawnSync("ffmpeg", ["-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${WIDTH}x${HEIGHT}`, "-r", "30", "-i", "-", "-start_number", "0", join(folder, "%06d.png")], { input: Buffer.concat(right) }));
-
-  const films = { right: [], swapped: [20, 21], doubled: [31] };
-  const frames = { right, swapped: right.with(20, right[21]).with(21, right[20]), doubled: right.with(31, right[30]) };
+  const right = Array.from({ length: 60 }, (_, n) => board(n));
+  const folder = join(temporary, "board");
+  store({ width: 640, height: 360, frames: right }, folder);
+  const films = {
+    board: { folder, wanted: [], frames: right },
+    swapped: { folder, wanted: [20, 21], frames: right.with(20, right[21]).with(21, right[20]) },
+    doubled: { folder, wanted: [31], frames: right.with(31, right[30]) },
+  };
   // One after the other, because a Mac has one or two encoders for all programs.
-  for (const [name, wanted] of Object.entries(films)) {
+  for (const [name, film] of Object.entries(films)) {
     const video = join(temporary, `${name}.mp4`);
-    const said = encode(frames[name], video).trim();
-    const { problems: found, results } = await compare(folder, video);
+    console.log(`${name}: ${encode({ width: 640, height: 360, ...film }, video)}`);
+    const { problems: found, results } = await compare(film.folder, video);
     const order = results.filter((r) => r.order !== null && !(r.order >= 1)).map((r) => Number.parseInt(r.name, 10));
-    console.log(`${name}: ${said}`);
-    if (!isDeepStrictEqual(order, wanted)) problems.push(`${name}: the order is wrong in the pictures [${wanted}], but [${order}] were found`);
-    if (name === "right") {
-      problems.push(...found.filter((problem) => !problem.startsWith("a flat colour is off")).map((problem) => `${name}: ${problem}`));
-      const flat = sumMisses(decode(video).map((picture, i) => flatMisses(right[i], picture, WIDTH, HEIGHT, FLAT_LINE)));
-      const share = flat.over / flat.flat;
-      if (flat.over > 0) {
-        missed = `MISSED, known: ${percent(share)} of the flat pixels are off by more than ${FLAT_LINE}, by up to ${flat.error}, in ${flat.pictures} of ${COUNT} pictures (allowed here: ${percent(KNOWN.share)}, up to ${KNOWN.error})`;
-        console.log(missed);
-        for (const { upTo, flat: all, over } of flat.groups) if (all > 0) console.log(`  up to ${upTo} px from another colour: ${percent(over / all)} of ${all} flat pixels`);
-        const { worst } = flat;
-        console.log(`  in the worst area, in picture ${worst.picture} at ${worst.x},${worst.y}: ${worst.over} of ${worst.flat} flat pixels, ${worst.nearest} to ${worst.furthest} px from another colour`);
-      }
-      if (flat.error > KNOWN.error) problems.push(`right: flat colours are off by ${flat.error}, and ${KNOWN.error} is the most that is known`);
-      if (share > KNOWN.share) problems.push(`right: ${percent(share)} of the flat pixels are off by more than ${FLAT_LINE}, and ${percent(KNOWN.share)} is the most that is allowed`);
-    }
-    if (name === "right" && results.some((r) => r.order === null)) problems.push("right: the order of some pictures cannot be compared");
+    if (!isDeepStrictEqual(order, film.wanted)) problems.push(`${name}: the order is wrong in the pictures [${film.wanted}], but [${order}] were found`);
+    if (name !== "board") continue;
+    problems.push(...found.map((problem) => `${name}: ${problem}`));
+    if (results.some((r) => r.order === null)) problems.push(`${name}: the order of some pictures cannot be compared`);
   }
+
+  const film = { width: 1920, height: 1080, frames: Array.from({ length: 90 }, (_, n) => boxes(n)) };
+  const [stored, video] = [join(temporary, "boxes"), join(temporary, "boxes.mp4")];
+  store(film, stored);
+  console.log(`boxes: ${encode(film, video)}`);
+  const { problems: found } = await compare(stored, video);
+  problems.push(...found.filter((problem) => !problem.startsWith("a flat colour is off")).map((problem) => `boxes: ${problem}`));
+  missed = countMisses(film, video);
 } catch (error) {
   problems.push(error.message);
 } finally {
   rmSync(temporary, { recursive: true });
 }
 for (const problem of problems) console.log(`FAILED: ${problem}`);
-if (problems.length === 0) {
-  const found = "and a swapped and a doubled picture are found";
-  console.log(missed ? `ok but for one line: all ${COUNT} pictures pass the others, ${found}. ${missed}` : `ok: all ${COUNT} pictures pass every line, ${found}`);
-}
+const passed = "the first film passes every line, and a swapped and a doubled picture are found";
+if (problems.length === 0) console.log(missed ? `ok but for one line: ${passed}. MISSED, known: ${missed}.` : `ok: ${passed}. The film with boxes passes every line too.`);
 process.exitCode = problems.length === 0 ? 0 : 1;
