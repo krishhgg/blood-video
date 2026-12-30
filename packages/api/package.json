@@ -13,6 +13,11 @@
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "reactDomClient": "./src/react-dom-client.ts",
+    "needsPage": {
+      "react-dom": ["createPortal", "preinit", "preinitModule", "requestFormReset", "useFormState", "useFormStatus"],
+      "react-dom/client": ["createRoot", "hydrateRoot"]
+    },
     "googleFont": "./src/google-fonts.ts",
     "provides": {
       "remotion": "./src/index.ts"

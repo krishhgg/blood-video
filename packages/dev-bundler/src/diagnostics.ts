@@ -1,7 +1,6 @@
 // Diagnostics, version 0: docs/contracts/diagnostics.md. It also lists the codes below.
 import { builtinModules } from "node:module";
 import type { Location, Message } from "esbuild";
-import { ONLY_THESE } from "./react-dom.ts";
 
 export interface SourcePosition {
   /** Relative to the project root, with forward slashes. */
@@ -131,8 +130,9 @@ function explain(message: Message): Explanation {
     };
   }
   const missing = (/^No matching export in "blood-video:.*" for import "(.*)"/.exec(text) ?? /^Import "(.*)" will always be undefined .* in "blood-video:/.exec(text))?.[1];
-  if (missing !== undefined && text.includes('in "blood-video:react-dom"')) {
-    return { code: "needsBrowser", feature: `react-dom: ${missing}`, message: ONLY_THESE, fix: BROWSER_FIX };
+  const reactDom = /in "blood-video:(react-dom(?:\/client)?)"/.exec(text)?.[1];
+  if (missing !== undefined && reactDom !== undefined) {
+    return { code: "needsBrowser", feature: `${reactDom}: ${missing}`, message: "this is not in the React version that Blood Video uses", fix: BROWSER_FIX };
   }
   if (missing !== undefined) {
     return { code: "remotionExport", feature: missing, message: "this part of the API is not supported yet", fix: "Remove it or replace what it does." };

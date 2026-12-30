@@ -63,6 +63,8 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "reactDomClient": "./src/react-dom-client.ts",
+    "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "googleFont": "./src/google-fonts.ts",
     "provides": { "remotion": "./src/index.ts" }
   }
@@ -71,7 +73,8 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
-- `reactDom` exports `flushSync` and `unstable_batchedUpdates`, as `react-dom` does.
+- `reactDom` and `reactDomClient` are what code gets that imports `react-dom` and `react-dom/client`. Their default export has the same parts, as in the npm packages.
+- `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
 - `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
@@ -81,7 +84,9 @@ The API connects to the host, through `bloodVideo.connect`, when the project cal
 
 A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
 
-`import { flushSync, unstable_batchedUpdates } from "react-dom"` works, also as `ReactDOM.flushSync` after `import * as ReactDOM`. Everything else is BV1006, in dependencies too: any other name, the default import, the module as an object, `export * from "react-dom"`, `require("react-dom")`, `import("react-dom")`, `react-dom/client`, and the npm package behind an alias or a file path.
+`react-dom` and `react-dom/client` also come from the API package. They can be imported in every way, because many packages import more than they use, and a part that needs a page is BV1006 only when it is called, or for `createPortal` when its result is in the tree. At bundle time these are BV1006, in dependencies too: a name that this version of React does not have, such as `findDOMNode`, any other entry point, such as `react-dom/server`, and the npm package behind an alias or a file path.
+
+If a package in the bundle can still reach a part that needs a page, there is a warning, also BV1006. Such a package often asks whether there is a `window`, and then leaves its dialog or tooltip out without a call that could be reported. Each such part is a small module of its own, and esbuild drops the ones that nobody uses. So other names, passing on and `data:` URLs make no difference, and a project that takes only a button from the same package has no warning. Of `require()`, `import()`, the default export and a computed name, esbuild keeps all parts, so there the warning also comes for a package that only needs `flushSync()`. If several files import `react-dom` and a part is left, the project is bundled once more to find out which package it is, with a copy of `react-dom` for each file. If that bundle cannot be made, one warning names all packages that it could be.
 
 The code is compiled for ES2023. `process.env.NODE_ENV` is replaced by `"production"`, so the bundle has the production build of React.
 

@@ -8,6 +8,8 @@
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "reactDomClient": "./src/react-dom-client.ts",
+    "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "provides": {
       "remotion": "./src/index.tsx",
       "@remotion/shapes": "./src/shapes.tsx"
