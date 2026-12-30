@@ -46,7 +46,7 @@ For an MP3 file, the file begins and ends where the sound that was encoded did, 
 The mixer never leaves out a sound or plays it differently in silence. Each of these stops the film, with the file or the setting in the message:
 
 - a `playback_rate` that takes more than 64 samples of the file for one of the film (BV7003, `playbackRate`). The message gives the largest speed for this file,
-- sounds of a frame whose sum is no finite number (BV7003, `volume`),
+- a volume of more than 1e200, with `mono_volume` if the file has one channel (BV7003, `volume`). Up to there, the sum of all sounds is a finite number,
 - a loop with a round shorter than one sample (BV7003, `loop`),
 - a file that is damaged or cut off (BV7004), or of a kind that is not supported (BV7005).
 

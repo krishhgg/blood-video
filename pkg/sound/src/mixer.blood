@@ -5,6 +5,8 @@ namespace bvideo.sound
 pub const MAX_BYTES: u64 = 1073741824
 /// Samples of a file for one sample of the film, at most: a file with 192,000 samples a second, 16 times as fast.
 priv const MAX_STEP: f64 = 64.0
+/// Our own choice, not a rule of the original. With at most this volume, no sum of sounds is too large for an `f64`, because a sample is less than 1e39.
+priv const MAX_VOLUME: f64 = 1.0e200
 
 /// Holds the files of one film. The samples of a frame depend on its own records and the files, and on nothing before.
 pub struct Mixer {
@@ -85,10 +87,9 @@ priv fn Row.next(mut r: Row) -> Option<u64> {
 }
 
 /// Appends the samples of one frame to `out`: left and right in turn, each from -1 to 1. If this fails, `out` is as
-/// it was.
+/// it was. It cannot fail if every file was added and `check` accepted every record.
 pub fn Mixer.mix(m: Mixer, frame: u32, clips: [bvideo.contract.AudioClip], mut out: Vec<f32>) -> () fails { Error } {
-    let first = samples_until(frame.to_u64(), m.rate)?
-    let count = samples_until(frame.to_u64() + 1, m.rate)? - first
+    let (first, count) = m.span(frame)?
     let sum = Vec.filled<f64>(count * 2, 0.0)
     for clip in clips {
         m.add(clip, frame, first, mut sum) catch {
@@ -98,24 +99,52 @@ pub fn Mixer.mix(m: Mixer, frame: u32, clips: [bvideo.contract.AudioClip], mut o
             Error.Invalid { why } => fail invalid("\"${clip.asset}\": $why"),
         }
     }
-    for v in sum { if !v.is_finite() { fail setting("volume", "the sounds of frame $frame together are louder than a number can say") } }
     for v in sum { out.push(std.num.clamp(v, -1.0, 1.0).to_f32()) }
+}
+
+/// The first sample of a frame, and how many it has.
+priv fn Mixer.span(m: Mixer, frame: u32) -> (u64, u64) fails { Error } {
+    let first = samples_until(frame.to_u64(), m.rate)?
+    (first, samples_until(frame.to_u64() + 1, m.rate)? - first)
 }
 
 priv fn samples_until(frame: u64, rate: timeline.Timebase) -> u64 fails { Error } {
     bvideo.samples_before(frame, rate, bvideo.SAMPLE_RATE) catch { std.DivByZero | std.Overflow => fail invalid("frame $frame is too late") }
 }
 
-priv fn Mixer.add(m: Mixer, clip: bvideo.contract.AudioClip, frame: u32, first: u64, mut sum: Vec<f64>) -> () fails { Error } {
+/// What `mix` needs to know of a record.
+priv struct Plan {
+    priv volume: f64
+    priv row: Row
+    /// The sample of the film at which the sound begins, below 0 if it began before the film.
+    priv start: i64
+    /// Samples of the file for one of the film.
+    priv step: f64
+}
+
+priv fn Mixer.plan(m: Mixer, frame: u32, clip: bvideo.contract.AudioClip) -> Plan fails { Error } {
     if clip.asset == INSIDE { fail unsupported("a sound inside its address is not supported, only one in a file of its own") }
     let .Some(file) = m.files.get_view(clip.asset) else { fail invalid("the file was not added") }
-    let stereo = file.channels == 2
-    let volume = if stereo { clip.volume } else { clip.volume * clip.mono_volume }
-    if !volume.is_finite() || !clip.playback_rate.is_finite() || clip.playback_rate <= 0.0 { fail invalid("its volume or speed is not a number that can be used") }
+    if !clip.volume.is_finite() || !clip.mono_volume.is_finite() || !clip.playback_rate.is_finite() || clip.playback_rate <= 0.0 { fail invalid("its volume or speed is not a number that can be used") }
+    let volume = if file.channels == 2 { clip.volume } else { clip.volume * clip.mono_volume }
+    if volume.abs() > MAX_VOLUME { fail setting("volume", "its volume is more than 1e200") }
     let row = row_of(clip, file, m.rate)?
     let start = bvideo.sound_start(frame, clip.local_frame, m.rate) catch { std.DivByZero | std.Overflow => fail invalid("it began too early") }
     let step = file.rate.to_f64() / bvideo.SAMPLE_RATE.to_f64() * clip.playback_rate
     if step > MAX_STEP { fail setting("playbackRate", "it is played too fast: this file can be played at most ${(MAX_STEP * bvideo.SAMPLE_RATE.to_f64() / file.rate.to_f64()).floor().to_u64()} times as fast") }
+    Plan { volume, row, start, step }
+}
+
+/// Fails if `mix` would refuse this record of a frame, without mixing. The file has to be there already.
+pub fn Mixer.check(m: Mixer, frame: u32, clip: bvideo.contract.AudioClip) -> () fails { Error } {
+    let _ = m.span(frame)?
+    let _ = m.plan(frame, clip)?
+}
+
+priv fn Mixer.add(m: Mixer, clip: bvideo.contract.AudioClip, frame: u32, first: u64, mut sum: Vec<f64>) -> () fails { Error } {
+    let Plan { volume, row, start, step } = m.plan(frame, clip)?
+    let .Some(file) = m.files.get_view(clip.asset) else { fail invalid("the file was not added") }
+    let stereo = file.channels == 2
     // If the film has fewer samples than the file, the filter has to be wider and to let less through. Otherwise tones
     // that are too high for the film come back as others.
     let scale = if step > 1.0 { 1.0 / step } else { 1.0 }
