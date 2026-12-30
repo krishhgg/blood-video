@@ -820,10 +820,7 @@ test("no message shows a value that could be a secret from a package.json or a f
     const result = await run(root);
     for (const { code } of result.diagnostics) codes.add(code);
     // The project may have such data in its video. Then the script has it too.
-    const isData = Object.hasOwn(files, "src/data.json");
-    // esbuild leaves an import from an address in the script. JSX with a key after a spread needs one of the whole address.
-    const isImported = files["src/y.tsx"]?.includes("key=") && files["tsconfig.json"]?.includes('"https:');
-    const written = result.ok && !isData ? Object.entries(result.files).filter(([name]) => !(isImported && name === "bundle.js")).map(([, file]) => text(file)) : [];
+    const written = result.ok && !Object.hasOwn(files, "src/data.json") ? Object.values(result.files).map(text) : [];
     const shown = [JSON.stringify({ ...result, files: null }), ...result.diagnostics.map(formatDiagnostic), ...written].join("\n");
     assert.ok(!shown.includes("SECRET"), `${JSON.stringify(files)}\n${result.diagnostics.map(formatDiagnostic).join("\n")}`);
   };
@@ -933,6 +930,54 @@ test("the reset of Tailwind 4 is plain CSS and can be imported alone", async (t)
   const tailwind = npmPackage("tailwindcss", { "preflight.css": "* { margin: 0 }" }, { exports: { "./preflight": { style: "./preflight.css" }, "./preflight.css": "./preflight.css" } });
   const result = succeeded(await run(installSample(tempFolder(t), { "src/styles/reset.css": '@import "tailwindcss/preflight.css";', ...tailwind })));
   assert.match(text(result.files["styles.css"]), /margin: 0/);
+});
+
+test("an import from an address is an error only if it is still in the script", async (t) => {
+  const address = "https://host.example/a.js";
+  const lib = npmPackage("lib", { "index.js": 'export { remote } from "./remote.js";\nexport { used } from "./used.js";\n', "remote.js": `import { a } from "${address}";\nexport const remote = a;\n`, "used.js": "export const used = () => null;\n" }, { type: "module", sideEffects: false });
+  const title = (text: string) => ({ "src/Title.tsx": `${text}\n` });
+  const found = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
+  const result = succeeded(await run(installSample(tempFolder(t), { ...lib, ...title('export { used as Title } from "lib";') })));
+  assert.deepEqual([result.diagnostics, text(result.files["bundle.js"]).includes(address)], [[], false]);
+  assert.deepEqual(await found({ ...lib, ...title('export { remote as Title } from "lib";') }), [["error", "BV1004", address, "node_modules/lib/remote.js", 1, 19]]);
+  // Once for a file, whatever the form is.
+  for (const form of [`import "${address}";`, `import * as a from "${address}"; console.log(a);`, `export * from "${address}";`, `import "${address}"; import "${address}";`]) {
+    assert.deepEqual(await found(title(`${form}\nexport const Title = () => null;`)), [["error", "BV1004", address, "src/Title.tsx", 1, form.indexOf('"') + 1]], form);
+  }
+  // esbuild reads some kinds of data: URLs, and leaves the others in the script.
+  assert.deepEqual(await found(title('import a from "data:application/json,1";\nexport const Title = () => a;')), []);
+  assert.deepEqual(await found(title('import a from "data:text/plain;base64,w6k=";\nexport const Title = () => a;')), [["error", "BV1004", "data:text/plain", "src/Title.tsx", 1, 15]]);
+  // These may never run.
+  for (const form of [`import("${address}")`, `require("${address}")`]) assert.deepEqual(await found(title(`export const Title = () => null;\nexport const load = () => ${form};\nconsole.log(load);`)), [], form);
+  // JSX with a key after a spread needs another import, which is not in the code.
+  const jsx = 'export const Title = () => <b {...{}} key="a" />;';
+  const comment = `/** @jsxImportSource ${address} */`;
+  assert.deepEqual(await found(title(`${comment}\n${jsx}`)), [["error", "BV1012", "the JSX runtime", "src/Title.tsx", 2, 28]]);
+  const tsconfig = JSON.stringify({ compilerOptions: { jsxImportSource: address, paths: { "@/*": ["./src/*"] } } });
+  assert.deepEqual([...new Set((await found({ ...title(jsx), "tsconfig.json": tsconfig })).map(([, code, feature]) => `${code} ${feature}`))], ["BV1012 the JSX runtime"]);
+  // The same address in the code has its place there, before and after the JSX.
+  const own = [["error", "BV1004", address, "src/Title.tsx", 2, 19]];
+  assert.deepEqual(await found(title(`${comment}\nimport { a } from "${address}"; console.log(a); ${jsx}`)), own);
+  assert.deepEqual(await found(title(`${comment} ${jsx} console.log(a);\nimport { a } from "${address}";`)), own);
+});
+
+test("an import from an address is found however it is written, and in data: URLs", async (t) => {
+  const address = "https://host.example/a.js";
+  const code = (text: string) => `data:text/javascript,${encodeURIComponent(text)}`;
+  const inner = code(`import "${address}";`);
+  const deep = code(`import "${inner}";`);
+  const found = async (text: string) => {
+    const root = tempFolder(t);
+    write(root, { "package.json": "{}", "src/index.ts": text });
+    return (await run(root)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
+  };
+  const at = (line: number, column: number) => ["error", "BV1004", address, "src/index.ts", line, column];
+  assert.deepEqual(await found('import "https://host.example/\\x61.js";'), [at(1, 8)]);
+  assert.deepEqual(await found(`import "${inner}";`), [at(1, 8)]);
+  assert.deepEqual(await found(`\n/* é */ import "${deep}";`), [at(2, 16)]);
+  assert.deepEqual(await found(`import "${inner}";\nimport "${deep}";`), [at(1, 8), at(2, 8)]);
+  assert.deepEqual(await found(`import "//host.example/a.js";`), [["error", "BV1004", "//host.example/a.js", "src/index.ts", 1, 8]]);
+  assert.deepEqual(await found(`import "${code("console.log(1);")}";`), []);
 });
 
 test("a remote stylesheet stays in styles.css for the renderer to accept or refuse", async (t) => {

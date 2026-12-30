@@ -341,6 +341,48 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
   return problems;
 }
 
+/** Has esbuild say where each import of an address or a data: URL is. Its own way with them stays the same. */
+const ADDRESS = /^((https?:)?\/\/|data:)/;
+const ADDRESS_NOTES = "blood-video-address-notes";
+interface AddressNote extends Explanation {
+  path: string;
+  kind: esbuild.ImportKind;
+}
+const addressNotes: esbuild.Plugin = {
+  name: ADDRESS_NOTES,
+  setup(build) {
+    build.onResolve({ filter: ADDRESS }, ({ path, kind }) => {
+      if (kind !== "import-statement" && kind !== "require-call" && kind !== "dynamic-import") return undefined;
+      // A data: URL can be very long, so only its kind is shown.
+      const feature = /^data:[^,;]*/.exec(path)?.[0] ?? path;
+      const detail: AddressNote = { code: "notFound", feature, message: "an import from an address is not supported", fix: "Import a file of the project or an installed package instead.", path, kind };
+      return { warnings: [{ text: detail.message, detail }] };
+    });
+  },
+};
+
+/**
+ * An `import` of an address that is still in the script, where nothing can load it. Only the finished bundle can tell: esbuild drops
+ * what nobody uses. An import() or a require() may never run. That includes a data: URL of a kind that esbuild leaves alone.
+ */
+function addressProblems(root: string, messages: readonly esbuild.Message[], inputs: esbuild.Metafile["inputs"], { sizes, addresses }: Output): Diagnostic[] {
+  const notes = messages.map((message) => ({ file: message.location?.file ?? "", note: message.detail as AddressNote, found: fromEsbuild(withoutMark(root, message), "error", true) }));
+  // A data: URL has no file. The place is then the import in a file that leads to it.
+  const placesOf = (file: string): (SourcePosition | null)[] =>
+    Object.keys(inputs).flatMap((input) => {
+      const urls = new Set(inputs[input]?.imports.filter(({ path }) => path === file).map(({ original }) => original));
+      return notes.filter((one) => one.file === input && urls.has(one.note.path)).flatMap(({ found }) => (isOnDisk(input) ? [found.source] : placesOf(input)));
+    });
+  const problems = notes
+    .filter(({ file, note }) => note.kind === "import-statement" && addresses.has(note.path) && (sizes.get(file) ?? 0) > 0)
+    .map(({ file, note, found }) => ({ path: note.path, found: isOnDisk(file) ? [found] : placesOf(file).map((source) => ({ ...found, source })) }));
+  // One that is left is never passed over, even if nobody can say where it is. It may come from settings, so it is not shown.
+  const known = new Set([...problems.filter(({ found }) => found.length > 0).map(({ path }) => path), ...notes.filter(({ note }) => note.kind === "require-call").map(({ note }) => note.path)]);
+  const unknown = [...addresses].some((path) => !known.has(path)) ? [problem("notFound", "an address", "an import from an address is not supported", "Look for an import from an address in the project and its packages.", null)] : [];
+  const place = ({ source }: Diagnostic) => (source === null ? "" : `${source.file}\n${String(source.line).padStart(9)}${String(source.column).padStart(9)}`);
+  return [...problems.flatMap(({ found }) => found).sort((a, b) => byText(place(a), place(b))), ...unknown];
+}
+
 /** Compiled packages often keep the comment after their JSX is gone. Without JSX it does nothing. */
 async function hasJsx(path: string, code: string): Promise<boolean> {
   if (/\.[jt]sx$/.test(path)) return true;
@@ -438,6 +480,8 @@ interface Output {
   starts: number[];
   /** By input, how many bytes of the script or the styles come from it. */
   sizes: Map<string, number>;
+  /** The addresses that the script still imports from. */
+  addresses: Set<string>;
 }
 
 function outputOf({ outputFiles, metafile }: Built): Output {
@@ -447,7 +491,10 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   const script = contents("bundle.js").toString();
   let map = contents("bundle.js.map").toString();
   if (Object.keys(metafile.inputs).some(isNodeImport)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT])));
-  return { script, map, styles: contents("bundle.css"), starts: [0], sizes };
+  // In the script, an `import` has become a require().
+  const imports = Object.values(metafile.outputs).flatMap((output) => output.imports);
+  const addresses = new Set(imports.filter(({ external, kind, path }) => external && kind === "require-call" && ADDRESS.test(path)).map(({ path }) => path));
+  return { script, map, styles: contents("bundle.css"), starts: [0], sizes, addresses };
 }
 
 const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
@@ -525,7 +572,8 @@ function envWarnings(root: string, readers: ReadonlyMap<string, { name: string; 
 
 /** Whether a message is about a file of the bundle, and not about settings. JSON may hold the same as those, so it counts as them. */
 function isAboutCode({ root, loaded }: Context, { id, location }: esbuild.Message): boolean {
-  if (location === null || !["", "file"].includes(location.namespace) || !isOnDisk(location.file)) return true;
+  // Sometimes the namespace is only in the name.
+  if (location === null || !["", "file"].includes(location.namespace) || location.file.startsWith(`${OWN}:`) || !isOnDisk(location.file)) return true;
   return !/^(tsconfig|package)\.json/.test(id) && !/\.json$/i.test(location.file) && loaded.has(resolve(root, location.file));
 }
 
@@ -624,7 +672,7 @@ async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"],
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
   } catch (error) {
     return failures(context, error);
   }
@@ -822,7 +870,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   let first: Output;
   let always: esbuild.Plugin[] = [];
   try {
-    built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
+    built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [addressNotes]);
     first = outputOf(built);
     const { nameOf, placeOf } = inputNamesOf(context);
     const inputs = withNodeImports(built.metafile.inputs, placeOf);
@@ -843,6 +891,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const readers = new Map<string, { name: string; count: number; first: SourcePosition }>();
   const messages = built.warnings.flatMap((message) => {
+    if (message.pluginName === ADDRESS_NOTES) return [];
     if (message.id === "empty-import-meta") {
       const [name, found] = [readsEnv(linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
       if (name === null || found.source === null) return found;
@@ -902,6 +951,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const { script: code, styles, starts, sizes } = output;
   const map = withoutForeignSources(context, output.map, built.metafile.inputs);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
+  // Each build may keep or drop other files, so only the last one can say what the script imports.
+  const addresses = addressProblems(root, built.warnings.filter(({ pluginName }) => pluginName === ADDRESS_NOTES), built.metafile.inputs, output);
+  if (addresses.length > 0) return fail(...diagnostics, ...addresses);
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
