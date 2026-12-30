@@ -139,6 +139,18 @@ These are errors (BV7003), with the setting in the name:
 | `volume` as a function with `loop` | It gets the frame of the round, and nothing tells us yet how long the file is. `loopVolumeCurveBehavior="extend"` works |
 | `loop` in a `Sequence` that begins between two frames | The first round would be shorter than the others |
 
+### Videos
+
+`OffthreadVideo`, `Html5Video` (also `Video` from `remotion`) and `Video` from `@remotion/media` say in each frame which time of their file they show, as [Pictures of a video](../../docs/contracts/video.md) describes it. **Nothing draws them yet, so the render command stops with BV3020.**
+
+- `src`, `trimBefore`, `durationInFrames`, `playbackRate`, `style` and `className` work in all three. So does `trimAfter`, for a clip without `loop`. `OffthreadVideo` and `Html5Video` also take the old names `startFrom` and `endAt`.
+- `loop` works in `Html5Video` and in `Video` from `@remotion/media`. `OffthreadVideo` does not have it.
+- A clip in a `Sequence` that is frozen at a frame before 0 is an error (BV3004), because nobody recorded what it shows.
+- `from`, `freeze`, `hidden` and `objectFit` belong to `Video` from `@remotion/media`. `freeze` does not work together with a trim, a speed or `loop`, because the documentation does not say which counts first.
+- **A clip that is not `muted` also lists its sound**, like `Audio`. There is no mixer yet, so set `muted` if you do not need it.
+- These are errors (BV3004): `effects`, `onVideoFrame`, `headless`, `debugOverlay`, `transparent`, `toneMapped={false}`, the crops, a time of more than 500,000 seconds in the file, and a `playbackRate` that is a function or changes from frame to frame. A single frame alone cannot tell that a number changes.
+- Props that only matter for loading, for a player or for the Studio do nothing. Nor do `autoPlay` and `controls` of `Html5Video`, which the original does not give to its element.
+
 ### Repeatable frames
 
 The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
