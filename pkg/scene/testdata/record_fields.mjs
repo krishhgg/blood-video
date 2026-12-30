@@ -1,7 +1,7 @@
 // Records how wide Chromium makes an <input> by its `size` and its font, for field_tests.blood.
 //
 //   npm --prefix tools/reference ci
-//   node pkg/scene/testdata/record_fields.mjs 2611 > pkg/scene/testdata/field-widths.tsv
+//   node pkg/scene/testdata/record_fields.mjs 3611 > pkg/scene/testdata/field-widths.tsv
 //
 // The argument is the seed for the 60 random sizes. Each line has a family, a weight, a font size in px, a `size`, and the width of the content box in px. The browser takes
 // new inputs for each line, but the page stays the same, as it does for the frames of a video.

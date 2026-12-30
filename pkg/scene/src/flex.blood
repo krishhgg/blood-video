@@ -608,6 +608,11 @@ priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, h
         low = .Some(std.num.min(between(least, .None, high), set ?? least))
         lower = if can_vanish { .Some(frame) } else { low }
     }
+    // Then nothing in it counts. An image still does for the widest width.
+    if s.is_field && gives && is_loose {
+        low = .Some(frame)
+        lower = low
+    }
     let a = if can_vanish { frame } else { set ?? if gives && !is_loose { frame } else { least } }
     let b = set ?? most
     // An item that cannot grow or shrink keeps to its basis.

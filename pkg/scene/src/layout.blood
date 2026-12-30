@@ -236,8 +236,8 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         // Its height counts in the parent.
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
     }
-    // Of a box that clips, the baseline stays inside.
-    let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
+    // Of a box that clips, the baseline stays inside. Not of an `<input>` that is lower than its text, as recorded.
+    let baseline = if s.scrolls() { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome

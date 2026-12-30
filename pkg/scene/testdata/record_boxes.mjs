@@ -8,7 +8,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs buttons 1 200 > pkg/scene/testdata/buttons.txt
-//   node pkg/scene/testdata/record_boxes.mjs fields 2612 600 > pkg/scene/testdata/fields.txt
+//   node pkg/scene/testdata/record_boxes.mjs fields 3612 600 > pkg/scene/testdata/fields.txt
 //   node pkg/scene/testdata/record_boxes.mjs ratios 1 400 > pkg/scene/testdata/ratios.txt
 //   node pkg/scene/testdata/record_boxes.mjs containers 1 300 > pkg/scene/testdata/containers.txt
 //   node pkg/scene/testdata/record_boxes.mjs shares 1 400 3 > pkg/scene/testdata/shares.txt

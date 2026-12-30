@@ -71,3 +71,31 @@ test "`::placeholder` can set what was recorded" {
         assert "$rule: ${std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")}" == "$rule: $wanted"
     }
 }
+
+test "a rule for `::placeholder` paints it like a value with these styles" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let lists: Vec<Vec<u8>> = []
+    for (html, css) in [
+        ("<input placeholder=\"A hint\" style=\"border: none; width: 300px; font: 20px Poppins\" />", "input::placeholder { color: red; font-weight: 700; letter-spacing: 1px; text-align: right } input:focus::placeholder, input:not(:placeholder-shown) { color: blue }"),
+        ("<input value=\"A hint\" style=\"border: none; width: 300px; font: 20px Poppins; color: red; font-weight: 700; letter-spacing: 1px; text-align: right\" />", "input:placeholder-shown { background-color: green }"),
+        ("<input placeholder=\"A hint\" style=\"border: none; width: 300px; font: 20px Poppins; color: red\" />", ""),
+        ("<input value=\"A hint\" style=\"border: none; width: 300px; font: 20px Poppins; color: #757575\" />", ""),
+    ] {
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let laid = lay_out(t, [], fonts, 640, 360, Sheets.read([("1.css", css.clone())], false, 640, 360))
+        assert std.text.join(codes_of(laid), " ") == ""
+        let painted = paint(move laid, [], fonts, 640, 360)
+        assert painted.found.list.is_empty()
+        lists.push(painted.list.encode()?)
+    }
+    assert lists[0] == lists[1] && lists[2] == lists[3] && lists[0] != lists[2] && lists[0].len() > 200
+} }
+
+test "a password needs a font with the dot" { provide { std.sys.Host } {
+    let letters: Vec<Face> = []
+    for f in move faces()? { letters.push(Face { ranges: [(0x20, 0x7e)], ..f }) }
+    let html = "<div style=\"font-family: Poppins\"><input type=\"password\" value=\"a\" style=\"display: block; border: none; font: inherit; width: 90px\" /></div>"
+    assert codes_in(html, faces()?)? == ""
+    assert codes_in(html, letters)? == "BV4006 text \"\u{2022}\""
+} }
