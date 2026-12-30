@@ -122,6 +122,8 @@ pub struct TextStyle {
     pub stroke: Option<bvideo.contract.Color> = .None
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    /// `overflow-wrap: break-word`. Such a word is reported if it is too wide for its line.
+    pub breaks_words: bool = false
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// `font-variant-numeric: tabular-nums`

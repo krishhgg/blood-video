@@ -7,6 +7,7 @@
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs buttons 4 300 > pkg/scene/testdata/labels.txt
+//   node pkg/scene/testdata/record_text.mjs wraps 3 400 > pkg/scene/testdata/wraps.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -18,6 +19,7 @@
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
 // recorded with those fonts, too.
+// "wraps" is "random" with `overflow-wrap: break-word` on many elements.
 // "buttons" is "random" where many boxes are a <button>, without the browser's own border and background.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
@@ -44,6 +46,7 @@ const isRanges = process.argv[2] === "ranges" || (process.argv[2] === "again" &&
 const rangeFamilies = ["'Poppins', 'PT Serif'", "'PT Serif'", "'PT Serif', 'Poppins'", "'Cyrillic Only', 'Poppins', 'PT Serif'", "'Whole Files', 'PT Serif'"];
 const rangeWords = ["\u0141\u00f3d\u017a", "\u017c\u00f3\u0142\u0107", "Ta\u0142", "a\u0142a", "Wa\u0119", "\u0142", "W", "Ta", "AV", "\u0105\u0119", "\u0160koda", "T\u0159i", "d\u2020", "\u2020", "\u041c\u0438\u0440", "\u0413\u0430,", "\u0443.", "\u0422\u0430\u0422\u0443", "\u0410V\u0442", "\u0439\u0451\u0436", "11:45", "(\u0434\u0430)", "\u201c\u0142\u201d", "\u0142-\u0142", "a-\u0142", "\u0434\u0430-\u043d\u0435\u0442", "\u2014", "\u20ac9", "\u2116\u00a05", "\u0130z", "\u010cV", "P.", "\u0141\u0141\u0141\u0141AVA\u0141\u0141", "."];
 const words = isRanges ? rangeWords : ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
+const withWraps = process.argv[2] === "wraps";
 const withButtons = process.argv[2] === "buttons";
 const gap = () => pick([" ", " ", " ", " ", "  ", "\n ", ""]);
 
@@ -58,6 +61,7 @@ function look(isBlock) {
   add(0.05, "font-kerning", ["none", "normal"]);
   add(0.15, "background-color", ["#eeeeee", "rgba(9, 9, 9, 0.5)", "transparent"]);
   add(0.05, "background-image", ["linear-gradient(red, blue)"]);
+  if (withWraps) add(isBlock ? 0.6 : 0.3, pick(["overflow-wrap", "word-wrap"]), ["break-word", "break-word", "normal"]);
   add(0.1, "box-shadow", ["0 0 1px #000", "0 0 0 transparent"]);
   return out;
 }

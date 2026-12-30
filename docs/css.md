@@ -113,6 +113,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `-webkit-text-stroke`, `-width`, `-color` | a length or `thin`, `medium` and `thick`, which are 1, 3 and 5 of 48 parts of the font size, and a colour. A line that would be seen is refused when it is painted. |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
+| `overflow-wrap`, `word-wrap` | `normal`, `break-word`. A word that would be broken is reported (BV5001). Not `anywhere`, which also changes the narrowest width of a box. |
 
 ## Layout
 
