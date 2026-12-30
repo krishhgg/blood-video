@@ -1,0 +1,36 @@
+/// C boundary to the computer's own libcurl. Use [[Loader]] instead of calling this directly.
+namespace bvideo.net
+
+priv const OK: i32 = 0
+priv const NO_LIBRARY: i32 = 1
+priv const OLD_LIBRARY: i32 = 2
+priv const OUT_OF_MEMORY: i32 = 3
+priv const NO_HOST: i32 = 10
+priv const NO_CONNECTION: i32 = 11
+priv const PRIVATE: i32 = 12
+priv const CERTIFICATE: i32 = 13
+priv const TIMEOUT: i32 = 14
+priv const TOO_LARGE: i32 = 15
+priv const FILM_TOO_LARGE: i32 = 16
+priv const BAD_ANSWER: i32 = 17
+priv const STOPPED: i32 = 18
+
+@repr(C) @derive(Copy)
+priv struct RawAnswer { problem: i32 = 0, status: i32 = 0, headers_len: u64 = 0, body_len: u64 = 0 }
+
+pub shareable extern service Curl {
+    fn open(ca_file: [u8], mut problem: i32) -> u64 = "bvnet_open"
+    fn close(handle: u64) = "bvnet_close"
+    fn limit(handle: u64, connect_ms: i64, answer_ms: i64, most_bytes: u64, may_be_private: i32) = "bvnet_limit"
+    fn add(handle: u64, url: [u8], headers: [u8]) -> i32 = "bvnet_add"
+    fn start(handle: u64, most_bytes: u64) = "bvnet_start"
+    fn step(handle: u64) -> i32 = "bvnet_step"
+    fn stop(handle: u64) = "bvnet_stop"
+    fn answer(handle: u64, request: u64, mut out: RawAnswer) = "bvnet_answer"
+    fn headers(handle: u64, request: u64, mut out: [u8]) -> u64 = "bvnet_headers"
+    fn body(handle: u64, request: u64, mut out: [u8]) -> u64 = "bvnet_body"
+    fn reason(handle: u64, request: u64, mut out: [u8]) -> u64 = "bvnet_reason"
+    fn clear(handle: u64) = "bvnet_clear"
+    fn wait() = "bvnet_wait"
+    fn is_public(address: [u8]) -> i32 = "bvnet_is_public"
+}
