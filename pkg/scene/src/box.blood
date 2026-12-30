@@ -153,6 +153,9 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     // Every absolute box is a block, but its place in the flow is still that of what it was.
     let was_inline = style.display == .Inline
     if was_inline { style.display = .Block }
+    if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
+        b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
+    }
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")

@@ -5,6 +5,7 @@
 //   node pkg/scene/testdata/record_text.mjs edges 3 150 > pkg/scene/testdata/edges.txt
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
+//   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -13,6 +14,8 @@
 // texts with the narrow space of "1 000", in a font that has all of its characters, from
 // pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too. "tags" has headings,
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
+// "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
+// choice shows.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -219,10 +222,65 @@ function tagLayouts() {
   return out;
 }
 
+/** Lists without markers, and text in the other tags. */
+function listLayouts() {
+  const box = (inner, style = "") => `<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; list-style: none; ${style}">${inner}</div></div>`;
+  const tag = (name, inner, style = "") => `<${name}${name === "a" ? ' href="#a"' : ""}${style ? ` style="${style}"` : ""}>${inner}</${name}>`;
+  // An element in a list has the marker of its list again.
+  const list = (name, inner, style = "") => tag(name, inner, `list-style: none${style ? `; ${style}` : ""}`);
+  const inlines = ["em", "i", "cite", "dfn", "var", "small", "big", "label", "abbr", "strong", "a"];
+  const lists = ["ul", "ol", "menu"];
+  const out = [];
+  for (const name of inlines) for (const own of ["", "font-style: normal", "font-size: 24px", "font: italic 700 18px/1.5 'Poppins'"]) out.push(box(`Va ${tag(name, "Ada", [own, name === "a" ? "text-decoration: none" : ""].filter(Boolean).join("; "))}To`));
+  for (const name of [...lists, "dl", "address"]) for (const own of ["", "margin: 0", "padding: 0", "font-size: 24px", "font-size: smaller", "display: flex", "display: flex; flex-direction: column; gap: 4px"]) out.push(box(list(name, tag(name === "dl" ? "dd" : name === "address" ? "p" : "li", "Ada") + tag(name === "dl" ? "dt" : "div", "To"), own) + tag("div", "Va")));
+  for (const a of [...lists, "dl"]) for (const b of [...lists, "dl"]) out.push(box(list(a, tag("li", "Ada" + list(b, tag("li", "To"))) + tag("div", list(b, tag("li", "Va")))) + tag("p", "x")));
+  const own = () => {
+    const styles = [];
+    const add = (chance, name, values) => some(chance) && styles.push(`${name}: ${pick(values)}`);
+    add(0.2, "margin", ["0", "0 0 0.5em", "10px", "-5px 0"]);
+    add(0.2, "padding", ["0", "1px", "0 10px", "0.5em"]);
+    add(0.15, "font-size", ["1em", "30px", "80%", "smaller", "larger"]);
+    add(0.1, "line-height", ["1", "30px"]);
+    add(0.1, "font-style", ["italic", "normal"]);
+    add(0.1, "display", ["flex", "list-item", "block"]);
+    add(0.1, "width", ["200px", "50%"]);
+    add(0.05, "text-align", ["center"]);
+    return styles.join("; ");
+  };
+  const line = (depth) => {
+    let text = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const name = pick(inlines);
+      const css = [name === "a" ? "text-decoration: none" : "", some(0.3) ? pick(["font-weight: 400", "font-size: 1.2em", "font-style: normal", "font-style: italic", "font-size: larger"]) : ""].filter(Boolean).join("; ");
+      if (some(0.45) && depth < 3 && name !== "a") text += tag(name, line(depth + 1), css);
+      else if (name === "a" && depth === 0) text += tag(name, `${pick(words)} ${pick(words)}`, css);
+      else for (let k = 1 + Math.floor(next() * 4); k > 0; k--) text += gap().replace("\n", " ") + pick(words) + (some(0.5) ? " " : "");
+    }
+    return text;
+  };
+  const items = (depth) => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const kind = next();
+      if (kind < 0.15) inner += tag("dl", tag("dt", line(1), own()) + tag("dd", depth < 3 && some(0.4) ? blocks(depth + 1) : line(1), own()), own());
+      else inner += tag(pick(["li", "li", "li", "div"]), (some(0.85) ? line(0) : "") + (depth < 3 && some(0.4) ? blocks(depth + 1) : ""), own());
+    }
+    return inner;
+  };
+  const blocks = (depth) => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 2); n > 0; n--) inner += some(0.75) ? list(pick(lists), items(depth), own()) : some(0.5) ? tag("address", line(0), own()) : tag("p", line(0), own());
+    return inner;
+  };
+  while (out.length < Number(process.argv[4] ?? 400)) out.push(box(blocks(0), `font-size: ${pick(["20px", "16px", "13.3px", "11px"])}`));
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
+else if (process.argv[2] === "lists") layouts.push(...listLayouts());
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
@@ -231,6 +289,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
   await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
+  if (["lists", "again"].includes(process.argv[2])) await page.addStyleTag({ content: ["Regular", "Bold"].map((name) => `@font-face { font-family: Poppins; font-style: italic; font-weight: ${name === "Bold" ? 700 : 400}; src: url(${pathToFileURL(`${REPO}/fixtures/fonts/ptserif/PT_Serif-Web-${name}.ttf`).href}) }`).join(" ") });
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   return page;
 }

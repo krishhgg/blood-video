@@ -36,6 +36,10 @@ priv fn is_known(tag: str, a: Named) -> bool {
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" => tag == "img",
+        // An empty one leads to the page itself. That one counts as visited, and has another colour.
+        "href" => tag == "a" && !a.value.is_empty(),
+        "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",
+        "for" => tag == "label",
         "dir" => a.value == "ltr",
         name => name.starts_with("data-") || name.starts_with("aria-"),
     }
@@ -44,17 +48,20 @@ priv fn is_known(tag: str, a: Named) -> bool {
 /// What to write in place of an element.
 priv fn instead_of(tag: str) -> str {
     match tag {
-        "ul" | "ol" | "li" | "dl" | "dt" | "dd" | "pre" | "table" | "form" | "address" => "Use a <div> instead, with the size, weight and margins in `style`.",
-        "em" | "i" | "small" | "a" | "code" | "u" | "label" => "Use a <span> instead, with the look in `style`.",
+        "table" | "form" | "details" | "summary" | "fieldset" => "Use a <div> instead, with the size, weight and margins in `style`.",
+        "sub" | "sup" | "q" | "bdi" | "bdo" | "output" => "Use a <span> instead, with the look in `style`.",
         "picture" | "video" | "svg" | "canvas" => "Use an <img> with a still picture instead.",
         _ => "Use a <div>, <span>, <img> or <br> instead, with inline `style`.",
     }
 }
 
+/// Whether the size of a text is another one because of its font.
+priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
+
 /// The style of an element, given the text style of its parent.
 priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let start = Style { text: parent.clone() }
-    let own = own_styles(n.text)
+    let own = own_styles(n, parent.in_list)
     if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
@@ -64,6 +71,9 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let s = read_style(own ?? [], n.style, move start, mut found, n.source)
+    if holds(LISTS, n.text) { s.text.in_list = true }
+    // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
+    if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static

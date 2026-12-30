@@ -17,10 +17,17 @@ priv fn same_px(a: Size, b: Size) -> bool {
 }
 
 /// Whether a style has what `getComputedStyle` gave. None for a property that says nothing about our text.
-priv fn has_value(s: Style, name: str, value: str) -> Option<bool> {
+priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<bool> {
+    // None of these is drawn, so each has to be reported.
+    if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
+    if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
+    if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
     .Some(match name {
-        "display" => s.display == wanted.display,
+        "display" => s.display == wanted.display && s.is_list_item == wanted.is_list_item,
+        "font-style" => s.text.italic == wanted.text.italic,
+        "list-style-type" => s.text.has_marker == wanted.text.has_marker,
+        "padding" => s.padding == wanted.padding,
         "font-size" => near(s.text.size, wanted.text.size),
         "font-weight" => s.text.weight == wanted.text.weight,
         "margin-top" => same_px(s.margin.a, wanted.margin.a),
@@ -29,18 +36,30 @@ priv fn has_value(s: Style, name: str, value: str) -> Option<bool> {
         "margin-left" => same_px(s.margin.d, wanted.margin.d),
         "color" => s.text.color == wanted.text.color,
         "background-color" => s.background == wanted.background,
+        "font-family" => s.text.families == wanted.text.families,
+        "padding-top" => s.padding.a == wanted.padding.a,
+        "padding-right" => s.padding.b == wanted.padding.b,
+        "padding-bottom" => s.padding.c == wanted.padding.c,
+        "padding-left" => s.padding.d == wanted.padding.d,
+        // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
+        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
         // Only text from right to left could show it.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
 }
 
-priv const COMPARED: [str; 9] = ["display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
+priv const COMPARED: [str; 14] = ["font-style", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
 
 /// The value of one of these properties as text, to see whether it is that of a plain element.
 priv fn shown_value(s: Style, name: str) -> str {
     match name {
-        "display" => "${s.display}",
+        "display" => "${s.display} ${s.is_list_item}",
+        "font-style" => "${s.text.italic}",
+        "list-style-type" => "${s.text.has_marker}",
+        "font-family" => "${s.text.families}",
+        "padding-left" => "${s.padding.d}",
+        "padding-top" => "${s.padding.a}",
         "font-size" => "${s.text.size}",
         "font-weight" => "${s.text.weight}",
         "margin-top" => "${s.margin.a}",
@@ -57,24 +76,49 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     let drawn: Vec<str> = []
     for line in std.sys.Fs.read_text("pkg/scene/testdata/tags.tsv")?.lines() {
         let p = line.split("\t")
-        let (tag, own) = (p[0].clone(), p[2].clone())
+        // `ul>a[href]` is a link in a list.
+        let path = [step.clone() for step in p[0].split(">")]
+        let last = path[path.len() - 1].clone()
+        let end = last.find("[") ?? last.len()
+        let tag = last[0..end].clone()
+        let attributes: Vec<Named> = if end < last.len() { [Named { name: last[end + 1..last.len() - 1].clone(), value: "x" }] } else { [] }
+        let own = p[2].clone()
         let parent = styled(p[1]).text
         if !p[1].contains("color") { parent.color = BLACK }
+        let above = Findings { list: [] }
+        for step in path[0..path.len() - 1] {
+            parent = style_of(element(step, [], ""), parent, mut above).text
+        }
+        // Everything in it counts from a size that is reported.
+        if above.list.any({ f => f.code == "BV4004" }) { continue }
+        let n = Node { style: declarations(own), ..element(tag, attributes, "") }
         let found = Findings { list: [] }
-        let s = tag_style(tag, parent, own, mut found)
-        if own_styles(tag) is .None {
+        let s = style_of(n, parent, mut found)
+        let reports = [f.feature.clone() for f in found.list]
+        if own_styles(n, false) is .None {
             if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
+            continue
+        }
+        // What inline styles cannot say yet.
+        if own.contains("inherit") || own.starts_with("font:") {
+            if !found.list.any({ f => f.code.starts_with("BV200") }) { wrong.push(line.clone()) }
             continue
         }
         // They have rules of their own.
         if tag == "img" || tag == "br" { continue }
         if !drawn.contains(tag) { drawn.push(tag.clone()) }
-        let is_right = found.list.is_empty()
+        let is_right = reports.all({ r => match r.clone() {
+            // Each of these is looked for below, but only if Chromium has it.
+            "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
+            "white-space: pre" => p[3].contains("white-space-collapse"),
+            "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
+            _ => false,
+        } })
         let other: Vec<str> = []
         for value in p[3].split("; ") {
             let colon = value.find(": ") ?? continue
             other.push(value[0..colon].clone())
-            if !(has_value(s, value[0..colon], value[colon + 2..]) ?? true) { is_right = false }
+            if !(has_value(s, value[0..colon], value[colon + 2..], reports) ?? true) { is_right = false }
         }
         let plain = tag_style("span", parent, "", mut found)
         for name in COMPARED {
@@ -83,11 +127,16 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         if !is_right { wrong.push(line.clone()) }
     }
     assert wrong == []
-    assert std.text.join(drawn, " ") == "article aside b blockquote data div figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup main mark nav p search section span strong time"
+    drawn.sort()
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("tags.txt")? == (360, 0, 0) }
+}
+
+test "lists, links and italic text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("lists.txt")? == (400, 11, 0) }
 }
 
 test "own values win, and what they count from is the parent" {
@@ -107,12 +156,64 @@ test "own values win, and what they count from is the parent" {
     assert found.list.is_empty()
 }
 
+test "a list needs `list-style: none`, and one in it needs it again" {
+    let box = "<div style=\"list-style: none; font-family: 'Poppins'\">"
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (html, wanted) in [
+            ("<ul style=\"list-style: none\"><li>a</li></ul>", ""), ("<ul><li>a</li><li>a</li></ul>", "BV5001"), ("<ul></ul>", ""), ("<li>a</li>", ""),
+            ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", "BV2002 BV5001"),
+            ("<ul><li style=\"display: block\">a</li><li style=\"display: flex\">a</li><li style=\"display: none\">a</li></ul>", ""), ("<ul><li style=\"list-style: none\">a</li></ul>", ""),
+            ("<div style=\"display: list-item; list-style-type: disc\">a</div>", "BV5001"), ("<li style=\"list-style: none inside\">a</li>", ""), ("<li style=\"list-style: none none\">a</li>", ""), ("<li style=\"list-style: inside\">a</li>", "BV5001"),
+            ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: url(a.png)\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV5001"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
+            ("<dl><dd>a</dd></dl>", ""),
+        ] {
+            let codes = [f.code.clone() for f in lay_out_page(fonts, "$box$html</div>", 640, 360)?.1.found.list]
+            assert "$html: ${std.text.join(codes, " ")}" == "$html: $wanted"
+        }
+    }
+}
+
+test "italic text takes the italic file, and is refused without one" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let bold = font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-Bold.ttf")?)?
+    let refused = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\"><em>a</em></div>", 640, 360)?.1.found.list
+    assert refused.len() == 1 && refused[0].code == "BV4005" && refused[0].feature == "font-style: italic"
+    fonts.push(Face { family: "Poppins", weight: 700, italic: true, sha256: [0u8; 32], font: move bold })
+    // An italic file of another weight comes before an upright one.
+    for (style, wanted) in [("font-style: italic", 4u64), ("font-style: italic; font-weight: 700", 4), ("font-weight: 700", 1), ("", 0)] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'; $style\">a</div>", 640, 360)?
+        assert laid.found.list.is_empty() && laid.lines[laid.lines.len() - 1].pieces[0].face == wanted
+    }
+} }
+
+test "sizes of code are reported where the font of the computer changes them" {
+    let found = Findings { list: [] }
+    tag_style("code", TextStyle {}, "font-family: A", mut found)
+    tag_style("code", TextStyle { has_size: true }, "", mut found)
+    tag_style("code", TextStyle {}, "font-size: 12px", mut found)
+    tag_style("code", TextStyle { families: ["monospace"] }, "", mut found)
+    assert found.list.is_empty()
+    tag_style("code", TextStyle {}, "", mut found)
+    assert found.list.len() == 1 && found.list[0].code == "BV4004"
+}
+
+priv fn href(address: str) -> Vec<Named> { [Named { name: "href", value: address.clone() }, Named { name: "target", value: "_blank" }] }
+
+test "links and the attributes of tags" {
+    assert element_refusals(element("a", href("https://a.b"), "")).len() == 1 && element_refusals(element("a", href("https://a.b"), ""))[0].contains("text-decoration-line: underline")
+    // It leads to the page itself.
+    assert element_refusals(element("a", href(""), "")).len() == 2
+    assert element_refusals(element("span", href("a"), "")).len() == 2
+    assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
+}
+
 test "a tag that is not drawn is named, with what to write instead" {
-    for tag in ["ul", "ol", "li", "table", "form", "dl", "pre", "address"] {
+    for tag in ["table", "form", "fieldset"] {
         let text = element_refusals(element(tag, [], ""))[0].clone()
         assert text.starts_with("a.tsx:4:5: error[BV3020]: <$tag>: ") && text.contains("Use a <div> instead")
     }
-    for tag in ["em", "i", "a", "code", "small", "u"] { assert element_refusals(element(tag, [], ""))[0].contains("Use a <span> instead") }
+    for tag in ["sub", "sup", "q"] { assert element_refusals(element(tag, [], ""))[0].contains("Use a <span> instead") }
     // A name in capital letters does not come from React for an HTML tag.
     assert element_refusals(element("P", [], "")).len() == 1
 }

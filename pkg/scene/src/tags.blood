@@ -1,24 +1,42 @@
 /// The browser's own styles for tags that need only what this package can draw.
 namespace bvideo.scene
 
-/// The declarations of a tag, before those of the project. None if the tag is not supported. They depend
-/// only on the tag, so `em` and `bolder` are still to be resolved.
+/// The declarations of an element, before those of the project. None if the tag is not supported. `em` and
+/// `bolder` are still to be resolved. `in_list` says that it is somewhere in a list.
 ///
 /// From the HTML standard, chapter 15 "Rendering". `margin-block` and `margin-inline` are written as sides,
 /// because all text goes from left to right. Every tag here had no other computed style in Chromium that can
 /// be seen in such text. `testdata/tags.txt` has the recorded values.
-priv fn own_styles(tag: str) -> Option<Vec<(str, str)>> {
-    .Some(match tag {
+priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
+    .Some(match n.text {
         // `img` and `br` have rules of their own elsewhere.
-        "span" | "img" | "br" | "data" | "time" => [],
+        "span" | "img" | "br" | "data" | "time" | "label" => [],
         // 15.3.3 Flow content, 15.3.6 Sections and headings
         "div" | "article" | "aside" | "figcaption" | "footer" | "header" | "hgroup" | "main" | "nav" | "search" | "section" => [("display", "block")],
         // 15.3.3 Flow content
         "p" => [("display", "block"), ("margin-top", "1em"), ("margin-bottom", "1em")],
+        "address" => [("display", "block"), ("font-style", "italic")],
+        "pre" => [("display", "block"), ("font-family", "monospace"), ("margin-top", "1em"), ("margin-bottom", "1em"), ("white-space", "pre")],
         "blockquote" | "figure" => [("display", "block"), ("margin", "1em 40px")],
         // 15.3.4 Phrasing content
         "strong" | "b" => [("font-weight", "bolder")],
+        "em" | "i" | "cite" | "dfn" | "var" => [("font-style", "italic")],
+        "small" => [("font-size", "smaller")],
+        "big" => [("font-size", "larger")],
+        "u" | "ins" => [("text-decoration-line", "underline")],
+        "s" | "del" | "strike" => [("text-decoration-line", "line-through")],
+        "code" | "kbd" | "samp" | "tt" => [("font-family", "monospace")],
+        "a" if has_attribute(n, "href") => [("color", "#0000ee"), ("text-decoration-line", "underline")],
+        "abbr" if has_attribute(n, "title") => [("text-decoration-line", "underline")],
+        "a" | "abbr" => [],
         "mark" => [("background-color", "yellow"), ("color", "black")],
+        // 15.3.7 Lists. In another list, at any depth, they have no margins.
+        "ul" | "menu" | "dir" => list("disc", in_list),
+        "ol" => list("decimal", in_list),
+        "dl" => [("display", "block"), ("margin-top", list_margin(in_list)), ("margin-bottom", list_margin(in_list))],
+        "dt" => [("display", "block")],
+        "dd" => [("display", "block"), ("margin-left", "40px")],
+        "li" => [("display", "list-item")],
         // 15.3.6 Sections and headings. An `h1` is as large inside of a `section` as anywhere else.
         "h1" => heading("2em", "0.67em"),
         "h2" => heading("1.5em", "0.83em"),
@@ -28,6 +46,17 @@ priv fn own_styles(tag: str) -> Option<Vec<(str, str)>> {
         "h6" => heading("0.67em", "2.33em"),
         _ => return .None,
     })
+}
+
+priv fn has_attribute(n: Node, name: str) -> bool { n.attributes.any({ a => a.name == name }) }
+
+/// The margins of a list are gone inside of these.
+priv const LISTS: [str; 5] = ["ul", "ol", "menu", "dir", "dl"]
+
+priv fn list_margin(in_list: bool) -> str { if in_list { "0" } else { "1em" } }
+
+priv fn list(marker: str, in_list: bool) -> Vec<(str, str)> {
+    [("display", "block"), ("margin-top", list_margin(in_list)), ("margin-bottom", list_margin(in_list)), ("padding-left", "40px"), ("list-style-type", marker.clone())]
 }
 
 priv fn heading(size: str, margin: str) -> Vec<(str, str)> {

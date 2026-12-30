@@ -1,3 +1,322 @@
+a[href]			color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3)		color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+abbr[title]			text-decoration-line: underline; text-decoration-style: dotted; -webkit-text-decorations-in-effect: underline
+abbr[title]	font-size: 20px; color: rgb(1, 2, 3)		text-decoration-line: underline; text-decoration-style: dotted; -webkit-text-decorations-in-effect: underline
+a[title]			
+a[title]	font-size: 20px; color: rgb(1, 2, 3)		
+ul>a[href]			color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+ul>a[href]	font-size: 20px; color: rgb(1, 2, 3)		color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+ul>p			display: block; margin-bottom: 16px; margin-top: 16px; unicode-bidi: isolate
+ul>p	font-size: 20px; color: rgb(1, 2, 3)		display: block; margin-bottom: 20px; margin-top: 20px; unicode-bidi: isolate
+ul>div>ul			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>div>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+div>ul			display: block; margin-bottom: 16px; margin-top: 16px; padding-left: 40px; unicode-bidi: isolate
+div>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul>li>ol>li>ul			display: block; list-style-type: square; padding-left: 40px; unicode-bidi: isolate
+ul>li>ol>li>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: square; padding-left: 40px; unicode-bidi: isolate
+ul>li>ul>li			display: list-item; unicode-bidi: isolate
+ul>li>ul>li	font-size: 20px; color: rgb(1, 2, 3)		display: list-item; unicode-bidi: isolate
+dl>dt			display: block; unicode-bidi: isolate
+dl>dt	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+dl>dd>ul			display: block; padding-left: 40px; unicode-bidi: isolate
+dl>dd>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; padding-left: 40px; unicode-bidi: isolate
+ol>dt			display: block; unicode-bidi: isolate
+ol>dt	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+pre>code			
+pre>code	font-size: 20px; color: rgb(1, 2, 3)		
+code>small			font-size: 10.8333px
+code>small	font-size: 20px; color: rgb(1, 2, 3)		font-size: 16.6667px
+small>small			font-size: 11.1111px
+small>small	font-size: 20px; color: rgb(1, 2, 3)		font-size: 13.8889px
+small>big			font-size: 16px
+small>big	font-size: 20px; color: rgb(1, 2, 3)		font-size: 20px
+ul>ul			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ol			display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+ul>ol	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+ul>menu			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>menu	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>dir			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>dir	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>dl			display: block; unicode-bidi: isolate
+ul>dl	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+ol>ul			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>ol			display: block; padding-left: 40px; unicode-bidi: isolate
+ol>ol	font-size: 20px; color: rgb(1, 2, 3)		display: block; padding-left: 40px; unicode-bidi: isolate
+ol>menu			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>menu	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>dir			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>dir	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ol>dl			display: block; unicode-bidi: isolate
+ol>dl	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+menu>ul			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>ol			display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+menu>ol	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+menu>menu			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>menu	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>dir			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>dir	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+menu>dl			display: block; unicode-bidi: isolate
+menu>dl	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+dir>ul			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>ol			display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+dir>ol	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+dir>menu			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>menu	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>dir			display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>dir	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+dir>dl			display: block; unicode-bidi: isolate
+dir>dl	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+dl>ul			display: block; padding-left: 40px; unicode-bidi: isolate
+dl>ul	font-size: 20px; color: rgb(1, 2, 3)		display: block; padding-left: 40px; unicode-bidi: isolate
+dl>ol			display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+dl>ol	font-size: 20px; color: rgb(1, 2, 3)		display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+dl>menu			display: block; padding-left: 40px; unicode-bidi: isolate
+dl>menu	font-size: 20px; color: rgb(1, 2, 3)		display: block; padding-left: 40px; unicode-bidi: isolate
+dl>dir			display: block; padding-left: 40px; unicode-bidi: isolate
+dl>dir	font-size: 20px; color: rgb(1, 2, 3)		display: block; padding-left: 40px; unicode-bidi: isolate
+dl>dl			display: block; unicode-bidi: isolate
+dl>dl	font-size: 20px; color: rgb(1, 2, 3)		display: block; unicode-bidi: isolate
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	color: rgb(0, 0, 238); cursor: pointer; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	color: rgb(0, 0, 238); cursor: pointer; font-size: 30px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	color: rgb(0, 0, 238); cursor: pointer; font-size: 16.6667px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	color: rgb(0, 0, 238); cursor: pointer; font-size: 24px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	color: rgb(0, 0, 238); cursor: pointer; font-size: 12px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	color: rgb(0, 0, 238); cursor: pointer; font-family: a; font-size: 12px; font-style: italic; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	color: rgb(0, 0, 238); cursor: pointer; font-family: a; font-size: 12px; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	color: rgb(0, 0, 238); cursor: pointer; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	color: rgb(0, 0, 238); cursor: pointer
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	color: rgb(0, 0, 238); cursor: pointer
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	color: rgb(0, 0, 238); cursor: pointer; display: flex; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	color: rgb(0, 0, 238); cursor: pointer; display: list-item; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	color: rgb(0, 0, 238); cursor: pointer; font-family: monospace, monospace; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+a[href]	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	color: rgb(0, 0, 238); cursor: pointer; font-family: Poppins; text-decoration-line: underline; -webkit-text-decorations-in-effect: underline
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	font-size: 16.6667px; margin-bottom: 33.3333px; margin-left: 33.3333px; margin-right: 33.3333px; margin-top: 33.3333px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	font-size: 30px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	font-size: 24px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	font-size: 12px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	font-family: a; font-size: 12px; font-style: italic
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	font-family: a; font-size: 12px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	font-family: monospace, monospace; font-size: 16.6667px
+small	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	font-family: Poppins; font-size: 16.6667px
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; list-style-type: disc; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; list-style-type: disc; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-size: 30px; list-style-type: disc; margin-bottom: 30px; margin-top: 30px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-size: 16.6667px; list-style-type: disc; margin-bottom: 16.6667px; margin-top: 16.6667px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-size: 24px; list-style-type: disc; margin-bottom: 24px; margin-top: 24px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-size: 12px; list-style-type: disc; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; list-style-type: disc; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; list-style-type: disc; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; list-style-type: disc; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; list-style-type: decimal; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; list-style-type: decimal; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-size: 30px; list-style-type: decimal; margin-bottom: 30px; margin-top: 30px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-size: 16.6667px; list-style-type: decimal; margin-bottom: 16.6667px; margin-top: 16.6667px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-size: 24px; list-style-type: decimal; margin-bottom: 24px; margin-top: 24px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-size: 12px; list-style-type: decimal; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; list-style-type: decimal; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; list-style-type: decimal; margin-bottom: 12px; margin-top: 12px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+ol	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; list-style-type: decimal; margin-bottom: 20px; margin-top: 20px; padding-left: 40px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: list-item; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: list-item; font-size: 30px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: list-item; font-size: 16.6667px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: list-item; font-size: 24px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: list-item; font-size: 12px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: list-item; font-family: a; font-size: 12px; font-style: italic; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: list-item; font-family: a; font-size: 12px; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: list-item; font-family: monospace, monospace; unicode-bidi: isolate
+li	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: list-item; font-family: Poppins; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-size: 30px; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-size: 16.6667px; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-size: 24px; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-size: 12px; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; margin-left: 40px; unicode-bidi: isolate
+dd	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; margin-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; list-style-type: circle; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; list-style-type: circle; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-size: 30px; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-size: 16.6667px; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-size: 24px; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-size: 12px; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; list-style-type: none; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+ul>ul	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; list-style-type: circle; padding-left: 40px; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; font-style: italic; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-size: 30px; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-size: 16.6667px; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-size: 24px; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-size: 12px; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; font-style: italic; unicode-bidi: isolate
+address	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; font-style: italic; unicode-bidi: isolate
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	font-style: italic; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	font-size: 30px; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	font-size: 16.6667px; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	font-size: 24px; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	font-size: 12px; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	font-family: a; font-size: 12px; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	font-family: a; font-size: 12px
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	font-family: monospace, monospace; font-style: italic
+em	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	font-family: Poppins; font-style: italic
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	font-family: monospace; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	font-family: monospace; font-size: 30px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	font-family: monospace; font-size: 16.6667px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	font-family: monospace; font-size: 24px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	font-family: monospace; font-size: 12px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	font-family: a; font-size: 12px; font-style: italic
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	font-family: a; font-size: 12px
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; font-family: monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	font-family: monospace, monospace
+code	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	font-family: Poppins
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 0	display: block; font-family: monospace; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	margin: 2em	display: block; font-family: monospace; margin-bottom: 40px; margin-left: 40px; margin-right: 40px; margin-top: 40px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	padding: 0	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 1.5em	display: block; font-family: monospace; font-size: 30px; margin-bottom: 30px; margin-top: 30px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: smaller	display: block; font-family: monospace; font-size: 16.6667px; margin-bottom: 16.6667px; margin-top: 16.6667px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: larger	display: block; font-family: monospace; font-size: 24px; margin-bottom: 24px; margin-top: 24px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-size: 12px	display: block; font-family: monospace; font-size: 12px; margin-bottom: 12px; margin-top: 12px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-style: normal	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: italic 12px a	display: block; font-family: a; font-size: 12px; font-style: italic; margin-bottom: 12px; margin-top: 12px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font: 12px a	display: block; font-family: a; font-size: 12px; margin-bottom: 12px; margin-top: 12px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	color: inherit	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: none	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	list-style: inherit	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: none	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	text-decoration: inherit	display: block; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: flex	display: flex; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	display: list-item	display: list-item; font-family: monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: monospace, monospace	display: block; font-family: monospace, monospace; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+pre	font-size: 20px; color: rgb(1, 2, 3); list-style: none	font-family: Poppins	display: block; font-family: Poppins; margin-bottom: 20px; margin-top: 20px; text-wrap-mode: nowrap; unicode-bidi: isolate; white-space-collapse: preserve
+small			font-size: 13.3333px
+big			font-size: 19.2px
+small	font-size: 0.5px		font-size: 0.416667px
+big	font-size: 0.5px		font-size: 0.6px
+small	font-size: 3px		font-size: 2.5px
+big	font-size: 3px		font-size: 3.6px
+small	font-size: 7px		font-size: 5.83333px
+big	font-size: 7px		font-size: 8.4px
+small	font-size: 9.7px		font-size: 8.08333px
+big	font-size: 9.7px		font-size: 11.64px
+small	font-size: 11px		font-size: 9.16667px
+big	font-size: 11px		font-size: 13.2px
+small	font-size: 12px		font-size: 10px
+big	font-size: 12px		font-size: 14.4px
+small	font-size: 13.3px		font-size: 11.0833px
+big	font-size: 13.3px		font-size: 15.96px
+small	font-size: 14px		font-size: 11.6667px
+big	font-size: 14px		font-size: 16.8px
+small	font-size: 17.77px		font-size: 14.8083px
+big	font-size: 17.77px		font-size: 21.324px
+small	font-size: 22px		font-size: 18.3333px
+big	font-size: 22px		font-size: 26.4px
+small	font-size: 33.3333px		font-size: 27.7778px
+big	font-size: 33.3333px		font-size: 40px
+small	font-size: 100px		font-size: 83.3333px
+big	font-size: 100px		font-size: 120px
+small	font-size: 250.1px		font-size: 208.417px
+big	font-size: 250.1px		font-size: 300.12px
 a			
 a	font-size: 20px; color: rgb(1, 2, 3)		
 a	font-size: 13.3px; font-weight: 700		

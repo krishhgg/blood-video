@@ -210,6 +210,10 @@ priv fn hex(c: u32) -> str {
     out
 }
 
+priv fn report_kind(feature: str, family: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    found.error("BV4004", feature, "\"$family\" stands for a font of the computer, which differs between computers", source, "Put a loaded font first.")
+}
+
 /// Chooses a face by the rules of CSS Fonts, and reads its measures. Only the first family counts:
 /// Chromium takes one that is not loaded from the computer, if it is there, and a generic one always.
 priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool {
@@ -228,7 +232,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     if !is_kind {
         for i in 0..faces.len() {
             if !same_name(faces[i].family, family) { continue }
-            let rank = distance(faces[i].weight, s.weight) + if faces[i].italic { 10000 } else { 0u32 }
+            let rank = distance(faces[i].weight, s.weight) + if faces[i].italic != s.italic { 10000 } else { 0u32 }
             if best is .Some((_, r)) {
                 if r < rank { continue }
                 is_double = r == rank
@@ -237,15 +241,18 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         }
     }
     let .Some((at, _)) = best else {
-        let (message, help) = if is_kind { ("\"$family\" stands for a font of the computer, which differs between computers", "Put a loaded font first.") } else {
-            ("\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", "Load a font file with this name, or put a loaded font first.")
+        if is_kind { report_kind(feature, family, look.source, mut found) } else {
+            found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
         }
-        found.error("BV4004", feature, message, look.source, help)
         return false
     }
     let face = faces[at]
     if is_double {
         found.error("BV4005", feature, "two loaded files have this family, weight and style", look.source, "Load only one of them.")
+        return false
+    }
+    if s.italic && !face.italic {
+        found.error("BV4005", "font-style: italic", "\"${face.family}\" is loaded without an italic file, and artificially slanted text is not supported", look.source, "Load the italic file, or use `fontStyle: \"normal\"`.")
         return false
     }
     if s.weight >= 600 && face.weight < 600 {
@@ -302,7 +309,7 @@ priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, wid
 priv fn is_same_font(a: Look, b: Look) -> bool {
     let s = a.style.text
     let t = b.style.text
-    a.face == b.face && a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.weight == t.weight && s.kerning == t.kerning && s.language == t.language
+    a.face == b.face && a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.language == t.language
 }
 
 /// Where a line ends, without the space at its end, and where the next one starts.

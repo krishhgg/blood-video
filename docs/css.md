@@ -24,7 +24,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex` |
+| `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `list-style`, `list-style-type`, `list-style-image` | `none`. With any other value the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
 | `padding` and its sides | length, `%` |
@@ -46,7 +47,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `transform-origin` | one or two values |
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
-| `font-size` | length, `%` |
+| `font-size` | length, `%`, `smaller`, `larger` |
+| `font-style` | `normal`, `italic` |
 | `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
@@ -87,7 +89,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
-- **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
+- **BV4005:** the bold or the italic file is missing, or two loaded files have the same family, weight and style. Artificial bold and slanted text are not supported.
 - **BV4006:** the font has no glyph for a character, or needs a font feature that is not supported.
 
 These are refused with BV5001:
@@ -167,14 +169,28 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `p` | also margins of 1em above and below |
 | `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
 | `strong`, `b` | `font-weight: bolder` |
+| `em`, `i`, `cite`, `dfn`, `var` | `font-style: italic` |
+| `address` | `display: block` and `font-style: italic` |
+| `small`, `big` | the size divided by 1.2, or 1.2 times as large |
+| `ul`, `ol`, `menu`, `dir` | `display: block`, 40 px of padding at the left, a marker for each item, and margins of 1em above and below. In another list, at any depth, they have no margins. |
+| `li` | `display: list-item` |
+| `dl`, `dt`, `dd` | `display: block`. `dl` has the margins of the other lists, `dd` one of 40 px at the left. |
+| `a` with `href` | blue and underlined, see below |
+| `u`, `ins`, `s`, `del`, `strike`, `abbr` with `title` | a line under or through the text, see below |
+| `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
 | `mark` | black on yellow |
-| `span`, `time`, `data` | nothing |
+| `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
 | `img`, `br` | see [Layout](#layout) and [Text](#text) |
 
 - **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
+- **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
+- **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
+- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
+- **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
+- **`href`** may not be empty: such a link leads to the page itself, which counts as visited and has another colour.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
-- **All other tags** are reported with BV3020 and their name. Lists need markers, `em` and `i` need italic text, `code` and `pre` need a font of the computer, and tables and forms have a layout of their own. `small`, `a`, `u` and others are not supported either.
+- **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## What elements start with
 
@@ -190,7 +206,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
-`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights and with styles of their own. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match.
+`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
