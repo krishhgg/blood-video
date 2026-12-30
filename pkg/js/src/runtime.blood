@@ -205,6 +205,14 @@ pub fn Runtime.set_input_props(mut rt: Runtime, props: str) needs { Engine } fai
     check(rt.host, Engine.set_input_props(rt.host, std.bytes.of_str(props)))?
 }
 
+/// Gives the bundle a text in `bloodVideo.metadata`, by the same rules as [[Runtime.set_input_props]]. The host does not look at it.
+///
+/// It is for what `calculateMetadata` has returned: [[Runtime.compositions]] gives it once, and every runtime that makes frames gets the
+/// same text.
+pub fn Runtime.set_metadata(mut rt: Runtime, metadata: str) needs { Engine } fails { Error } {
+    check(rt.host, Engine.set_metadata(rt.host, std.bytes.of_str(metadata)))?
+}
+
 /// Runs a compiled bundle as a classic script. It must call `bloodVideo.connect(project)` or `bloodVideo.onFrame(handler)`.
 ///
 /// This may be called at any time before [[Cache.close]]. The limits of this runtime count, not those of the one that compiled. The
@@ -286,9 +294,19 @@ pub struct Evaluation {
 }
 
 /// The bundle's compositions as a JSON array. `props` is JSON: a project can compute its length and
-/// size from them.
-pub fn Runtime.compositions(mut rt: Runtime, props: str) -> str needs { Engine } fails { Error } {
-    check(rt.host, Engine.compositions(rt.host, std.bytes.of_str(props)))?
+/// size from them. With a `composition`, the request names it too, and the bundle can say more about that one.
+/// `overrides` is JSON too, such as the size that the user has asked for, and goes to the bundle as an object of its own. It needs a
+/// `composition`. Both are missing in the request if they are not given.
+///
+/// Waits like [[Runtime.render]].
+pub fn Runtime.compositions(mut rt: Runtime, props: str, composition: Option<str> = .None, overrides: Option<str> = .None) -> str needs { Engine } fails { Error } {
+    if composition is .Some(name) && name.is_empty() { fail Error.BadInput { reason: "the composition needs a name" } }
+    if overrides is .Some(text) {
+        if composition.is_none() { fail Error.BadInput { reason: "overrides need a composition" } }
+        // The engine takes an empty text for none.
+        if text.is_empty() { fail Error.BadInput { reason: "the overrides are empty, which is no JSON" } }
+    }
+    check(rt.host, Engine.compositions(rt.host, std.bytes.of_str(composition ?? ""), std.bytes.of_str(overrides ?? ""), std.bytes.of_str(props)))?
     output_text(rt.host)
 }
 

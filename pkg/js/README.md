@@ -19,7 +19,8 @@ A bundled project connects once, while it loads:
 ```js
 bloodVideo.connect({
   // The list that Runtime.compositions returns as JSON, or a promise of it. The host does not look inside it.
-  compositions({ props }) {},
+  // `composition` and `overrides` are only there if the caller gives them.
+  compositions({ props, composition, overrides }) {},
   // { made: true, ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
@@ -37,6 +38,8 @@ rt.load(cache)?
 ```
 
 The bundle finds this text in `bloodVideo.inputProps`. Without the call, the property does not exist. After a load has begun, the call fails with `BadInput`, because nobody would read the text. If the call fails, do not load: the bundle would get the props from before, or none. The host does not look at the text. The writing API checks it if it [reads the input props](../../packages/api/README.md), and then it also refuses a later request with other props. A bundle that does not read them ignores the text without a word, even if it is not JSON. A module may keep what it has read, so other props need another runtime. The compiled bundle does not contain them, so all runtimes can still share one cache.
+
+`rt.set_metadata(text)` puts a text into `bloodVideo.metadata` by the same rules. It is for the values that a project calculates once for the whole render: `rt.compositions(props, .Some("Title"))` names one composition in the request, and a third argument can add `overrides`, such as `{ "width": 1080 }`. The bundle can answer with such a text, and every runtime that makes frames gets the same one.
 
 **`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, also in a call that failed. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
 

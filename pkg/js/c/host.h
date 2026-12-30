@@ -80,6 +80,8 @@ int32_t bvjs_compile(uint64_t host, const uint8_t *name, size_t name_len,
 /* Puts the text, which must be UTF-8, into bloodVideo.inputProps. It does not look at it. BVJS_BAD_INPUT after a load has
  * begun. After any error, what was there before stays, so do not load the bundle then. */
 int32_t bvjs_set_input_props(uint64_t host, const uint8_t *props, size_t props_len);
+/* The same for bloodVideo.metadata. */
+int32_t bvjs_set_metadata(uint64_t host, const uint8_t *metadata, size_t metadata_len);
 /* Runs a bundle from a cache. Several threads may do this with the same cache at once. BVJS_BAD_CACHE if it was closed. */
 int32_t bvjs_load(uint64_t host, uint64_t cache);
 int32_t bvjs_load_source(uint64_t host, const uint8_t *name, size_t name_len,
@@ -93,8 +95,9 @@ int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
 /* The frame handler may return a promise. Rendering then runs timers in virtual time until it settles. */
 
-/* JSON list of compositions in the output. */
-int32_t bvjs_compositions(uint64_t host, const uint8_t *props_json, size_t props_len);
+/* JSON list of compositions in the output. The request has a composition and overrides, which are JSON, if their lengths are not 0. */
+int32_t bvjs_compositions(uint64_t host, const uint8_t *composition, size_t composition_len,
+                          const uint8_t *overrides_json, size_t overrides_len, const uint8_t *props_json, size_t props_len);
 /* SceneOps bytes in the output, a JSON list in the diagnostics, and { made, fonts, stack } as JSON in the details. */
 int32_t bvjs_evaluate(uint64_t host, const uint8_t *composition, size_t composition_len,
                       const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms);
