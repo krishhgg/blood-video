@@ -22,7 +22,7 @@ priv struct MaskKey {
     turn: Turn
     dx: i64
     dy: i64
-    /// Eight values, so text in many colours shares masks. Always the same above the size where
+    /// Nine values with the one for no contrast, so text in many colours shares masks. Always the same above the size where
     /// colour stops mattering.
     tone: Tone
     weight: Weight
