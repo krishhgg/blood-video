@@ -220,6 +220,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
+- Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. Compositions get their movement from the frame number.
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` in `style` is one of them, except on the `<svg>` itself, and so is `transform-origin`.
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
 - A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.

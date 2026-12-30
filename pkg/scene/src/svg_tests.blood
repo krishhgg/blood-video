@@ -19,6 +19,7 @@ priv fn drawn(inside: str, attributes: str = "", around: str = "") -> (str, Vec<
             .PushLayer { opacity } => "layer($opacity)",
             .PopLayer => "flat",
             .FillRect { rect: r, color } => "rect(${r.x} ${r.y} ${r.width} ${r.height} a${color.a})",
+            .FillRing { outer: o, inner: i, color } => "ring(${o.rect.x} ${o.rect.y} ${o.rect.width} ${o.rect.height} to ${i.rect.x} ${i.rect.y} ${i.rect.width} ${i.rect.height} a${color.a})",
             .FillPath { path, rule, paint: .Solid { color }, .. } => "fill(${size_of(path)} $rule a${color.a})",
             .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, paint: .Solid { color }, .. } => "line(${size_of(path)} w$width $cap $join $miter_limit $dashes $dash_offset a${color.a})",
             _ => "other",
@@ -80,6 +81,26 @@ test "shapes take over their style, also from the elements of HTML" {
     assert shapes("<g style=\"fill: none\">$rect<rect width=\"4\" height=\"4\" fill=\"#0008\" style=\"fill: #0004\"></rect></g>")? == "rect(0 0 4 4 a${68.0f32 / 255.0})"
     // The word is taken over, and not the colour that it had where it was written.
     assert shapes("<g color=\"rgba(0, 0, 0, 0.5)\">$rect</g>", "fill=\"currentColor\"")? == "rect(0 0 3 3 a0.5)"
+}
+
+test "the line around an upright <rect> with sharp corners is a ring" {
+    let around: fn(str) -> str = { more => "<rect x=\"5\" y=\"6\" width=\"10\" height=\"8\" fill=\"none\" stroke=\"#000\" $more></rect>" }
+    let ring = "ring(4 5 12 10 to 6 7 8 6 a1)"
+    let two = "stroke-width=\"2\""
+    assert shapes(around(two))? == ring && shapes(around("$two stroke-miterlimit=\"1.4143\""))? == ring && shapes(around("$two rx=\"0\""))? == ring
+    // A line that leaves nothing free inside is a box.
+    assert shapes(around("stroke-width=\"7.5\""))?.starts_with("ring(") && shapes(around("stroke-width=\"8\""))? == "rect(1 2 18 16 a1)"
+    // A line of at most 1 px too, if it is scaled the same in both directions.
+    assert shapes(around("stroke-width=\"0.5\""))? == "ring(4.75 5.75 10.5 8.5 to 5.25 6.25 9.5 7.5 a1)"
+    assert drawn(around("stroke-width=\"1\""), "style=\"transform: scale(0.5, 0.9)\"")?.1 == ["BV5010 <rect>"]
+    // With other corners, or as a path, it is the outline of a line.
+    for more in ["$two stroke-dasharray=\"4\"", "$two stroke-miterlimit=\"1.4142\"", "$two stroke-linejoin=\"round\"", "$two stroke-linejoin=\"bevel\"", "$two rx=\"1\""] { assert shapes(around(more))?.starts_with("line(") }
+    assert shapes("<path d=\"M5 6H15V14H5Z\" fill=\"none\" stroke=\"#000\" $two></path>")?.starts_with("line(")
+    // Any scale is fine, and so is a quarter of a turn. Another turn or a skew is not.
+    for (transform, word) in [("scale(3, 0.7)", "ring("), ("scale(-1, 1)", "ring("), ("matrix(0, 1, -1, 0, 0, 0)", "ring("), ("rotate(1deg)", "line("), ("skewX(1deg)", "line("), ("skewY(1deg)", "line(")] {
+        let (words, reports) = drawn(around(two), "style=\"transform: $transform\"")?
+        assert reports == [] && words.contains(word)
+    }
 }
 
 test "viewBox puts the drawing into the middle" {
@@ -161,4 +182,27 @@ test "dashes that end along a curve give one warning" {
     }
     let (_, reports) = drawn("${circle("stroke-dasharray=\"5 3\"")}${circle("stroke-dasharray=\"9 3\"")}")?
     assert reports.len() == 1
+}
+
+test "an element that could change a drawing is reported wherever it is" {
+    let animation = "<animate attributeName=\"r\" values=\"1;20\" dur=\"1.4s\"></animate>"
+    let linked: fn(str) -> str = { name => "<animate $name=\"#a\" attributeName=\"r\"></animate>" }
+    let circle = "<circle r=\"9\"></circle>"
+    // In each kind of shape, in a group, and in the <svg> itself.
+    for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
+            if around == "g" && inner == "rect" { continue }
+            assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
+        }
+        assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
+    }
+    let wanted = ["BV3020 <animate> in an <svg>"]
+    assert drawn(animation)?.1 == wanted
+    // Where nothing is drawn, only what can reach something else.
+    for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
+    assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
+    assert drawn("<defs><style>circle { fill: red }</style></defs>$circle")?.1 == ["BV3020 <style> in an <svg>"]
+    // An animation can show again what is hidden.
+    assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
+    assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
 }
