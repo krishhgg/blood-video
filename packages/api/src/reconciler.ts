@@ -180,7 +180,7 @@ handOverToProject();
 /** Runs `change` and renders what it changed before it returns. Inside an effect React waits until the effect is over. */
 export const flushSync = <R>(change: () => R): R => reconciler.flushSyncFromReconciler(change);
 
-const MOST_ROUNDS = 1000;
+export const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
@@ -236,14 +236,27 @@ export function commitReactWork(): boolean {
   }
   return false;
 }
+/**
+ * The next thing that React has planned: a render, or the effects of useEffect(). Returns false if there was nothing. In a page each of them is
+ * a task, so the host has to run the promise jobs after each: these change what a later effect reads, and which states are set together.
+ */
+export function stepReactWork(): boolean {
+  const before = commitCount();
+  reconciler.flushSyncWork();
+  if (commitCount() !== before) return true;
+  tellNew();
+  return reconciler.flushPassiveEffects() || doReactWork();
+}
+function tellNew(): void {
+  if (!hasNew) return;
+  hasNew = false;
+  whenNew();
+}
 /** Does everything React has planned: renders, effects and what they lead to. Returns false if there is no end to it. */
 export function finishReactWork(): boolean {
   for (let round = 0; round < MOST_ROUNDS; round++) {
     reconciler.flushSyncWork();
-    if (hasNew) {
-      hasNew = false;
-      whenNew();
-    }
+    tellNew();
     const effects = reconciler.flushPassiveEffects();
     if (!doReactWork() && !effects) return true;
   }

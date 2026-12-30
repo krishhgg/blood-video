@@ -1,0 +1,70 @@
+// In which order promise jobs, effects, renders, timers and animation frames come, if the time follows the video. The pages are in
+// fixtures/react-order.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { ask, Replayer, type ReplayedNode } from "./engine-host.ts";
+
+const script = `globalThis.bloodVideo = { time: "video" }; globalThis.LOG = [];\n${await bundled(join(import.meta.dirname, "fixtures/react-order/src/index.tsx"))}`;
+
+/**
+ * Recorded in Chrome 161.0.8219.4 on Linux arm64, in a plain page with createRoot(), where a timer sets the next frame: the same 20 times of 20
+ * for the first frame and the two after it. r: render, l: useLayoutEffect, e: useEffect, j and m: promise jobs, t: timers, a: animation
+ * frames, c: clean-ups. After the arrow is what the page shows.
+ */
+const CHROME: Record<string, string> = {
+  LayoutJob: "r l j e => x",
+  LayoutChain: "r l j1 j2 j3 e => x",
+  Microtasks: "r l m1 m2 e me => x",
+  TwoEffects: "r e1 e2 j1 j2 => x",
+  LayoutSets: "r0 l e r1 j => 1",
+  JobSets: "r0 l j e r1 => 1",
+  EffectSets: "r0 l e j r1 => 1",
+  TwoJobsSet: "r00 l j1 j2 e r11 => 11",
+  EffectChain: "r0 l e j1 j2 j3 r1 => 1",
+  AllSet: "r000 l e r101 j r111 => 111",
+  Timers: "r l j tl e te => x",
+  Frames: "r l j e al aj ae => x",
+  TimerSets: "r0 l j e t r1 l j e => 1",
+  FrameSets: "r0 l j e a r1 l j e => 1",
+  TimerReads: "r0 l j e t r1 l j e r1 => late",
+  TimerFlushes: "r0 l j e t r1 l e after j => 1",
+  Async: "r0 l e j1 j2 j3 r1 => 1",
+  JobsApart: "r00 l e j1 j2 r11 => 11",
+  EffectAndJobSet: "r00 l e j r11 => 11 in 2",
+  EffectReads: "r0 l j e r1 l j e r1 => late",
+  TimerAndJobSet: "r00 l j t e r11 => 11",
+  Family: "rp rc lc lp jc jp ec ep jec => x",
+  Cleans: "r l j e => x",
+};
+/** After the first frame, the clean-ups come too. */
+const LATER: Record<string, string> = { Cleans: "r cl l jcl j ce e jce => x" };
+/**
+ * A timer of 0 ms and useEffect() are a race, because browsers do not say which of the two tasks comes first. In these pages the timer came first in Chrome.
+ * Here the effect does. These two pages show the same either way.
+ */
+const RACE: Record<string, string> = { Timers: "r l j e tl te => x", TimerAndJobSet: "r00 l j e r01 t r11 => 11" };
+
+const text = (node: ReplayedNode): string => node.text ?? (node.children ?? []).map(text).join("");
+test("promise jobs, effects and renders come in the order of Chrome", async () => {
+  for (const newRealm of [bareRealm, quickJsRealm]) {
+    for (const scene of Object.keys(CHROME)) {
+      const realm = await newRealm();
+      const host = await load(realm, script);
+      const replayer = new Replayer();
+      for (const frame of [0, 1, 2]) {
+        const result = await ask(host, { kind: "frame", composition: scene, props: "{}", frame });
+        assert.equal(result.status, "frame", scene);
+        const shown = replayer.apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join("");
+        assert.equal(`${realm.run(`globalThis.LOG.splice(0).join(" ")`)} => ${shown}`, RACE[scene] ?? (frame > 0 ? LATER[scene] : undefined) ?? CHROME[scene], `${scene} ${frame}`);
+      }
+    }
+  }
+});
+
+test("a component that changes its own state without end is still an error", async () => {
+  const result = await ask(await load(bareRealm(), script), { kind: "frame", composition: "Endless", props: "{}", frame: 0 });
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.diagnostics.map(({ code, message }) => [code, message]), [["BV3013", "it changes its own state without end"]]);
+});
