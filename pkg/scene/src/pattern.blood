@@ -52,10 +52,14 @@ priv fn target_of(t: Tree, id: str, user: Node, mut d: Drawing, mut links: Links
     target
 }
 
-priv fn read_target(t: Tree, id: str, user: Node, mut d: Drawing, mut links: Links, mut found: Findings) -> Target {
+/// The element with this id.
+priv fn place_of_id(t: Tree, id: str, mut links: Links) -> Option<u64> {
     if links.ids.is_none() { links.ids = .Some(ids_of(t)) }
-    let place: Option<u64> = if links.ids is .Some(ids) { if ids.contains(id) { (try ids.get(id)).ok() } else { .None } } else { .None }
-    let .Some(at) = place else { return .Missing }
+    if links.ids is .Some(ids) { if ids.contains(id) { (try ids.get(id)).ok() } else { .None } } else { .None }
+}
+
+priv fn read_target(t: Tree, id: str, user: Node, mut d: Drawing, mut links: Links, mut found: Findings) -> Target {
+    let .Some(at) = place_of_id(t, id, mut links) else { return .Missing }
     let n = t.node(at)
     let feature = "url(#$id)"
     let is_fade = n.text == "linearGradient" || n.text == "radialGradient"
