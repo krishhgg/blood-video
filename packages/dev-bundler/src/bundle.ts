@@ -947,7 +947,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...envWarnings(envPlaces.values()),
     ...(await silentProblems(root, built.metafile.inputs)),
     ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
-      const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin]);
+      const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
     ...(await windowProblems(root, inputNames, first)),
