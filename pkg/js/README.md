@@ -66,9 +66,13 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 `memory_limit_bytes` covers what the engine holds while JavaScript runs. The JSON of a result counts too. It does not cover the parser. The parser also works for `eval` and `new Function`. So three rules limit it:
 
-- **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB. Our largest bundle, with React and not minified, has 0.6 MB.
+- **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB.
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
 - **After parsing, the memory limit counts again.** If the code is over it, the call fails with `OutOfMemory`, the project cannot catch that, and every later call fails with `Failed`.
+
+**How large real code is:** we bundled 94 small projects with React, not minified. The middle one has 0.8 MB and the second largest 1.6 MB. The largest has 12.0 MB, because it contains every language and theme of shiki. For such a bundle, raise `max_source_bytes` in the runtime that compiles.
+
+**Give runtimes that load a cache a small `max_source_bytes`.** `rt.load(cache)` parses nothing, so the size of the bundle does not matter there. The limit then only counts for `eval` and `new Function`. We suggest 256 KiB (`262144`). We ran the 94 projects and 84 bundles with one npm package each, four frames of every composition. Only four of them parsed any code while they ran, and the longest text had 1,934 bytes. Not every bundle got through all its frames, and other options of a package can make longer texts. With this limit, eight runtimes that parsed the worst code below at the same time took 0.51 GB together, measured on x86-64 Linux. With 8 MiB each it would be about 18 GB, calculated.
 
 **One block can go over the limit, by its rounding.** The limit is compared with the size that the engine asks for. What counts as in use is the size that the system gives, which is rounded up. So the last block before the limit can end a little beyond it, and then nothing more fits until something is freed. How much that is depends on the system:
 
@@ -76,7 +80,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 - On Linux with glibc, larger blocks go over by up to 39 bytes, and large ones that get pages of their own by almost a page.
 - [macOS](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/thresholds.h) rounds blocks of up to 32 KiB to at most 512 bytes. Larger ones get whole pages, of 16 KiB on Apple silicon, or a multiple of 32 KiB on a computer with 32 GiB of memory or more.
 
-**The worst case of the parser:** for a moment, the parser can take 2.2 GB on top of the limit with the default of 8 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
+**The worst case of the parser:** `memory_limit_bytes` does not stop the parser. For a moment, it can take 2.2 GB on top of the limit with the default of 8 MiB, and 4.4 GB with 16 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
 
 | Source | Parser memory for each byte |
 | --- | ---: |
@@ -86,15 +90,15 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 | Functions in functions, `_=>_=>…` | 245 |
 | Empty templates in a row, <code>f\`\`\`\`\`\`…</code> | 263 |
 
-There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
+Compiling eleven real bundles of 1.2 to 12 MB, with writing the cache, took 9 to 12 bytes for each byte of source. There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
-The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+The parser cannot be interrupted either, so `run_limit_ms` does not see it. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
 
 **A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
 
 ## Projects from strangers
 
-**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. The limits of this package stop mistakes, not attacks.
+**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. Neither `memory_limit_bytes` nor `run_limit_ms` stops [the parser](#memory). The limits of this package stop mistakes, not attacks.
 
 QuickJS-ng has open reports of memory faults that JavaScript can cause:
 
@@ -195,7 +199,7 @@ ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `proces
 
 **A regular expression can have at most 254 groups.** With more, it is a `SyntaxError: too many captures`. The specification allows more, and browsers accept them.
 
-**To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** The whole `shiki` package is larger than the 8 MiB that a bundle may have, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`, and languages that contain them, such as `vue` and `svelte`.
+**To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** A bundle with the whole `shiki` package has 11.6 MB, more than the default of `max_source_bytes`, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`, and languages that contain them, such as `vue` and `svelte`.
 
 It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
 
