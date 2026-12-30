@@ -146,6 +146,20 @@ test("a file with too many data: URLs in each other, or with too many source map
   }
 });
 
+test("a file keeps its text with up to 100 source maps of its own", async (t) => {
+  const comment = `//# sourceMappingURL=data:application/json,${encodeURIComponent(ABSOLUTE)}\n`;
+  const url = (i: number) => `import "data:text/javascript;base64,${Buffer.from(`var a${i};${inline(ABSOLUTE)}`).toString("base64")}";\n`;
+  for (const [imports, comments] of [[0, 99], [0, 100], [0, 101], [40, 60], [40, 61], [100, 0]] as const) {
+    const name = `${imports} imports, ${comments} comments`;
+    const code = `${Array.from({ length: imports }, (_, i) => url(i)).join("")}out.push(2);\n${comment.repeat(comments)}`;
+    const { diagnostics, everything, map } = await build(t, { "src/index.js": code });
+    const text = map.sourcesContent[map.sources.indexOf("src/index.js")];
+    assert.doesNotMatch(everything, SECRETS, name);
+    assert.deepEqual(diagnostics.map(({ code }) => code), imports + comments > 100 ? ["BV1023"] : [], name);
+    assert.equal(text?.includes("out.push(2);") ?? false, imports + comments <= 100, name);
+  }
+});
+
 test("the search for source maps in comments reads the text once and stops at the limit", () => {
   const start = "//# sourceMappingURL=data:";
   const some = `${start}a,b\n${start}\n${start}${start}x,y ${start},`;

@@ -1,7 +1,7 @@
 // The source maps that files carry in themselves, in a comment or in a data: URL.
 import type { SourceMapPayload } from "node:module";
 import { transform } from "esbuild";
-import { ANY_DECORATORS, loaderOf } from "./loader.ts";
+import { ANY_DECORATORS, EMPTY_MAP, loaderOf } from "./loader.ts";
 
 /** The text of a data: URL. */
 export function dataText(url: string): string | null {
@@ -95,6 +95,12 @@ export async function withoutInlineMaps(map: string, importsOf: (source: string)
     }
     return text;
   };
-  const texts = await Promise.all(sourcesContent.map((text, index) => (typeof text === "string" ? cut(text, sources[index] ?? "") : text)));
+  // The empty map from readable() is ours, so it does not count.
+  const cutAll = async (text: string, source: string): Promise<string | null> => {
+    if (!text.endsWith(EMPTY_MAP)) return cut(text, source);
+    const own = await cut(text.slice(0, -EMPTY_MAP.length), source);
+    return own === null ? null : own + EMPTY_MAP;
+  };
+  const texts = await Promise.all(sourcesContent.map((text, index) => (typeof text === "string" ? cutAll(text, sources[index] ?? "") : text)));
   return { map: JSON.stringify({ ...rest, sources, sourcesContent: texts }), leftOut };
 }
