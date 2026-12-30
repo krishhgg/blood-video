@@ -47,7 +47,7 @@ A file with another sample rate, or another speed, needs values between its samp
 - If the film has fewer samples than the file, or the speed is higher than normal, the filter gets wider and lets less through. Otherwise tones that are too high for the film would come back as other tones.
 - At most 64 samples of the file may go into one of the film: a file with 192,000 samples a second 16 times as fast, or one with 48,000 64 times. A higher speed is an error.
 - The table is made with `+ - * /` only, so every processor gets the same bits. A test compares them with a recorded checksum.
-- A file with 48,000 samples a second at normal speed and full volume comes out with the same bits.
+- A file with 48,000 samples a second at normal speed and full volume comes out with the same bits, up to full level.
 
 ## Past full level
 

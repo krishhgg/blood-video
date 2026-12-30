@@ -6,7 +6,7 @@ import { Activity, type ComponentType, createElement as h, Fragment, type ReactN
 import type { ReplayedSound } from "./engine-host.ts";
 
 const { frame, Replayer } = await import("./engine-host.ts");
-const { Audio, Composition, Html5Audio, registerRoot, Sequence, useCurrentFrame } = await import("../src/index.ts");
+const { Audio, Composition, Html5Audio, interpolate, registerRoot, Sequence, useCurrentFrame } = await import("../src/index.ts");
 const { Audio: MediaAudio } = await import("../src/remotion-media.ts");
 const { engine } = await import("../src/engine.ts");
 
@@ -101,6 +101,20 @@ for (const [name, A] of both) {
     assert.deepEqual(await volume({ volume: ramp, loop: true, loopVolumeCurveBehavior: "extend" }, 3), [0.3]);
     assert.deepEqual(await volume({ volume: 0.5, loop: true }, 3), [0.5]);
     assert.deepEqual(await volume({ loop: true, loopVolumeCurveBehavior: "other" }), [1, "loopBehavior"]);
+  });
+
+  test(`${name}: a fade that goes on below 0 is one problem for all of its frames`, async () => {
+    const Fade = () => A({ volume: interpolate(useCurrentFrame(), [0, 10, 20, 30], [0, 1, 1, 0]) });
+    const problems = async (at: number) => {
+      shown = () => h(Fade);
+      return (await frame(host, "Film", at, { round: ++round })).diagnostics;
+    };
+    assert.deepEqual(await problems(30), []);
+    const first = await problems(31);
+    assert.deepEqual(first.map(({ message, fix }) => [message, fix]), [["it must be a number from 0, but it is below 0", 'If interpolate() makes it, give that extrapolateLeft: "clamp" and extrapolateRight: "clamp".']]);
+    // The command joins the problems of all frames that say the same.
+    const texts = (all: typeof first) => all.map(({ code, feature, message, fix }) => [code, feature, message, fix]);
+    assert.deepEqual(texts(await problems(59)), texts(first));
   });
 
   test(`${name}: a volume function counts from the first frame that is heard`, async () => {
