@@ -1,5 +1,6 @@
 import { type ComponentType, createContext, createElement, type ReactNode, useContext, useMemo } from "react";
 import { setFrameTime, setPageSize } from "./environment.ts";
+import { type Asked, metadataFor, NO_DEFAULTS, type Numbers, propsOf } from "./metadata.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { Clock, report, Video, type VideoConfig } from "./timeline.ts";
@@ -21,6 +22,8 @@ export interface CompositionProps {
   fps: number;
   durationInFrames: number;
   defaultProps?: Data;
+  /** Docs, calculate-metadata. */
+  calculateMetadata?: (options: any) => unknown;
 }
 
 export interface CompositionInfo {
@@ -31,6 +34,10 @@ export interface CompositionInfo {
   durationInFrames: number;
   /** Props after a round trip through JSON, as the component gets them. */
   defaultProps: Data;
+  /** Only if it has calculateMetadata() and nobody has asked for the result. Then the numbers above may be missing or wrong. */
+  calculates?: true;
+  /** All finished values, for bloodVideo.metadata. Only for the composition that the list was asked for. */
+  metadata?: string;
   /** What stops this composition from being rendered. */
   diagnostics: Diagnostic[];
 }
@@ -53,26 +60,41 @@ function portable(value: unknown, path: string, lost: string[]): unknown {
   return undefined;
 }
 
-function read(props: CompositionProps, source: SourcePosition | null, tag: string): CompositionInfo {
-  const diagnostics: Diagnostic[] = [];
-  const bad = (message: string, fix: string) => diagnostics.push(problem("badComposition", `<${tag} id="${String(props.id)}">`, message, fix, source));
-  const { id, width, height, fps, durationInFrames, component, defaultProps = {} } = props;
-  // Docs, composition: "The ID can only contain letters, numbers and `-`."
-  if (typeof id !== "string" || !/^[A-Za-z0-9-]+$/.test(id)) bad("the id may only have letters, digits and -", "Change the id.");
+function checkNumbers({ width, height, fps, durationInFrames }: Numbers, bad: (message: string, fix: string) => void): void {
   for (const [name, value] of Object.entries({ width, height, durationInFrames })) if (!(Number.isInteger(value) && value > 0)) bad(`${name} must be a whole number above 0, but is ${String(value)}`, `Correct ${name}.`);
   if (durationInFrames > MOST_FRAMES) bad(`durationInFrames must be at most ${MOST_FRAMES}, but is ${durationInFrames}`, "Correct durationInFrames.");
   if (!(Number.isFinite(fps) && fps > 0)) bad(`fps must be a number above 0, but is ${String(fps)}`, "Correct fps.");
+}
+
+type ToAsk = Omit<Asked, "inputProps" | "overrides">;
+const calculations = new WeakMap<CompositionInfo, ToAsk>();
+/** What the finished values of a composition in the list are made from. */
+export const calculationOf = (info: CompositionInfo): ToAsk | undefined => calculations.get(info);
+
+function read(props: CompositionProps, source: SourcePosition | null, tag: string, isList: boolean): CompositionInfo {
+  const diagnostics: Diagnostic[] = [];
+  const bad = (message: string, fix: string) => diagnostics.push(problem("badComposition", `<${tag} id="${String(props.id)}">`, message, fix, source));
+  const { id, component, defaultProps = {}, calculateMetadata = null } = props;
+  const calculated = isList ? null : metadataFor(id);
+  const { width, height, fps, durationInFrames } = calculated ?? props;
+  const numbers: Numbers = { width, height, fps, durationInFrames };
+  // Docs, composition: "The ID can only contain letters, numbers and `-`."
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]+$/.test(id)) bad("the id may only have letters, digits and -", "Change the id.");
+  // Docs, calculate-metadata: what it returns wins over these, so only the result has to be right.
+  if (calculateMetadata === null || calculated !== null) checkNumbers(numbers, bad);
   if (component === undefined && !("lazyComponent" in props)) bad("it has no component", "Pass a component.");
-  for (const name of ["lazyComponent", "calculateMetadata"]) {
-    if ((props as unknown as Data)[name] != null) {
-      diagnostics.push(problem("componentProp", `<${tag} ${name}>`, "this prop is not supported yet", name === "lazyComponent" ? "Import the component and pass it as component." : "Pass the final size, duration and props yourself.", source));
-    }
+  if ((props as unknown as Data)["lazyComponent"] != null) diagnostics.push(problem("componentProp", `<${tag} lazyComponent>`, "this prop is not supported yet", "Import the component and pass it as component.", source));
+  if (calculateMetadata !== null && typeof calculateMetadata !== "function") bad(`calculateMetadata must be a function, but is ${typeof calculateMetadata}`, "Pass a function.");
+  else if (calculateMetadata !== null && !isList && calculated === null) {
+    diagnostics.push(problem("componentProp", `<${tag} calculateMetadata>`, "the renderer has not run it before this frame", "Render with a version that supports it, or pass the final size, duration and props yourself.", source));
   }
   if ((props as unknown as Data)["schema"] != null) diagnostics.push(problem("componentProp", `<${tag} schema>`, "the props are not checked against the schema", "", source, "warning"));
   const lost: string[] = [];
   const copied = portable(defaultProps, "defaultProps", lost) as Data;
   if (lost.length > 0) bad(`these values cannot be passed to a render: ${lost.join(", ")}`, "Use only JSON values and dates in defaultProps.");
-  return { id, width, height, fps, durationInFrames, defaultProps: copied, diagnostics };
+  const info: CompositionInfo = { id, ...numbers, defaultProps: copied, ...(isList && calculateMetadata !== null && { calculates: true }), diagnostics };
+  if (isList) calculations.set(info, { id, tag, source, numbers, calculate: calculateMetadata, defaultProps: copied, check: checkNumbers });
+  return info;
 }
 
 export const Composition = (props: CompositionProps): ReactNode => useComposition(props, sourceOf(props), "Composition");
@@ -85,7 +107,7 @@ export function Still(props: Omit<CompositionProps, "fps" | "durationInFrames">)
 
 function useComposition(props: CompositionProps, source: SourcePosition | null, tag: string): ReactNode {
   const selected = useContext(Selected);
-  const info = useMemo(() => read(props, source, tag), [props, source, tag]);
+  const info = useMemo(() => read(props, source, tag, selected === null), [props, source, tag, selected]);
   if (selected === null) return createElement(LISTED, { info });
   return selected.id === props.id ? createElement(Shown, { info, component: props.component, given: selected.props }) : null;
 }
@@ -93,18 +115,10 @@ function useComposition(props: CompositionProps, source: SourcePosition | null, 
 function Shown({ info, component, given }: { info: CompositionInfo; component: AnyComponent; given: Data }): ReactNode {
   const frame = useContext(Playhead);
   const video = useMemo((): VideoConfig => {
-    const { diagnostics: _, defaultProps, ...metadata } = info;
-    return {
-      ...metadata,
-      defaultProps,
-      props: { ...defaultProps, ...given },
-      defaultCodec: null,
-      defaultOutName: null,
-      defaultVideoImageFormat: null,
-      defaultPixelFormat: null,
-      defaultProResProfile: null,
-      defaultSampleRate: null,
-    };
+    const { id, width, height, fps, durationInFrames, defaultProps } = info;
+    const calculated = metadataFor(id);
+    const props = (calculated && propsOf(calculated)) ?? { ...defaultProps, ...given };
+    return { id, width, height, fps, durationInFrames, defaultProps, props, ...NO_DEFAULTS, ...calculated?.defaults };
   }, [info, given]);
   // The same element every time, so only components that read the frame are evaluated again.
   const content = useMemo(() => (component === undefined ? null : createElement(component, video.props)), [component, video]);

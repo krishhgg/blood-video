@@ -1,9 +1,10 @@
+import type { Defaults } from "./metadata.ts";
 import { createContext, createElement, type ReactNode, useContext, useMemo } from "react";
 import { problem, type SourcePosition } from "./problem.ts";
 import { PROBLEM } from "./tree.ts";
 
 /** Docs, use-video-config: these fields. */
-export interface VideoConfig {
+export interface VideoConfig extends Defaults {
   id: string;
   width: number;
   height: number;
@@ -11,12 +12,6 @@ export interface VideoConfig {
   durationInFrames: number;
   defaultProps: Record<string, unknown>;
   props: Record<string, unknown>;
-  defaultCodec: null;
-  defaultOutName: null;
-  defaultVideoImageFormat: null;
-  defaultPixelFormat: null;
-  defaultProResProfile: null;
-  defaultSampleRate: null;
 }
 
 /**

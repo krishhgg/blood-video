@@ -30,7 +30,11 @@ export interface ProjectProblems {
   stack: string | null;
 }
 export interface Project {
-  compositions(request: { props: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
+  /**
+   * With the id of a composition, its calculateMetadata() runs too, and `overrides` win over what it returns. Then the first entry can also
+   * have only warnings, about something that no frame would tell again.
+   */
+  compositions(request: { props: object; composition?: string; overrides?: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
   evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
   waitingFor(): string[];
 }
@@ -76,13 +80,13 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
 
   return {
     waitingFor: () => waitingFor,
-    async compositions({ props }) {
-      await settle({ kind: "list", props: jsonOf(props) });
+    async compositions({ props, composition, overrides }) {
+      await settle({ kind: "list", props: jsonOf(props), ...(composition !== undefined && { composition }), ...(overrides !== undefined && { overrides: jsonOf(overrides) }) });
       const result = takeAnswer();
       const { diagnostics } = result;
       const list: (ProjectProblems | CompositionInfo)[] = result.status === "compositions" ? result.compositions : [];
-      // Warnings alone come again with each frame.
-      if (result.status !== "compositions" || diagnostics.some(({ severity }) => severity === "error")) list.unshift({ diagnostics, stack: result.status === "failed" ? result.stack : null });
+      // Warnings alone come again with each frame, but not those from calculateMetadata().
+      if (result.status !== "compositions" || (composition !== undefined && diagnostics.length > 0) || diagnostics.some(({ severity }) => severity === "error")) list.unshift({ diagnostics, stack: result.status === "failed" ? result.stack : null });
       defineProperty(list, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
       return list;
     },
