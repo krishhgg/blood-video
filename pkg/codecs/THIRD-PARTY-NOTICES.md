@@ -11,7 +11,7 @@ Paths are from the top of the repository. `pkg/codecs/build.sh` downloads the of
 ## libvpx
 
 - **Source:** https://storage.googleapis.com/downloads.webmproject.org/releases/webm/libvpx-1.17.0.tar.gz, unmodified, SHA-256 `7f98aae5c52c46e85b7b26feabcab9b1554605e771bd1df1d6e6a00ee22fa8ed`
-- **Built:** the VP9 encoder only
+- **Built:** VP9 only, encoder and decoder
 - **Licence:** BSD with three clauses, in `pkg/codecs/licences/libvpx/LICENSE`
 - **Patents:** Google's additional grant, in `pkg/codecs/licences/libvpx/PATENTS`. It ends for whoever starts a patent case over the WebM code.
 

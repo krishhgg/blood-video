@@ -114,11 +114,11 @@ same vpx/third_party/x86inc/LICENSE x86inc/LICENSE
 same opus/COPYING opus/COPYING
 
 # No path of this machine is given to configure, because libvpx keeps its options in the library.
-# Only the VP9 encoder, without the programs, the tests and the foreign code that those need.
+# VP9 only, encoder and decoder, without the programs, the tests and the foreign code that those need.
 mkdir "$work/vpx-build"
 cd "$work/vpx-build"
 step "Configuring libvpx $VPX_VERSION" ../vpx/configure --target="$target" --enable-pic \
-  --disable-vp8 --disable-vp9-decoder --disable-examples --disable-tools --disable-docs --disable-unit-tests \
+  --disable-vp8 --disable-examples --disable-tools --disable-docs --disable-unit-tests \
   --disable-webm-io --disable-libyuv --extra-cflags=-g0
 step "Building libvpx" make -j"$jobs"
 step "Collecting libvpx" make install DESTDIR="$work/out"
