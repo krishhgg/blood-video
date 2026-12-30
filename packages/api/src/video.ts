@@ -35,6 +35,8 @@ const FOR_LOADING = [
   "disallowFallbackToOffthreadVideo", "fallbackOffthreadVideoProps", "maxCanvasSinkFrameSize", "effectsOutputSize", "logLevel", "preload", "playsInline",
 ];
 const LEFT_OUT = new Set([...FOLLOWED, ...FOR_SOUND, ...FOR_LOADING, ...NO_EFFECT]);
+/** Docs, html5-video: every prop of a <video> goes to the element, apart from these. */
+const NOT_FORWARDED = ["autoPlay", "controls"];
 /** What only Video of @remotion/media has. */
 const OF_MEDIA = ["from", "freeze", "hidden", "objectFit"];
 
@@ -57,23 +59,24 @@ const isPositive = (value: unknown): value is number => typeof value === "number
 function Clip({ given, kind }: { given: Given; kind: Kind }): ReactNode {
   const source = sourceOf(given);
   const { src, trimBefore, trimAfter, startFrom, endAt, durationInFrames, playbackRate, loop, muted } = given;
-  const [firstRate] = useState(() => ({ value: playbackRate }));
-  if (typeof src !== "string" || src === "") throw new Error(`<${kind.name}> needs a "src".`);
+  // In a box, because useState would call a function.
+  const [first] = useState(() => ({ rate: playbackRate ?? 1 }));
   const problems: ReactNode[] = [];
   const stop = (prop: string, message: string, fix: string) => void problems.push(report(problem("componentProp", `<${kind.name} ${prop}>`, message, fix, source), `${prop} ${problems.length}`));
 
+  if (typeof src !== "string" || src === "") stop("src", 'it needs a "src"', "Give it the address of a video file.");
   const attributes: Given = { src };
   for (const [name, value] of Object.entries(given)) {
     if (name in NOT_YET) {
       if (value != null && !NOT_YET[name]!.includes(value) && !(Array.isArray(value) && value.length === 0)) stop(name, "this prop is not supported yet", "Remove it.");
-    } else if (OF_MEDIA.includes(name) && kind === MEDIA) continue;
+    } else if ((OF_MEDIA.includes(name) && kind === MEDIA) || (NOT_FORWARDED.includes(name) && kind === HTML5)) continue;
     else if (name === "from" && value !== undefined) stop(name, "this component does not have it", "Put the clip into a <Sequence from={…}>.");
     else if (!LEFT_OUT.has(name)) attributes[name] = value;
   }
 
   let rate = 1;
   // Another number than in an earlier frame of this worker. The time in the file is that of one speed from the start on.
-  if (typeof playbackRate === "function" || !Object.is(playbackRate, firstRate.value)) stop("playbackRate", "a speed that changes is not supported", "Give it one number for the whole clip.");
+  if (typeof playbackRate === "function" || !Object.is(playbackRate ?? 1, first.rate)) stop("playbackRate", "a speed that changes is not supported", "Give it one number for the whole clip.");
   else if (isPositive(playbackRate)) rate = playbackRate;
   else if (playbackRate != null) stop("playbackRate", `it must be a number above 0, but it is ${String(playbackRate)}`, "Check the value.");
 
@@ -111,10 +114,11 @@ function Clip({ given, kind }: { given: Given; kind: Kind }): ReactNode {
   if (problems.length > 0) return problems;
   if (!loop && length < Infinity) timing.durationInFrames = length / rate;
 
-  const picture = createElement(Picture, { given, kind, attributes, rate, before, length, repeats: !!loop, fit });
+  const picture = createElement(Picture, { key: "picture", given, kind, attributes, rate, before, length, repeats: !!loop, fit });
   // Until there is a mixer for it, the render command says that the sound of this clip is missing.
-  const shown = muted ? picture : [createElement(Sound, { key: "sound", given, isHtml5: kind !== MEDIA, name: kind.name }), createElement(Picture, { ...picture.props, key: "picture" })];
-  return Object.keys(timing).length === 0 ? shown : createElement(Timed, { timing }, shown);
+  const sound = muted ? null : createElement(Sound, { key: "sound", given, isHtml5: kind !== MEDIA, name: kind.name });
+  // Always in this form. React would make the element of the page anew if `muted` or a time changed it.
+  return createElement(Timed, { timing }, [sound, picture]);
 }
 
 interface PictureProps {

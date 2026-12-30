@@ -148,7 +148,7 @@ These are errors (BV7003), with the setting in the name:
 - `from`, `freeze`, `hidden` and `objectFit` belong to `Video` from `@remotion/media`. `freeze` does not work together with a trim, a speed or `loop`, because the documentation does not say which counts first.
 - **A clip that is not `muted` also lists its sound**, like `Audio`. There is no mixer yet, so set `muted` if you do not need it.
 - These are errors (BV3004): `effects`, `onVideoFrame`, `headless`, `debugOverlay`, `transparent`, `toneMapped={false}`, the crops, a time of more than 500,000 seconds in the file, and a `playbackRate` that is a function or changes from frame to frame. A single frame alone cannot tell that a number changes.
-- Props that only matter for loading, for a player or for the Studio do nothing.
+- Props that only matter for loading, for a player or for the Studio do nothing. Nor do `autoPlay` and `controls` of `Html5Video`, which the original does not give to its element.
 
 ### Repeatable frames
 

@@ -99,6 +99,20 @@ for (const [name, V, tag] of all) {
     // The way to a frame does not matter.
     const { tree } = await made(show, 4);
     assert.deepEqual([tree[0]!.tag, tree[0]!.video![0]], [tag, 4 / 30]);
+    // Nor may the sound or another time make a new element: a ref would change, and animations would start again.
+    const changes: [string, (n: number) => object, string[]][] = [
+      ["muted", (n) => ({ muted: n < 5 }), ["SetVideo"]],
+      ["sound", (n) => ({ muted: n >= 5 }), ["SetVideo"]],
+      ["durationInFrames", (n) => (n < 5 ? {} : { durationInFrames: 50 }), ["SetVideo"]],
+      ["playbackRate", (n) => (n < 5 ? {} : { playbackRate: 1 }), ["SetVideo"]],
+      ...(V === M ? ([["freeze", (n) => (n < 5 ? {} : { freeze: 4 }), []]] as [string, (n: number) => object, string[]][]) : []),
+    ];
+    for (const [what, props, ops] of changes) {
+      const other = (n: number) => V(props(n));
+      await made(other, 4);
+      const { ops: sent, diagnostics } = await made(other, 5);
+      assert.deepEqual([sent, diagnostics], [ops, []], what);
+    }
     assert.deepEqual((await made((n) => h("p", null, V({ trimBefore: n % 2, playbackRate: 1 })), 3)).tree[0]!.children![0]!.video![0], 4 / 30);
   });
 
@@ -109,15 +123,7 @@ for (const [name, V, tag] of all) {
     for (const wrong of [5, 4, NaN, "9"]) assert.deepEqual(await stops(() => V({ trimBefore: 5, trimAfter: wrong })), ["trimAfter"]);
     assert.deepEqual(await stops(() => V({ effects: [{}], onVideoFrame: () => {}, transparent: true, toneMapped: false, cropLeft: 0.5 })), ["effects", "onVideoFrame", "transparent", "toneMapped", "cropLeft"]);
     assert.deepEqual(await stops(() => V({ effects: [], onVideoFrame: undefined, transparent: false, toneMapped: true, cropLeft: 0 })), []);
-    for (const src of [undefined, "", 5]) {
-      const { diagnostics } = await made(() => null);
-      assert.deepEqual(diagnostics, []);
-      shown = () => V({ src });
-      round++;
-      const { ask } = await import("./engine-host.ts");
-      const result = await ask(host, { kind: "frame", composition: "Film-30", props: JSON.stringify({ round }), frame: 0 });
-      assert.ok(result.status === "failed" && result.diagnostics.some(({ message }) => /needs a "src"/.test(message)), JSON.stringify(result));
-    }
+    for (const src of [undefined, "", 5]) assert.deepEqual(await stops(() => V({ src })), ["src"]);
   });
 
   test(`${name}: a speed that changes from frame to frame`, async () => {
@@ -170,6 +176,11 @@ for (const [name, V] of [all[0], all[2]]) {
     assert.deepEqual((await moment(() => V({ loop: true }), 600))!.slice(0, 5), [20, rule, 2, 0, 0]);
   });
 }
+
+test("Html5Video does not give autoPlay and controls to its element", async () => {
+  const { tree, diagnostics } = await made(() => H({ autoPlay: true, controls: true, title: "t" }));
+  assert.deepEqual([tree[0]!.attributes, diagnostics], [[["src", "/public/a.mp4"], ["title", "t"]], []]);
+});
 
 test("only OffthreadVideo has no loop", async () => {
   assert.deepEqual(await stops(() => O({ loop: true })), ["loop"]);
