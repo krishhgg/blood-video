@@ -551,3 +551,61 @@ test "gradients of every form look as in Chromium in every kind of background" {
         assert "$cells $refused ${std.text.join(missed, ", ")}" == "108 4 "
     }
 }
+
+/// Of each kind the refused ones, the pixels that are 4 steps or more off, and the largest difference. `missed` are cells with an
+/// area of such pixels, an SSIM below 0.985, or in `square` a pixel more than 3 off. See `capture_gradient_rings.mjs`.
+priv fn judged_rings(path: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene } {
+    let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
+    let (names, refused, off, most): (Vec<str>, Vec<u64>, Vec<u64>, Vec<u8>) = ([], [], [], [])
+    let missed: Vec<str> = []
+    let cell = 0u64
+    for line in std.sys.Fs.read_text("$path.tsv")?.lines() {
+        let field = line.split("\t")
+        let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+        cell += 1
+        if names.is_empty() || names[names.len() - 1] != field[0] {
+            names.push(field[0].clone())
+            refused.push(0)
+            off.push(0)
+            most.push(0)
+        }
+        let k = names.len() - 1
+        let t = Tree.new()
+        t.apply(operations(field[1]))?
+        let laid = lay_out_in_block(t, [], [], 160, 120)
+        let has_error = !laid.found.list.is_empty()
+        let Painted { list, found, .. } = paint(move laid, [], [], 160, 120)
+        if has_error || found.list.any({ d => d.severity == .Error }) { refused[k] += 1; continue }
+        list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })?
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        let ours = drawer.draw(list, [])?.bytes
+        let theirs: Vec<u8> = []
+        for y in top..top + 120 { for x in left..left + 160 { for c in 0..4 { theirs.push(want.pixels[(y * 1600 + x) * 4 + c]) } } }
+        let far: Vec<bool> = []
+        let worst = 0u8
+        for i in 0..160u64 * 120 {
+            let d = 0u8
+            for c in 0..3 { d = std.num.max(d, std.num.max(ours[i * 4 + c], theirs[i * 4 + c]) - std.num.min(ours[i * 4 + c], theirs[i * 4 + c])) }
+            far.push(d >= 4)
+            if d >= 4 { off[k] += 1 }
+            worst = std.num.max(worst, d)
+        }
+        most[k] = std.num.max(most[k], worst)
+        // An area is 2 by 2 such pixels, and with the warning 3 by 3.
+        let size = if found.list.is_empty() { 2u64 } else { 3 }
+        let has_area = false
+        for y in 0..121 - size { for x in 0..161 - size { if [i for i in 0..size * size].all({ i => far[(y + i / size) * 160 + x + i % size] }) { has_area = true } } }
+        if has_area { missed.push("$cell area") }
+        if field[0] == "square" && worst > 3 { missed.push("$cell $worst") }
+        if ssim(ours, theirs, 160, (0, 0, 160, 120)) < 0.985 { missed.push("$cell ssim") }
+    }
+    (["${names[k]} ${refused[k]} ${off[k]} ${most[k]}" for k in 0..names.len()], missed)
+}
+
+test "a border made of two backgrounds looks as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/gradient_rings")?
+        assert std.text.join(missed, ", ") == ""
+        assert std.text.join(kinds, ", ") == "square 0 0 2, opaque 0 242 39, faint 0 107 27, between 5 41 13"
+    }
+}

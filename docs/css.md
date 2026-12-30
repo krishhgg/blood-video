@@ -295,6 +295,17 @@ A gradient with a `background-size`, `-position` or `-repeat` of its own is draw
 
 **A border made of two backgrounds.** CSS has no gradient for a border with round corners, so projects write `background: linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box` with a transparent border: the upper background ends inside of the border, and only the lower one is seen there ([CSS Backgrounds 3, sections 3.7 and 3.8](https://www.w3.org/TR/css-backgrounds-3/#the-background-clip)). We draw exactly that: two gradients without a size or a place of their own, the upper one with one opaque colour, over a transparent border that has the same width of whole pixels on each side. A border of 1 px with round corners gets the warning BV5013, because some pixels of the thin line have other colours.
 
+`capture_gradient_rings.mjs` records random boxes of this kind, with the limits in its first lines. They were written down before the final set of 400 (`SEED=8201`, Linux x86-64), and all of them are met. An area is a square of 2 by 2 pixels that are all 4 steps of 255 or more off:
+
+| Kind, 100 boxes each | Drawn | With the warning | With an area | Boxes with single pixels from 4 steps on | Most steps |
+|---|---|---|---|---|---|
+| no round corners | 100 | 0 | 0 | 0 | 2 |
+| round corners, opaque colours | 100 | 45 | 15, all with the warning | 92 | 61 |
+| round corners, translucent colours | 100 | 35 | 2, all with the warning | 86 | 40 |
+| between two pixels | 49 | 0 | 0 | 34 | 45 |
+
+The other 51 between two pixels are refused, as they have round corners and a border of 1 px. The lowest SSIM is 0.997, and no area has 3 by 3 pixels. The single pixels lie at round corners, where other round boxes of ours differ too.
+
 Several gradients on one element are drawn one after the other, the last one first, over the colour. Chromium's gradients have a pattern of 8 by 8 pixels, up to 2 steps of 255, and where translucent ones lie over each other the differences add up. So three or more layers with a translucent one among them get a warning. `capture_gradient_layers.mjs` records random square boxes with two to four gradients, with the limits that were set before: without the warning at most 1 of 100 boxes above 3 steps and none above 4, with it at most 1 of 100 above 5 and none above 6, and an SSIM of at least 0.985. **The set of 700 boxes missed them** (`SEED=7401`, Linux x86-64). 9 are refused, and one of the 691 others is up to 10 steps off, with 32 pixels from 4 steps on. It is one of the kind `short`, and has the warning. The reason is not that there are several layers: one of them reaches 0.28 px into the box, and we leave it out, as the table of what is drawn with a warning says. All others keep to the limits. Without the warning one box of the kind `moved` has a single pixel of 4 steps. The lowest SSIM is 0.990. 140 of the boxes are in the tests.
 
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
