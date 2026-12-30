@@ -50,6 +50,8 @@ pub enum Error {
     BadCache { reason: str }
     NoFrameHandler
     BadFrameResult { reason: str }
+    /// The bundle does not say whether it made the frame, so another version of the writing API is in it.
+    OtherVersion
     /// The bundle never called `bloodVideo.connect`.
     NotConnected
     /// The frame's promise can never settle: no timer or promise job is left. `reason` has the
@@ -235,6 +237,7 @@ pub struct FontRequest {
 @derive(std.Json)
 @std.Json(deny_unknown_fields: true)
 priv struct Details {
+    made: Option<bool>
     fonts: Vec<FontRequest>
     stack: Option<str>
 }
@@ -242,8 +245,10 @@ priv struct Details {
 /// One evaluated frame of a connected bundle.
 @derive(Eq, Show)
 pub struct Evaluation {
-    /// A SceneOps message, not checked here. After a failed frame it changes nothing. Do not draw
-    /// the frame if `diagnostics` has an error.
+    /// Whether there is a picture. If not, `ops` changes nothing, and the tree is still the one of an earlier frame:
+    /// do not lay it out as this frame. A frame that was made can have an error in `diagnostics` too.
+    pub made: bool
+    /// A SceneOps message, not checked here. Do not draw the frame if `diagnostics` has an error.
     pub ops: Vec<u8>
     /// A JSON array of diagnostics.
     pub diagnostics: str
@@ -271,10 +276,14 @@ pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u3
     let details = try { std.json.decode<Details>(decode_text(raw_details))? } catch {
         std.json.Bad { .. } => {
             Engine.mark_failed(rt.host)
-            fail Error.BadFrameResult { reason: "evaluate() must return fonts as a list of font requests, and stack as text or null" }
+            fail Error.BadFrameResult { reason: "evaluate() must return made as true or false, fonts as a list of font requests, and stack as text or null" }
         },
     }
-    Evaluation { ops: take_output(rt.host), diagnostics: decode_text(raw), fonts: details.fonts, stack: details.stack }
+    let .Some(made) = details.made else {
+        Engine.mark_failed(rt.host)
+        fail Error.OtherVersion
+    }
+    Evaluation { made, ops: take_output(rt.host), diagnostics: decode_text(raw), fonts: details.fonts, stack: details.stack }
 }
 
 pub fn Runtime.stats(rt: Runtime) -> Stats needs { Engine } {

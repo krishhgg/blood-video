@@ -3,7 +3,7 @@ namespace bvideo.render
 /// A project whose `evaluate` runs `body`, and what the first frame of each runtime builds with `writer`.
 /// `body` can add to `diagnostics` and `fonts`.
 priv fn scripted(build: str, body: str) -> str {
-    "let built = false; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { const diagnostics = [], fonts = [], writer = new bloodVideo.SceneWriter(frame); if (!built) { built = true; $build } $body; return { ops: writer.finish(), diagnostics, fonts, stack: null }; } })"
+    "let built = false; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { const diagnostics = [], fonts = [], writer = new bloodVideo.SceneWriter(frame); if (!built) { built = true; $build } $body; return { made: true, ops: writer.finish(), diagnostics, fonts, stack: null }; } })"
 }
 
 /// An element with these styles in the root.
@@ -258,6 +258,62 @@ test "a thread that cannot start is an error with a name" {
         defer Project.close(move p)
         provide { std.sys.Threads.Denied } {
             match try p.check(film(6)?, "{}", 0, 5, 3) { .Ok(_) => assert false, .Err(s) => assert short(s.list) == ["BV6022 worker 1 of 3 -/0"] }
+        }
+    }
+}
+
+/// A script that gives the recorded answers of the writing API for this number of workers, each to the worker whose frame it is.
+priv fn recorded(workers: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let lines = [line.clone() for line in std.sys.Fs.read_text("pkg/render/testdata/failed-frames.jsonl")?.lines() if line.starts_with("{\"workers\":$workers,")]
+    "const parts = [${std.text.join(lines, ",")}]; let left = null; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { left ??= parts.find(({ answers }) => answers[0].frame === frame).answers; const { frame: at, ops, ...answer } = left.shift(); if (at !== frame) throw new Error('frame ' + frame + ' was not recorded here'); return { ...answer, ops: Uint8Array.from(ops.match(/../g), (byte) => parseInt(byte, 16)) }; } })"
+}
+
+test "a frame that was not made is not looked at, and the next one is as if nothing had failed" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let damaged = some_pictures(1)?[0].1.clone()
+        let video = film(16)?
+        // With 16 workers each frame is alone in its runtime and tree.
+        let alone: Vec<Option<bvideo.contract.DisplayList>> = []
+        for workers in [16u64, 1, 2, 4, 8] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("damaged.png", damaged.clone())])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let found = p.check(video, "{}", 0, 15, workers)?
+            // The picture is in the 12 frames that were made. Frame 13 has an error, and is looked at all the same.
+            assert short(found) == [
+                "BV5012 <img src=\"damaged.png\"> 0/12", "BV3001 component 1/1", "BV3001 component 4/1", "BV3013 component 7/1", "BV3009 data 10/1"
+                "BV7001 Audio 13/1", "BV2001 filter: blur(2px) 13/1"
+            ]
+            let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers }
+            for k in 0..workers {
+                let rt = p.content.open_runtime(job.engine)?
+                defer bvideo.js.Runtime.close(move rt)
+                let w = new_worker()
+                let at: Option<u32> = .Some(k.to_u32())
+                while at is .Some(n) {
+                    let new: Vec<Found> = []
+                    let list: Option<bvideo.contract.DisplayList> = if w.look(mut rt, job, n, mut new)? is .Some(painted) { .Some(painted.list.clone()) } else { .None }
+                    assert list.is_some() == !(n == 1 || n == 4 || n == 7 || n == 10)
+                    if workers == 16 { alone.push(move list) } else { assert list == alone[n] }
+                    at = next_of(job, n)
+                }
+            }
+        }
+        assert alone[0] == alone[2] && alone[2] != alone[3]
+    }
+}
+
+test "a bundle that does not say whether it made a frame is from another version" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (from, to, want) in [("made: true, ", "", "BV1030 bundle.js 0/6"), ("made: true", "made: false", "BV9004 frame 0/6")] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(scripted("", "").replace(from, to)), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            assert short(p.check(film(6)?, "{}", 0, 5, 2)?) == [want.clone()]
         }
     }
 }

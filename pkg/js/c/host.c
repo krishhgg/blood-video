@@ -73,7 +73,7 @@ typedef struct Host {
     char *compositions; /* JSON, which `view` shows */
     char *diagnostics;  /* JSON from the last evaluate */
     size_t diagnostics_len;
-    char *details;      /* JSON { fonts, stack } from the last evaluate */
+    char *details;      /* JSON { made, fonts, stack } from the last evaluate */
     size_t details_len;
     uint64_t max_stack;
     uint64_t stack_limit;
@@ -1831,10 +1831,11 @@ static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t com
     return request;
 }
 
-/* { fonts, stack } of an evaluation. */
+/* { made, fonts, stack } of an evaluation. */
 static JSValue read_details(JSContext *ctx, JSValueConst result) {
     JSValue details = JS_NewObject(ctx);
-    if (set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
+    if (set_property(ctx, details, "made", JS_GetPropertyStr(ctx, result, "made")) < 0 ||
+        set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
         set_property(ctx, details, "stack", JS_GetPropertyStr(ctx, result, "stack")) < 0) {
         JS_FreeValue(ctx, details);
         return JS_EXCEPTION;
@@ -1889,7 +1890,7 @@ static int32_t evaluate(Host *h, JSValue request) {
     }
     if (!JS_IsObject(result)) {
         JS_FreeValue(ctx, result);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics, fonts, stack }");
+        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { made, ops, diagnostics, fonts, stack }");
     }
     JSValue diagnostics = JS_GetPropertyStr(ctx, result, "diagnostics");
     JSValue details = JS_IsException(diagnostics) ? JS_EXCEPTION : read_details(ctx, result);
@@ -1906,7 +1907,7 @@ static int32_t evaluate(Host *h, JSValue request) {
     size_t details_len = 0;
     rc = array_json(h, diagnostics, "evaluate() must return diagnostics as an array that JSON can hold", &json, &len);
     if (rc == BVJS_OK) {
-        rc = json_text(h, details, "evaluate() must return fonts and stack that JSON can hold", &details_json, &details_len);
+        rc = json_text(h, details, "evaluate() must return made, fonts and stack that JSON can hold", &details_json, &details_len);
     } else {
         JS_FreeValue(ctx, details);
     }
