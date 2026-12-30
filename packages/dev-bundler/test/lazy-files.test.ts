@@ -98,6 +98,46 @@ test("an import from an address that only a later build has is found too", async
   assert.deepEqual(await found(apart), [false, ["BV1019", "side", "src/index.js", 1, 8], ["BV1004", address, "node_modules/side/index.js", 1, 8]]);
 });
 
+test("a warning about what the script has also comes for a file that only a later build has", async (t) => {
+  const found = async (files: Files) => {
+    const root = project(t, { "package.json": '{ "type": "module" }', ...files });
+    const result = await bundle({ entry: join(root, "src/index.js"), root, apiPackage: join(import.meta.dirname, "api-double") });
+    assert.ok(result.ok, JSON.stringify(result.diagnostics, null, 2));
+    assert.match(Buffer.from(result.files["bundle.js"]).toString(), /KEPT/);
+    return result.diagnostics.map(({ code, feature, source }) => [code, feature, source?.file]);
+  };
+  const whole = 'import dom from "react-dom";\nglobalThis.KEPT = dom;\n';
+  const portal = 'import { createPortal } from "react-dom";\nglobalThis.KEPT = createPortal;\n';
+  const later = (code: string) => ({
+    ...pkg("lib", { "index.js": `${code}export { value } from "./value.js";\n`, "value.js": "export const value = 1;\n" }),
+    "src/index.js": 'import { value } from "lib";\nglobalThis.out = () => import("./later.js");\n',
+    "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n',
+  });
+  // Here only the build for the files in loose mode has side/index.js.
+  const apart = (code: string) => ({
+    ...pkg("side", { "index.js": `${code}import * as all from "loose";\nexport const later = [all, () => import("loose")];\n` }),
+    ...pkg("loose", { "index.js": "module.exports = (function () { return this !== undefined; })();\n" }, { type: "commonjs" }),
+    "src/index.js": 'import "side";\nimport loose from "loose";\nglobalThis.out = loose;\n',
+  });
+  // Here only the build without the source maps in files has it.
+  const mapped = (code: string) => {
+    const files = apart(code);
+    return { ...files, "node_modules/loose/index.js": '"use strict";\nmodule.exports = 1;\n//# sourceMappingURL=index.js.map\n' };
+  };
+  const ignored = ["BV1019", "side", "src/index.js"];
+  for (const [code, feature] of [[whole, "react-dom"], [portal, "react-dom: createPortal"]] as const) {
+    assert.deepEqual(await found(later(code)), [["BV1006", feature, "node_modules/lib/index.js"]]);
+    assert.deepEqual(await found(apart(code)), [ignored, ["BV1006", feature, "node_modules/side/index.js"]]);
+    assert.deepEqual(await found(mapped(code)), [ignored, ["BV1006", feature, "node_modules/side/index.js"]]);
+    // Another user of react-dom does not get the warning.
+    const other = pkg("other", { "index.js": 'import { flushSync } from "react-dom";\nexport const other = flushSync;\n' });
+    for (const files of [later(code), apart(code), mapped(code)])
+      assert.deepEqual((await found({ ...files, ...other, "src/index.js": `import { other } from "other";\nglobalThis.other = other;\n${files["src/index.js"]}` })).filter(([one]) => one === "BV1006").map(([, , file]) => file), [`node_modules/${"node_modules/lib/index.js" in files ? "lib" : "side"}/index.js`]);
+  }
+  const old = { ...apart('import { isElement } from "react-is";\nglobalThis.KEPT = isElement;\n'), ...pkg("react-is", { "index.js": "exports.isElement = () => false;\n" }, { type: "commonjs", version: "18.3.1" }) };
+  assert.deepEqual(await found(old), [ignored, ["BV1022", "react-is 18.3.1", undefined]]);
+});
+
 // The file never says __esModule as one word, so nobody can find that in its text.
 const old: Files = pkg("old", { "index.js": 'exports["__es" + "Module"] = true;\nexports.default = 3;\nexports.named = 4;\n' }, { type: "commonjs" });
 
