@@ -88,16 +88,29 @@ export const CASES = [
 // Expected for every number: rounded to six digits that count, without zeros at the end. Below 0.0001 and from 1000000 on it is written with
 // an exponent of at least two digits. CSSOM asks for six decimals and no exponent (https://drafts.csswg.org/cssom/#serialize-a-css-component-value),
 // so the recording decides.
+// The first recording showed that a length in px loses what is after its seventh decimal, unless it is written with an exponent. NEAR has the
+// cases for that, written before the second recording. ONE_OF_TWO is exactly between two numbers: Chrome does not round it the same way everywhere.
 const NUMBERS_READ = [
   ["0.1", "0.1"], ["0.50", "0.5"], ["+3", "3"], [".25", "0.25"], ["0.1234567", "0.123457"], ["-27.9544854783533", "-27.9545"], ["99.99999999", "100"], ["148.33333333333331", "148.333"],
   ["1234.5678", "1234.57"], ["12345.678", "12345.7"], ["123456.78", "123457"], ["999999", "999999"], ["999999.4", "999999"], ["999999.6", "1e+06"], ["1000000", "1e+06"], ["1234567", "1.23457e+06"],
   ["0.001", "0.001"], ["0.0001", "0.0001"], ["0.00012345678", "0.000123457"], ["0.00009999999", "0.0001"], ["0.00005", "5e-05"], ["-0.0000123456789", "-1.23457e-05"], ["1.5e-7", "1.5e-07"], ["2e2", "200"],
-  ["1e-12", "1e-12"], ["0", "0"], ["-0", "0"], ["0.1234565", "0.123457"], ["2.0000005", "2"], ["1.0000050000001", "1.00001"],
+  ["1e-12", "1e-12"], ["0", "0"], ["-0", "0"], ["2.0000005", "2"], ["1.0000050000001", "1.00001"],
 ];
+const LOSSY = { "0.00012345678": "0.0001234", "0.00009999999": "9.99e-05", "-0.0000123456789": "-1.23e-05" };
+const inPixels = ([text, back]) => [text, LOSSY[text] ?? back];
+/** The text, what comes back of it in px, and what in every other unit. */
+const NEAR = [
+  ["0.01234567", "0.0123456", "0.0123457"], ["-0.05678999", "-0.0567899", "-0.05679"], ["0.00345678912", "0.0034567", "0.00345679"], ["0.123456789", "0.123457", "0.123457"], ["0.000000123456", "1e-07", "1.23456e-07"],
+  ["0.00000001", "0", "1e-08"], ["-0.00000001", "0", "-1e-08"], ["1.23456789e-2", "0.0123457", "0.0123457"], ["3.4567891e-5", "3.45679e-05", "3.45679e-05"], ["0.0999999999", "0.0999999", "0.1"],
+];
+export const ONE_OF_TWO = [["opacity", "0.1234565"], ["left", "0.1234565px"], ["transform", "rotate(0.1234565deg)"], ["transform", "translateX(0.1234565px)"], ["left", "100000.5px"], ["opacity", "100000.5"]];
 export const READS = [
+  ...NEAR.flatMap(([text, back]) => [["left", `${text}px`, `${back}px`], ["transform", `translateX(${text}px)`, `translateX(${back}px)`], ["transform", `translate3d(${text}px, 1px, ${text}px)`, `translate3d(${back}px, 1px, ${back}px)`]]),
+  ...NEAR.flatMap(([text, , back]) => [["left", `${text}%`, `${back}%`], ["top", `${text}em`, `${back}em`], ["top", `${text}rem`, `${back}rem`], ["top", `${text}vw`, `${back}vw`], ["top", `${text}vh`, `${back}vh`]]),
+  ...NEAR.flatMap(([text, , back]) => [["opacity", text, back], ["transform", `translateY(${text}%)`, `translateY(${back}%)`], ["transform", `rotate(${text}deg)`, `rotate(${back}deg)`], ["transform", `scale(${text})`, `scale(${back})`]]),
   ...NUMBERS_READ.map(([text, back]) => ["opacity", text, back]),
-  ...NUMBERS_READ.map(([text, back]) => ["left", `${text}px`, `${back}px`]),
-  ...NUMBERS_READ.map(([text, back]) => ["transform", `translateX(${text}px)`, `translateX(${back}px)`]),
+  ...NUMBERS_READ.map(inPixels).map(([text, back]) => ["left", `${text}px`, `${back}px`]),
+  ...NUMBERS_READ.map(inPixels).map(([text, back]) => ["transform", `translateX(${text}px)`, `translateX(${back}px)`]),
   ...NUMBERS_READ.map(([text, back]) => ["transform", `rotate(${text}deg) scale(${text})`, `rotate(${back}deg) scale(${back})`]),
   ["transform", "translateX(0)", "translateX(0px)"],
   ["transform", "translate(1.23456789px, 0)", "translate(1.23457px, 0px)"],
