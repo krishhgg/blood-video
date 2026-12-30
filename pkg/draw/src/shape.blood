@@ -205,8 +205,10 @@ pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.co
 }
 
 /// The sides of a clip on the surface, the quarters where we put them, those where Chromium may put them, and how far it
-/// may be from our places before it rounds. That is not `known` if a number on the way loses digits in an `f32`.
-priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4], known: bool }
+/// may be from our places before it rounds. That is not `known` if a number on the way loses digits in an `f32`. A clip is
+/// `settled` if it is a box, all its quarters are whole and no other quarter is near: then `sides_of_clip` takes the quarters,
+/// and the exact places do not matter.
+priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4], known: bool, settled: bool }
 
 /// None if the clip is turned, or if it cannot be drawn.
 priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>) -> Option<Doubt> {
@@ -232,7 +234,8 @@ priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.T
         // With one transform an exact tie is sure.
         if gap <= away[i] && (open.len() > 1 || gap > 0.0) { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
     }
-    .Some(Doubt { sides, ours, others, away, known: one && two && product_keeps_digits(open) })
+    let settled = square && others == ours && ours.all { v => v == v.floor() }
+    .Some(Doubt { sides, ours, others, away, settled, known: one && two && product_keeps_digits(open) })
 }
 
 /// The place of a point on the surface if nothing could cancel out: with the absolute value of every number. Whatever the
@@ -286,7 +289,7 @@ priv fn rounding_of(largest: f64, transforms: u64) -> f64 {
 
 /// The most that one of these pixels can differ.
 priv fn most_change(d: Doubt, columns: Vec<f64>, rows: Vec<f64>) -> u32 {
-    if columns.is_empty() || rows.is_empty() { return 0 }
+    if d.settled || columns.is_empty() || rows.is_empty() { return 0 }
     let most = 0.0f64
     for i in 0..4u64 {
         let near = (if i % 2 == 0 { columns } else { rows }).any { at => at <= d.sides[i] + d.away[i] && at + 1.0 >= d.sides[i] - d.away[i] }
