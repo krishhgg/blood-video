@@ -2,7 +2,7 @@ namespace bvideo.cli
 
 /// `yes` or `no`, or what is reported.
 priv fn replaces(output: str, entry: str, argument: Option<bool>, command: Option<ForCommand>) -> str needs { std.sys.Fs } {
-    match try may_replace(output, entry, argument, command) {
+    match try may_replace(if output.ends_with(".webm") { .Webm } else { .Png }, output, entry, argument, command) {
         .Ok(yes) => if yes { "yes" } else { "no" },
         .Err(s) => "${s.list[0].diagnostic.code} ${s.list[0].diagnostic.fix}",
     }
@@ -25,6 +25,10 @@ test "older frames stay if there is a config and nobody has read whether it keep
         for (overwrite, answer) in [(Option<bool>.None, "yes"), (.Some(true), "yes"), (.Some(false), "no")] {
             assert replaces("/old", config, .None, .Some(ForCommand { overwrite })) == answer
         }
+        // A video is a file.
+        std.sys.Fs.write("/old.webm", [])?
+        assert replaces("/old.webm", config, .None, .None) == "BV6020 Give --overwrite to replace it, or the name of a new file."
+        assert (replaces("/old.webm", plain, .None, .None), replaces("/new.webm", config, .None, .None)) == ("yes", "no")
         // A bundle inside the project has the same config above it.
         std.sys.Fs.make_dir_all("/config/build")?
         assert replaces("/old", "/config/build", .None, .None) == ask

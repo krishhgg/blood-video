@@ -2,15 +2,16 @@
 /// not follow: https://www.remotion.dev/docs/cli/render.
 namespace bvideo.cli
 
-pub const USAGE: str = r#"Renders a video project to PNG files.
+pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files.
 
   blood-video render <entry> [<composition>] [<output>] [options]
 
 <entry>        The project's entry file, such as src/index.ts, or a folder with a bundle.json.
                This version does not look for it.
 <composition>  Its id. It can be left out if the project has only one.
-<output>       A folder for PNG frames. It has to end with a slash, such as frames/.
-               This version cannot write video files yet.
+<output>       A video such as film.webm, with VP9 and without sound. Only on Linux.
+               Or a folder for PNG frames. It has to end with a slash, such as frames/.
+               This version cannot write .mp4 files yet.
 
   --props <JSON or file.json>   props over the composition's defaultProps
   --frames <first>-<last>       only these frames, both included. 100- goes on to the end, and 5 is one frame
@@ -63,6 +64,8 @@ pub struct Options {
     pub warnings: Vec<bvideo.render.Found> = []
     /// The same command with a folder of PNG files as its output.
     pub with_pictures: str = ""
+    /// The same with a WebM file.
+    pub with_webm: str = ""
 }
 
 /// More would only wait for each other.
@@ -269,12 +272,17 @@ priv fn folder_for(output: str) -> str {
     if name.is_empty() || name.ends_with("/") { "${name}frames/" } else { "$name/" }
 }
 
-/// The command with another output. Props that are written in it are left out, because they can hold something private.
+/// The command with another output, which decides the codec. Props that are written in it are left out, because they can
+/// hold something private.
 priv fn with_output(args: Vec<str>, old: Option<str>, new: str) -> str {
     let out = "blood-video render"
     let is_done = false
     let hide_next = false
+    let skip_next = false
     for arg in args {
+        if skip_next { skip_next = false; continue }
+        if arg == "--codec" { skip_next = true; continue }
+        if arg.starts_with("--codec=") { continue }
         if hide_next && arg.contains("{") { out.push(" ..."); hide_next = false; continue }
         hide_next = arg == "--props"
         if arg.starts_with("--props=") && arg.contains("{") { out.push(" --props=..."); continue }
@@ -300,7 +308,7 @@ priv fn kind_of(output: str) -> Result<(Kind, str), bvideo.render.Found> {
     }
     if output.ends_with(".mp4") { return .Ok((.Mp4, output.clone())) }
     if output.ends_with(".webm") { return .Ok((.Webm, output.clone())) }
-    .Err(bad(shown(output), "no output of this kind can be made", "Give a folder for PNG files, with a slash at its end, such as frames/."))
+    .Err(bad(shown(output), "no output of this kind can be made", "Give a video such as film.webm, or a folder for PNG files with a slash at its end, such as frames/."))
 }
 
 /// Whether the last word about --json is yes. It counts too if other arguments are wrong.
@@ -355,10 +363,12 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
         } else if r.o.kind == .Png {
             r.differs("--codec", "a folder of PNG files is made")
         } else if kind != .Some(r.o.kind) && r.wrong.is_empty() {
-            r.wrong.push(bad("--codec", "this is another format than the one that the output's name stands for", "Use .mp4 for h264 and .webm for vp9."))
+            r.wrong.push(bad("--codec", "$codec does not fit to ${shown(r.o.output)}", "Use a name with .mp4 for h264 and one with .webm for vp9."))
         }
     }
-    r.o.with_pictures = with_output(args, r.output, folder_for(r.o.output))
+    let folder = folder_for(r.o.output)
+    r.o.with_pictures = with_output(args, r.output, folder)
+    r.o.with_webm = with_output(args, r.output, "${folder[0..folder.len() - 1]}.webm")
     if !r.wrong.is_empty() { fail BadUsage { wrong: r.wrong } }
     r.o
 }
@@ -494,6 +504,41 @@ test "the codec has to fit to the name of the output" {
     for args in [["A", "a.mp4", "--codec=h264"].to_vec(), ["A", "a.webm", "--codec=vp9"].to_vec()] { assert warned(args)?.is_empty() }
     assert warned(["A", "f/", "--codec=h264"])? == ["--codec"]
     for args in [["A", "a.mp4", "--codec=vp9"].to_vec(), ["A", "a.webm", "--codec=h264"].to_vec(), ["A", "a.mp4", "--codec=prores"].to_vec(), ["A", "f/", "--codec=gif"].to_vec()] { assert wrong(args)? == ["--codec"] }
+    let said = try { let _ = read(["A", "film.webm", "--codec=h264"])?; "" } catch { BadUsage { wrong } => wrong[0].diagnostic.message.clone(), e => fail e }
+    assert said == "h264 does not fit to film.webm"
+}
+
+/// The arguments that a shell makes of a line with single quotes and `\\'`.
+priv fn typed(line: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    let is_quoted = false
+    let is_escaped = false
+    for c in line.chars() {
+        if is_escaped { word.push_char(c); is_escaped = false }
+        else if c == '\'' { is_quoted = !is_quoted }
+        else if c == '\\' && !is_quoted { is_escaped = true }
+        else if c == ' ' && !is_quoted { out.push(word.clone()); word = "" }
+        else { word.push_char(c) }
+    }
+    out.push(word)
+    out
+}
+
+test "each command that is shown can be read again" {
+    for (args, webm) in [
+        (["A", "a.mp4", "--codec=h264"].to_vec(), "a.webm"), (["my film.ts", "A", "it's here/a b.mp4"].to_vec(), "it's here/a b.webm"), (["A", "--output=my a.mp4", "--frames=0-9"].to_vec(), "my a.webm")
+        (["A", "a.mp4", "--props", "it's \"mine\".json"].to_vec(), "a.webm"), (["A", "a.mp4", "--props={\"name\": \"it's a b\"}"].to_vec(), "a.webm"), (["A", "a.mp4", "--props", "{\"name\": \"it's a b\"}", "--json"].to_vec(), "a.webm")
+        (["A"].to_vec(), "out/A.webm")
+    ] {
+        let o = read(args)?
+        for (command, kind, output) in [(o.with_webm, Kind.Webm, webm.clone()), (o.with_pictures, Kind.Png, without_ending(webm))] {
+            let words = typed(command)
+            assert words[0..2] == ["blood-video", "render"]
+            let again = read(words.slice(2, words.len()))?
+            assert again.kind == kind && again.output == output && again.composition == o.composition && again.entry == o.entry
+        }
+    }
 }
 
 test "the command with pictures can be typed, and shows no props" {
@@ -501,9 +546,14 @@ test "the command with pictures can be typed, and shows no props" {
     assert read(["my film.ts", "A", "it's.webm"])?.with_pictures == "blood-video render 'my film.ts' A 'it'\\''s/'"
     assert read(["A"])?.with_pictures == "blood-video render A --output=out/A/"
     for (output, folder) in [(".mp4", "frames/"), ("/.mp4", "/frames/"), ("out/.webm", "out/frames/")] { assert read(["A", output.clone()])?.with_pictures == "blood-video render A $folder" }
+    for (output, film) in [(".mp4", "frames.webm"), ("out/.mp4", "out/frames.webm"), ("a.mp4", "a.webm")] { assert read(["A", output.clone()])?.with_webm == "blood-video render A $film" }
     assert read(["A", "--output=a.mp4"])?.with_pictures == "blood-video render A --output=a/"
     assert read(["A", "--output", "a.mp4"])?.with_pictures == "blood-video render A --output a/"
     for args in [["A", "a.mp4", "--props", "{\"key\":\"SECRET\"}"].to_vec(), ["A", "a.mp4", "--props={\"key\":\"SECRET\"}"].to_vec()] { assert !read(args)?.with_pictures.contains("SECRET") }
     assert read(["A", "a.mp4", "--props=a.json"])?.with_pictures == "blood-video render A a/ --props=a.json"
+    for args in [["A", "a.mp4", "--codec", "h264", "--json"].to_vec(), ["A", "--codec=h264", "a.mp4", "--json"].to_vec()] {
+        let o = read(args)?
+        assert o.with_webm == "blood-video render A a.webm --json" && o.with_pictures == "blood-video render A a/ --json"
+    }
     assert wrong(["A", "f/", "x", "{\"key\":\"SECRET\"}"])? == ["x", "argument"]
 }
