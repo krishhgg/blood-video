@@ -100,3 +100,4 @@ function series(seed, count) {
   return Array.from({ length: count }, () => [anyDate(), one([DATE, TIME, BOTH]), anyOptions()]);
 }
 export const RANDOM = series(20261231, 3000);
+export const KEPT = series(30843, 3000);
