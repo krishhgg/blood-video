@@ -1255,12 +1255,12 @@
       "path": "root.12.0",
       "tag": "span",
       "display": "inline",
-      "box": { "x": -2, "y": 165, "width": 92.3125, "height": 62 },
+      "box": { "x": 1, "y": 165, "width": 92.3125, "height": 62 },
       "padding": [9, 0, 9, 0],
       "border": [0, 0, 0, 0],
       "fragments": [
-        { "x": 18.703125, "y": 165, "width": 71.609375, "height": 40 },
-        { "x": -2, "y": 187, "width": 33.484375, "height": 40 }
+        { "x": 21.703125, "y": 165, "width": 71.609375, "height": 40 },
+        { "x": 1, "y": 187, "width": 33.484375, "height": 40 }
       ],
       "text": [
         {
@@ -1268,16 +1268,16 @@
           "font": { "family": "\"PT Serif\"", "weight": "400", "size": 16, "lineHeight": "normal", "letterSpacing": 0, "kerning": "auto", "ascent": 17, "descent": 5 },
           "lines": [
             {
-              "x": 18.703125,
+              "x": 21.703125,
               "y": 174,
               "width": 20.234375,
               "height": 22,
               "baseline": 191,
               "text": "cd ",
               "glyphs": [
-                { "index": 0, "text": "c", "x": 18.703125, "width": 7.46875 },
-                { "index": 1, "text": "d", "x": 26.15625, "width": 8.890625 },
-                { "index": 2, "text": " ", "x": 35.03125, "width": 3.90625 }
+                { "index": 0, "text": "c", "x": 21.703125, "width": 7.46875 },
+                { "index": 1, "text": "d", "x": 29.15625, "width": 8.890625 },
+                { "index": 2, "text": " ", "x": 38.03125, "width": 3.90625 }
               ]
             }
           ]
@@ -1287,34 +1287,34 @@
           "font": { "family": "\"PT Serif\"", "weight": "400", "size": 16, "lineHeight": "normal", "letterSpacing": 0, "kerning": "auto", "ascent": 17, "descent": 5 },
           "lines": [
             {
-              "x": 52.9375,
+              "x": 55.9375,
               "y": 174,
               "width": 37.375,
               "height": 22,
               "baseline": 191,
               "text": " gj yq",
               "glyphs": [
-                { "index": 0, "text": " ", "x": 52.9375, "width": 3.890625 },
-                { "index": 1, "text": "g", "x": 56.8125, "width": 8.4375 },
-                { "index": 2, "text": "j", "x": 65.234375, "width": 4.625 },
-                { "index": 3, "text": " ", "x": 69.84375, "width": 3.90625 },
-                { "index": 4, "text": "y", "x": 73.734375, "width": 7.796875 },
-                { "index": 5, "text": "q", "x": 81.515625, "width": 8.796875 }
+                { "index": 0, "text": " ", "x": 55.9375, "width": 3.890625 },
+                { "index": 1, "text": "g", "x": 59.8125, "width": 8.4375 },
+                { "index": 2, "text": "j", "x": 68.234375, "width": 4.625 },
+                { "index": 3, "text": " ", "x": 72.84375, "width": 3.90625 },
+                { "index": 4, "text": "y", "x": 76.734375, "width": 7.796875 },
+                { "index": 5, "text": "q", "x": 84.515625, "width": 8.796875 }
               ]
             },
             {
-              "x": -2,
+              "x": 1,
               "y": 196,
               "width": 33.484375,
               "height": 22,
               "baseline": 213,
               "text": "gj yq",
               "glyphs": [
-                { "index": 7, "text": "g", "x": -2, "width": 8.421875 },
-                { "index": 8, "text": "j", "x": 6.40625, "width": 4.625 },
-                { "index": 9, "text": " ", "x": 11.015625, "width": 3.90625 },
-                { "index": 10, "text": "y", "x": 14.90625, "width": 7.8125 },
-                { "index": 11, "text": "q", "x": 22.703125, "width": 8.78125 }
+                { "index": 7, "text": "g", "x": 1, "width": 8.421875 },
+                { "index": 8, "text": "j", "x": 9.40625, "width": 4.625 },
+                { "index": 9, "text": " ", "x": 14.015625, "width": 3.90625 },
+                { "index": 10, "text": "y", "x": 17.90625, "width": 7.8125 },
+                { "index": 11, "text": "q", "x": 25.703125, "width": 8.78125 }
               ]
             }
           ]
@@ -1325,11 +1325,11 @@
       "path": "root.12.0.0",
       "tag": "img",
       "display": "inline",
-      "box": { "x": 38.9375, "y": 181, "width": 14, "height": 10 },
+      "box": { "x": 41.9375, "y": 181, "width": 14, "height": 10 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "fragments": [
-        { "x": 38.9375, "y": 181, "width": 14, "height": 10 }
+        { "x": 41.9375, "y": 181, "width": 14, "height": 10 }
       ]
     },
     {
