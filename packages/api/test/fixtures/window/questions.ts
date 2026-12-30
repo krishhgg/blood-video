@@ -68,6 +68,21 @@ export const ABORTING: [code: string, answer: unknown][] = [
   ["['new AbortSignal()', 'AbortController()'].map((code) => { try { return (0, eval)(code); } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
   ["(() => { const c = new AbortController(); try { window.addEventListener('resize', () => {}, { signal: 1 }); } catch (error) { return error.name; } })()", "TypeError"],
 ];
+const XHTML = "http://www.w3.org/1999/xhtml";
+/** Elements that are in no page. https://dom.spec.whatwg.org/#dom-document-createelement and https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext */
+export const DETACHED: [code: string, answer: unknown][] = [
+  ["[document.createElement('div'), document.createElement('DIV'), document.createElement('my-part')].map((e) => [e.tagName, e instanceof HTMLElement])", [["DIV", true], ["DIV", true], ["MY-PART", true]]],
+  [`[document.createElementNS('${XHTML}', 'p'), document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')].map((e) => [e.tagName, e instanceof HTMLElement, e instanceof SVGElement])`, [["P", true, false], ["linearGradient", false, true]]],
+  ["document.createElement('div') === document.createElement('div')", false],
+  ["((e) => [e.style.opacity, e.getAttribute('id'), e.textContent])(document.createElement('div'))", ["", null, ""]],
+  ["((s) => ['transform', 'perspective', 'transformOrigin', 'WebkitTransform', 'MozTransform', 'OTransform', 'msTransform', 'nope'].map((name) => name in s))(document.createElement('div').style)", [true, true, true, true, false, false, false, false]],
+  ["((e) => { e.style.transform = 'translateX(5px)'; e.setAttribute('id', 'a'); e.textContent = 'x'; return [e.style.transform, e.getAttribute('id'), e.textContent]; })(document.createElement('div'))", ["translateX(5px)", "a", "x"]],
+  // It takes the place of everything that was there.
+  ["((s) => { s.left = '1px'; s.cssText = 'opacity: 0.5; TOP:5px;; width : 10px; --a: x;y'; return [s.left, s.opacity, s.top, s.width, s.getPropertyValue('--a')]; })(document.createElement('div').style)", ["", "0.5", "5px", "10px", "x"]],
+  ["((s) => { s.cssText = 'opacity: 0.5'; s.cssText = ''; return s.opacity; })(document.createElement('div').style)", ""],
+  ["((s) => { s.cssText = 'nope: 1; top: 5px; top: 6px'; return s.top; })(document.createElement('div').style)", "6px"],
+  ["['', 'a b', '1a', '<p>'].map((name) => { try { document.createElement(name); } catch (error) { return error.name; } })", ["InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError"]],
+];
 
 /**
  * A script of the page adds a listener for each of these three events to the window and to the document. What they hear, in order, as
