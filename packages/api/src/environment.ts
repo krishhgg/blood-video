@@ -12,7 +12,7 @@ import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, re
 import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
-import { DOCUMENT_METHODS } from "./window-names.ts";
+import { DOCUMENT_METHODS, DOCUMENT_VALUES } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -718,11 +718,13 @@ const parts = new WeakSet<object>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
 /** An object whose missing parts are reported instead of being undefined. */
-export function only(name: string, known: object, message: string, fix: string): object {
+/** `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too. */
+export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
   const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
-    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
+    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
+    has: (target, part) => part in target || (typeof part === "string" && isThere?.(part) === true),
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
@@ -814,9 +816,12 @@ function ownConsole(): object {
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
+const documentNames = new Set(`${DOCUMENT_METHODS} ${DOCUMENT_VALUES}`.replaceAll(".", "").trim().split(/\s+/));
+/** paper asks for `document.get` while it loads, and a browser has no such name. A name of every object, such as `toString`, is there. */
+const isInDocument = (part: string): boolean => documentNames.has(part) || part in Object.prototype;
 const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
 /** For what needs the elements, whose file needs this one. */
-export const addToDocument = (more: object): void => void Object.assign(documentParts, more);
+export const addToDocument = (more: object): void => void Object.defineProperties(documentParts, Object.getOwnPropertyDescriptors(more));
 export const addToBody = (more: object): void => void Object.assign(bodyParts, more);
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
@@ -837,7 +842,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS, timeFollowsVideo ? isInDocument : undefined),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

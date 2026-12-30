@@ -14,6 +14,11 @@ const EVENTS = ["DOMContentLoaded", "load", "pageshow"];
 let listeners: readonly Listener[] = [];
 /** The event that is being sent, or was sent last, as an index of EVENTS. */
 let at = -1;
+/**
+ * What `document.readyState` says: https://html.spec.whatwg.org/multipage/parsing.html#the-end. It changes just before the first two events.
+ * Recorded in Remotion 4.0.550: "loading" at the top of a module and in its promise jobs, and "complete" in a component.
+ */
+export const readyState = (): string => (at < 0 ? "loading" : at === 0 ? "interactive" : "complete");
 /** Who still has to hear it. */
 let waiting: Listener[] = [];
 

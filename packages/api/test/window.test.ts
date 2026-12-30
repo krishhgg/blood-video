@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, CUES, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAMES, NAVIGATOR } from "./fixtures/window/questions.ts";
+import { ABORTING, CUES, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAMES, NAVIGATOR, NOT_THERE } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -33,6 +33,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   ...Object.fromEntries(IN_BODY.map((one, at) => [`inBody${at}`, one])),
   ...Object.fromEntries(LISTS.map((one, at) => [`list${at}`, one])),
   ...Object.fromEntries(CUES.map((one, at) => [`cue${at}`, one])),
+  ...Object.fromEntries(NOT_THERE.map((one, at) => [`notThere${at}`, one])),
   ...Object.fromEntries(NAMES.map((one, at) => [`names${at}`, one])),
   ...Object.fromEntries(NAVIGATOR.map((one, at) => [`navigator${at}`, one])),
   // Not from the computer. The version is that of our reference Chromium.
@@ -44,6 +45,8 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   bareLook: ["[typeof localStorage, globalThis === window]", ["undefined", false]],
   defaultView: ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
   brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
+  // The bundler gives some of them another name in the script.
+  names: ["['getComputedStyle', 'AbortController', 'AbortSignal', 'DOMTokenList', 'IntersectionObserver', 'MessageChannel', 'MessagePort', 'NodeList', 'OffscreenCanvas', 'ResizeObserver', 'TextTrackCue', 'VTTCue'].filter((name) => window[name].name !== name)", []],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
@@ -81,6 +84,10 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   cueHandler: ["(new VTTCue(0, 1, 'a').onenter = () => {}, 1)", "VTTCue.onenter"],
   cueText: ["new VTTCue(0, 1, 'a').getCueAsHTML()", "VTTCue.getCueAsHTML()"],
   listSupports: ['document.createElement("p").classList.supports("a")', "DOMTokenList.prototype.supports"],
+  documentPart: ["document.cookie", "document.cookie"],
+  documentWrite: ["(document.madeUp = 1, 1)", "document.madeUp"],
+  schedulingPart: ["navigator.scheduling.other", "navigator.scheduling.other"],
+  listMadeUp: ["HTMLCollection.prototype.madeUp", "HTMLCollection.prototype.madeUp"],
   listItem: ["FileList.prototype.item", "FileList.prototype.item"],
   portClone: ["new MessageChannel().port1.postMessage(new Date(0))", "MessagePort.postMessage() of an object of a class"],
   portTransfer: ["new MessageChannel().port1.postMessage(1, [new MessageChannel().port1])", "MessagePort.postMessage() with a list"],
@@ -107,14 +114,17 @@ const script = await (async () => {
       const asked = [${MESSAGES.map(([code]) => `(a, b, channel, log) => { ${code} }`).join(",\n")}];
       const heard = [];
       const placeOf = (one) => (one === window ? "window" : one === document ? "document" : "other");
+      const states = early === "object" ? [document.readyState] : [];
       const hear = (event) => heard.push([event.type, placeOf(event.target), placeOf(event.currentTarget)].join(" "));
       const [w, d] = early === "object" ? [window, document] : [];
       if (early === "object") for (const type of ${JSON.stringify(LOADING)}) for (const target of [w, d]) if (target === w || type === "DOMContentLoaded") target.addEventListener(type, hear);
+      if (early === "object") for (const type of ["DOMContentLoaded", "load"]) w.addEventListener(type, () => states.push(document.readyState));
       const gone = () => heard.push("gone");
       if (early === "object") w.addEventListener("load", gone);
       if (early === "object") w.removeEventListener("load", gone);
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
+        states: () => h("p", null, JSON.stringify([...states, document.readyState])),
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
         /** Each question begins in an animation frame of its own, and is answered 60 ms later. */
         messages: ({ from }) => {
@@ -220,6 +230,7 @@ test("listeners from the top of a module hear once that the page has loaded, bef
   inBoth(async (show) => {
     for (const frame of [0, 1]) assert.deepEqual((await show("loaded", frame)).text, JSON.stringify(HEARD), String(frame));
   }));
+test("document.readyState follows these events", () => inBoth(async (show) => assert.equal((await show("states")).text, '["loading","interactive","complete","complete"]')));
 test("a listener that was added through a variable is called", () => inBoth(async (show) => assert.deepEqual(await show("hears"), { text: "resize,true,6", said: [] })));
 
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));

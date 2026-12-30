@@ -36,6 +36,8 @@ function inPage(questions, loading) {
   }
   const lists = kindsOfLists();
   const iterable = lists.filter((name) => window[name].prototype.values === Array.prototype.values);
+  const statics = new Set();
+  for (const name of Object.getOwnPropertyNames(window)) if (typeof window[name] === "function") for (const part of Object.getOwnPropertyNames(window[name])) statics.add(part);
   // Before the questions, because they change something. Without the names that every object has.
   const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
@@ -47,7 +49,7 @@ function inPage(questions, loading) {
   const inherited = [...new Set([...kinds.functions, ...kinds.values, ...kinds.attributes, ...kinds.readOnly])].filter((name) => !Object.hasOwn(window, name)).sort();
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods, documentValues]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, documentValues, inNavigator, lists, iterable, inherited, ...kinds };
+  const facts = { isSecure: isSecureContext, answers, documentMethods, documentValues, inNavigator, lists, iterable, statics: [...statics].filter((part) => /^[a-z]\w*$/.test(part) && !(part in Function.prototype)).sort(), inherited, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -126,6 +128,8 @@ try {
   console.log(`${asked.MESSAGES.length + QUESTIONS.length + asked.NAVIGATOR.length + 1 - wrong.length} of ${asked.MESSAGES.length + QUESTIONS.length + asked.NAVIGATOR.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
   const version = execFileSync(chrome, ["--version"], { encoding: "utf8" }).trim();
   const lines = (names) => names.join(" ").replace(/(.{1,150})(?: |$)/g, "$1\n").trimEnd();
+  /** Without the names that the renderer takes for code that makes style sheets. */
+  const dotted = (names) => lines(names).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)|[sS]tyle(?=Sheets)|parse(?=HTML)/g, "$&.");
   const text = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
 // The names that a page has in \`window\`, also those of the language.
 
@@ -149,12 +153,15 @@ ${lines(facts.lists)}\`;
 /** Those of them that also have \`keys\`, \`values\`, \`entries\` and \`forEach\`. The others have none of the four. */
 export const WINDOW_ITERABLE = \`
 ${lines(facts.iterable)}\`;
-/** The functions of \`document\`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
+/** What the functions and classes have themselves, all together: only names that begin with a small letter, and without what every function has. */
+export const WINDOW_STATICS = \`
+${dotted(facts.statics)}\`;
+/** The functions of \`document\`. The renderer takes some names here for code that makes style sheets, so they have a dot in them, also in the other lists. */
 export const DOCUMENT_METHODS = \`
-${lines(facts.documentMethods).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)/g, "$&.")}\`;
+${dotted(facts.documentMethods)}\`;
 /** What else \`document\` has. */
 export const DOCUMENT_VALUES = \`
-${lines([...new Set(facts.documentValues)])}\`;
+${dotted([...new Set(facts.documentValues)])}\`;
 `;
   const of = (is) => Object.keys(open.parts).filter((name) => open.parts[name].is === is).sort();
   // Not the number of cores, because navigator.ts has one of our own.
