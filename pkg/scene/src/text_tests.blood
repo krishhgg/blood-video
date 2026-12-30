@@ -269,9 +269,9 @@ test "absolute boxes in inline elements on one line are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }
 }
 
-/// 45 of them have something that is reported, and 50 are off by up to 1/32 px.
+/// 62 of them have something that is reported, and 54 are off by up to 1/32 px.
 test "spaces and line feeds that white-space keeps are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (991, 45, 50) }
+    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
 }
 
 test "borders, padding and margins in lines of text are as in Chromium" {
@@ -328,6 +328,9 @@ test "text that we cannot set as Chromium does is refused" {
             ("white-space: pre", "a <span style=\"white-space: pre\">b</span>", ""), ("white-space: pre", "a <span style=\"display: inline-block; white-space: normal\">b\tc</span>", ""),
             ("white-space: pre", "a\tb", "BV5001 white-space"), ("white-space: pre-wrap", "a\rb", "BV5001 white-space"), ("white-space: pre-line", "a\tb\rc", ""),
             ("white-space: break-spaces", "a", "BV2002 white-space: break-spaces"),
+            // Kerning between the last letter and spaces without room that go on in another element.
+            ("white-space: pre-wrap; width: 0; line-height: 30px", "  the   V   <span style=\"padding: 0 4px\">  </span>", "BV5001 white-space: pre-wrap"), ("white-space: pre-wrap; width: 20px", "the V <span> </span>a", "BV5001 white-space: pre-wrap"),
+            ("white-space: pre-wrap; width: 0", "the V     ", ""), ("white-space: pre-wrap; width: 0", "the n   <span>  </span>", ""), ("white-space: pre-wrap; width: 0; font-kerning: none", "the V   <span>  </span>", ""), ("white-space: pre-wrap; width: 90px", "the V   <span>  </span>", ""),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <span><div style=\"display: inline-block\">b</div></span>", ""), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
             ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", "BV5001 <img> among text"),
             // Letters whose case we do not know, and languages with rules of their own.

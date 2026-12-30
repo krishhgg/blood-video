@@ -514,6 +514,14 @@ test "the work of a line grows evenly with kept spaces" {
             assert_grows_evenly(fonts, "white-space: pre", one)?
         }
         assert_grows_evenly(fonts, "white-space: pre-wrap; width: 90px", "a  ${ONE_SIDE}b</span>$ONE_BOX")?
+        // Many boxes at one place, after as many spaces, on a line that is too long for its box only after them.
+        let steps: Vec<u64> = []
+        for count in [512u64, 1024] {
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; white-space: pre-wrap; width: 90px; font-size: 0\"><span style=\"padding-right: 99px\">a${repeated(" ", count)}${repeated(ONE_BOX, count)}  </span></div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            steps.push(laid.work)
+        }
+        assert steps[1] * 10 <= steps[0] * 23
     }
 }
 

@@ -370,6 +370,9 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         if write && p.keeps && s.wraps && row.width > inside.width && box_after_spaces(p, images, faces, first, end, inside.width, mut l)? is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between spaces, or between them and a line feed or the end of an element, is not supported if `white-space` keeps the spaces and they do not fit on the line", p.box_sources[source], "Put the box before the word, or remove the spaces.")
         }
+        if write && p.keeps && s.wraps && row.width > inside.width && has_kerned_spaces(p, images, faces, first, end, mut l)? is .Some(look) {
+            l.found.error("BV5001", "white-space: pre-wrap", "spaces at the end of a line that go on in another element are not supported if the last letter has kerning with them and they do not fit on the line", p.looks[look].source, "Put the spaces into one element, remove them, or set `font-kerning: none`.")
+        }
         let hanging = if p.keeps && s.wraps { hanging_width(p, images, faces, first, end, row.width - inside.width, mut l)? } else { 0 }
         let free = std.num.max(inside.width - row.width + hanging, 0)
         let x = inside.x + align_by(s.align, free)
@@ -1126,18 +1129,44 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
     .None
 }
 
+/// The element with the last letter of a line, if kept spaces come after it in the same text and then in another one, and
+/// there is kerning between the letter and them. If they have no room, Chromium leaves that kerning out in some lines and
+/// not in others, and we do not know when. In 2,400 recorded layouts that alone was off, in 247 of them.
+/// 40 of these are the last ones in `testdata/spaces.txt`.
+priv fn has_kerned_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    // Where the word ends.
+    let word = end.seen
+    while word > first.1 && p.text.byte(word - 1) == ' ' { word -= 1 }
+    if word == end.seen || word == first.1 || word == end.spaces { return .None }
+    for i in first.0..end.stop {
+        let .Text { from, to, look, .. } = p.parts[i] else { continue }
+        if to < word { continue }
+        if from >= word || to == word || to >= end.seen { break }
+        let own = End { seen: to, past: to, next: to, reset: to, spaces: 0, is_split: false, ..end }
+        let kerned = width_of(p, images, faces, first.0, first.1, own, mut l)?
+        // Two widths instead of one are rounded up one time more.
+        if (width_of(p, images, faces, first.0, first.1, End { spaces: word, is_split: true, ..own }, mut l)? - kerned).abs() > 1 { return .Some(look) }
+        break
+    }
+    .None
+}
+
 /// An absolute box after kept spaces that have no room, with another space or a forced break after it, or at the end
 /// of the text in an element that starts there, as its place in `box_sources`. Chromium then goes on in the next line
 /// right before or after the box: `testdata/spaces.txt`.
 priv fn box_after_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
     let start: Option<u64> = .None
+    // The place that was measured last. Many boxes can be there.
+    let measured = 0u64
     for part in p.parts[first.0..end.stop] {
         if part is .Open { at, .. } { start = .Some(at) }
         let .Box { at, source, .. } = part else { continue }
+        if at == measured { continue }
         if at > end.next || (at == end.next && at < p.text.len()) { break }
         if at <= first.1 || p.text.byte(at - 1) != ' ' { continue }
         if if at == p.text.len() { start != .Some(at) } else { p.text.byte(at) != ' ' && p.text.byte(at) != 0x0A } { continue }
         let width = width_of(p, images, faces, first.0, first.1, End { seen: at, past: at, reset: at, ..end }, mut l)?
+        measured = at
         if width - images.right_at(p, first.0, at, true) > room { return .Some(source) }
     }
     .None
