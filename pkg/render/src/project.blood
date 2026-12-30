@@ -126,19 +126,39 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
 }
 
 /// A runtime in which the project has been loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(engine)?
-    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { Stopped } {
+    let rt = match move try bvideo.js.Runtime.open(engine) { .Ok(rt) => move rt, .Err(e) => fail Stopped { list: [explain(e)] } }
+    if (try rt.load_key(p.script)) is .Err(e) {
+        let stop = why_not_loaded(mut rt, e)
+        bvideo.js.Runtime.close(move rt)
+        fail stop
+    }
     rt
+}
+
+/// What the project noted before its load failed, and what stopped it at the end. The writing API knows more of a refusal than its text.
+priv fn why_not_loaded(mut rt: bvideo.js.Runtime, e: bvideo.js.Error) -> Stopped needs { bvideo.js.Engine } {
+    let own = explain(e)
+    let said = rt.load_problems() ?? return Stopped { list: [own] }
+    let (list, is_explained) = try { read_load_problems(said)? } catch { std.json.Bad { .. } => return Stopped { list: [own] } }
+    if is_explained && !list.is_empty() {
+        let last = list.len() - 1
+        list[last].stack = own.stack
+    } else { list.push(own) }
+    Stopped { list }
+}
+
+priv fn read_load_problems(said: str) -> (Vec<Found>, bool) fails { std.json.Bad } {
+    let c = std.json.Cursor.new(std.bytes.of_str(said))
+    let is_explained = c.field("explained")?.decode<bool>()?
+    (problems_of(c, "")?, is_explained)
 }
 
 /// The composition with this id. `props` is JSON.
 pub fn Project.composition(p: Project, props: str, id: str) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
-    let list = try {
-        let rt = p.content.open_runtime(ENGINE)?
-        defer bvideo.js.Runtime.close(move rt)
-        rt.compositions(props)?
-    } catch { e => fail Stopped { list: [explain(e)] } }
+    let rt = p.content.open_runtime(ENGINE)?
+    defer bvideo.js.Runtime.close(move rt)
+    let list = rt.compositions(props) catch { e => fail Stopped { list: [explain(e)] } }
     choose(list, id)?
 }
 

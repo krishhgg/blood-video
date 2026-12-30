@@ -223,6 +223,12 @@ test "a project that cannot be loaded says that no frame was checked" {
             assert [f.diagnostic.code.clone() for f in found] == ["BV3030", "BV3032"]
             assert found[0].diagnostic.message.contains("at the start") && errors_in(found) == 2
         }
+        // What the writing API knows of it comes instead of the bare text.
+        let known = "bloodVideo.onFailedLoad(() => ({ diagnostics: [{ code: 'BV3007', severity: 'error', feature: 'document.body', message: 'it is not here', source: null, fix: 'Leave it out.' }], explained: true }))"
+        write_bundle(dir.path(), std.bytes.of_str("$known; throw new Error('raw')"), [])?
+        let other = open_project(dir.path())?
+        defer Project.close(move other)
+        for workers in [1u64, 4] { assert ["${f.diagnostic.code} ${f.diagnostic.feature}" for f in other.check(film(12)?, "{}", 0, 11, workers)?] == ["BV3007 document.body", "BV3032 render"] }
     }
 }
 
