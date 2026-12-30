@@ -1,0 +1,39 @@
+/// Attributes that draw nothing. The names are those of the HTML standard of 21 December 2026: the tables of attributes and event handlers in
+/// https://html.spec.whatwg.org/multipage/indices.html, the old ones in "Non-conforming features" of /obsolete.html, and those that "Rendering"
+/// (/rendering.html) still follows on `<font>`, `<frame>` and `<marquee>`. The result was compared with Chromium in `testdata/attributes.tsv`.
+namespace bvideo.scene
+
+/// Defined for every element, or for `<div>` or `<span>`.
+priv const FOR_DIVS: [str; 38] = [
+    "accesskey", "align", "autocapitalize", "autocorrect", "autofocus", "class", "contenteditable", "contextmenu", "customelementregistry", "datafld",
+    "dataformatas", "datasrc", "dir", "draggable", "dropzone", "enterkeyhint", "headingoffset", "headingreset", "hidden", "id", "inert", "inputmode",
+    "is", "itemid", "itemprop", "itemref", "itemscope", "itemtype", "lang", "nonce", "popover", "slot", "spellcheck", "style", "tabindex", "title",
+    "translate", "writingsuggestions",
+]
+
+/// Defined, but not for `<div>` or `<span>`. For these two, "Rendering" gives a meaning to no attribute but `align` and those for all elements.
+priv const FOR_OTHERS: [str; 175] = [
+    "abbr", "accept", "accept-charset", "action", "alink", "allow", "allowfullscreen", "allowtransparency", "alpha", "alt", "archive", "as", "async",
+    "autocomplete", "autoplay", "axis", "background", "behavior", "bgcolor", "blocking", "border", "bordercolor", "bottommargin", "cellpadding",
+    "cellspacing", "char", "charoff", "charset", "checked", "cite", "classid", "clear", "closedby", "code", "codebase", "codetype", "color", "colorspace",
+    "cols", "colspan", "command", "commandfor", "compact", "content", "controls", "coords", "crossorigin", "data", "datapagesize", "datetime", "declare",
+    "decoding", "default", "defer", "direction", "dirname", "disabled", "download", "enctype", "event", "face", "fetchpriority", "for", "form",
+    "formaction", "formenctype", "formmethod", "formnovalidate", "formtarget", "frame", "frameborder", "framespacing", "headers", "height", "high",
+    "href", "hreflang", "hspace", "http-equiv", "imagesizes", "imagesrcset", "integrity", "ismap", "kind", "label", "language", "leftmargin", "link",
+    "list", "loading", "longdesc", "loop", "low", "lowsrc", "manifest", "marginheight", "marginwidth", "max", "maxlength", "media", "method", "methods",
+    "min", "minlength", "multiple", "muted", "name", "nohref", "nomodule", "noresize", "noshade", "novalidate", "nowrap", "open", "optimum", "pattern",
+    "ping", "placeholder", "playsinline", "popovertarget", "popovertargetaction", "poster", "preload", "profile", "readonly", "referrerpolicy", "rel",
+    "required", "rev", "reversed", "rightmargin", "rows", "rowspan", "rules", "sandbox", "scheme", "scope", "scrollamount", "scrolldelay", "scrolling",
+    "selected", "shadowrootclonable", "shadowrootcustomelementregistry", "shadowrootdelegatesfocus", "shadowrootmode", "shadowrootserializable",
+    "shadowrootslotassignment", "shape", "size", "sizes", "span", "src", "srcdoc", "srclang", "srcset", "standby", "start", "step", "summary", "switch",
+    "target", "text", "topmargin", "truespeed", "type", "typemustmatch", "urn", "usemap", "valign", "value", "version", "vlink", "vspace", "width", "wrap",
+]
+
+/// Whether a browser draws an element of HTML in the same way without this attribute. A style sheet can still ask for it.
+priv fn draws_nothing(tag: str, attribute: str) -> bool {
+    // In HTML, names are written in small letters. React hands on what the project wrote.
+    let name = attribute.lower()
+    // A name with a colon can stand in a namespace, as `xml:lang` does. One with "on" can be an event of another standard, and would run a script.
+    if name.contains(":") || name.starts_with("on") || holds(FOR_DIVS, name) { return false }
+    tag == "div" || tag == "span" || !holds(FOR_OTHERS, name)
+}

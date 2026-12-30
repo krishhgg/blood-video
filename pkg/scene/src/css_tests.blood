@@ -231,7 +231,7 @@ test "elements, attributes and classes" {
     assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
     assert element_refusals(element("img", fine, "")) == []
-    for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("width", "3")] {
+    for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("align", "right"), named("xml:lang", "ro"), named("onfoo", "1"), named("HIDDEN", "")] {
         assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
     }
     let found = Findings { list: [] }
@@ -288,3 +288,21 @@ test "long values take time in proportion" {
     let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32769) }], mut found)
     assert found.list.len() == 1
 }
+
+test "attributes that draw nothing are taken, and the others are reported" { provide { std.sys.Host } {
+    let (taken, refused) = (0u64, 0u64)
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/attributes.tsv")?.lines() {
+        if line.starts_with("#") { continue }
+        let p = line.split("\t")
+        // As the browser has it, and as the project wrote it.
+        let is_refused = !element_refusals(element(p[0], [named(p[2], p[3])], "")).is_empty()
+        assert element_refusals(element(p[0], [named(p[1], p[3])], "")).is_empty() != is_refused
+        // Whatever changes the picture in Chromium has to be reported.
+        assert p[4] == "same" || is_refused
+        assert "$line: $is_refused" == "$line: ${p[5] == "reported"}"
+        if is_refused { refused += 1 } else { taken += 1 }
+    }
+    assert (taken, refused) == (61, 8)
+    // React hands on what the project wrote, and a browser reads it in small letters.
+    for (tag, name) in [("p", "colSpan"), ("p", "bgColor"), ("img", "srcSet"), ("div", "contentEditable")] { assert !element_refusals(element(tag, [named(name, "2")], "")).is_empty() }
+} }

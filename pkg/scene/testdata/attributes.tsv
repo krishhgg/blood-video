@@ -1,0 +1,70 @@
+# Element, prop, the attribute that React 19.3.1 makes of it, value, whether the picture is the same without it, and what we do. Chromium 161.0.8219.4.
+div	videoWidth	videowidth	40	same	taken
+div	videoHeight	videoheight	40	same	taken
+div	active	active	40	same	taken
+div	isOpen	isopen	40	same	taken
+div	variant	variant	40	same	taken
+div	gap	gap	40	same	taken
+div	whileHover	whilehover	40	same	taken
+div	fill	fill	red	same	taken
+div	strokeWidth	stroke-width	40	same	taken
+div	data-x	data-x	40	same	taken
+div	bold	bold	40	same	taken
+div	mt	mt	40	same	taken
+div	font-size	font-size	40	same	taken
+div	color	color	red	same	taken
+span	color	color	red	same	taken
+div	size	size	7	same	taken
+span	size	size	7	same	taken
+div	width	width	50	same	taken
+span	width	width	50	same	taken
+div	height	height	20	same	taken
+span	height	height	20	same	taken
+div	type	type	circle	same	taken
+span	type	type	circle	same	taken
+div	bgcolor	bgcolor	red	same	taken
+span	bgcolor	bgcolor	red	same	taken
+div	border	border	5	same	taken
+span	border	border	5	same	taken
+div	background	background	/dot.png	same	taken
+span	background	background	/dot.png	same	taken
+div	face	face	monospace	same	taken
+span	face	face	monospace	same	taken
+div	cellPadding	cellpadding	9	same	taken
+span	cellPadding	cellpadding	9	same	taken
+div	direction	direction	rtl	same	taken
+span	direction	direction	rtl	same	taken
+div	wrap	wrap	off	same	taken
+span	wrap	wrap	off	same	taken
+div	value	value	3	same	taken
+span	value	value	3	same	taken
+div	valign	valign	bottom	same	taken
+span	valign	valign	bottom	same	taken
+div	nowrap	nowrap		same	taken
+span	nowrap	nowrap		same	taken
+div	hspace	hspace	9	same	taken
+span	hspace	hspace	9	same	taken
+div	text	text	red	same	taken
+span	text	text	red	same	taken
+div	cols	cols	2	same	taken
+span	cols	cols	2	same	taken
+div	disabled	disabled		same	taken
+span	disabled	disabled		same	taken
+p	videoWidth	videowidth	40	same	taken
+p	variant	variant	x	same	taken
+h1	videoWidth	videowidth	40	same	taken
+h1	variant	variant	x	same	taken
+a	videoWidth	videowidth	40	same	taken
+a	variant	variant	x	same	taken
+li	videoWidth	videowidth	40	same	taken
+li	variant	variant	x	same	taken
+img	videoWidth	videowidth	40	same	taken
+img	variant	variant	x	same	taken
+div	align	align	right	other	reported
+span	align	align	right	same	reported
+p	align	align	right	other	reported
+img	width	width	50	other	reported
+img	hspace	hspace	20	other	reported
+div	hidden	hidden		other	reported
+span	dir	dir	rtl	same	reported
+li	type	type	circle	other	reported
