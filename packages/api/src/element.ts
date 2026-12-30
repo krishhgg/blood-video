@@ -120,7 +120,7 @@ function reporting(report: Report, parts: Record<string, () => unknown>, other: 
 const nameOf = (part: string) => cssName(part.startsWith("webkit") ? part.replace(/^webkit(?=[A-Z])/, "Webkit") : part).name;
 /** For setProperty() and the like. */
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
-const NO_STYLES = words("cssText length item parentRule getPropertyPriority cssRules");
+const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
 
 function styleOf(node: HostElement, reportElement: Report): object {
   const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
