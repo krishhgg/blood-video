@@ -84,7 +84,7 @@ priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -
     let at: Option<u32> = .Some(first)
     let result: Result<(), Stopped> = try {
         let asks_time = false
-        let rt = job.project.open_runtime(job.engine, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
+        let rt = job.project.open_runtime(job.engine, job.props, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
         defer bvideo.js.Runtime.close(move rt)
         let buffer: Vec<u8> = []
         while at is .Some(n) {

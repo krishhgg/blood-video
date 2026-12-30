@@ -36,6 +36,12 @@ Exit codes: 0 passed, 1 failed, 2 could not compare.
 - The frames must be opaque.
 - It took 16 s for 90 pictures of 1920x1080 on a busy Linux arm64 machine.
 
+## WebM
+
+`--format webm` checks a WebM file with VP9. Without it, the file has to hold H.264 as described above. Everything else is the same, except the times.
+
+WebM usually stores times in whole milliseconds, so at 30 fps the pictures come at 0, 33 and 67 ms. Every picture, the last one too, must be within 1 ms of its exact time. Each time is compared with the exact one and not with the picture before, so a drift is found as soon as it reaches 1 ms.
+
 ## Tests
 
-`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. Slow fades without loss must pass, although their pictures hardly differ.
+`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. A WebM file must also fail with a picture 2 ms off, with a slow drift, and with the wrong container or codec. Slow fades without loss must pass, although their pictures hardly differ.

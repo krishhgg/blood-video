@@ -63,6 +63,25 @@ test "the check goes on after an error, and stops at a limit of time or memory o
     }
 }
 
+test "every worker loads the project with the props of the render" {
+    let body = "if (JSON.parse(given).title !== 'Hi') throw new Error('frame ' + frame + ' got ' + given)"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let script = scripted("", body)
+        write_bundle(dir.path(), std.bytes.of_str("const given = bloodVideo.inputProps; $script"), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        for workers in [1u64, 4] {
+            let video = film(8)?
+            assert p.check(mut video, "{\"title\":\"Hi\"}", 0, 7, workers, stop)? == []
+            assert short(p.check(mut video, "{}", 3, 3, workers, stop)?) == ["BV3030 JavaScript 3/1"]
+        }
+    }
+}
+
 test "a warning about the whole video comes once, as in its first frame, with any number of workers" {
     // As from the real runtime: once there, the warning stays, and names what was first in this worker.
     let body = "if (frame >= 5) { globalThis.first ??= frame; for (const [code, feature] of [['BV3017', 'random()'], ['BV3008', 'the time in a'], ['BV3008', 'the time in b']]) diagnostics.push({ code, severity: 'warning', feature, message: 'first seed ' + first, source: null, fix: '' }); } if (frame >= 9) for (const line of [1, 2]) diagnostics.push({ code: 'BV3003', severity: 'warning', feature: 'style', message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' });"
@@ -306,7 +325,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop }
             for k in 0..workers {
                 let asks_time = false
-                let rt = p.content.open_runtime(job.engine, mut asks_time)?
+                let rt = p.content.open_runtime(job.engine, job.props, mut asks_time)?
                 defer bvideo.js.Runtime.close(move rt)
                 let w = new_worker()
                 let at: Option<u32> = .Some(k.to_u32())
@@ -390,7 +409,7 @@ test "a composition whose numbers come from the time is read with the time of th
             write_bundle(dir.path(), std.bytes.of_str("$start bloodVideo.connect({ waitingFor: () => [], ${list.replace("() => [", "() => { $inside return [")} }, evaluate() {} })"), [])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            let c = p.composition("{}", .Some("A"), .Asks)?
+            let c = p.composition("{}", .Some("A"), .Asks)?.video
             assert c.width == 8 && c.time == .FollowsVideo
         }
     }

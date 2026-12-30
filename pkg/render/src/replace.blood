@@ -16,6 +16,23 @@ priv fn has_only_frames(folder: str) -> bool needs { std.sys.Fs } fails { std.sy
     true
 }
 
+/// The same as [[look_at_place]] for a file: only another file can be replaced.
+pub fn look_at_file(output: str, overwrite: bool) -> () needs { std.sys.Fs } fails { Stopped } {
+    let found = std.sys.Fs.stat(output) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return
+        e => fail disk(output, e)
+    }
+    if !overwrite { fail stopped(problem("BV6020", output, "something with this name exists", .Some("Give the name of a new file, or remove the old one."))) }
+    if found.kind != .File { fail stopped(problem("BV6020", output, "something with this name exists that is not a file, so it is not replaced", .Some("Give the name of a new file, or remove the old one."))) }
+}
+
+/// Makes the folder of a new file, if it is not there.
+pub fn prepare_folder_of(output: str) -> () needs { std.sys.Fs } fails { Stopped } {
+    let folder = std.path.parent(output) catch { std.NotFound { .. } => return }
+    if folder.is_empty() { return }
+    std.sys.Fs.make_dir_all(folder) catch { e => fail disk(folder, e) }
+}
+
 /// Fails if `output` cannot be the name of the new folder: with `overwrite` if anything but a folder of frames has it,
 /// and without it if anything has it, also a link to nothing. Says whether there is an old folder.
 pub fn look_at_place(output: str, overwrite: bool) -> bool needs { std.sys.Fs } fails { Stopped } {
