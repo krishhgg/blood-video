@@ -24,10 +24,10 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 60] = [
+priv const WITHOUT_EFFECT: [(str, str); 58] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
-    ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
@@ -265,12 +265,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.background = if c.style.background_is_current { current } else { read_color(mut v, current)? }
         },
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
-        "background" => {
-            let picture = if v.is_empty() { false } else { v.tokens[v.at] == .Open("linear-gradient") }
-            c.style.gradient = if picture { .Some(read_gradient(mut v, em, current)?) } else { .None }
-            c.style.background_is_current = false
-            if picture || v.take_word("none") { c.style.background = CLEAR } else { declare_one(mut c, "background-color", mut v)? }
-        },
+        "background" => read_background(mut v, em, current, mut c.style)?,
+        "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
@@ -802,7 +798,7 @@ priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue
 /// One or two values. Two words may come in either order.
 priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue } {
     let first = read_place(mut v, em)?
-    if v.is_empty() { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
+    if !at_place(v) { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
     let second = read_place(mut v, em)?
     let swapped = first.1 == .Vertical || second.1 == .Horizontal
     if swapped && (first.1 == .Horizontal || second.1 == .Vertical) { fail BadValue {} }
