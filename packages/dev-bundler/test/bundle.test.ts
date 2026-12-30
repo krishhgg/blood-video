@@ -1048,11 +1048,11 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
 
   const [warning, ...others] = await found({ ...use("@me/chart", "pie"), ...chart("@me/chart"), ...chart("pie"), ...reactIs("react-is", "18.3.1"), ...reactIs("pie/node_modules/react-is", "16.13.1") });
   assert.deepEqual([others.length, warning?.code, warning?.severity, warning?.feature], [0, "BV1022", "warning", "react-is 16.13.1, 18.3.1"]);
-  assert.match(warning?.message ?? "", /^used by @me\/chart, pie\. .* no element of React 19 for an element/);
+  assert.match(warning?.message ?? "", /^imported in the bundle by files of @me\/chart, pie\. .* no element of React 19 for an element/);
   assert.match(warning?.fix ?? "", /override react-is with version 19/);
   // Under another name, and used by the project itself.
   const own = await found({ ...reactIs("old-is", "17.0.2"), "src/index.ts": 'import { isElement } from "old-is";\nconsole.log(isElement({}));\n' });
-  assert.deepEqual(own.map(({ feature, message }) => [feature, message.split(".")[0]]), [["react-is 17.0.2", "used by this project"]]);
+  assert.deepEqual(own.map(({ feature, message }) => [feature, message.split(".")[0]]), [["react-is 17.0.2", "imported in the bundle by files of this project"]]);
 
   assert.deepEqual(await found({ ...use("pie"), ...chart("pie"), ...reactIs("react-is", "19.3.1") }), []);
   // This package was compared with old and new, in one version. Anyone else who uses the same copy is named.
@@ -1061,11 +1061,17 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
   const names = use("hoist-non-react-statics", "pie");
   const alone = use("hoist-non-react-statics");
   assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "16.13.1") }), []);
-  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.1"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 used by hoist-non-react-statics"]);
-  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "16.6.3") }), ["react-is 16.6.3 used by hoist-non-react-statics"]);
-  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 used by pie"]);
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.1"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 imported in the bundle by files of hoist-non-react-statics"]);
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "16.6.3") }), ["react-is 16.6.3 imported in the bundle by files of hoist-non-react-statics"]);
+  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 imported in the bundle by files of pie"]);
+  // A version that was not compared, because there is none.
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "18.3.1") }), []);
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "18.3.2") }), ["react-is 18.3.2 imported in the bundle by files of hoist-non-react-statics"]);
+  // The function that asks react-is is dropped, but its file stays. So the message only speaks of the import.
+  const half = npmPackage("half", { "index.js": 'import { isElement } from "react-is";\nexport const unused = (all) => all.filter(isElement);\nexport const cells = (all) => all;\n' }, { type: "module", sideEffects: false });
+  assert.deepEqual(await messages({ ...use("half"), ...half, ...reactIs("react-is", "18.3.1") }), ["react-is 18.3.1 imported in the bundle by files of half"]);
   // Another copy, and one that nothing but the tested package uses.
-  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1"), ...reactIs("pie/node_modules/react-is", "17.0.2") }), ["react-is 17.0.2 used by pie"]);
+  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1"), ...reactIs("pie/node_modules/react-is", "17.0.2") }), ["react-is 17.0.2 imported in the bundle by files of pie"]);
   // Installed, but used by nothing, or only by code for development.
   assert.deepEqual(await found(reactIs("react-is", "16.13.1")), []);
   const development = 'if (process.env.NODE_ENV !== "production") require("react-is").isElement({});\nexports.cells = (all) => all;\n';

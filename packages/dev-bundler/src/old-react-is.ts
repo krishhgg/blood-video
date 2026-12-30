@@ -13,11 +13,13 @@ interface Installed {
 }
 
 /**
- * hoist-non-react-statics 3.3.2 copies the same with every react-is from 16.7.0 to 18.3.1 as with 19.3.1. Compared on React
+ * hoist-non-react-statics 3.3.2 copies the same with each of these versions of react-is as with 19.3.1. Compared on React
  * 19.3.1, for all pairs of a class, a function, memo, forwardRef and memo(forwardRef()). Its older versions do not all pass.
  */
-const isUnharmed = (user: Installed | null, reactIs: string) =>
-  user?.name === "hoist-non-react-statics" && user.version === "3.3.2" && /^(16\.([7-9]|1[0-3])|17\.0|18\.[0-3])\.\d+$/.test(reactIs);
+const COMPARED = new Set(
+  "16.7.0 16.8.0 16.8.1 16.8.2 16.8.3 16.8.4 16.8.5 16.8.6 16.9.0 16.10.0 16.10.1 16.10.2 16.11.0 16.12.0 16.13.0 16.13.1 17.0.0 17.0.1 17.0.2 18.0.0 18.1.0 18.2.0 18.3.0 18.3.1".split(" "),
+);
+const isUnharmed = (user: Installed | null, reactIs: string) => user?.name === "hoist-non-react-statics" && user.version === "3.3.2" && COMPARED.has(reactIs);
 
 /** One warning for the whole project, if an older react-is is in the output. */
 export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: ReadonlyMap<string, number>): Diagnostic[] {
@@ -46,15 +48,16 @@ export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: Read
   };
 
   const versions = new Set<string>();
-  const users = new Set<string>();
+  const importers = new Set<string>();
   for (const input of Object.keys(inputs)) {
+    // An import says that the file is there, not that the bundle still has the code that needed it.
     for (const { path } of inputs[input]?.imports ?? []) {
       const version = (sizes.get(path) ?? 0) > 0 && (sizes.get(input) ?? 0) > 0 ? oldVersion(path) : null;
-      const user = version === null ? null : packageOf(input);
+      const importer = version === null ? null : packageOf(input);
       // Its files also load each other.
-      if (version === null || user?.name === "react-is" || isUnharmed(user, version)) continue;
+      if (version === null || importer?.name === "react-is" || isUnharmed(importer, version)) continue;
       versions.add(version);
-      users.add(user === null ? "this project" : typeof user.name === "string" ? user.name : user.folder.slice(user.folder.lastIndexOf("/node_modules/") + "/node_modules/".length));
+      importers.add(importer === null ? "this project" : typeof importer.name === "string" ? importer.name : importer.folder.slice(importer.folder.lastIndexOf("/node_modules/") + "/node_modules/".length));
     }
   }
   if (versions.size === 0) return [];
@@ -64,7 +67,7 @@ export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: Read
       ...problem(
         "oldReactIs",
         `react-is ${list(versions)}`,
-        `used by ${list(users)}. Versions before 19 take no element of React 19 for an element, so what depends on it can be missing or look different, such as the colours of a chart`,
+        `imported in the bundle by files of ${list(importers)}. Versions before 19 take no element of React 19 for an element, so what depends on it can be missing or look different, such as the colours of a chart`,
         'Let package.json override react-is with version 19 and install again: "overrides" for npm, pnpm and Bun, "resolutions" for Yarn. If the project lists react-is itself, change the version there too.',
         null,
       ),
