@@ -472,6 +472,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if is_group { p.commands.push(.PushGroup) }
     if colour is .Some(c) { p.commands.push(c) }
     if layer is .Some(l) {
+        p.warn_of_hard_edge(at, l, "background-image")
         // What is cut already has square corners here.
         let shows_corners = filled.radii != SQUARE_RADII && (has_border || copies != .Whole)
         if shows_corners { p.push_clip(at, "background-image", filled) }
@@ -523,6 +524,13 @@ fn Painter.copies(mut p: Painter, at: u64) -> Copies {
         return .Nowhere
     }
     found
+}
+
+/// Warns if a hard edge can lie one pixel further along.
+fn Painter.warn_of_hard_edge(mut p: Painter, at: u64, c: bvideo.contract.Command, property: str) {
+    if has_edge_on_centres(c, p.map()) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", property, "a gradient changes its colour at once, exactly in the middle of a row or column of pixels, so the picture may differ. That row or column can have the other colour", p.boxes[at].source.clone(), "Put the change on a whole pixel: use a stop in whole pixels, or an even size with `50%`.")
+    }
 }
 
 /// Whether a transform only moves and scales, and mirrors nothing.

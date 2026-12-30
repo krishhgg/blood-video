@@ -397,6 +397,10 @@ Also refused by name, because we know no rule or have not recorded it: a copy th
 
 Read from recordings: all of this. Nothing was recalled.
 
+### Hard edges on the centre of a pixel
+
+`linear-gradient(90deg, red 50%, blue 50%)` on a width of 101 px changes its colour exactly in the middle of a column. `capture_gradient_edges.mjs` records 1,200 gradients on Linux x86-64, at 0, 90, 180 and 270 degrees, with stops in px and in `%`, on whole widths and on sizes with half a pixel. 928 edges lie on such a centre. That row or column has the first colour in 349 of them and the second one in 579, and no angle or way to write the stops always has the same. So we did not look for a rule, and the render warns (BV5013). Everything else of the picture is right. The 272 edges between two pixels are all right, and have no warning.
+
 ### Shadows
 
 [The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.
