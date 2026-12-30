@@ -601,6 +601,18 @@ test("a package that npm installed inside remotion's folder is not remotion", as
   succeeded(await run(root));
 });
 
+test("the entry runs also if package.json says that the project has no side effects", async (t) => {
+  for (const sideEffects of [false, ["*.css"]]) {
+    for (const [entry, start] of [["index.ts", 'import { Title } from "./Title";\nglobalThis.started = [typeof Title];\n'], ["index.js", 'globalThis.started = [typeof require("./Title").Title];\n']] as const) {
+      const root = installSample(tempFolder(t), { "package.json": JSON.stringify({ sideEffects }), "tsconfig.json": "{}", [`src/${entry}`]: start });
+      const result = succeeded(await run(root, { entry: join(root, "src", entry) }));
+      assert.deepEqual(result.diagnostics, []);
+      assert.ok((result.inputs.find(({ path }) => path === `src/${entry}`)?.sizeInOutput ?? 0) > 0, `${entry} is missing with ${JSON.stringify(sideEffects)}`);
+      assert.match(text(result.files["bundle.js"]), /started/);
+    }
+  }
+});
+
 test("a package that turns a file off for browsers can be bundled", async (t) => {
   const files = { "index.js": 'require("./server.js");\nexports.double = (n) => n * 2;\n', "server.js": 'require("node:fs");\n' };
   succeeded(await run(installSample(tempFolder(t), npmPackage("commonjs-dep", files, { browser: { "./server.js": false } }))));
