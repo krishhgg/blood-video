@@ -296,6 +296,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
+| `ownerDocument`, `getRootNode()` | The `document`, and for an element that is not in the page, the topmost element around it. As everywhere, what `document` does not have is an error with its name |
 | `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
 | `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
 
