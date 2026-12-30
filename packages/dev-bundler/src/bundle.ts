@@ -128,6 +128,12 @@ interface Context {
   styleAssets: Import[];
 }
 
+const TAILWIND = {
+  code: "cssNeedsCompiler",
+  message: "this is not CSS until Tailwind has compiled it",
+  fix: "Compile the stylesheet with the Tailwind command line tool and import the result.",
+} as const;
+
 function redirects({ root, publicFolder, api, own, assets, styleAssets }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
@@ -197,6 +203,11 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
         const file = own.file(path);
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
       });
+
+      // Tailwind 4 starts with an import. Its reset is plain CSS.
+      build.onResolve({ filter: /^tailwindcss(\/|$)/ }, ({ path, kind }) =>
+        kind === "import-rule" && !/^tailwindcss\/preflight(\.css)?$/.test(path) ? failure({ ...TAILWIND, feature: `@import "${path}"` }) : undefined,
+      );
 
       // A url() in CSS keeps the text it is given, so it is pointed at the asset's URL.
       build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, resolveDir, pluginData }) => {
@@ -325,7 +336,7 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
       const css = readFileSync(file, "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
       const directive = locate(input, css, /@(tailwind|theme|apply|source|utility|variant|custom-variant|plugin|config|reference)\b/);
       if (directive) {
-        problems.push(problem("cssNeedsCompiler", directive.found, "this is not CSS until Tailwind has compiled it", "Compile the stylesheet with the Tailwind command line tool and import the result.", directive.at));
+        problems.push(problem(TAILWIND.code, directive.found, TAILWIND.message, TAILWIND.fix, directive.at));
       }
     } else if (/\.[jt]sx?$/.test(input)) {
       const code = readFileSync(file, "utf8");

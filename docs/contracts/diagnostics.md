@@ -72,7 +72,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1010 | `import.meta` |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
-| BV1013 | Tailwind source that is not compiled |
+| BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
 | BV1014 | `url(/…)` in CSS |
 | BV1015 | React major version that we do not support |
 | BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. |
