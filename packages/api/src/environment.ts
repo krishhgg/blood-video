@@ -390,6 +390,12 @@ export function settleFont(id: number, error: string | null): boolean {
 /** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
 let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
 
+/**
+ * What else Chrome's FontFace takes (its prototype lists it), with the value that changes nothing. `display` is not here, because
+ * every frame waits for its fonts.
+ */
+const LETTER_SETTINGS = { variant: "normal", featureSettings: "normal", variationSettings: "normal", ascentOverride: "normal", descentOverride: "normal", lineGapOverride: "normal", sizeAdjust: "100%" };
+
 export class FontFace {
   static {
     readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
@@ -405,12 +411,16 @@ export class FontFace {
   #finish!: (error: string | null) => void;
   #request: FontRequest | null = null;
 
-  constructor(family: string, source: unknown, { weight = "normal", style = "normal", stretch = "normal", unicodeRange = "U+0-10FFFF" }: Record<string, string> = {}) {
+  constructor(family: string, source: unknown, { weight = "normal", style = "normal", stretch = "normal", unicodeRange = "U+0-10FFFF", ...others }: Record<string, string> = {}) {
     this.family = String(family).replace(/^(["'])(.*)\1$/, "$2");
     [this.weight, this.style, this.stretch, this.unicodeRange] = [String(weight), String(style), String(stretch), String(unicodeRange)];
     const url = typeof source === "string" ? /^\s*url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s]+))\s*\)(\s*format\([^)]*\))?\s*$/.exec(source) : null;
     if (!url) refuse("fontSource", `FontFace ${this.family}`, "only a font from one url() is supported", "Put the font file in public/ and use url() with staticFile().");
     this.#url = url[1] ?? url[2] ?? url[3] ?? "";
+    for (const [name, same] of Object.entries(LETTER_SETTINGS)) {
+      const value = others[name];
+      if (value !== undefined && String(value) !== same) refuse("fontSource", `${name} of the font ${this.family}`, `"${String(value)}" is not supported, and the letters would look different or be in another place without it`, "Remove it, or use a font file that needs no change.");
+    }
     this.#unload();
   }
   get status() {
