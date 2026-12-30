@@ -5,6 +5,7 @@ import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNe
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
+import { noteThrower, removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
@@ -164,14 +165,25 @@ export class Mount {
 
   constructor(onError: (error: unknown) => void) {
     // What to show after an error that the project catches is its own business. Problems of ours have been noted by then.
-    const onCaught = () => void (this.caught = true);
-    this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onError, onCaught, nothing, nothing, null);
+    const onCaught = (_: unknown, { componentStack }: { componentStack?: string | null }) => {
+      this.caught = true;
+      noteThrower(componentStack);
+    };
+    const onUncaught = (error: unknown, { componentStack }: { componentStack?: string | null }) => {
+      noteThrower(componentStack);
+      onError(error);
+    };
+    this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onUncaught, onCaught, nothing, nothing, null);
     this.container.root = this.#root as unknown as Root;
   }
   /** True while a <Suspense> shows its fallback. React tells nobody, so this looks for one, but only after something was hidden or shown. */
   isWaiting(): boolean {
     if (this.container.mayWait) this.container.mayWait = hasFallback(this.container.root!.current);
     return this.container.mayWait;
+  }
+  /** To be asked when the frame is complete. */
+  removedProblems(): Diagnostic[] {
+    return removedProblems(this.container.root!.current);
   }
   /** To be asked when the frame is complete. */
   motionProblems(): Diagnostic[] {

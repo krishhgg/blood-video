@@ -289,6 +289,7 @@ function poll(): Result {
   if (request.kind === "list") {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     finished = true;
+    for (const found of mounted.mount.removedProblems()) addNew(diagnostics, found);
     diagnostics.push(...dropTimers());
     reportCaughtNames(diagnostics);
     leaveIfChanged(mounted.mount);
@@ -322,7 +323,7 @@ function poll(): Result {
     const what = failedIn !== null ? `this font could not be read in ${failedIn}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
     diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failedIn !== null ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
-  for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
+  for (const found of [...mounted.mount.motionProblems(), ...mounted.mount.removedProblems()]) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
   if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
