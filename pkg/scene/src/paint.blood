@@ -783,6 +783,18 @@ priv fn reaches_corner(area: Extent, box: Extent, radii: bvideo.contract.Radii) 
     false
 }
 
+/// One text for every clip, as for `Html5Video`.
+priv const TURNED_WARNING: str = "drawn, but the picture may differ. A transform turns or scales the clip, and it has at most half the width and height of its file. How the original makes it smaller then was not recorded"
+
+/// Whether a transform that does more than move shows a part of a picture with at most half its sides. From there on it matters whether
+/// smaller copies are used.
+priv fn is_turned_small(from: bvideo.contract.Rect, to: bvideo.contract.Rect, m: [f64; 6]) -> bool {
+    let (wide, high) = ((m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt())
+    let is_move = m[0] == 1.0 && m[1] == 0.0 && m[2] == 0.0 && m[3] == 1.0
+    // One pixel more, because the sides are rounded before they are compared.
+    !is_move && to.width.to_f64() * wide * 2.0 <= from.width.to_f64() + 1.0 && to.height.to_f64() * high * 2.0 <= from.height.to_f64() + 1.0
+}
+
 priv fn is_filled_box(s: Style) -> bool { s.background.a > 0.0 || s.gradient.is_some() }
 
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
@@ -807,7 +819,10 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         }
         from = part
         to = place
-        if p.is_on_page(raw) { p.check_behind(at, is_round, raw) }
+        if p.is_on_page(raw) {
+            p.check_behind(at, is_round, raw)
+            if c.kind == .MediaPicture && is_turned_small(from, to, p.map()) { p.found.warning("BV5013", "<Video>", TURNED_WARNING, p.boxes[at].source.clone(), "Use a smaller file, or OffthreadVideo.") }
+        }
     }
     if is_round {
         let (left, top, across, down) = p.edges(at)

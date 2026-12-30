@@ -76,11 +76,20 @@ pub fn Drawer.add_picture(mut d: Drawer, sha256: [u8; 32], move picture: bvideo.
 /// `add_picture` brings its pixels.
 pub fn Drawer.add_picture_size(mut d: Drawer, sha256: [u8; 32], width: u32, height: u32) { put(mut d.album, sha256, Raster { width: width.to_u64(), height: height.to_u64(), pixels: [] }) }
 
+/// Lends the picture of a video that `resource` names, as opaque RGBA without padding, for the next `check` or `draw`.
+/// After it, also after an error, the drawer keeps nothing of it. Without pixels it is enough for `check`.
+pub fn Drawer.lend_picture(mut d: Drawer, resource: bvideo.contract.Resource, width: u32, height: u32, move pixels: Vec<u8>) {
+    let raster = Raster { width: width.to_u64(), height: height.to_u64(), pixels: move pixels }
+    if d.album.lent.find_index({ l => l.resource == resource }) is .Some(i) { d.album.lent[i].raster = move raster; return }
+    d.album.lent.push(Lent { resource, raster: move raster })
+}
+
 /// Bytes of the pictures and of their smaller copies, as they are now.
 pub fn Drawer.picture_bytes(d: Drawer) -> u64 { bytes_of(d.album) }
 
 /// Fails as `draw` would for this list, and draws nothing. Pictures need only their size.
 pub fn Drawer.check(mut d: Drawer, list: bvideo.contract.DisplayList) -> () fails { Error } {
+    defer give_back(mut d.album)
     let _ = plan_of(mut d, list)?
 }
 
@@ -123,11 +132,13 @@ priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch> }
 /// The frame has no padding. Its alpha is `Opaque` if every pixel is, else `Premultiplied`. Bands run
 /// on the caller's `Tasks`.
 pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
+    defer give_back(mut d.album)
     let bytes = move into
     let plan = plan_of(mut d, list)?
     // Never a hole where a picture was dropped, or where only its size is known.
     for i in 0..list.resources.len() {
-        if list.resources[i].kind == .Image && find_picture(d.album, list.resources[i].sha256) is .Some(n) && is_dropped(d.album.pictures[n]) { fail Error.Missing { resource: i } }
+        if list.resources[i].kind == .Font { continue }
+        if find_resource(d.album, list.resources[i]) is .Some(n) { if raster_of(d.album, n).pixels.is_empty() { fail Error.Missing { resource: i } } }
     }
     make_all(mut d.shadows, plan.shadows)
     make_copies(mut d.album)
@@ -249,8 +260,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
             .DrawImage { image, from, to } => {
-                if list.resources[image.to_u64()].kind != .Image { fail Error.Unsupported { command: i, why: "pictures of videos are not drawn yet" } }
-                let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
+                let .Some(number) = find_resource(d.album, list.resources[image.to_u64()]) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
                 let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
                 // A picture that cannot be seen needs no copy.
@@ -259,7 +269,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if view is .Some(view) { steps.push(Step.Image { shape, plain: is_as_is(view) && is_whole(d.album, number, from) && is_move(matrix), view, weight: 256 }) }
             },
             .TileImage { image, tile, to, repeat_x, repeat_y } => {
-                let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
+                let .Some(number) = find_resource(d.album, list.resources[image.to_u64()]) else { fail Error.Missing { resource: image.to_u64() } }
                 let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of_tiles(mut d.album, number, tile, to, repeat_x, repeat_y, matrix, w, h)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }

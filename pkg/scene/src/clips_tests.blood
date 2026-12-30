@@ -286,8 +286,8 @@ test "an element with a clip becomes one picture in the display list" {
         assert p.list.resources == [bvideo.contract.Resource { kind, face: 15, sha256: [7; 32] }]
         assert p.list.commands == [.DrawImage { image: 0, from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 320.0, height: 180.0 }, to: bvideo.contract.Rect { x: 10.0, y: 53.0, width: 150.0, height: 84.0 } }]
         assert p.shown.len() == 1
-        // Only Html5Video has the warning.
-        assert [d.code.clone() for d in p.found.list] == (if rule == .Html5 { ["BV5013"].to_vec() } else { [] })
+        // Html5Video always has a warning.
+        assert [d.feature.clone() for d in p.found.list] == (match rule { .Html5 => ["<Html5Video>"].to_vec(), _ => [] })
         assert (try p.list.encode()).is_ok()
         // The property of CSS counts for two of them.
         let covered = absolute.to_vec()
@@ -397,5 +397,15 @@ test "nothing is painted in the box of a missing file" {
         let p = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
         assert p.shown.is_empty() && p.list.resources.is_empty()
         assert [d.code.clone() for d in p.found.list] == ["BV5003"]
+    }
+}
+
+test "Video warns if a transform turns or scales it and it is at most half as large as its file" {
+    let warned: fn(Painted) -> bool = { p => p.found.list.any({ d => d.code == "BV5013" && d.feature == "<Video>" }) }
+    let place: fn(str, str) -> [(str, str); 6] = { width, transform => [("position", "absolute"), ("left", "0px"), ("top", "0px"), ("width", width.clone()), ("height", "90px"), ("transform", transform.clone())] }
+    // Video ignores object-fit in the style, so in a box that is wider the picture is 160 x 90 too.
+    for (width, transform, want) in [("160px", "none", false), ("40px", "none", false), ("40px", "translate(9px, 9px)", false), ("160px", "rotate(30deg)", true), ("160px", "scale(0.9)", true), ("160px", "scale(1.1)", false), ("300px", "rotate(30deg)", true), ("300px", "rotate(30deg) scale(1.2)", false), ("300px", "scale(0.5)", true)] {
+        assert "$width $transform ${warned(page_with(shown_clip(), moment(.Media, 0.0), place(width, transform), "a.mp4")?)}" == "$width $transform $want"
+        assert !warned(page_with(shown_clip(), moment(.Offthread, 0.0), place(width, transform), "a.mp4")?)
     }
 }
