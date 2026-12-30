@@ -104,8 +104,8 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
             if !found.list.any({ f => f.code.starts_with("BV200") }) { wrong.push(line.clone()) }
             continue
         }
-        // They have rules of their own.
-        if tag == "img" || tag == "br" { continue }
+        // They have rules of their own. A canvas has the recorded values of an image.
+        if tag == "img" || tag == "canvas" || tag == "br" { continue }
         if !drawn.contains(tag) { drawn.push(tag.clone()) }
         let is_right = reports.all({ r => match r.clone() {
             // Each of these is looked for below, but only if Chromium has it.

@@ -56,6 +56,8 @@ priv fn is_known(tag: str, a: Named) -> bool {
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" => tag == "img",
+        "width" | "height" => tag == "canvas",
+        "width" | "height" => tag == "canvas",
         // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
         "href" => tag == "a" && !is_empty_address(a.value),
         "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",
@@ -70,10 +72,13 @@ priv fn instead_of(tag: str) -> str {
     match tag {
         "table" | "form" | "details" | "summary" | "fieldset" => "Use a <div> instead, with the size, weight and margins in `style`.",
         "sub" | "sup" | "q" | "bdi" | "bdo" | "output" => "Use a <span> instead, with the look in `style`.",
-        "picture" | "video" | "svg" | "canvas" => "Use an <img> with a still picture instead.",
+        "picture" | "video" | "svg" => "Use an <img> with a still picture instead.",
         _ => "Use a <div>, <span>, <img> or <br> instead, with inline `style`.",
     }
 }
+
+/// Whether something is drawn around or behind the contents.
+priv fn has_own_box(s: Style) -> bool { s.padding != ZERO_LENGTHS || s.border != NO_BORDERS || s.background.a > 0.0 || s.gradient.is_some() || s.corners != SQUARE || !s.shadows.is_empty() }
 
 /// Whether the size of a text is another one because of its font.
 priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
@@ -91,6 +96,9 @@ priv fn style_of(n: Node, parent: TextStyle, allows_classes: bool, mut found: Fi
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let s = read_style(own ?? [], n.style, move start, mut found, n.source)
+    if n.text == "canvas" && has_own_box(s) {
+        found.error("BV5010", "<canvas> with a box", "a padding, a border, a background, round corners and a shadow are not supported on a <canvas>", n.source, "Put them on an element around it.")
+    }
     if holds(LISTS, n.text) { s.text.in_list = true }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
     if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }

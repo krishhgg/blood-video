@@ -176,7 +176,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
 
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
-    if n.text == "img" || s.display != .Inline {
+    if n.text == "img" || n.text == "canvas" || s.display != .Inline {
         found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
         return false
     }

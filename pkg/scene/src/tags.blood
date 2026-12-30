@@ -11,6 +11,8 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
     .Some(match n.text {
         // `img` and `br` have rules of their own elsewhere.
         "span" | "img" | "br" | "data" | "time" | "label" => [],
+        // 15.4.1: neither its size nor its ratio is a style.
+        "canvas" => [],
         // 15.3.3 Flow content, 15.3.6 Sections and headings
         "div" | "article" | "aside" | "figcaption" | "footer" | "header" | "hgroup" | "main" | "nav" | "search" | "section" => [("display", "block")],
         // 15.3.3 Flow content
