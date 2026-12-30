@@ -1,8 +1,9 @@
-/// How a script asks the renderer for sizes while it runs, and waits for the answer.
+/// How a script asks the renderer for the layout while it runs, and waits for the answer.
 namespace bvideo.js
 
 const DESK_CALL_ENDED: i32 = 0
 const DESK_QUESTION: i32 = 1
+const ABOUT_VISIBLE_PART: i32 = 1
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -13,7 +14,17 @@ pub linear struct Desk { priv id: u64 }
 @derive(Copy, Eq, Show)
 pub struct DeskKey { priv id: u64 }
 
+/// What a script wants to know of an element. The host does not look at the numbers, so the renderer and the writing API agree on them.
+@derive(Copy, Eq, Show)
+pub enum About {
+    /// `bloodVideo.sizes`
+    Sizes
+    /// `bloodVideo.visiblePart`: what the elements around it leave of its border box.
+    VisiblePart
+}
+
 pub struct Question {
+    pub about: About
     /// The operations since the last question, as a whole SceneOps message. None if nothing has changed.
     pub ops: Option<Vec<u8>>
     /// The id of the element in SceneOps.
@@ -72,7 +83,8 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
             let _ = Engine.desk_ops_read(desk.id, mut bytes)
             ops = .Some(bytes)
         }
-        return .Asked(Question { ops, node: Engine.desk_node(desk.id), fonts })
+        let about: About = if Engine.desk_about(desk.id) == ABOUT_VISIBLE_PART { .VisiblePart } else { .Sizes }
+        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), fonts })
     }
     .Left
 }
