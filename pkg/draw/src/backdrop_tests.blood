@@ -106,7 +106,7 @@ test "clip paths look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []
         let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
-        for (name, d) in filter_cases("pkg/draw/testdata", "paths", mut all)? {
+        for (name, d) in filter_cases("pkg/draw/testdata", "clip-paths", mut all)? {
             cases += 1
             pixels += d.pixels
             if d.largest <= 2 { near += 1 }

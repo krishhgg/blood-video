@@ -162,7 +162,7 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 ### Clip paths
 
-[The contract](contracts/display-list.md#clip-paths) has the rule for the CSS property `clip-path`. `node pkg/draw/testdata/capture_filters.mjs paths` records 117 drawings on Linux x86-64: `inset()` with and without round corners, `circle()` and `ellipse()`, on whole pixels and between them, over texts and groups, under a move, two scales and a turn, together with a filter, a mask and an opacity, and with a backdrop inside. The bounds were written down before the recording: an SSIM of at least 0.99, 2 steps for boxes and 40 for round corners.
+[The contract](contracts/display-list.md#clip-paths) has the rule for the CSS property `clip-path`. `node pkg/draw/testdata/capture_filters.mjs clip-paths` records 117 drawings on Linux x86-64: `inset()` with and without round corners, `circle()` and `ellipse()`, on whole pixels and between them, over texts and groups, under a move, two scales and a turn, together with a filter, a mask and an opacity, and with a backdrop inside. The bounds were written down before the recording: an SSIM of at least 0.99, 2 steps for boxes and 40 for round corners.
 
 - **The SSIM is at least 0.99.** This holds. The lowest is 0.9924.
 - **63 are within 2 steps in every pixel.** 39 of the others have a round outline, and are up to 29 steps off. Four are turned (up to 4), and four have a text (up to 6, and 47 in one that nothing is cut from).

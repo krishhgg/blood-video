@@ -27,7 +27,7 @@
 //
 // `BACKDROPS=1 node capture_filters.mjs SEED` records 400 random ones. With CONTROL=1 there is no `backdrop-filter`.
 //
-// `node capture_filters.mjs paths` records paths.png and paths.tsv, elements with `clip-path`:
+// `node capture_filters.mjs clip-paths` records clip-paths.png and clip-paths.tsv, elements with `clip-path`:
 //
 //   path 6.3 6 40 30.5 8    end        the box and the radius that are left of an element as large as the page
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -198,9 +198,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "paths" ? paths() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "clip-paths" ? paths() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "paths" || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "clip-paths" || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -251,6 +251,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "paths"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "clip-paths"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));
