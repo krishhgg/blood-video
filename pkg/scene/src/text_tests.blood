@@ -407,7 +407,14 @@ test "italic text takes the italic files, and other text the upright ones" {
         ] {
             assert reports(all, "font-family: 'Own Sans'; $style", inner)? == report
         }
-        assert reports(upright, "font-family: 'Own Sans'; font-style: italic", "Va")? == "BV4005 font-style: italic"
+        // Without italic files the upright ones are slanted, and also those of the next family.
+        for text in ["Va", "да"] { assert reports(upright, "font-family: 'Own Sans'; font-style: italic", text)? == "" }
+        let mixed = [f.clone() for f in all if f.italic == (f.family == "Own Sans")]
+        let (_, laid) = lay_out_page(mixed, "<div style=\"font-family: 'Own Sans', 'Own Serif'; font-style: italic\">Va да</div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        let seen: Vec<(str, bool)> = []
+        for l in laid.lines { for p in l.pieces { seen.push((mixed[p.face].family.clone(), p.slanted)) } }
+        assert seen.any({ s => s.0 == "Own Sans" && !s.1 }) && seen.any({ s => s.0 == "Own Serif" && s.1 })
         // CSS Fonts 4, 5.2: without an upright file, the italic one is right.
         assert reports(italic, "font-family: 'Own Sans'", "Va")? == ""
         for is_italic in [false, true] {
