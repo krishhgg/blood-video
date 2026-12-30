@@ -87,7 +87,9 @@ priv fn outlines_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contr
     (trace(frame_of(outer), m, width, height, fine, line), trace(frame_of(inner), m, width, height, fine, line))
 }
 
-/// Whether this ring has square corners and at least two sides, and not four of the same width.
+/// Whether this ring has square corners and at least two sides, and not four of the same width. That the corners are on
+/// quarters of rows then is recorded in `border-widths.html` and `border-widths-2.html` of `fixtures/layout`, and
+/// described in `docs/drawing.md`.
 priv fn is_uneven(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect) -> bool {
     if !is_box(outer.radii) { return false }
     let (a, b) = (frame_of(outer), frame_of(inner))

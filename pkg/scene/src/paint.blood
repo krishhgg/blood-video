@@ -511,7 +511,9 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
         }
     }
     // Without all four sides, Chromium fills the others one by one, each over the full length of its side. Where the
-    // edges of two of them lie between two pixels they cover a pixel twice. Sides that are not opaque are drawn at once.
+    // edges of two of them lie between two pixels they cover a pixel twice. Sides that are not opaque are drawn at once,
+    // because a corner that two of them cover would show their colour twice. As recorded in border-widths.html and
+    // border-widths-2.html of fixtures/layout, and described in docs/drawing.md.
     let there = 0u64
     for side in sides { if side.width > 0 { there += 1 } }
     if shape.radii == SQUARE_RADII && !is_cut && there < 4 && (there == 1 || is_opaque(color)) {
