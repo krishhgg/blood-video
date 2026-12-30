@@ -7,6 +7,12 @@ export const QUESTIONS = [
   ["Object.prototype.toString.call(window)", "[object Window]"],
   // Names that no browser has. Packages look for some of them, such as those of motion.
   ["['MotionCheckAppearSync', 'MotionHandoffAnimation', 'MotionCancelOptimisedAnimation', 'process', 'global', 'setImmediate', 'importScripts', 'jQuery'].filter((name) => name in window || window[name] !== undefined)", []],
+  // What packages ask before they decide that this is a browser. Nothing is called here.
+  ["[typeof window.fetch, typeof IntersectionObserver, typeof window.requestIdleCallback, typeof window.document.createElement, !!window.Worker]", ["function", "function", "function", "function", true]],
+  ["fetch === window.fetch && typeof window.requestIdleCallback.bind(window) === 'function'", true],
+  // Nothing in this list is one of those.
+  ["[[], {}, null, () => {}].some((value) => value instanceof NodeList || value instanceof Worker || value instanceof Event)", false],
+  ["[typeof window.CSS, typeof window.localStorage]", ["object", "object"]],
   // A variable of the page.
   ["(window.madeUp = 1, madeUp)", 1],
   ["(delete window.madeUp, typeof madeUp)", "undefined"],
