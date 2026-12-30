@@ -62,13 +62,13 @@ test "inset shadows look as in Chromium" {
             all.push_bytes(got)
             cases += 1
         }
-        assert cases == 276 && low == 5
-        assert sums[0] == Sums { cases: 152, equal: 68, parts: [[315330, 9779, 0, 1], [74975, 2983, 875, 215], [40259, 6209, 2309, 44]], wide: [3221, 0], square: 0 }
+        assert cases == 280 && low == 5
+        assert sums[0] == Sums { cases: 156, equal: 71, parts: [[323810, 9779, 0, 1], [75459, 3005, 875, 215], [40259, 6209, 2309, 44]], wide: [3221, 0], square: 0 }
         assert sums[1] == Sums { cases: 60, equal: 4, parts: [[288486, 50, 0, 1], [31360, 8, 0, 1], [74886, 6236, 2658, 42]], wide: [26815, 17], square: 0 }
         assert sums[2] == Sums { cases: 60, equal: 9, parts: [[59485, 933, 25, 4], [18215, 1179, 318, 125], [16828, 2288, 755, 23]], wide: [7269, 0], square: 1 }
-        assert sums[3] == Sums { cases: 4, equal: 0, parts: [[35264, 35264, 35264, 68], [3136, 3136, 3136, 69], [0, 0, 0, 0]], wide: [0, 0], square: 38400 }
+        assert sums[3] == Sums { cases: 4, equal: 0, parts: [[35264, 35264, 35264, 73], [3136, 3136, 3136, 74], [0, 0, 0, 0]], wide: [0, 0], square: 38400 }
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "3bb6f1233299c642e168466862401189426565ed583b20502ece812517af50b7"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "46217b37352e0e547f7c2b7215020eb757caeae2046c446f0a894d57d56120b9"
     }
 }
 

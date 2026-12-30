@@ -68,4 +68,11 @@ for (let i = 1; i <= 60; i++) {
   cases.push([`random ${i}, ${way}`, way === "moved" ? moved(between(75, 85, 2), between(55, 65, 2), drawing) : turned(way === "turned" ? between(-180, 180) : 0, drawing, sx, sy)]);
 }
 
+// Whether a shadow uses the clip around it. If it does, a second clip inside of that one is multiplied with it, and else both
+// become one. They share their left and upper side, inside of a pixel. Two boxes lie in the first clip, and the blur of an
+// outer shadow of the others would reach it, but not the box itself.
+for (const [name, x] of [["in the clip", 60], ["partly in the clip", 90], ["beside the clip", 104], ["further away", 122]]) {
+  cases.push([`uses a clip, ${name}`, `move 1 0 0 1 0.3 0.5;clip 30 20 70 60 0;${inset(x, 30, 30, 30, 0, 2, 2, 20)};clip 30 20 50 40 0;fill 10 10 120 90 200,40,90,1 0;end;end;end`]);
+}
+
 await record("insets", cases);

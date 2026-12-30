@@ -92,18 +92,17 @@ priv fn sketch(shape: bvideo.contract.RoundedRect, blur: f32, m: Matrix, width: 
 
 /// Half of the blur, times the geometric mean of the lengths that the sides of a unit square get.
 priv fn deviation_of(blur: f32, m: Matrix) -> f64 {
-    std.f64.min(blur.to_f64() / 2.0 * scale_of(m), MAX_DEVIATION)
+    let scale = ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt()
+    std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION)
 }
-
-priv fn scale_of(m: Matrix) -> f64 { ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt() }
 
 /// Prepares the inset shadow of `shape`, whose hole has a size. None if nothing of it is on the surface.
 priv fn sketch_inset(shape: bvideo.contract.RoundedRect, hole: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, m: Matrix, width: u32, height: u32) -> Option<Sketch> {
     if m.a * m.d == m.b * m.c || shape.rect.width <= 0.0 || shape.rect.height <= 0.0 { return .None }
     let deviation = deviation_of(blur, m)
     let box = frame_of(shape)
-    // The limit of the deviation holds for this blur too.
-    let more = std.f64.min(blur.to_f64(), 2.0 * MAX_DEVIATION / scale_of(m)) + std.f64.max(-spread.to_f64(), 0.0)
+    // All of the blur, also where the deviation has its limit.
+    let more = blur.to_f64() + std.f64.max(-spread.to_f64(), 0.0)
     let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
     let from = Spot { x: box.from.x - more + std.f64.min(x, 0.0), y: box.from.y - more + std.f64.min(y, 0.0) }
     let to = Spot { x: box.to.x + more + std.f64.max(x, 0.0), y: box.to.y + more + std.f64.max(y, 0.0) }

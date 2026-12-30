@@ -274,3 +274,7 @@ random 57, moved	move 1 0 0 1 78.23 63.88;inset -50 -32 100 64 133,250,239,0.44 
 random 58, turned	move -0.766044 -0.642788 0.642788 -0.766044 80 60;inset -18 -37 36 74 224,106,249,0.13 20,9,14,5 -12.2 -7.2 1 -0.3;end
 random 59, scaled	move 0.96 0 0 0.96 80 60;inset -47 -37 94 74 101,198,213,0.79 0 -3.2 -6.2 3.4 3.4;end
 random 60, scaled	move 1.2 0 0 1.2 80 60;inset -33 -17 66 34 24,123,148,1 4,11,19,7 -7.7 9.8 0 -5.7;end
+uses a clip, in the clip	move 1 0 0 1 0.3 0.5;clip 30 20 70 60 0;inset 60 30 30 30 18,40,46,1 0 2 2 20 0;clip 30 20 50 40 0;fill 10 10 120 90 200,40,90,1 0;end;end;end
+uses a clip, partly in the clip	move 1 0 0 1 0.3 0.5;clip 30 20 70 60 0;inset 90 30 30 30 18,40,46,1 0 2 2 20 0;clip 30 20 50 40 0;fill 10 10 120 90 200,40,90,1 0;end;end;end
+uses a clip, beside the clip	move 1 0 0 1 0.3 0.5;clip 30 20 70 60 0;inset 104 30 30 30 18,40,46,1 0 2 2 20 0;clip 30 20 50 40 0;fill 10 10 120 90 200,40,90,1 0;end;end;end
+uses a clip, further away	move 1 0 0 1 0.3 0.5;clip 30 20 70 60 0;inset 122 30 30 30 18,40,46,1 0 2 2 20 0;clip 30 20 50 40 0;fill 10 10 120 90 200,40,90,1 0;end;end;end

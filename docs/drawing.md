@@ -146,12 +146,12 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 
 [The contract](contracts/display-list.md#inset-shadows) has the rules. They come from the CSS standard and from captures, on Linux x86-64 and arm64 with the same pictures on both.
 
-`capture_insets.mjs` records 276 cases of 160 by 120 px: 156 picked ones, 60 random cards and buttons with the shadows that are usual there, such as `inset 0 1px 0`, and 60 random boxes that are moved, scaled, stretched or turned. The random ones were recorded after the rules and the lines below were written down. The first recording of them was wrong and was made again: it had boxes between two pixels, which a page moves to whole pixels first. Four of the picked cases have a blur of more than 125 px, see "Large blurs of inset shadows" below, and are not in the table. The columns are those of the table above.
+`capture_insets.mjs` records 280 cases of 160 by 120 px: 160 picked ones, 60 random cards and buttons with the shadows that are usual there, such as `inset 0 1px 0`, and 60 random boxes that are moved, scaled, stretched or turned. The random ones were recorded after the rules and the lines below were written down. The first recording of them was wrong and was made again: it had boxes between two pixels, which a page moves to whole pixels first. Four of the picked cases have a blur of more than 125 px, see "Large blurs of inset shadows in small boxes" below, and are not in the table. The columns are those of the table above.
 
 | | Changed | Differ | By more than 1 step | Largest |
 | --- | --- | --- | --- | --- |
-| Picked, away from the edges | 315,330 | 9,779 (3.10%) | 0 | 1 |
-| Picked, by a side | 74,975 | 2,983 | 875 | 215 |
+| Picked, away from the edges | 323,810 | 9,779 (3.02%) | 0 | 1 |
+| Picked, by a side | 75,459 | 3,005 | 875 | 215 |
 | Picked, by a corner | 40,259 | 6,209 | 2,309 | 44 |
 | Cards, away from the edges | 288,486 | 50 (0.02%) | 0 | 1 |
 | Cards, by a side | 31,360 | 8 | 0 | 1 |
@@ -160,7 +160,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 | Random, by a side | 18,215 | 1,179 | 318 | 125 |
 | Random, by a corner | 16,828 | 2,288 | 755 | 23 |
 
-81 cases have the bytes of Chromium. These were the lines for the random cases:
+84 cases have the bytes of Chromium. These were the lines for the random cases:
 
 - **Square upright boxes:** no pixel should differ by more than 1 step. One does, by 5.
 - **Away from the edges** of all others, 99% should be equal and none should differ by more than 1 step. The cards hold this. The moved and turned boxes have 98.43%, and 25 pixels in three turned boxes with a blur of 0.8 to 1.2 px differ by up to 4.
@@ -191,7 +191,7 @@ Among the picked cases one has less than that, 0.9992. Two pixels along the cut 
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
 - **Shadows under a transform that stretches.** In a group Chromium cuts them off with a hard edge, and so do we, see [the contract](contracts/display-list.md#pure-scales). On a page of 48 boxes with stretches of up to 50 to 1, half of them in a pure scale, the 36 square boxes differ by at most 1 step, except for two: one with a stretch of 10 to 1 by up to 16 steps in 18 pixels close to the box, for a reason that we do not know, and one with 20 to 1 by 2 steps. The 12 boxes with round corners differ by up to 27.
 - **Large blurs of round boxes.** From a blur of 200 px on, Chromium's shadow has seams of up to 39 steps at the borders of its tiles. Ours has none.
-- **Large blurs of inset shadows.** From a blur of about 125 px on, Chromium's shadow of a small box changes with the place of the box on the page. Ours does not. In a box of 120 by 80 px the two are up to 9 steps apart at a blur of 150 px, 36 at 200 px and 69 from 256 px on. The shadow of a whole picture of 1920 by 1080 px has the bytes of Chromium at 100 and at 200 px, in a local Chromium on Linux arm64.
+- **Large blurs of inset shadows in small boxes.** From a blur of about 115 px on, Chromium's shadow changes with the place of the box on the page, and ours does not. This happens if a side of the hole is at most three times the blur, and more than 256 px of blur count as 256. All lengths are those after a scale. We compared 90 boxes on a page of 1920 by 1080 px, on Linux x86-64. 56 are of this kind, and 49 of them differ by 4 steps or more: up to 6 at 126 px, 20 at 150 px, 64 at 200 px and 112 at 300 px. The other 34 differ by at most 2. 17 of them, larger boxes at 126 to 400 px, have the bytes of Chromium. The shadow over the whole picture is one of these.
 - **Inset shadows without a blur in a turned box.** Its square edges differ by up to 25 steps. We do not know the rule. Single pixels along the cut can differ by more, as for outer shadows.
 - **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 63 steps, as at round corners without a shadow. In inset shadows it is up to 44, also with a wider blur, because the box itself cuts them along its round corner.
 - **The cut of a shadow along a turned box.** A pixel whose centre is less than 0.02 px from the edge can be on the other side of it. Then it has all of the shadow or none. In most captures this happens to 1 to 4 pixels of a box. For a square that is turned by exactly 45 degrees, where many centres lie on the edge, it was 35.
