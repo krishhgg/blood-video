@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -615,29 +615,31 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return .None }
     let (left, top) = (x + b.d.width.to_f64(), y + b.a.width.to_f64())
-    match copies {
-        .Nowhere => .None,
-        .Whole => .Some(gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, left, top, across, down)),
+    let made: Option<bvideo.contract.Command> = match copies {
+        .Nowhere => return .None,
+        .Whole => gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, left, top, across, down),
         .One { x: a, y: b } => {
             let (from_x, to_x) = a.seen((across * 64.0).to_i64())
             let (from_y, to_y) = b.seen((down * 64.0).to_i64())
             if from_x >= to_x || from_y >= to_y {
                 // It does reach into the box, but our rounding leaves no pixel of it. What Chromium does there is not known.
-                if g.stops.any({ stop => stop.color.a > 0.0 }) && p.is_box_on_page(at) {
+                if g.stops.any({ stop => stop.color.alpha != .Some(0.0) }) && p.is_box_on_page(at) {
                     p.found.warning("BV5013", "background-position", "so little of a gradient reaches into the element that it is left out, so a faint row or column of pixels can be missing at that edge", p.boxes[at].source.clone(), "Move the gradient by whole pixels, or completely out of the element.")
                 }
                 return .None
             }
             let seen = bvideo.contract.Rect { x: f(left + from_x), y: f(top + from_y), width: f(to_x - from_x), height: f(to_y - from_y) }
-            .Some(gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0))
+            gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
         },
         .Many { x: a, y: b } => {
             let tile = bvideo.contract.Rect { x: f(left + a.start.to_f64() / 64.0), y: f(top + b.start.to_f64() / 64.0), width: f(a.size.to_f64() / 64.0), height: f(b.size.to_f64() / 64.0) }
             let one = gradient_command(g, bvideo.contract.RoundedRect { rect: tile, radii: SQUARE_RADII }, left + a.start.to_f64() / 64.0, top + b.start.to_f64() / 64.0, a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
-            let .Some(paint) = paint_of(one) else { return .None }
-            .Some(.FillTiles { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(across), height: f(down) }, tile, repeat_x: true, repeat_y: true, paint })
+            let paint: Option<bvideo.contract.Paint> = if one is .Some(c) { paint_of(c) } else { .None }
+            if paint is .Some(paint) { .Some(bvideo.contract.Command.FillTiles { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(across), height: f(down) }, tile, repeat_x: true, repeat_y: true, paint: paint.clone() }) } else { .None }
         },
     }
+    if made.is_none() && p.is_box_on_page(at) { p.refuse(at, "background-image", "this gradient cannot be drawn: it has more than $MOST_STOPS colours, repeats without a size or with one next to nothing, or mixes in Oklab from a colour that a screen cannot show", "Use fewer colours, give the circle a size, or use colours that `#rrggbb` can say.") }
+    made
 }
 
 /// A picture as a background. Only `cover` is drawn, which leaves no gap. The rules are recorded, see docs/pictures.md:
@@ -733,7 +735,7 @@ priv fn image_at(images: Vec<ImageFacts>, url: str) -> Option<u64> {
 
 priv fn square(s: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect { bvideo.contract.RoundedRect { rect: s.rect, radii: SQUARE_RADII } }
 
-priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => is_opaque(stop.color) } }
+priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => stop.color.alpha == .Some(1.0) } }
 
 /// Whether next to nothing of a thin box lies behind the pixel on which it starts. It shows no gradient then.
 fn Painter.has_no_room(p: Painter, at: u64) -> bool {

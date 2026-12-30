@@ -37,7 +37,7 @@ test "a background has a size, a place and repeats" {
 
 /// The layers from the lowest one on: a colour each of them begins with, and how it lies.
 priv fn layers_of(text: str) -> Vec<str> {
-    [match l.image { .Gradient(g) => "${(g.stops[0].color.r * 255.0).round().to_i64()} ${l.lie.x == .Px(1.0)} ${l.lie.y == .Px(1.0)} ${l.lie.repeat_x == .Always} ${l.lie.size == .Cover}", .Picture(url) => url.clone(), .None => "none" } for l in styled(text).back_layers()]
+    [match l.image { .Gradient(g) => "${((g.stops[0].color.x[0] ?? 0.0) * 255.0).round().to_i64()} ${l.lie.x == .Px(1.0)} ${l.lie.y == .Px(1.0)} ${l.lie.repeat_x == .Always} ${l.lie.size == .Cover}", .Picture(url) => url.clone(), .None => "none" } for l in styled(text).back_layers()]
 }
 
 test "a background has several images, and shorter lists begin again" {
@@ -103,7 +103,7 @@ test "the place of a background can be inherited or reset" {
 
 /// How many cells of a recorded sheet there are, how many of them are refused, and which others have a pixel that is further off
 /// than `quiet` steps, or than `warned` steps if there is a warning: the number and the most steps.
-priv fn judged(name: str, quiet: u8 = 2, warned: u8 = 2) -> (u64, u64, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene } {
+priv fn judged(name: str, quiet: u8 = 2, warned: u8 = 2) -> (u64, u64, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, BadScene } {
     let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/$name.png")?, image.Caps.default())?
     let (cell, refused) = (0u64, 0u64)
     let missed: Vec<str> = []
@@ -120,7 +120,9 @@ priv fn judged(name: str, quiet: u8 = 2, warned: u8 = 2) -> (u64, u64, Vec<str>)
         // The paper of the page, which one kind of them does without.
         if field[0] != "clear" { list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })? }
         let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
-        let ours = drawer.draw(list, [])?.bytes
+        // Only the drawing knows whether a hard edge of a copy lies on a pixel.
+        let .Ok(picture) = try { drawer.draw(list, [])? } else { refused += 1; continue }
+        let ours = picture.bytes
         let theirs: Vec<u8> = []
         for y in top..top + 120 { for x in left..left + 160 {
             let at = (y * 1600 + x) * 4
@@ -478,7 +480,7 @@ test "gradients with a size, a place and copies of their own look as in Chromium
 }
 
 test "translucent ones do too, on paper, on nothing and in a group" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { let (cells, refused, missed) = judged("see_through_gradients")?; assert "$cells $refused ${std.text.join(missed, ", ")}" == "100 8 " }
+    provide { std.sys.Host, std.tasks.PoolTasks } { let (cells, refused, missed) = judged("see_through_gradients")?; assert "$cells $refused ${std.text.join(missed, ", ")}" == "100 0 " }
 }
 
 /// The one that misses the limits has a gradient that reaches 0.28 px into the box, and we leave it out: docs/css.md, "Painting".
@@ -486,5 +488,13 @@ test "several gradients on one element look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (cells, refused, missed) = judged("gradient_layers", 3, 5)?
         assert "$cells $refused ${std.text.join(missed, ", ")}" == "140 1 80: 10"
+    }
+}
+
+/// Two radial, two repeating and other gradients in each kind: see `capture_gradient_forms.mjs`.
+test "gradients of every form look as in Chromium in every kind of background" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (cells, refused, missed) = judged("gradient_forms", 3, 5)?
+        assert "$cells $refused ${std.text.join(missed, ", ")}" == "108 4 "
     }
 }

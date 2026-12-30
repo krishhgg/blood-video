@@ -219,7 +219,7 @@ priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back
     LastPart { color, is_current, is_text }
 }
 
-priv fn starts_gradient(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] == .Open("linear-gradient") }
+priv fn starts_gradient(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Open(name) && gradient_named(name).is_some() }
 
 fn starts_url(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Url(_) | .Open("url") }
 

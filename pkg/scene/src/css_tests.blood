@@ -277,10 +277,10 @@ test "flex has its own defaults" {
 }
 
 priv fn gradient(arguments: str) -> Gradient {
-    styled("background-image: linear-gradient($arguments)").gradient() ?? Gradient { towards: .Angle(-1.0), stops: [] }
+    styled("background-image: linear-gradient($arguments)").gradient() ?? Gradient { kind: .Linear(.Angle(-1.0)), repeats: false, in_oklab: .None, stops: [] }
 }
 
-priv fn line(text: str) -> Towards { gradient("$text, red, blue").towards }
+priv fn line(text: str) -> Towards { if gradient("$text, red, blue").kind is .Linear(towards) { towards } else { .Angle(-1.0) } }
 
 test "gradients keep their stops as written" {
     assert line("90deg") == .Angle(90.0) && line("0.25turn") == .Angle(90.0) && line("100grad") == .Angle(90.0)
@@ -290,10 +290,10 @@ test "gradients keep their stops as written" {
     assert line("blue") == .Angle(180.0)
     let stops = gradient("red, lime 10% 20%, blue 3px").stops
     assert stops == [
-        GradientStop { color: color(255, 0, 0), at: .None },
-        GradientStop { color: color(0, 255, 0), at: .Some(.Percent(10.0)) },
-        GradientStop { color: color(0, 255, 0), at: .Some(.Percent(20.0)) },
-        GradientStop { color: color(0, 0, 255), at: .Some(.Px(3.0)) },
+        GradientStop { color: old_srgb(255, 0, 0, 1.0), at: .None },
+        GradientStop { color: old_srgb(0, 255, 0, 1.0), at: .Some(.Percent(10.0)) },
+        GradientStop { color: old_srgb(0, 255, 0, 1.0), at: .Some(.Percent(20.0)) },
+        GradientStop { color: old_srgb(0, 0, 255, 1.0), at: .Some(.Px(3.0)) },
     ]
 }
 
@@ -316,19 +316,64 @@ test "a gradient is mixed as the colour that currentcolor stands for" {
         for i in 0..8 {
             let (color, current, srgb, oklab) = (lines[i * 4][0].clone(), lines[i * 4][2].clone(), lines[i * 4 + 2][2].clone(), lines[i * 4 + 3][2].clone())
             assert current == lines[i * 4 + 1][2] && srgb != oklab
-            // Only what a browser mixes in sRGB is taken.
-            assert current == srgb || current == oklab
-            assert "$color ${refusals("color: $color; background: linear-gradient(90deg, currentcolor, red)").is_empty()}" == "$color ${current == srgb}"
+            let g = styled("color: $color; background: linear-gradient(90deg, currentcolor, red)").gradient() ?? gradient("red")
+            assert "$color ${g.is_oklab()}" == "$color ${current != srgb}"
         }
     }
 }
 
-test "a gradient with a colour of a new form is reported" {
-    // A browser mixes these in Oklab.
-    for css in ["background: linear-gradient(red, oklch(0.6 0.2 30))", "background-image: linear-gradient(color-mix(in srgb, red, blue), red)", "color: lab(50 0 0); background: linear-gradient(currentcolor, red)", "background: linear-gradient(rgb(none 0 0), red)"] {
-        assert refusals(css) == ["BV2002"]
+test "a gradient with a colour of a new form is mixed in Oklab" {
+    for (arguments, oklab) in [
+        ("red, oklch(0.6 0.2 30)", true), ("color-mix(in srgb, red, blue), red", true), ("rgb(none 0 0), red", true), ("hsl(0 50% 50%), hwb(0 0% 0%), #fff", false)
+        ("in srgb, red, oklch(0.6 0.2 30)", false), ("in oklab, red, blue", true), ("to left in oklab, red, blue", true), ("in oklab 45deg, red, blue", true), ("45deg in srgb, red, blue", false)
+    ] { assert "$arguments ${gradient(arguments).is_oklab()}" == "$arguments $oklab" }
+    for arguments in ["in oklch, red, blue", "in srgb-linear, red, blue", "in srgb red, blue", "in, red, blue", "in srgb in srgb, red, blue", "red, 25%, blue", "", "to, red", "to left left, red, blue", ", red"] {
+        assert "$arguments ${refusals("background-image: linear-gradient($arguments)")}" == "$arguments ${["BV2002"].to_vec()}"
     }
-    assert refusals("color: hsl(0 50% 50%); background: linear-gradient(currentcolor, hwb(0 0% 0%), #fff)") == []
+}
+
+test "the shape and the place of a radial gradient" {
+    let radial: fn(str) -> str = { text => "${(styled("background-image: radial-gradient($text, red, blue)").gradient() ?? gradient("red")).kind}" }
+    let middle: fn(GradientReach, bool) -> str = { reach, is_circle => "${GradientKind.Radial { reach, is_circle, x: HALF, y: HALF }}" }
+    assert radial("red") == middle(.FarthestCorner, false) && radial("in oklab") == middle(.FarthestCorner, false) && radial("circle") == middle(.FarthestCorner, true)
+    assert radial("closest-side") == middle(.ClosestSide, false) && radial("circle farthest-side") == middle(.FarthestSide, true) && radial("closest-corner ellipse") == middle(.ClosestCorner, false)
+    assert radial("20px") == middle(.Radii { x: .Px(20.0), y: .Px(20.0) }, true) && radial("20px circle in srgb") == middle(.Radii { x: .Px(20.0), y: .Px(20.0) }, true)
+    assert radial("20px 30%") == middle(.Radii { x: .Px(20.0), y: .Percent(30.0) }, false)
+    assert radial("at left") == "${GradientKind.Radial { reach: .FarthestCorner, is_circle: false, x: .Percent(0.0), y: HALF }}"
+    assert radial("in srgb circle at 3px 20%") == "${GradientKind.Radial { reach: .FarthestCorner, is_circle: true, x: .Px(3.0), y: .Percent(20.0) }}"
+    for text in ["20%", "ellipse 20px", "circle 20px 30px", "circle 20%", "-1px", "1px -1%", "closest-side 3px", "at", "circle circle", "at left left", "at 1px 2px 3px", "to left", "45deg", "circle at 3px red"] {
+        assert "$text ${refusals("background-image: radial-gradient($text, red, blue)")}" == "$text ${["BV2002"].to_vec()}"
+    }
+    assert refusals("background: conic-gradient(red, blue)") == ["BV2002"]
+}
+
+test "a repeating gradient" {
+    for (name, repeats) in [("repeating-linear-gradient", true), ("repeating-radial-gradient", true), ("linear-gradient", false), ("radial-gradient", false)] {
+        assert (styled("background: $name(red, blue 3px)").gradient() ?? gradient("red")).repeats == repeats
+    }
+}
+
+test "gradients are taken and refused as in Chromium" {
+    provide { std.sys.Host } {
+        let (seen, wrong): (u64, Vec<str>) = (0, [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-words.tsv")?.lines() {
+            let p = line.split("\t")
+            if refusals("background-image: ${p[0]}").is_empty() != (p[1] == "1") { wrong.push(line.clone()) }
+            seen += 1
+        }
+        assert std.text.join(wrong, "\n") == "" && seen == 335
+    }
+}
+
+test "sums in a gradient" {
+    // CSS Values 4, section 10: a sum is allowed wherever an angle or a length is.
+    assert gradient("calc(45deg * 2), red, blue").kind == .Linear(.Angle(90.0)) && gradient("calc(1turn - 90deg), red, blue").kind == .Linear(.Angle(270.0))
+    assert gradient("red calc(10px + 5px), blue").stops[0].at == .Some(.Px(15.0))
+    let sized = styled("background-image: radial-gradient(circle calc(10px * 2) at calc(50% - 5px) 0, red, blue)").gradient() ?? gradient("red")
+    let .Radial { reach, is_circle, x, y } = sized.kind else { return assert sized.kind == .Linear(.Angle(0.0)) }
+    assert reach == .Radii { x: .Px(20.0), y: .Px(20.0) } && is_circle && x is .Mixed { .. } && y == .Px(0.0)
+    // An angle needs a unit, and a share is none.
+    for text in ["calc(45)", "calc(45px)", "calc(50%)", "45"] { assert "$text ${refusals("background-image: linear-gradient($text, red, blue)")}" == "$text ${["BV2002"].to_vec()}" }
 }
 
 test "new colours are taken wherever a colour is" {
