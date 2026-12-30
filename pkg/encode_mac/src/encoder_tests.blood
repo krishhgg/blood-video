@@ -600,6 +600,14 @@ test "only a missing encoder lets a test skip" {
     for status in [-12913i32, -12902, -12903, -12904, -50, 0] { assert code_of(session_error(status)) == "failed" }
 }
 
+test "a picture that is too large is named, and only then" {
+    let large = Config { width: 7680, height: 4320, ..SMALL }
+    let .Some(e) = size_error(large, -12903) else { assert false; return }
+    assert code_of(e) == "unsupported" && "$e".contains("7680x4320")
+    assert size_error(Config { width: 4096, height: 2304, ..SMALL }, -12903).is_none()
+    for status in [NO_ENCODER_FOUND, NO_ENCODER_FREE] { assert size_error(large, status).is_none() }
+}
+
 test "times must use our timescale and be set" {
     let time = MediaTime { value: 7, timescale: 30, flags: 1, epoch: 0 }
     assert ticks(time, 30)? == 7

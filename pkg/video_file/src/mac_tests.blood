@@ -1,5 +1,5 @@
 /// The tests with the tag `hardware` need Apple's hardware encoder. Without one they are skipped and say so.
-/// `pkg/encode_frames/check_mac.py` decodes whole videos.
+/// `pkg/encode_frames/check-mac.mjs` decodes whole videos.
 namespace bvideo.video_file
 
 priv const MP4: str = "/out/a.mp4"
