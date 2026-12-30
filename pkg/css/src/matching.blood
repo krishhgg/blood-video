@@ -262,6 +262,30 @@ priv fn button_state(page: Page, at: u64, state: OfButton) -> Answer {
     }
 }
 
+/// `ltr` or `rtl`, or none if it depends on the text. HTML standard, section 3.2.6.4. It goes by the attribute `dir`,
+/// not by the property `direction`. Chromium does not look at the attribute of an SVG element. Recorded in
+/// testdata/directions.jsonl.
+priv fn Matcher.direction(mut m: Matcher, page: Page, from: u64) -> Option<str> fails { TooMuchWork } {
+    let at = from
+    while at != NONE {
+        m.step()?
+        let e = page.elements[at]
+        if e.is_html {
+            for a in e.attributes {
+                if a.name != "dir" { continue }
+                let value = ascii_lower(a.value)
+                if value == "auto" { return .None }
+                if value == "ltr" || value == "rtl" { return .Some(value) }
+            }
+            // Without the attribute these two do not ask the element around them.
+            if e.tag == "bdi" { return .None }
+            if e.tag == "input" && e.attributes.any({ a => a.name == "type" && ascii_lower(a.value) == "tel" }) { break }
+        }
+        at = e.parent
+    }
+    .Some("ltr")
+}
+
 priv fn Matcher.simple(mut m: Matcher, s: Selectors, one: Simple, page: Page, at: u64) -> Answer fails { TooMuchWork } {
     let e = page.elements[at]
     if e.is_vague && one is .Nth { .. } { return .NotKnown }
@@ -280,6 +304,7 @@ priv fn Matcher.simple(mut m: Matcher, s: Selectors, one: Simple, page: Page, at
         },
         .Is(list) => m.any(s, list, page, at)?,
         .Not(list) => match m.any(s, list, page, at)? { .No => .Yes, .NotKnown => .NotKnown, .Yes => .No },
+        .Direction(name) => if name == "ltr" || name == "rtl" { m.direction(page, at)?.map_or(.NotKnown, { move is => yes_if(is == name) }) } else { .No },
         .Never => .No,
         // A name with a `-` can be an element of the project's own.
         .Control(state) if e.is_html && e.tag == "button" => button_state(page, at, state),

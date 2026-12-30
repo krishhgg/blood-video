@@ -124,3 +124,20 @@ test "loose text beside a block does not hide the parent" {
         assert boxes[1] == .Some((0, 0, 12800, 5760)) && boxes[2] == boxes[1]
     }
 }
+
+test "rules for text from right to left have no report" {
+    let from_right = ":where(:dir(rtl), [dir=\"rtl\"], [dir=\"rtl\"] *)"
+    assert sheet_reports(".a:where($from_right) > :not(:last-child), p$from_right { width: 1zed }")? == ""
+    assert sheet_reports("p:dir(ltr) { width: 1zed }")? == "BV2002 p:dir(ltr) { width: 1zed } (1.css:1)"
+    assert sheet_reports(".a { direction: rtl } p:dir(rtl) { width: 1zed }")? == "BV2001 .a { direction: rtl } (1.css:1)"
+}
+
+test "what stands beside a video that is not shown is reported" {
+    let borders = "body > div { border: 10px solid red }"
+    assert sheet_reports(borders)? == ""
+    for id in ["video-container", "remotion-canvas"] {
+        let hides = "#$id { display: none !important }"
+        assert sheet_reports("$borders $hides")? == "BV2013 body > div { border: 10px solid red } (1.css:1)"
+        assert sheet_reports(hides)? == ""
+    }
+}

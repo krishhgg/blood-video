@@ -212,7 +212,8 @@ priv fn look_beside(s: Style, w: bvideo.css.Winners, around: Vec<Style>, mut m: 
     if !shows(s) { return }
     let below = Findings { list: [] }
     report_rules(w, m, is_of_box, message, mut below)
-    let is_moved = s.display == .Inline || s.position != .Static || !s.transform.is_empty() || !s.shadows.is_empty() || is_below_zero(s.margin.a) || around[0..3].any({ a => is_seen(a) && !(is_decorated(a) && a.position == .Static && a.opacity == 1.0 && a.transform.is_empty()) })
+    // Without the video's own boxes they are at the top. Else the layout says whether they are below the picture.
+    let is_moved = around[2].display == .None || around[3].display == .None || s.display == .Inline || s.position != .Static || !s.transform.is_empty() || !s.shadows.is_empty() || is_below_zero(s.margin.a) || around[0..3].any({ a => is_seen(a) && !(is_decorated(a) && a.position == .Static && a.opacity == 1.0 && a.transform.is_empty()) })
     if is_moved { for d in below.list { found.list.push(d.clone()) } } else { m.if_above = move below }
 }
 
