@@ -70,7 +70,15 @@ Recorded with a clip of 320 x 180 in a film of 640 x 640, the same for both comp
 | `width: 200` | 0, 0 | 200 x 112.5 |
 | `width: 200, height: 200` | 0, 44 | the whole picture, 200 x 112.5, in the middle |
 
-So without anything else the picture is fitted like `object-fit: contain`. The CSS property `object-fit` works for `OffthreadVideo`: `cover` and `fill` were recorded. `Video` ignores it, also recorded, and has the prop `objectFit` for it.
+So without anything else the picture is fitted like `object-fit: contain`. The CSS property `object-fit` works for `OffthreadVideo`: `cover` and `fill` were recorded. `Video` ignores it, also recorded, and has the prop `objectFit` for it. Recorded for that prop, with the same clip in a box of 150 x 150 whose corner is at 60, 10:
+
+| `objectFit` | The picture |
+|---|---|
+| `contain` | at 60, 43, with 150 x 84 |
+| `cover` | the whole box, with the sides cut off |
+| `fill` | the whole box, squeezed |
+
+A clip that `Video` cannot read gives the same places and sizes.
 
 ## SceneOps
 
@@ -84,7 +92,7 @@ The element is an `img` for `OffthreadVideo` and a `canvas` for `Video`, as docu
 - `rule` is 1 or 2, from the table above.
 - `looped` is only for a loop over the whole length. It is never set with rule 2.
 - `round_from` is `trimBefore / fps` if `looped` is set, and 0 otherwise.
-- `fit` is 0 if CSS decides, which is always so for `OffthreadVideo`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. The names are documented; their pictures are not recorded yet.
+- `fit` is 0 if CSS decides, which is always so for `OffthreadVideo`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. The names are documented, and 1 to 3 are [recorded](#size).
 
 A new node gets SetVideo in the message that creates it. It is sent again only if a value changed.
 
@@ -123,7 +131,7 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 
 These must be recorded before code depends on them:
 
-- **The size** with only a height, and the prop `objectFit` with a clip of another shape.
+- **The size** with only a height, and `objectFit` with `none` and `scale-down`.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. So a `canvas` needs rules of its own.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Rotation** and pixels that are not square.
