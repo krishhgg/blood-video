@@ -21,7 +21,7 @@ const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...
 function valueOf(node: HostElement, name: string): string {
   const stop = (why: string) => refuse("browserGlobal", `getComputedStyle().${name}`, why, FIX, node.source);
   if (sheetText === null) return stop("whoever renders this video does not say which style sheets it has");
-  if (hasStyleElement()) return stop("the project has a <style> element, and what is in it is not known here");
+  if (hasStyleElement()) return stop("the project has an element named style, and what is in it is not known here");
   if (!node.isInPage) return stop("the element is not in the page");
   const known = sheets(sheetText);
   const { style, className, attributes } = node.writable;
