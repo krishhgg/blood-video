@@ -60,6 +60,10 @@ function Tag({ color, children }) {
   return <i>{children}</i>;
 }
 Tag.defaultProps = { color: "red" };
+/** Other components with the name of one that lacks something. */
+const others = { Badge: () => { throw new Error("another one"); } };
+const LazyBadge = lazy(async () => ({ default: others.Badge }));
+const Shared = ({ of: Other }) => (<Badge />, <Other />);
 /** Made once, so later frames make no new element of it. */
 let once;
 class Breaks extends Component {
@@ -99,6 +103,10 @@ const cases = {
   Circle: () => <Circle />,
   // The one that throws has its colour.
   OtherThrows: () => <><Tag>fine</Tag><Tag color="blue">throws</Tag></>,
+  SharedName: () => <Shared of={others.Badge} />,
+  SharedMemo: () => <Shared of={memo(others.Badge)} />,
+  SharedRef: () => <Shared of={forwardRef(others.Badge)} />,
+  SharedLazy: () => <Shared of={LazyBadge} />,
   SameThrows: () => <><Tag>fine</Tag><Tag>throws</Tag></>,
   Many: () => <><p>many</p>{Array.from({ length: 20000 }, (_, index) => <Plain key={index} text="given" />)}</>,
   NoContext: () => <Reads />,

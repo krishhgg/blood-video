@@ -48,6 +48,10 @@ const CASES: Record<string, [text: string | null, ...said: string[]]> = {
   Circle: ["undefined", lost("Circle")],
   OtherThrows: [null, "error BV3001 component"],
   SameThrows: [null, lost("Tag"), "error BV3001 component"],
+  SharedName: [null, "error BV3001 component"],
+  SharedMemo: [null, "error BV3001 component"],
+  SharedRef: [null, "error BV3001 component"],
+  SharedLazy: [null, "error BV3001 component"],
   NoContext: ["undefined"],
   Caught: ["caught", lost("Needs")],
   Crashes: [null, lost("Needs"), "error BV3001 component"],
@@ -84,6 +88,17 @@ test("a component that throws is named only if every element of it lacks the sam
   const [found] = (await show("SameThrows")).found;
   assert.equal(found!.source, null, "it is not known which of the two has thrown");
   assert.notEqual((await show("Crashes")).found[0]!.source, null);
+});
+
+test("if two components have the name, the error says only the name", async () => {
+  const quickjs = await quickJsRealm();
+  for (const scene of ["SharedName", "SharedMemo", "SharedRef", "SharedLazy"]) {
+    for (const realm of scene === "SharedLazy" ? [bareRealm(), quickjs] : [bareRealm()]) {
+      const [error] = (await (await viewer(realm))(scene)).found; // Alone, so no other scene has shown the second one.
+      assert.deepEqual([error!.message, error!.fix, error!.source], ["it threw an error: Error: another one", "It happened in a component named Badge.", null], scene);
+    }
+  }
+  quickjs.dispose();
 });
 
 test("the report says which values are missing, what to write, and where", async () => {

@@ -163,15 +163,15 @@ export class Mount {
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;
 
-  constructor(onError: (error: unknown) => void) {
+  /** `name` is that of the component. Others can have the same one. */
+  constructor(onError: (error: unknown, name: string | null) => void) {
     // What to show after an error that the project catches is its own business. Problems of ours have been noted by then.
     const onCaught = (_: unknown, { componentStack }: { componentStack?: string | null }) => {
       this.caught = true;
       noteThrower(componentStack);
     };
     const onUncaught = (error: unknown, { componentStack }: { componentStack?: string | null }) => {
-      noteThrower(componentStack);
-      onError(error);
+      onError(error, noteThrower(componentStack));
     };
     this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onUncaught, onCaught, nothing, nothing, null);
     this.container.root = this.#root as unknown as Root;

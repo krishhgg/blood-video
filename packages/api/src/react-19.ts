@@ -17,6 +17,8 @@ interface Type {
   displayName?: unknown;
   name?: unknown;
   render?: Type;
+  /** Of lazy(): in the pinned version of React, `_result` is the module once it has loaded. */
+  _payload?: { _result?: { default?: unknown } };
 }
 type Props = Record<string, unknown>;
 const LAZY = Symbol.for("react.lazy");
@@ -44,6 +46,29 @@ let isUsed = false;
 let lacking = new Map<string, Lacking | null>();
 /** Elements from the top of a module are there in every frame. */
 let lackingAtLoad: typeof lacking | null = null;
+/**
+ * The function behind each name, or null if there is more than one. For all frames, because an element can be older than its frame. React only
+ * says the name of what has thrown, so a shared one tells nothing.
+ */
+const functions = new Map<string, unknown>();
+const learned = new WeakSet<object>();
+const lazyOnes = new Set<Type>();
+const isFunction = (value: unknown): boolean => typeof value === "function";
+function learn(type: Type): void {
+  if (learned.has(type)) return;
+  learned.add(type);
+  if (type.$$typeof === LAZY) return void lazyOnes.add(type);
+  const run = (typeof type === "function" ? type : type.render) as Type | undefined;
+  if (run === undefined || !isFunction(run)) return;
+  for (const name of new Set([run.name, run.displayName])) if (typeof name === "string") functions.set(name, functions.has(name) && functions.get(name) !== run ? null : run);
+}
+/** What lazy() has loaded gets no element of its own. */
+function learnLoaded(): void {
+  for (const lazy of lazyOnes) {
+    let type = lazy._payload?._result?.default as Type | undefined;
+    for (; Object(type) === type; type = insideOf(type!)) learn(type!);
+  }
+}
 /** To be called before each frame is rendered. */
 export function beginElements(): void {
   lackingAtLoad ??= lacking;
@@ -67,6 +92,7 @@ const isClass = (type: Type): boolean => typeof type === "function" && Boolean((
 
 function meet(given: unknown, props: Props): void {
   for (let type = given as Type | undefined; typeof type === "function" || (typeof type === "object" && type !== null); type = insideOf(type)) {
+    learn(type);
     if (type.defaultProps === undefined && type.contextTypes === undefined && type.$$typeof !== LAZY) continue;
     isUsed = true;
     if (isClass(type)) return;
@@ -125,9 +151,15 @@ export function removedProblems(top: Fiber): Diagnostic[] {
   return all;
 }
 
-/** For a component that has thrown. Without a default that is a likely reason, and it is not in the finished tree. */
-export function noteThrower(componentStack: string | null | undefined): void {
+/**
+ * For a component that has thrown. Without a default that is a likely reason, and it is not in the finished tree. Returns its name, or null if
+ * it has none that somebody would know.
+ */
+export function noteThrower(componentStack: string | null | undefined): string | null {
   const [, name] = /^\s*at (?:new )?([^\s(]+)/.exec(componentStack ?? "") ?? [];
-  const found = name === undefined ? undefined : lacking.get(name);
-  if (found) note({ ...withoutDefaults(found.type, found.names, found.first), ...(isInPlaces(found) ? { source: null } : {}) });
+  if (name === undefined) return null;
+  const found = lacking.get(name);
+  if (found) learnLoaded();
+  if (found && functions.get(name) !== null) note({ ...withoutDefaults(found.type, found.names, found.first), ...(isInPlaces(found) ? { source: null } : {}) });
+  return /^[A-Z]\w*$/.test(name) ? name : null;
 }
