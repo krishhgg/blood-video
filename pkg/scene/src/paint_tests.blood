@@ -165,8 +165,9 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
-        // The boxes in its lower half are stretched by more than 4 to 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { 1 } else { 0 })? {
+        // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
+        // under `scale(0.9)` and other scales below 1. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "decorations" || name.starts_with("border-widths") { 1 } else { 0 })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -188,7 +189,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
                 if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
-                if (name.starts_with("one-way-scales") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
+                if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
@@ -200,7 +201,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
     }
     // As text, so that a failure names the pages.
     assert wrong == ""
-    assert refused == []
+    assert std.text.join(refused, "; ") == ""
 }
 
 test "the comparison sees a wrong picture" {
@@ -381,6 +382,34 @@ test "what is too large, too far away or too deep is reported" {
         }
     }
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
+}
+
+test "a border that a scale makes thinner than a pixel is drawn with a warning" {
+    let box = "width: 90px; height: 60px; background-color: #fff"
+    for (outer, inner, wanted) in [
+        ("", "transform: scaleY(0.4); border: 2px solid #000", true), ("", "transform: scaleX(0.4); border: 2px solid #000", true), ("", "transform: scale(0.95); border: 1px solid #000", true)
+        ("", "transform: scaleY(0.5); border: 2px solid #000", false), ("", "transform: scale(1.5); border: 1px solid #000", false), ("", "transform: scaleX(-1); border: 1px solid #000", false)
+        // Only the sides that are there and that the scale makes thinner.
+        ("", "transform: scaleX(0.5); border-top: 1px solid #000", false), ("", "transform: scaleY(0.5); border-top: 1px solid #000", true), ("", "transform: scaleX(0.5); border-left: 1px solid #000", true)
+        ("", "transform: scaleX(0.5); border-left: 1px solid #000; border-top: 2px solid #000", true)
+        // With what is around it, turned, and with round corners.
+        ("transform: scale(0.5)", "border: 1px solid #000", true), ("transform: scale(0.5)", "transform: scale(2); border: 1px solid #000", false)
+        ("", "transform: rotate(30deg); border: 1px solid #000", false), ("", "transform: rotate(30deg) scale(0.5); border: 1px solid #000", true), ("", "transform: scale(0.5); border: 1px solid #000; border-radius: 9px", true)
+        // The thickness counts, not the length of what a pixel across the side becomes: 0.28 px each, and then 2 px and 0.2 px.
+        ("", "transform: scale(0.2, 2) rotate(45deg); border: 1px solid #000", true), ("", "transform: scale(0.2, 2) rotate(45deg); border: 4px solid #000", false)
+        ("", "transform: rotate(45deg) scale(0.2, 2); border: 4px solid #000", true), ("", "transform: rotate(45deg) scale(0.2, 2); border-top: 1px solid #000", false)
+        ("", "transform: rotate(45deg) scale(0.2, 2); border-left: 1px solid #000", true), ("transform: scale(0.2, 2)", "transform: rotate(45deg); border-top: 1px solid #000", true)
+        // Exactly one pixel is enough, and next to it is not.
+        ("", "transform: scaleX(0.99995); border: 1px solid #000", true), ("", "transform: rotate(77deg) rotate(-31deg); border: 1px solid #000", false)
+        ("transform: rotate(17deg)", "transform: rotate(23deg); border: 1px solid #000", false), ("", "transform: scaleX(0.99999); border: 1px solid #000", true)
+        ("", "transform: rotate(45deg) scaleY(0); border: 1px solid #000", false)
+        // Without a scale, or if nothing of it can be seen.
+        ("", "border: 1px solid #000", false), ("", "transform: scale(0.5); border: 1px solid transparent", false), ("", "transform: scale(0.5); border: 1px solid #000; opacity: 0", false)
+        ("", "transform: scaleY(0); border: 1px solid #000", false), ("", "transform: translateX(-900px) scale(0.5); border: 1px solid #000", false)
+    ] {
+        let found = painted_reports([], "<div style=\"width: 200px; height: 200px; $outer\"><div style=\"$box; $inner\"></div></div>")?
+        assert "$outer $inner: ${std.text.join(found, ", ")}" == "$outer $inner: ${if wanted { "BV5013 border" } else { "" }}"
+    }
 }
 
 test "a blurred shadow that is stretched is drawn with a warning" {
