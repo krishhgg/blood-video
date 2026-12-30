@@ -22,7 +22,7 @@ let fromTop = null;
 // It hides that a component's own listener is gone, so a test can leave it out.
 if (!globalThis.withoutTop) window.addEventListener("resize", () => fromTop?.());
 /** Written by listeners, and never by a state. */
-const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, zeros: 0, late: 0, open: false, width: 0, list: [] };
+const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, zeros: 0, late: 0, tenths: 7, hundredths: 7, open: false, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -190,24 +190,24 @@ const cases = {
   CountsBesideIds: () => {
     const [id] = useState(() => ++module.ids);
     onResize(() => void module.beside++);
-    return <p title={`build ${id}`}>{module.beside}</p>;
+    return <p title={`build-${id}`}>{module.beside}</p>;
   },
   CountsWithIds: () => {
     const [id] = useState(() => ++module.ids);
     onResize(() => void module.beside++);
-    return <p>{`${id + module.beside}`}</p>;
+    return <p>{`n${id + module.beside}`}</p>;
   },
   CountsOnceWithIds: () => {
     const [id] = useState(() => ++module.ids);
     useEffect(() => window.addEventListener("resize", () => void module.beside++, { once: true }), []);
-    return <p>{`${id + module.beside}`}</p>;
+    return <p>{`n${id + module.beside}`}</p>;
   },
   // These write down each build (B), and each call for `resize` (R) and for `change` of a media query (M).
   CallsSame: () => (useCalls(), <p>{useId()}</p>),
   CallsCounted: () => {
     const [id] = useState(() => ++module.ids);
     useCalls(() => void module.beside++);
-    return <p title={`${id}`}>{module.beside}</p>;
+    return <p title={`id-${id}`}>{module.beside}</p>;
   },
   CallsOnce: () => {
     useCalls(() => void module.beside++, { once: true });
@@ -222,15 +222,21 @@ const cases = {
   TogglesOnceWithIds: () => {
     const [id] = useState(() => ++module.ids);
     useEffect(() => window.addEventListener("resize", () => void (module.beside = 1 - module.beside), { once: true }), []);
-    return <p>{`${id + module.beside}`}</p>;
+    return <p>{`n${id + module.beside}`}</p>;
   },
   // Four texts of zeros are the same number.
-  CountsZeros: () => (onResize(() => void module.zeros++), <p>{"0".repeat(module.zeros + 1)}</p>),
+  CountsZeros: () => (onResize(() => void module.zeros++), <p>{`a${"0".repeat(module.zeros + 1)}`}</p>),
   // The first two pictures have the same text, and the next two another one.
   CountsLateWithIds: () => {
     const [id] = useState(() => ++module.ids);
     onResize(() => void module.late++);
-    return <p title={`${id}`}>{module.late < 3 ? "early" : "late"}</p>;
+    return <p title={`late-${id}`}>{module.late < 3 ? "early" : "late"}</p>;
+  },
+  // "0.8", "0.9", "0.10" and "0.11": the listener moves it by a tenth, and something else by a hundredth.
+  CountsTenths: () => {
+    const [text, setText] = useState(() => (++module.hundredths / 100).toFixed(2));
+    useEffect(() => window.addEventListener("resize", () => setText(String(++module.tenths / 10)), { once: true }), []);
+    return <p>{text}</p>;
   },
   // Not a number that rises, so nobody can tell.
   ChangesByItself: () => {
@@ -243,7 +249,7 @@ const cases = {
     const [id] = useState(() => ++module.ids);
     const [width, setWidth] = useState(0);
     onResize(() => setWidth(window.innerWidth));
-    return <p>{width > 0 && <b title={`${id}`}>shown</b>}</p>;
+    return <p>{width > 0 && <b title={`id-${id}`}>shown</b>}</p>;
   },
   // The same value each time, but the first frame does not have it yet.
   KeepsModule: () => (onResize(() => void (module.width = window.innerWidth)), <p>{module.width}</p>),

@@ -139,21 +139,30 @@ test("a picture that changes by itself is not blamed on the listener", async () 
   assert.deepEqual((await (await viewer())("CountsIds")).said, []);
 });
 
-test("only numbers that rise by the same step each time count by themselves", () => {
-  const same = (...texts: unknown[]) => countsByItself(["p", texts[0]], ["p", texts[1]], ["p", texts[2]], ["p", texts[3]]);
-  assert.deepEqual([same("a1 b10", "a2 b20", "a3 b30", "a4 b40"), same("a9", "a10", "a11", "a12")], [true, true]);
-  // Uneven at each of the three steps, another text, another kind of value, and too large to tell.
-  for (const texts of [["1", "3", "4", "5"], ["1", "2", "4", "5"], ["1", "2", "3", "5"], ["a1", "b2", "a3", "a4"], [1, 2, 3, 4], ["90071992547409920", "90071992547409930", "90071992547409940", "90071992547409950"]]) assert.equal(same(...texts), false, texts.join());
-  assert.equal(countsByItself(["1"], ["2"], ["3", "x"], ["4"]), false);
-  // Other texts can be the same number. The way of writing has to stay the same.
-  for (const texts of [["01", "02", "03", "04"], ["08 7", "09 7", "10 7", "11 7"], ["0", "1", "2", "3"], ["007", "008", "009", "010"]]) assert.equal(same(...texts), true, texts.join());
-  for (const texts of [["0", "000", "00000", "00000"], ["0", "00", "000", "0000"], ["1", "02", "003", "0004"], ["9", "10", "011", "12"], ["4", "3", "2", "1"], ["7 1", "07 2", "7 3", "7 4"]]) assert.equal(same(...texts), false, texts.join());
+test("only numbers in ids that rise by the same step each time count by themselves", () => {
+  const same = (texts: readonly unknown[]) => countsByItself(["p", texts[0]], ["p", texts[1]], ["p", texts[2]], ["p", texts[3]]);
+  const rising = (text: string, from = 7) => [0, 1, 2, 3].map((step) => text.replace("N", String(from + step)));
+  const ids = ["clipN", "clip-N", "maskN-2", "mask_12_N", "_N", ":rN:", "3:N", "url(#a_N)", "url(#abN)", 'url("#cN")', "#clip-N", "react-select-N-input", "translate(1px) url(#aN)", "it is aN."];
+  for (const text of ids) assert.equal(same(rising(text)), true, text);
+  for (const texts of [["a1 b10", "a2 b20", "a3 b30", "a4 b40"], ["a01", "a02", "a03", "a04"], ["a08 7", "a09 7", "a10 7", "a11 7"], ["a0", "a1", "a2", "a3"], ["a007", "a008", "a009", "a010"]]) assert.equal(same(texts), true, texts.join());
+
+  // Anything that can be a value, although the digits rise evenly.
+  const values = ["N", "0.N", "a0.N", "aN.5", "-N", "a -N", "(-N", "translate(Npx)", "1eN", "1e-N", "1E-N", "it is N", "a/N", "a,N", "a#N", "a--N", "#abN", "#aaaaaN", "#aNbbbb", "1px solid #ffN"];
+  for (const text of values) assert.equal(same(rising(text, 5)), false, text);
+  assert.equal(same(["#a08", "#a09", "#a10", "#a11"]), false);
+  assert.equal(same(["0.8", "0.9", "0.10", "0.11"]), false);
+
+  // In an id, but uneven at each of the three steps, falling, written in another way, another text, or too large to tell.
+  const others = [["a1", "a3", "a4", "a5"], ["a1", "a2", "a4", "a5"], ["a1", "a2", "a3", "a5"], ["a4", "a3", "a2", "a1"], ["a0", "a000", "a00000", "a00000"], ["a0", "a00", "a000", "a0000"], ["a1", "a02", "a003", "a0004"], ["a9", "a10", "a011", "a12"], ["7 a1", "07 a2", "7 a3", "7 a4"]];
+  others.push(["a1", "b2", "a3", "a4"], rising("a", 0).map((text, step) => `${text}9007199254740992${step}`));
   // The first two are the same, and a later one is not.
-  for (const texts of [["a", "a", "b", "b"], ["1", "1", "2", "2"], ["a", "a", "a", "b"], [1, 1, 1, 2]]) assert.equal(same(...texts), false, texts.join());
+  others.push(["a", "a", "b", "b"], ["a1", "a1", "a2", "a2"], ["a", "a", "a", "b"]);
+  for (const texts of [...others, [1, 2, 3, 4], [1, 1, 1, 2]]) assert.equal(same(texts), false, texts.join());
+  assert.equal(countsByItself(["a1"], ["a2"], ["a3", "x"], ["a4"]), false);
 });
 
 test("what changes by itself does not hide what a listener does, in every order of the frames", async () => {
-  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds", "CountsZeros", "CountsLateWithIds"]) {
+  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds", "CountsZeros", "CountsLateWithIds", "CountsTenths"]) {
     for (const order of [[0, 1, 0], [5, 0]]) {
       const show = await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`);
       for (const at of order) assert.deepEqual((await show(scene, at)).said, ['BV3008 a listener for "resize"'], `${scene} ${order.join()}`);
