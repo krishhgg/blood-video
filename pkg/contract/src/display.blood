@@ -107,7 +107,8 @@ pub enum Command {
 /// Deepest nesting of pushes.
 pub const MAX_DEPTH: u64 = 1024
 
-/// Most copies of a tile between its own start and either side of the box, in each direction.
+/// Most copies of a tile between its own start and either side of the box, in each direction. A limit of this contract, chosen
+/// far above any use and not measured.
 pub const MAX_TILES: f64 = 1048576.0
 
 priv const DISPLAY_MAGIC: [u8; 4] = b"BVDL"
@@ -286,7 +287,8 @@ priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { 
     if s.used != resources.len() { fail invalid(at, "a resource is never used") }
 }
 
-/// Checks one direction of a tile that repeats.
+/// Checks one direction of the tiles. That a box may reach 1/64 px out of the only copy is a limit of this contract too: so far the
+/// rounding of a writer can go.
 priv fn check_tiles(tile: f32, size: f32, to: f32, length: f32, repeats: bool, at: u64) -> () fails { Error } {
     let before = to.to_f64() - tile.to_f64()
     let after = before + length.to_f64()

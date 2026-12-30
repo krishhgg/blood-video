@@ -205,7 +205,7 @@ A FillTiles is a CSS gradient with a `background-size`. The pixels of the surfac
 4. **A last digit of Chromium.** If one direction lies on pixels and the other one does not, some copies show the last row or column of the picture in place of their first one. For copy `k`, counted from the first copy that reaches the box, and a side of `n` pixels, that is so exactly if `f32(f32(k * n) * f32(1 / n)) < k`. With `n` = 55 these are the copies 1, 2, 4 and 8, and with `n` = 20 there are none.
 5. **The edges** are those of a FillRect of `rect`. A round box is a PushClip of its shape around the FillTiles. Chromium also multiplies the coverage of the two. With more than one layer it needs [a group](#layers-with-repeated-gradients).
 
-**Limits.** All numbers are finite, and `tile` has a width and a height above 0. At least one direction repeats. In each direction that does, at most 1,048,576 copies fit between the start of `tile` and either side of `rect`. In one that does not, `rect` reaches at most 1/64 px out of `tile`. The reader refuses anything else.
+**Limits.** All numbers are finite, and `tile` has a width and a height above 0. At least one direction repeats. In each direction that does, at most 1,048,576 copies fit between the start of `tile` and either side of `rect`. In one that does not, `rect` reaches at most 1/64 px out of `tile`. The reader refuses anything else. Both numbers are limits of this contract and not measured.
 
 **A writer** sends a FillPaint if one copy covers the box in both directions, because Chromium then colours each pixel by itself. If a side of the tile and of its box differ by at most half a pixel, the tile takes the size of the box. Its gradient is stretched with it, and its place is counted with the old size.
 
@@ -213,9 +213,9 @@ A FillTiles is a CSS gradient with a `background-size`. The pixels of the surfac
 
 - a gradient that repeats in one direction only,
 - a transform that turns, skews or mirrors,
-- a hard edge that lies exactly on a pixel of the picture. There the last digit decides which of the two colours it gets, and we have no rule for that. "Exactly" is within 1/100,000 of the longer side of the tile. The edge can lie beside a pixel at one scale and on it at another, so only the drawing knows. An edge at 1, 2 or 4 px, an even size of the tile, or two stops a little apart help.
+- a hard edge that lies exactly on a pixel of the picture. There the last digit decides which of the two colours it gets, and we have no rule for that. "Exactly" is within 1/100,000 of the way that the place on the gradient goes across the picture (`sqrt(x² + y²)` of the ways in the two directions), plus the rounding of the numbers in the list. This is our own choice. It is taken along the gradient, so a tile can be as long as it likes in the other direction. The edge can lie beside a pixel at one scale and on it at another, so only the drawing knows. An edge at 1, 2 or 4 px, an even size of the tile, or two stops a little apart help.
 
-  Drawn are only the edges that were recorded, and they all had the colour after the edge: a linear gradient straight to the right or to the bottom with `spread` pad and `mix` 2 or 3, an edge at 1, 2 or 4 px from the start of the tile, a side of the tile with an even number of px from 8 to 64, and a picture with 1/4 to 3 times as many pixels on that side. This is a list and not a rule. In other gradients 258 of 1,500 such edges had the colour before.
+  Drawn are only the edges that were recorded, and they all had the colour after the edge: a linear gradient straight to the right or to the bottom that begins where the tile does, with `spread` pad and `mix` 2 or 3, an edge at 1, 2 or 4 px from the start of the tile, a side of the tile with an even number of px from 8 to 64, and a picture with 1/4 to 3 times as many pixels on that side. These are 1,060 combinations, and `pkg/draw/testdata/tile_edges.tsv` has each of them. This is a list and not a rule. In other gradients 258 of 1,500 such edges had the colour before.
 
 ### Layers with repeated gradients
 
@@ -223,7 +223,7 @@ Chromium applies the round corners of an element once to all layers of its backg
 
 | Answer | When | What the writer sends |
 |---|---|---|
-| `Nothing` | no layer repeats, or none of the rows below fits | each layer by itself, in the PushClip for the box if one is needed |
+| `Nothing` | no layer repeats, or none of the rows below fits. Single pixels can still be up to 3 steps away, and [drawing.md](../drawing.md#repeated-gradients) lists that | each layer by itself, in the PushClip for the box if one is needed |
 | `Warning` | a square box, three or more layers, and a translucent gradient among them | the same, and it warns |
 | `Group` | a round box and two or more layers | PushClip, PushGroup, all layers with square shapes, PopLayer, PopClip |
 | `GroupAndWarning` | the same, with a translucent gradient among the layers | the same group, and it warns |

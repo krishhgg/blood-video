@@ -234,6 +234,7 @@ test "every band height gives the same bytes" {
 priv fn is_same_in_bands(list: bvideo.contract.DisplayList) -> bool needs { std.tasks.Tasks } fails { Error } {
     let drawer = Drawer.new(0, 0)
     let plan = prepare(mut drawer, list, 0)?
+    plan.pictures = [make_tile(t) for t in plan.tiles]
     make_all(mut drawer.shadows, plan.shadows)
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
     draw_band(plan, drawer.album, drawer.shadows, 200, 0, mut whole)

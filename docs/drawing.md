@@ -26,6 +26,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. The small pictures of [repeated gradients](#repeated-gradients) count too, one for each command, with 4 bytes for each pixel. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
+- **Repeated gradients.** For each frame, the small pictures share the 256 MiB of the smaller copies, one for each command that can be seen, also if two are equal. That is 67,108,864 pixels in all. They are written where they stay, so making them needs no other memory. For each band, a worker keeps 24 bytes for each column of the surface while it draws one FillTiles, at most 768 KiB. Only a gradient with a hard edge is looked at before, to find pixels on that edge: one row or column of its picture if it goes straight to one side, else every pixel. That time grows with the logarithm of the number of edges.
 - **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made. The pieces of a dashed path count in the same way, also those outside the picture. A piece of a thin line takes 72 bytes, and counts 4 for each column if it is flat.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
@@ -282,7 +283,7 @@ The curve of sRGB is read from a table. Where the table could give another step 
 
 ### Repeated gradients
 
-[Repeated gradients](contracts/display-list.md#repeated-gradients) has the rules. They come from recordings, and these other forms were tried on 357 of them on Linux x86-64: 120 grids and dots with fixed sizes, and 237 random cells. A cell counts as right if every pixel inside is at most 2 steps away.
+[Repeated gradients](contracts/display-list.md#repeated-gradients) has the rules. They come from recordings, and other forms were tried on 357 of them on Linux x86-64: 120 grids and dots with fixed sizes, and 237 random cells. These numbers compare forms and are not the result of this package. They come from a model in JavaScript, which puts the layers together without rounding, leaves out the corners where lines cross at the side of the box, and counts a cell as right up to 2.5 steps.
 
 | Form | Grids and dots | Random |
 | --- | --- | --- |
@@ -295,21 +296,45 @@ The curve of sRGB is read from a table. Where the table could give another step 
 | no small picture, the colour at the centre of each pixel | 60 | 38 |
 | no small picture, the mean over each pixel | 10 | 18 |
 
+The weights in sixteenths were compared later, with colours that are rounded in between. There the exact weights had 119 and 229.
+
+`pkg/draw` itself has 113 of the 120 grids and dots within 2 steps. It rounds each layer to steps of 255 and counts all pixels that are 1 px inside. The other 7 are grids with alpha, with 3 steps where lines cross. A test holds these numbers.
+
 The `f32` matters for sizes such as 25 px at a scale of 0.6. Of 80 pairs of a size and a scale whose exact product is whole, recorded on Linux arm64, 6 have one pixel more, and those are the 6 whose product is above that as an `f32`.
 
-The limits were set, and the code was frozen, before 3,350 new cells were recorded on Linux x86-64. A cell passes if every pixel inside is at most 2 steps away. 109 cells were refused, all for a hard edge on a pixel. SSIM is 0.9945 or better in all others.
+The limits were set, and the code was frozen, before 3,350 new cells were recorded on Linux x86-64 (`MORE=1600 SEED=7103`, `EDGES=400 SEED=7207` and `GROUNDS=1350 SEED=6101`). 107 cells are refused, all for a hard edge on a pixel. SSIM is 0.9945 or better in the other 3,243. At first it was 109: two tiles that are much longer across the gradient than along it were refused for no reason. They are within 1 step.
 
-| Kind | Limit | Passed | Most steps |
-| --- | --- | --- | --- |
-| One layer: dots, linear and radial gradients (`MORE=1600 SEED=7103`) | 99% | 1,125 of 1,128, 99.7% | 3 |
-| Opaque grids: two layers of lines (the same set) | 99% | **204 of 210, 97.1%: missed** | 3 |
-| One layer with a hard edge from the list (`EDGES=400 SEED=7207`) | all | 267 of 267 | 2 |
+**The rule for differences.** Every pixel inside that is more than 2 steps away is a miss, and this table lists all of them. Up to 3 steps nothing tells of it in a render. A warning on most grids for one step in a few pixels would only teach people to ignore warnings. From 4 steps on the render warns: every kind of box in which a pixel was 4 steps away gets the warning, whatever its own pixels do. A background colour counts as a layer.
 
-**Opaque grids miss the limit of 99%.** In 6 of 210 cells 1 or 2 pixels are 3 steps away, all where two lines cross. All 6 have a colour in `oklab()`. We do not know the cause. They are drawn, and nothing tells of these pixels.
+| Layers | Box | Cells | With a miss | Pixels | Most steps | Warning |
+| --- | --- | --- | --- | --- | --- | --- |
+| one | both | 1,397 | 3 | 3 | 3 | no |
+| two, opaque or with holes | square | 140 | 3 | 4 | 3 | no |
+| the same | round | 373 | 3 | 3 | 3 | no |
+| two, one translucent | square | 225 | 31 | 867 | 3 | no |
+| the same | round | 378 | 57 | 1,551 | 3 | yes |
+| a colour under one opaque layer | both | 44 | 0 | 0 | 2 | no |
+| a colour under one translucent layer | square | 61 | 6 | 43 | 3 | no |
+| the same | round | 117 | 9 | 58 | 3 | yes |
+| a colour under two opaque layers | both | 21 | 0 | 0 | 2 | no |
+| a colour under two layers, one translucent | square | 65 | 19 | 95 | **4** | yes |
+| the same | round | 132 | 29 | 528 | **4** | yes |
+| two opaque ones in a round parent that clips | both | 27 | 0 | 0 | 2 | no |
+| two in a round parent, one translucent | square | 124 | 14 | 55 | 3 | no |
+| the same | round | 139 | 13 | 51 | 3 | yes |
 
-**Hard edges on a pixel.** Where an edge lies exactly on a pixel of the small picture, the last digit decides which colour the pixel gets. We have no rule for that, so [a list](contracts/display-list.md#repeated-gradients) says which edges are drawn, and all others are refused. The list is what was recorded: 1,057 lines at 1, 2 or 4 px in even tiles from 8 to 64 px. All of them had the colour after the edge. Of 1,500 other edges, recorded on Linux arm64, 258 had the colour before. No frame of a zoom from 1/2 to 2 and of three springs is refused, with 6,000 combinations of a frame, a tile and a grid or dot in each.
+So 187 of 3,243 cells have a miss, and 60 of them are in boxes without a warning, all with 3 steps. Round boxes with two layers get the warning although they had 3 steps at most, because those with a colour below had 4.
 
-**Two layers of which one is translucent**, such as a grid of `rgba(0, 0, 0, 0.1)`, **miss the limit of 2.** They are drawn. For them there is a line of its own: at most 3 steps in every pixel, more than 2 only where lines of both layers cross, and an SSIM of at least 0.985. One step more in a few pixels cannot be seen, and a refusal would take away the most common grids. In the new cells above it holds for all 309: 184 grids and 125 cells with hard edges. 42 of them have a pixel that is 3 steps away. With two layers in a square box nothing tells of these pixels.
+Two limits from before the recording were missed:
+
+- **Opaque grids:** 99% of the cells within 2 steps. It was 204 of 210, 97.1%. The 6 misses are 1 or 2 pixels where two lines cross, and all have a colour in `oklab()`. We do not know the cause.
+- **At most 3 steps with a translucent layer.** One pixel of a square box and 4 pixels of two round ones have 4.
+
+One layer reached its 99%: 1,127 of 1,130, and all 267 lines with a hard edge from the list. The 8 cells with a hard edge and two opaque layers are all within 2 steps too.
+
+**Hard edges on a pixel.** Where an edge lies exactly on a pixel of the small picture, the last digit decides which colour the pixel gets. We have no rule for that, so [a list](contracts/display-list.md#repeated-gradients) says which edges are drawn, and all others are refused. The list is what `capture_tile_edges.mjs` recorded on Linux x86-64: lines at 1, 2 or 4 px in even tiles from 8 to 64 px, to the right and to the bottom, in sRGB and in Oklab, on every number of pixels from 1/4 to 3 times the size at which the edge lies on one. These are 1,060 combinations, nearly all at two scales. All of them had the colour after the edge. A test compares the list in the code with that file, so it can be neither wider nor narrower. Of 1,500 other edges, recorded on Linux arm64, 258 had the colour before. No frame of a zoom from 1/2 to 2 and of three springs is refused, with 6,000 combinations of a frame, a tile and a grid or dot in each.
+
+**Two layers of which one is translucent**, such as a grid of `rgba(0, 0, 0, 0.1)`, had a line of their own from the start: at most 3 steps, more than 2 only where lines of both layers cross, and an SSIM of at least 0.985. In the new cells it holds for all 309 grids and lines, 225 in square boxes and 84 in round ones. 42 of them have a miss, 31 and 11.
 
 **Round boxes.** With two or more layers, a background colour included, Chromium applies the round corners once to all of them. So the clip has to go around [a group](contracts/display-list.md#layers-with-repeated-gradients). The line of 3 steps was set for these boxes too, before anything was recorded. **It was missed**, by one cell of the second set with 4 steps. So they are drawn, and `needs_of_tiles` tells the writer to warn. Both ways on the same cells, Linux x86-64:
 
@@ -332,21 +357,6 @@ Other boxes, recorded before the code was frozen. Each entry is the lowest SSIM,
 - **The corners of a parent do not count.** The last row says why: with a group 2 of 80 are below 0.985, and without one none is.
 - **A layer with holes** is one like `#ccc 1px, transparent 1px`: opaque or clear, and nothing between. Two of them need the group and no warning, as in 52 of the 76 cells with opaque layers. Beside a translucent layer the box gets the warning: 169 of the 480 recorded cells of the first two sets have such a pair.
 
-**New cells for all kinds of boxes** (`GROUNDS=1350 SEED=6101`, a part of the 3,350). The limits were 2 steps without a warning, 3 with one, and an SSIM of 0.985. SSIM holds everywhere.
-
-| Box | Cells | Most steps | Result |
-| --- | --- | --- | --- |
-| round, two opaque layers with holes | 145 | 2 | |
-| round, two opaque layers without holes | 150 | 2 | |
-| round, translucent only between the stops | 150 | 3 | |
-| round, hard edges, one layer translucent | 144 | 2 | |
-| round, opaque colour under one layer | 94 | 3 | **missed the 2** in one cell, 10 pixels |
-| round, translucent colour under one translucent layer | 55 | 3 | |
-| round, colour under two layers | 145 | 4 | **missed the 3** in two cells, 1 and 3 pixels |
-| square, colour under one or two layers | 146 | 4 | **missed the 3** in one cell, 1 pixel |
-| square in a round parent that clips | 143 | 3 | |
-| round in a round parent that clips | 147 | 3 | |
-
 **The rule for the warning was changed after this result.**
 
 - **Square boxes.** The rule from before was: if a single pixel is 4 steps away, this kind of box is refused by name. The cell `square, colour below, 746` broke it: a translucent colour under two layers, with one pixel. We do not refuse such boxes, but warn: a square box with three or more layers, the colour included, and a translucent gradient among them. Round boxes with the same difference were treated like that already, and a refusal would take the whole background away for one pixel.
@@ -363,7 +373,7 @@ Only the condition of the warning changed. The pictures of all 3,350 cells have 
 | 1 | 39 ms | 74 ms | 7 ms | 13 ms |
 | 1.03 | 60 ms | 75 ms | 11 ms | 15 ms |
 
-At a scale of 1 both ways give the same bytes. The small picture is made once for each command. It counts for the limit of [smaller copies](#limits).
+At a scale of 1 both ways give the same bytes. The small picture is made once for each command, by one thread, before the bands are drawn. [Limits](#limits) says how large it can be.
 
 ### Shadows
 
