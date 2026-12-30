@@ -102,7 +102,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` |
-| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images in a line of text. On a `<br>` it changes nothing. |
+| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images and inline blocks in a line of text. On a `<br>` it changes nothing. |
 
 ## Layout
 

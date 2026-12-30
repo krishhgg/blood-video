@@ -48,7 +48,7 @@ test "a button in a line of text is reported" {
     let reset = "border: none; font-family: 'Poppins'"
     provide { std.sys.Host } {
         let fonts = faces()?
-        for (style, wanted) in [("", "BV5001"), ("display: inline-flex", "BV5001"), ("display: block", ""), ("display: flex", ""), ("position: absolute; inset: 0", "")] {
+        for (style, wanted) in [("", "BV4004"), ("display: inline-flex", "BV4004"), ("display: block", ""), ("display: flex", ""), ("position: absolute; inset: 0", "")] {
             let (_, codes) = page("<div><button style=\"$reset; $style\">a</button></div>", 640, 360, fonts, false)?
             assert "$style: ${std.text.join(codes, " ")}" == "$style: $wanted"
         }
