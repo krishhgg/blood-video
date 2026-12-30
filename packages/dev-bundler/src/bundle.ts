@@ -237,6 +237,19 @@ function redirects(context: Context): esbuild.Plugin {
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
       });
 
+      // Its build for browsers reads each character from an element of the page. The default one has a table.
+      build.onResolve({ filter: /^decode-named-character-reference$/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
+        if (pluginData === RESOLVING) return undefined;
+        const found = await build.resolve(path, { kind, importer, namespace, resolveDir, pluginData: RESOLVING });
+        if (found.errors.length > 0) return { errors: found.errors };
+        try {
+          // Node takes neither the build for browsers nor the one for workers.
+          return { path: realPath(createRequire(join(resolveDir, "index.js")).resolve(path)), sideEffects: found.sideEffects };
+        } catch {
+          return undefined;
+        }
+      });
+
       // Tailwind 4 starts with an import. Its reset is plain CSS.
       build.onResolve({ filter: /^tailwindcss(\/|$)/ }, ({ path, kind }) =>
         kind === "import-rule" && !/^tailwindcss\/preflight(\.css)?$/.test(path) ? failure({ ...TAILWIND, feature: `@import "${path}"` }) : undefined,
@@ -910,9 +923,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         sourcemap: "external",
         format: "iife",
         platform: "browser",
-        // Like a video, a worker has no page. In a package that lists several builds, the first that fits is used.
+        // In a package that lists several builds, the first that fits is used. Not the one for "worker": in a package that
+        // makes styles this is often the one for servers, which gives each rule only once, so later frames would lose it
+        // without an error. The one for browsers may ask for a page that is not there, but that is reported.
         // "module" is esbuild's own default, which a list replaces. "browser" comes from the platform.
-        conditions: ["worker", "module"],
+        conditions: ["module"],
         target: "es2023",
         jsx: "automatic",
         jsxDev: true,
