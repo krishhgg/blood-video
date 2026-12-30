@@ -289,7 +289,7 @@ Fonts for emoji can have a PNG picture for a glyph, in the tables `CBDT` and `CB
 
 1. **Size:** the font size of the page (`font.page_size`), not cut to 1/64 px. The transform goes to steps of 1/1024.
 2. **Which picture:** a font can have pictures in several sizes. The smallest that is not smaller than the text on the surface is taken, else the largest.
-3. **Position:** the origin of the glyph is rounded as for small letters, at every size: along a level baseline to a quarter pixel, across it to a whole one.
+3. **Position:** the origin of the glyph is rounded as for small letters, at every size: along a level baseline to a quarter pixel, across it to a whole one. Under a transform that is more than an even scale, what is then left below a whole pixel goes through the transform once more, without the part that scales the text. So a turned picture is up to a pixel away from where a letter would be.
 4. **Smaller copies:** the sides are halved as often as they then, rounded up, are still not smaller than the picture on the surface, whose sides are not rounded for this. If a transform stretches, the mean of both directions counts. Halving is as in [Scaling images](contracts/display-list.md#scaling-images), but a side of `n` pixels becomes `n / 2`, rounded down, and there is no last stretch.
 5. **Colours:** upright pictures, also mirrored ones and those turned by 180 degrees, have weights in steps of 1/16, as in step 7 there. All others have exact weights, rounded to the nearest number.
 6. **Edges:** hard. The box of an upright picture goes to whole pixels, halves up. In all others a pixel counts if its centre is in the picture.
@@ -314,7 +314,20 @@ Turned and stretched pictures only had to reach an SSIM of 0.985, and all others
 
 These are the numbers of the rules in `pictures_rule.py`. `pkg/draw` then drew 204 of the 213, all but the slanted ones and two with a shadow, and each met its line too. Its lowest SSIM is 0.9975 for upright pictures, 0.9944 for turned and 0.9962 for stretched ones, and its largest difference at an edge is 244. Twelve of them are a test of `pkg/draw`.
 
-Not drawn, and an error by name: artificially slanted pictures (6 of 7 met the line, which is not enough), glyphs with a picture and an outline, pictures that only another size of the font has, and pictures in the tables `COLR`, `SVG`, `sbix` and `EBDT`. A picture whose sides differ from those in the font's tables is refused too. Only one glyph for each recorded page was compared, so the places of several in a row under a transform follow the rule of letters and were not measured.
+**Rows of text.** Those pages have one glyph each, at a whole pixel. So we recorded lines with one, two or five pictures and with pictures between letters, moved by parts of a pixel. In a first set, 48 of 48 rows that were moved, scaled or spaced met the line, and only 7 of 16 turned ones did. The second half of point 3 was missing. We found it by fitting the places in those 16 rows, and nobody read any source for it, so they say nothing about whether it is right. For that we recorded a second set of 92 new rows, once. The lines were written down before it (`pkg/font/testdata/rows_rule.py`), and so were the SHA-256 of the frames of `pkg/draw`:
+
+| Rows | Meet the line | Lowest SSIM | Largest difference | Result |
+| --- | --- | --- | --- | --- |
+| Turned by other angles than multiples of 90 degrees | 32 of 32 | 0.9952 | 251 | drawn, with a warning |
+| Only the height changed, `scaleY(-1)` too | 8 of 8 | 0.9996 | 8 | drawn, with a warning |
+| Scaled evenly | 8 of 8 | 0.9994 | 1 | drawn |
+| Mirrored to the side | 3 of 8 | 0.9672 | 238 | **error** |
+| Turned by 90, 180 or 270 degrees | 10 of 12 | 0.9870 | 171 | **error** |
+| Stretched or skewed | 22 of 24 | 0.9371 | 156 | **error** |
+
+A group needed 95% of its rows. So the last three are refused with BV5010, although their single glyphs at a whole pixel met the line. This also stops an animation in the frame where it passes exactly 90 or 180 degrees. Turned and scaled at once was not recorded, and has the warning.
+
+Not drawn, and an error by name: the three kinds of transform above, artificially slanted pictures (6 of 7 met the line, which is not enough), glyphs with a picture and an outline, pictures that only another size of the font has, and pictures in the tables `COLR`, `SVG`, `sbix` and `EBDT`. A picture whose sides differ from those in the font's tables is refused too. The transforms are refused by `pkg/scene`, which knows the element. `pkg/draw` draws them by the rules above if a display list has them.
 
 ## Compared with Chromium
 

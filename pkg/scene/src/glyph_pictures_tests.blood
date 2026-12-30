@@ -95,12 +95,18 @@ test "glyphs with a picture are drawn by themselves, at the size that is not cut
     assert reports == [] && runs == [([1u32], cut), ([2, 3], whole), ([1], cut)]
 }
 
-test "a picture of a glyph that is skewed, turned or stretched has a warning" {
+test "a picture of a glyph has a warning or an error under a transform where it can differ" {
     let faces = picture_faces()?
     // Turned around its middle, a box as wide as the page would have its text outside of the page.
     let place = "position: absolute; left: 100px; top: 100px"
-    for (transform, warns) in [("none", false), ("scale(1.7)", false), ("scaleX(-1)", false), ("rotate(90deg)", false), ("rotate(180deg)", false), ("rotate(7deg)", true), ("skewX(9deg)", true), ("scaleX(1.5)", true), ("scaleY(1.5)", true), ("scaleY(-1)", true)] {
-        let wanted: Vec<str> = if warns { ["BV5013 font-family"] } else { [] }
+    let (close, refused) = ("BV5013 font-family", "BV5010 transform")
+    for (transform, report) in [
+        ("none", ""), ("scale(1.7)", ""), ("scale(0.4)", ""), ("scale(0)", ""), ("scaleX(0)", ""), ("rotate(360deg)", "")
+        ("rotate(7deg)", close), ("rotate(-118deg)", close), ("rotate(20deg) scale(1.5)", close), ("rotate(30deg) rotate(50deg)", close), ("scaleY(1.5)", close), ("scaleY(-1)", close)
+        ("scaleX(-1)", refused), ("scale(-0.8, 0.8)", refused), ("scaleX(-1) rotate(20deg)", refused), ("rotate(90deg)", refused), ("rotate(180deg)", refused), ("rotate(270deg)", refused)
+        ("skewX(9deg)", refused), ("skewY(9deg)", refused), ("scaleX(1.5)", refused), ("scale(2, 3)", refused), ("rotate(20deg) scaleX(1.5)", refused)
+    ] {
+        let wanted: Vec<str> = if report == "" { [] } else { [report] }
         assert (transform.clone(), painted_runs(faces, "$place; transform: $transform", "B")?.1) == (transform.clone(), wanted)
         // Letters are drawn exactly, and so is what cannot be seen.
         assert painted_runs(faces, "$place; transform: $transform", "A")?.1 == []
@@ -108,8 +114,8 @@ test "a picture of a glyph that is skewed, turned or stretched has a warning" {
         assert painted_runs(faces, "$place; opacity: 0; transform: $transform", "B")?.1 == []
     }
     // The picture is 19 px wide and begins 0.5 px to the right of the text. It ends left of the page, and then on it.
-    for (left, warns) in [(-40i64, false), (-10, true), (630, true), (650, false)] {
-        let wanted: Vec<str> = if warns { ["BV5013 font-family"] } else { [] }
+    for (left, is_there) in [(-40i64, false), (-10, true), (630, true), (650, false)] {
+        let wanted: Vec<str> = if is_there { [refused] } else { [] }
         assert (left, painted_runs(faces, "position: absolute; left: ${left}px; top: 60px; font-size: 16px; transform: skewX(9deg)", "B")?.1) == (left, wanted)
     }
 }

@@ -40,12 +40,29 @@ priv fn runs_of(f: font.Font, piece: Piece) -> Vec<GlyphRun> {
     runs
 }
 
-/// Whether pictures of glyphs are drawn as in Chromium under these transforms: scaled evenly, mirrored to the side, and
-/// turned by a multiple of 90 degrees. A transform that only changes the height is not among them, because Chromium
-/// then begins the text at another part of a pixel.
-priv fn keeps_glyph_pictures(m: [f64; 6]) -> bool {
+/// How well pictures of glyphs are known under a transform.
+@derive(Copy, Eq, Show)
+priv enum PictureFit {
+    /// As in Chromium.
+    Same
+    /// Drawn with a warning: turned, or changed in height alone.
+    Close
+    /// Not drawn. In a recording of 44 rows of text that were mirrored, turned by a multiple of 90 degrees, stretched or skewed, 9 missed
+    /// the line that was set before it.
+    Refused
+}
+
+/// Half a step of the transform of a picture. See `turn_of` in `pkg/draw`.
+priv const HALF_STEP: f64 = 0.00048828125
+
+priv fn picture_fit(m: [f64; 6]) -> PictureFit {
     let (a, b, c, d) = (single(m[0]), single(m[1]), single(m[2]), single(m[3]))
-    let level = b.abs() < 0.00048828125 && c.abs() < 0.00048828125 && a.abs() == d.abs() && !(a == 1.0 && d == -1.0)
-    let standing = a.abs() < 0.00048828125 && d.abs() < 0.00048828125 && b.abs() == c.abs()
-    level || standing
+    let is_none: fn(f64) -> bool = { v => v.abs() < HALF_STEP }
+    // Nothing is drawn.
+    if a * d == b * c || (is_none(a) && is_none(b) && is_none(c) && is_none(d)) { return .Same }
+    if is_none(b) && is_none(c) {
+        if a == d && a > 0.0 { return .Same }
+        return if a == 1.0 { .Close } else { .Refused }
+    }
+    if is_none(a - d) && is_none(b + c) && !is_none(a) { .Close } else { .Refused }
 }
