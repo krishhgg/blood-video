@@ -174,16 +174,25 @@ The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_
 node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
 ```
 
-The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the reference frames, the places of its text, and our renders with 1, 4 and 8 workers.
+The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the folder of its reference, and our renders with 1, 4 and 8 workers. The reference comes from:
+
+```sh
+node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
+```
+
+It renders the composition twice with the pinned Remotion: once as it is, and once with a reporter that logs the browser's rectangle of every character. It writes the frames of the second render, and `text.json` with the hash of each frame in both renders and its lines of text. The project needs a `Root` in `src/Root` that returns its compositions directly.
 
 | Verdict | Meaning |
 | --- | --- |
 | passed | Every frame is inside all three lines, and the pixels are the same with 1, 4 and 8 workers |
 | stopped | Our renderer refused the project with a named error and left no frames. This is an honest refusal, not a pass |
 | failed | A frame is missing, has another size or is outside a line, the workers disagree, or the render crashed |
-| not compared | Something that a verdict needs is missing, such as a reference frame, the places of the text or a flat area. It says nothing about our renderer |
+| not compared | Something that a verdict needs is missing or cannot be trusted, such as a reference frame, the places of the text or a flat area. It says nothing about our renderer |
 
-- The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it, in both pictures.
+- The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that.
+- The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
+- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, numbered lists, form fields and frames make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
+- The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
 - The last line counts all four verdicts, over all projects in the list. Warnings of a project are printed beside it, also if it passed.
 - What our drawing cannot match yet is under [known differences](drawing.md#known-differences). The judge makes no exception for it, so a project that uses it can fail.
 - It does not check the video file or the sound, and says so in every result.

@@ -1,0 +1,46 @@
+// Goes into the bundle of a project that capture-project.mjs renders. It uses Remotion's documented API only.
+import { Children, cloneElement, createElement, Fragment, isValidElement, useLayoutEffect } from "react";
+import { Composition, continueRender, delayRender, useCurrentFrame } from "remotion";
+import { readCharacters } from "./text-lines.mjs";
+
+/** Holds each frame until its text stands still, and logs where it is. It draws nothing. */
+function Reporter() {
+  const frame = useCurrentFrame();
+  useLayoutEffect(() => {
+    let handle = delayRender(`Reading the text of frame ${frame}`);
+    let last;
+    let sent;
+    const look = () => {
+      const isReady = document.fonts.status === "loaded" && [...document.images].every((image) => image.complete);
+      const now = JSON.stringify(readCharacters(document));
+      if (isReady && now === last) {
+        if (now !== sent) console.log(`TEXT ${frame} ${(sent = now)}`);
+        if (handle !== null) continueRender(handle);
+        handle = null;
+      }
+      last = now;
+    };
+    // It goes on after that. If something else holds the frame and moves the text, the last report counts.
+    const timer = setInterval(look, 10);
+    return () => {
+      clearInterval(timer);
+      if (handle !== null) continueRender(handle);
+    };
+  }, [frame]);
+  return null;
+}
+
+const wrapped = new Map();
+function wrap(component) {
+  if (typeof component !== "function") throw new Error("Only compositions with a plain component can be measured");
+  if (!wrapped.has(component)) wrapped.set(component, (props) => createElement(Fragment, null, createElement(component, props), createElement(Reporter)));
+  return wrapped.get(component);
+}
+function wrapAll(node) {
+  if (!isValidElement(node)) return node;
+  if (node.type === Composition) return cloneElement(node, { component: wrap(node.props.component) });
+  return node.props.children ? cloneElement(node, undefined, ...Children.toArray(node.props.children).map(wrapAll)) : node;
+}
+
+/** The same `Root` with a reporter in every composition. It must return its compositions directly. */
+export const measured = (Root) => () => wrapAll(Root());

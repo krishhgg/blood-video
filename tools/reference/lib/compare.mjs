@@ -133,6 +133,12 @@ function checkOptions(options) {
   return { boxes, limits };
 }
 
+/** A score as text. It is cut off, not rounded, and has all digits if it would still read higher than it is. */
+export function score(value, digits = 6) {
+  const cut = (Math.floor(value * 10 ** digits) / 10 ** digits).toFixed(digits);
+  return Number(cut) > value ? String(value) : cut;
+}
+
 /**
  * Compares two decoded pictures, as a whole and in named boxes.
  * limits: { ssim, boxSsim, worstWindow, maxDifference }. Leave out the ones you do not want. boxSsim
@@ -150,9 +156,9 @@ export function compare(reference, candidate, options = {}) {
   const failures = [];
   const judge = (name, result, minimum) => {
     if (result.candidateBlank) failures.push(`${name}: candidate is one flat colour and the reference is not`);
-    if (minimum !== undefined && !(result.ssim >= minimum)) failures.push(`${name}: SSIM ${result.ssim.toFixed(6)} is below ${minimum}`);
+    if (minimum !== undefined && !(result.ssim >= minimum)) failures.push(`${name}: SSIM ${score(result.ssim)} is below ${minimum}`);
     if (limits.worstWindow !== undefined && !(result.worstWindow >= limits.worstWindow)) {
-      failures.push(`${name}: worst window ${result.worstWindow.toFixed(6)} is below ${limits.worstWindow}`);
+      failures.push(`${name}: worst window ${score(result.worstWindow)} is below ${limits.worstWindow}`);
     }
     if (limits.maxDifference !== undefined && !(result.maxDifference <= limits.maxDifference)) {
       failures.push(`${name}: channel difference ${result.maxDifference} is above ${limits.maxDifference}`);

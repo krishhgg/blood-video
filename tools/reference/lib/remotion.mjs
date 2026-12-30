@@ -19,8 +19,8 @@ const locked = JSON.parse(readFileSync(join(FIXTURES, "package-lock.json"), "utf
 const versionsOf = (names) => Object.fromEntries(names.map((n) => [n, locked[`node_modules/${n}`].version]));
 export const versions = versionsOf(["remotion", "@remotion/renderer", "react", "react-dom"]);
 
-export const bundleProject = (project) =>
-  bundle({ entryPoint: join(FIXTURES, project, "src/index.ts"), rootDir: join(FIXTURES, project), publicDir: existsSync(join(FIXTURES, project, "public")) ? join(FIXTURES, project, "public") : null });
+export const bundleProject = (project, entryPoint = join(FIXTURES, project, "src/index.ts")) =>
+  bundle({ entryPoint, rootDir: join(FIXTURES, project), publicDir: existsSync(join(FIXTURES, project, "public")) ? join(FIXTURES, project, "public") : null });
 
 // Remotion picks this value for each launch. Two runs on one machine have had 2 and 3. It concerns video
 // decoding, which the title card does not use, so the record names the flag and leaves the value out.

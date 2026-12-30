@@ -5,8 +5,7 @@
 // LIST.json has the browsers and every project that was tried. Paths start at its own folder:
 //   { "browsers": { "these projects": "Chromium 158.0.8127.2", "fixtures/layout": "Chrome Headless Shell 161.0.8219.4" },
 //     "projects": [{ "name": "title-card", "width": 1920, "height": 1080, "frames": 150,
-//       "reference": "remotion/frames",    PNG files, numbered from 0
-//       "text": "remotion/text.json",      { "source": "how they were found", "frames": [{ "characters": 9, "boxes": [{ "x", "y", "width", "height" }] }] }
+//       "reference": "remotion",           the folder that capture-project.mjs wrote, with frames/ and text.json
 //       "runs": [{ "workers": 1, "frames": "ours/1", "exitCode": 0, "report": "ours/1.json" }, … 4 and 8 workers] }] }
 //
 // Exit code: 0 every project passed, 1 one failed, 2 one could not be compared, 4 none of these, but one
@@ -14,15 +13,17 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { score } from "./lib/compare.mjs";
 import { save } from "./lib/files.mjs";
 import { judgeProject, LINES } from "./lib/judge.mjs";
 
 const NOT_CHECKED = "Not checked: the video file and its sound. Only the drawn frames were compared.";
-const lowest = (values) => (values.length > 0 ? Math.min(...values).toFixed(5) : "none");
+const lowest = (values) => (values.length > 0 ? score(Math.min(...values), 5) : "none");
 
 function print(result) {
   console.log(`${result.verdict.toUpperCase()}  ${result.name}${result.codes ? `  ${result.codes.join(", ")}` : ""}`);
   const compared = (result.frames ?? []).filter((f) => f.flat);
+  if (compared.length > 0 && result.characters === 0) console.log("  the reference reports no text");
   if (compared.length > 0) {
     console.log(`  ${compared.length} frames: lowest SSIM ${lowest(compared.map((f) => f.ssim))}, lowest text SSIM ${lowest(compared.flatMap((f) => f.text))}, flat areas differ by ${Math.max(...compared.map((f) => f.flat.largest))}`);
     console.log(`  measured on ${result.textBoxes} text boxes (${result.textFrom}) and ${result.flatPixels} flat pixels`);
@@ -59,7 +60,7 @@ async function main() {
   for (const project of projects) {
     const runs = Array.isArray(project.runs) ? project.runs.map((run) => ({ ...run, frames: place(run.frames), report: place(run.report) })) : project.runs;
     const result = await judgeProject(
-      { ...project, reference: place(project.reference), text: place(project.text), runs },
+      { ...project, reference: place(project.reference), runs },
       { jobs, diff: args.diff && resolve(args.diff, project.name) },
     );
     results.push(result);

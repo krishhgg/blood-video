@@ -16,7 +16,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { compare, decode, diffImage, encode } from "./lib/compare.mjs";
+import { compare, decode, diffImage, encode, score } from "./lib/compare.mjs";
 import { save } from "./lib/files.mjs";
 
 function main() {
@@ -74,7 +74,7 @@ function main() {
   for (const { name, frame, boxes: inBoxes, failures } of results) {
     const line = (label, r) =>
       console.log(
-        `${label}  SSIM ${r.ssim.toFixed(6)}  worst window ${r.worstWindow.toFixed(4)}  max difference ${r.maxDifference}  changed ${(r.changedShare * 100).toFixed(3)}%`,
+        `${label}  SSIM ${score(r.ssim)}  worst window ${score(r.worstWindow, 4)}  max difference ${r.maxDifference}  changed ${(r.changedShare * 100).toFixed(3)}%`,
       );
     if (frame) line(name, frame);
     for (const [box, r] of Object.entries(inBoxes)) line(`  ${box}`, r);

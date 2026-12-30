@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import pngjs from "pngjs";
-import { encode } from "../lib/compare.mjs";
-import { save } from "../lib/files.mjs";
+import { encode, score } from "../lib/compare.mjs";
+import { save, sha256 } from "../lib/files.mjs";
 import { compareFlat, judgeFrame, judgeProject, LINES } from "../lib/judge.mjs";
 import { temporaryFolder } from "./folder.mjs";
 
@@ -49,7 +49,7 @@ test("a text box that is shifted by one pixel fails, although the whole frame pa
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const { failures } = judge(textShifted(dx, dy));
     assert.equal(failures.length, 1, failures.join());
-    assert.match(failures[0], /^text at 18,18: SSIM 0\.\d+ is below 0.95$/);
+    assert.match(failures[0], /^text 1 at 18,18: SSIM 0\.\d+ is below 0.95$/);
   }
   // Without the box nothing finds it.
   assert.deepEqual(judgeFrame(reference, paint(textShifted(1, 0))).failures, []);
@@ -57,18 +57,21 @@ test("a text box that is shifted by one pixel fails, although the whole frame pa
 
 test("another size, missing text and an empty frame fail", () => {
   assert.deepEqual(judgeFrame(reference, paint(page, W, H - 1), [box]).failures, ["size is 240x159, expected 240x160"]);
-  assert.match(judge((x, y) => (isText(x, y) ? PAGE : page(x, y))).failures.join(), /text at 18,18: candidate is one flat colour/);
+  assert.match(judge((x, y) => (isText(x, y) ? PAGE : page(x, y))).failures.join(), /text 1 at 18,18: candidate is one flat colour/);
   assert.match(judge(() => PAGE).failures.join(), /frame: candidate is one flat colour/);
 });
 
-test("flat means that 5 by 5 pixels have one colour in both pictures", () => {
+test("the reference alone says what is flat: 5 by 5 pixels of one colour", () => {
   const spot = (size, by) => paint((x, y) => (x >= 60 && x < 60 + size && y >= 100 && y < 100 + size ? [246 - by, 241, 231] : page(x, y)));
   assert.equal(compareFlat(reference, spot(5, 40)).largest, 40);
-  assert.equal(compareFlat(reference, spot(4, 40)).largest, 0);
+  assert.equal(compareFlat(reference, spot(1, 40)).largest, 40);
+  // A texture that only ours has does not take the card out of the check.
+  assert.equal(compareFlat(reference, paint((x, y) => (page(x, y)[1] === 140 ? [60, 143 + ((x + y) % 2), 90] : page(x, y)))).largest, 4);
   assert.equal(compareFlat(spot(4, 40), reference).largest, 0);
+  assert.equal(compareFlat(spot(5, 40), reference).largest, 40);
   // The two outermost rows and columns have no full surroundings.
   const edges = compareFlat(paint(() => PAGE), paint((x, y) => (x < 2 || y < 2 || x >= W - 2 || y >= H - 2 ? [0, 0, 0] : PAGE)));
-  assert.deepEqual(edges, { largest: 0, inReference: (W - 4) * (H - 4), inBoth: (W - 8) * (H - 8) });
+  assert.deepEqual(edges, { largest: 0, pixels: (W - 4) * (H - 4) });
   // Alpha counts too.
   const clear = paint(page);
   for (let i = 3; i < clear.data.length; i += 4) clear.data[i] = 250;
@@ -88,13 +91,13 @@ test("the fast search for flat pixels finds what a plain one finds", () => {
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) same &&= colour(x + dx, y + dy) === colour(x, y);
       if (same) plain++;
     }
-    assert.equal(compareFlat(picture, picture).inBoth, plain, `${w}x${h}`);
+    assert.equal(compareFlat(picture, picture).pixels, plain, `${w}x${h}`);
   }
 });
 
 const problem = (code, severity = "error", more = {}) => ({ code, severity, feature: "f", message: "m", source: null, fix: "", ...more });
 const report = (...diagnostics) => ({ version: 0, diagnostics });
-const text = { source: "made by the test", frames: Array(3).fill({ characters: 4, boxes: [box] }) };
+const line = { characters: 4, width: 20, height: 10, box };
 
 /** Writes a project of three frames that is right, lets `change` spoil it, and returns its description. */
 function project(dir, name, change = () => {}) {
@@ -104,17 +107,22 @@ function project(dir, name, change = () => {}) {
     remove: (path) => rmSync(join(base, path), { recursive: true }),
   };
   files.each = (action) => [1, 4, 8].forEach((workers) => action(`ours/${workers}`));
-  files.put("text.json", text);
-  for (let n = 0; n < 3; n++) files.put(`reference/frame-${n}.png`, reference);
+  // What the reference says about its text. The hashes are those of the pictures after `change`.
+  files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, lines: [{ ...line, box: { ...box } }] })) };
+  for (let n = 0; n < 3; n++) files.put(`reference/frames/frame-${n}.png`, reference);
   files.each((run) => {
     files.put(`${run}.json`, report());
     for (let n = 0; n < 3; n++) files.put(`${run}/00000${n}.png`, reference);
   });
   const made = {
-    name, width: W, height: H, frames: 3, reference: join(base, "reference"), text: join(base, "text.json"),
+    name, width: W, height: H, frames: 3, reference: join(base, "reference"),
     runs: [1, 4, 8].map((workers) => ({ workers, frames: join(base, `ours/${workers}`), exitCode: 0, report: join(base, `ours/${workers}.json`) })),
   };
   change(files, made);
+  if (files.text) {
+    const hash = (n) => (existsSync(join(base, `reference/frames/frame-${n}.png`)) ? sha256(readFileSync(join(base, `reference/frames/frame-${n}.png`))) : "none");
+    files.put("reference/text.json", { ...files.text, frames: files.text.frames.map((f, n) => ({ sha256: hash(n), again: hash(n), ...f })) });
+  }
   return made;
 }
 /** All three renders end with this exit code and report, without frames. */
@@ -129,10 +137,10 @@ const cases = [
   ["equal", undefined, "passed", []],
   ["same-pixels-other-bytes", ({ put }) => put("ours/8/000001.png", pngjs.PNG.sync.write(Object.assign(new pngjs.PNG({ width: W, height: H }), { data: reference.data }), { deflateLevel: 0 })), "passed", []],
   ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { first_frame: 1, frames: 2 })))), "passed", []],
-  ["no-text", ({ put }) => put("text.json", { source: "test", frames: Array(3).fill({ characters: 0, boxes: [] }) }), "passed", []],
+  ["no-text", (files) => { files.text.frames = Array(3).fill({ characters: 0, lines: [] }); }, "passed", []],
 
   ["flat-off-by-3", all(({ put }, run) => put(`${run}/000001.png`, paint(cardOff(3)))), "failed", ["frame 1: flat areas differ by 3, more than 2"]],
-  ["text-shifted", all(({ put }, run) => put(`${run}/000002.png`, paint(textShifted(1, 0)))), "failed", [/^frame 2: text at 18,18: SSIM 0\.\d+ is below 0.95$/]],
+  ["text-shifted", all(({ put }, run) => put(`${run}/000002.png`, paint(textShifted(1, 0)))), "failed", [/^frame 2: text 1 at 18,18: SSIM 0\.\d+ is below 0.95$/]],
   ["missing-frame", all(({ remove }, run) => remove(`${run}/000001.png`)), "failed", [1, 4, 8].map((n) => `with ${n} workers: frame 1 missing`)],
   ["last-frame-missing-once", ({ remove }) => remove("ours/1/000002.png"), "failed", ["with 1 workers: frame 2 missing"]],
   ["extra-frame", ({ put }) => put("ours/4/000003.png", reference), "failed", ["with 4 workers: frame 3 not in the reference"]],
@@ -142,7 +150,9 @@ const cases = [
   ["no-folder", ({ remove }) => remove("ours/8"), "failed", [/^with 8 workers: .*no such file/]],
   ["workers-differ", ({ put }) => put("ours/8/000001.png", paint(cardOff(1))), "failed", ["frame 1: other pixels with 8 workers than with 1"]],
   ["workers-warn-differently", ({ put }) => put("ours/8.json", report(problem("BV5013", "warning"))), "failed", ["the number of workers changes the warnings"]],
-  ["never-flat", all(({ put }, run) => { for (let n = 0; n < 3; n++) put(`${run}/00000${n}.png`, paint((x, y) => page(x, y).map((v, c) => (c === 2 ? v + ((x + y) % 2) : v)))); }), "failed", ["no flat area of the reference is flat in ours"]],
+  ...[{ message: "other" }, { source: { file: "a.tsx", line: 2 } }].map((other, i) => [`workers-warn-with-other-words-${i}`, ({ put, each }) => { each((run) => put(`${run}.json`, report(problem("BV5013", "warning")))); put("ours/8.json", report(problem("BV5013", "warning", other))); }, "failed", ["the number of workers changes the warnings"]]),
+  ["textured-card", all(({ put }, run) => put(`${run}/000001.png`, paint((x, y) => (page(x, y)[1] === 140 ? [60, 143 + ((x + y) % 2), 90] : page(x, y))))), "failed", ["frame 1: flat areas differ by 4, more than 2"]],
+  ["never-flat", all(({ put }, run) => { for (let n = 0; n < 3; n++) put(`${run}/00000${n}.png`, paint((x, y) => page(x, y).map((v, c) => (c === 2 ? v + 3 * ((x + y) % 2) : v)))); }), "failed", [0, 1, 2].flatMap((n) => [/SSIM 0\.\d+ is below 0.985$/, `frame ${n}: flat areas differ by 3, more than 2`])],
 
   // How a render ends.
   ["stopped", ends(1, problem("BV2003"), problem("BV2001"), problem("BV2003")), "stopped", []],
@@ -160,18 +170,45 @@ const cases = [
 
   // Nothing that could be judged.
   ["wrong-call", ends(2), "not compared", [/wrong arguments/]],
-  ["reference-short", ({ remove }) => remove("reference/frame-2.png"), "not compared", ["the reference has no frame 2"]],
-  ["both-short", ({ remove, each }) => { remove("reference/frame-2.png"); each((run) => remove(`${run}/000002.png`)); }, "not compared", ["the reference has no frame 2"]],
-  ["reference-long", ({ put }) => put("reference/frame-3.png", reference), "not compared", ["the reference has 4 frames, not 3"]],
-  ["reference-size", (_, made) => { made.width = 241; }, "not compared", ["frame 0: the reference is 240x160, not 241x160"]],
-  ["reference-damaged", ({ put }) => put("reference/frame-0.png", "x"), "not compared", [/^frame 0: cannot read the reference/]],
-  ["text-without-box", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [] }) }), "not compared", ["the project has text, but there is no text box"]],
-  ["text-in-the-wrong-place", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [{ ...box, y: 100 }] }) }), "not compared", ["no text box shows anything in the reference"]],
-  ["text-of-other-length", ({ put }) => put("text.json", { ...text, frames: text.frames.slice(1) }), "not compared", ["the text boxes are for 2 frames, not 3"]],
-  ["text-from-nowhere", ({ put }) => put("text.json", { ...text, source: " " }), "not compared", ["the text boxes do not say where they come from"]],
-  ["box-outside", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [{ ...box, x: 230 }] }) }), "not compared", [/outside the 240x160 picture/]],
-  ["nothing-flat", ({ put, each }) => { for (let n = 0; n < 3; n++) { put(`reference/frame-${n}.png`, paint(noise)); each((run) => put(`${run}/00000${n}.png`, paint(noise))); } }, "not compared", ["the reference has no flat area"]],
-  ["two-runs", (_, made) => { made.runs.pop(); }, "not compared", ["the runs must have 1, 4, 8 workers, not 1, 4"]],
+  ["reference-short", ({ remove }) => remove("reference/frames/frame-2.png"), "not compared", ["the reference has no frame 2"]],
+  ["both-short", ({ remove, each }) => { remove("reference/frames/frame-2.png"); each((run) => remove(`${run}/000002.png`)); }, "not compared", ["the reference has no frame 2"]],
+  ["reference-long", ({ put }) => put("reference/frames/frame-3.png", reference), "not compared", ["the reference has 4 frames, not 3"]],
+  ["reference-size", (files, made) => { made.width = files.text.width = 241; }, "not compared", ["frame 0: the reference is 240x160, not 241x160"]],
+  ["reference-damaged", ({ put }) => put("reference/frames/frame-0.png", "x"), "not compared", [/^frame 0: cannot read the reference/]],
+  // Text of which the reference does not say well enough where it is. Ours is shifted by one pixel in each case.
+  ...[
+    ["no-lines", (f) => { f.lines = []; }, "frame 1 shows 4 characters, but its text boxes have 0"],
+    ["a-line-is-missing", (f) => { f.characters = 9; }, "frame 1 shows 9 characters, but its text boxes have 4"],
+    ["no-characters-in-the-box", (f) => { f.lines[0].characters = 0; }, "frame 1 has an empty text box"],
+    ["box-without-size", (f) => { f.lines[0].box.width = 0; }, "frame 1 has an empty text box"],
+    ["box-over-the-card", (f) => { f.lines[0].box = { x: 10, y: 10, width: 140, height: 80 }; }, "frame 1 has a text box of 140x80 for characters that take 20x10"],
+    ["box-over-everything", (f) => { f.lines[0].box = { x: 0, y: 0, width: W, height: H }; }, "frame 1 has a text box of 240x160 for characters that take 20x10"],
+    ["box-too-wide", (f) => { f.lines[0].box.width = 27; }, "frame 1 has a text box of 27x14 for characters that take 20x10"],
+    ["box-too-high", (f) => { f.lines[0].box.height = 20; }, "frame 1 has a text box of 24x20 for characters that take 20x10"],
+    ["box-in-the-wrong-place", (f) => { f.lines[0].box.y = 120; }, "frame 1: the reference shows nothing in text 1 at 18,120"],
+    ["box-outside", (f) => { f.lines[0].box.x = 230; }, "frame 1 has a text box outside the 240x160 picture"],
+    ["reference-unsure", (f) => { f.again = "another hash"; }, "the two renders of the reference differ in frame 1"],
+    ["text-of-another-picture", (f) => { f.sha256 = f.again = "another hash"; }, "frame 1: the picture of the reference is not the one that its text was read from"],
+  ].map(([name, spoil, reason]) => [name, (files) => { spoil(files.text.frames[1]); files.each((run) => files.put(`${run}/000001.png`, paint(textShifted(1, 0)))); }, "not compared", [reason]]),
+  ["text-of-other-length", (files) => { files.text.frames.pop(); }, "not compared", ["the text is for 2 frames, not 3"]],
+  ["text-of-other-size", (files) => { files.text.width = 100; }, "not compared", ["the text is for 100x160, not 240x160"]],
+  ["text-from-nowhere", (files) => { files.text.source = " "; }, "not compared", ["the text of the reference does not say where it comes from"]],
+  ["no-text-file", (files) => { files.text = null; }, "not compared", [/no such file.*text\.json/]],
+  ["text-in-the-list", (_, made) => { made.text = "text.json"; }, "not compared", ['unknown key "text" in the project']],
+
+  // Runs that are not three renders of ours.
+  ["workers-in-one-text", (_, made) => { made.runs = [{ ...made.runs[0], workers: "1,4,8" }]; }, "not compared", ['the runs must have 1, 4, 8 workers, not ["1,4,8"]']],
+  ["workers-as-text", (_, made) => { made.runs[1].workers = "4"; }, "not compared", ['the runs must have 1, 4, 8 workers, not [1,"4",8]']],
+  ["ours-is-the-reference", (_, made) => { for (const run of made.runs) Object.assign(run, { frames: join(made.reference, "frames"), report: made.runs[0].report }); }, "not compared", ["the frames with 1 workers and the reference are in one folder"]],
+  ["ours-is-around-the-reference", (_, made) => { made.runs[2].frames = join(made.reference, ".."); }, "not compared", ["the frames with 8 workers and the reference are in one folder"]],
+  ["one-folder-twice", (_, made) => { made.runs[2].frames = `${made.runs[0].frames}/../1`; }, "not compared", ["the frames with 8 workers and the frames with 1 workers are in one folder"]],
+  ["one-report-twice", (_, made) => { made.runs[2].report = made.runs[1].report; }, "not compared", ["two runs have the same report"]],
+  ["folder-is-a-link", ({ remove }, made) => { remove("ours/8"); symlinkSync(join(made.reference, "frames"), made.runs[2].frames); }, "not compared", ["the frames with 8 workers and the reference are in one folder"]],
+  ["report-is-a-link", ({ remove }, made) => { remove("ours/8.json"); symlinkSync(made.runs[0].report, made.runs[2].report); }, "not compared", ["two runs have the same report"]],
+  ["report-in-the-reference", (_, made) => { copyFileSync(made.runs[0].report, join(made.reference, "r.json")); made.runs[0].report = join(made.reference, "r.json"); }, "not compared", ["a report is in the folder of the reference"]],
+  ...[["frame-is-a-link", symlinkSync], ["frame-is-a-hard-link", linkSync]].map(([name, link]) => [name, ({ remove }, made) => { remove("ours/4/000001.png"); link(join(made.reference, "frames/frame-1.png"), join(made.runs[1].frames, "000001.png")); }, "not compared", ["000001.png is one file for two pictures or reports"]]),
+  ["nothing-flat", ({ put, each }) => { for (let n = 0; n < 3; n++) { put(`reference/frames/frame-${n}.png`, paint(noise)); each((run) => put(`${run}/00000${n}.png`, paint(noise))); } }, "not compared", ["the reference has no flat area"]],
+  ["two-runs", (_, made) => { made.runs.pop(); }, "not compared", ["the runs must have 1, 4, 8 workers, not [1,4]"]],
   ["unknown-key", (_, made) => { made.minSsim = 0.5; }, "not compared", ['unknown key "minSsim" in the project']],
 ];
 
@@ -186,6 +223,23 @@ test("each project gets the right verdict for the right reason", async (t) => {
   }
 });
 
+test("a score below the line never reads as if it held the line", () => {
+  const below = 0.985 - 1e-9;
+  assert.equal(score(0.98499951), "0.984999");
+  assert.equal(score(0.984999, 5), "0.98499");
+  for (const digits of [5, 6]) assert.ok(Number(score(below, digits)) < 0.985);
+  // Cutting off at 4 digits gives 0.9000 here, because 0.8999999999999999 * 10000 is 9000.
+  assert.equal(score(0.8999999999999999, 4), "0.8999999999999999");
+  assert.equal(score(1, 5), "1.00000");
+});
+
+test("a line narrower than the window of SSIM is judged with its surroundings", () => {
+  const narrow = { x: 0, y: 24, width: 2, height: 3 };
+  const mark = (dx) => paint((x, y) => (x === dx && y >= 24 && y < 27 ? [0, 0, 0] : PAGE));
+  assert.deepEqual(judgeFrame(mark(0), mark(0), [narrow]).failures, []);
+  assert.match(judgeFrame(mark(0), mark(1), [narrow]).failures.join(), /text 1 at 0,24: SSIM/);
+});
+
 test("command line: every project is printed, with warnings, browsers, exit codes, JSON and diff pictures", (t) => {
   const dir = temporaryFolder(t);
   const made = Object.fromEntries(["warning", "stopped", "flat-off-by-3", "reference-short"].map((name) => [name, project(dir, name, cases.find((c) => c[0] === name)[1])]));
@@ -198,12 +252,12 @@ test("command line: every project is printed, with warnings, browsers, exit code
     return [status, stdout + stderr];
   };
   // Paths may start at the folder of the list.
-  const [status, printed] = run({ browsers, projects: [{ ...made.warning, reference: "warning/reference", text: "warning/text.json" }] });
+  const [status, printed] = run({ browsers, projects: [{ ...made.warning, reference: "warning/reference" }] });
   assert.equal(status, 0);
   assert.equal(printed, `Compared with Chromium 158.0.8127.2. The pages of fixtures/layout are from another one: Chrome Headless Shell 161.0.8219.4.
 PASSED  warning
   3 frames: lowest SSIM 1.00000, lowest text SSIM 1.00000, flat areas differ by 0
-  measured on 3 text boxes (made by the test) and ${3 * compareFlat(reference, reference).inBoth} flat pixels
+  measured on 3 text boxes (made by the test) and ${3 * compareFlat(reference, reference).pixels} flat pixels
   warning BV5013: f, in 2 frames, first in frame 1
 Not checked: the video file and its sound. Only the drawn frames were compared.
 1 of 1 passed, 0 stopped, 0 failed, 0 not compared

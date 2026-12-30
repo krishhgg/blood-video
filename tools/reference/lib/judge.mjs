@@ -1,10 +1,10 @@
 // Judges the frames of whole projects against reference frames, with the pass lines of the project.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { compare, decode, diffImage, encode } from "./compare.mjs";
-import { save } from "./files.mjs";
+import { compare, decode, diffImage, encode, WINDOW } from "./compare.mjs";
+import { save, sha256 } from "./files.mjs";
 
 /** The pass lines. They are the same as in docs/drawing.md and docs/css.md. No option changes them. */
 export const LINES = Object.freeze({ ssim: 0.985, textSsim: 0.95, flat: 2 });
@@ -30,30 +30,34 @@ function flatMap(colours, width, height) {
 }
 
 /**
- * Compares flat areas. `inReference` counts the flat pixels of the reference, `inBoth` those that are flat in
- * both pictures, and `largest` is the largest channel difference among the latter.
+ * Compares flat areas. The reference alone says what is flat, so a texture that only ours has counts as a
+ * difference. `pixels` counts the flat pixels, and `largest` is the largest channel difference among them.
  */
 export function compareFlat(reference, candidate) {
   const { width, height } = reference;
   const [a, b] = [pixels(reference), pixels(candidate)];
-  const [flatA, flatB] = [flatMap(a, width, height), flatMap(b, width, height)];
-  const result = { largest: 0, inReference: 0, inBoth: 0 };
+  const flat = flatMap(a, width, height);
+  const result = { largest: 0, pixels: 0 };
   for (let at = 0; at < a.length; at++) {
-    if (!flatA[at]) continue;
-    result.inReference++;
-    if (!flatB[at]) continue;
-    result.inBoth++;
+    if (!flat[at]) continue;
+    result.pixels++;
     if (a[at] === b[at]) continue;
     for (let c = 0; c < 4; c++) result.largest = Math.max(result.largest, Math.abs(reference.data[at * 4 + c] - candidate.data[at * 4 + c]));
   }
   return result;
 }
 
+/** The same box, but at least as large as the window of SSIM, and inside the picture. */
+function grown({ x, y, width, height }, picture) {
+  const [w, h] = [Math.max(width, WINDOW), Math.max(height, WINDOW)];
+  const start = (from, size, larger, end) => Math.max(0, Math.min(from - Math.floor((larger - size) / 2), end - larger));
+  return { x: start(x, width, w, picture.width), y: start(y, height, h, picture.height), width: w, height: h };
+}
+
 /** Judges one frame. `boxes` are the places of its lines of text: [{ x, y, width, height }]. */
 export function judgeFrame(reference, candidate, boxes = []) {
   const limits = { ssim: LINES.ssim, ...(boxes.length > 0 && { boxSsim: LINES.textSsim }) };
-  const named = Object.fromEntries(boxes.map((box) => [`text at ${box.x},${box.y}`, box]));
-  if (Object.keys(named).length !== boxes.length) throw new Error("two text boxes start at one place");
+  const named = Object.fromEntries(boxes.map((box, i) => [`text ${i + 1} at ${box.x},${box.y}`, grown(box, reference)]));
   const { failures, frame, boxes: text } = compare(reference, candidate, { boxes: named, limits });
   if (!frame) return { failures };
   const flat = compareFlat(reference, candidate);
@@ -64,7 +68,7 @@ export function judgeFrame(reference, candidate, boxes = []) {
     maxDifference: frame.maxDifference,
     flat,
     text: Object.values(text).map((box) => box.ssim),
-    visibleText: Object.values(text).filter((box) => !box.referenceFlat).length,
+    emptyText: Object.entries(text).flatMap(([name, box]) => (box.referenceFlat ? [name] : [])),
   };
 }
 
@@ -119,7 +123,8 @@ export function outcome({ exitCode, report, frames }) {
     return { stopped: codes };
   }
   if (codes.length > 0) return { failure: `exit code 0, but the report has the error ${codes.join(", ")}` };
-  return { warnings: diagnostics.map(({ code, feature, first_frame: first, frames }) => ({ code, feature, firstFrame: first ?? null, frames: frames ?? null })) };
+  const all = diagnostics.map(({ code, feature, message, source, fix, first_frame, frames: count }) => [code, feature, message, source, fix, first_frame, count]);
+  return { said: JSON.stringify(all), warnings: diagnostics.map(({ code, feature, first_frame: first, frames }) => ({ code, feature, firstFrame: first ?? null, frames: frames ?? null })) };
 }
 
 const isCount = (value, least) => Number.isInteger(value) && value >= least;
@@ -128,26 +133,75 @@ function checkKeys(object, keys, what) {
   for (const key of keys) if (object[key] === undefined) throw new Error(`"${key}" is missing in ${what}`);
 }
 function checkProject(project) {
-  checkKeys(project, ["name", "width", "height", "frames", "reference", "text", "runs"], "the project");
+  checkKeys(project, ["name", "width", "height", "frames", "reference", "runs"], "the project");
   for (const key of ["width", "height", "frames"]) if (!isCount(project[key], 1)) throw new Error(`"${key}" must be a whole number from 1`);
   if (!Array.isArray(project.runs)) throw new Error('"runs" must be a list');
   for (const run of project.runs) checkKeys(run, ["workers", "frames", "exitCode", "report"], "a run");
   const workers = project.runs.map((run) => run.workers);
-  if (workers.join() !== WORKERS.join()) throw new Error(`the runs must have ${WORKERS.join(", ")} workers, not ${workers.join(", ")}`);
+  if (workers.length !== WORKERS.length || workers.some((n, i) => n !== WORKERS[i])) throw new Error(`the runs must have ${WORKERS.join(", ")} workers, not ${JSON.stringify(workers)}`);
+  checkPlaces(project);
 }
 
-/** Reads where the text of each frame is: { source, frames: [{ characters, boxes }] }, one entry per frame. */
-function readText(path, count) {
-  const text = JSON.parse(readFileSync(path, "utf8"));
-  checkKeys(text, ["source", "frames"], "the text boxes");
-  if (typeof text.source !== "string" || text.source.trim() === "") throw new Error("the text boxes do not say where they come from");
-  if (!Array.isArray(text.frames) || text.frames.length !== count) throw new Error(`the text boxes are for ${text.frames?.length} frames, not ${count}`);
-  for (const frame of text.frames) {
-    checkKeys(frame, ["characters", "boxes"], "the text boxes");
-    if (!isCount(frame.characters, 0) || !Array.isArray(frame.boxes)) throw new Error("the text boxes have a wrong entry");
-    if (frame.characters === 0 && frame.boxes.length > 0) throw new Error("there is a text box in a frame without text");
+/** Where a path leads after all links. The last parts need not exist. */
+function real(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return dirname(path) === path ? path : join(real(dirname(path)), basename(path));
   }
-  if (text.frames.some((f) => f.characters > 0) && text.frames.every((f) => f.boxes.length === 0)) throw new Error("the project has text, but there is no text box");
+}
+/** Every render needs a folder and a report of its own, and none of them may be the reference. */
+function checkPlaces({ reference, runs }) {
+  const isIn = (path, folder) => path === folder || path.startsWith(folder + sep);
+  const folders = [{ what: "the reference", path: real(reference) }, ...runs.map((run) => ({ what: `the frames with ${run.workers} workers`, path: real(run.frames) }))];
+  for (const [i, a] of folders.entries()) for (const b of folders.slice(0, i)) {
+    if (isIn(a.path, b.path) || isIn(b.path, a.path)) throw new Error(`${a.what} and ${b.what} are in one folder`);
+  }
+  const reports = runs.map((run) => real(run.report));
+  if (new Set(reports).size !== reports.length) throw new Error("two runs have the same report");
+  if (reports.some((path) => isIn(path, folders[0].path))) throw new Error("a report is in the folder of the reference");
+}
+/** Links between files are not seen in the paths of their folders. */
+function checkFiles(files) {
+  const seen = new Set();
+  for (const file of files) {
+    const { dev, ino } = statSync(file, { bigint: true });
+    if (seen.has(`${dev}:${ino}`)) throw new Error(`${basename(file)} is one file for two pictures or reports`);
+    seen.add(`${dev}:${ino}`);
+  }
+}
+
+/**
+ * Reads what capture-project.mjs wrote about the text of its frames. Each frame has the hash of its picture,
+ * the number of its visible characters, and its lines. The boxes must hold all characters, and none may be
+ * much larger than the characters in it: a large box hides a shift.
+ */
+function readText({ reference, width, height, frames: count }) {
+  const text = JSON.parse(readFileSync(join(reference, "text.json"), "utf8"));
+  checkKeys(text, ["version", "source", "width", "height", "frames"], "the text of the reference");
+  if (text.version !== 0) throw new Error("the text of the reference is not of version 0");
+  if (typeof text.source !== "string" || text.source.trim() === "") throw new Error("the text of the reference does not say where it comes from");
+  if (text.width !== width || text.height !== height) throw new Error(`the text is for ${text.width}x${text.height}, not ${width}x${height}`);
+  if (!Array.isArray(text.frames) || text.frames.length !== count) throw new Error(`the text is for ${text.frames?.length} frames, not ${count}`);
+  for (const [n, frame] of text.frames.entries()) {
+    checkKeys(frame, ["sha256", "again", "characters", "lines"], `the text of frame ${n}`);
+    if (!isCount(frame.characters, 0) || !Array.isArray(frame.lines)) throw new Error(`the text of frame ${n} has a wrong entry`);
+    for (const line of frame.lines) {
+      checkKeys(line, ["characters", "width", "height", "box"], `a line of frame ${n}`);
+      checkKeys(line.box, ["x", "y", "width", "height"], `a text box of frame ${n}`);
+      const { box } = line;
+      if (!isCount(line.characters, 1) || !(line.width > 0) || !(line.height > 0) || !isCount(box.width, 1) || !isCount(box.height, 1)) throw new Error(`frame ${n} has an empty text box`);
+      if (!isCount(box.x, 0) || !isCount(box.y, 0) || box.x + box.width > width || box.y + box.height > height) throw new Error(`frame ${n} has a text box outside the ${width}x${height} picture`);
+      // Whole pixels add up to 2, and parts of a line may stand a little higher than others.
+      if (box.width > line.width * 1.1 + 4 || box.height > line.height * 1.5 + 4) {
+        throw new Error(`frame ${n} has a text box of ${box.width}x${box.height} for characters that take ${Math.ceil(line.width)}x${Math.ceil(line.height)}`);
+      }
+    }
+    const inLines = frame.lines.reduce((sum, line) => sum + line.characters, 0);
+    if (inLines !== frame.characters) throw new Error(`frame ${n} shows ${frame.characters} characters, but its text boxes have ${inLines}`);
+  }
+  const unsure = text.frames.flatMap((frame, n) => (frame.sha256 === frame.again ? [] : [n]));
+  if (unsure.length > 0) throw new Error(`the two renders of the reference differ in frame ${numbers(unsure)}`);
   return text;
 }
 
@@ -159,12 +213,13 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
   const end = (verdict, failures, more = {}) => ({ name: project.name, verdict, failures, ...more });
   try {
     checkProject(project);
-    const reference = frameFiles(project.reference, REFERENCE_NAME);
+    const pictures = join(project.reference, "frames");
+    const reference = frameFiles(pictures, REFERENCE_NAME);
     const all = [...Array(project.frames).keys()];
     const gone = all.filter((n) => !reference.has(n));
     if (gone.length > 0) throw new Error(`the reference has no frame ${numbers(gone)}`);
     if (reference.size !== project.frames) throw new Error(`the reference has ${reference.size} frames, not ${project.frames}`);
-    const text = readText(project.text, project.frames);
+    const text = readText(project);
 
     const ends = project.runs.map(outcome);
     const wrongCall = ends.find((e) => e.wrongCall);
@@ -175,7 +230,7 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
     if (kinds.size > 1) return end("failed", [`the number of workers changes how the render ends: ${ends.map((e, i) => `${WORKERS[i]}: ${e.stopped?.join(", ") ?? "complete"}`).join("; ")}`]);
     if (ends[0].stopped) return end("stopped", [], { codes: ends[0].stopped });
     const [{ warnings }] = ends;
-    if (new Set(ends.map((e) => JSON.stringify(e.warnings))).size > 1) failures.push("the number of workers changes the warnings");
+    if (new Set(ends.map((e) => e.said)).size > 1) failures.push("the number of workers changes the warnings");
 
     const ours = [];
     for (const run of project.runs) {
@@ -192,11 +247,18 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
       if (extra.length > 0) failures.push(`with ${WORKERS[i]} workers: frame ${numbers(extra)} not in the reference`);
     }
 
+    checkFiles([
+      ...[...reference.values()].map((file) => join(pictures, file)),
+      ...ours.flatMap((files, i) => [...files.values()].map((file) => join(project.runs[i].frames, file))),
+      ...project.runs.map((run) => run.report),
+    ]);
+
     const pairs = all.filter((n) => ours.some((files) => files.has(n))).map((n) => ({
       frame: n,
-      reference: join(project.reference, reference.get(n)),
+      reference: join(pictures, reference.get(n)),
+      sha256: text.frames[n].sha256,
       ours: ours.flatMap((files, i) => (files.has(n) ? [{ workers: WORKERS[i], path: join(project.runs[i].frames, files.get(n)) }] : [])),
-      boxes: text.frames[n].boxes,
+      boxes: text.frames[n].lines.map((line) => line.box),
     }));
     const frames = await judgePairs(pairs, { width: project.width, height: project.height, diff }, jobs);
     const broken = frames.find((f) => f.broken);
@@ -211,14 +273,12 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
       textFrom: text.source,
       characters: text.frames.reduce((total, f) => total + f.characters, 0),
       textBoxes: sum((f) => f.text.length),
-      flatPixels: sum((f) => f.flat.inBoth),
+      flatPixels: sum((f) => f.flat.pixels),
       frames,
     };
-    if (failures.length === 0) {
-      if (sum((f) => f.flat.inReference) === 0) return end("not compared", ["the reference has no flat area"], summary);
-      if (summary.characters > 0 && sum((f) => f.visibleText) === 0) return end("not compared", ["no text box shows anything in the reference"], summary);
-      if (summary.flatPixels === 0) failures.push("no flat area of the reference is flat in ours");
-    }
+    const empty = compared.find((f) => f.emptyText.length > 0);
+    if (empty) return end("not compared", [`frame ${empty.frame}: the reference shows nothing in ${empty.emptyText.join(", ")}`], summary);
+    if (failures.length === 0 && summary.flatPixels === 0) return end("not compared", ["the reference has no flat area"], summary);
     return end(failures.length > 0 ? "failed" : "passed", failures, summary);
   } catch (error) {
     return end("not compared", [error.message]);
@@ -246,10 +306,12 @@ async function judgePairs(pairs, settings, jobs) {
   return results.sort((a, b) => a.frame - b.frame);
 }
 
-function judgeFiles({ frame, reference: path, ours, boxes }, { width, height, diff }) {
+function judgeFiles({ frame, reference: path, sha256: hash, ours, boxes }, { width, height, diff }) {
   let reference;
   try {
-    reference = decode(readFileSync(path));
+    const bytes = readFileSync(path);
+    if (sha256(bytes) !== hash) return { frame, broken: "the picture of the reference is not the one that its text was read from" };
+    reference = decode(bytes);
   } catch (error) {
     return { frame, broken: `cannot read the reference: ${error.message}` };
   }
