@@ -165,7 +165,8 @@ function collect() {
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
 function start(next: Request): void {
   check();
-  if (next.props !== undefined) checkInputProps(next.props);
+  // Before anything changes. Only the list may leave them out.
+  if (next.kind !== "list" || next.props !== undefined) checkInputProps(next.props);
   request = next;
   diagnostics = [];
   thrown = null;
