@@ -69,7 +69,7 @@ priv fn little(n: u32) -> Vec<u8> { [((n >> (8 * i)) & 0xFF).to_u8() for i in 0u
 
 /// A WAV file with one channel, a second long, in which every sample is a half.
 priv fn half_loud() -> Vec<u8> {
-    let out = std.bytes.of_str("RIFF").to_vec()
+    let out = std.bytes.of_str("RIFF")
     out.append(little(96036))
     out.append(std.bytes.of_str("WAVEfmt "))
     // 16 bytes: PCM, one channel, 48,000 samples and 96,000 bytes a second, two bytes with 16 bits for each.
@@ -118,7 +118,7 @@ test "a file or a setting that cannot be mixed is an error before anything is wr
             let other = half_loud()
             other[20] = 0x55
             for (names, file, want) in [
-                ("early", std.bytes.of_str("ID3 and the rest of an MP3 file").to_vec(), "Error 9 BV7001 <Audio src=\"/public/a.wav\"> 0/1"), ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
+                ("early", std.bytes.of_str("ID3 and the rest of an MP3 file"), "Error 9 BV7001 <Audio src=\"/public/a.wav\"> 0/1"), ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
                 ("fast", half_loud(), "Error 3 BV7003 <Audio playbackRate> 0/12"), ("loud", half_loud(), "Error 3 BV7003 <Audio volume> 8/4")
             ] {
                 let Film { found, sounds } = film_of(dir.path(), names, file.clone(), 0, workers)?
