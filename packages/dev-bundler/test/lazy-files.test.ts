@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { type BundleResult, bundle } from "../src/bundle.ts";
+import { isNodeImport, withNodeImports } from "../src/node-imports.ts";
 import { engines, project } from "./run-bundle.ts";
 
 type Files = Record<string, string>;
@@ -88,6 +89,36 @@ test("a CommonJS file may lead back to the file that imports it", async (t) => {
   };
   // Node refuses this circle with an error. esbuild gives what is there, and so do we.
   await check(t, files, [{ early: 1, fromB: 1, late: 2 }, 7]);
+});
+
+test("the search for circles reads the imports of each file a fixed number of times, also in long chains", (t) => {
+  const folder = join(project(t, { "package.json": '{ "type": "module" }' }), "src");
+  // A chain of CommonJS files, each also imported by a file of its own.
+  const read = (count: number, back: boolean) => {
+    let reads = 0;
+    const file = (format: "cjs" | "esm", ...paths: string[]) => ({
+      bytes: 1,
+      format,
+      get imports() {
+        reads += 1;
+        return paths.map((path) => ({ path, kind: format === "cjs" ? ("require-call" as const) : ("import-statement" as const) }));
+      },
+    });
+    const inputs = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        [`c${i}.cjs`, file("cjs", ...(i + 1 < count ? [`c${i + 1}.cjs`] : back ? ["m0.js"] : []))],
+        [`m${i}.js`, file("esm", `c${i}.cjs`)],
+      ]).flat(),
+    );
+    const own = Object.keys(withNodeImports(inputs, (path) => ({ namespace: "file", path: join(folder, path), folder }))).filter((input) => isNodeImport(input) && input.includes(" imports "));
+    return { reads, own: own.length };
+  };
+  const [once, twice] = [read(200, false), read(400, false)];
+  assert.equal(twice.reads, 2 * once.reads);
+  assert.ok(once.reads <= 5 * 400, `${once.reads} reads`);
+  assert.deepEqual([once.own, twice.own], [0, 0]);
+  // The last one leads back to the first importer: only that one is in the circle.
+  assert.equal(read(20_000, true).own, 1);
 });
 
 test("the same if a loose file loads the file of the ES module package", async (t) => {

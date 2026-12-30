@@ -32,11 +32,39 @@ function typeAt(folder: string, known: Map<string, unknown>): unknown {
   return type;
 }
 
-/** The files that a file leads to, in any way. */
-function behind(start: string, inputs: Inputs): Set<string> {
-  const found = new Set([start]);
-  for (const input of found) for (const { path, external } of inputs[input]?.imports ?? []) if (!external) found.add(path);
-  return found;
+/**
+ * A number for each file. Two files have the same one if each of them leads to the other. Reads the imports of a file once,
+ * and does not call itself, so that a long chain of files does not fill the stack (Tarjan's algorithm).
+ */
+function circlesOf(inputs: Inputs): Map<string, number> {
+  const circles = new Map<string, number>();
+  const seen = new Map<string, number>();
+  // Seen, but not in a circle yet.
+  const open: string[] = [];
+  const visit = (input: string) => {
+    const at = seen.size;
+    seen.set(input, at);
+    open.push(input);
+    return { input, at, lowest: at, next: 0, paths: (inputs[input]?.imports ?? []).filter(({ external }) => !external).map(({ path }) => path) };
+  };
+  for (const start of Object.keys(inputs)) {
+    if (seen.has(start)) continue;
+    const way = [visit(start)];
+    for (let file = way.at(-1); file; file = way.at(-1)) {
+      const path = file.paths[file.next++];
+      if (path !== undefined) {
+        const before = seen.get(path);
+        if (before === undefined) way.push(visit(path));
+        else if (!circles.has(path)) file.lowest = Math.min(file.lowest, before);
+        continue;
+      }
+      way.pop();
+      const importer = way.at(-1);
+      if (importer) importer.lowest = Math.min(importer.lowest, file.lowest);
+      if (file.lowest === file.at) for (const input of open.splice(open.lastIndexOf(file.input))) circles.set(input, file.at);
+    }
+  }
+  return circles;
 }
 
 /**
@@ -46,7 +74,7 @@ function behind(start: string, inputs: Inputs): Set<string> {
  */
 export function withNodeImports(inputs: Inputs, placeOf: (input: string) => Place): Inputs {
   const known = new Map<string, unknown>();
-  const circles = new Map<string, Set<string>>();
+  const circles = circlesOf(inputs);
   const all: Inputs = { ...inputs };
   for (const [input, file] of Object.entries(inputs)) {
     // The names of .mjs and .cjs files say it themselves.
@@ -55,9 +83,7 @@ export function withNodeImports(inputs: Inputs, placeOf: (input: string) => Plac
       // Our own files and React never set __esModule. An empty file, for one that a package turns off, does not either.
       const isCommonJs = !one.external && one.kind !== "require-call" && inputs[one.path]?.format === "cjs" && !one.path.startsWith("(disabled):") && placeOf(one.path).namespace === "file";
       if (!isCommonJs || typeAt(placeOf(input).folder, known) !== "module") return one;
-      const circle = circles.get(one.path) ?? behind(one.path, inputs);
-      circles.set(one.path, circle);
-      const path = `${NAMESPACE}:${circle.has(input) ? `${input} imports ` : ""}${one.path}.mjs`;
+      const path = `${NAMESPACE}:${circles.get(input) === circles.get(one.path) ? `${input} imports ` : ""}${one.path}.mjs`;
       all[path] = { bytes: NODE_IMPORT.length, format: "esm", imports: [{ path: one.path, kind: "import-statement", original: "file" }] };
       return { ...one, path };
     });
