@@ -215,6 +215,19 @@ test("a <head> in the video itself is an error, because the renderer would take 
   assert.deepEqual((await show("a", { code })).said.map((one) => one.split(":")[0]), ["BV3020 <head>"]);
 });
 
+test("a question whether there are style sheets has the answer of a browser", async () => {
+  const asks = ["typeof CSSStyleSheet", "'CSSStyleSheet' in window", "'adoptedStyleSheets' in document", "'styleSheets' in document", "typeof document.head.appendChild", "'sheet' in style()", "'insertRule' in style().sheet", "'cssRules' in style().sheet"];
+  const code = await project({ "index.tsx": `
+    // @ts-nocheck
+    import { useEffect, useState } from "react"; import { Composition, registerRoot } from "remotion";
+    const style = () => document.head.appendChild(document.createElement("style"));
+    registerRoot(() => <Composition id="a" component={() => { const [t, set] = useState(""); useEffect(() => set(String([${asks.join(", ")}])), []); return <p>{t}</p>; }} width={6} height={4} fps={30} durationInFrames={2} />);
+  ` });
+  const { tree, said } = await show("a", { code });
+  assert.deepEqual(said, []);
+  assert.match(JSON.stringify(tree), /"function,true,true,true,function,true,true,true"/);
+});
+
 test("it comes before a <style> of a component", async () => {
   const { tree } = await show("inBody", { frame: 1 });
   assert.deepEqual(tree.map(({ tag }) => tag), ["head", "style", "p"]);

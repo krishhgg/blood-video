@@ -807,7 +807,7 @@ function ownConsole(): object {
 
 const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
 /** For what needs the elements, whose file needs this one. */
-export const addToDocument = (more: object): void => void Object.assign(documentParts, more);
+export const addToDocument = (more: object): void => void Object.defineProperties(documentParts, Object.getOwnPropertyDescriptors(more));
 export const addToBody = (more: object): void => void Object.assign(bodyParts, more);
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */

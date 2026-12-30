@@ -5,7 +5,7 @@
 // Whether a browser takes a rule is known by the reader of the renderer. It is asked once for each text.
 import { exception } from "./abort.ts";
 import { elementOf, elementOfNode, reporting, searchHead } from "./element.ts";
-import { isPagePart, only } from "./environment.ts";
+import { addToDocument, isPagePart, only } from "./environment.ts";
 import { ruleAnswer, timeFollowsVideo } from "./host.ts";
 import { note, problem, refuse } from "./problem.ts";
 import { HostElement, HostText, NO_NODES, wrote } from "./tree.ts";
@@ -271,4 +271,7 @@ function cssImported(): void {
   const found = problem("browserGlobal", "document.head", "a package has put a <style> there before the project imports a style sheet. In a browser the rules of that sheet would come later and win, and here they come first", "Import the style sheet before the module that makes the styles.");
   note(found);
 }
+// A browser has these, so `in` says yes, as there. Otherwise a package would take another way without a word.
+const lists = [["style", "Sheets"], ["adoptedStyle", "Sheets"]].map((parts) => parts.join(""));
+if (timeFollowsVideo) addToDocument(Object.defineProperties({}, Object.fromEntries(lists.map((name) => [name, { get: () => refuse("browserGlobal", `document.${name}`, NOT_HERE, FIX), enumerable: true, configurable: true }]))));
 if (timeFollowsVideo) Object.defineProperty(globalThis, "bloodVideoCssImported", { value: cssImported });
