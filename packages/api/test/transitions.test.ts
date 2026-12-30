@@ -94,6 +94,12 @@ const shows: Record<string, ComponentType> = {
   Spring: () => series(scene({}, "a"), change(springTiming({ config: { damping: 200 }, durationInFrames: 5 })), scene({}, h(Born))),
 };
 for (const [id, [, content, styles = {}]] of Object.entries(contents)) shows[`In-${id}`] = () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide(styles) }), scene({}, content));
+/** Two scenes of ten frames that touch on every side, so only the place of the first one differs. */
+const fill = (key: string) => h(AbsoluteFill, { key }, key);
+for (const direction of ["from-left", "from-top"] as const) shows[`Fill-${direction}`] = () => series(scene({}, fill("a")), change(linear, { presentation: slide({ direction }) }), scene({}, fill("b")));
+shows["LeavesAt"] = () => series(scene({}, at("p", { children: "x" }, 11)), change(linear, { presentation: slide() }), scene({}, fill("b")));
+shows["LeavesCentered"] = () => series(scene({}, "a"), change(linear, { presentation: slide({ exitStyle: { justifyContent: "center", alignItems: "center" } }) }), scene({}, fill("b")));
+shows["LeavesPlaced"] = () => series(scene({}, fill("a")), change(linear, { presentation: slide({ exitStyle: { transform: "none" } }) }), scene({}, fill("b")));
 shows["InAt"] = () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide() }), scene({}, at("p", { children: "x" }, 9)));
 registerRoot(() => Object.entries(shows).map(([id, component]) => h(Composition, { key: id, id, component, width: 64, height: 48, fps: 30, durationInFrames: 40 })));
 
@@ -147,6 +153,26 @@ for (const [id, [warns]] of Object.entries(contents)) {
     if (warns) assert.match(`${diagnostics[0]!.message}. ${diagnostics[0]!.fix}`, /in its middle.*picture may differ.*<AbsoluteFill>.*enterStyle.*exitStyle/);
   });
 }
+test("while the scene that leaves is shown, one warning says how far it can be off", async () => {
+  const said = async (id: string, frame: number) => (await show(id, frame)).diagnostics.map(({ code, severity, feature, message, fix, source }) => [code, severity, feature, `${message}. ${fix}`, source?.line] as const);
+  for (const [id, distance] of [["Fill-from-left", "0.0064 px for a scene that is 64 px wide"], ["Fill-from-top", "0.0048 px for a scene that is 48 px high"], ["LeavesCentered", "0.0064 px"]] as const) {
+    // In any order. Also before the slide, which begins at frame 5, and not after it.
+    for (const frame of [7, 12, 0, 9, 10, 5]) {
+      const found = await said(id, frame);
+      assert.equal(found.length, frame < 10 ? 1 : 0, `${id} at ${frame}`);
+      for (const [code, severity, feature, text, line] of found) {
+        assert.deepEqual([code, severity, feature, line], ["BV3003", "warning", "slide()", undefined]);
+        assert.ok(text.includes(`0.01% of its size away from its place in Remotion, which is ${distance}`), text);
+        assert.match(text, /The scene that enters is where it is in Remotion/);
+        assert.doesNotMatch(text, /middle|AbsoluteFill/);
+      }
+    }
+  }
+  assert.deepEqual(await said("LeavesPlaced", 7), [], "the project's own transform");
+  const [both, ...more] = await said("LeavesAt", 7);
+  assert.deepEqual([more, both![4]], [[], 11]);
+  assert.match(both![3], /0\.01% of its size away.*in its middle.*fade\(\).*<AbsoluteFill>/);
+});
 test("the warning for a sliding scene says where its content is, also long after the transition", async () => {
   for (const frame of [7, 14]) assert.equal((await show("InAt", frame)).diagnostics[0]!.source!.line, 9);
 });

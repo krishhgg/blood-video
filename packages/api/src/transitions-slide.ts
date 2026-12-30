@@ -1,7 +1,8 @@
-import { createElement, Fragment, type ReactNode } from "react";
+import { createElement, Fragment, type ReactNode, useMemo } from "react";
 import { type Diagnostic, problem } from "./problem.ts";
 import type { TransitionPresentation, TransitionPresentationComponentProps } from "./transitions.ts";
 import { around, type ContainerStyles } from "./transitions-none.ts";
+import { useVideoConfig } from "./timeline.ts";
 import { type HostNode, HostText, PROBLEM } from "./tree.ts";
 
 export type SlideDirection = "from-left" | "from-right" | "from-top" | "from-bottom";
@@ -51,15 +52,27 @@ function placeOf(node: HostNode): "nothing" | "placed" | "full" | "moves" {
   const full = has.get("width") === "100%" && has.get("height") === "100%" && ![...has.keys()].some((name) => /^(margin|max-|padding|border)/.test(name));
   return full ? "full" : "moves";
 }
-/** Recorded, slides: Remotion centers what is in the element that slides. We do not, so say so where that can be seen. */
-function check(nodes: readonly HostNode[]): Diagnostic | null {
+/** What is not in the middle, but would be in Remotion. Null if nothing is seen to differ. */
+function offCenter(nodes: readonly HostNode[]): HostNode | null {
   const inFlow = nodes.filter((node) => /full|moves/.test(placeOf(node)));
-  const moved = inFlow.find((node) => placeOf(node) === "moves") ?? inFlow[1];
-  if (moved === undefined) return null;
-  const fix = 'Put it into an <AbsoluteFill>, or give slide() an enterStyle and an exitStyle with { justifyContent: "center", alignItems: "center" }.';
-  return problem("apiPart", "slide()", "Remotion shows what is in a sliding scene in its middle, but we do not, so the picture may differ", fix, moved instanceof HostText ? null : moved.source, "warning");
+  return inFlow.find((node) => placeOf(node) === "moves") ?? inFlow[1] ?? null;
 }
-const CHECK = createElement(PROBLEM, { check });
+const CENTER = 'Put it into an <AbsoluteFill>, or give slide() an enterStyle and an exitStyle with { justifyContent: "center", alignItems: "center" }.';
+/**
+ * Recorded, slides: Remotion centers what is in the element that slides, and we do not. And the scene that leaves is 0.01% of its size away
+ * from ours, in the frames before the slide too. `away` says how far that is. It is null for the scene that enters, which is at the same place.
+ */
+const checkFor = (centered: boolean, away: string | null) => (nodes: readonly HostNode[]): Diagnostic | null => {
+  const moved = centered ? null : offCenter(nodes);
+  if (moved === null && (away === null || nodes.every((node) => placeOf(node) === "nothing"))) return null;
+  const messages = [
+    away !== null && `the scene that leaves can be 0.01% of its size away from its place in Remotion, which is ${away}. A hard edge can look a little different in every frame of the slide. The scene that enters is where it is in Remotion`,
+    moved !== null && "Remotion shows what is in a sliding scene in its middle, but we do not, so the picture may differ",
+  ];
+  const fixes = [away !== null && "If each pixel counts, use another presentation, such as fade().", moved !== null && CENTER];
+  const texts = (list: (string | false)[], between: string) => list.filter((text) => text !== false).join(between);
+  return problem("apiPart", "slide()", texts(messages, ". And "), texts(fixes, " "), moved === null || moved instanceof HostText ? null : moved.source, "warning");
+};
 
 /**
  * Docs, transitions/presentations/slide: "the entering slide pushes out the exiting slide", and `direction` is where it comes from. The
@@ -74,7 +87,12 @@ function Slide(props: TransitionPresentationComponentProps<SlideProps>): ReactNo
   const pushed = presentationProgress * 100;
   const style = presentationDirection === "entering" ? passedProps.enterStyle : passedProps.exitStyle;
   const centered = style?.justifyContent === "center" && style.alignItems === "center";
-  const content = createElement(Fragment, null, children, centered ? null : CHECK);
+  const { width, height } = useVideoConfig();
+  // An own transform replaces ours, so then the place is that of the project.
+  const [size, side] = move === "translateX" ? [width, "wide"] : [height, "high"];
+  const away = presentationDirection === "entering" || style?.transform !== undefined ? null : `${Number((size / 10_000).toPrecision(2))} px for a scene that is ${size} px ${side}`;
+  const check = useMemo(() => checkFor(centered, away), [centered, away]);
+  const content = createElement(Fragment, null, children, createElement(PROBLEM, { check }));
   return around({ ...props, children: content }, { transform: `${move}(${sign * (presentationDirection === "entering" ? pushed - 100 : pushed)}%)` });
 }
 export const slide = (props: SlideProps = {}): TransitionPresentation<SlideProps> => ({ component: Slide, props });
