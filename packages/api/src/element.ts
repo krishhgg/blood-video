@@ -1,6 +1,6 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
-import { kindOf } from "./element-kinds.ts";
+import { animateElement, kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
@@ -290,6 +290,7 @@ function build(node: HostElement): object {
   const parts: Record<string, () => unknown> = {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
     style: () => style,
+    animate: () => animateElement,
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),

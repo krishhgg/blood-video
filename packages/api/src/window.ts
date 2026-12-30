@@ -4,6 +4,7 @@
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { addToDocument, isEvaluating, only, pageSize, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
+import { Animation, KeyframeEffect } from "./animation.ts";
 import { getComputedStyle } from "./computed-style.ts";
 import { elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
@@ -82,7 +83,7 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal]] as [string, () => unknown][]);
+  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal], ["Animation", () => Animation], ["KeyframeEffect", () => KeyframeEffect]] as [string, () => unknown][]);
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));

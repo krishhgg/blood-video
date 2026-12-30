@@ -54,6 +54,10 @@ export class VideoTime {
   #to = 0;
   #ticks = 1;
   #tick = 1;
+  /** The time of the last animation frame. */
+  shown = 0;
+  /** Those of animations, which a browser calls at the start of each animation frame. */
+  events: { areWaiting: () => boolean; take: () => (() => void)[] } = { areWaiting: () => false, take: () => [] };
 
   startTimer(repeat: boolean, run: unknown, delay: unknown, args: unknown[]): number {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
@@ -100,7 +104,7 @@ export class VideoTime {
   before(): boolean {
     if (this.#runNext()) return true;
     let tickAt = Infinity;
-    if (this.#waiting.size > 0) {
+    if (this.#waiting.size > 0 || this.events.areWaiting()) {
       // Those that nobody waited for are left out at once. At a very low rate there are billions of them.
       this.#tick = Math.max(this.#tick, Math.floor(((this.now - this.#from) / (this.#to - this.#from)) * this.#ticks));
       while (this.#tick < this.#ticks && this.#timeOf(this.#tick) < this.now) this.#tick++;
@@ -185,7 +189,8 @@ export class VideoTime {
   }
   /** Begins an animation frame with all that wait now. What they ask for comes in the next one. */
   #animate(): void {
-    this.#running = this.#waiting;
+    this.shown = this.now;
+    this.#running = new Map([...this.events.take().map((run, i): [number, () => void] => [-1 - i, run]), ...this.#waiting]);
     this.#waiting = new Map();
     this.#runNext();
   }

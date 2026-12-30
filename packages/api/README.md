@@ -300,6 +300,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `parentElement`, `compareDocumentPosition()` | Only inside the project: a parent that is an element of the project, and two elements that are in one |
 | `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
 
+- **`element.animate()`, `new Animation()` and `new KeyframeEffect()` run by the time of the video.** `motion` hands its springs and tweens to them, as in Chrome.
+  - Supported: `opacity`, `transform`, `filter` and `clipPath`, as an object with a list of values for each, with `offset` and `easing`. The options `duration`, `delay`, `endDelay`, `iterations`, `direction`, `fill` and `easing` (a word, `cubic-bezier()`, or `linear()` with numbers only). Of an animation: `startTime`, `currentTime`, `playState`, `effect`, `cancel()`, `onfinish` and `oncancel`.
+  - Two values are mixed number by number, so they need the same functions and units in the same order. Anything else is an error with its name (BV3007), such as other properties, colours, `none` to `scale(2)`, `steps()`, `pause()` and `finished`.
+  - As in a browser, the value is not in `element.style`, and the style is back after `cancel()`.
+  - 39 scenes with 24 frames were compared with the values of Chrome on Linux arm64, in `test/observed-animations.json`: at most 0.017 px and 0.0003 of opacity apart. Chrome draws some microseconds after the time of the frame.
+  - Not found: a rule with `!important` in a style sheet, which in a browser counts more than an animation. A CSS transition of the same property is an error of the renderer.
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
 - **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
@@ -334,8 +340,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 **`motion` and `framer-motion` move by this time**, with their hooks, `animate()`, `initial` and `animate`, variants, springs and endless repeats. Compared with Chrome 161 on Linux arm64, whose clock followed the frames: 12 scenes, frames 0 to 45 at 30 fps, and only the values of `transform` and `opacity`. `test/motion-moves.test.ts` repeats it.
 
 - **These packages count in whole milliseconds.** Frame 1 at 30 fps is at 33 ms for them and not at 33.33 ms, in Chrome too. Where they calculate each step in Chrome as well, we are at most 0.0005 px away.
-- In most browsers they hand some animations to the browser itself, which takes the exact time. We always calculate the steps. So such an element is up to 0.151 px, 0.0022 in opacity or 0.13 degrees away from that.
-- In a picture that is seen at the edges only. A box of 40 px that turns once in a second is 0.12 degrees further in frame 20, and 24 of its edge pixels differ by more than 32 of 255. In Chrome, two boxes that stand still at these two angles differ as much.
+- The other animations, such as springs and tweens of an element, they hand to the browser, and so to [ours](#time-that-follows-the-video), which takes the exact time. There the 12 scenes are at most 0.004 px and 0.0001 of opacity away from Chrome.
 - With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, a component is made anew in each frame, and does not move by itself.
 - `whileInView`, `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
 
