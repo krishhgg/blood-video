@@ -80,7 +80,8 @@ const PART = /(?:\d{1,9}|[x*])/.source;
 const VERSION = `(?:[~^=]|[<>]=?)? ?v?${PART}(?:\\.${PART}){0,2}(?:-[a-z]{1,10}(?:\\.\\d{1,9})*)?`;
 const RANGE = `${VERSION}(?:(?: | - | ?\\|\\| ?)${VERSION})*`;
 const PLAIN_VERSION = new RegExp(`^(?:(?:workspace:|npm:(?:@[\\w.-]+/)?[\\w.-]+@)?${RANGE}|workspace:[~^])$`);
-const PLAIN_PATH = /^(?:[\w.-]+\/)*[\w.-]+$/;
+/** A relative path without a sign that an address or a password would have. */
+export const isPlainPath = (path: string): boolean => /^(?:[\w.-]+\/)*[\w.-]+$/.test(path);
 
 export const isPackageName = (value: unknown): value is string => typeof value === "string" && /^(@[\w.~-]+\/)?[\w.~-]+$/.test(value);
 export const isPlainVersion = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && PLAIN_VERSION.test(value);
@@ -125,7 +126,7 @@ function explainInstalled(diagnostic: Diagnostic, name: string, folder: string, 
   }
   const own = !toPosix(folder).includes("/node_modules/");
   const { file, field } = first;
-  const missing = field === null || PLAIN_PATH.test(file) ? `its file ${file}` : `the file that "${field}" in ${shown} names`;
+  const missing = field === null || isPlainPath(file) ? `its file ${file}` : `the file that "${field}" in ${shown} names`;
   return {
     ...diagnostic,
     // With more than one file, only esbuild knows which of them it wanted.

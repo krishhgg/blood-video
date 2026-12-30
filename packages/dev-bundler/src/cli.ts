@@ -12,7 +12,8 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
   --tsconfig <file>    default: tsconfig.json in the project root
   --api <folder>       package that implements the writing API (default: packages/api)
   --ignore-bundler-settings
-                       accept that overrides in remotion.config.ts are not applied
+                       accept that overrides and another public folder in
+                       remotion.config.ts are not applied
   --json               print one JSON object`;
 
 function readArguments() {

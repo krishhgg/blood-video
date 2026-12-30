@@ -10,6 +10,7 @@ import { createContext, runInContext } from "node:vm";
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickjs-emscripten-core";
 import { CODES } from "../src/diagnostics.ts";
+import { readConfig } from "../src/bundler-settings.ts";
 import type { HostNode } from "./api-double/src/renderer.ts";
 import { type BundleOptions, type BundleResult, bundle, type Diagnostic, formatDiagnostic, writeBundle } from "../src/bundle.ts";
 import { engines } from "./run-bundle.ts";
@@ -909,6 +910,119 @@ test("an override is also found in what the config imports, and a package with s
   assert.deepEqual(await found(postcss), []);
 });
 
+test("another public folder in the config is never passed over in silence", async (t) => {
+  const line = (text: string) => ({ "remotion.config.ts": `import { Config } from "@remotion/cli/config";\n${text}\n` });
+  const both = { "public/a.txt": "public", "static/a.txt": "static" };
+  const found = async (files: Files, options = {}) => (await run(installSample(tempFolder(t), { ...both, ...files }), options)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
+  const at = (severity: string, file = "remotion.config.ts", row = 2, column = 1) => [[severity, "BV1016", "setPublicDir", file, row, column]];
+  for (const path of ['"static"', "'./static/'", "`static`,", '"../public"', '"/public"']) {
+    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("error"), path);
+    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`), { ignoreBundlerSettings: true }), at("warning"), path);
+  }
+  for (const path of ["process.env.DIR", "`${dir}`", '"static" + dir', 'process.env.DIR ?? "static"', ""]) assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("warning"), path);
+  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFFimport { Config } from "@remotion/cli/config"; // setPublicDir\nConfig.setPublicDir("static");' }), at("error", "tools/a.ts", 2, 1));
+  // The usual folder, comments and types are no other folder.
+  for (const text of ['Config.setPublicDir("public");', "Config.setPublicDir('./public/');", '// Config.setPublicDir("static");', '/*! Config.setPublicDir("static"); */', "type A = { setPublicDir: string };"]) {
+    assert.deepEqual(await found(line(text)), [], text);
+  }
+  // What the advice says works.
+  const root = installSample(tempFolder(t), { "static/linked.txt": "static" });
+  renameSync(join(root, "public"), join(root, "static/old"));
+  symlinkSync("static", join(root, "public"));
+  assert.ok(succeeded(await run(root)).assets.some(({ url }) => url === "/public/linked.txt"));
+});
+
+test("the public folder in the config is found however Config is used, and only there", async (t) => {
+  const config = '"@remotion/cli/config"';
+  const direct = `import { Config } from ${config};\n`;
+  const tools = { "tools/again.ts": `export * from ${config};\n`, "tools/default.ts": `${direct}export default Config;\n`, "tools/set.ts": `${direct}Config.setPublicDir("static");\nexport const a = 1;\n` };
+  const found = async (text: string) => {
+    const root = tempFolder(t);
+    write(root, { ...tools, "remotion.config.ts": text });
+    const { publicFolders, usualPublicFolder } = await readConfig(root);
+    // A folder that is not said to be public/ always comes with its message here.
+    assert.equal(usualPublicFolder, publicFolders.length === 0, text);
+    return publicFolders.sort((a, b) => (a.source?.line ?? 0) - (b.source?.line ?? 0) || (a.source?.column ?? 0) - (b.source?.column ?? 0)).map(({ severity, message, source }) => [severity, /^("[^"]*"|the folder that is set here) is not used/.exec(message)?.[1] ?? "?", `${source?.file === "remotion.config.ts" ? "" : `${source?.file}:`}${source?.line}:${source?.column}`]);
+  };
+  const is = async (text: string, ...expected: string[][]) => assert.deepEqual(await found(text), expected, text);
+  const folder = (place: string, name = '"static"') => ["error", name, place];
+  const maybe = (place: string) => ["warning", "?", place];
+  // Only a call counts, not a text, a comment or a type.
+  for (const text of [
+    `console.log('Config.setPublicDir("static")');`,
+    '// Config.setPublicDir("static")',
+    'type A = { setPublicDir: string }; Config.setCodec("h264" as unknown as A);',
+    'Config.setCodec("h264"); Config.overrideWebpackConfig((c) => c);',
+    'Config.setPublicDir("public");',
+    'Config.setPublicDir("\\x70ublic");',
+  ]) await is(direct + text);
+  // Every way to write the name and the folder.
+  for (const text of [
+    'Config.setPublicDir("static");',
+    'Config.setPublicDir(/*folder*/"static");',
+    'Config . /* a */ setPublicDir (\n  // the folder\n  "static", /* b */\n);',
+    'Config["setPublicDir"]("static");',
+    'Config["set"+"PublicDir"]("static");',
+    'Config.setPublicDir("sta" + "tic");',
+    "Config.setPublicDir(`static`);",
+    'Config?.setPublicDir("static");',
+    'Config?.setPublicDir?.("static");',
+    'Config!.setPublicDir!("static" as string);',
+    'Config.setPublicDir("static", "b");',
+  ]) await is(direct + text, folder("2:1"));
+  await is(`${direct}(Config as any).setPublicDir("static");`, folder("2:2"));
+  await is(`${direct}if (process.env.CI) Config.setPublicDir("a"); else Config.setPublicDir("b");`, folder("2:21", '"a"'), folder("2:52", '"b"'));
+  // Only a plain path is shown.
+  for (const path of ["https://example.invalid/SECRET", "/home/SECRET", "a b", "a\\nb"]) await is(`${direct}Config.setPublicDir("${path}");`, folder("2:1", "the folder that is set here"));
+  await is(`${direct}Config.setPublicDir('./a "b"');`, folder("2:1", "the folder that is set here"));
+  // Here it cannot be told.
+  for (const [text, column] of [
+    ["Config.setPublicDir(process.env.DIR);", 1],
+    ['const d = "static"; Config.setPublicDir(d);', 21],
+    ['const n = process.env.X; Config[n]("static");', 26],
+    ['const s = "setPublicDir"; Config[s]("static");', 27],
+    ['const { setPublicDir } = Config; setPublicDir("static");', 26],
+    ['const c = Config; c.setPublicDir("static");', 11],
+    ['const f = Config.setPublicDir; f("static");', 11],
+    ['Config.setPublicDir.call(null, "static");', 1],
+    ['const set = (c: any) => c.setPublicDir("static"); set(Config);', 55],
+  ] as const) await is(direct + text, maybe(`2:${column}`));
+  // Other ways to import it.
+  await is(`import { Config as C } from ${config};\nC.setPublicDir("static");`, folder("2:1"));
+  await is(`import * as all from ${config};\nall.Config.setPublicDir("static");`, folder("2:5"));
+  await is('import * as cli from "@remotion/cli";\ncli.Config.setPublicDir("static");', folder("2:5"));
+  await is('import * as cli from "@remotion/cli";\ncli[process.env.X].setPublicDir("static");', maybe("1:1"));
+  await is(`const { Config } = require(${config});\nConfig.setPublicDir("static");`, maybe("1:28"));
+  await is(`const { Config } = await import(${config});\nConfig.setPublicDir("static");`, maybe("1:33"));
+  await is(`export { Config } from ${config};`);
+  await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', folder("2:1"));
+  await is('import { Config } from "./tools/again";\nConfig.setCodec("h264");');
+  await is('import Config from "./tools/default";\nConfig.setPublicDir("static");', maybe("tools/default.ts:2:16"));
+  // Two names from two modules, and other names.
+  const two = 'import { Config } from "@remotion/cli/config";\nimport { Config as C } from "@remotion/cli";\n';
+  await is(`${two}Config.setCodec("h264"); C.setCodec("h264");`);
+  await is(`${two}Config.setCodec("h264"); C.setPublicDir("static");`, folder("3:26"));
+  await is(`import { Config, other, "a b" as more } from ${config};\nother.setPublicDir(more); Config.setCodec("h264");`);
+  await is('import { Config, other } from "./tools/again";\nother(); Config.setPublicDir("static");', folder("2:10"));
+  await is(`import { Config, "a\\"b" as more, 'c\\'d' as most, "\\u{65}\\n" as last, \\u0065f } from ${config};\nexport { "a\\"b" as "x y" } from ${config};\nconsole.log(more, most, last, ef); Config.setPublicDir("static");`, folder("3:36"));
+  await is(`import { Config, "a\\\nb" as more } from ${config};\nconsole.log(more); Config["set"+"PublicDir"]("static");`, folder("3:20"));
+  // A default export could be the whole module.
+  await is('import cli, { Config } from "@remotion/cli";\nconsole.log(cli); Config["set"+"PublicDir"]("static");', maybe("2:13"), folder("2:19"));
+  await is('import cli from "@remotion/cli";\ncli.Config["set"+"PublicDir"]("static");', maybe("2:1"));
+  await is('import cli from "@remotion/cli";\nconsole.log(cli);', maybe("2:13"));
+  await is('import * as cli from "@remotion/cli";\ncli.default.Config["set"+"PublicDir"]("static");', maybe("2:5"));
+  await is('import cli, { Config } from "@remotion/cli";\nConfig.setCodec("h264");');
+  // A source map in the config says nothing about its own places.
+  for (const source of ["bad%XX", "foreign.js", "remotion.config.ts"]) {
+    const map = JSON.stringify({ version: 3, sources: [source], names: [], mappings: "AAAA" });
+    const comment = `\n//# sourceMappingURL=data:application/json,${encodeURIComponent(map)}\n`;
+    await is(`${direct}Config.setPublicDir("static"); Config.setPublicDir(process.env.DIR);${comment}`, folder("2:1"), maybe("2:32"));
+  }
+  // One message for a file that is loaded in two ways, and one if the config has an error.
+  await is('import { a } from "./tools/set";\nconsole.log(a, require("./tools/set"));', folder("tools/set.ts:2:1"));
+  await is(`${direct}Config.setPublicDir("static"`, maybe("2:8"));
+});
+
 test("a computed import in a dependency is a warning, because it may never run", async (t) => {
   const dependency = npmPackage("commonjs-dep", { "index.js": "exports.double = (n) => n * 2;\nexports.load = (n) => require(n);\n" });
   const result = succeeded(await run(installSample(tempFolder(t), dependency)));
@@ -1047,7 +1161,10 @@ test("a CSS url from the root is the file of the project, if it can be no other"
   assert.deepEqual(await refused({ "src/a b.svg": "<svg/>", "src/a%20b.svg": "<svg/>", ...css("/src/a%20b.svg") }), ["BV1014"]);
   // Another public folder could have the same path.
   const config = 'import { Config } from "@remotion/cli/config";\nConfig.setPublicDir("static");\n';
-  for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }, { "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
+  for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }]) {
+    assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014", "BV1016"]);
+  }
+  for (const files of [{ "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
     assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
   }
   assert.equal(await styles({ ...file, "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.setOverwriteOutput(true);\n', ...css("/src/art/a.svg?x#y") }), relative);

@@ -1,12 +1,15 @@
-// Settings for other bundlers, in remotion.config.ts and what it imports. They are not applied, so the output could be wrong.
+// Settings for other bundlers and the public folder, in remotion.config.ts and what it imports. They are not applied, so the output could be wrong.
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { builtinModules } from "node:module";
-import { relative } from "node:path";
+import { builtinModules, SourceMap, type SourceMapPayload } from "node:module";
+import { relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import { byText, isImportableAsset, isInside, toPosix } from "./assets.ts";
-import { type Diagnostic, locate, problem } from "./diagnostics.ts";
-import { loaderOf } from "./loader.ts";
+import { type Diagnostic, locate, problem, type SourcePosition } from "./diagnostics.ts";
+import { loaderOf, readable } from "./loader.ts";
+import { isPlainPath } from "./not-found.ts";
 import { realPath } from "./real-path.ts";
+import { sourcePath } from "./source-map.ts";
 
 const FOLLOWING = Symbol("following");
 const CODE = /\.([cm]?[jt]s|[jt]sx)$/;
@@ -16,36 +19,52 @@ const NO_CODE = /\.(css|scss|sass|less|ya?ml|toml|csv)$/i;
 const HARMLESS = /^(node:)?(path|url|os|fs|util)$/;
 /** Marks a file that require() loads. A file that is imported too is then read twice. */
 const REQUIRED = "#required";
+/** The modules of Remotion that have `Config`. */
+const CONFIG = /^@remotion\/cli(\/config)?$/;
+const MADE_UP = "blood-video-config";
+const WHOLE = "_whole";
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/;
+
+const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js");
 
 /**
  * The code of the project that the config is made of, by file, and what it takes that cannot be read. esbuild follows the imports,
- * and nothing of it runs.
+ * and nothing of it runs. `others` are more names that it
+ * imports from the module of Config, each as its file writes it.
  */
-async function read(root: string, config: string): Promise<{ files: Map<string, string>; unknown: string[] }> {
+async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[] }> {
   const files = new Map<string, string>();
   const unknown = new Set<string>();
+  const publicFolders: Diagnostic[] = [];
+  // No code of a project has this name. So wherever it is in the output, the code uses Config there.
+  const name = `config_${randomUUID().replaceAll("-", "")}`;
   const follow: esbuild.Plugin = {
     name: "blood-video-config",
     setup(build) {
-      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, resolveDir, pluginData }) => {
+      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
         if (kind === "entry-point" || pluginData === FOLLOWING) return undefined;
         const external = { path, external: true };
-        if (/^@remotion\/cli(\/config)?$/.test(path) || HARMLESS.test(path)) return external;
+        if (namespace === MADE_UP || HARMLESS.test(path)) return external;
+        // What require() and import() give cannot be followed.
+        if (CONFIG.test(path)) return kind === "import-statement" ? { path: "config", namespace: MADE_UP } : { ...external, warnings: [{ text: "", detail: MADE_UP }] };
         const isBuiltin = path.startsWith("node:") || builtinModules.includes(path);
         const found = isBuiltin ? null : await build.resolve(path, { kind, importer, resolveDir, pluginData: FOLLOWING });
         if (found !== null && found.errors.length === 0 && found.namespace === "file" && !/[\\/]node_modules[\\/]/.test(found.path) && isInside(realPath(root), realPath(found.path))) return kind === "require-call" ? { ...found, suffix: REQUIRED } : found;
         unknown.add(`takes in "${path}", which is not read here`);
         return external;
       });
+      build.onLoad({ filter: /.*/, namespace: MADE_UP }, () => ({
+        // The default export could be all of the module, with Config in it.
+        contents: `import { ${name} } from "${MADE_UP}";\nimport { ${name}${WHOLE} } from "${MADE_UP}";\nconst other = 0;\nexport { ${[`${name} as Config`, `${name}${WHOLE} as default`, ...[...others.values()].map((one) => `other as ${one}`)].join(", ")} };\n`,
+      }));
       build.onLoad({ filter: /.*/ }, ({ path, suffix }) => {
         // For require(), only .json is data. Node reads any other file as JavaScript.
         if (path.endsWith(".json") || (suffix !== REQUIRED && (NO_CODE.test(path) || isImportableAsset(path)))) return { contents: "" };
         const file = toPosix(relative(realPath(root), realPath(path)));
         try {
-          const contents = readFileSync(path, "utf8");
+          const contents = readable(readFileSync(path, "utf8"));
           files.set(file, contents);
-          return { contents, loader: CODE.test(path) ? loaderOf(path) : "js" };
+          return { contents, loader: configLoader(path) };
         } catch {
           unknown.add(`takes in ${file}, which cannot be read`);
           return { contents: "" };
@@ -54,32 +73,109 @@ async function read(root: string, config: string): Promise<{ files: Map<string, 
     },
   };
   try {
-    const { warnings } = await esbuild.build({
+    const { warnings, outputFiles } = await esbuild.build({
       absWorkingDir: root,
       entryPoints: [`./${config}`],
       bundle: true,
       write: false,
       platform: "node",
+      // Only this format allows await outside of functions.
+      format: "esm",
+      outfile: "config.js",
+      sourcemap: "external",
+      // Joins parts of a text, also of a name in brackets.
+      minifySyntax: true,
+      charset: "utf8",
       // A file with an override is read, whatever "sideEffects" says.
       ignoreAnnotations: true,
       logLevel: "silent",
       logOverride: { "unsupported-dynamic-import": "warning", "unsupported-require-call": "warning", "indirect-require": "warning" },
       plugins: [follow],
     });
+    const [output = "", map = "{}"] = [".js", ".js.map"].map((ending) => outputFiles.find(({ path }) => path.endsWith(ending))?.text);
+    publicFolders.push(...otherPublicFolders(root, config, files, name, output, JSON.parse(map) as SourceMapPayload));
+    for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
   } catch (error) {
     const { errors } = error as Partial<esbuild.BuildFailure>;
     if (!errors?.length) throw error;
+    // The made-up module has only what is asked of it.
+    const more = new Map(others);
+    for (const { text, location } of errors) {
+      const missing = /^No matching export in [^]* for import ("[^]*")$/.exec(text)?.[1];
+      if (missing === undefined || location === null || more.has(missing)) continue;
+      const written = Buffer.from(location.lineText).subarray(location.column, location.column + location.length).toString();
+      // A name in quotes can go on in the next line.
+      more.set(missing, /^["']/.test(written) && !(written.length > 1 && written.endsWith(written.charAt(0))) ? missing : written);
+    }
+    if (more.size > others.size) return read(root, config, more);
     // The bundle does not need the config, so that is no error here.
     for (const { location } of errors) unknown.add(`needs ${location?.file ?? config}, which has an error`);
+    // Nobody can tell what is code there.
+    for (const [file, code] of files) {
+      const found = locate(file, code, /\bsetPublicDir\b/);
+      if (found) publicFolders.push(uncertainFolder(found.at));
+    }
   }
-  return { files, unknown: [...unknown].sort(byText) };
+  return { files, unknown: [...unknown].sort(byText), publicFolders };
+}
+
+const positionOf = ({ file, line, column, lineText }: esbuild.Location): SourcePosition => ({ file: file.replace(REQUIRED, ""), line, column: Buffer.from(lineText).subarray(0, column).toString().length + 1 });
+
+const PUBLIC_FIX = "Make public/ in the project's folder this folder, or a link to it, and remove this line.";
+const uncertainFolder = (at: SourcePosition): Diagnostic => ({
+  ...problem("ignoredSettings", "setPublicDir", "it cannot be told which public folder this sets, if any, and public/ is used", PUBLIC_FIX, at),
+  severity: "warning",
+});
+
+const SPACE = /(?:\s|\/\*[^]*?\*\/|\/\/.*\n)*/.source;
+/** After the name of Config: a member by its name, and for setPublicDir its first argument, if that is a plain text. */
+const MEMBER = /^\??\.\s*([\w$]+)/;
+const FOLDER = new RegExp(`^\\??\\.\\s*setPublicDir(?:\\?\\.)?\\(${SPACE}(?:"((?:[^"\\\\]|\\\\.)*)"|'((?:[^'\\\\]|\\\\.)*)'|\`((?:[^\`\\\\$]|\\\\.)*)\`)${SPACE}[,)]`);
+
+/**
+ * Where the config sets another public folder than public/. `output` is its code as esbuild prints it, with `name` for every use of
+ * Config, whatever it is called in a file. Anything but a member by its name could be a call too, so it is a warning.
+ * The documentation of Remotion does not say what a relative path starts at, so another folder is not used.
+ */
+function otherPublicFolders(root: string, config: string, files: ReadonlyMap<string, string>, name: string, output: string, payload: SourceMapPayload): Diagnostic[] {
+  const map = new SourceMap(payload);
+  const found: Diagnostic[] = [];
+  // Not in the import of the made-up module, and not in what the config itself exports.
+  const uses = new RegExp(`\\n|${name}(${WHOLE})?\\b(?! \\} from | as )`, "g");
+  let line = 0;
+  let start = 0;
+  for (const { 0: text, 1: whole, index } of output.matchAll(uses)) {
+    if (text === "\n") {
+      line += 1;
+      start = index + 1;
+      continue;
+    }
+    const entry = map.findEntry(line, index - start);
+    const file = "originalSource" in entry ? sourcePath(entry.originalSource)?.replace(REQUIRED, "") : undefined;
+    const known = "originalSource" in entry && file && files.has(file) ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : { file: config, line: 1, column: 1 };
+    const after = output.slice(index + text.length);
+    const member = whole === undefined ? MEMBER.exec(after)?.[1] : undefined;
+    if (member !== undefined && member !== "setPublicDir") continue;
+    const folder = member === undefined ? undefined : FOLDER.exec(after)?.slice(1).find((text) => text !== undefined);
+    if (folder === undefined) {
+      found.push(uncertainFolder(known));
+      continue;
+    }
+    if (!folder.includes("\\") && resolve(root, folder) === resolve(root, "public")) continue;
+    // Any other text could hold a password.
+    const shown = isPlainPath(folder.replace(/\/$/, "")) ? `"${folder}"` : "the folder that is set here";
+    found.push(problem("ignoredSettings", "setPublicDir", `${shown} is not used as the public folder, only public/ is`, PUBLIC_FIX, known));
+  }
+  return found;
 }
 
 /** What the Remotion config of a project means for the bundle. */
 export interface ConfigReport {
-  /** Settings that are not applied. */
+  /** Settings for a bundler that are not applied. */
   ignored: Diagnostic[];
+  /** Public folders that are not used. */
+  publicFolders: Diagnostic[];
   /** Whether the public folder can only be public/. It may not be if the config names another, or takes in something that is not read here. */
   usualPublicFolder: boolean;
 }
@@ -93,17 +189,22 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   const names = readdirSync(root).sort(byText);
   const configs = await Promise.all(names.filter((name) => /^remotion\.config\.[cm]?[jt]s$/.test(name)).map(async (name) => ({ name, ...(await read(root, name)) })));
   const files = new Map(configs.flatMap(({ files }) => [...files]));
-  const usualPublicFolder = configs.every(({ unknown }) => unknown.length === 0) && ![...files.values()].some((code) => /\bsetPublicDir\b/.test(code));
-  const overrides = [...files].sort(([a], [b]) => byText(a, b)).flatMap(([file, code]) => {
+  const sorted = [...files].sort(([a], [b]) => byText(a, b));
+  // Two configs can take in the same file, and so can import and require().
+  const found = configs.flatMap((config) => config.publicFolders).sort((a, b) => byText(b.severity, a.severity));
+  // What is certain comes last, and so it stays.
+  const publicFolders = [...new Map(found.map((one) => [JSON.stringify(one.source), one])).values()];
+  const usualPublicFolder = configs.every(({ unknown }) => unknown.length === 0) && publicFolders.length === 0;
+  const overrides = sorted.flatMap(([file, code]) => {
     const override = locate(file, code, /\boverride(Webpack|Rspack|Bundler)Config\b/);
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, usualPublicFolder };
+  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, publicFolders, usualPublicFolder };
   const warning: Diagnostic = {
     ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
     severity: "warning",
   };
-  return { ignored: [warning], usualPublicFolder };
+  return { ignored: [warning], publicFolders, usualPublicFolder };
 }
