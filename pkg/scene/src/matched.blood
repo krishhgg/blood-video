@@ -54,7 +54,7 @@ priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u6
 
 /// `width` and `height` are those of the video.
 priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
-    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: styles.keyframes.clone(), has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
+    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: [k.name.clone() for k in styles.keyframes()], has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
     let page = bvideo.css.Page.new()
     let outside = add_page(mut page)
     let pairs = add_elements(t, outside.around[PAGE.len() - 1], mut page)
