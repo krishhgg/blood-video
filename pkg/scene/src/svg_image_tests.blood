@@ -1,0 +1,63 @@
+namespace bvideo.scene
+
+/// What an `<svg>` of 40 by 40 px draws of an `<image>` of 20 by 10 pixels: the parts of the file, their places, and the reports.
+priv fn pictured(inside: str) -> (str, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex\"><svg width=\"40\" height=\"40\">$inside</svg></div>"))?
+    let files: Vec<ImageFacts> = [ImageFacts { url: "other.png", width: 5, height: 5 }, ImageFacts { url: "a.png", width: 20, height: 10, sha256: [7; 32] }]
+    let painted = paint(lay_out(t, files, [], 640, 360), files, [], 640, 360)
+    let out: Vec<str> = []
+    for command in painted.list.commands {
+        if command is .DrawImage { from: a, to: b, .. } { out.push("${a.x} ${a.y} ${a.width} ${a.height} > ${b.x} ${b.y} ${b.width} ${b.height}".replace(".0 ", " ")) }
+        if command is .PushLayer { opacity } { out.push("layer $opacity") }
+        if command is .PushClip { shape } && shape.rect.width != 40.0 { out.push("clip ${shape.rect.width} ${shape.rect.height}") }
+    }
+    if !out.is_empty() { assert painted.shown.len() == 1 && painted.shown[0].image == 1 && painted.list.resources.len() == 1 }
+    (std.text.join(out, " | "), ["${d.code} ${d.feature}" for d in painted.found.list])
+}
+
+test "an <image> is drawn as its preserveAspectRatio says" {
+    for (attributes, wanted) in [
+        // Sides that are not written follow from the file.
+        ("x=\"3\" y=\"4\"", "0 0 20 10 > 3 4 20 10.0"), ("width=\"30\"", "0 0 20 10 > 0 0 30 15.0"), ("height=\"5\" width=\"-1\"", "0 0 20 10 > 0 0 10 5.0")
+        ("width=\"20\" height=\"30\"", "0 0 20 10 > 0 10 20 10.0"), ("width=\"40\" height=\"10\" preserveAspectRatio=\"xMaxYMin\"", "0 0 20 10 > 20 0 20 10.0")
+        ("width=\"20\" height=\"30\" preserveAspectRatio=\"none\"", "0 0 20 10 > 0 0 20 30.0")
+        ("width=\"20\" height=\"20\" preserveAspectRatio=\"xMidYMid slice\"", "5 0 10 10 > 0 0 20 20.0"), ("width=\"20\" height=\"20\" preserveAspectRatio=\"xMaxYMin slice\"", "10 0 10 10 > 0 0 20 20.0")
+        ("width=\"20\" height=\"5\" preserveAspectRatio=\"xMidYMax slice\"", "0 5 20 5 > 0 0 20 5.0")
+        ("width=\"0\"", ""), ("opacity=\"0.5\" fill=\"#f00\" stroke=\"#000\"", "layer 0.5 | 0 0 20 10 > 0 0 20 10.0")
+    ] {
+        let (words, reports) = pictured("<image href=\"a.png\" $attributes></image>")?
+        assert "$attributes: $words" == "$attributes: $wanted" && reports == []
+    }
+    let whole = "0 0 20 10 > 0 0 20 10.0"
+    for link in ["xlink:href=\"a.png\"", "xlink:href=\"other.png\" href=\"a.png\""] { assert pictured("<image $link></image>")? == (whole.clone(), []) }
+    for link in ["", "href=\"\""] { assert pictured("<image $link width=\"9\" height=\"9\"></image>")? == ("", []) }
+    // A clip in parts of the box counts from its place, also where the picture leaves some of it free.
+    assert pictured("<clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"0.5\"></rect></clipPath><image href=\"a.png\" width=\"20\" height=\"30\" clip-path=\"url(#c)\"></image>")?.0 == "clip 20.0 15.0 | 0 0 20 10 > 0 10 20 10.0"
+}
+
+test "the part of an <image> stays inside of its file" (seed: u64) {
+    let state = seed | 1
+    for _ in 0..50 {
+        let n: Vec<f64> = []
+        for _ in 0..4 {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+            n.push(((state >> 33) % 900000 + 1).to_f64() / 100.0)
+        }
+        let (width, height) = (n[0].ceil(), n[1].ceil())
+        for at in [0.0f64, 0.5, 1.0] {
+            let (from, to) = fitted(.Keep { x: at, y: at, covers: true }, [3.0, 4.0, n[2], n[3]], width, height)
+            assert from.x >= 0.0 && from.y >= 0.0 && from.x + from.width <= f(width) + 0.015625 && from.y + from.height <= f(height) + 0.015625
+            assert (from.width == f(width) || from.height == f(height)) && to == bvideo.contract.Rect { x: 3.0, y: 4.0, width: f(n[2]), height: f(n[3]) }
+        }
+    }
+}
+
+test "what an <image> cannot have is reported" {
+    for (inside, wanted) in [
+        ("<image href=\"no.png\"></image>", "BV5003 <image href=\"no.png\">"), ("<image href=\"a.png\" preserveAspectRatio=\"xmidymid\"></image>", "BV3021 preserveAspectRatio=\"xmidymid\"")
+        ("<image href=\"a.png\" width=\"50%\"></image>", "BV3021 width=\"50%\""), ("<image href=\"a.png\" filter=\"url(#a)\"></image>", "BV3021 filter=\"url(#a)\"")
+        ("<image href=\"a.png\"><animate></animate></image>", "BV3020 <animate> in an <svg>"), ("<image href=\"a.png\" style=\"object-fit: cover\"></image>", "BV2001 object-fit: cover")
+        ("<pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"9\" height=\"9\"><image href=\"a.png\"></image></pattern><rect width=\"9\" height=\"9\" fill=\"url(#p)\"></rect>", "BV5010 <image> in a <pattern>")
+    ] { assert "$inside ${std.text.join(pictured(inside)?.1, "; ")}" == "$inside $wanted" }
+}

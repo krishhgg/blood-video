@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>svg-images</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 20px; top: 40px; width: 600px; display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 60px">
+        <svg width="120" height="100"><image href="lantern.png" x="4" y="6" width="112" height="88"></image></svg>
+        <svg width="120" height="100"><image href="lantern.png" width="120" height="100" preserveAspectRatio="xMidYMid slice"></image></svg>
+        <svg width="120" height="100" viewBox="0 0 24 20"><image href="lantern.png" x="1.3" y="2.2" width="20.4" height="7.7" preserveAspectRatio="xMinYMax slice"></image><image href="lantern.png" x="1.3" y="11" width="20.4" height="7.7" preserveAspectRatio="xMaxYMin"></image></svg>
+        <svg width="120" height="100"><defs><clipPath id="round"><circle cx="60" cy="50" r="40"></circle></clipPath></defs><g clip-path="url(#round)"><image href="../title-card/public/river.png" x="20" y="10" width="80" height="80" preserveAspectRatio="xMidYMin slice"></image></g><circle cx="60" cy="50" r="40" fill="none" stroke="#1b4d5c" stroke-width="4"></circle></svg>
+        <svg width="120" height="100"><image href="../title-card/public/river.png" x="10" y="10" width="100" height="80" preserveAspectRatio="none" opacity="0.5"></image></svg>
+        <svg width="120" height="100"><g transform="translate(10 8) scale(0.5)"><image href="lantern.png" ></image><image href="lantern.png" y="125" height="50"></image></g></svg>
+      </div>
+    </div>
+  </body>
+</html>

@@ -74,7 +74,7 @@ priv fn page_style() -> Style {
 
 /// The box at 0 has the style `host`, and is as large as the frame.
 priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move host: Style, move found: Findings) -> Builder {
-    let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
+    let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 }, links: Links { images: images.clone() } }
     let root = LayoutBox {
         place: ROOT, is_anonymous: false, was_inline: false, source: .None, content: if host.display == .Flex { Content.Flex } else { Content.Blocks }, style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
