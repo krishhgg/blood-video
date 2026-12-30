@@ -1,0 +1,40 @@
+/// What is drawn, but where nobody can tell from the display list what a browser shows.
+namespace bvideo.scene
+
+/// What a flat area may differ by without a word, in steps of 255. See "Known differences" in docs/drawing.md.
+priv const ALLOWED_STEPS: u32 = 2
+
+/// Which element a clip belongs to, and what of it.
+priv struct CutBy { feature: str, source: Option<bvideo.contract.SourcePos> }
+
+/// Warns if the last digit of a number decides where a clip ends. See "The last digit of a clip" in docs/drawing.md. Only
+/// the first element is named, for each feature and each of the two texts. `cut_by` has the clips in the order of the list, which stays as it is.
+priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut found: Findings) {
+    // The outermost first.
+    let open: Vec<bvideo.contract.Transform> = []
+    let fades: Vec<bool> = []
+    let named: Set<(str, bool)> = Set.new()
+    let next = 0u64
+    for command in list.commands {
+        match command {
+            .PushTransform { matrix, .. } => open.push(matrix),
+            .PopTransform => open.truncate(open.len() - 1),
+            .PushLayer { opacity } => fades.push(opacity > 0.0),
+            .PopLayer => fades.truncate(fades.len() - 1),
+            .PushClip { shape } => {
+                let by = cut_by[next]
+                next += 1
+                if fades.any({ shows => !shows }) { continue }
+                let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
+                if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
+                let why = if steps == 255 {
+                    "the transforms around this element are so large or so small that the last digit of a number decides where it is cut off, so the picture may differ. Look at all of its edges: a browser can cut somewhere else"
+                } else {
+                    "an edge where this element is cut off lies almost exactly half way between two quarters of a pixel, so the picture may differ. Look at its upper and lower edge: the row of pixels there can be lighter or darker, by up to about 64 of 255 for each edge that moves. The left and the right edge can change too, by less"
+                }
+                found.warning("BV5013", by.feature, "$why. Other elements can have this too", by.source, "Compare this frame with a browser. If you see a difference, move or scale the element by another amount.")
+            },
+            _ => {},
+        }
+    }
+}
