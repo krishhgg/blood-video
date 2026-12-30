@@ -40,11 +40,29 @@ Three clips of 150 pictures, 1920x1080 at 30 fps, on a shared Linux arm64 machin
 | Jumping squares | VP9 | 11,681 kB | 0.9766 | 0.9963 | **9, by up to 17** | 0 |
 | | x264 | 6,296 kB | 0.9968 | **0.9792** in 1 | **4, by up to 6** | 0 |
 
-The SSIM of the squares is lower than that of x264 because of the colour conversion and not because of VP9. The same settings give 0.9986 if ffmpeg converts the colours. Our conversion follows [media.md](contracts/media.md).
+**Why the SSIM of the squares is lower than that of x264.** The check compares with ffmpeg's colour conversion, which here takes each colour sample from the middle of two columns. That moves colour edges half a pixel to the left. x264 got its input from the same conversion, so it does not lose anything there. Ours puts them where [media.md](contracts/media.md) says, on the left, and the file says "left" too. With ffmpeg told to use that place, the same video of the squares gets 0.9918.
+
+A hard edge between two colours shows it. This is how far the edge lies from its place in the decoded colour, at an even and an odd position. `check.py` measures it for our video each time:
+
+| Conversion | Across | Down |
+|---|---|---|
+| Ours, after VP9 | 0.00 px | 0.00 px |
+| ffmpeg, as the check uses it | 0.50 px | at most 0.03 px |
+| ffmpeg, told "left" | at most 0.05 px | at most 0.03 px |
 
 **Two lines are missed:**
 
-- **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures.
+- **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures. These are spots of 2 to 28 pixels inside a square, 17 to 72 pixels from the nearest other colour. A lower quality number does not remove them, so it stays at 12:
+
+  | Quality | Pictures that miss | Largest error | Size |
+  |---|---|---|---|
+  | 12 | 9 | 17 | 11,681 kB |
+  | 11 | 3 | 6 | 12,032 kB |
+  | 10 | 4 | 9 | 12,430 kB |
+  | 8 | 6 | 24 | 13,471 kB |
+  | 6 | 5 | 16 | 15,711 kB |
+  | 4 | 3 | 10 | 16,548 kB |
+
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 
 | Picture | Pixels that differ from the closer neighbour | by more than 2 of 219 steps | Largest difference | Squared error to the neighbour, divided by that to the right frame |

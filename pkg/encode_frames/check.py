@@ -34,6 +34,7 @@ MIN_SSIM = 0.97
 MAX_FLAT_ERROR = 4
 MAX_SOUND_ERROR = 0.010
 MAX_WAVE_ERROR = 0.10
+MAX_EDGE_ERROR = 0.25
 
 
 class Wrong(Exception):
@@ -217,6 +218,29 @@ def check_sound(path, rate, wanted):
     return late, worst
 
 
+def edge_error(program, folder, edge, right):
+    """Where a hard edge between two colours lies in Cb and Cr, across and down.
+
+    The upper half of the picture changes colour at column `edge`, the lower half at a row. Returns the
+    largest distance in pixels from `right`, where it should be. Nothing here converts colours."""
+    width, height, path = 640, 360, folder / "edge.webm"
+    first, second, down = b"\xc8\x28\x28\xff", b"\x28\x3c\xc8\xff", edge - 50
+    rows = [first * edge + second * (width - edge) if y < height // 2 else (first if y < down else second) * width for y in range(height)]
+    run(program, path, width, height, "30/1", input=b"".join(rows) * 3)
+    data = run("ffmpeg", "-v", "error", "-i", path, "-pix_fmt", "yuv420p", "-f", "rawvideo", "-").stdout[-width * height // 2 :]
+    w, h, worst = width // 2, height // 2, 0.0
+    for plane in (data[: w * h], data[w * h :]):
+        across = plane[45 * w : 46 * w]
+        lower = plane[w // 2 :: w]
+        for line, start, wanted, place in ((across, edge // 2 - 12, right, 0.0), (lower, down // 2 - 12, right - 50, 0.5)):
+            part = line[start : start + 24]
+            before = sum((v - part[-1]) / (part[0] - part[-1]) for v in part)
+            # Sample i lies at column 2i, or at row 2i + 0.5. The edge lies between two pixels.
+            found = 2 * (start + before) - 1 + place
+            worst = max(worst, abs(found - (wanted - 0.5)))
+    return worst
+
+
 def check(path, rate, pictures, folder, sound):
     # The sound is 123 samples longer than the pictures.
     check_stream(path, rate, pictures, extra=123 / 48000)
@@ -262,6 +286,14 @@ def main():
         if json.loads(run("ffprobe", "-v", "error", "-select_streams", "a", "-show_streams", "-of", "json", output).stdout)["streams"]:
             sys.exit("FAILED: a video without sound has a sound track")
         print("ok: a video without sound")
+
+        # Chroma that a player puts half a pixel off would show as a coloured fringe.
+        errors = [edge_error(program, folder, edge, edge) for edge in (320, 321)]
+        if max(errors) > MAX_EDGE_ERROR:
+            sys.exit(f"FAILED: a colour edge is off by {max(errors):.2f} pixels")
+        if edge_error(program, folder, 321, 320) <= MAX_EDGE_ERROR:
+            sys.exit("FAILED: the check accepts a colour edge that is off by a pixel")
+        print(f"ok: colour edges within {max(errors):.2f} pixels, and one that is a pixel off is refused")
 
         everything = list(range(COUNT))
         good, late = make_sound(folder, 2, 5), make_sound(folder, 2.04, 5)
