@@ -442,21 +442,23 @@ pub fn Laid.uses_time(l: Laid) -> bool {
 }
 
 /// Keeps the styles of a frame for the next one. `t` is the tree that was laid out.
-pub fn Laid.styled(l: Laid, t: Tree) -> Styled { styled_of(l.boxes, l.outside, t) }
+pub fn Laid.styled(l: Laid, t: Tree) -> Styled { styled_of(l.boxes, l.outside, l.part_owners, t) }
 
-fn styled_of(boxes: Vec<LayoutBox>, outside: Vec<Style>, t: Tree) -> Styled {
+fn styled_of(boxes: Vec<LayoutBox>, outside: Vec<Style>, owners: Vec<(u64, bool)>, t: Tree) -> Styled {
     let kept = Styled { elements: Map.new(), order: [], outside: outside.clone() }
     let since = moves_of(t)
     for b in boxes {
         if !b.is_anonymous && b.place != ROOT {
-            kept.elements.insert(b.place, Kept { since: since[b.place], style: b.style.clone(), source: b.source.clone() })
-            kept.order.push(b.place)
+            let (key, owner) = key_of(b.place, since.len(), owners)
+            kept.elements.insert(key, Kept { since: since[owner], style: b.style.clone(), source: b.source.clone() })
+            kept.order.push(key)
         }
         // The first one is that of the box.
         for i in 1..std.num.max(b.paragraph.looks.len(), 1) {
             let look = b.paragraph.looks[i]
-            kept.elements.insert(look.place, Kept { since: since[look.place], style: look.style.clone(), source: look.source.clone() })
-            kept.order.push(look.place)
+            let (key, owner) = key_of(look.place, since.len(), owners)
+            kept.elements.insert(key, Kept { since: since[owner], style: look.style.clone(), source: look.source.clone() })
+            kept.order.push(key)
         }
     }
     kept
@@ -467,11 +469,23 @@ fn Styled.running_in(s: Styled, t: Tree) -> Map<u64, Vec<Running>> {
     let out: Map<u64, Vec<Running>> = Map.new()
     let since = moves_of(t)
     for (place, kept) in s.elements.entries() {
-        if place >= since.len() || since[place] != kept.since || kept.style.motion.is_empty() { continue }
+        let owner = if place >= PARTS { (place - PARTS) / 2 } else { place }
+        if owner >= since.len() || since[owner] != kept.since || kept.style.motion.is_empty() { continue }
         if !kept.style.motion[0].running.is_empty() { out.insert(place, kept.style.motion[0].running.clone()) }
     }
     out
 }
+
+/// What stands for a place in the next frame too, and the element of the tree that it belongs to. A `::before` or
+/// `::after` has another place in each frame, after the `count` places of the tree, so its element stands for it.
+priv fn key_of(place: u64, count: u64, owners: Vec<(u64, bool)>) -> (u64, u64) {
+    if place < count || owners.is_empty() { return (place, place) }
+    let (owner, is_after) = owners[place - count]
+    (PARTS + owner * 2 + if is_after { 1u64 } else { 0 }, owner)
+}
+
+/// More places than a tree can have.
+priv const PARTS: u64 = 1_099_511_627_776
 
 /// For each place, the number of the last insertion of the node or of anything around it.
 priv fn moves_of(t: Tree) -> Vec<u64> {

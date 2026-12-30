@@ -196,7 +196,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     let was_inline = style.display.is_in_line()
     style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
-        b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
+        b.found.error("BV5001", "${shown_name(n)} with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
