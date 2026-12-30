@@ -1,0 +1,94 @@
+/// The pictures of a VP9 clip, with libvpx. `bvideo.vp9` reads the first bits of every packet before, so
+/// libvpx never sees a frame of another size than the clip has. Linux only, like the encoder.
+namespace bvideo.codecs
+
+/// A decoder in the library's memory.
+@derive(Copy)
+@repr(transparent)
+priv struct ReaderHandle { priv raw: u64 }
+
+/// The functions of `c/vp9_read.c`.
+pub extern service VpxRead {
+    priv fn reason(status: i32) -> std.ffi.CStr = "bvvp9_reason"
+    priv fn open(width: u32, height: u32, threads: u32, mut status: i32) -> Option<ReaderHandle> = "bvvp9_read_open"
+    priv fn close(d: ReaderHandle) = "bvvp9_read_close"
+    priv fn read(d: ReaderHandle, @ptr data: [u8], size: u32, shown: u32, @ptr mut out: [u8], room: u64) -> i32 = "bvvp9_read"
+}
+
+/// The most pixels of a picture: 8192x4352, the largest that a VP9 level names.
+pub const MAX_READ_PIXELS: u64 = 35_651_584
+
+/// Needs `defer d.close()` right after `open`.
+pub linear struct Vp9Reader {
+    priv handle: ReaderHandle
+    priv width: u32
+    priv height: u32
+    /// What the first key frame says. The clip was accepted with these, so a later one must agree.
+    priv colours: Option<bvideo.vp9.Colours>
+    /// After an error the frames that the next ones need may be wrong.
+    priv has_failed: bool
+}
+
+/// The pictures do not depend on the number of threads.
+pub fn Vp9Reader.open(width: u32, height: u32, threads: u32) -> Vp9Reader needs { VpxRead } fails { bvideo.contract.MediaError } {
+    if width == 0 || height == 0 || width > 65536 || height > 65536 || width.to_u64() * height.to_u64() > MAX_READ_PIXELS {
+        fail unsupported("a clip of ${width}x$height pixels is too large, or has none")
+    }
+    if threads == 0 || threads > 64 { fail invalid("the number of threads is out of range") }
+    let status = 0i32
+    let .Some(handle) = VpxRead.open(width, height, threads, mut status) else { fail read_failed(status) }
+    Vp9Reader { handle, width, height, colours: .None, has_failed: false }
+}
+
+pub fn Vp9Reader.close(move d: Vp9Reader) needs { VpxRead } {
+    let Vp9Reader { handle, .. } = move d
+    VpxRead.close(handle)
+}
+
+/// How many bytes a picture has: every pixel of Y, then Cb and Cr at half size, rounded up.
+pub fn Vp9Reader.picture_size(d: Vp9Reader) -> u64 {
+    d.width.to_u64() * d.height.to_u64() + 2 * ((d.width.to_u64() + 1) / 2) * ((d.height.to_u64() + 1) / 2)
+}
+
+/// Decodes the next packet. `out` has the size of a picture and gets it as I420 without padding, or it
+/// is empty: then the picture is only decoded, because later ones need it. The first packet must be a
+/// key packet, and after a jump the caller goes on with one. After an error the reader is of no more use.
+pub fn Vp9Reader.read(mut d: Vp9Reader, packet: [u8], mut out: [u8]) -> () needs { VpxRead } fails { bvideo.contract.MediaError } {
+    if d.has_failed { fail invalid("the decoder has failed before") }
+    let room = out.len()
+    if room != 0 && room != d.picture_size() { fail invalid("the buffer does not have the size of a picture") }
+    d.has_failed = true
+    let frames = try { bvideo.vp9.picture(packet, d.width, d.height)? } catch { e => fail refused(e) }
+    if d.colours is .None && !frames[0].is_key { fail invalid("the first packet of a clip is not a key packet") }
+    for f in frames {
+        if f.colours is .Some(now) {
+            if d.colours is .Some(first) && first != now { fail unsupported("the colours change within the clip") }
+            d.colours = .Some(now)
+        }
+        // libvpx gets every frame alone, so it cannot find other frames than we did.
+        let data = packet[f.from..f.to]
+        let status = VpxRead.read(d.handle, data, data.len().to_u32(), if f.is_shown { 1 } else { 0 }, mut out, room)
+        if status != 0 { fail read_failed(status) }
+    }
+    d.has_failed = false
+}
+
+priv fn refused(e: bvideo.vp9.Error) -> bvideo.contract.MediaError {
+    match e {
+        .Damaged { why } => bvideo.contract.MediaError.Invalid { why: why.clone() },
+        .Unsupported { why } => bvideo.contract.MediaError.Unsupported { why: why.clone() },
+    }
+}
+
+priv fn read_failed(status: i32) -> bvideo.contract.MediaError needs { VpxRead } {
+    match status {
+        -1 => bvideo.contract.MediaError.Failed { why: "libvpx gave no picture for a packet" },
+        -2 => bvideo.contract.MediaError.Failed { why: "libvpx gave more pictures than a packet has" },
+        -3 => bvideo.contract.MediaError.Failed { why: "libvpx gave a picture of another size or kind" },
+        -4 => bvideo.contract.MediaError.Failed { why: "a picture of the clip is damaged" },
+        _ => {
+            let reason = VpxRead.reason(status).to_str() ?? "no readable reason"
+            bvideo.contract.MediaError.Failed { why: "libvpx cannot decode the clip: $reason" }
+        },
+    }
+}

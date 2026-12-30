@@ -1,0 +1,154 @@
+/// The first bits of the frames in a VP9 packet. They say what a decoder will do with it, so a clip can
+/// be refused by name before any of it is decoded. Everything here is from the VP9 bitstream
+/// specification: section 6.2 for the header of a frame, 7.2 for what its fields mean, and annex B for
+/// packets that hold more than one frame.
+namespace bvideo.vp9
+
+pub enum Error {
+    /// The bytes do not follow the specification.
+    Damaged { why: str }
+    /// They do, but no picture of ours could be promised to be right.
+    Unsupported { why: str }
+}
+
+/// What the stream itself says about its colours. `space` is the number from section 7.2.2: 0 is
+/// "unknown", 1 BT.601, 2 BT.709, 3 SMPTE 170, 4 SMPTE 240, 5 BT.2020.
+@derive(Copy, std.Eq)
+pub struct Colours { pub space: u8, pub full_range: bool }
+
+/// One frame, at `from..to` of the packet.
+@derive(Copy, std.Eq)
+pub struct Frame {
+    pub from: u64
+    pub to: u64
+    pub is_key: bool
+    /// Another frame may use a hidden one, but nobody sees it.
+    pub is_shown: bool
+    /// Width and height, if the frame says them. Otherwise it has the size of a frame before it.
+    pub size: Option<(u32, u32)>
+    /// Only key frames say them.
+    pub colours: Option<Colours>
+}
+
+/// The frames of one packet. All have profile 0: 8 bits, chroma at half size.
+pub fn frames(packet: [u8]) -> Vec<Frame> fails { Error } {
+    if packet.is_empty() { fail damaged("a packet is empty") }
+    [read_frame(packet, from, to)? for (from, to) in split(packet)?]
+}
+
+/// The frames of a packet that must give exactly one picture, of exactly this size. No frame of
+/// another size gets through, also no hidden one, so the size bounds the memory of a decoder.
+pub fn picture(packet: [u8], width: u32, height: u32) -> Vec<Frame> fails { Error } {
+    let all = frames(packet)?
+    let shown = 0u64
+    for f in all {
+        if f.is_shown { shown += 1 }
+        if f.size is .Some(size) && size != (width, height) {
+            fail unsupported("a picture has ${size.0}x${size.1} pixels, and the clip has ${width}x$height")
+        }
+    }
+    if shown != 1 { fail unsupported("a packet holds $shown pictures instead of one") }
+    all
+}
+
+/// Annex B: a packet with several frames ends with an index of their sizes, which starts and ends with
+/// the same byte. The last byte of a frame never looks like it.
+priv fn split(p: [u8]) -> Vec<(u64, u64)> fails { Error } {
+    let last = p[p.len() - 1]
+    if !is_marker(last) { return [(0, p.len())] }
+    let count = (last & 7).to_u64() + 1
+    let width = (last >> 3 & 3).to_u64() + 1
+    let index = 2 + count * width
+    if index >= p.len() || p[p.len() - index] != last { fail damaged("the list of frames in a packet is damaged") }
+    let end = p.len() - index
+    let out: Vec<(u64, u64)> = []
+    let from = 0u64
+    for i in 0..count {
+        let size = 0u64
+        for k in 0..width { size |= p[end + 1 + i * width + k].to_u64() << (8 * k) }
+        if size == 0 || size > end - from { fail damaged("the list of frames in a packet is damaged") }
+        // A decoder that gets this frame alone would take its end for another index.
+        if is_marker(p[from + size - 1]) { fail damaged("a frame ends like a list of frames") }
+        out.push((from, from + size))
+        from += size
+    }
+    if from != end { fail damaged("the frames of a packet do not fill it") }
+    out
+}
+
+priv fn is_marker(b: u8) -> bool { b >> 5 == 6 }
+
+/// Reads `bytes[..to]` from bit `at` on.
+priv struct Bits { bytes: Vec<u8>, at: u64 }
+
+priv fn Bits.take(mut r: Bits, count: u64) -> u32 fails { Error } {
+    let v = 0u32
+    for _ in 0..count {
+        let byte = r.at / 8
+        if byte >= r.bytes.len() { fail damaged("a frame ends in its header") }
+        v = v << 1 | (r.bytes[byte] >> (7 - r.at % 8).to_u8() & 1).to_u32()
+        r.at += 1
+    }
+    v
+}
+
+priv fn Bits.flag(mut r: Bits) -> bool fails { Error } { r.take(1)? == 1 }
+
+/// The longest header up to the size: 2 + 2 + 5 bits, 24 of the sync code, 8, and 4 numbers of 16 bits.
+priv const HEAD: u64 = 24
+
+priv fn read_frame(p: [u8], from: u64, to: u64) -> Frame fails { Error } {
+    let r = Bits { bytes: p[from..std.num.min(to, from + HEAD)].to_vec(), at: 0 }
+    if r.take(2)? != 2 { fail damaged("a packet is not a VP9 frame") }
+    // The low bit of the profile comes first.
+    if r.take(2)? != 0 { fail unsupported("it is not VP9 profile 0, so it has more than 8 bits or other chroma") }
+    if r.flag()? {
+        // A hidden frame from before is shown now. Its number has 3 bits, and the frame ends there.
+        return Frame { from, to, is_key: false, is_shown: true, size: .None, colours: .None }
+    }
+    let is_key = !r.flag()?
+    let is_shown = r.flag()?
+    let is_robust = r.flag()?
+    if is_key {
+        sync(mut r)?
+        let space = r.take(3)?.to_u8()
+        if space == 7 { fail damaged("VP9 profile 0 cannot hold RGB") }
+        let full_range = r.flag()?
+        let size = read_size(mut r)?
+        return Frame { from, to, is_key, is_shown, size: .Some(size), colours: .Some(Colours { space, full_range }) }
+    }
+    let is_intra = !is_shown && r.flag()?
+    if !is_robust { let _ = r.take(2)? }
+    let size: Option<(u32, u32)> = if is_intra {
+        sync(mut r)?
+        let _ = r.take(8)?
+        .Some(read_size(mut r)?)
+    } else {
+        // Which frames it renews, then three frames it uses, with 3 bits and a sign each.
+        let _ = r.take(8 + 3 * 4)?
+        let same = false
+        for _ in 0..3 { if !same { same = r.flag()? } }
+        if same {
+            // As large as a frame before it, but it can ask to be shown in another size.
+            if r.flag()? { fail other_size() }
+            .None
+        } else { .Some(read_size(mut r)?) }
+    }
+    Frame { from, to, is_key, is_shown, size, colours: .None }
+}
+
+priv fn sync(mut r: Bits) -> () fails { Error } {
+    if r.take(24)? != 0x498342 { fail damaged("a VP9 frame does not have its sync code") }
+}
+
+priv fn read_size(mut r: Bits) -> (u32, u32) fails { Error } {
+    let size = (r.take(16)? + 1, r.take(16)? + 1)
+    if r.flag()? && (r.take(16)? + 1, r.take(16)? + 1) != size { fail other_size() }
+    size
+}
+
+priv fn other_size() -> Error { unsupported("it asks to be shown in another size than its pictures have") }
+
+priv fn damaged(why: str) -> Error { Error.Damaged { why: why.clone() } }
+
+priv fn unsupported(why: str) -> Error { Error.Unsupported { why: why.clone() } }

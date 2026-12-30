@@ -66,6 +66,26 @@ A picture has 2,073,600 pixels. For picture 23 the closer frame is the one after
 
 x264 took 52, 35 and 69 ms of processor time for a picture. The program needed at most 312 MiB of memory. It does not grow with the length of the video: at 640x360 it was 68.1 MiB for 150 pictures and 68.9 MiB for 3000.
 
+## Reading a clip
+
+`Vp9Reader` decodes the packets of a clip into I420 pictures. No render uses it yet.
+
+Before libvpx gets a packet, `pkg/vp9` reads the first bits of every frame in it, by the VP9 bitstream specification. It needs no library, so it works on a Mac too. All errors are a `MediaError`:
+
+| What the clip has | Error |
+|---|---|
+| A picture with more than 35,651,584 pixels, or none | `Unsupported` |
+| Profile 1, 2 or 3: more than 8 bits, or chroma that is not at half size | `Unsupported` |
+| A frame of another size than the clip, also a hidden one. So a small file cannot ask for much memory | `Unsupported` |
+| A frame that asks to be shown in another size than it has | `Unsupported` |
+| A packet that shows no picture, or more than one. Hidden frames beside one shown picture are fine | `Unsupported` |
+| A key frame with other colours than the first one | `Unsupported` |
+| A first packet that does not start with a key frame | `Invalid` |
+| An empty packet, a header that is cut off or wrong, or a list of frames that does not fit its packet | `Invalid` |
+| libvpx cannot decode a frame, calls it damaged, or gives another picture than the header promised | `Failed` |
+
+After an error the reader takes no more packets. The tests compare all pictures of two small clips with those of ffmpeg's own VP9 decoder, with 1, 2 and 5 threads. They are equal in every byte.
+
 ## Checking complete videos
 
 `pkg/encode_frames` is the shortest complete use: raw pictures on standard input, a WebM file out. It has no sound yet.
