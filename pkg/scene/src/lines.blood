@@ -213,7 +213,7 @@ priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Insi
 /// How wide everything besides the text of a line is: what comes up to its last glyph, and what comes after that.
 /// If this `is_fit`, only what has to be on the line counts. A break can come before an element with nothing in
 /// it, and after a space the sides of elements that end there need no room if text follows. At the end of the
-/// text only those count that come at once. Recorded in `testdata/boxes-in-text.txt`.
+/// text, after an image, or where no space follows, only those count that come at once. Recorded in `testdata/boxes-in-text.txt`.
 priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is_fit: bool) -> (i64, i64) {
     let sum = m.between(from, end.seen)
     if m.frames.is_empty() { return (sum, 0) }
@@ -221,7 +221,9 @@ priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is
     let is_forced = p.text.byte(end.next - 1) == 0x0A
     let with_empty = !is_fit || is_forced
     let last = if is_forced { end.next - 1 } else if !is_fit || end.is_last { end.next } else { end.seen }
-    let (is_at_end, is_ended) = (is_fit && end.is_last && !is_forced, false)
+    // After an image a line can end without a space.
+    let is_free = end.is_last || end.seen == end.next || p.text[from..end.seen].ends_with(OBJECT_TEXT)
+    let (is_at_end, is_ended) = (is_fit && !is_forced && is_free, false)
     let after = 0i64
     // For each open element, whether it has something before the end.
     let open: Vec<bool> = []
@@ -254,16 +256,22 @@ priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is
     (sum, after)
 }
 
-/// The right sides of elements that go on from the line before and end at the start of this one. That is so if there
-/// is an element with nothing in it between them and a forced break.
+/// The right sides of elements that go on from the line before and end at the start of this one, and the sides of
+/// elements with nothing in them there, which `before` counts for the line before. The first is so if there is an element
+/// with nothing in it between them and a forced break, and the second if they are in an element that moved to this line.
 priv fn Images.ended(m: Images, p: Paragraph, first: u64, from: u64) -> i64 {
     let sum = 0i64
-    let open = 0u64
+    // Of the open elements, whether they have nothing in them.
+    let open: Vec<bool> = []
+    let is_start = starts_line(p, from)
     for part in p.parts[first..] {
         if end_of(part) > from { break }
         match part {
-            .Open { .. } => open += 1,
-            .Close { look, .. } => if open > 0 { open -= 1 } else { sum += m.frame(look).margin.right + m.frame(look).inner.right },
+            .Open { look, is_empty, .. } => {
+                if is_empty && !is_start { sum += m.frame(look).margin.left + m.frame(look).inner.left }
+                open.push(is_empty && !is_start)
+            },
+            .Close { look, .. } => if open.pop() ?? true { sum += m.frame(look).margin.right + m.frame(look).inner.right },
             _ => {},
         }
     }
@@ -793,6 +801,26 @@ fn Row.reach(mut r: Row, k: Look) {
     r.down = std.num.max(r.down, k.down)
 }
 
+/// With an image at the top or the bottom of the line, that edge of the line also counts borders above and below the
+/// text of an element, but not its padding: the height of its line is spread around both. An element with nothing
+/// in it on this line has no effect: `line.filled` says which have text, an image, a <br>, an absolute box or another
+/// element that is there. Found by recording, see `testdata/boxes-in-text.txt`.
+fn Row.reach_borders(mut r: Row, p: Paragraph, edges: Vec<(u64, ImageSize)>, on_line: [Fragment], line: Cursor) {
+    if edges.is_empty() { return }
+    let has_top = edges.any({ e => e.1.align == .Top })
+    let has_bottom = edges.any({ e => e.1.align == .Bottom })
+    for f in on_line {
+        let look = f.look
+        if line.filled[look] != line.nth { continue }
+        let border = borders(p.looks[look].style)
+        if border.down() == 0 { continue }
+        let (ascent, descent, height) = (p.looks[look].ascent, p.looks[look].descent, p.looks[look].up + p.looks[look].down)
+        let up = ascent + border.top + ((height - ascent - descent - border.down()) / 2).div_floor(PX) * PX
+        if has_top { r.up = std.num.max(r.up, up) }
+        if has_bottom { r.down = std.num.max(r.down, height - up) }
+    }
+}
+
 /// Makes room for the images at the top and the bottom of the line, and places them. The highest one moves
 /// the other edge, and then the others have room too.
 fn Row.fit(mut r: Row, edges: Vec<(u64, ImageSize)>, mut out: Lines) {
@@ -833,6 +861,8 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
     // The first fragment of the line, and the elements that have something on it.
     let first = out.fragments.len()
     line.nth += 1
+    // The elements that have an absolute box in them there.
+    let beside: Vec<u64> = []
     let is_ended = false
     // Images that go to the top or the bottom of the line, and their place in `out`.
     let edges: Vec<(u64, ImageSize)> = []
@@ -879,7 +909,8 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                     line.part += 1
                     continue
                 }
-                for outer in later { row.reach(p.looks[outer]) }
+                // What stays behind has the elements around it with it.
+                for outer in std.mem.take(mut later) { open.push((outer, start_fragment(p.looks[outer], outer, images.frame(outer), true, mut row, mut out))) }
                 open.push((look, start_fragment(p.looks[look], look, images.frame(look), true, mut row, mut out)))
             },
             .Close { at, .. } => {
@@ -891,7 +922,10 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                 out.fragments[i].is_last = true
                 row.width += f.margin.right
             },
-            .Box { at, .. } => if at > end.next { break },
+            .Box { at, .. } => {
+                if at > end.next { break }
+                if !open.is_empty() { beside.push(open[open.len() - 1].0) }
+            },
             .Blank { at } => {
                 if at > end.next { break }
                 // With it, the elements around it start here.
@@ -907,8 +941,10 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
     if is_forced && !is_ended {
         for (look, _) in open { line.filled[look] = line.nth }
     }
-    row.fit(edges, mut out)
     spend(mut l, drop_empty(p, first, mut line, mut out))?
+    for look in beside { line.filled[look] = line.nth }
+    row.reach_borders(p, edges, out.fragments[first..], line)
+    row.fit(edges, mut out)
     for look in later { line.open.push((look, true)) }
     line.start = end.next
     row

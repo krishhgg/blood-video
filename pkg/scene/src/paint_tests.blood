@@ -547,7 +547,11 @@ test "an inline element over several lines that may differ has a warning" {
             (moved.clone(), round.clone(), "b<br />c", false), (moved.clone(), shadow.clone(), "b<br />c", true), (moved.clone(), shadow.clone(), "b", false), (moved.clone(), both.clone(), "b<br />c", true), (moved.clone(), both.clone(), "b", false)
             (moved.clone(), "background-image: linear-gradient(#000, #fff)", "b<br />c", false), (whole.clone(), shadow.clone(), "b<br />c", false), (whole.clone(), both.clone(), "b<br />c", false)
             // The edge of the shadow is between two pixels.
-            ("opacity: 0.9", "box-shadow: 0 0 0 2.5px #000", "b<br />c", true), ("opacity: 0.9", "box-shadow: 0 0 0 2px #000", "b<br />c", false), ("", "box-shadow: 0 0 0 2.5px #000", "b<br />c", false)
+            ("opacity: 0.9", "box-shadow: 0 0 0 2.5px #000", "b<br />c", false), ("", "box-shadow: 0 1.5px 0 #000", "b<br />c", false), ("", "box-shadow: 1px 1px 0 #000", "b<br />c", false)
+            // A corner between the box and the shadow that lies between two pixels of the picture. Up to 103 off in
+            // 500 recorded shadows.
+            ("", "box-shadow: 1.5px 1px 0 #000", "b<br />c", true), ("", "box-shadow: 1px 1.5px 0 #000", "b<br />c", true), ("", "box-shadow: 1px 0 0 1.5px #000", "b<br />c", true)
+            (whole.clone(), "box-shadow: 1.5px 1px 0 #000", "b<br />c", false), (whole.clone(), "box-shadow: 1.25px 1px 0 #000", "b<br />c", true)
             // Nobody can see it.
             ("$turned; margin-left: 900px", round.clone(), "b<br />c", false), ("$moved; margin-left: 900px", shadow.clone(), "b<br />c", false), ("$turned; opacity: 0", round.clone(), "b<br />c", false)
         ] {

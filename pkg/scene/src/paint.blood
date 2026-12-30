@@ -979,8 +979,10 @@ fn Painter.fragment(mut p: Painter, images: Vec<ImageFacts>, at: u64, item: Line
     let (x, y) = (p.sites[at].x + part.x, p.sites[at].y + part.y)
     let (left, top) = (snap(x).to_f64(), snap(y).to_f64())
     let place = Extent { left, top, right: left + extent(x, part.width).to_f64(), bottom: top + extent(y, part.height).to_f64() }
-    // In a group with an opacity, a shadow is not rounded to whole pixels.
-    let is_uneven = p.layers > 0 && s.shadows.any({ c => c.x != c.x.floor() || c.y != c.y.floor() || c.spread != c.spread.floor() })
+    // Chromium draws the corner between the box and a shadow that is moved in both directions in another way, if the
+    // shadow lies between two pixels of the picture. The same goes for one with a spread that is moved at all.
+    let m = p.map()
+    let is_uneven = s.shadows.any({ c => ((c.x != 0.0 && c.y != 0.0) || (c.spread != 0.0 && (c.x != 0.0 || c.y != 0.0))) && (is_part(c.x * m[0]) || is_part(c.y * m[3]) || is_part(c.spread * m[0]) || is_part(c.spread * m[3])) })
     if (is_uneven || ((!s.shadows.is_empty() || (s.gradient.is_some() && s.border != NO_BORDERS)) && p.is_between_pixels(place))) && p.is_on_page(place) {
         p.found.warning("BV5013", "an inline element over several lines", "it has a shadow, or a gradient with a border, with an edge between two pixels, so the picture may differ. Look at the edges of its pieces: Chromium shows a part of the shadow or gradient there", p.boxes[at].paragraph.looks[part.look].source.clone(), "Move the element and its shadow by whole pixels, keep it on one line, or remove the shadow or the gradient.")
     }
@@ -1059,8 +1061,11 @@ fn Painter.is_between_pixels(p: Painter, a: Extent) -> bool {
     let m = p.map()
     if m[1] != 0.0 || m[2] != 0.0 { return false }
     let edges = [a.left * m[0] + m[4], a.right * m[0] + m[4], a.top * m[3] + m[5], a.bottom * m[3] + m[5]]
-    edges.any { v => (v - (v + 0.5).floor()).abs() > 1.0 / 64.0 }
+    edges.any { v => is_part(v) }
 }
+
+/// Whether a length in pixels is not a whole number of them.
+priv fn is_part(v: f64) -> bool { (v - (v + 0.5).floor()).abs() > 1.0 / 64.0 }
 
 /// The place that is on a whole pixel after this scale and this move, nearest to `v`.
 priv fn nearest(v: f64, scale: f64, by: f64) -> f64 { ((v * scale + by + 0.5).floor() - by) / scale }
