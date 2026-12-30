@@ -438,7 +438,7 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
     }
     if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
     if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
-        found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
+        found.error("BV5001", "white-space or text-wrap", "a part of a text that wraps in another way is not supported", n.source, "Set it on the element around the whole text.")
     }
     true
 }
@@ -712,6 +712,9 @@ priv struct End {
     is_last: bool
     /// Whether the line is too long because of an image at its end.
     is_image_over: bool = false
+    /// Whether elements that start with the space at the end of the line are on the next one only. So it is in lines of
+    /// `text-wrap: balance`, and then the line can be lower.
+    moves_on: bool = false
     /// Where the kept spaces at the end of the line start, unless it is 0, and whether glyphs do not reach across.
     spaces: u64 = 0
     is_split: bool = false

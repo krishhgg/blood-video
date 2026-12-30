@@ -104,6 +104,17 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
     (lines.len() / 3, refused, inexact)
 }
 
+test "balanced lines break as in Chromium" {
+    provide { std.sys.Host } {
+        // Two ways that are equal.
+        assert compare_texts("balance.txt")? == (400, 1, 0)
+        // 28 negative margins, and kerning with kept spaces that have no room.
+        assert compare_texts("balance-boxes.txt")? == (400, 29, 4)
+        // Kept spaces beside an absolute box or before a side, and a line more because of a side.
+        assert compare_texts("balance-ends.txt")? == (400, 5, 0)
+    }
+}
+
 /// The plain product cut to 1/64 px would be wrong for some, in 32 and in 64 bits. So the file tells the rules apart.
 test "a line-height without a unit is as in Chromium" {
     provide { std.sys.Host } {
@@ -346,7 +357,10 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"position: relative\">b$box</span>", ""), ("", "a <span style=\"position: relative\"><span>$box</span>b</span>", ""),
             ("", "a <span style=\"position: relative\">b$box<br />c</span>", "BV5001 position: absolute"), ("", "a<span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"><span> </span>b$box</span>", "BV5001 position: absolute"),
             ("", "a <span style=\"position: relative\"><div style=\"display: inline-block\">b$box</div><br />c</span>", "BV5001 position: absolute"),
-            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"), ("white-space: nowrap", "a <span style=\"white-space: pre\">b</span>", "BV5001 white-space"),
+            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space or text-wrap"), ("", "a <span style=\"text-wrap: nowrap\">b</span>", "BV5001 white-space or text-wrap"),
+            ("text-wrap: balance; width: 50px", "ha ha ha ha ha", "BV5001 text-wrap: balance"), ("text-wrap: stable; width: 50px", "ha ha ha ha ha", ""),
+            ("text-wrap: balance; width: 90px", "one two <span style=\"margin-right: -3px\">three</span> nine ten", "BV5001 text-wrap: balance"),
+            ("text-wrap: pretty", "a", "BV2002 text-wrap: pretty"), ("text-wrap: balance nowrap wrap", "a", "BV2002 text-wrap: balance nowrap wrap"), ("white-space: nowrap", "a <span style=\"white-space: pre\">b</span>", "BV5001 white-space or text-wrap"),
             ("white-space: pre", "a <span style=\"white-space: pre\">b</span>", ""), ("white-space: pre", "a <span style=\"display: inline-block; white-space: normal\">b\tc</span>", ""),
             ("white-space: pre", "a\tb", "BV5001 white-space"), ("white-space: pre-wrap", "a\rb", "BV5001 white-space"), ("white-space: pre-line", "a\tb\rc", ""),
             ("white-space: break-spaces", "a", "BV2002 white-space: break-spaces"),

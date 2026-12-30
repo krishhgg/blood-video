@@ -6,6 +6,9 @@
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
+//   node pkg/scene/testdata/record_text.mjs balance 7 400 > pkg/scene/testdata/balance.txt
+//   node pkg/scene/testdata/record_text.mjs balance-boxes 5 400 > pkg/scene/testdata/balance-boxes.txt
+//   node pkg/scene/testdata/record_text.mjs balance-ends 3 400 > pkg/scene/testdata/balance-ends.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -16,7 +19,9 @@
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
-// recorded with those fonts, too.
+// recorded with those fonts, too. "balance" has `text-wrap: balance` on texts of one to about nine lines, with elements, forced
+// breaks and other fonts in them, and "balance-boxes" also has what takes room in a line without being text. "balance-ends" has what matters at the end of such a
+// line: elements with a side, with a space of their own or with nothing else, and absolute boxes.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -281,11 +286,61 @@ function listLayouts() {
   return out;
 }
 
+/** Texts with balanced lines. With boxes, there is more in the lines: padding, margins, inline blocks and kept spaces. */
+function balanceLayouts(withBoxes) {
+  const out = [];
+  const text = (most) => Array.from({ length: 1 + Math.floor(next() * most) }, () => pick(words)).join(" ");
+  while (out.length < Number(process.argv[4] ?? 400)) {
+    const css = [`font-family: ${pick(["'Poppins'", "'PT Serif'"])}`, `font-size: ${pick(["20px", "16px", "13.3px", "27px", "33.7px"])}`, `text-align: ${pick(["left", "left", "center", "right"])}`];
+    if (some(0.2)) css.push(`letter-spacing: ${pick(["1px", "-0.4px", "0.07em"])}`);
+    if (some(0.2)) css.push(`line-height: ${pick(["1.3", "30px"])}`);
+    // On the box itself or from the one around it, and in boxes that are as wide as their text.
+    const isAbove = some(0.2), width = `${120 + Math.floor(next() * 400)}${pick(["", ".5", ".25", ".015625"])}px`;
+    css.push(some(0.15) ? `position: absolute; left: 0; top: 0; max-width: ${width}` : `width: ${width}`);
+    if (!isAbove) css.push("text-wrap: balance");
+    if (withBoxes) css.push(...(some(0.3) ? [`white-space: ${pick(["pre-wrap", "pre-line"])}`] : []));
+    let inner = text(24);
+    if (withBoxes) {
+      for (let n = 1 + Math.floor(next() * 2); n > 0; n--) {
+        if (some(0.4)) inner += ` <span style="display: inline-block; width: ${pick(["30px", "77.7px", "11px"])}; height: 12px"></span> ${text(9)}`;
+        else inner += ` <span style="${pick(["padding: 0 11px 0 7px", "padding-left: 20px", "margin-left: 9px", "border: 2px solid red", "margin: 0 -3px"])}">${text(5)}</span> ${text(9)}`;
+        if (some(0.3)) inner += `   ${text(4)}\n${text(4)}`;
+      }
+    }
+    for (let n = Math.floor(next() * 3); n > 0; n--) inner += `${gap()}<span style="${look(false).join("; ")}">${gap()}${text(6)}${gap()}</span>${gap()}${text(9)}`;
+    if (some(0.2)) inner += `<br />${text(20)}`;
+    if (some(0.05)) inner += `<br />${text(20)}`;
+    out.push(`<div style="position: relative; width: 640px; height: 360px${isAbove ? "; text-wrap: balance" : ""}"><div style="${css.join("; ")}">${inner}</div></div>`.replaceAll("\n", "&#10;"));
+  }
+  return out;
+}
+
+/** Texts with balanced lines that can end with an element, its side, its space or an absolute box. */
+function endLayouts() {
+  const out = [];
+  const short = ["P.", "P.", "AV", "end.", "the", "quick", "lazy", "home", "I", "a", "town", "T,", "Ada", "To", "Yo", "well-known", "11:45"];
+  const text = (most) => Array.from({ length: 1 + Math.floor(next() * most) }, () => pick(short)).join(" ");
+  while (out.length < Number(process.argv[4] ?? 400)) {
+    let inner = text(9);
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      const size = 1 + Math.floor(next() * 24);
+      const open = `<span style="${pick(["", "font-size: 14px", "background-color: #eee", `padding: 0 ${size}px`, `padding-right: ${size}px`, `margin-right: ${size}px`, "border: 1px solid red"])}">`;
+      const box = `<b style="position: absolute; width: ${pick(["20px", "90px"])}; height: 7px"></b>`;
+      inner += pick([` ${open}${text(4)}</span> `, ` ${open}${text(4)} </span>`, `<span style="${pick(["", "font-size: 14px", "background-color: #eee"])}"> </span>`, ` ${box}`, `${box} `, `<span> ${box}</span>`, ` <span>${box}${text(3)}</span> `, `-${box}`]) + text(8);
+    }
+    const spaces = some(0.15) ? `; white-space: ${pick(["pre-wrap", "pre-line"])}` : "";
+    out.push(`<div style="position: relative; width: 640px; height: 360px"><div style="font-family: ${pick(["'PT Serif'", "'PT Serif'", "'Poppins'"])}; font-size: ${pick(["33.7px", "20px", "13.3px"])}; text-align: ${pick(["left", "left", "center", "right"])}; width: ${170 + Math.floor(next() * 380)}px; text-wrap: balance${spaces}">${inner}</div></div>`);
+  }
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
+else if (process.argv[2] === "balance-ends") layouts.push(...endLayouts());
+else if (process.argv[2].startsWith("balance")) layouts.push(...balanceLayouts(process.argv[2] === "balance-boxes"));
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
