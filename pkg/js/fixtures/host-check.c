@@ -147,11 +147,13 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFailedLoad(async (e) => { throw e }); queueMicrotask(() => { throw 'in a job' })",
     "bloodVideo.onFailedLoad(() => { throw 1 }); throw undefined",
     "const given = bloodVideo.inputProps; delete globalThis.bloodVideo.inputProps; bloodVideo.onFrame(() => Uint8Array.from(given, (c) => c.charCodeAt(0)))",
+    "const { styles } = bloodVideo; bloodVideo.onFrame(() => Uint8Array.from(styles, (c) => c.charCodeAt(0)))",
     "syntax error",
     "",
     "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
 };
 #define BUNDLE_COUNT (sizeof BUNDLES / sizeof BUNDLES[0])
+static const char STYLES[] = "p::after { content: \"Â»\" }";
 static const char PROPS[] = "{\"title\": \"T \xe4\xb8\xad\"}";
 
 /* ---- what a run gave ---- */
@@ -223,6 +225,9 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     const uint8_t *props = bytes(PROPS);
     size_t props_len = sizeof PROPS - 1;
     int32_t rc = bvjs_set_input_props(host, props, props_len);
+    if (rc == BVJS_OK) {
+        rc = bvjs_set_styles(host, bytes(STYLES), sizeof STYLES - 1);
+    }
     if (rc != BVJS_OK && !(cache == 0 && rc == BVJS_FAILED)) { /* If compiling has failed, loading says so too. */
         record(run, host, rc);
         CHECK(rc == BVJS_OUT_OF_MEMORY || rc == BVJS_EXCEPTION); /* for lack of memory */

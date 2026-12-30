@@ -93,7 +93,7 @@ typedef struct Host {
     bool timers_spin;
     bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
-    bool load_began; /* so it is too late for bvjs_set_input_props */
+    bool load_began; /* so it is too late for bvjs_set_input_props and bvjs_set_styles */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
     uint64_t seed;
@@ -1248,22 +1248,28 @@ static int32_t end_load(Host *h, JSValue result) {
     return end_turn(h, rc);
 }
 
-int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+static int32_t give_text(uint64_t handle, const char *name, const uint8_t *text, size_t text_len, const char *too_late) {
     Host *h = host_of(handle);
     int32_t rc = begin_call(h);
     if (rc != BVJS_OK) {
         return rc;
     }
     if (h->load_began) {
-        return set_error(h, BVJS_BAD_INPUT, "the input props must be given before the bundle is loaded");
+        return set_error(h, BVJS_BAD_INPUT, too_late);
     }
     JSContext *ctx = h->ctx;
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue api = JS_GetPropertyStr(ctx, global, "bloodVideo"); /* No bundle has run yet, so it is ours. */
     JS_FreeValue(ctx, global);
-    int done = set_property(ctx, api, "inputProps", JS_NewStringLen(ctx, props_len > 0 ? (const char *)props : "", props_len));
+    int done = set_property(ctx, api, name, JS_NewStringLen(ctx, text_len > 0 ? (const char *)text : "", text_len));
     JS_FreeValue(ctx, api);
     return finish(h, done);
+}
+int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+    return give_text(handle, "inputProps", props, props_len, "the input props must be given before the bundle is loaded");
+}
+int32_t bvjs_set_styles(uint64_t handle, const uint8_t *styles, size_t styles_len) {
+    return give_text(handle, "styles", styles, styles_len, "the style sheets must be given before the bundle is loaded");
 }
 
 int32_t bvjs_load(uint64_t handle, uint64_t id) {

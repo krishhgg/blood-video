@@ -180,6 +180,15 @@ pub fn Runtime.set_input_props(mut rt: Runtime, props: str) needs { Engine } fai
     check(rt.host, Engine.set_input_props(rt.host, std.bytes.of_str(props)))?
 }
 
+/// Gives the bundle the text of all style sheets of the project, or "" if it has none. This must come before the load, else it fails with
+/// `BadInput`. The bundle finds it in `bloodVideo.styles`. Without this call there is nothing, which is not the same as "": then the
+/// writing API cannot know what a sheet says, and an answer that depends on it is an error.
+///
+/// The host does not look at the text. It counts toward `Config.memory_limit_bytes`, in each runtime. If this fails, do not load.
+pub fn Runtime.set_styles(mut rt: Runtime, styles: str) needs { Engine } fails { Error } {
+    check(rt.host, Engine.set_styles(rt.host, std.bytes.of_str(styles)))?
+}
+
 /// Runs a compiled bundle as a classic script. It must call `bloodVideo.connect(project)` or `bloodVideo.onFrame(handler)`.
 ///
 /// This may be called at any time before [[Cache.close]]. The limits of this runtime count, not those of the one that compiled. The

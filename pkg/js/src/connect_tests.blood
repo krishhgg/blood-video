@@ -364,3 +364,42 @@ test "input props that come too late are an error, and the runtime goes on" {
         assert try { failed.set_input_props("{}")?; false } catch { Error.Failed => true, e => fail e }
     }
 }
+
+const KEEPS_STYLES: str = r#"
+    const given = "styles" in bloodVideo ? [typeof bloodVideo.styles, bloodVideo.styles] : "none";
+    bloodVideo.connect({ compositions: () => [given], evaluate() {}, waitingFor: () => [] })"#
+
+test "a bundle finds the style sheets while it loads, and can tell an empty text from none" {
+    provide { Engine } {
+        let maker = Runtime.open(Config {})?
+        defer Runtime.close(move maker)
+        let cache = maker.compile("test.js", KEEPS_STYLES)?
+        defer Cache.close(move cache)
+        for (styles, found) in [
+            ("", r#"[["string",""]]"#),
+            ("p::after { content: \"»\" }\n", r#"[["string","p::after { content: \"»\" }\n"]]"#),
+        ] {
+            let rt = Runtime.open(Config {})?
+            defer Runtime.close(move rt)
+            rt.set_styles("a { color: red }")?
+            rt.set_styles(styles)?
+            rt.set_input_props("{}")? // One does not replace the other.
+            rt.load(cache)?
+            assert rt.compositions("{}")? == found
+        }
+        let without = Runtime.open(Config {})?
+        defer Runtime.close(move without)
+        without.set_input_props("{}")?
+        without.load(cache)?
+        assert without.compositions("{}")? == "[\"none\"]"
+    }
+}
+
+test "style sheets that come too late are an error, and the runtime goes on" {
+    provide { Engine } {
+        let rt = open_with(KEEPS_STYLES)?
+        defer Runtime.close(move rt)
+        assert try { rt.set_styles("")?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == "the style sheets must be given before the bundle is loaded"
+        assert rt.compositions("{}")? == "[\"none\"]"
+    }
+}
