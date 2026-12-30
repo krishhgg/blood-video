@@ -59,6 +59,10 @@ pub struct Options {
     pub overwrite: Option<bool> = .None
     pub ignore_settings: bool = false
     pub json: bool = false
+    /// Nothing is loaded from the web.
+    pub no_network: bool = false
+    /// Hosts that may be in a private network and may use `http://`, as `HOST:PORT` or `HOST`, in the order given.
+    pub allow_hosts: Vec<str> = []
     /// Arguments that are not applied, while the video is still the right film.
     pub warnings: Vec<bvideo.render.Found> = []
     /// The same command with a folder of PNG files as its output.
@@ -161,6 +165,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
     match name {
         "--json" => r.o.json = is_on,
         "--ignore-bundler-settings" => r.o.ignore_settings = is_on,
+        "--no-network" => r.o.no_network = is_on,
         "--overwrite" => r.o.overwrite = .Some(is_on),
         "--sequence" => if is_on { r.wrong.push(bad(name, "pictures are chosen by the name of the output", "Give the name of a folder with a slash at its end, such as frames/, and remove this.")) },
         _ => {
@@ -172,7 +177,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
 }
 
 priv fn is_switch(name: str) -> bool {
-    is_in(["--json", "--ignore-bundler-settings", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
+    is_in(["--json", "--ignore-bundler-settings", "--no-network", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
 }
 
 fn Reading.differs(mut r: Reading, name: str, text: str) {
@@ -183,7 +188,7 @@ fn Reading.differs(mut r: Reading, name: str, text: str) {
 
 /// Whether an option with this name has a value.
 priv fn takes_value(name: str) -> bool {
-    if is_in(["--props", "--frames", "--concurrency", "--workers", "--output", "--codec", "--image-format"], name) || is_in(QUIET, name) || text_in(DIFFERS, name).is_some() { return true }
+    if is_in(["--props", "--frames", "--concurrency", "--workers", "--output", "--codec", "--image-format", "--allow-host"], name) || is_in(QUIET, name) || text_in(DIFFERS, name).is_some() { return true }
     for (known, _, _) in WRONG { if known == name { return true } }
     false
 }
@@ -202,6 +207,8 @@ fn Reading.option(mut r: Reading, name: str, value: str) {
             .Some(w) => r.o.workers = w,
             .None => r.wrong.push(bad(name, "this number is not possible", "Give 1 to $MOST_WORKERS, or 1% to 100% with --concurrency.")),
         },
+        // The reason that pkg/net gives repeats the value, and that can be an address with a password.
+        "--allow-host" => if bvideo.net.allow_host_problem(value).is_some() { r.wrong.push(bad(name, "this is no host with a port", "Give a host and its port, such as localhost:3000 or [::1]:3000, without http:// and without a path.")) } else { r.o.allow_hosts.push(value.clone()) },
         "--image-format" => if value != "jpeg" && value != "png" { r.wrong.push(bad(name, "a video without a picture is not supported", "Remove it.")) },
         _ => {
             for (known, text, same) in WRONG {
@@ -341,6 +348,7 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
             r.wrong.push(bad("--codec", "$codec does not go with ${shown(r.o.output)}", "Use a name with .mp4 for h264 and one with .webm for vp9."))
         }
     }
+    if r.o.no_network && !r.o.allow_hosts.is_empty() { r.wrong.push(bad("--allow-host", "this does not go with --no-network, which loads from no host at all", "Remove one of them.")) }
     r.o.with_pictures = with_output(args, r.output, "${without_ending(r.o.output)}/")
     r.o.with_webm = with_output(args, r.output, "${without_ending(r.o.output)}.webm")
     if !r.wrong.is_empty() { fail BadUsage { wrong: r.wrong } }
@@ -397,6 +405,21 @@ test "a value comes after a space or an equals sign" {
     assert read(["A", "f/", "--overwrite"])?.overwrite == .Some(true)
     for args in [["A", "f/", "--props"].to_vec(), ["A", "f/", "--props="].to_vec(), ["A", "f/", "--props", "--json"].to_vec()] { assert wrong(args)? == ["--props"] }
     assert wrong(["A", "f/", "--json=x"])? == ["--json"]
+}
+
+test "the web can be switched off, and hosts of a private network can be allowed" {
+    let usual = read(["A", "f/"])?
+    assert !usual.no_network && usual.allow_hosts.is_empty()
+    assert read(["A", "--no-network", "f/"])?.no_network
+    let o = read(["A", "--allow-host", "localhost:3000", "f/", "--allow-host=[::1]:80", "--allow-host=files.example.com", "--no-network=false"])?
+    assert !o.no_network && o.allow_hosts == ["localhost:3000", "[::1]:80", "files.example.com"]
+    // Both together contradict each other, in either order.
+    for args in [["A", "f/", "--no-network", "--allow-host=localhost:3000"].to_vec(), ["A", "f/", "--allow-host=localhost:3000", "--no-network"].to_vec()] { assert wrong(args)? == ["--allow-host"] }
+    // A wrong one stops before the project is looked at, and each is named.
+    assert wrong(["A", "f/", "--allow-host=http://localhost:3000", "--allow-host", "localhost:0", "--allow-host=localhost:80"])? == ["--allow-host", "--allow-host"]
+    let said = try { let _ = read(["A", "f/", "--allow-host=https://me:secret@localhost"])?; "" } catch { BadUsage { wrong } => wrong[0].diagnostic.to_text(), e => fail e }
+    assert said.contains("--allow-host") && !said.contains("secret")
+    assert wrong(["A", "f/", "--allow-host"])? == ["--allow-host"] && wrong(["A", "f/", "--no-network=x"])? == ["--no-network"]
 }
 
 test "frames and threads have the forms of Remotion's command" {

@@ -61,6 +61,8 @@ An option is written as `--name value` or `--name=value`.
 | `--overwrite=false` | Stops if the output exists. `setOverwriteOutput(false)` in `remotion.config.ts` does the same, unless `--overwrite` is given. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
+| `--no-network` | Loads nothing from the web. This version never does, with or without this option. |
+| `--allow-host <host:port>` | Once files are loaded from the web: allows this host although it is in a private network or on this computer, and `http://` for it. Without a port it is 443. More than once is fine. Not together with `--no-network`. No effect yet. |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |
 | `--workers <n>` | How many frames are made at the same time, at most 64. The default is half the number of threads of the task pool, at least 1 and at most 8. That is a first choice, not measured. |
 | `--json` | Prints the problems as one [diagnostics report](contracts/diagnostics.md) on standard output, instead of text on standard error |
