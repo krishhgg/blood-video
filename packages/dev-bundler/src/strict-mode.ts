@@ -28,7 +28,7 @@ export const LOOSE_ENTRY = `${NAMESPACE}:entry`;
 /** The function around everything, and the strict one in it. `names` is what both bundles share. */
 export const FRAME = {
   onlyStrict: (names: string) => ({ banner: `(() => { "use strict"; let ${names};`, footer: "})();" }),
-  loose: (names: string) => ({ banner: `(() => { let ${names}; const ${MODES} = { loose: {}, strict: {} };`, footer: "" }),
+  loose: (names: string) => ({ banner: `(() => { let ${names}; const ${MODES} = { loose: {}, strict: {}, off: {} };`, footer: "" }),
   strict: { banner: '(() => { "use strict";', footer: "})();})();" },
 };
 
@@ -139,7 +139,8 @@ export class Sides {
 
   /**
    * Gives an empty module to each import that a package turns off for browsers. esbuild would do so too, but it asks for the
-   * file under its real path, and then a stand-in for that file would be there instead.
+   * file under its real path, and then a stand-in for that file would be there instead. As in esbuild, there is one object for
+   * each file, whoever turns it off. Both bundles have such modules, so they take the object from the function around them.
    */
   #turnOff(build: PluginBuild): void {
     build.onResolve({ filter: /.*/ }, ({ path, kind, importer, namespace }) => {
@@ -147,7 +148,7 @@ export class Sides {
       return found?.path.startsWith("(disabled):") ? { path: `${found.path}.cjs`, namespace: OFF } : undefined;
     });
     // As in esbuild, it is a CommonJS module.
-    build.onLoad({ filter: /.*/, namespace: OFF }, () => ({ contents: this.#make(`module.exports = {}; // ${OFF}\n`), loader: "js" }));
+    build.onLoad({ filter: /.*/, namespace: OFF }, ({ path }) => ({ contents: this.#make(`module.exports = ${MODES}.off[${quote(path)}] ??= {}; // ${OFF}\n`), loader: "js" }));
   }
 
   #make(text: string): string {

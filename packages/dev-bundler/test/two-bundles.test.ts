@@ -101,6 +101,21 @@ for (const [offKind, offCode] of Object.entries(OFF)) {
   }
 }
 
+test("a file that several packages turn off for browsers is one empty object for all of them, and each file has its own", async (t) => {
+  const browser = { dep: false, "dep/more.js": false };
+  const files = {
+    "package.json": "{}",
+    ...pkg("loose", { "index.js": 'module.exports = require("dep");\n', "more.js": 'module.exports = require("dep/more.js");\n' }, { browser }),
+    ...pkg("strict", { "index.js": `${STRICT}module.exports = require("dep");\n` }, { browser }),
+    ...pkg("module", { "index.js": 'import dep from "dep";\nimport more from "dep/more.js";\nexport { more };\nexport default dep;\n' }, { browser }),
+    ...pkg("dep", { "index.js": "exports.a = 1;\n", "more.js": "exports.b = 1;\n" }),
+  };
+  for (const order of [["loose", "strict", "module"], ["module", "strict", "loose"], ["strict", "module", "loose"]]) {
+    const start = `${order.map((one) => `import ${one === "module" ? "esm" : one} from "${one}";\n`).join("")}import { more } from "module";\nimport looseMore from "loose/more.js";\nloose.mark = 1;\nout.push(loose === strict, loose === esm, esm.mark, more === looseMore, more === loose, Object.keys(more));\n`;
+    assert.deepEqual(await outOf(project(t, { ...files, "src/index.js": start })), [true, true, 1, true, false, []], order.join());
+  }
+});
+
 test("a circle over the border in the middle of a start gives what there is so far", async (t) => {
   const files = {
     "package.json": "{}",
