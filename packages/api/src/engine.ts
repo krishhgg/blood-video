@@ -64,6 +64,10 @@ let remembered: unknown[] | null = null;
 /** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
 let pictured: unknown[] | null = null;
 let isRenderedAgain = false;
+/** Whether the second call is on its way. No timer may run before it has been compared. */
+let isChecking = false;
+/** That of this frame, made before the check. */
+let message: ReturnType<Scene["message"]> | null = null;
 /** The events of that call. */
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
@@ -74,15 +78,16 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
 /**
  * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
  * a component in Remotion hears the event as often as its tab has rendered frames, and only one that does the same each time gives the same
- * picture. Returns false when there is nothing left to do.
+ * picture. Returns false when there is nothing left to do. `onlyFirst` leaves out the second call.
  */
-function sendPageEvents(mount: Mount, stage: HostElement): boolean {
+function sendPageEvents(mount: Mount, stage: HostElement, onlyFirst = false): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
     for (const name of callPageListeners(true)) heard.add(name);
     return true;
   }
+  if (onlyFirst) return false;
   if (calls < 2) {
     if (!hasPageListeners(false)) {
       calls = 2;
@@ -257,6 +262,8 @@ function callsBegin(): void {
   remembered = null;
   pictured = null;
   isRenderedAgain = false;
+  isChecking = false;
+  message = null;
 }
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
@@ -434,8 +441,10 @@ function poll(): Result {
   if (!(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames)) return fail(problem("badComposition", named, `it has no frame ${frame}`, `Use a frame from 0 to ${durationInFrames - 1}.`));
 
   try {
-    // Before the clock goes on, so that every frame hears them, whichever frames are asked for.
-    if (sendPageEvents(mounted.mount, stage)) return waiting([], []);
+    // Before the clock goes on, so that every frame hears them, whichever frames are asked for. If the time follows the video, the check comes
+    // after the message was made: it renders everything again, which a browser does not, and some packages then write another value.
+    if (sendPageEvents(mounted.mount, stage, order !== null && !isChecking)) return waiting([], []);
+    isChecking = false;
   } catch (error) {
     thrown = { error };
     return poll();
@@ -445,6 +454,19 @@ function poll(): Result {
     if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
     videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    try {
+      if (order.frame === frame && message === null) {
+        showAnimations();
+        message = scene.message(frame, stage);
+      }
+    } catch (error) {
+      thrown = { error };
+      return poll();
+    }
+    if (calls < 2) {
+      isChecking = true;
+      return waiting([], []);
+    }
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
       // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
       order.frame = frame;
@@ -459,13 +481,7 @@ function poll(): Result {
     }
   }
 
-  try {
-    if (order !== null) showAnimations();
-  } catch (error) {
-    thrown = { error };
-    return poll();
-  }
-  const { bytes, problems } = scene.message(frame, stage);
+  const { bytes, problems } = message ?? scene.message(frame, stage);
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));

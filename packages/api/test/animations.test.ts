@@ -13,8 +13,9 @@ type Look = [string, number, string, string, string];
 interface Recorded {
   scenes: Record<string, Look[]>;
   withItsOwnClock: { BeforeFrame: string; NextFrame: number[] };
+  easings: Record<string, number[]>;
 }
-const { scenes, withItsOwnClock } = JSON.parse(readFileSync(join(import.meta.dirname, "observed-animations.json"), "utf8")) as Recorded;
+const { scenes, withItsOwnClock, easings } = JSON.parse(readFileSync(join(import.meta.dirname, "observed-animations.json"), "utf8")) as Recorded;
 const VIDEO = `globalThis.bloodVideo = { time: "video", styles: "" };\n`;
 const textOf = (node: ReplayedNode): string => ("text" in node ? (node.text ?? "") : (node.children ?? []).map(textOf).join(""));
 function lookOf([node]: ReplayedNode[]): Look {
@@ -61,6 +62,65 @@ test("an animation is in each frame where Chrome has it", async () => {
   assert.ok(far.transform > 0, "nothing was compared");
 });
 
+/** Scenes with `h`, the hooks and `f`, the frame. */
+async function written(code: string): Promise<string> {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  try {
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
+      import { createElement as h, useEffect, useRef } from "react";
+      import { Composition, registerRoot, useCurrentFrame } from "remotion";
+      const scenes = {${code}};
+      registerRoot(() => Object.entries(scenes).map(([id, component]) => h(Composition, { key: id, id, component, width: 6, height: 4, fps: 30, durationInFrames: 30 })));
+    `);
+    return VIDEO + (await bundled(join(folder, "index.ts")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test("linear() has its stops where Chrome has them", async () => {
+  const names = Object.keys(easings);
+  // Each one takes 20 frames.
+  const project = await written(names.map((easing, i) => `"Ease-${i}": () => { const ref = useRef(null); useEffect(() => void ref.current.animate({ opacity: [0, 1] }, { duration: 20000 / 30, fill: "both", easing: ${JSON.stringify(easing)} }), []); return h("p", { ref }); }`).join(","));
+  for (const [i, easing] of names.entries()) {
+    const { all, errors } = await framesOf(project, `Ease-${i}`, 21);
+    assert.deepEqual(errors, [], easing);
+    for (const [at, frame] of [0, 2, 4, 7, 10, 13, 16, 19, 20].entries()) assert.ok(Math.abs(all[frame]![1] - easings[easing]![at]!) < 0.000002, `${easing}, frame ${frame}: ${all[frame]![1]} and not ${easings[easing]![at]}`);
+  }
+});
+
+test("an animation says how far it is at the frame that is rendered, and the check of listeners renders again only after the picture", async () => {
+  const project = await written(`
+    // As a new goal in every frame. In a page that changes the frame in an animation frame, each one is 1000 / 30 ms old then.
+    Ages: () => { const f = useCurrentFrame(); const ref = useRef(null); const last = useRef(null); useEffect(() => { ref.current.textContent = String(last.current && Math.round(last.current.currentTime * 100) / 100); last.current = ref.current.animate({ opacity: [0, 1] }, 900); }, [f]); return h("p", { ref }); },
+    Renders: () => { const ref = useRef(null); const count = useRef(0); count.current++; useEffect(() => { addEventListener("resize", () => {}); requestAnimationFrame(() => void (ref.current.textContent = "rendered " + count.current)); }, []); return h("p", { ref }); },
+  `);
+  const ages = await framesOf(project, "Ages", 4);
+  assert.deepEqual([ages.errors, ages.all.map((look) => look[4])], [[], ["null", "33.33", "33.33", "33.33"]]);
+  const renders = await framesOf(project, "Renders", 1);
+  assert.deepEqual([renders.errors, renders.all[0]![4]], [[], "rendered 1"]);
+});
+
+test("an element says its tabIndex, and a part of .style that is no style is kept and not drawn", async () => {
+  const project = await written(`
+    Tab: () => { const refs = useRef([]); const text = useRef(null);
+      useEffect(() => void (text.current.textContent = refs.current.map((element) => element.tabIndex).join(" ")), []);
+      const parts = [["p"], ["button"], ["a"], ["input"], ["svg"], ["p", { tabIndex: 0 }], ["button", { tabIndex: -1 }], ["p", { tabIndex: "x" }]];
+      return h("main", null, h("p", { ref: text }), ...parts.map(([tag, more], i) => h(tag, { key: i, ...more, ref: (element) => { if (element) refs.current[i] = element; } }))); },
+    Other: () => { const ref = useRef(null); useEffect(() => { const { style } = ref.current; const before = "viewBox" in style; style.viewBox = "0 0 1 1"; style.color = "red"; ref.current.textContent = [before, "viewBox" in style, style.viewBox].join(" "); }, []); return h("p", { ref }); },
+  `);
+  const nodesOf = async (composition: string) => {
+    const answer = await ask(await load(bareRealm(), project), { kind: "frame", composition, props: "{}", frame: 0 });
+    assert.ok(answer.status === "frame" && answer.diagnostics.every(({ severity }) => severity !== "error"), JSON.stringify(answer.diagnostics));
+    return new Replayer().apply(answer.bytes).tree();
+  };
+  // The first five as Chrome 161.0.8219.4 says them (an <svg> like its <rect>), the others from the attribute.
+  assert.equal(textOf((await nodesOf("Tab"))[0]!), "-1 0 0 0 -1 0 -1 -1");
+  const [other] = await nodesOf("Other");
+  assert.deepEqual([other!.style, textOf(other!)], [[["color", "red"]], "false true 0 0 1 1"]);
+});
+
 test("between two frames of the video it is as in a page with its own clock", async () => {
   const { all } = await framesOf(script, "BeforeFrame", 8);
   assert.equal(all.at(-1)![4], withItsOwnClock.BeforeFrame);
@@ -91,7 +151,10 @@ test("what cannot be animated here is an error with its name", async () => {
     [`e.animate({ transform: ["matrix(1,0,0,1,0,0)", "matrix(2,0,0,2,0,0)"] }, 100)`, "BV3007 transform from matrix(1,0,0,1,0,0)"],
     [`e.animate({ filter: ["drop-shadow(0px 0px 1px #000000)", "drop-shadow(0px 0px 1px #111111)"] }, 100)`, "BV3007 filter from drop-shadow"],
     [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "steps(2)" })`, "BV3007 the easing steps(2)"],
-    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "linear(0, 0.2 40%, 1)" })`, "BV3007 the easing linear(0, 0.2 40%, 1)"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "linear(0, 0.2 40% 50% 60%, 1)" })`, "BV3007 the easing linear(0, 0.2 40% 50% 60%, 1)"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "linear(0, 40%, 1)" })`, "BV3007 the easing linear(0, 40%, 1)"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "linear(0.5)" })`, "BV3007 the easing linear(0.5)"],
+    [`e.animate({ opacity: [0, 1] }, 100).playbackRate = 2`, "BV3007 playbackRate = 2"],
     [`e.animate({ opacity: [0, 1] }, { duration: 100, composite: "add" })`, "BV3007 composite in animate()"],
     [`e.animate({ opacity: [0, 1] }, { duration: 100, iterationStart: 0.5 })`, "BV3007 iterationStart in animate()"],
     [`e.animate({ opacity: [0, 1] }, { duration: 100, pseudoElement: "::before" })`, "BV3007 pseudoElement in animate()"],
@@ -106,6 +169,9 @@ test("what cannot be animated here is an error with its name", async () => {
   ];
   // Fine, as in a browser: a look at a method, a name that no browser has, and one that is not in the page.
   const fine = [
+    // What versions 12 and 14 of `motion` ask for.
+    `const a = e.animate({ opacity: [0, 1] }, 100); a.playbackRate = 1; if (a.playbackRate !== 1) throw new Error("another rate")`,
+    `const a = new Animation(new KeyframeEffect(e, null, { duration: 300 })); a.startTime = 0; if (a.playState !== "running" || getComputedStyle(e).opacity !== "1") throw new Error(a.playState)`,
     `if (typeof e.animate({ opacity: [0, 1] }, 100).pause !== "function") throw new Error("no pause")`,
     `const a = e.animate({ opacity: [0, 1] }, 100); if (a.tracks !== undefined) throw new Error("tracks"); a.tracks = [1]; if (a.tracks[0] !== 1) throw new Error("not kept")`,
     `document.createElement("div").animate({ opacity: 0 }, { easing: "linear(0, 1)" })`,

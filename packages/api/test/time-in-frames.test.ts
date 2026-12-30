@@ -318,7 +318,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
       Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
-      /** Twice for each frame. That it is in the picture is an error. */
+      /** Twice for each frame before this one. That it is in the picture is an error. */
       Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
@@ -334,5 +334,5 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
   const heard = await viewer(await open(script))("Heard", 6);
-  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 12", ["BV3008"]]);
 });

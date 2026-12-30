@@ -20,24 +20,47 @@ type Curve = (at: number) => number;
 /** https://www.w3.org/TR/css-easing-2/#cubic-bezier-easing-functions */
 const WORDS: Record<string, Curve> = { linear: (at) => at, ease: Easing.bezier(0.25, 0.1, 0.25, 1), "ease-in": Easing.bezier(0.42, 0, 1, 1), "ease-out": Easing.bezier(0, 0, 0.58, 1), "ease-in-out": Easing.bezier(0.42, 0, 0.58, 1) };
 const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
-const CURVE = new RegExp(`^(cubic-bezier|linear)\\(\\s*(${NUMBER}(?:\\s*,\\s*${NUMBER})*)\\s*\\)$`, "i");
+const CURVE = /^(cubic-bezier|linear)\(([^()]*)\)$/i;
+const [IS_NUMBER, IS_PART] = [new RegExp(`^${NUMBER}$`, "i"), new RegExp(`^${NUMBER}%$`, "i")];
+/** Null if it is no list of stops. https://www.w3.org/TR/css-easing-2/#the-linear-easing-function */
+function linearOf(stops: string[]): Curve | null {
+  const points: { at: number | null; to: number }[] = [];
+  for (const stop of stops) {
+    const words = stop.split(/\s+/);
+    // The number stands before its percentages or after them.
+    const to = IS_NUMBER.test(words[0]!) ? words.shift()! : words.pop()!;
+    if (!IS_NUMBER.test(to) || words.length > 2 || !words.every((word) => IS_PART.test(word))) return null;
+    for (const at of words.length === 0 ? [null] : words) points.push({ at: at === null ? null : parseFloat(at) / 100, to: Number(to) });
+  }
+  if (stops.length < 2) return null;
+  const last = points.length - 1;
+  points[0]!.at ??= 0;
+  points[last]!.at ??= 1;
+  // None comes before the one in front of it, and those without a place are equally far from each other.
+  let before = 0;
+  for (const [i, point] of points.entries()) {
+    if (point.at === null) continue;
+    if (i > 0) point.at = Math.max(point.at, points[before]!.at!);
+    for (let j = before + 1; j < i; j++) points[j]!.at = points[before]!.at! + ((point.at - points[before]!.at!) * (j - before)) / (i - before);
+    before = i;
+  }
+  return (at) => {
+    // Before the first and after the last one, the line goes on.
+    const from = Math.min(Math.max(points.findLastIndex((point) => point.at! <= at), 0), last - 1);
+    const [a, b] = [points[from]!, points[from + 1]!];
+    return a.at === b.at ? b.to : a.to + ((b.to - a.to) * (at - a.at!)) / (b.at! - a.at!);
+  };
+}
 function curveOf(given: unknown): Curve {
   const text = String(given).trim();
   const word = WORDS[text.toLowerCase()];
   if (word !== undefined) return word;
   const [, name, list] = CURVE.exec(text) ?? [];
-  const numbers = (list ?? "").split(",").map(Number);
+  const parts = (list ?? "").split(",").map((part) => part.trim());
+  const numbers = parts.map((part) => (IS_NUMBER.test(part) ? Number(part) : NaN));
   const [x1, y1, x2, y2] = numbers as [number, number, number, number];
   if (name?.toLowerCase() === "cubic-bezier" && numbers.length === 4 && [x1, x2].every((x) => x >= 0 && x <= 1)) return Easing.bezier(x1, y1, x2, y2);
-  // https://www.w3.org/TR/css-easing-2/#the-linear-easing-function: without percentages, all stops are equally far from each other.
-  if (name?.toLowerCase() === "linear" && numbers.length > 1) {
-    const last = numbers.length - 1;
-    return (at) => {
-      const from = Math.min(Math.max(Math.floor(at * last), 0), last - 1);
-      return numbers[from]! + (numbers[from + 1]! - numbers[from]!) * (at * last - from);
-    };
-  }
-  return stop(`the easing ${text}`, "this easing is not supported in an animation");
+  return (name?.toLowerCase() === "linear" ? linearOf(parts) : null) ?? stop(`the easing ${text}`, "this easing is not supported in an animation");
 }
 
 // ---- Keyframes.
@@ -51,6 +74,7 @@ interface Keyframe {
 }
 /** Every value of an object with lists, such as { opacity: [0, 1], offset: [0, 1] }. https://www.w3.org/TR/web-animations-1/#processing-a-keyframes-argument */
 function keyframesOf(given: unknown): Map<string, Keyframe[]> {
+  if (given === null) return new Map(); // It has a time and changes nothing.
   if (Object(given) !== given || Symbol.iterator in (given as object)) return stop("animate() with a list of keyframes", "only an object with a list for each property is supported");
   const { offset, easing, composite, ...properties } = given as Values;
   if (composite !== undefined && composite !== "replace" && composite !== "auto") stop(`composite: ${String(composite)}`);
@@ -224,6 +248,12 @@ export class Animation {
       running.clear();
       for (const one of all) running.add(one);
     }
+  }
+  get playbackRate(): number {
+    return 1;
+  }
+  set playbackRate(given: unknown) {
+    if (given !== 1) stop(`playbackRate = ${String(given)}`);
   }
   begin(): void {
     this.startTime = now();
