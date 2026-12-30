@@ -98,9 +98,10 @@ priv fn at_word<T: std.Copy>(v: Values, choices: [(str, T)]) -> bool {
 
 priv fn read_count(mut v: Values) -> f64 fails { BadValue } {
     if v.take_word("infinite") { return std.f64.INFINITY }
-    let .Number { value, .. } = v.next()? else { fail BadValue {} }
-    if value < 0.0 { fail BadValue {} }
-    value
+    let is_cut = v.is_at_sum()
+    let value = read_number(mut v)?
+    if value < 0.0 && !is_cut { fail BadValue {} }
+    std.f64.max(value, 0.0)
 }
 
 priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> fails E {
@@ -113,48 +114,12 @@ priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> f
 }
 
 priv fn read_seconds(mut v: Values) -> f64 fails { BadValue } {
-    let (time, is_time) = read_time(mut v, 0)?
+    let (time, is_time) = read_quantity(mut v, false, 0)?
     if !is_time { fail BadValue {} }
     time
 }
 
-/// A time in seconds, or a number, and which of both it is. With the sums and products of `calc()`: CSS Values and Units
-/// Level 4, section 10.
-priv fn read_time(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
-    match v.next()? {
-        .Dimension { number, unit: "s" } => (number, true),
-        .Dimension { number, unit: "ms" } => (number / 1000.0, true),
-        .Number { value, .. } if depth > 0 => (value, false),
-        .Open(name) if (name == "calc" || (name == "" && depth > 0)) && depth < MAX_BRACKETS => {
-            let sum = time_product(mut v, depth + 1)?
-            while !v.take(.Close) {
-                let sign = if v.take(.Plus) { 1.0 } else if v.take(.Minus) { -1.0 } else { fail BadValue {} }
-                let next = time_product(mut v, depth + 1)?
-                if next.1 != sum.1 { fail BadValue {} }
-                sum.0 += sign * next.0
-            }
-            if !sum.0.is_finite() { fail BadValue {} }
-            sum
-        },
-        _ => fail BadValue {},
-    }
-}
-
-priv fn time_product(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
-    let out = read_time(mut v, depth)?
-    while true {
-        if v.take(.Star) {
-            let next = read_time(mut v, depth)?
-            if out.1 && next.1 { fail BadValue {} }
-            out = (out.0 * next.0, out.1 || next.1)
-        } else if v.take(.Slash) {
-            let next = read_time(mut v, depth)?
-            if next.1 || next.0 == 0.0 { fail BadValue {} }
-            out.0 /= next.0
-        } else { return out }
-    }
-    out
-}
+priv fn seconds(number: f64, unit: str) -> f64 fails { BadValue } { match unit { "s" => number, "ms" => number / 1000.0, _ => fail BadValue {} } }
 
 priv fn read_duration(mut v: Values) -> f64 fails { BadValue } {
     let time = read_seconds(mut v)?

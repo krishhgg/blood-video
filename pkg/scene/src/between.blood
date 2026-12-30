@@ -144,10 +144,12 @@ priv fn mix_corner(a: Corner, b: Corner, p: f64) -> Corner fails { BadValue } { 
 /// Our colours are multiplied already. Chromium has whole channels again after it: recorded.
 priv fn mix_color(a: bvideo.contract.Color, b: bvideo.contract.Color, p: f64) -> bvideo.contract.Color {
     if a == b { return a }
-    let alpha = std.f64.clamp(mix(a.a.to_f64(), b.a.to_f64(), p), 0.0, 1.0)
+    // Recorded: a sixth of the way from black to red is 43, and not 42. So the way has 32 bits.
+    let way = in_32(p)
+    let alpha = std.f64.clamp(mix(a.a.to_f64(), b.a.to_f64(), way), 0.0, 1.0)
     if alpha == 0.0 { return CLEAR }
     let whole: fn(f32, f32, f64, f64) -> u8 = { x, y, p, alpha => channel(mix(x.to_f64(), y.to_f64(), p) / alpha * 255.0) }
-    bvideo.contract.Color.from_srgb8(whole(a.r, b.r, p, alpha), whole(a.g, b.g, p, alpha), whole(a.b, b.b, p, alpha), alpha.to_f32())
+    bvideo.contract.Color.from_srgb8(whole(a.r, b.r, way, alpha), whole(a.g, b.g, way, alpha), whole(a.b, b.b, way, alpha), alpha.to_f32())
 }
 
 priv fn mix_side(a: Side, b: Side, current: bvideo.contract.Color, name: str, p: f64, colors_move: bool, to: Side) -> Side fails { BadValue } {
