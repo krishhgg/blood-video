@@ -114,7 +114,12 @@ Rules such as `*`, `div` or `body > div` also match the page in which a video is
 
 - **Nothing changes** with most properties on the outer four, because the last one is absolute: margins, sizes, `display: flex`, `overflow` and others that `FREE` lists. `check_unseen.mjs` compares pictures with and without them.
 - **`body { background }`** has no effect, because the page sets it in a `style` attribute.
-- **BV2013:** every other rule that would show, hide or move something there, such as `body { background: red !important }`, `body > div { position: relative }` or a margin on all `div`. So is `display` on `script`, `style` or `head`, as in `* { display: flex }`, because a browser writes their text into the video. `body` also has empty `div`s below the video and one far above it, and a rule that shows those is reported too.
+- **If a rule does change something**, such as `body > div { position: relative }` or a margin on all `div`, the five elements get boxes like those of the video and are painted. `overflow: hidden` on `html` or `body` then counts for the whole picture. `outside.jsonl` has the boxes and colours of 316 sheets, 300 of them random, recorded on Linux x86-64 with `record_outside.mjs`. In longer runs with 15,000 others, some on arm64, nothing differed without a report.
+- **BV2013** stays for these:
+    - a background on `html` or `body` that wins, because it would fill the whole picture. Set it on an `AbsoluteFill`.
+    - `display` on `script`, `style` or `head`, as in `* { display: flex }`. A browser writes their text into the video.
+    - rules that show other elements of the page, or that need their size. `body` has empty `div`s below the video and one far above it. How many there are depends on the version. A rule such as `div { height: 100px !important; background: blue !important }` shows them. With `div { padding: 10px; background: red }` they are below the picture, and there is no report.
+    - `display: inline` on one of the five while something there can be seen, and `overflow` on `body` if `html` is a flex box.
 - **Places among siblings** in `body` are *not known*. Another version may have other elements there.
 
 Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`. Every rule of the project wins against these two, except in an `@layer`. This is recorded for both: the page acts as if it had one sheet without a layer before those of the project.
