@@ -42,10 +42,15 @@ const folder = mkdtempSync(join(tmpdir(), "end-to-end-"));
 const FRAMES = 150;
 const UNSUPPORTED = join(root, "fixtures/title-card/unsupported.json");
 let failed = false;
+/** The names of all parts, and how many of them ran. */
+const names = [];
+let ran = 0;
 
 /** Runs one part, unless --only names others. Its problems are printed, and fail the script at the end. */
 async function part(name, work) {
+  names.push(name);
   if (options.only !== undefined && !name.includes(options.only)) return;
+  ran += 1;
   const start = performance.now();
   let problems;
   try {
@@ -466,5 +471,9 @@ try {
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
+}
+if (ran === 0) {
+  console.log(`FAILED: no part has "${options.only}" in its name. The parts are:\n  ${names.join("\n  ")}`);
+  failed = true;
 }
 process.exitCode = failed ? 1 : 0;
