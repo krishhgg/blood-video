@@ -36,6 +36,9 @@ MAX_FLAT_ERROR = 4
 MAX_SOUND_ERROR = 0.010
 MAX_WAVE_ERROR = 0.10
 MAX_EDGE_ERROR = 0.25
+# ffmpeg 8.0.1 says this once about every WebM file with Opus, also about its own. ffmpeg 6.1.1 does not.
+# The sound is complete all the same: `check_sound` counts its samples and compares the last ones.
+KNOWN_WARNING = "[opus] Error parsing Opus packet header.\n"
 
 
 class Wrong(Exception):
@@ -153,7 +156,7 @@ def check_stream(path, rate, pictures, extra=0):
         raise Wrong(f"the video lasts {found['format']['duration']} seconds")
     tick = Fraction(stream["time_base"])
     said = warnings(path)
-    if said and said != own_warnings(path):
+    if said and not said == KNOWN_WARNING == own_warnings(path):
         raise Wrong(f"ffmpeg warns: {said}")
     # A WebM file has whole milliseconds.
     if tick != Fraction(1, 1000) or [f["pts"] for f in found["frames"]] != [int(i / fps * 1000 + Fraction(1, 2)) for i in range(COUNT)]:
