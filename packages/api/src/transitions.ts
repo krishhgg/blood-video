@@ -194,7 +194,7 @@ function place(children: ReactNode, fps: number): ReactNode[] {
       const { motionBlur, presentation } = part[1].props;
       // Docs, transitionseries: it would be slide().
       if (presentation === undefined) problems.push(report(problem("componentProp", '<TransitionSeries.Transition> without a "presentation"', "that is a slide(), which is not supported yet", "Give it a presentation, for example none() or fade().", sourceOf(element.props as object)), `${key} presentation`));
-      if (motionBlur != null) problems.push(report(problem("componentProp", "<TransitionSeries.Transition motionBlur>", "it needs drawing with WebGL, which is not supported", "Remove it.", sourceOf(element.props as object)), key));
+      if (motionBlur != null) problems.push(report(problem("componentProp", "<TransitionSeries.Transition motionBlur>", "motion blur is not supported", "Remove it.", sourceOf(element.props as object)), key));
       return;
     }
     const overlay = element.props as TransitionSeriesOverlayProps;

@@ -154,8 +154,10 @@ for (const [set, trees] of Object.entries(sets)) {
           else if (!(set in transitions)) assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
           const mine = flat(ours).map((node) => ({ tag: node.tag, style: browserText(node.style!), attributes: { ...Object.fromEntries(node.attributes!), ...(node.className ? { class: node.className } : {}) } }));
           // The browser's way of decoding a picture means nothing here.
-          // The element around overlays draws nothing, and we leave it out. See the README.
-          const theirs = seen.elements.filter(({ style }) => style !== "display: contents;").map(({ attributes: { decoding: _, ...attributes }, tag, style }) => ({ tag, style, attributes }));
+          // Recorded, overlays and halves: one such element in a tree with an overlay. It draws nothing, and we leave it out. See the README.
+          const isWrapper = ({ tag, style, attributes }: (typeof seen.elements)[0]) => tag === "div" && style === "display: contents;" && Object.keys(attributes).length === 0;
+          const wrapper = name.includes('"TransitionSeries.Overlay"') ? seen.elements.findIndex(isWrapper) : -1;
+          const theirs = seen.elements.filter((_, at) => at !== wrapper).map(({ attributes: { decoding: _, ...attributes }, tag, style }) => ({ tag, style, attributes }));
           assert.deepEqual(mine, theirs, `${name} at ${frame}`);
         }
       }
