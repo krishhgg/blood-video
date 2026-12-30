@@ -134,6 +134,15 @@ for (const [name, make] of [["background-size", size], ["background-position", (
     cases.set(`${name}\t${value}`, [name, value]);
   }
 }
+// Sums of numbers and of angles.
+const sum = (one) => () => pick([`calc(${one()} * ${number()})`, `calc(${number()} * ${one()})`, `calc(${one()} + ${one()})`, `calc(${one()} - (${one()} / 4))`, `calc(${one()} / ${pick(["2", "0.5", one()])})`, `calc(${one()})`, `calc(${number()} * -1)`]);
+const [turned, times, shares] = [sum(angle), sum(number), sum(percent)];
+for (const [name, make] of [["transform", () => `${pick(["rotate", "skewX", "skewY"])}(${turned()})`], ["transform", () => `scale(${pick([times, shares])()})`], ["background-image", () => `linear-gradient(${turned()}, red, blue)`], ["z-index", times], ["opacity", () => pick([times, shares])()], ["flex-grow", times], ["flex-shrink", times], ["animation-iteration-count", times]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });

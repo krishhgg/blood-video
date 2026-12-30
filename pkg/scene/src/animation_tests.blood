@@ -93,9 +93,9 @@ test "animations are where they are in Chromium" {
         let list = ["$name $n" for (name, n) in refused.entries()]
         list.sort()
         if bad.len() > 12 { bad.truncate(12) }
-        assert bad == []
+        assert std.text.join(bad, "\n") == ""
         // Transforms that do not fit together, and pictures that turn into others.
-        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1092 right with 11307 values, refused: background-image 4, transform 130"
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1147 right with 11437 values, refused: background-image 4, transform 130"
     }
 }
 
