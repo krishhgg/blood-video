@@ -35,15 +35,23 @@ priv struct LayoutBox {
     /// An absolute box that would be inline without that.
     was_inline: bool
     is_flex_item: bool = false
+    /// An inline element with blocks in it, see `as_block`.
+    holds_blocks: bool = false
+    /// Such an element has text or something else for a line in it too, or right beside it.
+    has_lines: bool = false
+    /// The nearest box around it that is not such an element.
+    block: u64 = 0
     /// The box of `html`, which holds its layers together: CSS 2.2, section 9.9.1.
     is_root: bool = false
     /// Whether the element at `place` draws anything of its own, see `is_decorated`.
     is_decorated: bool = false
     /// Its width is surely the same in every pass of a browser. See `mark_widths`.
     knows_width: bool = false
-    /// The inline elements with an opacity that this box is in, up to the page. They are not painted as groups,
-    /// so the painter has to report them.
-    faded_by: Vec<Option<bvideo.contract.SourcePos>> = []
+    /// An image or inline block in a line that is not right in the box around the line, but in an inline element.
+    is_in_element: bool = false
+    /// The nearest inline element around it in its line that has `position: relative`, as its place in the `looks`
+    /// of the paragraph. 0 if there is none. Absolute boxes refer to that element.
+    holder: u64 = 0
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content
@@ -57,7 +65,24 @@ priv struct LayoutBox {
 }
 
 /// `allows_classes` means that no class can have an effect.
-priv struct Builder { boxes: Vec<LayoutBox>, allows_classes: bool, matches: Matches, found: Findings, choices: Choices }
+priv struct Builder {
+    boxes: Vec<LayoutBox>
+    allows_classes: bool
+    matches: Matches
+    found: Findings
+    choices: Choices
+    /// The last character so far, as it is shown, for `capitalize`. Text goes on in and after an absolute box. At
+    /// the start of a box in the flow, an image or a line it is 0. `testdata/cases.tsv` has all of this.
+    last: u32 = 0
+    /// How many text nodes there are so far.
+    texts: u64 = 0
+    holders: Holders = Holders {}
+    /// The next box is an inline element with blocks in it.
+    holds_blocks: bool = false
+}
+
+/// Whether heights in % of the children refer to the box around this one.
+priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 
 /// The box at 0 is the element around the video, as large as the frame. If rules of the project have changed the page
 /// around the video, it is the picture itself, and the elements of the page have boxes too.
@@ -99,6 +124,11 @@ priv fn is_blank(text: str) -> bool {
     true
 }
 
+/// Whether a text makes a line. Spaces that `white-space` keeps do, but in a flex box they never make an item.
+priv fn has_effect(text: str, spaces: KeptSpaces, is_flex: bool) -> bool {
+    !is_blank(text) || (!is_flex && !text.is_empty() && match spaces { .Collapse => false, .KeepLines => text.contains("\n"), .Keep => true })
+}
+
 /// An element or a text that will be a box, or a part of a line.
 priv struct Made { place: u64, style: Style }
 
@@ -108,11 +138,15 @@ priv struct Made { place: u64, style: Style }
 /// them has a `Style` of its own, which is large: styles are in lists, and what needs one is in functions that end
 /// before the next level starts.
 priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
-    let (made, has_line) = styles_in(t, at, mut b)
-    if b.boxes[at].content == .Lines { return paragraph(t, images, faces, at, mut b) }
+    let (made, has_line, holders) = styles_in(t, at, mut b)
+    if b.boxes[at].content == .Lines { return paragraph(t, images, faces, at, .None, mut b) }
+    if !holders.is_empty() { check_holders(t, made, holders, at, mut b) }
+    let nth = 0u64
     let is_flex = b.boxes[at].content == .Flex
     // Places in `made`.
     let run: Vec<u64> = []
+    // The text nodes before the last box in the flow ended.
+    let texts = b.texts
     for i in 0..made.len() {
         let is_out = made[i].style.position == .Absolute
         if is_out && !is_flex && has_line { refuse_in_text(made[i].style, t.node(made[i].place).source, mut b.found) }
@@ -121,29 +155,41 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
             run.push(i)
             continue
         }
-        if is_flex || !is_out { close_run(t, images, faces, at, std.mem.take(mut run), mut made, mut b) }
+        if is_flex || !is_out { close_run(t, images, faces, at, texts, std.mem.take(mut run), mut made, mut b) }
+        if nth < holders.len() && holders[nth] == made[i].place {
+            b.holds_blocks = true
+            nth += 1
+        }
         add(t, images, faces, at, mut made[i], mut b)
+        if is_flex || !is_out { texts = b.texts }
     }
-    close_run(t, images, faces, at, run, mut made, mut b)
+    close_run(t, images, faces, at, texts, run, mut made, mut b)
 }
 
 /// The styles of the children of a box, and whether there is something among them that goes into a line. If there
-/// is nothing else, the box gets the lines.
-priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool) {
+/// is nothing else, the box gets the lines. Also the inline elements with blocks in them.
+priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool, Vec<u64>) {
     let is_flex = b.boxes[at].content == .Flex
     let made: Vec<Made> = []
     let has_block = false
+    let around = if b.boxes[at].holds_blocks { b.boxes[at].block } else { at }
+    let holders: Vec<u64> = []
     let has_line = false
     for place in t.children(b.boxes[at].place) {
         let n = t.node(place)
         if n.kind == .Text {
-            if !is_blank(n.text) { has_line = true }
+            if has_effect(n.text, b.boxes[at].style.text.spaces, is_flex) { has_line = true }
             made.push(Made { place, style: Style { display: .Inline } })
             continue
         }
         let style = style_of(n, place, b.matches, b.boxes[at].style, b.allows_classes, mut b.found)
         if style.display == .None { continue }
         if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
+        if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, b.matches, place, style) {
+            let has_text = holds_line(mut b.holders, t, b.matches, place, style)
+            style = as_block(move style, b.boxes[around].style.text, has_text, n.source, mut b.found)
+            holders.push(place)
+        }
         if style.position != .Absolute {
             if style.display.is_in_line() { has_line = true } else { has_block = true }
         }
@@ -153,17 +199,18 @@ priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool) {
         b.boxes[at].content = .Lines
         for m in made { b.boxes[at].inline.push(m.place) }
     }
-    (made, has_line)
+    (made, has_line, holders)
 }
 
 /// Puts loose text, inline elements and the absolute boxes among them into a box of their own. If
-/// there is only white space, the absolute boxes stay where they are.
-priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, run: Vec<u64>, mut made: Vec<Made>, mut b: Builder) {
+/// there is only white space, the absolute boxes stay where they are. There were `texts` text nodes at the end of the
+/// box before it.
+priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, texts: u64, run: Vec<u64>, mut made: Vec<Made>, mut b: Builder) {
     let blank = true
     let inline: Vec<u64> = []
     for i in run {
         let n = t.node(made[i].place)
-        if made[i].style.position != .Absolute && (n.kind != .Text || !is_blank(n.text)) { blank = false }
+        if made[i].style.position != .Absolute && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, b.boxes[at].content == .Flex)) { blank = false }
         inline.push(made[i].place)
     }
     if blank {
@@ -173,14 +220,14 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, r
         return
     }
     let box = open_anonymous(t, at, move inline, mut b)
-    paragraph(t, images, faces, box, mut b)
+    paragraph(t, images, faces, box, .Some(texts), mut b)
 }
 
 priv fn open_anonymous(t: Tree, at: u64, move inline: Vec<u64>, mut b: Builder) -> u64 {
     let style = Style { text: b.boxes[at].style.text.clone(), display: .Block }
     let isolated = b.boxes[at].content == .Flex
     b.boxes[at].children.push(b.boxes.len())
-    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, owner: at, was_inline: false, is_decorated: b.boxes[at].is_decorated, faded_by: b.boxes[at].faded_by.clone(), source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, owner: at, was_inline: false, is_decorated: b.boxes[at].is_decorated, source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
     b.boxes.len() - 1
 }
 
@@ -211,10 +258,13 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.justifies_self && moves {
         b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || style.is_button || style.position == .Absolute || is_in_flex
+    let isolated = style.clips || was_inline || style.is_button || style.position == .Absolute || is_in_flex
     let at = b.boxes.len()
+    let holds_blocks = std.mem.take(mut b.holds_blocks)
+    let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
+    if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     at
 }
 
@@ -233,19 +283,37 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,
-/// or that get the same one again. Children come after their parents.
+/// or that get the same one again. Finds `has_lines` too. Children come after their parents.
 priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
     let has_image = Vec.filled(boxes.len(), false)
     for i in 0..boxes.len() {
         let at = boxes.len() - 1 - i
         for child in boxes[at].children {
             if boxes[child].content is .Image { .. } || has_image[child] { has_image[at] = true }
+            if boxes[at].holds_blocks && (boxes[child].is_anonymous || boxes[child].has_lines) { boxes[at].has_lines = true }
         }
     }
     boxes[0].knows_width = true
     for at in 0..boxes.len() {
-        for child in boxes[at].children.clone() { boxes[child].knows_width = knows_width(boxes[child].style, boxes[at], has_image[child]) }
+        let children = boxes[at].children.clone()
+        for child in children { boxes[child].knows_width = knows_width(boxes[child].style, boxes[at], has_image[child]) }
+        mark_beside(at, children, mut boxes)
     }
+}
+
+/// Finds the inline elements with blocks in them that have text beside them, or that are at the edge of such a one.
+priv fn mark_beside(at: u64, children: Vec<u64>, mut boxes: Vec<LayoutBox>) {
+    let is_inside = boxes[at].holds_blocks && boxes[at].has_lines
+    let is_beside = is_inside
+    let last: Option<u64> = .None
+    for child in children {
+        if boxes[child].style.position == .Absolute { continue }
+        if boxes[child].is_anonymous && last is .Some(before) { boxes[before].has_lines = true }
+        if is_beside { boxes[child].has_lines = true }
+        is_beside = boxes[child].is_anonymous
+        last = .Some(child)
+    }
+    if is_inside && last is .Some(end) { boxes[end].has_lines = true }
 }
 
 priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
@@ -255,8 +323,9 @@ priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
         let shares = s.min_width.is_share() || s.max_width.is_share() || (s.border_box && (s.padding.b.is_share() || s.padding.d.is_share()))
         return s.width is .Set(.Px(_)) && !shares
     }
-    // The size of an image may count in one pass and not in another.
     if s.width != .Auto || !has_image { return true }
     if s.position == .Absolute { return s.inset.b != .Auto && s.inset.d != .Auto }
+    // It fits its contents, like the absolute box above. No layout showed yet that a button needs this too.
+    if s.is_button && parent.content != .Flex { return false }
     !is_column || ((s.align_self ?? p.align_items) == .Stretch && s.margin.b != .Auto && s.margin.d != .Auto)
 }

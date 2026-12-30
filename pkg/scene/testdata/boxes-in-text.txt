@@ -1,0 +1,888 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 81px; text-align: left"><span style="padding: 3px 0">T</span></div></div>
+0,0,40960,23040 0,0,5184,1728 0,-192,793,2112
+0,0,0,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 77px; text-align: left"><span style="padding: 3px 0">a</span></div></div>
+0,0,40960,23040 0,0,4928,1728 0,-192,647,2112
+0,0,0,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 93px; text-align: left"><span style="padding: 3px 0">T</span></div></div>
+0,0,40960,23040 0,0,5952,1728 0,-192,793,2112
+0,0,0,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 75px; text-align: right"><span style="">F. <span style="margin: 0 7px">T</span></span></div></div>
+0,0,40960,23040 0,0,4800,1728 1797,0,3003,1728 3559,0,793,1728
+0,2,1797,0,1314,1728 0,0,3559,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 86px; text-align: left"><span style=""><span style="margin: 0 -5px">AV</span> T</span></div></div>
+0,0,40960,23040 0,0,5504,1728 0,0,2082,1728 -320,0,1618,1728
+0,1,-320,0,1618,1728 0,1,978,0,1104,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 54px; text-align: right"><span style="">ab <span style="margin: 0 7px">11 V.</span></span></div></div>
+0,0,40960,23040 0,0,3456,5184 1643,0,1813,5184 1877,1728,1579,3456
+0,1,2112,0,1344,1728 0,1,2091,1728,1365,1728+3,4,1877,3456,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 29px; text-align: left">V V<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,1856,3456 876,1728,768,1728
+0,0,0,0,839,1728+2,2,0,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 25px; text-align: right">T x-y<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,1600,5184 832,3456,768,1728
+0,0,807,0,793,1728+2,3,431,1728,1169,1728+4,4,185,3456,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 25px; text-align: left">V. a V<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,1600,5184 876,3456,768,1728
+0,1,0,0,1080,1728+3,3,0,1728,647,1728+5,5,0,3456,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 52px; text-align: left"><span style="padding: 0 6px"></span>AV V</div></div>
+0,0,40960,23040 0,0,3328,3456 0,0,768,1728
+0,1,768,0,1581,1728+3,3,0,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 50px; text-align: right"><span style="padding: 0 6px"></span>V. 11</div></div>
+0,0,40960,23040 0,0,3200,3456 1301,0,768,1728
+0,1,2069,0,1131,1728+3,4,1835,1728,1365,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 72px; text-align: left"><span style="padding: 0 6px"></span>T AV V.</div></div>
+0,0,40960,23040 0,0,4608,3456 0,0,768,1728
+0,3,768,0,2660,1728+5,6,0,1728,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 49px; text-align: left">11 F.<span style="padding: 0 6px"></span><br /></div></div>
+0,0,40960,23040 0,0,3136,3456 1054,1728,768,1728
+0,1,0,0,1365,1728+3,4,0,1728,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 51px; text-align: right">T To<span style="padding: 0 6px"></span><br /></div></div>
+0,0,40960,23040 0,0,3264,3456 2496,1728,768,1728
+0,0,2471,0,793,1728+2,3,1076,1728,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 35px; text-align: left">a a<span style="padding: 0 6px"></span><span style="padding: 0 6px"></span><br /></div></div>
+0,0,40960,23040 0,0,2240,3456 647,1728,768,1728 1415,1728,768,1728
+0,0,0,0,647,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 45px; text-align: left">Yo F.<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,2880,1728 2781,0,768,1728
+0,4,0,0,2781,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 49px; text-align: right">To ab<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,3136,1728 3075,0,768,1728
+0,4,0,0,3075,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 55px; text-align: left">Yo x-y<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,3520,1728 3519,0,768,1728
+0,5,0,0,3519,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 54px; text-align: left"><span style="padding: 0 14px">x-y<br /></span></div></div>
+0,0,40960,23040 0,0,3456,1728 0,0,3584,1728
+0,2,896,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 73px; text-align: left">ab AV<span style="margin: 0 7px">V<br /></span></div></div>
+0,0,40960,23040 0,0,4672,1728 3697,0,876,1728
+0,4,0,0,3249,1728 0,0,3697,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 91px; text-align: left">x-y<span style="padding: 0 30px">F.<br /></span></div></div>
+0,0,40960,23040 0,0,5824,1728 1792,0,4894,1728
+0,2,0,0,1792,1728 0,1,3712,0,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 23px; text-align: right">11<span style="padding: 0 14px">V F. </span> To</div></div>
+0,0,40960,23040 0,0,1472,5184 0,0,3137,3456
+0,1,0,0,1365,1728 0,0,2261,0,876,1728+2,3,0,1728,1003,1728 1,2,52,3456,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 70px; text-align: left"><span style="padding: 0 14px">Yo F. </span> ab To</div></div>
+0,0,40960,23040 0,0,4480,3456 0,0,4521,1728
+0,4,896,0,2729,1728 1,5,0,1728,3075,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 66px; text-align: right"><span style="padding: 0 14px"> To Yo </span> x-y</div></div>
+0,0,40960,23040 0,0,4224,3456 0,0,4939,1728
+1,5,896,0,3147,1728 1,3,2432,1728,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 56px; text-align: right">ab T<span style="padding: 0 14px">x-y </span></div></div>
+0,0,40960,23040 0,0,3584,5184 1519,1728,2065,3456
+0,1,2240,0,1344,1728+3,3,726,1728,793,1728 0,1,2415,1728,1169,1728+2,2,2041,3456,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 48px; text-align: left">T<span style="padding: 0 12px 0 0">x-y </span></div></div>
+0,0,40960,23040 0,0,3072,3456 0,0,1925,3456
+0,0,0,0,756,1728 0,1,756,0,1169,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 68px; text-align: right">T <span style="padding: 0 5px"> ab V. </span></div></div>
+0,0,40960,23040 0,0,4352,3456 2688,0,1664,3456
+0,1,1584,0,1104,1728 1,2,3008,0,1344,1728+4,5,2901,1728,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 106px; text-align: right">x-y x-y F. <span style="margin: 0 7px">a <span style=""></span></span></div></div>
+0,0,40960,23040 0,0,6784,1728 5968,0,647,1728 6615,0,0,1728
+0,10,0,0,5520,1728 0,0,5968,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 45px; text-align: left">AV <span style="padding: 0 30px"> x-y a<span style="padding: 0 6px"></span></span></div></div>
+0,0,40960,23040 0,0,2880,5184 0,1728,4292,3456 1604,3456,768,1728
+0,1,0,0,1581,1728 1,2,1920,1728,1169,1728+3,5,0,3456,1604,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 94px; text-align: left">To To <span style="padding: 0 14px"> V.<span style="padding: 0 6px"></span></span></div></div>
+0,0,40960,23040 0,0,6016,1728 3462,0,3691,1728 5489,0,768,1728
+0,5,0,0,3462,1728 1,2,4358,0,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 111px; text-align: right"><span style="padding: 0 30px">To ab<span style="padding: 0 6px"></span></span><br /><br /></div></div>
+0,0,40960,23040 0,0,7104,5184 3072,0,4032,3456 4416,1728,768,1728
+0,1,5684,0,1420,1728+3,4,3072,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 22px; text-align: left">V <span style="margin: 0 -5px">V</span></div></div>
+0,0,40960,23040 0,0,1408,3456 -320,1728,876,1728
+0,0,0,0,839,1728 0,0,-320,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 68px; text-align: left"><span style="padding: 0 14px">x-y</span></div></div>
+0,0,40960,23040 0,0,4352,1728 0,0,3584,1728
+0,2,896,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 69px; text-align: left"><span style="padding: 0 14px">T V</span></div></div>
+0,0,40960,23040 0,0,4416,1728 0,0,3734,1728
+0,2,896,0,1942,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 29px; text-align: left">V <img src="lantern.png" style="width: 9px" /><span style="padding: 0 14px"></span>11 11</div></div>
+0,0,40960,23040 0,0,1856,5184 1150,912,576,432 1726,0,1792,1728
+0,1,0,0,1150,1728 0,1,0,1728,1365,1728+3,4,0,3456,1365,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 46px; text-align: right">F. <span style="padding: 0 12px 0 0">a</span><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"></span><img src="lantern.png" style="width: 9px" /></div></div>
+0,0,40960,23040 0,0,2944,3456 1314,0,1415,1728 2921,320,512,1728 2368,2640,576,432
+0,2,0,0,1314,1728 0,0,1314,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 72px; text-align: left"><span style="margin: 0 7px">a<br /></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1543,1728 448,0,647,1728
+0,0,448,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 32px; text-align: left"><span style="margin: 0 7px">V<br /></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1772,1728 448,0,876,1728
+0,0,448,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 28px; text-align: left"><span style="padding: 0 14px">V<br /></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1792,1728 0,0,2668,1728
+0,0,896,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 97px; text-align: left"><span style="margin: 0 7px">x-y</span></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,1594,3456 0,0,1617,3456
+0,1,448,0,1169,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 77px; text-align: left"><span style="margin: 0 -5px">x-y</span></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,849,3456 -320,0,1169,3456
+0,1,-320,0,1169,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 36px; text-align: right"><span style="margin: 0 7px">Yo V</span></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,1864,3456 448,0,1416,3456
+0,1,448,0,1416,1728+3,3,540,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 58px; text-align: left">x-y<span style="padding: 0 6px"></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1914,1728 1792,0,768,1728
+0,2,0,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 85px; text-align: left">V x-y<span style="margin: 0 7px"></span></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,2042,3456 2240,1728,0,1728
+0,0,0,0,839,1728+2,4,0,1728,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 30px; text-align: right">ab V<span style="padding: 0 6px"></span></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,1920,3456 1152,1728,768,1728
+0,1,576,0,1344,1728+3,3,276,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 46px; text-align: left"><span style="padding: 0 12px 0 0">x-y</span> <br /> <br /></div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,1914,5184 0,0,1415,3456
+0,1,0,0,1169,1728+2,2,0,1728,647,1728 - -
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 62px; text-align: right"><img src="lantern.png" style="width: 9px" /> <span style="padding: 0 5px">V x-y</span> <br /></div></div></div>
+0,0,40960,23040 0,0,0,6912 0,0,1466,6912 890,912,576,432 270,1728,1196,5184
+- 0,0,590,1728,876,1728+2,3,297,3456,1169,1728+4,4,499,5184,647,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 50px; text-align: left">Yo <span style="padding: 3px 0">F. <span style="padding: 0 14px">V. V</span></span> <span style="padding: 0 12px 0 0">To F.</span> <span style=""></span></div></div></div>
+0,0,40960,23040 0,0,0,10368 0,0,2188,10368 0,1536,1976,5568 0,3456,1976,3456 0,6912,1822,3456 1822,8640,0,1728
+0,1,0,0,1416,1728 0,1,0,1728,1003,1728 0,1,896,3456,1080,1728+3,3,0,5184,876,1728 - 0,1,0,6912,1420,1728+3,4,0,8640,1054,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 37px; text-align: left">V<span style="padding: 0 5px">a</span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,2163,1728 876,0,1287,1728
+0,0,0,0,876,1728 0,0,1196,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 103px; text-align: right">V<span style="margin: 0 7px">a</span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,2419,1728 1324,0,647,1728
+0,0,0,0,876,1728 0,0,1324,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 80px; text-align: right">a<span style="padding: 0 30px">T</span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,5120,1728 647,0,4633,1728
+0,0,0,0,647,1728 0,0,2567,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 50px; text-align: left"><span style="padding: 0 12px 0 0">T<br /></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1561,1728 0,0,1561,1728
+0,0,0,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 70px; text-align: left"><span style="padding: 0 12px 0 0">11<br /></span> a T To V</div></div></div>
+0,0,40960,23040 0,0,0,6912 0,0,2133,6912 0,0,2133,1728
+0,1,0,0,1365,1728 1,3,0,1728,1750,1728+5,6,0,3456,1420,1728+8,8,0,5184,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 62px; text-align: left">To V. <span style="padding: 0 12px 0 0">T<br /></span> x-y T</div></div></div>
+0,0,40960,23040 0,0,0,10368 0,0,1561,10368 0,3456,1561,1728
+0,1,0,0,1420,1728+3,4,0,1728,1080,1728 0,0,0,3456,793,1728 1,2,0,5184,1169,1728+3,3,0,6912,647,1728+5,5,0,8640,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 49px; text-align: right"><span style="margin: 0 -5px">x-y To</span></div></div>
+0,0,40960,23040 0,0,3136,3456 1344,0,2112,3456
+0,2,1344,0,1792,1728+4,5,2036,1728,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 62px; text-align: right">T Yo <span style="margin: 0 -5px">a a</span></div></div>
+0,0,40960,23040 0,0,3968,3456 3321,0,967,3456
+0,4,810,0,2831,1728 0,0,3321,0,647,1728+2,2,3641,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 12px; text-align: right"><span style="margin: 0 7px">x-y</span></div></div>
+0,0,40960,23040 0,0,768,3456 0,0,1617,3456
+0,1,448,0,1169,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 34px; text-align: left"><span style="padding: 0 14px">x-y</span></div></div>
+0,0,40960,23040 0,0,2176,3456 0,0,2065,3456
+0,1,896,0,1169,1728+2,2,0,1728,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 24px; text-align: right"><span style="padding: 0 5px">V T</span></div></div>
+0,0,40960,23040 0,0,1536,3456 340,0,1196,3456
+0,0,660,0,876,1728+2,2,423,1728,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 41px; text-align: left">V<span style="padding: 0 5px"></span></div></div>
+0,0,40960,23040 0,0,2624,1728 876,0,640,1728
+0,0,0,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 24px; text-align: left">T<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,1536,1728 793,0,768,1728
+0,0,0,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 19px; text-align: left">V<span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,1216,1728 876,0,768,1728
+0,0,0,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 180px; text-align: left"><span style="margin: 2px"></span>a</div></div>
+0,0,40960,23040 0,0,11520,2560 128,64,0,2368
+0,0,256,64,1169,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 61px; text-align: left"><span style="margin: 0 7px"></span> T</div></div>
+0,0,40960,23040 0,0,3904,1728 448,0,0,1728
+1,1,896,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 46px; text-align: right"><span style="margin: 0 7px">V</span></div></div>
+0,0,40960,23040 0,0,2944,1728 1620,0,876,1728
+0,0,1620,0,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 19px; text-align: left"><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"><img src="lantern.png" style="width: 9px" /></span></div></div>
+0,0,40960,23040 0,0,1216,1728 192,320,1088,1728 448,1232,576,432
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 38px; text-align: left"><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"><img src="lantern.png" style="width: 9px" /></span></div></div>
+0,0,40960,23040 0,0,2432,1728 192,320,1088,1728 448,1232,576,432
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 90px; text-align: left"><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"><img src="lantern.png" style="width: 9px" /></span></div></div>
+0,0,40960,23040 0,0,5760,1728 192,320,1088,1728 448,1232,576,432
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 158px; text-align: left">W, F. <span style="position: relative; left: 3px"></span></div></div>
+0,0,40960,23040 0,0,10112,1728 2982,0,0,1728
+0,4,0,0,2790,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 224px; text-align: left"><span style="position: relative; left: 3px"></span>T T a T </div></div>
+0,0,40960,23040 0,0,14336,2560 192,64,0,2368
+0,6,0,64,5357,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 55px; text-align: left"><span style="position: relative; left: 3px"></span> Yo Te AV</div></div>
+0,0,40960,23040 0,0,3520,3840 192,64,0,1792
+1,5,0,64,3395,1792+7,8,0,1984,1728,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 100px; text-align: center"> the <span style="position: relative; top: 3px"> To</span></div></div>
+0,0,40960,23040 0,0,6400,1728 3581,192,1420,1728
+1,4,1399,0,2182,1728 1,2,3581,192,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 58px; text-align: left"><span style="position: relative; left: 3px; top: 5px; padding: 0 4px">a</span></div></div>
+0,0,40960,23040 0,0,3712,1728 192,320,1159,1728
+0,0,448,320,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 83px; text-align: left"><span style="position: relative; left: 3px; top: 5px; padding: 0 4px">V</span></div></div>
+0,0,40960,23040 0,0,5312,1728 192,320,1388,1728
+0,0,448,320,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 60px; text-align: right"> render AV <span style="position: relative; right: 10%">V</span></div></div>
+0,0,40960,23040 0,0,3840,2816 2755,1408,701,1408
+1,6,846,0,2994,1408+8,10,1625,1408,1514,1408 0,0,2755,1408,701,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 112px; text-align: right">T<span style="padding: 0 6px"></span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1561,1728 793,0,768,1728
+0,0,0,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 64px; text-align: left"><span style=""><span style="padding: 3px 0">To V</span></span> a</div></div>
+0,0,40960,23040 0,0,4096,1728 0,-192,2532,2112 0,-192,2532,2112
+0,3,0,0,2532,1728 0,1,2532,0,958,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 51px; text-align: left"><span style="">AV<span style="position: relative; left: 3px; top: 5px; padding: 0 4px">AV</span></span></div></div>
+0,0,40960,23040 0,0,3264,1728 0,0,3940,2048 1810,320,2130,1728
+0,1,0,0,1618,1728 0,1,2066,320,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 67px; text-align: left"><span style=""><span style="position: relative; left: 3px; top: 5px; padding: 0 4px">a AV</span></span></div></div>
+0,0,40960,23040 0,0,4288,1728 192,320,3064,1728 192,320,3064,1728
+0,3,448,320,2552,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 240px; text-align: right"><span style="padding: 0 6px; border: 1px solid red; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px; position: relative; bottom: 4px; left: 1px">F.<br /><span></span></span> <span style="padding: 3px 0"> <span style="padding: 2px 6px 4px 9.7px; border: 1px solid red; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px; position: relative; right: 10%">hum W, render LT</span> P. Yo 11</span><span style="padding: 3.3px; border: 2px solid blue; border-radius: 999px">P. <span style="margin: 0 0 0 8px; border: 2px solid blue; font-weight: 700"> x-y the AV</span></span> <span style="padding: 0 6px; border: 2px solid blue">LT</span> <span style="border-left: 4px solid red; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px">render</span></div></div>
+0,0,40960,23040 0,0,15360,7680 1535,-256,13889,3840 1535,1728,0,1792 326,1792,15034,4096 383,1792,12089,2304 3054,3565,9694,2470 5257,3776,7152,2048 13090,3776,2270,2048 10877,5824,4483,1792
+0,1,14510,-192,914,1792 - - 0,15,1067,1984,10957,1792 0,2,14008,1984,1352,1792+4,8,326,3904,2728,1792 0,2,3393,3904,1352,1792 1,10,5385,3904,6896,1792 0,0,12748,3904,342,1792 0,1,13602,3904,1246,1792 - 0,5,11133,5824,4227,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 180px; text-align: left"> the and/or F. Te<br /><span style="padding: 0.25em; margin: 2px; border: 1px solid red; border-left: 4px solid red; background-color: rgba(0, 200, 0, 0.3)"> <span style="padding: 3%; border-radius: 4px">(yes) hum F. F.</span></span> and/or the render render <span style="margin: 0 0 0 8px; border: 3px solid rgba(0, 0, 0, 0.4)"><span style="padding: 0.25em; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0">P. Ada W, Te<br /><span></span></span> P. W, LT </span>(yes) Yo</div></div>
+0,0,40960,23040 0,0,11520,23040 0,4688,10130,5920 0,4839,10130,5618 0,12672,8860,7872 0,12240,8860,8736 0,17984,0,2368
+1,13,0,64,10978,2368+15,16,0,2624,2007,2368 - 0,8,1161,5184,8969,2368+10,14,0,7744,2929,2368 0,6,3898,7744,6477,2368+8,17,0,10304,8974,2368+19,25,0,12864,6168,2368 0,1,7496,12864,1364,2368+3,11,0,15424,8459,2368 1,8,624,17984,5997,2368 0,7,0,20544,7092,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 76px; text-align: right"><span style="padding: 0 4px">Ada V. Te </span> <span style="">11 Yo</span>V To <span style="padding: 3px 0"></span></div></div>
+0,0,40960,23040 0,0,4864,5760 538,64,4326,3712 578,1984,4286,3712 4864,3712,0,2176
+0,5,794,64,4070,1792+7,9,1960,1984,1828,1792 - 0,1,4044,1984,820,1792+3,4,578,3904,1567,1792 0,3,2145,3904,2719,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 60px; text-align: center">Te “Hi”AV To To <span style="padding: 2px; border: 3px solid rgba(0, 0, 0, 0.4)">(yes)</span></div></div>
+0,0,40960,23040 0,0,3840,14400 0,11200,5188,3520
+0,1,778,0,2284,2880+3,8,0,2880,6718,2880+10,11,724,5760,2391,2880+13,14,724,8640,2391,2880 0,4,320,11520,4548,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 78px; text-align: left">V <span style="padding: 3px 0">a <span style="">Yo</span></span></div></div>
+0,0,40960,23040 0,0,4992,1728 1150,-192,2374,2112 2108,0,1416,1728
+0,1,0,0,1150,1728 0,1,1150,0,958,1728 0,1,2108,0,1416,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 480px; text-align: left"><span style="padding: 4px 10px; border: 1px solid red; background-color: rgba(0, 200, 0, 0.3); position: relative; left: 5.5px; top: -2.2px">11 P. LT</span> hum Yo AV <span style="padding: 0.1em 0.4em; background-color: rgba(0, 200, 0, 0.3); border-radius: 4px">long-awaited x-y</span> Ada To hum the well-known render LT To To To<br /></div></div>
+0,0,40960,23040 0,0,30720,2816 352,-460,4825,2048 10271,-102,8509,1612
+0,7,1056,-140,3417,1408 0,10,4825,0,5446,1408 0,15,10680,0,7691,1408 0,20,18780,0,10014,1408+21,44,0,1408,11787,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 180px; text-align: right"> W, a W, well-known AV <span style="padding: 3%">well-known hum To and/or </span> <span style="padding: 0.25em; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0; opacity: 0.5"> P. Te <span style="margin: 0.25em; background-color: rgba(0, 200, 0, 0.3)">Ada the Te </span></span></div></div>
+0,0,40960,23040 0,0,11520,6912 999,1383,10521,4146 2622,2944,8898,4480 4609,5184,6079,1728
+1,18,410,0,11110,1728+20,22,2602,1728,1892,1728 0,9,4839,1728,6681,1728+11,24,999,3456,8701,1728 - 1,2,10557,3456,963,1728+4,6,2622,5184,1667,1728 0,9,4609,5184,6079,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 114px; text-align: right"><span style="padding: 3px 0"></span> <span style="padding: 3px 0"></span> LT Yo W, VLT W, <span style="padding: 3px 0"></span> V Yo <br />LT</div></div></div>
+0,0,40960,23040 0,0,0,13824 0,0,2248,13824 875,-192,0,2112 875,-192,0,2112 2248,6720,0,2112
+- 1,2,875,0,1373,1728+4,5,832,1728,1416,1728+7,8,772,3456,1476,1728+10,12,0,5184,2248,1728+14,15,823,6912,1425,1728 1,1,1372,8640,876,1728+3,4,832,10368,1416,1728 0,1,875,12096,1373,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 100px; text-align: right">Ada x-y “Hi” the To W, render AV Te V <span style="padding: 3px 0; border: 3px solid rgba(0, 0, 0, 0.4); border-radius: 4px">V hum <span style="padding: 0 0 0 8px; background-color: #fd0">11 W,</span></span></div></div>
+0,0,40960,23040 0,0,6400,25920 387,16896,6013,9408 387,23040,5821,2880
+0,5,149,0,6251,2880+6,11,611,2880,5789,2880+13,18,335,5760,6065,2880+20,21,3914,8640,2486,2880+23,28,97,11520,6303,2880+30,34,930,14400,5470,2880+36,37,2796,17280,1937,2880 0,0,4925,17280,1475,2880+2,4,2036,20160,4364,2880 0,4,899,23040,5309,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 60px; text-align: left"><span style="border-left: 4px solid red; background-color: rgba(0, 200, 0, 0.3)">V AV</span> <span style="margin: 0 6px; background-color: #fd0">hum</span><br /> AV Ada “Hi” <span style="padding: 3px 0; background-color: rgba(0, 200, 0, 0.3)">Ada Yo</span></div></div>
+0,0,40960,23040 0,0,3840,20480 0,64,2333,4928 384,5184,3992,2368 0,15232,3501,5312
+0,0,256,64,1169,2368+2,3,0,2624,2333,2368 - 0,2,384,5184,3992,2368 1,2,0,7744,2333,2368+4,6,0,10304,3501,2368+8,11,0,12864,2935,2368 0,2,0,15424,3501,2368+4,5,0,17984,2116,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 100px; text-align: center"><span style="padding: 2px; border: 2px solid blue; position: relative; right: 10%">V well-known</span> <span style="padding: 12px; margin: 0 6px; border: 3px solid rgba(0, 0, 0, 0.4); border-left: 4px solid red"><span style="margin: 0 0 0 8px; border: 1px solid red">Ada</span> Te</span> AV P. Ada the</div></div>
+0,0,40960,23040 0,0,6400,15360 -529,-192,6177,5440 127,4224,5847,6848 2345,5120,3629,2496
+0,6,-273,64,5921,2368+7,11,-381,2624,5625,2368 - 0,2,2409,5184,3501,2368 1,2,127,7744,2007,2368 0,2,3478,7744,2795,2368+4,9,537,10304,5326,2368+11,13,1796,12864,2807,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 84px; text-align: right"><span style="padding: 0 0 0 9px"></span> <span style="padding: 3px 0">x-y</span></div></div></div>
+0,0,40960,23040 0,0,20480,1728 0,0,2368,1728 0,0,576,1728 576,-192,1792,2112
+- 0,2,576,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 100px; text-align: center">F. Ada Yo Te To and/or “Hi” 11 well-known 11 V “Hi” To Yo <span style="padding: 0 1px; border: 3px solid rgba(0, 0, 0, 0.4)">well-known</span></div></div>
+0,0,40960,23040 0,0,6400,37440 0,31488,6666,6144
+0,5,235,0,5929,2880+7,11,604,2880,5192,2880+13,14,2004,5760,2391,2880+16,21,36,8640,6328,2880+23,26,1068,11520,4263,2880+28,29,2050,14400,2299,2880+31,35,778,17280,4843,2880+36,40,0,20160,6410,2880+42,45,1082,23040,4235,2880+47,50,1068,25920,4263,2880+52,56,550,28800,5300,2880 0,4,906,31680,4843,2880+5,9,0,34560,6410,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 16px; max-width: 301.7px; text-align: left"><span style="margin: 3px 0">F. Ada<br /> </span> <span style="padding: 3px 0; margin: -4px 2px; background-color: #fd0">P.</span> x-y Yo AV<br />V and/or LT<br /></div></div></div>
+0,0,40960,23040 0,0,0,9600 0,0,3565,9600 0,64,3080,1472 128,1472,808,1856
+0,5,0,64,3080,1472 - - 0,1,128,1664,808,1472 0,3,1064,1664,1905,1472+5,9,0,3264,2910,1472 0,0,0,4864,693,1472+2,7,0,6464,3565,1472+9,10,0,8064,997,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 77px; text-align: center"><span style="padding: 3px 0"></span>“Hi”To Yo AV W, AV V. “Hi” F. P. <span style=""></span> </div></div>
+0,0,40960,23040 0,0,4928,23040 0,-192,0,3264 4381,20160,0,2880
+0,5,0,0,6654,2880+7,8,1271,2880,2385,2880+10,11,1101,5760,2726,2880+13,14,1221,8640,2486,2880+16,17,1101,11520,2726,2880+19,20,1512,14400,1904,2880+22,25,332,17280,4263,2880+27,31,547,20160,3834,2880 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 128px; text-align: right">11<br /><span style="padding: 0 12px 0 0"><span style="margin: 0 -5px 0 8px"> Yo Yo</span></span></div></div>
+0,0,40960,23040 0,0,8192,3456 4089,1728,4103,1728 4601,1728,3143,1728
+0,1,6827,0,1365,1728 1,5,4601,1728,3143,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 480px; text-align: center; padding: 3px 7.7px"><span style="padding: 0.1em 0.4em; border: 2px solid blue; border-radius: 999px; position: relative; right: 10%">F. render well-known</span> P. Ada Yo the (yes) a render V 11 Ada hum <span style="font-weight: 700">Te well-known</span></div></div>
+0,0,40960,23040 0,0,31704,4224 -1200,0,14449,2304 17611,2176,9652,1792
+0,19,-560,256,13169,1792 0,21,16321,256,13510,1792+23,42,4441,2176,13170,1792 0,12,17611,2176,9652,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: left"><span style="padding: 4px 10px; background-color: rgba(0, 200, 0, 0.3)">Ada AV <span style="padding: 0.1em 0.4em; background-color: rgba(0, 200, 0, 0.3)">V</span></span><br /> <span style="background-color: #fd0">render Ada V</span> Ada <span style="padding: 5px; background-color: #fd0; font-size: 80%">Yo a render 11</span></div></div>
+0,0,40960,23040 0,0,6400,11520 0,-192,5304,4224 0,1856,1890,2048 0,3904,4227,3712 0,7680,5476,4032
+0,5,640,64,4664,1792 0,0,512,1984,866,1792 - 0,5,0,3904,4227,1792+7,11,0,5824,3801,1792 1,4,0,7744,2936,1792 0,3,3256,8000,2220,1472+5,13,0,9920,4311,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 103px; text-align: left">To V<span style="padding: 0 12px 0 0">ab Yo</span> <span style="margin: 0 -5px 0 8px">11 To<br /></span></div></div>
+0,0,40960,23040 0,0,6592,3456 2466,0,3839,1728 512,1728,3096,1728
+0,3,0,0,2466,1728 0,4,2466,0,3071,1728 - 0,4,512,1728,3096,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 125px; text-align: left">a 11 <span style="margin: 0 -5px 0 8px">F.</span></div></div>
+0,0,40960,23040 0,0,8000,1728 3145,0,1054,1728
+0,4,0,0,2633,1728 0,1,3145,0,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 52px; text-align: left">V<img src="lantern.png" style="width: 9px" /> <span style="">a</span> <span style="padding: 3px 0">ab 11</span></div></div>
+0,0,40960,23040 0,0,3328,3456 876,912,576,432 1764,0,647,1728 0,1536,3020,2112
+0,0,0,0,876,1728 0,0,1452,0,312,1728 0,0,1764,0,647,1728 - 0,4,0,1728,3020,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 33.7px; max-width: 301.7px; text-align: left"><span style="padding: 4px 10px; background-color: #fd0; position: relative; right: 10%"> V a LT and/or</span> <span style="padding: 12px; margin: 0 1px">long-awaited V render and/or</span> hum <span style="padding: 0 7px 0 0; background-color: rgba(0, 200, 0, 0.3)">W, AV Ada Ada</span></div></div></div>
+0,0,40960,23040 0,0,0,32000 0,0,8792,32000 -879,-192,8146,6720 0,5696,8793,17344 0,22464,8089,9408
+1,6,-239,64,6165,3008+8,13,-879,3264,7506,3008 - 0,4,832,6464,5936,3008+5,11,0,9664,8793,3008+13,13,0,12864,1458,3008+15,20,0,16064,7120,3008+22,27,0,19264,7506,3008 1,4,0,22464,5557,3008 0,1,5557,22464,2532,3008+3,8,0,25664,7855,3008+10,12,0,28864,4369,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 100px; text-align: right"> V LT a V render and/or Yo <span style="padding: 2px 6px 4px 9.7px; margin: 0 auto; background-color: #fd0">11 hum long-awaited</span></div></div>
+0,0,40960,23040 0,0,6400,5632 8,2688,6392,3200
+1,8,2697,0,3703,1408+10,22,152,1408,6248,1408+24,26,985,2816,1382,1408 0,5,2987,2816,3413,1408+7,18,8,4224,6008,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 301.7px; text-align: left"> Te W, <span style="background-color: rgba(0, 200, 0, 0.3)"> Ada and/or <span style="margin: 3%; background-color: #fd0; border-radius: 999px">Yo</span></span><span style="opacity: 0.5">11 “Hi”</span></div></div>
+0,0,40960,23040 0,0,19308,1408 2703,0,7579,1408 8570,0,1133,1408 10282,0,3324,1408
+1,6,0,0,2703,1408 1,11,2703,0,5288,1408 0,1,8570,0,1133,1408 0,6,10282,0,3324,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 60px; text-align: right; line-height: 1.6">Ada x-y To Yo F. <span style="padding: 0 1px; border: 1px solid red; border-radius: 999px">Ada F.</span></div></div>
+0,0,40960,23040 0,0,3840,16584 211,11184,3629,5260
+0,2,339,192,3501,2368+4,6,1087,2956,2753,2368+8,9,1799,5720,2041,2368+11,15,29,8484,3811,2368 0,2,339,11248,3501,2368+4,5,2478,14012,1234,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 22px; text-align: left"><span style="padding: 0 12px 0 0"> 11 V. </span> <span style="padding: 0 0 0 9px">AV F. </span><span style="margin: 0 7px"> T </span></div></div></div>
+0,0,40960,23040 0,0,20480,8640 0,0,1408,8640 0,0,1899,3456 0,3456,2157,3456 448,6912,793,1728
+1,2,0,0,1365,1728+4,5,0,1728,1131,1728 - 0,1,576,3456,1581,1728+3,4,0,5184,1003,1728 1,1,448,6912,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 100px; text-align: right"> <span style="padding: 0 0 0 8px">“Hi” To</span> P. a<span style="padding: 0 6px; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0">Te hum</span></div></div>
+0,0,40960,23040 0,0,6400,3200 1584,64,3734,1472 1420,1472,4980,1856
+- 0,6,2096,64,3222,1472 0,2,5318,64,1082,1472+4,4,727,1664,693,1472 0,5,1996,1664,3828,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'Poppins'; font-size: 27px; max-width: 240px; text-align: right">Yo and/or<br /> <span style="border: 3px solid rgba(0, 0, 0, 0.4); background-color: rgba(0, 200, 0, 0.3)">To</span> <span style="padding: 12px; border: 2px solid blue; background-color: rgba(0, 200, 0, 0.3); position: relative; top: 3px">and/or To To</span></div></div></div>
+0,0,40960,23040 0,0,20480,7680 0,0,15360,7680 3059,2432,2425,2752 5946,1920,9414,6720
+0,8,6768,64,8592,2368 - 0,1,3251,2624,2041,2368 0,0,5484,2624,462,2368 0,8,6842,2816,8518,2368+10,11,12423,5376,2041,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 100px; text-align: right"> LT render Te W, W,<br /> Te render Ada AV F.“Hi” (yes) x-y 11 long-awaited hum W, F. <span style="padding: 12px; margin: 5px; border-radius: 999px">Te well-known “Hi” and/or </span></div></div>
+0,0,40960,23040 0,0,6400,41472 240,29184,6160,13056
+1,2,4547,0,1853,2304+4,9,1349,2304,5051,2304+11,15,2157,4608,4243,2304+17,18,4407,6912,1993,2304 1,2,4570,9216,1830,2304+4,9,1349,11520,5051,2304+11,16,816,13824,5584,2304+18,23,1663,16128,4737,2304+25,32,758,18432,5642,2304+33,36,3265,20736,3135,2304+38,42,2254,23040,4146,2304+43,49,407,25344,5993,2304+51,56,490,27648,5910,2304+58,60,1709,29952,1773,2304 0,1,4570,29952,1830,2304+3,7,2518,32256,3882,2304+8,12,1262,34560,5138,2304+14,17,2983,36864,3417,2304+19,24,240,39168,5072,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 29px; text-align: left"><span style="margin: 0 7px"><span style="">V</span></span>AV</div></div>
+0,0,40960,23040 0,0,1856,1728 448,0,876,1728 448,0,876,1728
+0,0,448,0,876,1728 0,1,1772,0,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 44px; text-align: left"><img src="lantern.png" style="width: 9px" /> <span style="margin: 0 -5px">AV</span> 11T V.</div></div>
+0,0,40960,23040 0,0,2816,5184 0,912,576,432 568,0,1618,1728
+0,0,576,0,312,1728 0,1,568,0,1618,1728 1,3,0,1728,2157,1728+5,6,0,3456,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: left"> Yo hum W, x-y a the 11 W,<br /> AV W, P. <span style="padding: 0.1em 0.4em; margin: 5px; border: 2px solid blue; background-color: #fd0">and/or V a and/or</span></div></div>
+0,0,40960,23040 0,0,6400,13440 0,7488,5416,6144
+1,6,0,64,4866,1792+8,15,0,1984,5091,1792+17,25,0,3904,5085,1792 1,8,0,5824,4925,1792 0,5,960,7744,4456,1792+7,9,0,9664,2073,1792+11,16,0,11584,4456,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 27px; max-width: 301.7px; text-align: right; padding: 3px 7.7px">F. Te <span style="background-color: rgba(0, 200, 0, 0.3); border-radius: 4px"><span style="padding: 0.1em 0.4em; margin: 0.1em 0.4em; border-radius: 4px; position: relative; bottom: 4px; left: 1px; opacity: 0.5">(yes)<br /></span></span> F. “Hi” To Ada F.</div></div></div>
+0,0,40960,23040 0,0,20480,4992 0,0,13613,4992 6712,192,6409,2304 7467,-236,5027,2648
+0,5,2689,192,4023,2304 0,4,8158,-64,3645,2304 1,17,492,2496,12629,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 78px; text-align: left"><img src="lantern.png" style="width: 9px" /> <br /><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"><span style="margin: 0 7px">To</span></span></div></div>
+0,0,40960,23040 0,0,4992,3456 0,912,576,432 192,2048,2828,1728 896,2048,1420,1728
+- 0,1,896,2048,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 301.7px; text-align: right">AV AV 11 W, P. <span style="margin: 0 6px; border-left: 4px solid red; background-color: #fd0; position: relative; right: 10%">Te “Hi”</span></div></div>
+0,0,40960,23040 0,0,19308,1728 12592,0,4402,1728
+0,14,5745,0,8393,1728 0,6,12848,0,4146,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 180px; text-align: right">AV a 11 LT To Yo Ada x-y <span style="padding: 0 1px; border: 1px solid red; background-color: #fd0; position: relative">hum the a long-awaited</span></div></div>
+0,0,40960,23040 0,0,11520,4800 3032,1600,8488,3200
+0,22,287,64,11233,1472+23,24,2182,1664,850,1472 0,14,3160,1664,8360,1472+15,21,7216,3264,4176,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 92px; text-align: right">F. ab ab To<span style="padding: 3px 0">T</span></div></div>
+0,0,40960,23040 0,0,5888,3456 5095,1536,793,2112
+0,7,1575,0,4313,1728+9,10,3675,1728,1420,1728 0,0,5095,1728,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 133.3px; text-align: left"> and/or AV well-known long-awaited <span style="padding: 3%; background-color: #fd0">Ada LT Te LT</span> <span style="padding: 3%; margin: 3px 0; background-color: #fd0; border-radius: 999px; font-family: 'Poppins'">well-known Ada well-known </span></div></div>
+0,0,40960,23040 0,0,8531,36160 0,14145,6848,6270 0,19969,7273,16318
+1,6,0,0,6328,2880+8,15,0,2880,8029,2880+16,20,0,5760,6410,2880+22,26,0,8640,5173,2880+27,33,0,11520,7478,2880 0,5,255,14400,6593,2880+7,11,0,17280,5119,2880 - 0,4,255,20224,5354,3008+5,9,0,23424,7018,3008+11,13,0,26624,4369,3008+15,19,0,29824,5354,3008+20,24,0,33024,7018,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 20px; max-width: 230px; text-align: left">W,<span style="padding: 3px 0"></span> <span style="padding: 3px 0"></span> <span style=""></span> <span style="background-color: #fd0; padding: 0 4px"> Ada Ada V.</span> Toa P. <span style="position: relative; left: 3px"></span> </div></div></div>
+0,0,40960,23040 0,0,0,11520 0,0,2850,11520 1503,-128,0,2176 1503,-128,0,2176 1503,64,0,1792 0,1984,2850,5632 1202,9664,0,1792
+0,1,0,64,1503,1792 - - - 1,3,256,1984,2594,1792+5,7,0,3904,2594,1792+9,10,0,5824,1135,1792 1,3,0,7744,2377,1792+5,6,0,9664,1010,1792 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 240px; text-align: right; line-height: 1.6">well-known the <span style="padding: 2px 6px 4px 9.7px; margin: 0.25em; background-color: rgba(0, 200, 0, 0.3)">Ada (yes) LT</span></div></div>
+0,0,40960,23040 0,0,15360,4096 9498,0,5862,4160
+0,14,5,128,9173,1728 0,8,10118,128,5242,1728+10,11,13283,2176,1373,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 106px; text-align: left">V <span style="margin: 0 7px"> V<span style="margin: 0 -5px 0 8px"><span style="padding: 0 0 0 19px">AV Yo</span></span></span></div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,4633,5184 0,1728,4633,3456 0,1728,4633,3456 0,1728,4633,3456
+0,0,0,0,839,1728 1,1,448,1728,876,1728 0,1,3052,1728,1581,1728+3,4,0,3456,1416,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 480px; text-align: left"><span style="padding: 5px; border: 1px solid red; border-radius: 999px; font-size: 1.3em">AV</span> W, long-awaited hum</div></div>
+0,0,40960,23040 0,0,30720,1984 0,-320,2565,2624
+0,1,384,64,1797,1856 0,19,2565,384,11383,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 16px; max-width: 480px; text-align: left"> LTV To 11 (yes) P. <span style="border: 1px solid red">F.</span> render</div></div></div>
+0,0,40960,23040 0,0,20480,1408 0,0,12342,1408 8129,-64,971,1536
+1,19,0,0,8129,1408 0,1,8193,0,843,1408 0,6,9100,0,3242,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 69px; text-align: right">a AV To P. 11<span style=""></span><span style="font-size: 80%">Te To “Hi” </span> <span style="position: relative; left: 3px"></span> To x-y a<span style="border: 1px solid red">x-y</span> V V </div></div>
+0,0,40960,23040 0,0,4416,28800 2589,8640,0,2880 1005,9088,3411,8064 4608,14400,0,2880 1269,22976,3147,3008
+0,3,119,0,4297,2880+5,6,2025,2880,2391,2880+8,9,2794,5760,1622,2880+11,12,290,8640,2299,2880 0,1,2589,9088,1827,2304+3,4,2502,11968,1914,2304+6,9,1005,14848,3411,2304 - 1,2,2025,17280,2391,2880+4,6,1397,20160,3019,2880+8,8,180,23040,1089,2880 0,2,1333,23040,3019,2880 1,3,1067,25920,3349,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 301.7px; text-align: left; letter-spacing: 1px"> P. <span style="padding: 3px 0">(yes) </span>To</div></div>
+0,0,40960,23040 0,0,19308,2560 2017,-128,5361,2752
+1,3,0,64,2017,2368 0,5,2017,64,5361,2368 0,1,7378,64,2169,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 480px; text-align: left; letter-spacing: 1px; padding: 3px 7.7px"><span style="margin: 2px; border: 1px solid red; background-color: #fd0">well-known “Hi”</span> <span style="padding: 2px 6px 4px 9.7px; border-radius: 4px">Te the F.</span> <span style="margin: 0 6px; background-color: rgba(0, 200, 0, 0.3)">AV</span><br /> 11 x-y</div></div>
+0,0,40960,23040 0,0,31704,3200 620,128,8665,1536 9726,64,5501,1792 15924,192,1423,1408
+0,14,684,192,8537,1408 0,0,9413,192,313,1408 0,8,10346,192,4497,1408 0,0,15227,192,313,1408 0,1,15924,192,1423,1408 1,6,492,1600,3159,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 65px; text-align: right"><span style="padding: 3px 0"></span></div></div></div>
+0,0,40960,23040 0,0,0,0 0,0,0,0 0,0,0,0
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 51px; text-align: center; background-color: #eee">x-y T<span style="padding: 12px; margin: 5px"></span><span style="border-left: 4px solid red"></span>W, V. <span style="border: 1px solid red"> F.</span> </div></div>
+0,0,40960,23040 0,0,3264,5184 1113,960,1536,3264 2969,1728,256,1728 1736,3392,1182,1856
+0,2,736,0,1792,1728+4,4,0,1728,793,1728 0,1,3225,1728,1476,1728+3,5,345,3456,1391,1728 1,2,1800,3456,1054,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: right"><span style="border-radius: 999px; position: relative; bottom: 4px; left: 1px">F.<br /></span> <span style="border: 3px solid rgba(0, 0, 0, 0.4); border-left: 4px solid red">V</span> Te Ada (yes) the Ada <span style="padding: 0 7px 0 0; position: relative; top: 3px">“Hi”</span> LT</div></div>
+0,0,40960,23040 0,0,6400,9600 5550,-192,914,1792 323,1792,1314,2176 3778,6016,2622,1792
+0,1,5550,-192,914,1792 - 0,0,579,1984,866,1792 0,6,1637,1984,4763,1792+8,16,634,3904,5766,1792+18,21,842,5824,2936,1792 0,3,3778,6016,2174,1792 1,2,5154,7744,1246,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 100px; text-align: right; padding: 3px 7.7px"> <span style="padding: 3px 0; border: 2px solid blue; background-color: rgba(0, 200, 0, 0.3)">F.</span> and/or <span style=""></span> V x-y P. Te <span style="padding: 0 1px">well-known Yo and/or Te <span style="background-color: #fd0">AV well-known Yo</span> a “Hi”</span></div></div>
+0,0,40960,23040 0,0,7384,8832 1618,-128,1099,2048 6191,192,0,1408 1028,1600,5864,7040 1547,4416,5345,4224
+- 0,1,1746,192,843,1408 0,7,2717,192,3474,1408 1,1,6191,192,701,1408+3,12,534,1600,3994,1408 0,4,4592,1600,2300,1408+5,12,2466,3008,4426,1408+14,23,1028,4416,4569,1408 0,1,5597,4416,1295,1408+3,12,1547,5824,5345,1408+14,15,2696,7232,1133,1408 0,6,3829,7232,2999,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 100px; text-align: right"><span style="padding: 3px 0"><img src="lantern.png" style="width: 9px" /></span>AV <span style="position: relative; left: 3px; top: 5px; padding: 0 4px">a ab</span></div></div></div>
+0,0,40960,23040 0,0,0,6912 0,0,1600,6912 1024,-192,576,2112 1024,912,576,432 192,3776,1600,3456
+0,1,19,1728,1581,1728 0,0,1145,3776,647,1728+2,3,192,5504,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 180px; text-align: left">x-y Ada long-awaited P. F. x-y <span style="padding: 0.25em; opacity: 0.5">V</span> a LT <span style="">the (yes) well-known well-known</span> <span style="margin: 2px">hum</span></div></div>
+0,0,40960,23040 0,0,11520,5632 2734,1152,1213,1920 0,1408,10938,2816 128,4224,2073,1408
+0,22,0,0,10683,1408+24,30,0,1408,2734,1408 0,0,2990,1408,701,1408 0,5,3947,1408,2362,1408 0,8,6309,1408,3905,1408+10,30,0,2816,10938,1408 - 0,2,128,4224,2073,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 240px; text-align: left; line-height: 1.6"> long-awaited and/or <span style="padding: 3px 0; margin: 2px 6px 4px 9.7px; border: 1px solid red">long-awaited LT well-known </span> “Hi” x-y <span style="padding: 2px 6px 4px 9.7px"> and/or Te Ada “Hi”</span></div></div>
+0,0,40960,23040 0,0,15360,8192 0,1920,13063,4288 0,4096,13836,4160
+1,19,0,128,11578,1728 0,20,684,2176,12379,1728+21,26,0,4224,4117,1728 1,9,4565,4224,4894,1728 1,6,10079,4224,3757,1728+8,18,0,6272,6664,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 27px; text-align: left"><span style="margin: 0 7px">Yo</span> V <br /></div></div>
+0,0,40960,23040 0,0,1728,3456 448,0,1416,1728
+0,1,448,0,1416,1728 1,1,0,1728,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 60px; text-align: left; padding: 3px 7.7px">(yes) a To hum <span style="padding: 3.3px; background-color: #fd0; border-radius: 999px">a Ada <span style="border: 2px solid blue; opacity: 0.5">hum F. hum Ada</span></span></div></div>
+0,0,40960,23040 0,0,4824,21120 492,6893,3626,14246 492,11584,3626,9472
+0,4,492,192,3645,2304+6,9,492,2496,3209,2304+11,13,492,4800,3498,2304 0,0,703,7104,873,2304+2,4,492,9408,3012,2304 0,2,620,11712,3498,2304+4,5,492,14016,1423,2304+7,9,492,16320,3498,2304+11,13,492,18624,3012,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 13px; text-align: left"><img src="lantern.png" style="width: 9px" /><br /> <span style="padding: 3px 0">V<br /></span> <img src="lantern.png" style="width: 9px" /></div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,832,5184 0,912,576,432 0,1536,876,2112 0,4368,576,432
+- 0,0,0,1728,876,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 94px; text-align: left"><span style="margin: 0 7px">AV<br /></span><br /></div></div></div>
+0,0,40960,23040 0,0,20480,3456 0,0,2514,3456 448,0,1618,1728
+0,1,448,0,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 301.7px; text-align: left"><span style="padding: 5px; border-radius: 4px; font-weight: 700; opacity: 0.5">a render</span> <span style="padding: 0.1em 0.4em; border-left: 4px solid red">well-known F. x-y the</span> LT render F. P. <span style="padding: 0 1px">and/or x-y Te</span></div></div>
+0,0,40960,23040 0,0,19308,2816 0,-320,4743,2048 4992,-102,10897,1612 5271,1408,6150,1408
+0,7,320,0,4103,1408 0,0,4743,0,249,1408 0,20,5657,0,9823,1408 0,2,15889,0,1347,1408+4,16,0,1408,5271,1408 0,12,5335,1408,6022,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 480px; text-align: center">W, hum “Hi” LT Ada well-known the 11 To F. a <span style="padding: 5px; border: 1px solid red; border-radius: 999px">W,</span></div></div>
+0,0,40960,23040 0,0,30720,6400 24158,2880,3300,3776
+0,23,2425,64,25870,3008+24,44,3261,3264,20897,3008 0,1,24542,3264,2532,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 43px; text-align: left"><span style="margin: 0 7px"> F. a</span> V.</div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,1451,5184 0,0,1451,3456
+1,2,448,0,1003,1728+4,4,0,1728,647,1728 1,2,0,3456,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 60px; text-align: center"> LT AV “Hi” V<br /> F. V a and/or <span style="margin: -3px; background-color: #fd0; border-radius: 4px; font-weight: 700">hum LT (yes) Te</span></div></div>
+0,0,40960,23040 0,0,3840,28160 -192,17984,4962,10048
+1,2,1079,64,1682,2368+4,5,753,2624,2333,2368+7,10,452,5184,2935,2368+12,12,1335,7744,1169,2368 1,4,488,10304,2864,2368+6,6,1335,12864,1169,2368+8,13,0,15424,6016,2368 0,2,-192,17984,4160,2368+4,5,997,20544,1846,2368+7,11,0,23104,4770,2368+13,14,973,25664,2086,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 99px; text-align: right"><span style="padding: 0 12px 0 0">Yo<br /></span><span style="margin: 0 7px">V.<span style="padding: 0 12px 0 0">T</span></span>AV V</div></div></div>
+0,0,40960,23040 0,0,20480,3456 0,0,6256,3456 4072,0,2184,1728 448,1728,2629,1728 1516,1728,1561,1728
+0,1,4072,0,1416,1728 0,1,448,1728,1068,1728 0,0,1516,1728,793,1728 0,3,3525,1728,2731,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 480px; text-align: left"><span style="padding: 0 0 0 8px; margin: 0 6px; font-size: 80%">F.</span> hum and/or the Yo F. <span style="margin: 12px; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px">“Hi” V Ada a</span> Ada LT (yes) V LT</div></div>
+0,0,40960,23040 0,0,30720,5120 384,384,1499,1984 0,64,30492,4928
+0,1,896,384,987,1984 0,21,2267,64,18931,2368 0,9,21966,64,8526,2368+11,11,0,2624,1169,2368 0,17,1937,2624,14854,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 301.7px; text-align: right"> <span style="padding: 0.1em 0.4em; border: 1px solid red; background-color: #fd0">P.</span> To long-awaited Ada and/or</div></div>
+0,0,40960,23040 0,0,19308,9600 6120,-215,3554,3566
+- 0,1,7046,64,1702,3008 0,8,9674,64,9634,3008+9,19,5572,3264,13736,3008+21,26,11802,6464,7506,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 240px; text-align: left; padding: 3px 7.7px">a P. <span style="padding: 3%; border-radius: 999px">hum LT a long-awaited</span> <span style="font-family: 'Poppins'">V LT To (yes)</span> the render To Ada the Te (yes)</div></div>
+0,0,40960,23040 0,0,16344,7488 492,-268,11254,4440 5704,1984,7993,1792
+0,4,492,192,2180,1728 0,13,3132,192,8614,1728+14,20,492,1984,4440,1728 0,0,5392,1984,312,1728 0,12,5704,1984,7993,1792 1,24,492,3840,14019,1728+26,30,492,5568,2700,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: center"> x-y hum AV Yo AV long-awaited Yo hum Yo render hum and/or Yo <span style="padding: 12px; background-color: rgba(0, 200, 0, 0.3)">hum AV (yes) To </span></div></div>
+0,0,40960,23040 0,0,6400,19200 216,14656,5967,5248
+1,7,531,64,5338,1792+9,16,346,1984,5707,1792+18,22,1438,3904,3524,1792+23,29,590,5824,5220,1792+31,36,767,7744,4866,1792+38,46,132,9664,6136,1792+48,50,1721,11584,2957,1792+52,60,17,13504,6365,1792 0,5,1070,15424,5027,1792+7,14,216,17344,5199,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 40px; text-align: right"><span style="margin: 0 7px"> Yo<br /></span><br /><span style="padding: 0 0 0 9px"> V. a </span></div></div></div>
+0,0,40960,23040 0,0,20480,6912 0,0,2560,6912 696,0,1416,1728 853,3456,1707,3456
+1,2,696,0,1416,1728 1,2,1429,3456,1131,1728+4,4,1913,5184,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 240px; text-align: center">F. <span style="padding: 2px 6px 4px 9.7px; margin: 0 0 0 8px; border: 1px solid red; background-color: rgba(0, 200, 0, 0.3)">a</span> <span style="padding: 12px; margin: 12px"><span style="padding: 12px; margin: 2px; border: 2px solid blue">LT</span> well-known</span></div></div>
+0,0,40960,23040 0,0,15360,3200 3690,-128,1825,1984 5245,-704,7942,4608 7453,-832,2789,3264
+0,2,2173,64,1005,1472 0,0,4374,64,693,1472 0,0,5515,64,274,1472 0,1,8349,64,997,1472 0,5,10370,64,2817,1472+6,10,5245,1664,3334,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 22px; text-align: right"><span style="margin: 0 7px">V</span> <span style="padding: 0 12px 0 0"><span style="padding: 0 0 0 19px"> AV </span> T</span><span style="padding: 0 12px 0 0"> a AV</span></div></div>
+0,0,40960,23040 0,0,1408,8640 448,0,876,1728 0,1728,2797,3456 0,1728,2797,1728 0,5184,2386,3456
+0,0,448,0,876,1728 - 1,2,1216,1728,1581,1728 1,1,0,3456,793,1728 1,1,761,5184,647,1728+3,4,0,6912,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'Poppins'; font-size: 16px; max-width: 100px; text-align: right"> (yes) W, F. <span style="padding: 2px; background-color: rgba(0, 200, 0, 0.3); position: relative; right: 10%">P. (yes) Te AV</span> W, (yes) theTo AV W, 11</div></div></div>
+0,0,40960,23040 0,0,20480,8000 0,0,6400,8000 -162,-64,5922,3328
+1,12,34,64,5430,1472 0,1,4952,64,808,1472+3,13,-162,1664,5794,1472 1,8,2248,3264,4152,1472+10,20,396,4864,6004,1472+22,23,5744,6464,656,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 60px; text-align: left; padding: 3px 7.7px">“Hi” Ada <span style="padding: 3px 0; margin: 3px 0; border: 2px solid blue; border-radius: 4px; position: relative"><span style="margin: 3.3px; border-radius: 999px">render V</span> render V well-known</span></div></div>
+0,0,40960,23040 0,0,4824,10240 492,2688,3333,7680 492,3008,3333,2816
+0,3,492,192,1984,1408+5,7,492,1600,1785,1408 0,5,831,3008,2994,1408+7,7,492,4416,701,1408 1,6,492,5824,2994,1408+8,14,492,7232,3220,1408+15,19,492,8640,3045,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 133.3px; text-align: left"> <span style="border: 3px solid rgba(0, 0, 0, 0.4); position: relative">11</span> <span style="padding: 0 1px; background-color: #fd0">(yes)</span> <span style="padding: 3px 0; background-color: #fd0; position: relative; left: 5.5px; top: -2.2px">“Hi” To Yo x-y</span></div></div>
+0,0,40960,23040 0,0,8531,3456 0,-192,1749,2112 2061,0,2828,1728 352,-332,7680,3840
+- 0,1,192,0,1365,1728 0,0,1749,0,312,1728 0,4,2125,0,2700,1728 0,0,4889,0,260,1728 0,3,5501,-140,2531,1728+5,13,352,1588,5250,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 16px; max-width: 301.7px; text-align: right"><span style="padding: 0 7px 0 0; margin: 5px; border: 2px solid blue"><span style="padding: 0.1em 0.4em; border: 2px solid blue; border-left: 4px solid red"><span style="padding: 3.3px; line-height: 2">AV “Hi”</span></span> (yes) 11 To</span> 11 Te P. long-awaited and/or “Hi” W, and/or Te</div></div></div>
+0,0,40960,23040 0,0,0,18496 0,0,4176,18496 571,128,3605,7232 1689,26,2487,3980 1689,45,2487,3942
+0,1,2793,256,1383,1472+3,6,1689,2304,1739,1472 1,8,571,4160,3605,1472+10,11,1141,5760,1210,1472 0,2,3247,5760,929,1472+4,8,1905,7360,2271,1472+10,14,1356,8960,2820,1472+15,21,0,10560,4176,1472+23,28,611,12160,3565,1472+30,36,961,13760,3215,1472+38,43,611,15360,3565,1472+45,46,2987,16960,1189,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 16px; max-width: 301.7px; text-align: center">To “Hi” a F. and/or “Hi” AV F. long-awaited AV P. W, P. F. hum To <span style="padding: 0 0 0 8px; border: 1px solid red; border-left: 4px solid red; background-color: rgba(0, 200, 0, 0.3); border-radius: 4px; position: relative; left: 5.5px; top: -2.2px">x-y</span></div></div></div>
+0,0,40960,23040 0,0,20480,2816 0,0,19308,2816 15570,1204,2266,1536
+0,35,1734,0,15840,1408+36,65,1823,1408,13395,1408 0,2,16338,1268,1434,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 81px; text-align: left">T<br /><span style="margin: 0 7px"> V. x-y </span></div></div>
+0,0,40960,23040 0,0,5184,3456 448,1728,3183,1728
+0,0,0,0,793,1728 1,6,448,1728,3183,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 100px; text-align: left"> F. x-y “Hi” V <span style="padding: 12px; margin: 0.1em 0.4em; line-height: 2">Yo render V F.</span></div></div>
+0,0,40960,23040 0,0,6400,9408 0,1344,4854,8384
+1,11,0,0,5845,1728+13,14,0,2112,1150,1728 0,1,2430,2112,1416,1728+3,10,0,4672,4854,1728+12,13,0,7232,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 79px; text-align: right"><span style="margin: 0 7px">ab</span></div></div>
+0,0,40960,23040 0,0,5056,1728 3264,0,1344,1728
+0,1,3264,0,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 27px; max-width: 480px; text-align: right">well-known <span style="padding: 2px; margin: 0 0 0 8px; border: 1px solid red">P. render To render <span style="padding: 2px 6px 4px 9.7px; border: 3px solid rgba(0, 0, 0, 0.4); position: relative">well-known hum W, LT</span></span> and/or</div></div></div>
+0,0,40960,23040 0,0,0,25344 0,0,5137,25344 0,4416,5138,18816 0,13504,5138,9984
+0,4,1255,0,3882,2304+5,9,0,2304,5138,2304 0,1,3837,4608,1300,2304+3,8,86,6912,5051,2304+10,11,3220,9216,1917,2304+13,18,86,11520,5051,2304 0,4,1255,13824,3882,2304+5,9,0,16128,5138,2304+11,13,1639,18432,3498,2304+15,19,173,20736,4196,2304 1,6,65,23040,5072,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 180px; text-align: left; letter-spacing: 1px"> <span style="padding: 0.25em; margin: 0 6px; background-color: rgba(0, 200, 0, 0.3)">a LT 11</span> <span style="border: 2px solid blue"> AV LT </span><br /> F. hum “Hi” V a “Hi”</div></div>
+0,0,40960,23040 0,0,11520,2816 384,-256,4165,1920 5246,-128,3188,1664
+- 0,6,640,0,3653,1408 0,0,4933,0,313,1408 1,5,5374,0,2932,1408 1,20,0,1408,10483,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 240px; text-align: right; padding: 3px 7.7px"> P. “Hi” well-known Yo AV a <span style="padding: 2px 6px 4px 9.7px; margin: -3px; font-family: 'Poppins'">(yes) the</span></div></div>
+0,0,40960,23040 0,0,16344,3584 10427,1728,5617,1856
+1,26,2734,256,13118,1472 0,8,11047,1856,4613,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 51px; text-align: left"><span style="margin: 0 7px">11</span> 11</div></div>
+0,0,40960,23040 0,0,3264,3456 448,0,1365,1728
+0,1,448,0,1365,1728 1,2,0,1728,1365,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 108px; text-align: right"><img src="lantern.png" style="width: 9px" /> <span style="margin: 0 7px">F. a</span> <span style="padding: 0 0 0 9px"><img src="lantern.png" style="width: 9px" /></span></div></div>
+0,0,40960,23040 0,0,6912,1728 1704,912,576,432 3040,0,1960,1728 5760,0,1152,1728 6336,912,576,432
+0,0,2280,0,312,1728 0,3,3040,0,1960,1728 0,0,5448,0,312,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 60px; text-align: left; padding: 3px 7.7px">a<br /><span style="padding: 3.3px; border: 2px solid blue; background-color: #fd0"> x-y the render</span> LT well-known Te W, hum</div></div>
+0,0,40960,23040 0,0,4824,25984 492,2477,6045,8166
+0,0,492,256,1169,2368 1,3,831,2816,2753,2368+5,7,492,5376,2807,2368+9,14,492,7936,5706,2368 1,2,492,10496,1682,2368+4,8,492,13056,4291,2368+9,13,492,15616,5625,2368+15,16,492,18176,2007,2368+18,19,492,20736,2029,2368+21,23,492,23296,3992,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 20px; max-width: 180px; text-align: right"> x-y hum Yo V x-y a (yes) <span style="padding: 4px 10px; margin: 0 6px; position: relative; right: 10%">Te LT render render</span> the hum</div></div></div>
+0,0,40960,23040 0,0,0,17280 0,0,5250,17280 -525,7488,5250,6144
+1,3,3210,64,2040,1792+5,10,384,1984,4866,1792+12,18,796,3904,4454,1792+20,24,1905,5824,3345,1792 0,4,1651,7744,3074,1792+6,11,498,9664,4227,1792+13,18,-525,11584,4227,1792 1,3,3171,13504,2079,1792+5,7,2293,15424,2957,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 301.7px; text-align: right"><span style="padding: 4px 10px; margin: 3px 0; background-color: #fd0">“Hi”</span> x-y the W, “Hi” <span style="margin: 5px">11 “Hi” long-awaited hum</span></div></div>
+0,0,40960,23040 0,0,19308,8640 3539,-256,5543,3392 6623,2880,12685,5760
+0,3,4179,0,4263,2880 0,10,9082,0,10226,2880+12,16,1678,2880,4701,2880 0,12,6699,2880,12609,2880+13,23,6623,5760,12365,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 180px; text-align: left"> <span style="padding: 5px; line-height: 2">well-known 11</span> 11 hum well-known well-known <span style="background-color: #fd0; border-radius: 999px"> To AV</span></div></div>
+0,0,40960,23040 0,0,11520,24628 0,320,9294,7962 0,18292,10141,6208
+- 0,4,320,640,5354,3008+5,12,0,4954,8974,3008 0,2,9294,4954,1956,3008+4,12,0,8692,10910,3008+13,17,0,11892,7018,3008+19,23,0,15092,5354,3008+24,29,0,18292,7594,3008 1,2,7594,18292,2547,3008+4,5,0,21492,2911,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 27px; max-width: 226px; text-align: right; background-color: #eee"><span style="padding: 0 4px">11 V.</span> <span style="border: 1px solid red"> AV AV</span> 11 11<span style="">P. To</span> </div></div></div>
+0,0,40960,23040 0,0,20480,4608 0,0,14464,4608 2698,0,4250,2304 7368,-64,4834,2432 10897,2304,3567,2304
+0,4,2954,0,3738,2304 0,0,6948,0,420,2304 1,5,7432,0,4706,2304 0,2,12202,0,2262,2304+4,5,9054,2304,1843,2304 0,4,10897,2304,3567,2304 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 180px; text-align: center"> <span style="padding: 0.1em 0.4em; border: 1px solid red; background-color: #fd0">W, Te AV</span> and/or <span style="padding: 12px; border: 3px solid rgba(0, 0, 0, 0.4); border-left: 4px solid red; border-radius: 999px; position: relative; right: 10%">V a </span> AV To LT F. 11 Yo Ada P. LT LT V</div></div>
+0,0,40960,23040 0,0,11520,14400 626,-279,10267,3438 5700,1920,5009,4800
+- 0,7,1552,0,8415,2880 1,7,0,2880,6852,2880 0,2,6724,2880,3025,2880 1,11,404,5760,10711,2880+13,21,1036,8640,9448,2880+23,32,1189,11520,9142,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 100px; text-align: left; line-height: 1.6"> <span style="padding: 5px; margin: -3px">hum a 11 P.</span> long-awaited a To LT <span style="border: 1px solid red"><span style="padding: 0 6px; background-color: #fd0; border-radius: 4px; position: relative">AV AV</span></span> <span style="padding: 0.1em 0.4em; border-radius: 4px">To AV To</span> W, hum long-awaited Te Yo V</div></div>
+0,0,40960,23040 0,0,6400,11466 -192,-256,5838,2048 0,3276,5240,3174 0,3340,5240,3046 0,4876,5031,3250
+- 0,10,128,64,5198,1408 1,12,0,1702,6008,1408+14,21,0,3340,3497,1408 0,1,3945,3340,1295,1408+3,4,0,4978,1295,1408 0,0,1743,4978,249,1408 0,4,2401,4978,2630,1408+6,7,0,6616,1136,1408 0,6,1545,6616,3710,1408+8,19,0,8254,6008,1408+21,27,0,9892,3386,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 301.7px; text-align: right"> <span style="padding: 3px 0; border: 3px solid rgba(0, 0, 0, 0.4)">(yes) F. hum</span> <span style="margin: -3px; border: 1px solid red; border-radius: 999px">Te “Hi” W,</span> Ada <span style="padding: 0 0 0 8px; border: 2px solid blue; border-radius: 4px">Te F. AV F.</span> (yes) “Hi” and/or LT F. To To W,</div></div>
+0,0,40960,23040 0,0,19308,14400 4597,-384,12031,3648 2263,-64,17045,5888 4448,2752,14860,6016
+- 0,11,4789,0,11647,2880 0,0,16628,0,524,2880 0,1,17024,0,2284,2880+3,9,2263,2880,7186,2880 0,4,9321,2880,4765,2880 0,4,14726,2880,4582,2880+6,10,4448,5760,4961,2880 0,10,9537,5760,9771,2880+12,29,2103,8640,17205,2880+31,32,16822,11520,2486,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 480px; text-align: center"><span style="padding: 0.25em"><span style="padding: 4px 10px; background-color: rgba(0, 200, 0, 0.3)">AV P. W,</span></span> <span style="border: 2px solid blue">Te Ada “Hi”</span> (yes) render Yo “Hi” W, <span style="padding: 0 7px 0 0; border: 2px solid blue; background-color: #fd0; font-size: 1.3em">LT LT hum</span> AV AV x-y AV</div></div>
+0,0,40960,23040 0,0,30720,4416 908,-256,6845,2432 1228,-192,6205,2304 8095,-64,7193,2048 6727,1856,8675,2560
+0,7,1868,64,4925,1792 0,0,7753,64,342,1792 0,10,8223,64,6937,1792 0,23,15288,64,14523,1792 0,8,6855,1984,7971,2304 0,12,15402,2368,8591,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 301.7px; text-align: right">W, Yo the long-awaited LT render 11 P. render W, <span style="border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0; border-radius: 999px; position: relative; left: 5.5px; top: -2.2px">well-known</span></div></div>
+0,0,40960,23040 0,0,19308,3456 12595,1396,7065,2112
+0,31,419,0,18889,1728+33,48,3556,1728,8687,1728 0,9,12787,1588,6681,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 240px; text-align: right; letter-spacing: 1px; white-space: nowrap"> 11 W, x-y W, “Hi” V Ada a and/or <span style="padding: 12px; margin: 2px; position: relative">hum F. W, W,</span>the</div></div>
+0,0,40960,23040 0,0,15360,1600 18155,-704,8626,3008
+1,33,0,64,18027,1472 0,11,18923,64,7090,1472 0,2,26909,64,1855,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 240px; text-align: right"><span style="padding: 4px 10px; margin: 4px 10px; border: 2px solid blue">LT</span> 11 and/or Yo<br /> W, <span style="padding: 3px 0; position: relative; bottom: 4px; left: 1px">11 a P. <span style="padding: 5px; border-left: 4px solid red; background-color: #fd0; font-size: 80%">V</span> AV x-y</span><br /> a 11 the well-known render</div></div>
+0,0,40960,23040 0,0,15360,6912 4340,-384,2909,2496 6000,1280,9424,2112 9856,1408,1597,2048
+0,1,5108,0,1373,1728 0,12,7889,0,7471,1728 1,3,4200,1728,1736,1728 0,7,6000,1472,3856,1728 0,0,10432,1728,701,1408 0,6,11453,1472,3971,1728 1,19,3865,3456,11495,1728+21,26,11618,5184,3742,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 47px; text-align: left"><span style="padding: 3px 0">To</span> <br /> <img src="lantern.png" style="width: 9px" /></div></div></div>
+0,0,40960,23040 0,0,0,3456 0,0,1420,3456 0,-192,1420,2112 0,2640,576,432
+0,1,0,0,1420,1728 - -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 75px; text-align: right; background-color: #eee"><span style="padding: 0 4px">x-y a </span>“Hi”<span style="border: 1px solid red">“Hi” W,</span><span style=""></span> <span style="">F.</span> F. 11 LT V. P.<br /><span style="background-color: #fd0; padding: 0 4px">To</span></div></div>
+0,0,40960,23040 0,0,4800,23040 1525,0,3275,5760 37,5696,8553,5888 2587,8640,0,2880 3111,8640,1689,2880 1897,20160,2903,2880
+0,2,1781,0,3019,2880+4,4,3455,2880,1089,2880 0,3,0,5760,4263,2880 0,3,4327,5760,4263,2880+5,6,37,8640,2486,2880 0,0,2587,8640,524,2880 0,1,3111,8640,1689,2880 1,5,289,11520,4511,2880+7,11,123,14400,4677,2880+13,14,3178,17280,1622,2880 0,1,2153,20160,2391,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 60px; text-align: left"><span style="padding: 0.1em 0.4em; border: 2px solid blue; background-color: rgba(0, 200, 0, 0.3); position: relative">x-y F. a</span>x-y long-awaited a P. To and/or AV F. <span style="margin: 3%; background-color: rgba(0, 200, 0, 0.3); position: relative; top: 3px">11 render</span><br /></div></div>
+0,0,40960,23040 0,0,3840,27648 0,-300,3239,7512 0,23232,5051,4608
+0,2,819,0,2420,2304+4,5,0,2304,1423,2304+7,7,0,4608,873,2304 0,1,1692,4608,1578,2304+2,2,0,6912,873,2304+4,8,0,9216,4146,2304+9,15,0,11520,5993,2304+17,20,0,13824,2523,2304+22,23,0,16128,1917,2304+25,30,0,18432,5072,2304+32,33,0,20736,2185,2304+35,37,0,23040,1773,2304 0,1,1888,23232,1843,2304+3,8,0,25536,5051,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 16px; max-width: 180px; text-align: center">LT 11 <span style="padding: 0.1em 0.4em; border: 2px solid blue">a AV AV P.</span> To Ada render “Hi” Yo LT 11 <span style="padding: 12px; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0">W, W,</span></div></div></div>
+0,0,40960,23040 0,0,0,15488 0,0,2993,15488 86,1178,2821,3276 426,11712,2141,4736
+0,4,277,0,2439,1408 0,3,744,1408,2041,1408+5,9,86,2816,2284,1408 1,2,928,4224,1136,1408+4,6,604,5632,1785,1408+8,13,0,7040,2994,1408+15,18,484,8448,2025,1408+20,24,256,9856,2480,1408+26,27,950,11264,1092,1408 0,1,1386,12672,1181,1408+3,4,426,14080,1181,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 180px; text-align: center"><span style="border-left: 4px solid red; background-color: #fd0; font-size: 80%">long-awaited a (yes) well-known</span> (yes) <span style="background-color: rgba(0, 200, 0, 0.3)">P. 11</span> <span style="margin: 0 6px; background-color: rgba(0, 200, 0, 0.3)">W, 11</span></div></div>
+0,0,40960,23040 0,0,11520,5760 177,320,11166,3392 3463,1984,7754,3712 5009,3904,2664,1792
+0,19,433,320,10910,1472+21,30,302,2240,5876,1472 0,6,6178,1984,4029,1792 0,1,10207,1984,1010,1792+3,4,3463,3904,820,1792 0,0,4283,3904,342,1792 0,4,5009,3904,2664,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 100px; text-align: right">long-awaited and/or (yes) <span style="padding: 0 7px 0 0; background-color: rgba(0, 200, 0, 0.3)">F.</span> render x-y <span style="padding: 12px; border: 1px solid red; background-color: rgba(0, 200, 0, 0.3)">To</span> V<br /></div></div>
+0,0,40960,23040 0,0,6400,5632 184,2816,1291,1408 2680,3392,2800,3072
+0,11,392,0,6008,1408+13,24,986,1408,5414,1408 0,1,184,2816,843,1408 0,10,1475,2816,4925,1408 0,1,3512,4224,1136,1408 0,1,5480,4224,920,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 32px; text-align: right">V. <span style="margin: 0 -5px"><span style="margin: 0 7px">11 To</span></span></div></div>
+0,0,40960,23040 0,0,2048,5184 235,1728,2133,3456 500,1728,1548,3456
+0,1,968,0,1080,1728 0,1,683,1728,1365,1728+3,4,500,3456,1420,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 41px; text-align: left">V. <br /> Yo <span style="margin: 0 7px">To ab</span></div></div>
+0,0,40960,23040 0,0,2624,6912 0,3456,1868,3456
+0,1,0,0,1131,1728 1,2,0,1728,1416,1728 0,1,448,3456,1420,1728+3,4,0,5184,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 240px; text-align: right"> W, render V well-known long-awaited <span style="padding: 3%; margin: 0 -5px; background-color: rgba(0, 200, 0, 0.3)">Yo 11</span></div></div>
+0,0,40960,23040 0,0,15360,3840 12032,1524,3648,2712
+1,22,395,64,14965,1792+24,36,3266,1984,9086,1792 0,4,12492,1984,2728,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 80px; text-align: right">x-y<span style="margin: 0 7px">x-y</span></div></div>
+0,0,40960,23040 0,0,5120,1728 2880,0,1792,1728
+0,2,640,0,1792,1728 0,2,2880,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 480px; text-align: right"><span style="padding: 0 7px 0 0; background-color: rgba(0, 200, 0, 0.3); position: relative">Ada hum F. P. <span style="margin: 0 0 0 8px; background-color: #fd0; border-radius: 999px">a Yo 11 LT</span> the P.</span> render <span style="padding: 3px 0; margin: 3.3px; border: 2px solid blue; background-color: #fd0">“Hi” “Hi” the hum</span></div></div>
+0,0,40960,23040 0,0,30720,4608 1114,0,24135,2304 12399,0,7738,2304 16346,1984,14163,2944
+0,13,1114,0,10773,2304 0,9,12399,0,7738,2304 0,6,20137,0,4664,2304 0,6,25249,0,5471,2304 0,16,16474,2304,13907,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 27px; max-width: 72px; text-align: center"><span style="border: 1px solid red">F. P.</span> “Hi” V x-yT </div></div></div>
+0,0,40960,23040 0,0,20480,9216 0,0,4608,9216 703,-64,3201,2432
+0,4,767,0,3073,2304 1,4,595,2304,3417,2304+6,9,739,4608,3130,2304+10,11,1332,6912,1943,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 234px; text-align: left"><span style=""> P. 11</span> To “Hi” Te Yo x-y LT<span style="border: 1px solid red">V V.</span> </div></div>
+0,0,40960,23040 0,0,14976,4608 0,0,3493,2304 4692,2240,3156,2432
+1,5,0,0,3493,2304 0,13,3493,0,10616,2304+15,20,0,2304,4692,2304 0,3,4756,2304,3028,2304 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 97px; text-align: left">11<span style="padding: 0 6px"></span><span style="padding: 0 14px">a</span><span style="margin: 0 -5px 0 8px">To AV</span><span style="padding: 0 30px">F. a</span></div></div>
+0,0,40960,23040 0,0,6208,5184 1365,0,768,1728 2133,0,2439,1728 0,0,6504,3456 0,1728,4221,3456
+0,1,0,0,1365,1728 0,0,3029,0,647,1728 0,1,5084,0,1420,1728+3,4,0,1728,1618,1728 0,1,3218,1728,1003,1728+3,3,0,3456,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'Poppins'; font-size: 27px; max-width: 60px; text-align: right">V LT W, Te AV W, (yes) <span style="padding: 3px 0; background-color: #fd0">(yes) x-y long-awaited</span> Te (yes) Yo P. <span style="padding: 0 6px; margin: 2px 6px 4px 9.7px">P. (yes) well-known the</span> “Hi” LT</div></div></div>
+0,0,40960,23040 0,0,20480,53760 0,0,3840,53760 0,15232,7047,10432 0,35904,5625,12608
+0,3,529,64,3311,2368+5,6,1811,2624,2029,2368+8,9,1833,5184,2007,2368+11,12,1507,7744,2333,2368+14,15,1811,10304,2029,2368+17,21,0,12864,4516,2368 0,4,0,15424,4516,2368+6,8,1087,17984,2753,2368+10,14,0,20544,4758,2368+15,21,0,23104,7047,2368 1,2,1833,25664,2007,2368+4,8,0,28224,4516,2368+10,11,1724,30784,2116,2368+13,14,2476,33344,1364,2368 0,1,2476,35904,1364,2368+3,7,0,38464,4516,2368+9,13,0,41024,4291,2368+14,18,0,43584,5625,2368+20,22,265,46144,2807,2368 1,4,905,48704,2935,2368+6,7,2158,51264,1682,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 133.3px; text-align: left; line-height: 1.6; padding: 3px 7.7px"><span style="padding: 0.1em 0.4em; margin: 0 1px; border-radius: 999px; position: relative; left: 5.5px; top: -2.2px">(yes) AV (yes) a</span> LT and/or the W,</div></div>
+0,0,40960,23040 0,0,9515,21090 844,29,6560,13791
+0,4,1770,244,5634,3008+6,7,844,3695,2911,3008+9,13,844,7146,5634,3008+15,15,844,10597,1458,3008 0,2,2876,10737,2674,3008+4,9,492,14188,7506,3008+11,16,492,17639,6609,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 16px; max-width: 480px; text-align: right; letter-spacing: 1px">x-y and/or “Hi” “Hi” a well-known <span style="padding: 2px 6px 4px 9.7px; margin: 3px 0; border: 2px solid blue">F. long-awaited a</span></div></div></div>
+0,0,40960,23040 0,0,20480,2816 0,0,20480,2816 12298,-256,8182,3456
+0,33,906,0,17855,1408 0,1,19509,0,971,1408+3,16,12298,1408,7670,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 72px; text-align: left">V<br /><span style="margin: 0 7px"><img src="lantern.png" style="width: 9px" /></span> <span style="padding: 0 0 0 9px">V</span></div></div></div>
+0,0,40960,23040 0,0,0,5184 0,0,1472,5184 448,1728,576,1728 448,2640,576,432 0,3456,1452,1728
+0,0,0,0,876,1728 - 0,0,576,3456,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 100px; text-align: left"><span style="background-color: #fd0; position: relative; right: 10%">render Ada</span> x-y “Hi” well-known AV <span style="padding: 0 6px; border: 3px solid rgba(0, 0, 0, 0.4); background-color: rgba(0, 200, 0, 0.3); position: relative">Yo Te a</span></div></div>
+0,0,40960,23040 0,0,6400,8000 -640,64,5730,1472 0,4672,4948,3456
+0,9,-640,64,5730,1472 1,8,0,1664,3644,1472+10,19,0,3264,5876,1472+21,23,0,4864,1656,1472 0,4,2232,4864,2716,1472+6,6,0,6464,693,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 133.3px; text-align: left"><span style="padding: 12px; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0">a</span> <span style="padding: 0 7px 0 0; border: 2px solid blue; background-color: rgba(0, 200, 0, 0.3); position: relative; bottom: 4px; left: 1px; line-height: 2">LT P. render</span> well-known To (yes) a Te</div></div>
+0,0,40960,23040 0,0,8531,8960 0,-576,2786,3712 64,0,5854,4608
+0,0,960,384,866,1792 0,0,2786,384,342,1792 0,4,3320,128,2598,1792+6,11,64,2688,4227,1792 0,5,4803,2944,3520,1792+6,13,0,5184,6020,1792+15,24,0,7104,6380,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 480px; text-align: left">hum x-y a (yes) Yo To “Hi” <span style="padding: 0 1px; margin: 3%; background-color: #fd0">11</span></div></div>
+0,0,40960,23040 0,0,30720,2560 23669,64,1234,2368
+0,26,0,64,22748,2368 0,1,23733,64,1106,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 145px; text-align: left"><span style="position: relative; left: 3px"></span> To V. Te <span style="padding: 3px 0"></span><span style="padding: 0 4px"> LT W, AV</span> “Hi” 11 </div></div>
+0,0,40960,23040 0,0,9280,8640 192,0,0,2880 7477,-192,0,3264 0,2880,8955,2880
+1,8,0,0,7477,2880 1,8,256,2880,8443,2880 1,7,0,5760,6999,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 60px; text-align: left; padding: 3px 7.7px">Te W, <span style="margin: 2px 6px 4px 9.7px"><span style="border: 3px solid rgba(0, 0, 0, 0.4); background-color: rgba(0, 200, 0, 0.3)">F. Yo F. Ada</span> LT hum P. hum </span></div></div>
+0,0,40960,23040 0,0,4824,10752 492,1920,3814,8640 492,1728,3712,3840
+0,4,492,192,3092,1728 0,4,1304,1920,2729,1728+6,11,492,3648,3520,1728 1,2,492,5376,1373,1728+4,9,492,7104,3814,1728+11,13,492,8832,2591,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 301.7px; text-align: right"> LT “Hi” Yo V long-awaited<br /><span style="padding: 2px 6px 4px 9.7px; border-radius: 4px; position: relative; left: 5.5px; top: -2.2px"> LT F. hum <span style="padding: 0 6px; opacity: 0.5">To 11 </span> P. (yes)</span>Ada the V Yo</div></div></div>
+0,0,40960,23040 0,0,20480,5184 0,0,19308,5184 2428,1460,15000,2112 8947,1588,4175,1728
+1,25,4536,0,14772,1728 1,10,3048,1588,5899,1728 0,5,9331,1588,3407,1728 1,8,13122,1588,3922,1728 0,2,17076,1728,2232,1728+4,11,14598,3456,4710,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: right">F. <span style="padding: 3px 0; background-color: rgba(0, 200, 0, 0.3)"> AV Ada AV <span style="padding: 4px 10px; margin: 0 6px; background-color: rgba(0, 200, 0, 0.3); line-height: 2">a </span></span><br /> Yo Ada the LT P. and/or x-y well-known</div></div>
+0,0,40960,23040 0,0,6400,14080 1416,-128,4984,4416 3870,2048,2146,2304
+0,2,480,64,1256,1792 1,6,1736,64,4664,1792+8,10,1416,2304,2070,1792 0,0,4510,2304,866,1792 1,6,1898,4544,4502,1792+8,16,1382,6464,5018,1792+18,26,284,8384,6116,1792+27,33,2159,10304,4241,1792+34,38,2233,12224,4167,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 480px; text-align: left">AV V well-known<br /> Yo 11 W, the long-awaited Te and/or W, LT well-known W, W, Yo <span style="padding: 3px 0; border: 2px solid blue">x-y</span></div></div>
+0,0,40960,23040 0,0,30720,5184 9315,3136,2048,2368
+0,14,0,0,9685,1728 1,47,0,1728,27168,1728+48,62,0,3456,9315,1728 0,2,9443,3456,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'Poppins'; font-size: 16px; max-width: 60px; text-align: center; letter-spacing: 1px; padding: 3px 7.7px">LT the W, W, <span style="padding: 0 1px; margin: 0 0 0 8px; background-color: #fd0; border-radius: 999px">V LT </span></div></div></div>
+0,0,40960,23040 0,0,20480,5184 0,0,4824,5184 1495,3456,2346,1472
+0,5,753,256,3317,1472+7,11,913,1856,2998,1472 0,3,1559,3456,2218,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 240px; text-align: left; padding: 3px 7.7px">and/or Yo <span style="margin: 0 0 0 8px; border: 2px solid blue; border-radius: 4px">LT the (yes)</span></div></div>
+0,0,40960,23040 0,0,16344,1984 6369,128,6138,1728
+0,9,492,256,5365,1472 0,11,6497,256,5882,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 100px; text-align: left">hum render AV render V long-awaited <span style="padding: 3px 0; border-radius: 999px">V</span> W, Yo a well-known render <span style="padding: 2px 6px 4px 9.7px; border: 1px solid red; border-radius: 4px">AV a F. LT</span></div></div>
+0,0,40960,23040 0,0,6400,44800 0,22272,1458,3392 0,38272,5628,6720
+0,2,0,64,4981,3008+4,9,0,3264,7120,3008+11,12,0,6464,2911,3008+14,19,0,9664,7120,3008+21,21,0,12864,1458,3008+23,27,0,16064,5936,3008+28,34,0,19264,8793,3008 0,0,0,22464,1458,3008 0,2,1458,22464,3107,3008+4,7,0,25664,4673,3008+9,13,0,28864,5354,3008+14,18,0,32064,7018,3008+20,25,0,35264,7120,3008 0,3,684,38464,4944,3008+5,9,0,41664,4213,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 60px; text-align: center"> “Hi” LT (yes) <span style="padding: 4px 10px; margin: 3.3px">and/or hum</span><br /> To F. To AV11 the well-known Te render AV LT</div></div>
+0,0,40960,23040 0,0,3840,46080 0,8384,7179,6272
+1,4,0,0,4263,2880+6,7,764,2880,2312,2880+9,13,0,5760,4548,2880 0,5,851,8640,6328,2880+7,9,0,11520,4364,2880 1,2,724,14400,2391,2880+4,5,1032,17280,1775,2880+7,8,724,20160,2391,2880+10,13,0,23040,5024,2880+15,17,345,25920,3150,2880+19,23,0,28800,4843,2880+24,28,0,31680,6410,2880+30,31,778,34560,2284,2880+33,38,0,37440,6303,2880+40,41,557,40320,2726,2880+43,44,764,43200,2312,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 480px; text-align: left"><span style="padding: 2px 6px 4px 9.7px; background-color: #fd0; border-radius: 4px">“Hi” F. Te Ada</span> and/or Yo x-y To AV F. “Hi” x-y hum <span style="padding: 2px 6px 4px 9.7px; margin: 0.25em; background-color: #fd0; font-size: 1.3em">and/or V AV P.</span></div></div>
+0,0,40960,23040 0,0,30720,10432 0,-128,14441,3264 0,2752,30507,7936
+0,13,620,0,13437,2880 0,16,14441,0,16218,2880+18,36,0,3584,18443,2880 0,7,19763,2880,10744,3776+9,13,0,6656,6251,3776
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 100px; text-align: left; letter-spacing: 1px">W, and/or <span style="padding: 12px; margin: 0.25em; position: relative; left: 5.5px; top: -2.2px">(yes) (yes) long-awaited well-known <span style="padding: 3px 0; margin: 5px; background-color: rgba(0, 200, 0, 0.3); position: relative; right: 10%">a</span></span> “Hi” <span style="padding: 0 0 0 8px">V Yo 11</span></div></div>
+0,0,40960,23040 0,0,6400,25344 352,3700,6441,17664 32,18100,937,2688 0,20736,5796,4608
+0,1,0,0,2052,2304+3,8,0,2304,5456,2304 0,4,1552,4468,3965,2304+6,10,352,6772,3965,2304+12,16,352,9076,4466,2304+17,23,352,11380,6441,2304+25,29,352,13684,4202,2304+30,34,352,15988,5458,2304 0,0,32,18292,937,2304 1,5,0,20736,4088,2304 0,0,4600,20736,1196,2304+2,6,0,23040,4494,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 130px; text-align: right"><span style="margin: 0 -5px 0 8px"> V</span> T</div></div>
+0,0,40960,23040 0,0,8320,1728 6660,0,876,1728
+1,1,6660,0,876,1728 0,1,7216,0,1104,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 70px; text-align: left"><span style="margin: 0 7px">T</span></div></div>
+0,0,40960,23040 0,0,4480,1728 448,0,793,1728
+0,0,448,0,793,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 90px; text-align: left">V. AV a <span style="padding: 0 12px 0 0"><span style="margin: 0 7px">Yo </span> V</span></div></div></div>
+0,0,40960,23040 0,0,0,8640 0,0,2312,8640 0,5184,2312,3456 448,5184,1416,1728
+0,1,0,0,1080,1728+3,4,0,1728,1618,1728+6,6,0,3456,647,1728 0,1,448,5184,1416,1728 1,1,0,6912,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 33.7px; max-width: 180px; text-align: right"><span style="padding: 0 1px; background-color: rgba(0, 200, 0, 0.3)">To</span> a W, Te 11 Te hum Yo<br /> <span style="margin: 0 1px; opacity: 0.5">F. x-y</span></div></div></div>
+0,0,40960,23040 0,0,0,25600 0,0,4980,25600 271,64,2675,3008 644,19264,4336,6208
+0,1,335,64,2547,3008 0,1,2946,64,2034,3008+3,4,2448,3264,2532,3008+6,10,521,6464,4459,3008+12,13,2476,9664,2504,3008+15,17,0,12864,4981,3008+19,20,2341,16064,2639,3008 - 0,4,644,19264,4336,3008+5,5,3702,22464,1214,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 133.3px; text-align: left"> <span style="padding: 12px; margin: 0 auto; background-color: rgba(0, 200, 0, 0.3)">“Hi” x-y W, W,</span> <span style="padding: 0 0 0 8px; margin: 2px 6px 4px 9.7px"><span style="font-size: 80%">W, render Ada P.</span> (yes) “Hi” F. well-known</span> <span style="padding: 0 1px; background-color: #fd0; position: relative; top: 3px">(yes) a Ada x-y</span></div></div>
+0,0,40960,23040 0,0,8531,10368 0,-768,7138,4992 0,1728,8070,6912 0,1984,8070,3136 0,7104,8223,3456
+- 0,10,768,0,6370,1728+12,13,0,1728,1476,1728 0,0,2244,1728,312,1728 0,8,3688,1984,4382,1408+10,15,0,3712,2804,1408 0,5,2804,3456,3011,1728+7,19,0,5184,6979,1728+20,24,0,6912,3806,1728 0,0,4190,6912,312,1728 0,6,4566,7104,3657,1728+8,14,0,8832,4335,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 74px; text-align: left"><span style="margin: 0 -5px"><span style="margin: 0 7px">ab<br /></span> T</span> Yo <br /></div></div>
+0,0,40960,23040 0,0,4736,3456 -320,0,2240,3456 128,0,1344,1728
+0,1,128,0,1344,1728 1,1,0,1728,793,1728 0,2,473,1728,1727,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 111px; text-align: left"><span style="padding: 0 30px"> Yo<span style="margin: 0 7px">x-y<span style="padding: 0 6px"></span></span></span><span style="padding: 0 6px"></span><span style="padding: 0 6px"></span></div></div>
+0,0,40960,23040 0,0,7104,1728 0,0,8712,1728 3784,0,2560,1728 5576,0,768,1728 8712,0,768,1728 9480,0,768,1728
+1,2,1920,0,1416,1728 0,2,3784,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 180px; text-align: left"><span style="background-color: rgba(0, 200, 0, 0.3)">Yo well-known</span> render long-awaited <span style="padding: 0 7px 0 0; margin: 0.1em 0.4em; border: 2px solid blue">F. W,</span></div></div>
+0,0,40960,23040 0,0,11520,2816 0,0,6726,1408 6666,1280,2936,1664
+0,12,0,0,6726,1408 0,6,6726,0,3242,1408+8,20,0,1408,6257,1408 0,4,6794,1408,2232,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 100px; text-align: center; letter-spacing: 1px"><span style="padding: 5px">Te</span> x-y (yes) P. and/or well-known a LT W, well-known<br /> AV F.Te Ada</div></div>
+0,0,40960,23040 0,0,6400,17280 958,-320,2124,2368
+0,1,1278,0,1484,1728 0,3,3082,0,2360,1728+5,12,957,1728,4486,1728+14,19,1129,3456,4141,1728+21,25,1602,5184,3195,1728+26,32,594,6912,5211,1728+34,38,1460,8640,3480,1728+40,44,1602,10368,3195,1728+45,49,1137,12096,4126,1728 1,7,856,13824,4687,1728+9,11,1988,15552,2424,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 24px; text-align: left"><span style="padding: 3px 0">ab V.</span> <br /><span style="padding: 0 5px"><img src="lantern.png" style="width: 9px" /></span>V V</div></div></div>
+0,0,40960,23040 0,0,0,8640 0,0,1344,8640 0,-192,1344,3840 0,3456,1216,1728 320,4368,576,432
+0,1,0,0,1344,1728+3,4,0,1728,1131,1728 - 0,0,0,5184,839,1728+2,2,0,6912,876,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 27px; max-width: 60px; text-align: right"> <span style="margin: 0 -2px 0 -9px; border-left: 4px solid red; border-radius: 999px">well-known To W,</span> 11 To render AV and/or</div></div></div>
+0,0,40960,23040 0,0,0,20480 0,0,3840,20480 -576,64,6201,10048
+- 0,4,-320,64,4291,2368+5,9,0,2624,5625,2368+11,12,1799,5184,2041,2368+14,15,371,7744,2029,2368 0,2,2272,7744,1568,2368+4,5,1799,10304,2041,2368+7,12,0,12864,5706,2368+14,15,1507,15424,2333,2368+17,22,0,17984,6016,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 133.3px; text-align: left; padding: 3px 7.7px"><span style="padding: 0 7px 0 0; background-color: #fd0; position: relative">Yo long-awaited</span> V P. V</div></div></div>
+0,0,40960,23040 0,0,20480,3840 0,0,9515,3840 492,192,4888,3456
+0,7,492,192,4798,1728+8,14,492,1920,4440,1728 0,6,5380,1920,3485,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 301.7px; text-align: right; line-height: 1.6; letter-spacing: 1px; padding: 3px 7.7px"><span style="border: 3px solid rgba(0, 0, 0, 0.4); background-color: rgba(0, 200, 0, 0.3)">11 W, LT</span> x-y hum x-y AV “Hi”</div></div>
+0,0,40960,23040 0,0,20292,2432 727,128,5147,2176
+0,7,919,320,4763,1792 0,19,5874,320,13926,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 301.7px; text-align: left; line-height: 1.6; padding: 3px 7.7px"> (yes) Yo well-known P. LT the (yes) AV the <span style="padding: 3px 0; background-color: rgba(0, 200, 0, 0.3)">long-awaited V F.</span></div></div>
+0,0,40960,23040 0,0,20292,4480 7552,2176,9987,2112
+1,29,492,320,16505,1728+31,43,492,2368,7060,1728 0,16,7552,2368,9987,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 133.3px; text-align: left; line-height: 1.6; letter-spacing: 1px; white-space: nowrap"> <span style="padding: 5px">11 F.</span> render hum 11 P.</div></div>
+0,0,40960,23040 0,0,8531,1638 0,-256,2620,2112
+- 0,4,320,64,1980,1472 0,16,2620,64,9392,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 133.3px; text-align: center; line-height: 1.6; white-space: nowrap"><span style="padding: 3%; margin: 0.25em">long-awaited F. well-known V</span> AV render<br /> Ada (yes) LT P. Ada AV W, Te LT <span style="padding: 3.3px">P.</span> AV x-y V</div></div>
+0,0,40960,23040 0,0,8531,5528 432,-63,23412,2814 24205,2745,1722,2726
+0,27,687,192,22902,2304 0,9,24276,192,7992,2304 1,32,0,2956,24205,2304 0,1,24416,2956,1300,2304 0,8,25927,2956,6912,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 33px; text-align: right">V<span style="padding: 3px 0">a</span></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,1419,1728 772,-192,647,2112
+0,0,0,0,772,1728 0,0,772,0,647,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 230px; text-align: left"><span style="margin: 0 7px"></span>W, <span style="position: relative; left: 3px"></span></div></div>
+0,0,40960,23040 0,0,14720,2880 448,0,0,2880 3574,0,0,2880
+0,1,896,0,2486,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 97px; text-align: left"><span style="margin: 0 -5px">V. ab</span> Yo AV <span style="padding: 0 14px">F.</span></div></div>
+0,0,40960,23040 0,0,6208,3456 -320,0,2735,1728 0,1728,2846,1728
+0,4,-320,0,2735,1728 0,5,2095,0,3595,1728 0,1,896,1728,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 480px; text-align: right">F. Ada hum x-y <span style="border-left: 4px solid red; background-color: #fd0">Ada To</span> <span style="padding: 0 6px; margin: 0 0 0 8px; background-color: #fd0">LT 11</span> W, long-awaited the LT Yo Ada</div></div>
+0,0,40960,23040 0,0,30720,1408 9193,0,3426,1408 13380,0,3207,1408
+0,14,2124,0,7069,1408 0,5,9449,0,3170,1408 0,0,12619,0,249,1408 0,4,13764,0,2439,1408 0,29,16587,0,14133,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 180px; text-align: right"><span style="padding: 2px 6px 4px 9.7px; margin: 0.25em; border: 1px solid red"><span style="padding: 0 6px; border: 1px solid red; border-radius: 999px; font-weight: 700">Yo 11 (yes) F.</span></span> <span style="background-color: #fd0; border-radius: 4px">F. Te “Hi” AV</span></div></div>
+0,0,40960,23040 0,0,11520,7680 1200,-128,10320,5440 1200,0,10320,5056 4423,2624,7097,4928
+0,10,2458,64,9062,2368+12,13,1200,2624,1433,2368 0,0,3961,2624,462,2368 0,9,4423,2624,7097,2368+11,12,9187,5184,2333,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 89px; text-align: left">T F. <span style="margin: 0 7px"> x-y </span></div></div>
+0,0,40960,23040 0,0,5696,1728 2865,0,1792,1728
+0,4,0,0,2417,1728 1,3,2865,0,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 480px; text-align: center; padding: 3px 7.7px"><span style="padding: 3%; margin: 0 0 0 8px">Ada 11 and/or</span> <span style="padding: 5px; border-left: 4px solid red; background-color: #fd0; position: relative; top: 3px">“Hi” (yes) W, long-awaited</span> the and/or Yo Yo <span style="padding: 3px 0; background-color: #fd0">To To</span></div></div>
+0,0,40960,23040 0,0,31704,3200 1524,-729,8222,3250 9995,64,12934,2048 14591,1408,2521,1792
+0,12,2445,192,6380,1408 0,0,9746,192,249,1408 0,25,10571,384,12038,1408 0,16,22929,192,7762,1408 0,4,14591,1600,2521,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 27px; max-width: 194px; text-align: right"><span style="padding: 12px; margin: 5px"></span> P. AV <span style="font-size: 80%"> Te LT AV</span> <span style="background-color: #fd0; padding: 0 4px">Te V. x-y</span><span style="padding: 3px 0"></span>Ada V a Te a LT </div></div></div>
+0,0,40960,23040 0,0,20480,6912 0,0,12416,6912 1050,-768,1536,3840 7078,384,5338,1792 844,2304,7008,2304 7852,2112,0,2688
+1,6,2906,0,4172,2304 1,8,7078,384,5338,1792 - 0,8,1100,2304,6496,2304 0,4,7852,2304,4564,2304+6,14,5728,4608,6688,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 27px; width: 133.3px; text-align: left"><span style="padding: 3px 0; border: 2px solid blue; background-color: #fd0; border-radius: 4px">LT the</span> <span style="">V<br /></span></div></div>
+0,0,40960,23040 0,0,8531,2304 0,-320,5053,2944 5423,0,1182,2304
+0,5,128,0,4797,2304 0,0,5053,0,370,2304 0,0,5423,0,1182,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 133.3px; text-align: right; padding: 3px 7.7px"> To long-awaited (yes) Te (yes) render W, To Yo <span style="border: 1px solid red; background-color: #fd0; position: relative; top: 3px"> V</span></div></div>
+0,0,40960,23040 0,0,9515,4608 8194,3136,829,1536
+1,15,1630,192,7393,1408+17,30,3121,1600,5902,1408+32,47,797,3008,7397,1408 1,1,8258,3200,701,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 28px; text-align: right"><span style="margin: 0 7px"><span style="padding: 0 30px"> ab a<br /></span> V.</span><span style="padding: 0 12px 0 0"> V<span style="margin: 0 7px"><span style="padding: 0 0 0 9px">Yo</span> V</span></span> x-y</div></div></div>
+0,0,40960,23040 0,0,20480,10368 0,0,1792,10368 0,0,3712,5184 0,0,3712,3456 0,5184,3316,3456 0,5184,3316,3456 1324,5184,1992,1728
+1,2,2368,0,1344,1728+4,4,0,1728,647,1728 1,2,213,3456,1131,1728 1,1,0,5184,876,1728 0,1,1900,5184,1416,1728 1,1,0,6912,876,1728 1,3,0,8640,1792,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 100px; text-align: center"> To<span style="padding: 0.1em 0.4em; margin: 12px">a</span> <span style="padding: 3.3px; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px">render Ada To</span> <span style="padding: 0 7px 0 0; background-color: #fd0">hum</span></div></div>
+0,0,40960,23040 0,0,6400,7680 3011,-64,1890,2048 871,1773,4658,4134 1497,5824,3405,1792
+1,2,731,64,1512,1792 0,0,3523,64,866,1792 - 0,5,1192,1984,4227,1792+7,12,871,3904,4447,1792 - 0,2,1497,5824,2957,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 480px; text-align: center">AV long-awaited To “Hi” AV (yes) <span style="padding: 0.1em 0.4em; margin: 2px 6px 4px 9.7px; font-size: 1.3em">x-y the V</span></div></div>
+0,0,40960,23040 0,0,30720,4992 14273,-102,15268,5132
+0,32,1178,448,21280,1792 0,6,23743,64,5798,2304+8,8,14273,2560,1125,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 60px; text-align: left"> <span style="border-left: 4px solid red">Yo F. F.</span><br /> long-awaited V and/or a (yes) <span style="padding: 2px; background-color: #fd0">x-y </span></div></div>
+0,0,40960,23040 0,0,3840,9856 0,0,3531,1408 0,6912,3472,3072
+- 0,7,256,0,3275,1408 1,5,0,1408,2457,1408+6,12,0,2816,3552,1408+14,14,0,4224,701,1408+16,23,0,5632,3772,1408+25,30,0,7040,2409,1408 0,1,2537,7040,935,1408+2,2,0,8448,518,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 100px; text-align: left; padding: 3px 7.7px"> V <span style="padding: 5px; border: 3px solid rgba(0, 0, 0, 0.4)"> Te 11 V</span> LT F.<br /> <span style="padding: 2px; border: 1px solid red"> long-awaited x-y and/or Te</span></div></div>
+0,0,40960,23040 0,0,7384,8384 1458,-256,4108,2496 492,3264,6081,5056
+1,2,492,256,966,1472 1,7,1970,256,3084,1472 0,2,5566,256,1270,1472+4,5,492,1856,732,1472 - 1,5,684,3456,2820,1472+6,16,492,5056,6081,1472+18,26,492,6656,5027,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 127px; text-align: left"><span style="margin: 0 7px"> x-y<br /></span><span style="padding: 0 6px"></span><br /><span style="padding: 0 5px"><span style="padding: 0 30px"><span style="padding: 0 30px">F. 11</span></span></span> <span style="padding: 0 30px"> V.</span></div></div>
+0,0,40960,23040 0,0,8128,8640 448,0,1792,1728 0,1728,768,1728 0,3456,5525,3456 0,3456,5205,3456 0,3456,5163,3456 0,6912,4971,1728
+1,3,448,0,1792,1728 0,1,4160,3456,1003,1728+3,4,0,5184,1365,1728 - 1,2,1920,6912,1131,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 85px; text-align: right"><span style="padding: 0 14px"> V. V.</span><span style="margin: 0 7px">To ab</span></div></div>
+0,0,40960,23040 0,0,5440,5184 1545,0,3895,3456 3648,1728,1792,3456
+1,2,4309,0,1131,1728+4,5,1545,1728,1131,1728 0,1,4020,1728,1420,1728+3,4,3648,3456,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 480px; text-align: center"> <span style="background-color: #fd0; border-radius: 999px"> a <span style="padding: 3%; border-radius: 999px">Ada </span> “Hi”</span> Yo W, and/or well-known W,</div></div>
+0,0,40960,23040 0,0,30720,5120 2027,64,10370,2368 3657,-857,5805,4210
+- 1,2,2027,64,1630,2368 0,3,4578,64,3963,2368 1,4,9462,64,2935,2368 0,18,12397,64,16296,2368+19,26,11302,2624,8115,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 180px; text-align: left"> <span style="padding: 2px 6px 4px 9.7px; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px">long-awaited x-y Te To </span> long-awaited To LT the</div></div>
+0,0,40960,23040 0,0,11520,14400 0,-128,11020,9024
+- 0,4,620,0,5173,2880+5,15,0,2880,11020,2880+17,22,0,5760,5722,2880 1,5,6106,5760,5173,2880+6,15,0,8640,10392,2880+17,22,0,11520,5985,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'Poppins'; font-size: 20px; max-width: 60px; text-align: left; letter-spacing: 1px"> Te well-known 11 hum x-y <span style="background-color: #fd0">11 11 F. <span style="padding: 3.3px; background-color: #fd0"><span style="padding: 2px; border: 2px solid blue; border-left: 4px solid red"> To Te </span> V “Hi” x-y</span></span></div></div></div>
+0,0,40960,23040 0,0,20480,21120 0,0,3840,21120 0,9664,3585,11392 0,13293,3206,7974 0,13248,2276,4224
+1,2,0,64,1615,1792+4,8,0,1984,3499,1792+9,13,0,3904,4487,1792+15,16,0,5824,948,1792+18,20,0,7744,3149,1792+22,25,0,9664,2637,1792 0,1,2637,9664,948,1792+3,7,0,11584,2395,1792 1,2,595,13504,1640,1792+4,6,0,15424,2020,1792 1,1,2276,15424,930,1792+3,6,0,17344,2430,1792+8,10,0,19264,2232,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'Poppins'; font-size: 27px; max-width: 60px; text-align: left"> <span style="padding: 0 7px 0 0; background-color: rgba(0, 200, 0, 0.3); border-radius: 4px; font-size: 1.3em">and/or long-awaited</span> <span style="padding: 3.3px; background-color: rgba(0, 200, 0, 0.3); border-radius: 4px">AV</span> W, Te AV W, AV W, W, 11 x-y Yo AV<br /></div></div></div>
+0,0,40960,23040 0,0,0,38336 0,0,3840,38336 0,128,9604,9920 0,10029,2755,2790
+- 0,5,0,128,7815,3136+7,11,0,3520,6181,3136+12,18,0,6912,9156,3136 - 0,1,211,10240,2333,2368 1,2,0,12800,2029,2368+4,5,0,15360,2007,2368+7,8,0,17920,2333,2368+10,11,0,20480,2029,2368+13,14,0,23040,2333,2368+16,17,0,25600,2029,2368+19,23,0,28160,3596,2368+25,27,0,30720,2753,2368+29,30,0,33280,2116,2368+32,33,0,35840,2333,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 88px; text-align: right"><span style="">Yo</span> <span style="padding: 3px 0"></span> <span style="">Yo</span> <span style="">a ab</span></div></div>
+0,0,40960,23040 0,0,5632,3456 1529,0,1416,1728 3257,-192,0,2112 3257,0,1416,1728 4288,0,1344,3456
+0,1,1529,0,1416,1728 0,0,2945,0,312,1728 - 0,1,3257,0,1416,1728 0,0,4673,0,312,1728 0,0,4985,0,647,1728+2,3,4288,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 240px; text-align: left"> Yo 11 11 <span style="padding: 0.25em; background-color: rgba(0, 200, 0, 0.3)">To Yo x-y F. <span style="padding: 3px 0; border: 3px solid rgba(0, 0, 0, 0.4); background-color: rgba(0, 200, 0, 0.3); border-radius: 4px">“Hi” To hum x-y</span> “Hi”</span><br /> the</div></div>
+0,0,40960,23040 0,0,15360,12800 0,-475,13959,10486 0,2880,13101,6976
+1,9,0,64,7126,3008 0,4,7665,64,5761,3008+6,12,0,3264,6126,3008 0,6,6318,3264,6783,3008+8,14,0,6464,8991,3008 0,4,9183,6464,4237,3008 1,3,0,9664,3502,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 240px; text-align: left; padding: 3px 7.7px">V LT the F. W, the x-y render hum well-known P. the (yes) “Hi” long-awaited long-awaited <span style="padding: 0 6px; border-radius: 999px; position: relative; left: 5.5px; top: -2.2px">LT</span></div></div>
+0,0,40960,23040 0,0,16344,4608 13358,2868,1866,1408
+0,32,492,192,15193,1408+34,61,492,1600,12667,1408+63,88,492,3008,12514,1408 0,1,13742,2868,1098,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 133.3px; text-align: left">(yes) render render<br /> a Ada hum hum <span style="padding: 3%; margin: 3px 0; border-radius: 4px; position: relative; right: 10%">To x-y hum<br /></span> LT LT AV P.</div></div>
+0,0,40960,23040 0,0,8531,10368 -853,4929,6680,3966
+0,11,0,0,6752,1728+13,18,0,1728,3742,1728 1,9,0,3456,6066,1728+11,14,0,5184,2902,1728 0,5,2304,5184,3523,1728+7,9,-853,6912,2591,1728 1,11,0,8640,6197,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 97px; text-align: right"><span style="margin: 0 -5px">11</span><span style="position: relative; left: 3px; top: 5px; padding: 0 4px"><img src="lantern.png" style="width: 9px" /></span> V</div></div></div>
+0,0,40960,23040 0,0,20480,1728 0,0,2963,1728 -320,0,1365,1728 917,320,1088,1728 1173,1232,576,432
+0,1,-320,0,1365,1728 0,1,1813,0,1150,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 108px; text-align: right">a<br /><span style="margin: 0 -5px 0 8px"> V. Yo</span> V.</div></div>
+0,0,40960,23040 0,0,6912,3456 3021,1728,2806,1728
+0,0,6265,0,647,1728 1,5,3021,1728,2806,1728 0,2,5507,1728,1405,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 42px; text-align: left"><span style="padding: 3px 0"></span> <img src="lantern.png" style="width: 9px" /> <span style="margin: 0 -5px">a</span> F.</div></div>
+0,0,40960,23040 0,0,2688,1728 0,-192,0,2112 0,912,576,432 568,0,647,1728
+- 0,0,576,0,312,1728 0,0,568,0,647,1728 0,2,895,0,1365,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 0"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 28px; text-align: right"><span style="padding: 3px 0"></span><br /></div></div></div>
+0,0,40960,23040 0,0,0,1728 0,0,0,1728 0,-192,0,2112
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 26px; text-align: right">x-y V.<span style="margin: 0 7px">To a</span> Yo F.</div></div>
+0,0,40960,23040 0,0,1664,10368 569,3456,2430,3456
+0,1,495,0,1169,1728+2,2,1017,1728,647,1728+4,5,0,3456,1131,1728 0,1,1579,3456,1420,1728+3,3,569,5184,647,1728 1,2,248,6912,1416,1728+4,5,610,8640,1054,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 133.3px; text-align: right; letter-spacing: 1px"><span style="padding: 2px 6px 4px 9.7px; background-color: rgba(0, 200, 0, 0.3); opacity: 0.5">F. well-known</span><br /> <span style="padding: 2px; border: 2px solid blue; border-radius: 999px">Yo LT W,</span> AV Te <span style="padding: 0 6px">Yo Te x-y Te</span><br /></div></div>
+0,0,40960,23040 0,0,8531,8640 3210,-128,5321,3840 524,3200,5910,2240 2385,5184,6146,3456
+0,7,3830,0,4701,1728+8,12,4021,1728,4126,1728 - 0,7,780,3456,5398,1728 0,2,6434,3456,2097,1728+4,6,526,5184,1859,1728 0,8,2769,5184,5762,1728+10,11,6663,6912,1484,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 133.3px; text-align: left; line-height: 1.6"><span style="padding: 4px 10px; background-color: rgba(0, 200, 0, 0.3)">To render F. AV</span> <span style="margin: 3.3px">x-y Ada F. long-awaited</span><br /> 11 Ada W, LT</div></div>
+0,0,40960,23040 0,0,8531,22112 0,-64,7402,8408 0,5720,7047,10660
+0,1,640,192,2041,2368+3,11,0,2956,7402,2368+13,14,0,5720,2333,2368 0,0,2973,5720,462,2368 0,2,3646,5720,2753,2368+4,9,0,8484,5197,2368+11,15,0,11248,4758,2368+16,22,0,14012,7047,2368 1,9,0,16776,7559,2368+11,12,0,19540,1682,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 60px; text-align: center"> <span style="padding: 0 6px; margin: 0 -2px 0 -9px; border: 1px solid red">W, AV V (yes)</span>V Ada</div></div>
+0,0,40960,23040 0,0,3840,7680 -379,0,4172,5760
+- 0,4,69,64,3573,1792+6,6,1487,1984,866,1792+8,12,0,3904,3345,1792 0,0,3665,3904,866,1792+2,4,623,5824,2594,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 60px; text-align: center; white-space: nowrap"> W,<br /><span style="padding: 0 1px; border: 3px solid rgba(0, 0, 0, 0.4); background-color: #fd0"><span style="">V Ada 11 W,</span> “Hi” x-y V</span> <span style="padding: 3.3px">11 To and/or long-awaited </span> and/or well-known Yo<span style="padding: 2px; margin: 0.1em 0.4em">Te V x-y Te</span></div></div>
+0,0,40960,23040 0,0,3840,6400 0,3072,22256,3392 256,3264,11464,3008 22832,3053,28884,3430 76245,3136,11882,3264
+1,2,654,64,2532,3008 0,10,256,3264,11464,3008 0,10,11720,3264,10280,3008 0,0,22256,3264,576,3008 0,25,23043,3264,28462,3008 1,20,51716,3264,23667,3008 0,10,76373,3264,11626,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 133.3px; text-align: left">the long-awaited AV well-known well-known x-y x-y To render Ada and/or the Te Ada <span style="padding: 0 0 0 8px; margin: 0 6px; border: 1px solid red; background-color: #fd0">LT</span></div></div>
+0,0,40960,23040 0,0,8531,11200 4195,9600,1637,1600
+0,8,0,64,4756,1472+9,18,0,1664,5832,1472+20,29,0,3264,5876,1472+31,44,0,4864,7781,1472+46,58,0,6464,6769,1472+60,73,0,8064,7849,1472+75,81,0,9664,3811,1472 0,1,4771,9664,997,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; width: 50%"><div style="font-family: 'PT Serif'; font-size: 20px; max-width: 93px; text-align: left"><span style="margin: 0 7px"><img src="lantern.png" style="width: 9px" /></span> V. T</div></div></div>
+0,0,40960,23040 0,0,20480,1728 0,0,3929,1728 448,0,576,1728 448,912,576,432
+0,4,1472,0,2457,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 133.3px; text-align: left"> LT well-known V Ada Te <span style="padding: 4px 10px; border-left: 4px solid red; background-color: rgba(0, 200, 0, 0.3); border-radius: 999px; font-family: 'Poppins'">hum the</span></div></div>
+0,0,40960,23040 0,0,8531,5376 0,3264,6914,2304
+1,13,0,0,8364,1728+15,22,0,1728,5023,1728 0,6,896,3520,5378,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 60px; text-align: left; padding: 3px 7.7px">Yo P. well-known render render 11 11 W, Yo To Te F. <span style="padding: 3.3px; margin: -4px 2px; background-color: rgba(0, 200, 0, 0.3); opacity: 0.5">Ada P. Te </span></div></div>
+0,0,40960,23040 0,0,4824,48384 492,38445,4708,9830
+0,1,492,256,2639,3008+3,4,492,3456,1702,3008+6,10,492,6656,5354,3008+11,15,492,9856,7018,3008+17,22,492,13056,7120,3008+24,29,492,16256,7120,3008+31,35,492,19456,3336,3008+37,38,492,22656,2532,3008+40,41,492,25856,2639,3008+43,44,492,29056,2547,3008+46,47,492,32256,2504,3008+49,50,492,35456,1540,3008 0,2,831,38656,4369,3008+4,5,492,41856,1702,3008+7,8,492,45056,2504,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 27px; width: 197px; text-align: right">LT <span style="position: relative; left: 3px"></span> <span style="padding: 3px 0"></span> <span style="position: relative; left: 3px"></span></div></div>
+0,0,40960,23040 0,0,12608,2560 12800,64,0,2368 12608,-128,0,2752 12800,64,0,2368
+0,1,10926,64,1682,2368 - -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 0"><span style="border: 1px solid red"><img src="lantern.png" style="width: 20px" /><span><br />AV </span></span>x</div></div>
+0,0,40960,23040 0,0,0,4224 0,-64,1344,2944 64,128,1280,960 0,1408,1265,1408
+0,1,0,1408,1265,1408 0,0,0,2816,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 4.984375px"><span style="padding-left: 5px"><img src="lantern.png" style="width: 20px" /> <span></span><br />AV</span>x</div></div>
+0,0,40960,23040 0,0,319,4224 0,0,1600,4224 320,128,1280,960 1600,0,0,1408
+- 0,1,0,2816,1228,1408 0,0,1228,2816,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 5px"><span style="padding: 0 5px"><img src="lantern.png" style="width: 20px" /><span><br />AV </span></span>x</div></div>
+0,0,40960,23040 0,0,320,5632 0,0,1600,4224 320,128,1280,960 0,2816,1265,1408
+0,1,0,2816,1265,1408 0,0,0,4224,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 0"><span style="margin-left: 5px"><img src="lantern.png" style="width: 20px" /><div style="position: absolute; left: 0; top: 0"></div><br />AV</span>x</div></div>
+0,0,40960,23040 0,0,0,4224 0,0,1600,4224 320,128,1280,960 0,0,0,0
+0,1,0,2816,1228,1408 0,0,1228,2816,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 0"><span style="margin-left: 5px"><img src="lantern.png" style="width: 20px" /> <span></span><br />AV</span>x</div></div>
+0,0,40960,23040 0,0,0,2816 0,0,1600,2816 320,128,1280,960 1600,0,0,1408
+- 0,1,0,1408,1228,1408 0,0,1228,1408,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 4.984375px"><span style="padding: 0 5px"><img src="lantern.png" style="width: 20px" /><span><br />AV </span></span>x</div></div>
+0,0,40960,23040 0,0,319,5632 0,0,1600,4224 320,128,1280,960 0,2816,1265,1408
+0,1,0,2816,1265,1408 0,0,0,4224,532,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 80px"><span style="border-top: 3px solid red"><img src="lantern.png" style="width: 20px; height: 12px; vertical-align: top" /></span></div></div>
+0,0,40960,23040 0,0,5120,1984 0,-64,1280,1984 0,0,1280,768
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 600px"><span style="border-top: 9px solid red"><img src="lantern.png" style="width: 20px; height: 70px; vertical-align: top" /></span></div></div>
+0,0,40960,23040 0,0,38400,4480 0,-256,1280,2368 0,0,1280,4480
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px"><span style="border-bottom: 1px solid red"><img src="lantern.png" style="width: 20px; height: 0px; vertical-align: bottom" /></span></div></div>
+0,0,40960,23040 0,0,5120,1472 0,0,1280,1472 0,1472,1280,0
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 80px">AV<span style="border-bottom: 30px solid red"><img src="lantern.png" style="width: 3px; height: 70px; vertical-align: bottom" /></span></div></div>
+0,0,40960,23040 0,0,5120,4480 1383,1984,192,3392 1383,0,192,4480
+0,1,0,1984,1383,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 600px"><span style="border-top: 30px solid red"><img src="lantern.png" style="width: 0px; height: 5px; vertical-align: bottom" /></span></div></div>
+0,0,40960,23040 0,0,38400,1728 0,-1920,0,3648 0,1408,0,320
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 80px"><span style="border-top: 30px solid red"> end. </span><img src="lantern.png" style="width: 20px; height: 12px; vertical-align: bottom" /></div></div>
+0,0,40960,23040 0,0,5120,1600 0,-1856,2471,3392 2471,832,1280,768
+1,5,0,64,2471,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="border-bottom: 1px solid red"><img src="lantern.png" style="width: 20px; height: 0px; vertical-align: top" /></span></div></div>
+0,0,40960,23040 0,0,19200,1920 0,64,1280,1856 0,0,1280,0
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 33.7px; width: 600px"><span style="border-bottom: 30px solid red"> x</span><img src="lantern.png" style="width: 3px; height: 0px; vertical-align: top" />the</div></div>
+0,0,40960,23040 0,0,38400,3200 0,64,1033,4928 1033,0,192,0
+1,1,0,64,1033,3008 0,2,1225,64,3502,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 600px"><img src="lantern.png" style="width: 0px; height: 5px; vertical-align: top" /><span style="border-top: 9px solid red"></span></div></div>
+0,0,40960,23040 0,0,38400,1920 0,0,0,320 0,-512,0,2368
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 80px"><span style="border-top: 9px solid red"></span><img src="lantern.png" style="width: 0px; height: 50px; vertical-align: top" /></div></div>
+0,0,40960,23040 0,0,5120,3200 0,-512,0,2048 0,0,0,3200
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 80px"><img src="lantern.png" style="width: 3px; height: 0px; vertical-align: bottom" /><span style="border-bottom: 1px solid red; padding: 0 5px"><span style=""></span></span></div></div>
+0,0,40960,23040 0,0,5120,2944 0,2944,192,0 192,0,640,2944 512,0,0,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 300px"><span style="border-top: 3px solid red"><span style="border-bottom: 9px solid red"><img src="lantern.png" style="width: 3px; height: 50px; vertical-align: top" /></span></span></div></div>
+0,0,40960,23040 0,0,19200,3200 0,-128,192,1600 0,64,192,1984 0,0,192,3200
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 80px"><img src="lantern.png" style="width: 3px; height: 5px; vertical-align: top" /><span style="border-top: 3px solid red"><div style="position: absolute; left: 5px; top: 7px; width: 9px; height: 4px"></div></span></div></div>
+0,0,40960,23040 0,0,5120,1664 0,0,192,320 192,-64,0,1664 320,448,576,256
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; width: 300px"><img src="lantern.png" style="width: 3px; height: 12px; vertical-align: bottom" /><span style="border-bottom: 9px solid red"><div style="position: absolute; left: 5px; top: 7px; width: 9px; height: 4px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3200 0,2432,192,768 192,0,0,3456 320,448,576,256
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px">WAVE the <img src="lantern.png" style="width: 3px; height: 50px" /><span><span style="border: 9px solid red"></span>ab (yesx) the</span></div></div>
+0,0,40960,23040 0,0,5120,6336 4748,0,192,3200 0,2944,4436,3392 0,2944,1152,2560
+0,8,0,2112,4748,1408 0,1,1152,3520,1076,1408+3,12,0,4928,4436,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px">WAVE the<span><span style="border: 9px solid red"></span><img src="lantern.png" style="width: 3px; height: 50px" />the (yes) the the AV x </span></div></div>
+0,0,40960,23040 0,0,5120,7744 0,3520,3905,4224 0,2944,1152,2560 1152,1408,192,3200
+0,7,0,0,4499,1408 0,2,1344,3520,1497,1408+4,12,0,4928,3905,1408+14,21,0,6336,3771,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px"><span style="border: 3px solid red; margin: 0 3px"></span><img src="lantern.png" style="width: 20px; height: 70px; vertical-align: top" /> the ab AV </div></div>
+0,0,40960,23040 0,0,5120,5888 192,-192,384,1792 768,0,1280,4480
+0,6,2048,0,3069,1408+8,9,0,4480,1295,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; width: 80px"><span style="border: 3px solid red; font-size: 10px; position: relative"></span> AV ab <img src="lantern.png" style="width: 20px; height: 5px; vertical-align: top" /></div></div>
+0,0,40960,23040 0,0,5120,1600 0,256,384,1344 3698,0,1280,320
+1,6,384,64,3314,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 80px">long-awaited<span style="border-top: 9px solid red"><span style="border-top: 9px solid red"></span><span style="border-top: 9px solid red; padding: 0 5px"></span><img src="lantern.png" style="width: 3px; height: 50px; vertical-align: bottom" /></span><span style="border: 9px solid red; padding: 0 5px"></span></div></div>
+0,0,40960,23040 0,0,5120,7040 0,1408,5860,5568 5220,1408,0,2368 5220,1408,640,2368 0,3840,192,3200 192,4608,1792,2944
+0,4,0,64,3524,1792+5,11,0,1984,5220,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px">Ty WAVE<span style="border: 1px solid red; font-size: 40px">To end. WAVE<span style="border-bottom: 30px solid red"><span style="border: 3px solid red"></span><img src="lantern.png" style="width: 3px; height: 70px; vertical-align: top" /></span></span><span style="margin: 5px 0; position: relative"><br /><span style="border-bottom: 1px solid red"></span></span></div></div>
+0,0,40960,23040 0,0,5120,16064 0,1344,7268,13696 0,8192,7268,8704 6884,8000,384,3776 0,11584,192,4480 0,16064,0,0 0,16064,0,0
+0,1,0,0,1151,1408+3,6,0,3008,2754,1408 0,1,2818,1408,2840,3392+3,6,0,4800,4944,3392+8,11,0,8192,6884,3392
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 80px"><span style="border: 30px solid red; padding: 0 5px; font-size: 60%; position: relative">x end.<span style="border: 9px solid red; padding: 4px 0; margin: 5px 0; line-height: 10px"></span><span style="border: 1px solid red; padding-bottom: 12px"></span></span><img src="lantern.png" style="width: 0px; height: 0px; vertical-align: bottom" />ab <span style="border-top: 3px solid red; line-height: 10px"><span style=""></span></span></div></div>
+0,0,40960,23040 0,0,5120,3840 0,-1344,7982,4928 4462,-256,1152,2752 5614,512,128,1984 0,3840,0,0 1731,1792,0,1984 1731,1984,0,1792
+0,5,2240,576,2222,1088 0,1,0,1984,1731,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 80px"><span style="font-size: 10px; position: relative"><img src="lantern.png" style="width: 3px; height: 70px; vertical-align: top" /><img src="lantern.png" style="width: 3px; height: 12px; vertical-align: bottom" /></span><span style="border: 30px solid red; padding-top: 12px; line-height: 10px"><img src="lantern.png" style="width: 20px; height: 50px; vertical-align: super" /><img src="lantern.png" style="width: 3px; height: 50px; vertical-align: top" /><span style="border-top: 1px solid red; line-height: 50px"></span></span> WAVE long-awaited x </div></div>
+0,0,40960,23040 0,0,5120,11754 0,3050,384,832 0,0,192,4480 192,4074,192,768 384,-342,5312,6336 2304,0,1280,3200 3584,0,192,3200 3776,2282,0,1792
+1,4,0,4842,3442,1728+6,10,0,6570,3071,1728+11,17,0,8298,4440,1728+19,19,0,10026,665,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 80px">ab end.<span style="padding: 0 5px">x<span></span></span> the</div></div>
+0,0,40960,23040 0,0,5120,5184 2472,1728,1305,1728 3457,1728,0,1728
+0,1,0,0,1344,1728+3,6,0,1728,2472,1728 0,0,2792,1728,665,1728 1,3,0,3456,1871,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 80px"><span style="border: 30px solid red; position: relative"><span style="border: 1px solid red; margin: 5px 0"><img src="lantern.png" style="width: 0px; height: 0px; vertical-align: top" /> x Ty<span style=""></span></span></span> AV  WAVE To To <span style="border-bottom: 3px solid red"></span></div></div>
+0,0,40960,23040 0,0,5120,9600 0,-1856,3398,7552 0,0,2939,3840 1984,0,0,0 1414,1984,0,1792 3366,7744,0,1984
+0,1,1984,64,955,1792+3,4,0,1984,1414,1792 1,2,0,3904,1728,1792+5,8,0,5824,3634,1792+10,14,0,7744,3366,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px">WAVE the<span><span style="border: 9px solid red"></span><img src="lantern.png" style="width: 3px; height: 50px" /><span style="padding: 0 5px">the (yes) the the AV x </span></span></div></div>
+0,0,40960,23040 0,0,5120,7744 0,3520,4091,4224 0,2944,1152,2560 1152,1408,192,3200 0,3520,4091,4224
+0,7,0,0,4499,1408 0,2,1664,3520,1497,1408+4,12,0,4928,3905,1408+14,21,0,6336,3771,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /></span></div></div>
+0,0,40960,23040 0,0,1984,2560 640,-256,1344,1728
+0,1,640,-256,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /></span></div></div>
+0,0,40960,23040 0,0,2624,1280 640,-256,1344,1728
+0,1,640,-256,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /></span>c</div></div>
+0,0,40960,23040 0,0,1984,3840 640,-256,1344,1728
+0,1,640,-256,1344,1728 0,0,0,2304,597,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /><br /></span>c</div></div>
+0,0,40960,23040 0,0,1984,5120 640,-256,1344,1728
+0,1,640,-256,1344,1728 0,0,0,3584,597,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0">a<span style="padding: 0 4px; background-color: #eeeeee">b<br /><br /></span></div></div>
+0,0,40960,23040 0,0,1601,2560 0,-256,1601,3008
+0,0,0,-256,647,1728 0,0,903,-256,698,1728

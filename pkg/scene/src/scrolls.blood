@@ -1,0 +1,140 @@
+/// How large the contents of each box are, for `scrollWidth` and `scrollHeight`. CSSOM View has these two as the size of the
+/// scrolling area, and CSS Overflow 3, section 3.3, says what is in it. Where these leave a choice, the rules are those of
+/// `testdata/scroll.txt`, recorded in Chromium.
+namespace bvideo.scene
+
+/// An area in a box, in layout units from the top left of its border box.
+@derive(Copy)
+priv struct Reach { left: i64, top: i64, right: i64, bottom: i64 }
+
+/// Both numbers of each box. One is None if the rounding of Chromium to 32 bits after a transform decides it, or if
+/// [[doubts_of]] says so.
+priv fn scrolls_of(laid: Laid) -> Vec<(Option<i64>, Option<i64>)> {
+    let way = way_out(laid)
+    let low = scrolls_with(laid, way, -SLACK)
+    let high = if laid.boxes.any({ b => !b.style.transform.is_empty() }) { scrolls_with(laid, way, SLACK) } else { low.clone() }
+    let doubts = doubts_of(laid, way)
+    let same: fn(i64, i64, bool) -> Option<i64> = { a, b, is_doubtful => if a == b && !is_doubtful { .Some(a) } else { .None } }
+    [(same(low[at].0, high[at].0, doubts[at].0), same(low[at].1, high[at].1, doubts[at].1)) for at in 0..low.len()]
+}
+
+/// How far an edge can be off after a transform, in layout units.
+priv const SLACK: f64 = 0.01
+
+/// All boxes, each one after everything in it, the box in which each one counts, and the one right around it. An absolute
+/// box counts in the one that it refers to.
+priv struct WayOut { order: Vec<u64>, above: Vec<u64>, parents: Vec<u64> }
+
+priv fn way_out(laid: Laid) -> WayOut {
+    let order: Vec<u64> = [0]
+    let above: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
+    let parents: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
+    // The box that an absolute box refers to.
+    let around: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
+    let next = 0u64
+    while next < order.len() {
+        let at = order[next]
+        for child in laid.boxes[at].children {
+            let b = laid.boxes[child]
+            above[child] = if b.style.position == .Absolute && b.holder == 0 { around[at] } else { at }
+            around[child] = if holds_absolutes(b.style) { child } else { around[at] }
+            parents[child] = at
+            order.push(child)
+        }
+        next += 1
+    }
+    WayOut { order: [order[order.len() - 1 - i] for i in 0..order.len()], above, parents }
+}
+
+/// Whether the width and the height of each box follow no rule that we know. Recorded in `testdata/scroll-more.txt`:
+/// - A flex box in reverse order that clips has its contents reach out at the other end.
+/// - Kept spaces that do not fit on their line do not count, so a line with them reaches less far than it is long.
+priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
+    let out: Vec<(bool, bool)> = Vec.filled(laid.boxes.len(), (false, false))
+    for at in way.order {
+        let s = laid.boxes[at].style
+        let p = laid.placed[at]
+        let (wide, high) = out[at]
+        if laid.boxes[at].paragraph.keeps && s.text.wraps {
+            let end = p.width - p.border.right - p.padding.right
+            for (x, _, width, _) in laid.lines[at].rows { if x + width > end { wide = true } }
+        }
+        // What is in a box that clips does not count further out.
+        if at != 0 && !s.clips && (wide || high) {
+            let to = way.above[at]
+            let (a, b) = out[to]
+            out[to] = if s.transform.is_empty() { (a || wide, b || high) } else { (true, true) }
+        }
+        if s.clips && laid.boxes[at].content == .Flex {
+            if if s.direction.column { s.wrap == .Reverse } else { s.direction.reverse } { wide = true }
+            if if s.direction.column { s.direction.reverse } else { s.wrap == .Reverse } { high = true }
+        }
+        out[at] = (wide, high)
+    }
+    out
+}
+
+priv fn scrolls_with(laid: Laid, way: WayOut, slack: f64) -> Vec<(i64, i64)> {
+    let n = laid.boxes.len()
+    let inside: Vec<Option<Reach>> = Vec.filled(n, .None)
+    let out: Vec<(i64, i64)> = Vec.filled(n, (0, 0))
+    for at in way.order {
+        let b = laid.boxes[at]
+        let p = laid.placed[at]
+        let own = Reach { left: 0, top: 0, right: p.width, bottom: p.height }
+        let all = inside[at]
+        for area in areas_of(laid.lines[at]) { all = with_area(all, area) }
+        inside[at] = all
+        // The end of the padding comes after the contents only in a box that clips, and there also those without a size count.
+        let end: (i64, i64) = (0, 0)
+        if b.style.clips && laid.filled[at] is .Some((x, y)) { end = (x + p.padding.right, y + p.padding.bottom) }
+        let (far, low): (i64, i64) = if all is .Some(a) { (a.right, a.bottom) } else { (0, 0) }
+        let right: i64 = std.num.max(std.num.max(p.width - p.border.right, end.0), far)
+        let bottom: i64 = std.num.max(std.num.max(p.height - p.border.bottom, end.1), low)
+        out[at] = (snap(right - p.border.left), snap(bottom - p.border.top))
+        if at == 0 { continue }
+        // Whether it has a size counts after its transform: a line that is turned has one.
+        // Its own box always counts beside what is in it, also one without a height.
+        let area = if all is .Some(a) && !b.style.clips { around(a, own) } else { own }
+        if !b.style.transform.is_empty() { area = after_transform(turn_of(b.style, 0.0, 0.0, p), area, slack) }
+        // Places count from the box right around it, which an absolute box may leave.
+        let (x, y) = (p.x, p.y)
+        let to = way.above[at]
+        let up = way.parents[at]
+        while up != to {
+            x += laid.placed[up].x
+            y += laid.placed[up].y
+            up = way.parents[up]
+        }
+        inside[to] = with_area(inside[to], Reach { left: area.left + x, top: area.top + y, right: area.right + x, bottom: area.bottom + y })
+    }
+    out
+}
+
+/// The lines, the text in them, which can be higher than its line, and the inline elements.
+priv fn areas_of(l: Lines) -> Vec<Reach> {
+    let out = [Reach { left: x, top: y, right: x + width, bottom: y + height } for (x, y, width, height) in l.rows]
+    for p in l.pieces { out.push(Reach { left: p.x, top: p.baseline - p.ascent, right: p.x + p.width, bottom: p.baseline + p.descent }) }
+    for f in l.fragments { out.push(Reach { left: f.x, top: f.y, right: f.x + f.width, bottom: f.y + f.height }) }
+    out
+}
+
+/// The area around both. One without a width or a height does not count.
+priv fn with_area(known: Option<Reach>, b: Reach) -> Option<Reach> {
+    if b.right <= b.left || b.bottom <= b.top { return known }
+    .Some(if known is .Some(a) { around(a, b) } else { b })
+}
+
+priv fn around(a: Reach, b: Reach) -> Reach { Reach { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) } }
+
+/// The whole layout units that an area touches after a transform.
+priv fn after_transform(m: [f64; 6], a: Reach, slack: f64) -> Reach {
+    let e = mapped(m, Extent { left: px_of(a.left), top: px_of(a.top), right: px_of(a.right), bottom: px_of(a.bottom) })
+    Reach { left: down_to(e.left, slack), top: down_to(e.top, slack), right: -down_to(-e.right, slack), bottom: -down_to(-e.bottom, slack) }
+}
+
+priv fn down_to(px: f64, slack: f64) -> i64 {
+    let units = px * 64.0
+    // Such a place is the same in 32 bits.
+    if units == units.floor() { units.to_i64() } else { (units - slack).floor().to_i64() }
+}

@@ -28,7 +28,11 @@ fn Length.of(l: Length, whole: f64) -> f64 {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Size { Auto, Set(Length) }
+pub enum Size { Auto, Set(Length), Content(Fit) }
+
+/// A size that follows from the contents, from CSS Box Sizing: `min-content`, `max-content` and `fit-content`.
+@derive(Copy, Eq, Show)
+pub enum Fit { Least, Most, Room }
 
 /// One value for each side or each corner, clockwise from the top or the top left.
 @derive(Copy, Eq, Show)
@@ -62,6 +66,10 @@ pub enum Align { Stretch, Start, End, Center, Baseline }
 
 @derive(Copy, Eq, Show)
 pub enum TextAlign { Left, Right, Center }
+
+/// `vertical-align` of an image in a line. A share is one of its own line height.
+@derive(Copy, Eq, Show)
+pub enum Alignment { Baseline, Middle, Super, Sub, TextTop, TextBottom, Top, Bottom, Raised(Length) }
 
 @derive(Copy, Eq, Show)
 pub enum LineHeight { Normal, Times(f64), Px(f64) }
@@ -100,6 +108,17 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What `white-space` does with spaces and line feeds in a text.
+@derive(Copy, Eq, Show)
+pub enum KeptSpaces {
+    /// Any number of both is one space.
+    Collapse,
+    /// Any number of spaces is one, and a line feed ends the line, as in `pre-line`.
+    KeepLines,
+    /// All of them stay, as in `pre` and `pre-wrap`.
+    Keep,
+}
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -116,6 +135,9 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    pub spaces: KeptSpaces = .Collapse
+    /// `text-transform`
+    pub letter_case: LetterCase = .AsWritten
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
@@ -145,6 +167,8 @@ pub struct Style {
     /// Whether a property such as `vertical-align` has a value that is not supported. It counts only in a line of text.
     is_placed_in_line: bool = false
     pub position: Position = .Static
+    /// Without an effect on blocks and flex items.
+    pub vertical_align: Alignment = .Baseline
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None
     /// `box-sizing: border-box`
