@@ -1,6 +1,6 @@
 Package {
     name: "bvideo.clip"
-    deps: []
+    deps: [Dep { name: "bvideo.vp9" }]
     caps: []
     test_caps: [.Clock, .Fs]
 }

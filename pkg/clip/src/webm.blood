@@ -1,0 +1,476 @@
+/// The index of a WebM file with VP9: RFC 8794 for the elements, RFC 9559 for their meaning, and the VP9 bitstream
+/// specification for the first bits of the pictures (`bvideo.vp9`).
+///
+/// A WebM file says where each picture is just before that picture, so the way goes through the whole file. The reader
+/// names the few bytes that it wants next and never holds the pictures. There is no recursion: Segment, Cluster and
+/// BlockGroup are entered, and everything else is read at once or skipped.
+namespace bvideo.clip
+
+priv const EBML: u32 = 0x1a45_dfa3
+priv const SEGMENT: u32 = 0x1853_8067
+priv const INFO: u32 = 0x1549_a966
+priv const TRACKS: u32 = 0x1654_ae6b
+priv const CLUSTER: u32 = 0x1f43_b675
+priv const GROUP: u32 = 0xa0
+priv const BLOCK: u32 = 0xa1
+priv const SIMPLE: u32 = 0xa3
+
+/// The head of an element with the head of a block and the first bytes of its picture: 12, 11 and 24.
+priv const STEP: u64 = 47
+/// Most bytes of `Info` or `Tracks`, which are read at once. Real ones have a few hundred.
+priv const MAX_HEADER: u64 = 1_048_576
+/// Most elements in a file. A clip of a million pictures has far fewer, with its sound.
+priv const MAX_ELEMENTS: u64 = 20_000_000
+/// Times stay below this many ticks, so that no sum of them is too large.
+priv const MAX_TICKS: u64 = 1_000_000_000_000_000
+
+/// An element. Without `to` its size is not known, as in files that were written while they were recorded.
+@derive(Copy)
+priv struct Element { id: u32, from: u64, to: Option<u64> }
+
+@derive(Copy)
+priv struct VideoTrack { number: u64, width: u32, height: u32, pixel: (u32, u32), step: Option<u64>, colours: Colours }
+
+/// A block that is still open, because the elements after it in its group can say more.
+@derive(Copy)
+priv struct Pending { place: u64, size: u64, start: i64, lasts: Option<u64>, is_key: bool, starts_key: bool, end: u64 }
+
+/// Reads the index in steps: as long as `wants` names bytes, give them to `take`. Then `finish` has the answer.
+pub struct WebmReader {
+    priv file_size: u64
+    priv at: u64
+    /// `Info` or `Tracks`, which is wanted as a whole.
+    priv whole: Option<(u32, u64)>
+    priv segment: Option<u64>
+    priv cluster: Option<u64>
+    priv is_in_cluster: bool
+    priv clock: Option<u64>
+    priv elements: u64
+    /// Nanoseconds in a tick.
+    priv scale: u64
+    /// In ticks, as the file says it.
+    priv length: Option<f64>
+    priv video: Option<VideoTrack>
+    /// Of the container and the stream together.
+    priv colours: Option<ColourAnswer>
+    priv sounds: Vec<u64>
+    priv heard: i64
+    priv open: Option<Pending>
+    priv samples: Vec<Sample>
+    priv pictures: Vec<Shown>
+    /// How long the last picture lasts, if its block says so.
+    priv last: Option<u64>
+}
+
+pub fn WebmReader.open(file_size: u64) -> WebmReader {
+    WebmReader {
+        file_size, at: 0, whole: .None, segment: .None, cluster: .None, is_in_cluster: false, clock: .None, elements: 0, scale: 1_000_000, length: .None,
+        video: .None, colours: .None, sounds: [], heard: 0, open: .None, samples: [], pictures: [], last: .None,
+    }
+}
+
+/// The place and the number of the bytes that come next, or nothing at the end of the file.
+pub fn WebmReader.wants(r: WebmReader) -> Option<(u64, u64)> {
+    if r.at >= r.file_size { return .None }
+    let left = r.file_size - r.at
+    let size = if r.whole is .Some((_, n)) { n } else { STEP }
+    .Some((r.at, if size < left { size } else { left }))
+}
+
+/// Takes exactly the bytes that `wants` named.
+pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
+    if r.whole is .Some((id, size)) {
+        if b.len() != size { fail damaged("the end of the file") }
+        if id == INFO { r.read_info(b)? } else { r.read_tracks(b)? }
+        r.whole = .None
+        r.at += size
+        return
+    }
+    r.elements += 1
+    if r.elements > MAX_ELEMENTS { fail other("a WebM file of more than 20 million parts") }
+    if r.open is .Some(p) { if r.at >= p.end { r.close_block()? } }
+    if r.cluster is .Some(to) {
+        if r.at >= to {
+            r.is_in_cluster = false
+            r.cluster = .None
+        }
+    }
+    let e = element(b, 0, r.at)?
+    if r.at == 0 {
+        if e.id != EBML { fail damaged("the start of the file") }
+        let .Some(to) = e.to else { fail damaged("the start of the file") }
+        r.skip(to)?
+        return
+    }
+    if r.segment is .None {
+        if e.id != SEGMENT { return r.skip(e.to ?? r.file_size + 1)? }
+        r.segment = .Some(e.to ?? r.file_size)
+        if e.to is .Some(to) && to > r.file_size { fail cut() }
+        r.at = e.from
+        return
+    }
+    if r.at >= (r.segment ?? 0) {
+        if e.id == SEGMENT || e.id == EBML { fail other("a WebM file that is several files in one") }
+        return r.skip(e.to ?? r.file_size + 1)?
+    }
+    if e.id == CLUSTER {
+        if r.video is .None { fail damaged("the list of tracks, which comes after the first picture or is missing") }
+        if e.to is .Some(to) && to > r.file_size { fail cut() }
+        // Where the size of a cluster is not known, the next one ends it.
+        if r.cluster is .Some(_) { fail damaged("the size of a cluster") }
+        r.is_in_cluster = true
+        r.cluster = e.to
+        r.clock = .None
+        r.at = e.from
+        return
+    }
+    let .Some(to) = e.to else { fail damaged("an element without a size") }
+    if to > r.file_size { fail cut() }
+    if r.cluster is .Some(end) && to > end || r.open is .Some(p) && to > p.end { fail damaged("the size of a cluster") }
+    let head = b[e.from - r.at..b.len()]
+    match e.id {
+        INFO | TRACKS if !r.is_in_cluster => {
+            if to - e.from > MAX_HEADER { fail other("a WebM file with a header of more than a megabyte") }
+            if to > e.from { r.whole = .Some((e.id, to - e.from)) }
+            r.at = e.from
+            return
+        },
+        0xe7 if r.is_in_cluster => {
+            let v = number(head, to - e.from, "the time of a cluster")?
+            if v > MAX_TICKS { fail damaged("the time of a cluster") }
+            r.clock = .Some(v)
+        },
+        SIMPLE if r.is_in_cluster && r.open is .None => {
+            r.read_block(head, e.from, to, to, true)?
+            r.close_block()?
+        },
+        GROUP if r.is_in_cluster && r.open is .None => {
+            // The group is entered. Its block is found among the elements inside.
+            r.open = .Some(Pending { place: 0, size: 0, start: 0, lasts: .None, is_key: true, starts_key: true, end: to })
+            r.at = e.from
+            return
+        },
+        BLOCK if r.open is .Some(_) => {
+            let p = r.group()?
+            if p.size > 0 { fail damaged("a group with two blocks") }
+            r.read_block(head, e.from, to, p.end, false)?
+        },
+        0x9b if r.open is .Some(_) => {
+            let v = number(head, to - e.from, "the length of a picture")?
+            if v > MAX_TICKS { fail damaged("the length of a picture") }
+            r.open = .Some(Pending { lasts: .Some(v), ..r.group()? })
+        },
+        // It needs another picture.
+        0xfb if r.open is .Some(_) => r.open = .Some(Pending { is_key: false, ..r.group()? }),
+        _ => {},
+    }
+    r.at = to
+}
+
+/// The answer, after `wants` has named nothing more.
+pub fn WebmReader.finish(move r: WebmReader) -> Info fails { Error } {
+    if r.wants() is .Some(_) { fail damaged("the end of the file") }
+    if r.open is .Some(_) { r.close_block()? }
+    let WebmReader { video, colours, samples, pictures, last, length, sounds, heard, scale, .. } = move r
+    let .Some(track) = video else { fail damaged("the list of tracks, which is missing") }
+    let .Some(answer) = colours else { fail damaged("the picture track, which has no pictures") }
+    let count = pictures.len()
+    if count == 0 { fail damaged("the picture track, which has no pictures") }
+    // The scale divides a second, so a tick is a whole part of it.
+    let timescale = (1_000_000_000 / scale).to_u32()
+    let start = pictures[count - 1].start
+    // Without any word about it, the last picture lasts as long as the one before.
+    let lasts = last ?? track.step ?? if count > 1 { (start - pictures[count - 2].start).to_u64() } else { 0 }
+    if lasts == 0 { fail other("a WebM file that does not say how long its last picture lasts") }
+    let sound: Option<Length> = if sounds.is_empty() { .None } else {
+        // The file has one length for everything that is in it.
+        let ticks = if length is .Some(l) { std.f64.round(l).to_i64() } else { heard }
+        .Some(Length { ticks: if ticks > 0 { ticks.to_u64() } else { 0 }, timescale })
+    }
+    Info {
+        codec: .Vp9, width: track.width, height: track.height, pixel: track.pixel, turn: .None, timescale, colours: answer, samples, pictures,
+        edit_end: .None, length: Length { ticks: start.to_u64() + lasts, timescale }, sound, config: [],
+    }
+}
+
+/// Reads a whole file in memory.
+pub fn read_webm(bytes: [u8]) -> Info fails { Error } {
+    let r = WebmReader.open(bytes.len())
+    while r.wants() is .Some((at, size)) { r.take(bytes[at..at + size])? }
+    (move r).finish()?
+}
+
+priv fn WebmReader.group(r: WebmReader) -> Pending fails { Error } {
+    let .Some(p) = r.open else { fail damaged("the head of a block") }
+    p
+}
+
+priv fn WebmReader.skip(mut r: WebmReader, to: u64) -> () fails { Error } {
+    if to > r.file_size { fail cut() }
+    r.at = to
+}
+
+/// Where the element at `b[at]` has its content. `b` starts at `base` in the file.
+priv fn element(b: [u8], at: u64, base: u64) -> Element fails { Error } {
+    let what = "the head of an element"
+    if at >= b.len() { fail damaged(what) }
+    let width = length_of(b[at])
+    if width > 4 || width > b.len() - at { fail damaged(what) }
+    let id = be(b, at, width).to_u32()
+    let from = at + width
+    if from >= b.len() { fail damaged(what) }
+    let (size, bytes) = sized(b, from)?
+    let start = base + from + bytes
+    // Nothing is that large, and sums of it could not be counted.
+    if size is .Some(n) && n > 1_000_000_000_000_000 { fail cut() }
+    Element { id, from: start, to: if size is .Some(n) { .Some(start + n) } else { .None } }
+}
+
+/// How many bytes a number has, by the zeros before its first bit.
+priv fn length_of(first: u8) -> u64 {
+    let n: u64 = 1
+    let bit = 128u8
+    while bit > 0 && first & bit == 0 {
+        bit = bit >> 1
+        n += 1
+    }
+    n
+}
+
+/// A number that says its own length, and that length. All ones is "not known".
+priv fn sized(b: [u8], at: u64) -> (Option<u64>, u64) fails { Error } {
+    let width = length_of(b[at])
+    if width > 8 || width > b.len() - at { fail damaged("the size of an element") }
+    let most = (1u64 << (7 * width).to_u32()) - 1
+    let v = be(b, at, width) & most
+    (if v == most { .None } else { .Some(v) }, width)
+}
+
+/// An unsigned number at the start of `b`, in `size` bytes. No bytes at all is 0.
+priv fn number(b: [u8], size: u64, what: str) -> u64 fails { Error } {
+    if size > 8 || size > b.len() { fail damaged(what) }
+    be(b, 0, size)
+}
+
+priv fn float(b: [u8]) -> f64 fails { Error } {
+    let v = match b.len() {
+        0 => 0.0,
+        4 => std.f32.from_bits(be32(b, 0)).to_f64(),
+        8 => std.f64.from_bits(be(b, 0, 8)),
+        _ => fail damaged("a number in the header"),
+    }
+    if !(v >= -1.0e15 && v <= 1.0e15) { fail damaged("a number in the header") }
+    v
+}
+
+/// The elements in the whole of `b`, each with its content.
+priv fn elements_in(b: [u8]) -> Vec<(u32, Part)> fails { Error } {
+    let out: Vec<(u32, Part)> = []
+    let at: u64 = 0
+    while at < b.len() {
+        let e = element(b, at, 0)?
+        let .Some(to) = e.to else { fail damaged("an element without a size") }
+        if to > b.len() || out.len() >= 4096 { fail damaged("the header of the file") }
+        out.push((e.id, Part { from: e.from, to }))
+        at = to
+    }
+    out
+}
+
+priv fn WebmReader.read_info(mut r: WebmReader, b: [u8]) -> () fails { Error } {
+    for (id, p) in elements_in(b)? {
+        let inside = b[p.from..p.to]
+        match id {
+            0x2a_d7b1 => {
+                let v = number(inside, inside.len(), "the length of a tick")?
+                if v == 0 { fail damaged("the length of a tick") }
+                if 1_000_000_000 % v != 0 { fail other("a WebM file whose ticks are no whole part of a second") }
+                if !r.pictures.is_empty() || r.is_in_cluster { fail damaged("the length of a tick, which comes after the first picture") }
+                r.scale = v
+            },
+            0x4489 => r.length = .Some(float(inside)?),
+            _ => {},
+        }
+    }
+}
+
+priv fn WebmReader.read_tracks(mut r: WebmReader, b: [u8]) -> () fails { Error } {
+    if r.video is .Some(_) { fail damaged("the list of tracks, which is there twice") }
+    let videos: u64 = 0
+    for (id, p) in elements_in(b)? {
+        if id != 0xae { continue }
+        let entry = b[p.from..p.to]
+        let parts = elements_in(entry)?
+        let (track, kind) = (value(entry, parts, 0xd7, 0)?, value(entry, parts, 0x83, 0)?)
+        if track == 0 { fail damaged("the list of tracks") }
+        if kind == 2 { r.sounds.push(track) }
+        if kind != 1 { continue }
+        videos += 1
+        if videos > 1 { fail other("a file with several picture tracks") }
+        r.video = .Some(read_track(entry, parts, track, r.scale)?)
+    }
+    if videos == 0 { fail other("a file without a picture track") }
+}
+
+/// The number in the first element `id`, or `other` if there is none.
+priv fn value(b: [u8], parts: Vec<(u32, Part)>, id: u32, otherwise: u64) -> u64 fails { Error } {
+    for (name, p) in parts { if name == id { return number(b[p.from..p.to], p.to - p.from, "the list of tracks")? } }
+    otherwise
+}
+
+priv fn inner(parts: Vec<(u32, Part)>, id: u32) -> Option<Part> {
+    for (name, p) in parts { if name == id { return .Some(p) } }
+    .None
+}
+
+priv fn read_track(b: [u8], parts: Vec<(u32, Part)>, track: u64, scale: u64) -> VideoTrack fails { Error } {
+    let .Some(c) = inner(parts, 0x86) else { fail damaged("the codec of the picture track") }
+    if b[c.from..c.to] != b"V_VP9" { fail other(webm_codec(b[c.from..c.to])) }
+    if inner(parts, 0x6d80) is .Some(_) { fail other("a picture track that is packed or encrypted") }
+    if inner(parts, 0x23_314f) is .Some(p) && float(b[p.from..p.to])? != 1.0 { fail other("a picture track with another speed") }
+    // In nanoseconds, to the nearest tick.
+    let step = value(b, parts, 0x23_e383, 0)?
+    if step > 1_000_000_000_000_000 { fail damaged("the length of a picture") }
+    let ticks = (step + scale / 2) / scale
+    let .Some(v) = inner(parts, 0xe0) else { fail damaged("the size of the pictures") }
+    let video = b[v.from..v.to]
+    let says = elements_in(video)?
+    let (width, height) = (value(video, says, 0xb0, 0)?, value(video, says, 0xba, 0)?)
+    if width == 0 || height == 0 { fail damaged("the size of the pictures") }
+    if width > 65536 || height > 65536 || width * height > MAX_PIXELS { fail other("a picture of $width x $height") }
+    for side in [0x54aau32, 0x54bb, 0x54cc, 0x54dd] { if value(video, says, side, 0)? != 0 { fail other("a picture that is cut by its container") } }
+    if value(video, says, 0x9a, 0)? == 1 { fail other("an interlaced picture") }
+    if value(video, says, 0x53b8, 0)? != 0 { fail other("a picture for two eyes") }
+    if value(video, says, 0x53c0, 0)? != 0 { fail other("a transparent clip") }
+    if inner(says, 0x7670) is .Some(p) { check_projection(video[p.from..p.to])? }
+    let shown = (value(video, says, 0x54b0, width)?, value(video, says, 0x54ba, height)?)
+    // 4 is "unknown". All others give the width and the height in the same unit.
+    let pixel: (u32, u32) = if value(video, says, 0x54b2, 0)? == 4 { (1, 1) } else {
+        if shown.0 == 0 || shown.1 == 0 || shown.0 > 1_000_000_000 || shown.1 > 1_000_000_000 { fail damaged("the shape of the pictures") }
+        let (across, down) = (shown.0 * height, shown.1 * width)
+        let same = common(across, down)
+        if across / same > 0xffff_ffff || down / same > 0xffff_ffff { fail other("a pixel of an unusual shape") }
+        ((across / same).to_u32(), (down / same).to_u32())
+    }
+    let colours = if inner(says, 0x55b0) is .Some(p) { read_colours(video[p.from..p.to])? } else { Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .None } }
+    VideoTrack { number: track, width: width.to_u32(), height: height.to_u32(), pixel, step: if ticks == 0 { .None } else { .Some(ticks) }, colours }
+}
+
+priv fn common(a: u64, b: u64) -> u64 {
+    let (x, y) = (a, b)
+    while y != 0 {
+        let rest = x % y
+        x = y
+        y = rest
+    }
+    x
+}
+
+/// A picture on a ball or turned in space. A turn in the plane is one of them.
+priv fn check_projection(b: [u8]) -> () fails { Error } {
+    let parts = elements_in(b)?
+    if value(b, parts, 0x7671, 0)? != 0 { fail other("a picture for a view all around") }
+    for id in [0x7673u32, 0x7674, 0x7675] {
+        if inner(parts, id) is .Some(p) && float(b[p.from..p.to])? != 0.0 { fail other("a WebM file that turns its picture") }
+    }
+}
+
+priv fn read_colours(b: [u8]) -> Colours fails { Error } {
+    let parts = elements_in(b)?
+    let bits = value(b, parts, 0x55b2, 0)?
+    if bits != 0 && bits != 8 { fail other("a picture with $bits bits") }
+    let range = value(b, parts, 0x55b9, 0)?
+    Colours {
+        primaries: code_point(value(b, parts, 0x55bb, 2)?)?, transfer: code_point(value(b, parts, 0x55ba, 2)?)?, matrix: code_point(value(b, parts, 0x55b1, 2)?)?,
+        // 3 is "as the transfer and the matrix say", and those say nothing about it.
+        full_range: match range { 0 | 3 => .None, 1 => .Some(false), 2 => .Some(true), _ => fail damaged("the colours of the picture track") },
+    }
+}
+
+priv fn code_point(v: u64) -> Option<u16> fails { Error } {
+    if v > 255 { fail damaged("the colours of the picture track") }
+    if v == 2 { .None } else { .Some(v.to_u16()) }
+}
+
+/// The name of a codec for people. Only names that we know are shown.
+priv fn webm_codec(id: [u8]) -> str {
+    let known: [(str, str); 6] = [
+        ("V_VP8", "VP8"), ("V_AV1", "AV1"), ("V_MPEG4/ISO/AVC", "H.264 in a Matroska file"), ("V_MPEGH/ISO/HEVC", "H.265"), ("V_THEORA", "Theora"), ("V_PRORES", "ProRes"),
+    ]
+    for (name, text) in known { if std.bytes.of_str(name).view_of() == id { return text.clone() } }
+    "an unknown codec"
+}
+
+/// A block: the number of its track, its time after that of the cluster in 16 bits, and 8 bits of flags.
+priv fn WebmReader.read_block(mut r: WebmReader, head: [u8], from: u64, to: u64, end: u64, is_simple: bool) -> () fails { Error } {
+    let what = "the head of a block"
+    if to - from < 4 || head.len() < 4 { fail damaged(what) }
+    let (named, width) = sized(head, 0)?
+    let .Some(track) = named else { fail damaged(what) }
+    if width + 3 > to - from || width + 3 > head.len() { fail damaged(what) }
+    let .Some(clock) = r.clock else { fail damaged("the time of a cluster, which is missing") }
+    let later = be(head, width, 2).to_i64()
+    let start = clock.to_i64() + if later >= 32768 { later - 65536 } else { later }
+    let flags = head[width + 2]
+    if r.sounds.contains(track) && start > r.heard { r.heard = start }
+    let .Some(video) = r.video else { return }
+    if track != video.number { return }
+    if flags & 6 != 0 { fail other("a picture track with several pictures in a block") }
+    let place = from + width + 3
+    let size = to - place
+    if size == 0 { fail damaged("a picture without bytes") }
+    if start < 0 { fail other("a picture before the start of the file") }
+    let first = head[width + 3..std.num.min(head.len(), std.num.min(width + 3 + 24, width + 3 + size))]
+    let frame = try { bvideo.vp9.first_frame(first)? } catch { e => fail vp9_error(e) }
+    if frame.is_key && frame.size != .Some((video.width, video.height)) { fail other("a picture track that says another size than its video stream") }
+    if r.samples.is_empty() {
+        if !frame.is_key { fail damaged("the first picture, which needs one before it") }
+        if frame.colours is .Some(c) { r.colours = .Some(with_stream(video.colours, c)?) }
+    }
+    let is_key = if is_simple { flags & 128 != 0 } else { r.group()?.is_key }
+    let lasts: Option<u64> = if r.open is .Some(p) { p.lasts } else { .None }
+    r.open = .Some(Pending { place, size, start, lasts, is_key, starts_key: frame.is_key, end })
+}
+
+/// The block is complete with all that its group says.
+priv fn WebmReader.close_block(mut r: WebmReader) -> () fails { Error } {
+    let .Some(p) = r.open else { return }
+    r.open = .None
+    // A block of another track.
+    if p.size == 0 { return }
+    // Some writers mark no key pictures at all in groups, but nobody may call another picture one.
+    if p.is_key && !p.starts_key { fail damaged("a picture that is called a key picture and is none") }
+    if r.samples.len() == MAX_PICTURES { fail other("a clip of more than a million pictures") }
+    if p.size > 0xffff_ffff { fail damaged("the size of a picture") }
+    if !r.pictures.is_empty() && r.pictures[r.pictures.len() - 1].start >= p.start { fail damaged("the times of the pictures, which go back") }
+    r.pictures.push(Shown { start: p.start, sample: r.samples.len().to_u32() })
+    r.samples.push(Sample { offset: p.place, size: p.size.to_u32(), is_key: p.starts_key })
+    r.last = p.lasts
+}
+
+/// The colours of the container together with those of the stream, which always says its range. Section 7.2.2 of the
+/// VP9 specification names the matrices, and ITU-T H.273 has their numbers.
+priv fn with_stream(c: Colours, s: bvideo.vp9.Colours) -> ColourAnswer fails { Error } {
+    if differ(c.full_range, .Some(s.full_range)) { return ColourAnswer.Contradiction }
+    let named: Vec<u16> = match s.space {
+        0 => return ColourAnswer.Says(Colours { full_range: .Some(s.full_range), ..c }),
+        // BT.601 has two numbers for the same matrix.
+        1 | 3 => [6, 5],
+        2 => [1],
+        4 => [7],
+        5 => [9, 10],
+        _ => fail other("a VP9 stream with unknown colours"),
+    }
+    if c.matrix is .Some(m) && !named.contains(m) { return ColourAnswer.Contradiction }
+    ColourAnswer.Says(Colours { matrix: .Some(c.matrix ?? named[0]), full_range: .Some(s.full_range), ..c })
+}
+
+priv fn vp9_error(e: bvideo.vp9.Error) -> Error {
+    match e { .Damaged { why } => damaged("a picture: $why"), .Unsupported { why } => other("a VP9 clip of which we cannot be sure: $why") }
+}
+
+priv fn cut() -> Error { damaged("the end of the file, which is missing") }
+
+priv fn other(feature: str) -> Error {
+    Error.Unsupported { feature: feature.clone(), fix: "Convert the clip to a WebM file with VP9, profile 0, 8 bit, 4:2:0, or use another file." }
+}

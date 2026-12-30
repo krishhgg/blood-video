@@ -381,7 +381,7 @@ priv fn read_video(b: [u8], t: TrackBox, movie_scale: u32, file_size: u64, sound
     let last = if edit_end is .Some(e) && e < end { e } else { end }
     if last <= 0 { fail damaged("the edit list, which shows no picture") }
     Info {
-        width: says.sequence.width, height: says.sequence.height, pixel: says.pixel, turn, timescale: scale, colours: says.colours, samples, pictures,
+        codec: .H264, width: says.sequence.width, height: says.sequence.height, pixel: says.pixel, turn, timescale: scale, colours: says.colours, samples, pictures,
         edit_end, length: Length { ticks: last.to_u64(), timescale: scale }, sound, config: says.config,
     }
 }
