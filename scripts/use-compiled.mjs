@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const SOURCE = /^packages\/((?:api|dev-bundler)\/src\/.*)\.ts$/;
+const SOURCE = /^packages\/((?:api|dev-bundler|starter)\/src\/.*)\.ts$/;
 
 registerHooks({
   resolve(specifier, context, next) {
