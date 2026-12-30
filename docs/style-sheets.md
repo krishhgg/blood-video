@@ -194,7 +194,7 @@ The work for one selector grows with its length and the number of elements that 
 
 `directions.jsonl` has 300 random trees with `dir` attributes, right and wrong ones, and 35 ways to write `:dir()`, recorded in Chromium. The tests compare 2,005 of the 2,648 elements, and the other 643 depend on their text.
 
-`has.jsonl` has 63 ways to write `:has()` with the matched elements and the weight, and 11 changes of a page with what matches after each of them. `record_has.mjs` has what we expected from the standard, written down before the first run, and nothing was different.
+`has.jsonl` has 63 ways to write `:has()` with the matched elements and the weight, and 11 changes of a page with what matches after each of them. `record_has.mjs` has what we expected from the standard, written down before the first run, and nothing was different. What a frame shows cannot depend on the frames before it: `has_tests.blood` in `pkg/scene` changes, adds and removes what the rules ask for, and compares each picture with one that has seen no other frame and with a page without rules, in mixed order and with 1, 4 and 8 workers.
 
 For every tree the tests also compare the answers of the index with those without it.
 
@@ -220,6 +220,8 @@ Measured in a release build on a shared Linux arm64 machine, with ten classes on
 | Bulma 1 | 24 ms | 1.3 ms | 1.6 ms | 7.0 ms | 7.4 ms |
 
 Without style sheets the layout takes about 0.5 ms for 100 elements and 0.9 to 1.2 ms for 500. Nothing is kept from one frame to the next yet.
+
+`:has()` is asked again in every frame. On a page with 2,000 elements the styles took 1.5 ms without it, 2.1 ms with ten such rules as projects write them, such as `.card:has(> svg)`, and 3.0 ms with ten that ask every element. These are medians of 41 runs.
 
 **Stack.** One debug render with style sheets, from the rules to the display list, uses at most 2.7 MB of the 8 MiB of a thread for 255 levels of elements with a text in the last one. That is for columns inside each other, the worst of 1,577 random kinds of trees. Style sheets add less than 10 KB to it. With 511 levels it is 5.4 MB.
 
