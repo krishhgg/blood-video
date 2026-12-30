@@ -104,10 +104,22 @@ const NEAR = [
   ["0.00000001", "0", "1e-08"], ["-0.00000001", "0", "-1e-08"], ["1.23456789e-2", "0.0123457", "0.0123457"], ["3.4567891e-5", "3.45679e-05", "3.45679e-05"], ["0.0999999999", "0.0999999", "0.1"],
 ];
 export const ONE_OF_TWO = [["opacity", "0.1234565"], ["left", "0.1234565px"], ["transform", "rotate(0.1234565deg)"], ["transform", "translateX(0.1234565px)"], ["left", "100000.5px"], ["opacity", "100000.5"]];
+// The second recording and a probe showed that it is not only px. A transform loses decimals if every function in it is one of CUT, and keeps them
+// if one of the others is beside them. These pairs were written before the third recording.
+const [LONG, SHORT, KEPT] = ["0.04567899", "0.0456789", "0.045679"];
+const CUT = { translateX: "px", translateY: "px", translateZ: "px", translate: "px, px", translate3d: "px, px, px", rotate: "deg", rotateZ: "deg", scale3d: ", , " };
+const KEEPS = { translate: "px", rotateX: "deg", rotateY: "deg", skewX: "deg", scale: "", scaleX: "", translateX: "%", translateY: "em" };
+const call = ([name, units], number) => `${name}(${units.split(", ").map((unit) => number + unit).join(", ")})`;
+const together = (list, back) => list.map((functions) => ["transform", functions.map((one) => call(one, LONG)).join(" "), functions.map((one) => call(one, back)).join(" ")]);
+const [cut, keeps] = [Object.entries(CUT), Object.entries(KEEPS)];
 export const READS = [
+  ...together([...cut.map((one) => [one]), ...cut.flatMap((one) => cut.map((other) => [one, other])), cut], SHORT),
+  ...together([...keeps.map((one) => [one]), ...cut.flatMap((one) => keeps.flatMap((other) => [[one, other], [other, one]])), [...cut, keeps[3]]], KEPT),
   ...NEAR.flatMap(([text, back]) => [["left", `${text}px`, `${back}px`], ["transform", `translateX(${text}px)`, `translateX(${back}px)`], ["transform", `translate3d(${text}px, 1px, ${text}px)`, `translate3d(${back}px, 1px, ${back}px)`]]),
-  ...NEAR.flatMap(([text, , back]) => [["left", `${text}%`, `${back}%`], ["top", `${text}em`, `${back}em`], ["top", `${text}rem`, `${back}rem`], ["top", `${text}vw`, `${back}vw`], ["top", `${text}vh`, `${back}vh`]]),
-  ...NEAR.flatMap(([text, , back]) => [["opacity", text, back], ["transform", `translateY(${text}%)`, `translateY(${back}%)`], ["transform", `rotate(${text}deg)`, `rotate(${back}deg)`], ["transform", `scale(${text})`, `scale(${back})`]]),
+  ...NEAR.flatMap(([text, back, kept]) => [["left", `${text}%`, `${back}%`], ["gap", `${text}px`, `${kept}px`]]),
+  ...NEAR.flatMap(([text, , back]) => [["top", `${text}em`, `${back}em`], ["top", `${text}rem`, `${back}rem`], ["top", `${text}vw`, `${back}vw`], ["top", `${text}vh`, `${back}vh`]]),
+  ...NEAR.map(([text, back]) => ["transform", `rotate(${text}deg)`, `rotate(${back}deg)`]),
+  ...NEAR.flatMap(([text, , back]) => [["opacity", text, back], ["transform", `translateY(${text}%)`, `translateY(${back}%)`], ["transform", `scale(${text})`, `scale(${back})`]]),
   ...NUMBERS_READ.map(([text, back]) => ["opacity", text, back]),
   ...NUMBERS_READ.map(inPixels).map(([text, back]) => ["left", `${text}px`, `${back}px`]),
   ...NUMBERS_READ.map(inPixels).map(([text, back]) => ["transform", `translateX(${text}px)`, `translateX(${back}px)`]),
