@@ -44,7 +44,9 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
-| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, one `linear-gradient()` as for `background-image`, or two of them that cut out a [ring](#rings). `mask` also takes boxes and an operator for each layer. |
+| `mask-clip`, `mask-origin`, and both with `-webkit-` | `border-box`, `padding-box`, `content-box` |
+| `mask-composite` | `add`, `exclude`, `subtract`, `intersect`. With `-webkit-` instead `source-over`, `xor`, `destination-out`. |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
@@ -174,6 +176,16 @@ Drawn with the warning BV5013:
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### Rings
+
+Two masks over each other can cut out a ring, as in `mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)`: only what lies between the border box and the content box is left. This is how a border with a moving gradient is often made.
+
+- **Each of the two needs one colour,** fully opaque or fully clear. `mask-composite` has to be `exclude`, `subtract` or `intersect`, or one of the old words in the table. Everything else is BV5010, for example `add` or a translucent colour.
+- **The operator works only in the box of the upper mask** (`mask-clip`). Outside of it the lower mask stays as it is. For `subtract` and `intersect` that is not how we read [CSS Masking 1](https://www.w3.org/TR/css-masking-1/#the-mask-composite), section 7.8. We recorded it for every pair of boxes, opaque and clear, with all three operators: `ring-masks.html`.
+- **No transform but whole pixels.** On an element that is turned, scaled or moved by a part of a pixel, a ring is BV5010. So it is on round corners whose sides have different widths, or a width that is not in whole pixels.
+- **Round corners** have the warning BV5013, because single pixels there differ from Chromium. The numbers are in the table under [Painting](#painting).
+- An element with nothing to paint gets no report.
 
 ## Tags
 
