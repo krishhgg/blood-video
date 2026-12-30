@@ -15,6 +15,8 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "div" | "article" | "aside" | "figcaption" | "footer" | "header" | "hgroup" | "main" | "nav" | "search" | "section" => [("display", "block")],
         // 15.3.3 Flow content
         "p" => [("display", "block"), ("margin-top", "1em"), ("margin-bottom", "1em")],
+        // The one around the video. No element of a project can have this name, so its own `<body>` stays an error.
+        "#body" => [("display", "block"), ("margin", "8px")],
         "address" => [("display", "block"), ("font-style", "italic")],
         "pre" => [("display", "block"), ("font-family", "monospace"), ("margin-top", "1em"), ("margin-bottom", "1em"), ("white-space", "pre")],
         "blockquote" | "figure" => [("display", "block"), ("margin", "1em 40px")],
@@ -50,8 +52,20 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
 
 priv fn has_attribute(n: Node, name: str) -> bool { n.attributes.any({ a => a.name == name }) }
 
-/// The margins of a list are gone inside of these.
+/// Lists have no margins inside of these.
 priv const LISTS: [str; 5] = ["ul", "ol", "menu", "dir", "dl"]
+
+/// The places of the lists that are in another one.
+priv fn inner_lists(t: Tree) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for place in 0..t.nodes.len() {
+        if t.nodes[place].kind != .Element || !holds(LISTS, t.nodes[place].text) { continue }
+        let up = t.nodes[place].parent
+        while up != NONE && !(t.nodes[up].kind == .Element && holds(LISTS, t.nodes[up].text)) { up = t.nodes[up].parent }
+        if up != NONE { out.push(place) }
+    }
+    out
+}
 
 priv fn list_margin(in_list: bool) -> str { if in_list { "0" } else { "1em" } }
 

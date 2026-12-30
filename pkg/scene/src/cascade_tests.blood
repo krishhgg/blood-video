@@ -1,0 +1,260 @@
+namespace bvideo.scene
+
+@derive(std.Json)
+priv struct PageNode { parent: Option<u64>, tag: str, class: Option<str>, id: Option<str>, style: Option<str> }
+@derive(std.Json)
+priv struct CascadeCase { css: Vec<str>, nodes: Vec<PageNode>, values: Vec<str> }
+
+priv fn tree_of(nodes: Vec<PageNode>) -> Tree fails { BadScene } {
+    let ops: Vec<bvideo.contract.Op> = []
+    for i in 0..nodes.len() {
+        let n = nodes[i]
+        let id = i.to_u32() + 1
+        ops.push(.Create { id, tag: n.tag.clone(), source: .None })
+        if n.class is .Some(class) { ops.push(.SetClass { id, class: class.clone() }) }
+        if n.id is .Some(value) { ops.push(.SetAttribute { id, name: "id", value: value.clone() }) }
+        ops.push(.Insert { parent: if n.parent is .Some(up) { up.to_u32() + 1 } else { 0 }, id, before: 0 })
+    }
+    let t = Tree.new()
+    t.apply(ops)?
+    for i in 0..nodes.len() { if nodes[i].style is .Some(style) { t.nodes[i + 1].style = declarations(style) } }
+    t
+}
+
+priv fn styles_of(css: Vec<str>, width: u32, height: u32) -> bvideo.css.Styles {
+    let s = bvideo.css.Styles.new(width, height)
+    for i in 0..css.len() { s.add("${i + 1}.css", css[i]) }
+    s
+}
+
+/// The words of two texts that are not the same.
+priv fn changes(a: str, b: str) -> str {
+    let (x, y) = ([w.clone() for w in a.split(" ")], [w.clone() for w in b.split(" ")])
+    let out = ""
+    for i in 0..std.num.min(x.len(), y.len()) { if !are_near(x[i], y[i]) { out.push("$i ${x[i]} != ${y[i]}; ") } }
+    out
+}
+
+/// Compares the computed styles of whole pages. Gives how many elements had a report instead, by the first one.
+priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadScene } {
+    let bad: Vec<str> = []
+    let refused: Map<str, u64> = Map.new()
+    let elements = 0u64
+    for line in std.sys.Fs.read_text(file)?.lines() {
+        let one: CascadeCase = std.json.decode(line)?
+        let t = tree_of(one.nodes)?
+        // The recorded page is in a window that is not displayed, so that no `%` becomes pixels.
+        let around = Findings { list: [] }
+        let styles = styles_of(one.css, 0, 0)
+        // What the rules do to the page around the video is reported there, and is not compared.
+        let m = match_all(t, styles, 640, 360, mut around)
+        if around.list.any({ f => f.severity == .Error && (f.code != "BV2013" || f.message.contains("takes over")) }) {
+            refused.insert("page", (refused.lookup("page") ?? 0) + 1)
+            continue
+        }
+        let got: Vec<Style> = []
+        // What takes over from an element with a report is not compared. The recorded size, for one, hides those below 6 px.
+        let unknown = Vec.filled(one.nodes.len(), false)
+        for i in 0..one.nodes.len() {
+            elements += 1
+            let found = Findings { list: [] }
+            let up = one.nodes[i].parent
+            let style = style_of(t.nodes[i + 1], i + 1, m, (if up is .Some(p) { got[p] } else { m.page }), true, mut found)
+            let list = declarations(one.values[i])
+            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex" } } }
+            unknown[i] = !found.list.is_empty() || (up is .Some(p) && unknown[p])
+            if unknown[i] {
+                let code = if found.list.is_empty() { "below" } else { found.list[0].code }
+                refused.insert(code.clone(), (refused.lookup(code) ?? 0) + 1)
+                got.push(move style)
+                continue
+            }
+            let wanted = plain_style(Node { style: list, ..element(one.nodes[i].tag, [], "") }, Style {}, false, mut found)
+            if !found.list.is_empty() { bad.push("unread ${found.list}") }
+            if !are_near(seen(style), seen(wanted)) { bad.push("element $i ${changes(seen(style), seen(wanted))}\n${std.text.join(one.css, "\n")}\n${std.json.encode(one.nodes)}\n${one.values[i]}") }
+            // Its children can take over what the box around it made of it.
+            if style.display == .Inline && one.values[i].contains("display: ?") { style.display = .Block }
+            got.push(move style)
+        }
+    }
+    if bad.len() > 12 { bad.truncate(12) }
+    let out = [(k.clone(), n) for (k, n) in refused.entries()]
+    out.sort()
+    out.push(("elements", elements))
+    (std.text.join(bad, "\n\n"), out)
+}
+
+test "whole pages have the computed styles of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, refused) = compare_cascade("pkg/scene/testdata/cascade.jsonl")?
+        assert bad == ""
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "page 1, elements 554"
+    }
+}
+
+test "whole pages with custom properties have the computed styles of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, refused) = compare_cascade("pkg/scene/testdata/variables.jsonl")?
+        assert bad == ""
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 14, below 7, page 3, elements 409"
+    }
+}
+
+test "whole pages with layers and conditions have the computed styles of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, refused) = compare_cascade("pkg/scene/testdata/conditions.jsonl")?
+        assert bad == ""
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 2, BV2012 11, below 7, page 15, elements 458"
+    }
+}
+
+/// What the style sheet gives for `<div class="a"><p>` in a video, all codes and what they are about.
+priv fn sheet_reports(css: str) -> str fails { BadScene } {
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .Some("a"), id: .None, style: .None }, PageNode { parent: .Some(0), tag: "p", class: .None, id: .None, style: .None }])?
+    let found = Findings { list: [] }
+    let styles = styles_of([css.clone()], 640, 360)
+    report_notes(styles, mut found)
+    let m = match_all(t, styles, 640, 360, mut found)
+    let above = style_of(t.nodes[1], 1, m, m.page, true, mut found)
+    let _ = style_of(t.nodes[2], 2, m, above, true, mut found)
+    std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
+}
+
+test "the style sheets of most projects have no report" {
+    for css in [
+        "* { margin: 0; padding: 0; box-sizing: border-box }",
+        "html { line-height: 1.5; font-family: Inter, sans-serif; font-size: 20px }",
+        "body { margin: 0; background: #101418; color: white }",
+        "*, ::before, ::after { box-sizing: border-box; border: 0 solid } ::selection { color: red }",
+        "html, :host { -webkit-text-size-adjust: 100%; tab-size: 4; font-feature-settings: normal; -webkit-tap-highlight-color: transparent }",
+        "body { min-height: 100vh; display: flex; overflow: hidden; -webkit-font-smoothing: antialiased }",
+        ".b { filter: blur(3px) } @media print { .b { filter: none } } .b::before { content: \"\" }",
+        ".b > :not(.c) ~ :not(.c) { margin-top: 8px }",
+        ".a { animation-duration: 1s; transition-property: opacity; transition-timing-function: linear; cursor: pointer; display: block /* as before */ }",
+        "p:has(b) { cursor: pointer }",
+        ":root { --gap: 4px } body { width: var(--gap) } #video-container { width: inherit } .a { gap: var(--gap); --unused: var(--b) }",
+        "@font-face { font-family: A } @keyframes b { to { top: 0 } }",
+    ] { assert sheet_reports(css)? == "" }
+}
+
+test "rem on the root counts from its own size, but not in font-size" {
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
+    let found = Findings { list: [] }
+    let m = match_all(t, styles_of(["html { width: 2rem; font-size: 2rem } * { width: inherit; } html { width: 3rem } #video-container, #remotion-canvas, #remotion-canvas > div { width: inherit !important }"], 640, 360), 640, 360, mut found)
+    assert m.units.rem == 32.0 && m.page.width == .Set(.Px(96.0))
+}
+
+test "the margin that the browser gives the page comes back with revert" {
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
+    for (css, wanted) in [("", 0.0f64), ("body { margin: revert }", 8.0), ("* { margin: revert-rule }", 0.0), ("@layer a { body { margin: 3px } }", 0.0)] {
+        let found = Findings { list: [] }
+        let m = match_all(t, styles_of(["$css div { margin: inherit }"], 640, 360), 640, 360, mut found)
+        assert m.page.margin.a == .Set(.Px(wanted))
+    }
+}
+
+test "vertical-align is reported only in a line of text" {
+    // The second element is in the first one.
+    for css in [
+        "div, p { vertical-align: middle }", ".a { display: flex } p { display: inline; vertical-align: middle }", "p { display: inline; position: absolute; vertical-align: top }"
+        "p { display: none; vertical-align: top }", ".a { vertical-align: top } p { vertical-align: inherit }", "p { display: inline; vertical-align: inherit }", "p { display: inline; vertical-align: baseline }"
+        "p { display: inline; all: inherit }",
+    ] { assert sheet_reports(css)? == "" }
+    let rule = "p { vertical-align: middle } (1.css:1)"
+    assert sheet_reports("p { vertical-align: middle; display: inline }")? == "BV2001 $rule"
+    assert sheet_reports(".a { vertical-align: middle } p { display: inline; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
+    assert sheet_reports(".a { vertical-align: middle } p { all: inherit; display: inline }")? == "BV2002 p { all: inherit } (1.css:1)"
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .Some(0), tag: "br", class: .None, id: .None, style: .Some("display: block; vertical-align: top") }])?
+    // A `<br>` breaks the line whatever else it has, and in a flex box it is text.
+    for display in [Display.Block, .Flex] {
+        let found = Findings { list: [] }
+        let _ = plain_style(t.nodes[2], Style { display }, true, mut found)
+        assert found.list.len() == 1
+    }
+}
+
+test "font and the view on the page around the video" {
+    // The font of the page goes down to the video, and only what wins counts.
+    let t = tree_of([PageNode { parent: .None, tag: "p", class: .None, id: .None, style: .Some("font: inherit; height: 50vh") }])?
+    let found = Findings { list: [] }
+    let m = match_all(t, styles_of(["html { font-size: 2.5vw } body { font: 300 2rem/1.5 Inter, serif; font-weight: 600 } p { width: 3rem }"], 640, 360), 640, 360, mut found)
+    let s = style_of(t.nodes[1], 1, m, m.page, true, mut found)
+    assert found.list.is_empty() && s.text.size == 32.0 && s.text.weight == 600 && s.text.line_height == .Times(1.5) && s.text.families == ["Inter", "serif"]
+    assert s.height == .Set(.Px(180.0)) && s.width == .Set(.Px(48.0))
+    // The initial size counts for `rem` on `html`.
+    assert match_all(t, styles_of(["html { font-size: 2rem; position: relative }"], 640, 360), 640, 360, mut found).units.rem == 32.0
+    // It is inherited, and so it is not what changes the page.
+    assert sheet_reports("body { font: 12px A; position: relative }")? == "BV2013 body { position: relative } (1.css:1)"
+    // One report each, though `font` is read twice.
+    assert sheet_reports("body { font: caption }")? == "BV2002 body { font: caption } (1.css:1)"
+    assert sheet_reports(".a { font: oblique 1rem A }")? == "BV2002 .a { font: oblique 1rem A } (1.css:1)"
+}
+
+test "every rule that could change something is reported" {
+    // On each of the two elements.
+    assert sheet_reports(".a { filter: blur(3px) } p { filter: blur(3px) }")? == "BV2001 .a { filter: blur(3px) } (1.css:1); BV2001 p { filter: blur(3px) } (1.css:1)"
+    assert sheet_reports(".a { width: 1zed }")? == "BV2002 .a { width: 1zed } (1.css:1)"
+    assert sheet_reports(".a { colour: red; -moz-zed: 1 }")? == "BV2010 colour (1.css:1)"
+    assert sheet_reports("@import url(b.css);")? == "BV2008 @import url(b.css) (1.css:1)"
+    assert sheet_reports(".a { animation: b 2s linear; transition: opacity 1s }")? == "BV2006 .a { animation: b 2s linear } (1.css:1); BV2007 .a { transition: opacity 1s } (1.css:1)"
+    assert sheet_reports("@media (hover) {\n  .a,\n  .b { color: red; top: 0 } }")? == "BV2012 @media (hover) (1.css:2)"
+    assert sheet_reports(".a::after { content: \"x\" }")? == "BV2011 .a::after { content: \"x\" } (1.css:1)"
+    // The page around the video.
+    assert sheet_reports("body { background: red !important }")? == "BV2013 body { background: red } (1.css:1)"
+    assert sheet_reports("html { background: red }")? == "BV2013 html { background: red } (1.css:1)"
+    assert sheet_reports("body > div { position: relative }")? == "BV2013 body > div { position: relative } (1.css:1)"
+    assert sheet_reports("script { display: none }")? == ""
+    assert sheet_reports("* { display: flex }")? == "BV2013 * { display: flex } (1.css:1)"
+    assert sheet_reports("#remotion-canvas { display: inline !important }")? == ""
+    assert sheet_reports("#remotion-canvas { display: inline !important; opacity: 0.5 }")? == "BV2013 #remotion-canvas { opacity: 0.5 } (1.css:1); BV2013 #remotion-canvas { display: inline } (1.css:1)"
+    // The page has a `div` with `position: fixed` and `top: -999999px`.
+    assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { margin: 0 } (1.css:1)"
+    assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2002 #remotion-canvas > div { width: fit-content } (1.css:1); BV2013 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
+    assert sheet_reports("body > :first-child { height: 0 }")? == ""
+    // What the outer elements would take over from one with an unknown value.
+    let above = "@media (hover) { body { margin: 3px; place-content: center } }"
+    assert sheet_reports("$above #video-container { margin-inline-start: inherit }")? == "BV2013 #video-container { margin-inline-start: inherit } (1.css:1)"
+    assert sheet_reports("$above #video-container { all: inherit }")? == "BV2013 #video-container { all: inherit } (1.css:1)"
+    assert sheet_reports("$above #video-container { padding: inherit; margin: initial }")? == ""
+}
+
+/// The `display` of the element around the video.
+priv fn display_around(css: str) -> Display {
+    let found = Findings { list: [] }
+    match_all(Tree.new(), styles_of([css.clone()], 640, 360), 640, 360, mut found).page.display
+}
+
+test "the root and an absolute box are blocks for their children" {
+    assert display_around("* { display: inherit !important }") == .Block
+    assert display_around("#remotion-canvas > div { display: inline !important }") == .Block
+    assert display_around("#remotion-canvas > div { display: none !important }") == .None
+}
+
+/// Lays out and paints elements inside each other, with a style sheet. Gives the number of boxes and the codes.
+priv fn deep_styled_page(css: str, open: str, levels: u64) -> str {
+    let t = Tree.new()
+    if (try t.apply(operations("${repeated(open, levels)}${repeated("</div>", levels)}"))) is .Err(_) { return "refused" }
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("a.css", css.clone())], false, 640, 360))
+    let boxes = laid.boxes.len()
+    let codes: Vec<str> = []
+    for f in laid.found.list { if !codes.contains(f.code) { codes.push(f.code.clone()) } }
+    let _ = paint(laid, [], [], 640, 360)
+    "$boxes ${std.text.join(codes, " ")}"
+}
+
+test "the deepest tree with style sheets fits on the stack of a thread" {
+    provide { std.tasks.PoolTasks } {
+        // Everything is taken over from the parent, by the longest selector way, and with variables that use each other.
+        let chain = std.text.join(["--x${i + 1}: var(--x$i, var(--y, 1px));" for i in 0..127], "")
+        let css = "@layer a { .a { all: inherit; position: absolute; $chain padding-left: var(--x127) } } .a .a .a, .zed .a > .a { color: red; --x0: inherit } @media (width: 640px) { .a { opacity: .9; overflow: hidden } }"
+        for style in ["position: absolute", "", "display: flex"] {
+            // An absolute box after white space takes the most stack.
+            for open in ["<div class=\"a\" style=\"$style\">", " <div class=\"a\" style=\"$style\">"] {
+                // More than one, so that they run in threads of the pool and not only in this one.
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_styled_page(css, open, 256) }) { assert "$open: $found" == "$open: 257 " }
+            }
+        }
+    }
+}
