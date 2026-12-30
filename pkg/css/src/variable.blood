@@ -259,7 +259,8 @@ priv fn passed_down(move value: Value) -> Value { if value is .Known(text) && ma
 
 /// Whether there is an `attr()` in it, or it cannot be read.
 priv fn may_ask_attribute(value: str) -> bool {
-    if !value.contains("(") { return false }
+    // Most values have none, and this runs at every use. Only an escape can write the name in another way.
+    if !value.contains("(") || !(value.contains("\\") || value.lower().contains("attr")) { return false }
     let Tokens { text, list } = tokens_of(value) catch { SheetError.TooLarge | SheetError.TooDeep { .. } | SheetError.TooManyRules { .. } => return true }
     let b: [u8] = text
     list.any({ t => t.kind == .Function && name_of(b[t.start..t.end - 1]).lower() == "attr" })
