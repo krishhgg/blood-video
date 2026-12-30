@@ -44,6 +44,8 @@ The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[f
 
 ## Project root
 
+The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
+
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
 
 ## What the writing API must provide
