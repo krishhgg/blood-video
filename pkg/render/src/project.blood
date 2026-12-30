@@ -59,7 +59,14 @@ pub struct Composition {
     pub metadata: Option<str> = .None
     /// Whether a style sheet has an animation or a transition in it, so that the frames before each one count. The check finds that out.
     pub moves: bool = false
+    /// Where fonts come from that the project does not load.
+    pub fonts: SystemFonts = .Refused
+    /// Those that the check has found.
+    priv installed: Installed = Installed {}
 }
+
+/// What the check has found, or where it has to look.
+fn Composition.installed_fonts(v: Composition) -> Installed { if v.installed.source == .Checked { v.installed.clone() } else { Installed { source: v.fonts.clone() } } }
 
 /// The composition that is rendered, and the warnings about it and about the project as a whole.
 pub struct Chosen { pub video: Composition, pub warnings: Vec<Found> }
@@ -126,7 +133,7 @@ priv fn explain(e: bvideo.js.Error) -> Found {
 }
 
 /// Every file that the bundle lists is checked here, so that nothing can be missing later.
-pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
+pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs } fails { Stopped } {
     let (script, assets, sheets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
@@ -134,12 +141,12 @@ pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs
     Project { compiled, content }
 }
 
-pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
+pub fn Project.close(move p: Project) needs { bvideo.js.Engine, bvideo.sysfont.Library } {
     let Project { compiled, .. } = move p
     bvideo.js.Cache.close(move compiled)
 }
 
-priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine, bvideo.sysfont.Library } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(ENGINE)?
     defer bvideo.js.Runtime.close(move rt)
     rt.compile(SCRIPT_NAME, script)?
@@ -148,7 +155,7 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
 /// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
 /// request to this runtime must have the same ones. `metadata` is that of the composition, if frames are made.
 /// `asks_time` becomes true if the project has asked for the time while it loaded, also if it cannot be loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, metadata: Option<str>, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, metadata: Option<str>, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine, bvideo.sysfont.Library } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
     let loaded: Result<(), bvideo.js.Error> = try {
         rt.set_input_props(props)?
@@ -163,7 +170,7 @@ fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, metada
 /// The composition with this id, or the only one that the project has. `props` is JSON. Its `calculateMetadata()` runs
 /// here, once for the whole render, and never in a runtime that makes frames, because it can leave something behind.
 /// With `.Asks` the `time` of the video is `.FollowsVideo` if the project has asked for the time already.
-pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
+pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Chosen needs { bvideo.js.Engine, bvideo.sysfont.Library } fails { Stopped } {
     let asks_time = false
     let read = try p.content.read_composition(props, id, time, mut asks_time)
     if time == .Asks && asks_time { return p.composition(props, id, .FollowsVideo)? }
@@ -172,7 +179,7 @@ pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo
     chosen
 }
 
-priv fn Content.read_composition(p: Content, props: str, id: Option<str>, time: bvideo.js.Time, mut asks_time: bool) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
+priv fn Content.read_composition(p: Content, props: str, id: Option<str>, time: bvideo.js.Time, mut asks_time: bool) -> Chosen needs { bvideo.js.Engine, bvideo.sysfont.Library } fails { Stopped } {
     let rt = p.open_runtime(engine_with(time), props, .None, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
     defer bvideo.js.Runtime.close(move rt)
     let all = try rt.compositions(props)

@@ -1,0 +1,61 @@
+/// The computer's fontconfig with a private settings file and fonts of this repository, so that the fonts of the computer change nothing.
+namespace bvideo.render
+
+/// Three fonts as those of the computer: Poppins, Poppins Bold and PT Serif.
+priv fn private_fonts(dir: std.test.TempDir) -> SystemFonts needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir.join("fonts")?)?
+    for (name, from) in [("a.ttf", "poppins/Poppins-Regular.ttf"), ("b.ttf", "poppins/Poppins-Bold.ttf"), ("c.ttf", "ptserif/PT_Serif-Web-Regular.ttf")] {
+        std.sys.Fs.write(dir.join("fonts/$name")?, std.sys.Fs.read("fixtures/fonts/$from")?)?
+    }
+    let path = dir.join("fonts.conf")?
+    std.sys.Fs.write(path, std.bytes.of_str("<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\"><fontconfig><dir>${dir.join("fonts")?}</dir><cachedir>${dir.join("cache")?}</cachedir></fontconfig>"))?
+    .Computer { settings: path }
+}
+
+/// A text whose `font-family` changes from frame to frame.
+priv fn text_film(families: str, text: str) -> str {
+    scripted("${element(1, "div", [("font-size", "20px"), ("color", "rgb(255, 0, 0)")], [])}writer.createText(2, '$text'); writer.insert(2, 1, 0)", "const wanted = $families; writer.setStyle(1, 'font-family', wanted[frame % wanted.length])")
+}
+
+priv fn told_with(dir: std.test.TempDir, name: str, script: str, fonts: SystemFonts, workers: u64) -> Vec<str> needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let bundle = dir.join(name)?
+    write_bundle(bundle, std.bytes.of_str(script), [])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let stop = Stop.new()
+    defer stop.close()
+    let found = p.save_pngs(Composition { fonts, ..film(6)? }, "{}", 0, 5, workers, stop, dir.join("$name-out")?, false) catch { Stopped { list } => list.clone(), e => fail e }
+    ["${f.diagnostic.code} ${f.diagnostic.severity} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in found]
+}
+
+@target(os: "linux")
+test "fonts of the computer give the same frames and one warning for any number of workers" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let script = text_film("['Menlo, Poppins', 'PT Serif', 'Menlo, Poppins']", "ab")
+        for workers in [1u64, 4, 8] {
+            assert std.text.join(told_with(dir, "w$workers", script, fonts, workers)?, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif`, \"Poppins\" for `font-family: Menlo, Poppins`. Another computer can draw the text differently"
+            for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("w$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("w1-out")?, n))? }
+        }
+        let (first, second) = (std.sys.Fs.read(png_name(dir.join("w1-out")?, 0))?, std.sys.Fs.read(png_name(dir.join("w1-out")?, 1))?)
+        assert first != second
+    }
+}
+
+@target(os: "linux")
+test "what the computer cannot give is an error with a reason" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        // As without fonts of the computer.
+        let strict = told_with(dir, "strict", text_film("['Poppins']", "a"), .Refused, 2)?
+        assert strict.len() == 1 && strict[0].starts_with("BV4004 Severity.Error font-family: Poppins: \"Poppins\" is not loaded")
+        let missing = told_with(dir, "missing", text_film("['Poppins']", "漢"), fonts, 2)?
+        if !missing.any({ m => m.starts_with("BV4006 Severity.Error") }) { assert std.text.join(missing, "\n") == "BV4006" }
+        let none = told_with(dir, "none", text_film("['Poppins']", "a"), .Computer { settings: dir.join("no.conf")? }, 2)?
+        assert none.any { m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the fonts of this computer cannot be used: fontconfig cannot read its settings") }
+    }
+}

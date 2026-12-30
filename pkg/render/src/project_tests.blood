@@ -30,7 +30,7 @@ priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>, 
 priv fn project_with(compositions: str) -> str { "bloodVideo.connect({ compositions: ({ props }) => $compositions, evaluate() {}, waitingFor() { return [] } })" }
 
 /// `ok`, or code, feature and message of each report.
-priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn opened(folder: str) -> str needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs } {
     match move try open_project(folder) {
         .Ok(p) => { Project.close(move p); "ok" }
         .Err(s) => reports(s)
@@ -113,7 +113,7 @@ test "an id that is there twice is an error in any list" {
 }
 
 test "a project opens, and its script runs with the props" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         let picture = image.png_encode(image.Image { w: 3, h: 2, pixels: Vec.filled<u8>(24, 128) })?
         let opaque = image.png_encode(image.Image { w: 2, h: 5, pixels: Vec.filled<u8>(40, 255) })?
         // The kind of pixels: 6 has alpha, and 2 has none.
@@ -133,7 +133,7 @@ test "a project opens, and its script runs with the props" {
 }
 
 test "a project reads the props of the render while it loads" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         let script = project_with(r#"[{ id: "A", width, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
         write_bundle("/b", std.bytes.of_str("const { width = 8 } = JSON.parse(bloodVideo.inputProps); $script"), [])?
         let p = open_project("/b")?
@@ -152,7 +152,7 @@ priv const CALCULATES: str = r#"[
 ]"#
 
 test "the numbers and warnings of calculateMetadata are those of the second list" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         let script = project_with(CALCULATES).replace("({ props })", "({ props, composition })")
         write_bundle("/b", std.bytes.of_str(script), [])?
         let p = open_project("/b")?
@@ -171,7 +171,7 @@ test "the numbers and warnings of calculateMetadata are those of the second list
 }
 
 test "a bundle that changed is refused, with the name of the file" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         let script = std.bytes.of_str(project_with("[]"))
         let one: Vec<(str, Vec<u8>)> = [("a.png", b"a".to_vec())]
         let sheets: Vec<Vec<u8>> = [b"\n".to_vec()]
@@ -193,7 +193,7 @@ test "a bundle that changed is refused, with the name of the file" {
 }
 
 test "style sheets are read in their order" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         let script = std.bytes.of_str(project_with("[]"))
         let (first, second) = (b"* { color: red }".to_vec(), b" ".to_vec())
         write_bundle("/b", script, [], [first.clone(), second.clone()])?
@@ -207,7 +207,7 @@ test "style sheets are read in their order" {
 }
 
 test "errors of the script are reports, with their stack" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.js.Engine, bvideo.sysfont.Library } {
         write_bundle("/b", std.bytes.of_str("let a = ;"), [])?
         assert opened("/b").starts_with("BV3030 JavaScript: SyntaxError")
         for (script, want) in [
