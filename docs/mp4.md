@@ -19,7 +19,7 @@ The film's timescale is one in which every track's times are exact: 240000 for 3
 
 The same packets always give the same bytes. Creation times are zero.
 
-`ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as VideoToolbox, shifts its decode times first.
+`ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as [VideoToolbox](h264.md), shifts its decode times first.
 
 ## No gaps and no overlaps
 

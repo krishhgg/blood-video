@@ -1,6 +1,6 @@
 # VP9 video on Linux
 
-`pkg/codecs` makes VP9 with libvpx on Linux. A Mac makes H.264 with its own encoder and needs none of this. `Vp9Encoder` has the functions of an encoder from [media.md](contracts/media.md), and [webm.md](webm.md) describes the file.
+`pkg/codecs` makes VP9 with libvpx on Linux. A Mac makes [H.264 with its own encoder](h264.md) and needs none of this. `Vp9Encoder` has the functions of an encoder from [media.md](contracts/media.md), and [webm.md](webm.md) describes the file.
 
 ## The library
 
