@@ -35,9 +35,13 @@ test "a frame gets only its own fonts, and a file is read once" {
                 bvideo.js.FontRequest { unicode_range: "U+0-FF", ..request("regular.ttf") }
             ]
             assert codes(try w.load_fonts(p.content, move settings)) == ["BV4007", "BV4007", "BV4007", "BV4007", "BV4007"]
-            // Found again, and the frame has no fonts then.
-            for _ in 0..2 { assert codes(try w.load_fonts(p.content, [request("bad.ttf"), request("regular.ttf"), request("half.woff2"), request("none.ttf")])) == ["BV4002", "BV4002", "BV4002"] }
             assert w.faces.is_empty()
+            // Found again, and the frame has the fonts that load.
+            for _ in 0..2 { assert codes(try w.load_fonts(p.content, [request("bad.ttf"), request("regular.ttf"), request("half.woff2"), request("none.ttf")])) == ["BV4002", "BV4002", "BV4002"] }
+            assert [f.weight for f in w.faces] == [400] && w.failed == ["poppins", "poppins", "poppins"]
+            // A frame without fonts after that has none, and nothing failed.
+            w.load_fonts(p.content, [])?
+            assert w.faces.is_empty() && w.failed.is_empty()
         }
     }
 }

@@ -45,12 +45,21 @@ fn Worker.font_at(mut w: Worker, p: Content, f: bvideo.js.FontRequest) -> u64 ne
     w.fonts.len() - 1
 }
 
-/// Makes `faces` the fonts of this frame, in the order in which the project asked for them.
+/// Whether layout misses a font only because its file did not load, which is reported already. Layout knows the
+/// families that it has, and puts the name of the missing one in quotes.
+fn Worker.follows_from_failed(w: Worker, d: bvideo.contract.Diagnostic) -> bool {
+    if d.code != "BV4004" && d.code != "BV4005" && d.code != "BV4006" { return false }
+    let message = d.message.lower()
+    w.failed.any({ f => message.contains("\"$f\" ") })
+}
+
+/// Makes `faces` the fonts of this frame, in the order in which the project asked for them. Those that load are there
+/// also if others fail.
 fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontRequest>) -> () needs { std.sys.Fs } fails { Stopped } {
-    if wanted == w.asked { return }
+    if w.failed.is_empty() && wanted == w.asked { return }
     // After an error, the next frame has to find it again.
     w.asked = []
-    w.faces = []
+    w.failed = []
     let faces: Vec<bvideo.scene.Face> = []
     let wrong: Vec<Found> = []
     for f in wanted {
@@ -58,9 +67,12 @@ fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontR
             let (weight, italic) = check_request(f)?
             let at = w.font_at(p, f)?
             faces.push(bvideo.scene.Face { family: f.family.clone(), weight, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone() })
-        } catch { Stopped { list } => for one in list { wrong.push(one.clone()) } }
+        } catch { Stopped { list } => {
+            for one in list { wrong.push(one.clone()) }
+            w.failed.push(f.family.lower())
+        } }
     }
-    if !wrong.is_empty() { fail Stopped { list: move wrong } }
     w.faces = move faces
+    if !wrong.is_empty() { fail Stopped { list: move wrong } }
     w.asked = move wanted
 }

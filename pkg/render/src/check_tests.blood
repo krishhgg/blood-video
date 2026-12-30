@@ -420,3 +420,26 @@ test "a composition whose numbers come from the time is read with the time of th
         }
     }
 }
+
+test "a font that does not load is reported once, and the texts in other fonts are not" {
+    let texts: Vec<str> = []
+    for (id, family, extra) in [(1u64, "Fine", ""), (3, "Bad, Fine", ""), (5, "fine", "700"), (7, "BAD", ""), (9, "Nowhere", ""), (11, "Fine, Bad", "")] {
+        let weight = if extra.is_empty() { "400" } else { extra.clone() }
+        texts.push(element(id, "div", [("position", "absolute"), ("font-family", family.clone()), ("font-weight", weight), ("font-size", "8px")], []))
+        texts.push("writer.createText(${id + 1}, '${if id == 11 { "中" } else { "a" }}'); writer.insert(${id + 1}, $id, 0); ")
+    }
+    let font = "({ id: 1, family, url: 'fine.ttf', weight: '400', style: 'normal', stretch: 'normal', unicodeRange })"
+    let body = "const font = (family, unicodeRange) => $font; if (frame < 3) fonts.push(font('Fine', 'U+0-10FFFF'), font('Bad', 'U+0-FF'))"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let file = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(std.text.join(texts, ""), body)), [("fine.ttf", move file)])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let video = film(3)?
+        let one = looked(p, video, 0, 2, 1)?
+        assert short(one) == ["BV4007 font Bad 0/3", "BV4005 font-weight: 700 0/3", "BV4004 font-family: Nowhere 0/3"]
+        for workers in [2u64, 3] { assert looked(p, video, 0, 2, workers)? == one }
+    }
+}
