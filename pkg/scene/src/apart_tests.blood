@@ -1,0 +1,89 @@
+namespace bvideo.scene
+
+/// What painting one element reports, with its style, what is in it, and the style of what is around it. An animation starts
+/// when its element appears, so half of it is reached only with a delay below 0.
+priv fn turn_reports(style: str, inside: str, around: str = "") -> Vec<str> needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
+    let sheets = Sheets.read([("1.css", "@keyframes move { to { transform: translate(3px, 4px) } } @keyframes big { to { transform: scale(1.2) } } @keyframes turn { to { transform: rotate(9deg) } } @keyframes round { from { transform: rotate(360deg) } to { transform: rotate(360deg) } } @keyframes lean { to { transform: skewX(9deg) } } @keyframes fade { from { opacity: 0.2 } to { opacity: 0.3 } } @keyframes gone { from { opacity: 0 } to { opacity: 0 } }")], false, 640, 360)
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: relative; width: 90px; height: 90px; font: 20px Poppins; $around\"><div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 60px; $style\">$inside</div></div>"))?
+    let fonts = faces()?
+    let laid = lay_out(t, [], fonts, 640, 360, sheets, false, .Some(500.0))
+    ["${d.code} ${d.feature}" for d in paint(move laid, [], fonts, 640, 360).found.list]
+}
+
+test "turned text in an element with an animation is warned about" {
+    provide { std.sys.Host } {
+        let warned: Vec<str> = ["BV5013 animation"]
+        let none: Vec<str> = []
+        for (one, wanted) in [("turn", warned.clone()), ("lean", warned.clone()), ("move", none.clone()), ("big", none.clone()), ("round", none.clone()), ("fade", none.clone())] {
+            assert "$one ${turn_reports("animation: $one 1s -0.5s linear; background: #f00", "Hi")?}" == "$one $wanted"
+            // Without text or an image, only edges can differ.
+            assert "$one ${turn_reports("animation: $one 1s -0.5s linear; background: #f00", "")?}" == "$one $none"
+        }
+        // What is around it counts, and its own transform that stands still.
+        for one in ["move", "fade"] { assert "$one ${turn_reports("animation: $one 1s -0.5s linear", "Hi", "transform: rotate(3deg)")?}" == "$one $warned" }
+        assert turn_reports("animation: fade 1s -0.5s linear; transform: rotate(3deg)", "Hi")? == warned
+        assert turn_reports("animation: gone 1s -0.5s linear; transform: rotate(3deg)", "Hi")? == none
+        // Until its end. With `forwards` it stays turned, and a browser draws it with the rest again.
+        for (time, wanted) in [("1s 0.2s both", warned.clone()), ("1s 1s", warned.clone()), ("0.4s -0.4s both", none.clone()), ("1s -1.1s 1.1 forwards", none.clone()), ("1s -1s 1.1", warned.clone()), ("0s 1s both", none.clone()), ("1s 1s 0 both", none.clone()), ("1s infinite paused", warned.clone())] {
+            assert "$time ${turn_reports("animation: fade $time linear; transform: rotate(3deg)", "Hi")?}" == "$time $wanted"
+        }
+        // The same without an animation.
+        assert turn_reports("transform: rotate(3deg)", "Hi")? == none
+        // Once for a frame.
+        let inner = "<div style=\"animation: turn 1s -0.5s linear\">Hi</div>"
+        assert turn_reports("animation: move 1s -0.5s linear", "$inner$inner")? == warned
+    }
+}
+
+test "many translucent elements that move over each other are not warned about" {
+    provide { std.sys.Host } {
+        // Eight were at most 3 steps away on x86-64.
+        let clear = "<div style=\"position: absolute; left: 0; top: 0; width: 20px; height: 20px; background: #00f; opacity: 0.5; animation: move 1s -0.5s linear\"></div>"
+        assert turn_reports("animation: move 1s -0.5s linear", std.text.join([clear.clone() for _ in 0..8], ""))? == []
+    }
+}
+
+/// What painting a card of 640 x 400 in the middle of a page of 1280 x 720 reports, with a line whose baseline is 50 px below
+/// the top of the card.
+priv fn row_reports(rule: str, card: str = "animation: a 2s linear infinite", around: str = "", text: str = "") -> Vec<str> needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
+    let sheets = Sheets.read([("1.css", "@keyframes a { from { $rule } to { $rule } }")], false, 1280, 720)
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 0; top: 0; width: 1280px; height: 720px; $around\"><div style=\"position: absolute; left: 320px; top: 160px; width: 640px; height: 400px; $card\"><div style=\"position: absolute; left: 24px; top: 20px; width: 580px; height: 42px; font: 28px/42px Poppins; $text\">Moving text</div></div></div>"))?
+    let fonts = faces()?
+    let laid = lay_out(t, [], fonts, 1280, 720, sheets, false, .Some(500.0))
+    ["${d.code} ${d.feature}: ${if d.message.contains("between two rows") { "row" } else { "other" }}" for d in paint(move laid, [], fonts, 1280, 720).found.list]
+}
+
+test "a line of moving text that lies exactly between two rows of pixels is warned about" {
+    provide { std.sys.Host } {
+        let warned: Vec<str> = ["BV5013 animation: row"]
+        let none: Vec<str> = []
+        // The baseline is at 360 - 150 * 0.93 = 220.5 on the page, and in Chromium one row higher than if the card stands still.
+        assert row_reports("transform: scale(0.93)")? == warned
+        assert row_reports("transform: scale(1, 0.93)")? == warned
+        // 220.35.
+        assert row_reports("transform: scale(0.931)")? == none
+        assert row_reports("transform: scale(0.93, 1)")? == none
+        // Beside it by 0.00015 px and by 0.00003 px. The second one can go wrong too.
+        assert row_reports("transform: scale(0.930001)")? == none
+        assert row_reports("transform: scale(0.9300002)")? == warned
+        // Without a scale no line was off.
+        assert row_reports("transform: translate(3px, 0.5px)")? == none
+        // Chromium draws an element for itself for each of these animations, here or around the scale, and not for one of a colour.
+        for (rule, wanted) in [("opacity: 0.5", warned.clone()), ("background-color: #f00", none.clone())] {
+            let found = row_reports(rule, "animation: a 2s linear infinite; transform: scale(0.93)")?
+            assert "$rule $found" == "$rule $wanted"
+        }
+        assert row_reports("transform: scale(0.93)", "transform: scale(0.93)")? == none
+        assert row_reports("transform: translate(3px, 0)", "transform: scale(0.93)", "animation: a 2s linear infinite")? == warned
+        assert row_reports("transform: translate(3px, 0)", "transform: scale(0.93)", "animation: a 2s linear infinite", "transform: scale(1)")? == warned
+        assert row_reports("", "transform: scale(0.93)", "transform: translate(3px, 0)")? == none
+        // Nobody sees it.
+        assert row_reports("transform: scale(0.93); opacity: 0")? == none
+        // Turned text has its own warning.
+        assert row_reports("transform: rotate(3deg) scale(0.93)")? == ["BV5013 animation: other"]
+        // On a higher page numbers have larger steps.
+        assert [tie_width(h) for h in [720.0f64, 1024.0, 1080.0, 2048.0, 2160.0, 4096.0, 4097.0]] == [0.0001f64, 0.0001, 0.0002, 0.0002, 0.0004, 0.0004, 0.0008]
+    }
+}

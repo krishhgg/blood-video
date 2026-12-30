@@ -1,0 +1,250 @@
+/// Animations of style sheets by the time of the video. CSS Animations Level 1 says which ones run, and Web Animations
+/// Level 1 where each one is.
+namespace bvideo.scene
+
+@derive(Copy, Eq, Show)
+priv enum Fill { None, Forwards, Backwards, Both }
+
+@derive(Copy, Eq, Show)
+priv enum Turn { Normal, Reverse, Alternate, AlternateReverse }
+
+/// An animation of an element. Times are in ms.
+@derive(Eq, Show)
+priv struct Running {
+    name: str
+    /// The time of the video at which it was at 0, without its delay.
+    start: f64
+    /// Where it stands still, if it is paused.
+    held: Option<f64>
+}
+
+/// What the styles of a frame need besides the page. Without a time, an animation is an error.
+priv struct Now {
+    /// The time of the frame in ms.
+    time: Option<f64> = .None
+    /// The animations of the frame before, by the places of their elements in the tree.
+    before: Map<u64, Vec<Running>>
+    /// The values of keyframes with `var()`, for the elements that have them: the name, and for each declaration of each
+    /// keyframe its value.
+    values: Map<u64, Vec<(str, Vec<Vec<Option<str>>>)>>
+}
+
+/// Times of the video are thirds of a ms and the like. The difference of two of them can be just below the end of a
+/// round, where the picture jumps. This is a millionth of a ms.
+priv fn settled(ms: f64) -> f64 { (ms * 1_000_000.0).round() / 1_000_000.0 }
+
+/// The animations of an element in this frame. One that was there keeps its start: CSS Animations Level 2, section 3,
+/// compares the lists from their ends.
+priv fn running(m: Motion, keyframes: Vec<bvideo.css.Keyframes>, before: Vec<Running>, time: f64) -> Vec<Running> {
+    let used = Vec.filled(before.len(), false)
+    let out: Vec<Running> = []
+    for back in 0..m.animations.len() {
+        let i = m.animations.len() - 1 - back
+        let name = m.animations[i]
+        if name.is_empty() || !keyframes.any({ k => k.name == name }) { continue }
+        let one = Running { name: name.clone(), start: time, held: .None }
+        for back in 0..before.len() {
+            let k = before.len() - 1 - back
+            if used[k] || before[k].name != name { continue }
+            used[k] = true
+            one = before[k].clone()
+            break
+        }
+        let is_paused = m.pauses[i % m.pauses.len()]
+        if is_paused && one.held.is_none() { one.held = .Some(settled(time - one.start)) }
+        if !is_paused && one.held is .Some(at) {
+            one.start = time - at
+            one.held = .None
+        }
+        out.push(one)
+    }
+    out.reverse()
+    out
+}
+
+/// Where an animation is.
+@derive(Copy, Eq, Show)
+priv struct Progress {
+    /// From 0 to 1 between its keyframes. None if it has no effect now.
+    at: Option<f64>
+    /// Whether it is not over yet, or still has an effect. A browser then treats the element as with `will-change`: Web
+    /// Animations Level 1, section 5.6.
+    is_there: bool
+    /// Whether a browser draws the element for itself, which it stops at the end, also with `forwards`. Recorded in Chromium.
+    is_drawn_apart: bool
+}
+
+/// Web Animations Level 1, sections 4.6 to 4.10. `local` is the time since the start, in ms.
+priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, turn: Turn) -> Progress {
+    let length = if duration == 0.0 || count == 0.0 { 0.0 } else { duration * count }
+    let inside = settled(local - delay)
+    let is_before = inside < 0.0
+    let is_after = !is_before && inside >= length
+    if (is_before && !(fill is .Backwards | .Both)) || (is_after && !(fill is .Forwards | .Both)) { return Progress { at: .None, is_there: is_before, is_drawn_apart: is_before && length > 0.0 } }
+    let active = std.f64.clamp(inside, 0.0, length)
+    let overall = if duration == 0.0 { if is_before { 0.0 } else { count } } else { active / duration }
+    let round = overall.floor()
+    let part = overall - round
+    // The end of the last round is not the start of another one.
+    if is_after && !overall.is_finite() {
+        part = 1.0
+        round = 0.0
+    } else if is_after && part == 0.0 && count != 0.0 {
+        part = 1.0
+        round -= 1.0
+    }
+    let is_odd = round % 2.0 == 1.0
+    let goes_back = match turn { .Normal => false, .Reverse => true, .Alternate => is_odd, .AlternateReverse => !is_odd }
+    Progress { at: .Some(if goes_back { 1.0 - part } else { part }), is_there: true, is_drawn_apart: !is_after && length > 0.0 }
+}
+
+/// Moves the element to where its animations are. The later ones in the list count more: CSS Animations Level 1, section 4.2.
+priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s: Style, mut found: Findings) {
+    let motion = s.motion[0].clone()
+    if s.display == .None { return }
+    let list = running(motion, m.keyframes, m.now.before.lookup(place) ?? [], time)
+    s.motion[0].running = list.clone()
+    if list.is_empty() { return }
+    // Declarations with `!important` count more: CSS Cascading and Inheritance Level 5, section 6.1.
+    let fixed: Vec<str> = []
+    for win in m.elements[place].wins {
+        let .Sheet(i) = win.from else { continue }
+        let .Some(text) = m.texts.lookup(i) else { continue }
+        if text.important { for name in bvideo.css.longhands(text.name) { fixed.push(whole_name(physical(name))) } }
+    }
+    let base = s.clone()
+    let at = 0u64
+    for i in 0..motion.animations.len() {
+        if at == list.len() || motion.animations[i] != list[at].name { continue }
+        let one = list[at]
+        at += 1
+        let .Some(k) = m.keyframes.find({ k => k.name == one.name }) else { continue }
+        let where_now = progress(one.held ?? settled(time - one.start), motion.animation_delays[i % motion.animation_delays.len()] * 1000.0, motion.animation_durations[i % motion.animation_durations.len()] * 1000.0, motion.counts[i % motion.counts.len()], motion.fills[i % motion.fills.len()], motion.turns[i % motion.turns.len()])
+        if !k.is_sure {
+            found.error("BV2006", "@keyframes ${shortened(k.name)}", "it is not known which of the rules with this name counts, because one is in a condition", n.source, "Give them different names.")
+            continue
+        }
+        let values: Vec<Vec<Option<str>>> = []
+        if m.now.values.lookup(place) is .Some(all) { for (name, own) in all { if name == k.name { values = own.clone() } } }
+        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone() }
+        mover.move_to(where_now, values, m, parent, n.source, mut s, mut found)
+    }
+}
+
+/// One animation and what it moves.
+priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing }
+
+/// A keyframe as a style, and the properties that it names.
+priv struct Stop { at: f64, style: Style, names: Vec<str>, easing: Option<Easing> }
+
+priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m: Matches, parent: Style, source: Option<bvideo.contract.SourcePos>, mut s: Style, mut found: Findings) {
+    let stops: Vec<Stop> = []
+    let names: Vec<str> = []
+    for i in 0..o.k.frames.len() {
+        let stop = o.stop(i, values, m, parent, source, mut found)
+        for name in stop.names { if !names.contains(name) { names.push(name.clone()) } }
+        stops.push(move stop)
+    }
+    if now.is_there {
+        for name in names {
+            // Also where the value at this moment does nothing.
+            if name == "opacity" || name == "transform" {
+                s.is_lifted = true
+                if now.is_drawn_apart { s.is_drawn_apart = true }
+            }
+            if name == "transform" { s.holds_children = true }
+        }
+    }
+    let .Some(p) = now.at else { return }
+    let old = s.text.color
+    let colors_move = names.contains("color")
+    // The others can depend on the colour.
+    names.sort_by_key({ name => name != "color" })
+    for name in names {
+        let under = s.clone()
+        let from: (f64, Option<u64>) = (0.0, .None)
+        let to: (f64, Option<u64>) = (1.0, .None)
+        for i in 0..stops.len() {
+            if !stops[i].names.contains(name) { continue }
+            // The last one with the same place counts.
+            if (stops[i].at <= p && stops[i].at < 1.0) || stops[i].at == 0.0 { from = (stops[i].at, .Some(i)) } else if to.1.is_none() || stops[i].at == to.0 { to = (stops[i].at, .Some(i)) }
+        }
+        let easing = o.easing.clone()
+        if from.1 is .Some(i) && stops[i].easing is .Some(own) { easing = own.clone() }
+        // Section 5.3.4 of Web Animations. Where a place has no keyframe, the value under the animation counts.
+        let part = output_of(easing, (p - from.0) / (to.0 - from.0))
+        let (a, b) = (if from.1 is .Some(i) { stops[i].style.clone() } else { under.clone() }, if to.1 is .Some(i) { stops[i].style.clone() } else { under.clone() })
+        let done = try {
+            mix_property(name, a, b, part, colors_move, mut s)?
+            true
+        } catch {
+            BadValue { .. } => false,
+            UnknownProperty { .. } => false,
+        }
+        if !done { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: $name", "the values between these keyframes are not supported", source, "Give the keyframes values of the same kind, or compute them from useCurrentFrame().") }
+        if !s.motion[0].moved.contains(name) { s.motion[0].moved.push(name.clone()) }
+    }
+    if (try { renew_colors(mut s, old)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a gradient with `currentcolor` cannot change with this animation", source, "Write the colours into the gradient.") }
+}
+
+/// What a keyframe says for this element.
+priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, parent: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Stop {
+    let frame = o.k.frames[i]
+    let c = cascade_from(o.base.clone(), m.units)
+    c.color = parent.text.color
+    c.size = parent.text.size
+    c.has_size = parent.text.has_size
+    c.weight = parent.text.weight
+    let names: Vec<str> = []
+    let easing: Option<Easing> = .None
+    // As in `read_style`, the colour comes first.
+    for first in [true, false] {
+        for j in 0..frame.declarations.len() {
+            let d = frame.declarations[j]
+            let feature = "@keyframes ${shortened(o.k.name)} { ${d.name}: ${shortened(d.value)} } (${d.sheet}:${d.line})"
+            let value = if i < values.len() { values[i][j].clone() } else { Option.Some(d.value.clone()) }
+            let is_open = value.is_none() || (i >= values.len() && bvideo.css.has_variables(d.name, d.value))
+            if is_open || d.name.starts_with("--") || d.name == "all" {
+                if first { found.error("BV2006", feature, "this declaration in a keyframe is not supported", source, "Write the values into the keyframes, without custom properties.") }
+                continue
+            }
+            let name = bvideo.css.modern_name(d.name)
+            if name == "animation-timing-function" {
+                if first { continue }
+                let read = try { read_whole_easing(value ?? "")? }
+                match read {
+                    .Ok(own) => easing = .Some(own),
+                    .Err(_) => found.error("BV2006", feature, "this easing function is not supported", source, "Use `ease`, `linear`, `cubic-bezier()` or `steps()`."),
+                }
+                continue
+            }
+            // Section 3: these do nothing in a keyframe.
+            if name.starts_with("animation") || name.starts_with("transition") { continue }
+            let tried = Findings { list: [] }
+            apply_declaration(mut c, name, value ?? "", m, .None, [], first, parent, mut tried, source)
+            if !tried.list.is_empty() {
+                found.error("BV2006", feature, "this value in a keyframe is not supported", source, "Use one of the values that docs/css.md lists for $name.")
+                continue
+            }
+            if first { continue }
+            for one in bvideo.css.longhands(name) {
+                let known = whole_name(physical(one))
+                if holds(EVERY, known) && !o.fixed.contains(known) && !names.contains(known) { names.push(known) }
+            }
+        }
+    }
+    let Cascade { style, .. } = move c
+    Stop { at: frame.at, style, names, easing }
+}
+
+priv fn read_whole_easing(value: str) -> Easing fails { BadValue } {
+    let v = Values.read(value)?
+    let out = take_easing(mut v)? ?? fail BadValue {}
+    v.finish()?
+    out
+}
+
+/// Whether a frame with this tree can have an animation. True if in doubt: a `<style>` of the tree is not read here.
+pub fn Sheets.may_animate(s: Sheets, t: Tree) -> bool {
+    t.has_style() || match s { .Rules(styles) | .SomeRules(styles) => !styles.keyframes().is_empty(), _ => false }
+}
