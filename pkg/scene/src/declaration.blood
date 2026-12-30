@@ -241,7 +241,10 @@ priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadVa
 }
 
 priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
-    if v.is_at_sum() { return sum_length(read_sum(mut v, em)?)? }
+    if v.is_at_sum() { sum_length(read_sum(mut v, em)?)? } else { read_plain_length(mut v, em)? }
+}
+
+priv fn read_plain_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     let px = match v.next()? {
         .Percent(p) => return Length.Percent(p),
         .Number { value: n, .. } if n == 0.0 => 0.0,
@@ -258,9 +261,17 @@ priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     Length.Px(px)
 }
 
-/// A length that cannot be a percentage.
+/// A length that cannot be a percentage, and cannot have one in its sum: CSS Values 4, section 10.5. `max(0%, 12px)`
+/// is wrong here, although it is always 12 px.
 priv fn read_px(mut v: Values, em: f64) -> f64 fails { BadValue } {
-    match read_length(mut v, em)? {
+    let length = if v.is_at_sum() {
+        let sum = read_sum(mut v, em)?
+        if sum.is_mixed { fail BadValue {} }
+        sum_length(sum)?
+    } else {
+        read_plain_length(mut v, em)?
+    }
+    match length {
         .Px(px) => px,
         _ => fail BadValue {},
     }
@@ -281,8 +292,9 @@ priv fn read_extent(mut v: Values, em: f64) -> Length fails { BadValue } {
 
 /// The same without a share.
 priv fn read_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
-    let .Px(px) = read_extent(mut v, em)? else { fail BadValue {} }
-    px
+    let is_cut = v.is_at_sum()
+    let px = read_px(mut v, em)?
+    if px >= 0.0 { px } else if is_cut { 0.0 } else { fail BadValue {} }
 }
 
 priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
@@ -466,7 +478,11 @@ priv fn read_line_height(mut v: Values, em: f64, letters: f64) -> LineHeight fai
     if v.is_at_sum() {
         let start = v.at
         let sum = read_sum(mut v, em)?
-        if sum.is_number { return .Times(std.f64.max(sum.amount, 0.0)) }
+        if sum.is_number {
+            // The same limit as for a plain number.
+            if sum.amount.abs() > MAX_NUMBER { fail BadValue {} }
+            return .Times(std.f64.max(sum.amount, 0.0))
+        }
         v.at = start
     }
     match read_extent(mut v, em)? {

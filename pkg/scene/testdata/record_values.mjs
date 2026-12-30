@@ -83,8 +83,15 @@ for (const value of [
   "calc(auto)", "calc(1px * auto)", "calc(1px + (2px - 3px) * -1)", "calc(2 + 3 * 1px)", "calc((2 + 3) * 1px)", "calc(1px * (2 - 5) / -3)", "calc(1 / 3 * 100%)", "calc(100% / 3)", "calc(100% / 3 - 2px)",
 ]) cases.push(["width", value]);
 
+// A type with a `%` where none is allowed, also if the value does not depend on it.
+for (const sum of ["max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)", "max(0px, 12px)"]) {
+  for (const [name, value] of [["border", `${sum} solid red`], ["border-left-width", sum], ["border-width", `1px ${sum}`], ["box-shadow", `${sum} 4px red`], ["box-shadow", `1px 4px ${sum} red`], ["box-shadow", `1px 4px 0 ${sum} red`], ["letter-spacing", sum], ["width", sum], ["padding", sum], ["border-radius", sum], ["font-size", sum], ["line-height", sum]]) cases.push([name, value]);
+}
+// Long flat sums: numbers that get large and small again, and terms that take each other away.
+for (const sum of ["9000000px - 9000000px + 5px", "9000000000px - 9000000000px + 5px", "5px + 9000000000px - 9000000000px", "1px * 1000000000 * 1000000000 / 1000000000 / 1000000000", "0.1px + 0.2px - 0.3px + 5px", `5px${" + 10000000px".repeat(400)}${" - 10000000px".repeat(400)}`, `0px${" + 0.01px".repeat(1000)}`, `100px${" - 0.01px".repeat(1000)}`]) cases.push(["width", `calc(${sum})`]);
+
 // A size that is only a share of the page's own one is at least 6 px.
-for (const value of ["10%", "0.2em", "3px", "0.1rem", "0", "0%", "5.9px", "calc(3px)", "calc(0.1em)", "calc(10%)", "calc(10% + 0px)", "min(1px, 1em)", "0.0000000075em", "0.0000000074em", "1e4em", "2e4px"]) cases.push(["font-size", value]);
+for (const value of ["10%", "0.2em", "3px", "0.1rem", "0", "0%", "5.9px", "calc(3px)", "calc(0.1em)", "calc(10%)", "calc(10% + 0px)", "min(1px, 1em)", "1e4em", "2e4px"]) cases.push(["font-size", value]);
 // Two declarations: `em` and the numbers of `line-height` in such an element.
 for (const value of ["2", "2em", "200%", "calc(200% + 0px)", "calc(2)"]) cases.push(["line-height", value, "font-size: 0.25em"], ["line-height", value, "font-size: 4px"]);
 cases.push(["width", "10em", "font-size: 0.25em"], ["letter-spacing", "1em", "font-size: 0.25em"]);

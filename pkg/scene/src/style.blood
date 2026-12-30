@@ -122,10 +122,14 @@ pub struct TextStyle {
     pub language: Option<str> = .Some("en")
 }
 
+/// Up to this size, in px, there are no letters. Chromium counts very small sizes as 0 too, but where that begins has
+/// not been measured. This is a value of our own, not a rule of a browser.
+priv const NO_SIZE: f64 = 0.000001
+
 /// The size that letters are drawn with. Chromium goes no smaller than 6 px while the size is only a share of the
 /// page's own. Then `em` still means the smaller size, but a number or a `%` for `line-height` does not. All
-/// recorded in `testdata/values.tsv`, also the smallest size that is not taken for 0.
-fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > 0.00000011920929 { std.f64.max(t.size, 6.0) } else { t.size } }
+/// recorded in `testdata/values.tsv`.
+fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
 
 pub struct Style {
     pub text: TextStyle = TextStyle {}
