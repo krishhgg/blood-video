@@ -181,7 +181,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // In column 14 is a box with round corners, which are up to 40 off under a scale.
                 if name == "covered" && (different_in(pixels, wanted, page.width, 0, 280, 4) > 0 || different_in(pixels, wanted, page.width, 280, 300, 40) > 0 || different_in(pixels, wanted, page.width, 300, 640, 4) > 0) { wrong.push("$name: a background is missing, or should not be there\n") }
                 // Edges of letters are up to 60 off, and text in another row and images in another order by more.
-                if (name.starts_with("images-in-") || name == "inline-opacity" || name == "boxes-in-text" || name == "letter-case") && different(pixels, wanted, 64) > 0 { wrong.push("$name: something is in another place\n") }
+                if (name.starts_with("images-in-") || name == "inline-opacity" || name == "boxes-in-text" || name == "letter-case" || name == "inline-blocks") && different(pixels, wanted, 64) > 0 { wrong.push("$name: something is in another place\n") }
                 // Its cells from 76 to 146 px down and from 217 to 429 px across have turned images and no text. Round
                 // an image in an element there is a thin line of the background under it.
                 let (above, below) = (76 * page.width.to_u64() * 4, 146 * page.width.to_u64() * 4)

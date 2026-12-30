@@ -945,6 +945,8 @@ fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
     if !p.is_seen(at, EVERYWHERE) { return }
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
+        // What is in the line can have clips of its own.
+        p.clip_to(p.clips_of_lines(at), at)
         if item.kind == .Image {
             p.atom(images, faces, p.lines[at].images[item.i].box)
             continue

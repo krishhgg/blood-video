@@ -60,7 +60,8 @@ priv struct Look {
 priv enum Part {
     /// Text of one node. After an absolute box it `is_apart`: glyphs do not reach across.
     Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
-    /// An image, its place in the list of boxes and among the images here. The text has an `OBJECT` for it.
+    /// An image, or an inline block, which behaves like one in its line: its place in the list of boxes and among
+    /// the images here. The text has an `OBJECT` for it.
     Image { look: u64, from: u64, to: u64, box: u64, nth: u64 },
     /// An absolute box, its place in `box_sources` and in the list of boxes.
     Box { at: u64, source: u64, box: u64 },
@@ -343,7 +344,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
-    if n.text == "img" && s.display == .Inline {
+    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
         add(t, images, faces, at, place, move s, mut b)
@@ -383,10 +384,10 @@ priv fn is_nothing(s: Size) -> bool { match s { .Auto => true, .Set(.Px(n)) | .S
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
     if s.display != .Inline {
-        found.error("BV5001", "<${n.text}> among text", "only text, images and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own.")
+        found.error("BV5001", "<${n.text}> among text", "only text, images, inline elements and inline blocks can be in a line of text", n.source, "Set `display: inline-block` on it, or put the text beside it in an element of its own.")
         return false
     }
-    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images", n.source, "Remove it, or make the element a flex item.") }
+    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
     if s.text.wraps != p.looks[0].style.text.wraps {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
@@ -788,7 +789,7 @@ priv fn char_end(text: str, at: u64) -> u64 {
     end
 }
 
-/// The text as the scripts are found in it. An image changes none, as a line feed does not: `scripts-boxes.txt` in
+/// The text as the scripts are found in it. An image or an inline block changes none, as a line feed does not: `scripts-boxes.txt` in
 /// `testdata`. A U+FFFC that the text itself has stays, and is reported. The places of all bytes are the same.
 priv fn text_for_scripts(p: Paragraph) -> str {
     let out = ""
