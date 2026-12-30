@@ -98,7 +98,9 @@ function sendPageEvents(mount: Mount): boolean {
     heard.clear(); // One report is enough.
     const isLarge = remembered === null;
     const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
-    diagnostics.push(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
+    const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
+    addNew(diagnostics, found);
+    if (order !== null) addNew(order.soFar, found);
   }
   remembered = null;
   return false;
@@ -163,12 +165,16 @@ function unmount() {
 function forget() {
   resetHolds();
   dropTimers();
+  videoTime?.endWait();
   try {
     undoChanges();
   } catch (error) {
     throw (broken = error as Error);
   }
 }
+
+/** Loading is not over before it has ended its own holds and there is something to render. */
+const fireLoad = (): boolean => fireLoadTimer(openHolds().length > 0 || rootComponent() === null);
 
 function collect() {
   for (const found of takeNoted()) {
@@ -306,6 +312,7 @@ function settle(id: number, error: string | null): void {
 /** To be called when the host has run all promise jobs and, if the last answer listed fonts, has settled at least one of them. */
 function poll(): Result {
   check();
+  videoTime?.leaveWait();
   if (!finished && request && leaving) {
     // The host has run the promise jobs that were left.
     leaving = false;
@@ -316,7 +323,7 @@ function poll(): Result {
   if (!finished && request && stillLoading) {
     keepNoted();
     const fonts = pendingFonts();
-    if (fonts.length === 0 && !fireLoadTimer()) begin(request);
+    if (fonts.length === 0 && !fireLoad()) begin(request);
     return waiting(["the project, which is still loading", ...fonts.map(fontName)], fonts);
   }
   if (finished || !request || !mounted) throw new Error("There is no open request. Call start() first.");
@@ -391,8 +398,15 @@ function poll(): Result {
   }
   if (done !== null) return compareAgain(pictureOf(stage.children));
   if (order !== null) {
-    if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLarge", named, `it uses the time or random numbers, and then only the first ${MOST_FRAMES_IN_ORDER} frames can be made`, "Calculate everything from useCurrentFrame(), or make the video shorter."));
+    if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
+    videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
+      // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
+      order.frame = frame;
+      render(request, frame);
+      return waiting([], []);
+    }
     if (order.frame < frame) {
       videoTime!.goTo(++order.frame, fps);
       callsBegin();
@@ -407,6 +421,11 @@ function poll(): Result {
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));
   }
   finished = true;
+  if (order !== null) {
+    // In the order in which they came, also if this is the first frame that anybody asked for.
+    diagnostics = [];
+    for (const found of order.soFar) addNew(diagnostics, found);
+  }
   const fontsToUse = addedFonts();
   for (const { font, added, by, failedIn } of missingFonts()) {
     if (!couldUse(stage, [font.family])) continue;
@@ -417,8 +436,7 @@ function poll(): Result {
   for (const found of [...mounted.mount.motionProblems(), ...mounted.mount.removedProblems()]) addNew(diagnostics, found);
   if (order === null) diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
-  if (order !== null) for (const found of order.soFar) addNew(diagnostics, found);
-  else {
+  if (order === null) {
     if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
     leaveIfChanged(mounted.mount);
   }
@@ -428,5 +446,5 @@ function poll(): Result {
 const repeated = (compositions: CompositionInfo[]) =>
   [...new Set(compositions.map(({ id }) => id).filter((id, index, ids) => ids.indexOf(id) !== index))].map((id) => problem("badComposition", `composition "${id}"`, "more than one composition has this id", "Give each one its own id."));
 
-export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoadTimer()), start, poll, settleFont: settle } as const;
+export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoad()), start, poll, settleFont: settle } as const;
 export type Engine = typeof engine;

@@ -27,7 +27,7 @@ test("timers run at their own time, between the frames and at them", () => {
     time.startTimer(false, log, 0, ["at once"]);
     const every = time.startTimer(true, () => (log("every"), time.now >= 160 && time.stopTimer(every)), 80, []);
   });
-  assert.deepEqual(seen.filter((one) => !one.startsWith("tick")), ["frame 0: 0", "at once 0", "every 80", "frame 1: 100", "at a frame 100", "every 160", "frame 2: 200", "between 250", "frame 3: 300"]);
+  assert.deepEqual(seen, ["frame 0: 0", "at once 0", "every 80", "frame 1: 100", "at a frame 100", "every 160", "frame 2: 200", "between 250", "frame 3: 300"]);
 });
 
 test("animation frames divide the video evenly, and one is exactly at each frame", () => {
@@ -84,7 +84,7 @@ test("a chain of timers without a delay moves on with the video", () => {
   assert.equal(times.at(-1), 100);
 });
 
-test("a frame that waits runs its timers early, and the clock stays", () => {
+test("a frame that waits runs its timers early, and its time stays", () => {
   const time = new VideoTime();
   time.goTo(0, 30);
   while (time.before());
@@ -93,7 +93,11 @@ test("a frame that waits runs its timers early, and the clock stays", () => {
   time.startTimer(false, () => seen.push("soon"), 200, []);
   time.startTimer(false, () => seen.push("too late"), 30_001, []);
   assert.deepEqual([time.early(), time.early(), time.early()], [true, true, false]);
-  assert.deepEqual([seen, time.now], [["soon", "late"], 0]);
+  assert.deepEqual([seen, time.now], [["soon", "late"], 500]);
+  time.leaveWait();
+  assert.equal(time.now, 0);
+  time.endWait();
+  assert.equal(time.now, 0);
 });
 
 test("the time of a frame has no error that grows", () => {
@@ -104,6 +108,28 @@ test("the time of a frame has no error that grows", () => {
     while (time.at());
   }
   assert.equal(time.now, (18_000 * 1000) / 29.97);
+});
+
+test("animation frames that nobody asks for take no steps, and the next one has its usual place", () => {
+  const time = new VideoTime();
+  time.goTo(0, 1e-10);
+  while (time.before());
+  while (time.at());
+  time.goTo(1, 1e-10);
+  assert.equal(time.before(), false);
+  assert.equal(time.now, 1000 / 1e-10);
+  // The frame from 0 to 1000 ms has 60 of them. The timer is between the first and the second, and then exactly at one.
+  for (const [due, next] of [[20, 2000 / 60], [500, 500]] as const) {
+    const later = new VideoTime();
+    later.goTo(0, 1);
+    while (later.before());
+    while (later.at());
+    let at = 0;
+    later.startTimer(false, () => later.requestFrame(() => (at = later.now)), due, []);
+    later.goTo(1, 1);
+    while (later.before());
+    assert.equal(at, next);
+  }
 });
 
 test("what never comes to rest in a frame is found", () => {

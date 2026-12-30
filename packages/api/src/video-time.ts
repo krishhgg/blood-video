@@ -1,4 +1,4 @@
-// Time that follows the video: in frame n, n / fps seconds have passed. Only if the host asks for it, see "follows" in host.ts.
+// Time that follows the video: in frame n, n / fps seconds have passed. Only if the host asks for it, see timeFollowsVideo in host.ts.
 // Nothing here depends on the computer, so the same frames in the same order always give the same calls at the same times.
 import { problem, type Diagnostic } from "./problem.ts";
 
@@ -9,6 +9,8 @@ interface Timer {
   every: number | null;
   /** How many timers in a row have led to this one. */
   depth: number;
+  /** Counts from the clock of a wait, and not from that of the video. */
+  waits: boolean;
   run: () => void;
 }
 
@@ -35,6 +37,11 @@ export const ticksPerFrame = (fps: number): number => Math.max(1, Math.round(SCR
 export class VideoTime {
   /** In milliseconds since frame 0. */
   now = 0;
+  /**
+   * While a frame waits, for example with delayRender(): the time of the frame, and how late it is for the code that it waits for. That
+   * code may be a chain of timers, or look how much time has passed. But waiting takes no time of the video, so components do not see it.
+   */
+  #wait: { began: number; now: number } | null = null;
   #timers = new Map<number, Timer>();
   #waiting = new Map<number, (time: number) => void>();
   /** Those of the animation frame that is running. One of them can cancel a later one. */
@@ -51,8 +58,9 @@ export class VideoTime {
   startTimer(repeat: boolean, run: unknown, delay: unknown, args: unknown[]): number {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
     const asked = Number(delay);
-    const wait = this.#atLeast(asked > 0 && asked < 2 ** 31 ? asked : 0, this.#depth);
-    this.#timers.set(++this.#last, { due: this.now + wait, every: repeat ? wait : null, depth: this.#depth + 1, run: () => (run as Callback)(...args) });
+    // HTML standard: the wait is a signed number of 32 bits. A larger one is 0, as in browsers.
+    const wait = this.#atLeast(asked > 0 && asked < 2147483648 ? asked : 0, this.#depth);
+    this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, depth: this.#depth + 1, waits: this.#wait !== null, run: () => (run as Callback)(...args) });
     return this.#last;
   }
   stopTimer(id: unknown): void {
@@ -90,11 +98,18 @@ export class VideoTime {
    * If not, the clock has arrived.
    */
   before(): boolean {
-    const tickAt = this.#tick < this.#ticks ? this.#from + ((this.#to - this.#from) * this.#tick) / this.#ticks : Infinity;
+    let tickAt = Infinity;
+    if (this.#waiting.size > 0) {
+      // Those that nobody waited for are left out at once. At a very low rate there are billions of them.
+      this.#tick = Math.max(this.#tick, Math.floor(((this.now - this.#from) / (this.#to - this.#from)) * this.#ticks));
+      while (this.#tick < this.#ticks && this.#timeOf(this.#tick) < this.now) this.#tick++;
+      if (this.#tick < this.#ticks) tickAt = this.#timeOf(this.#tick);
+    }
     const first = this.#first();
     if (first !== null && first[1].due < this.#to && first[1].due <= tickAt) return this.#fire(first);
     if (tickAt === Infinity) {
       this.now = this.#to;
+      this.#tick = this.#ticks;
       return false;
     }
     this.now = tickAt;
@@ -111,10 +126,28 @@ export class VideoTime {
     this.#animate();
     return true;
   }
-  /** For a frame that waits, for example with delayRender(). That takes no time of the video, so the clock stays, and the timer runs early. */
+  #timeOf = (tick: number): number => this.#from + ((this.#to - this.#from) * tick) / this.#ticks;
+  /** For a frame that waits: runs the next timer early. It and the promise jobs after it see the clock of the wait. */
   early(): boolean {
     const first = this.#first();
-    return first !== null && first[1].due - this.now <= LONGEST_WAIT && this.#fire(first);
+    if (first === null || this.#calls > MOST_CALLS || first[1].due - (this.#wait?.began ?? this.now) > LONGEST_WAIT) return false;
+    this.#wait ??= { began: this.now, now: this.now };
+    return this.#fire(first);
+  }
+  /** Before React works, so that components see the time of the frame. */
+  leaveWait(): void {
+    if (this.#wait !== null) this.now = this.#wait.began;
+  }
+  /** What was started in the wait goes on in the video as if no time had passed. */
+  endWait(): void {
+    if (this.#wait === null) return;
+    const { began, now } = this.#wait;
+    this.now = began;
+    this.#wait = null;
+    for (const timer of this.#timers.values()) {
+      if (timer.waits) timer.due -= now - began;
+      timer.waits = false;
+    }
   }
   /** Null as long as the frame can come to rest. */
   tooMuch(): Diagnostic | null {
@@ -130,12 +163,14 @@ export class VideoTime {
   }
   #fire([id, timer]: [number, Timer]): true {
     this.#calls++;
-    this.now = Math.max(this.now, Math.min(timer.due, this.#to));
+    if (this.#wait !== null) this.now = this.#wait.now = Math.max(this.#wait.now, timer.due);
+    else this.now = Math.max(this.now, Math.min(timer.due, this.#to));
     if (timer.every === null) this.#timers.delete(id);
     else {
       // At the end again, so that it does not come before others of the same time for ever.
       this.#timers.delete(id);
       this.#timers.set(id, timer);
+      timer.waits = this.#wait !== null;
       timer.due += this.#atLeast(timer.every, timer.depth);
     }
     this.#depth = timer.every === null ? timer.depth : timer.depth++;

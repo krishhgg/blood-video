@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import type { Diagnostic } from "../src/problem.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 
 const scriptOf = async (body: string): Promise<string> => {
@@ -14,8 +15,10 @@ const scriptOf = async (body: string): Promise<string> => {
     writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
       import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from "react";
       import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
+      let Around = ({ children }) => children;
       ${body}
-      registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 20000 })));
+      const Root = () => h(Around, null, Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 20000 })));
+      if (typeof later === "undefined") registerRoot(Root); else setTimeout(() => registerRoot(Root), 0);
     `);
     return await bundled(join(folder, "index.ts"));
   } finally {
@@ -24,6 +27,9 @@ const scriptOf = async (body: string): Promise<string> => {
 };
 const SCENES = await scriptOf(`
   let ticks = 0;
+  /** The root takes random numbers and starts a timer too. */
+  let roots = 0;
+  Around = ({ children }) => { const [one] = useState(() => Math.random()); useEffect(() => { const id = setInterval(() => roots++, 100); return () => clearInterval(id); }, []); return children; };
   setInterval(() => ticks++, 100);
   const loadedAt = Date.now();
   const scenes = {
@@ -49,6 +55,9 @@ const SCENES = await scriptOf(`
     Random: () => { useCurrentFrame(); return h("p", null, [Math.random(), Math.random(), crypto.randomUUID()].join(" ")); },
     Counter: () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 50); return () => clearInterval(id); }, []); return h("p", null, n); },
     Module: () => h("p", null, useCurrentFrame() + " " + ticks),
+    Roots: () => h("p", null, useCurrentFrame() + " " + roots),
+    /** Two problems on the way. The project catches both. */
+    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString(); if (frame === 5) "a".localeCompare("b"); } catch {} return h("p", null, frame); },
     /** A wait takes no time of the video. */
     Holds: () => {
       const [text, setText] = useState("waiting");
@@ -58,7 +67,7 @@ const SCENES = await scriptOf(`
     },
     Promised: () => { const [n, set] = useState(0); useEffect(() => { (async () => { for (;;) { await new Promise((done) => setTimeout(done, 100)); set((n) => n + 1); } })(); }, []); return h("p", null, n); },
     Throws: () => { useEffect(() => { setTimeout(() => { throw new Error("from a timer"); }, 100); }, []); return h("p", null, useCurrentFrame()); },
-    Endless: () => { useEffect(() => { let on = Promise.resolve(); const again = () => { for (let i = 0; i < 3000; i++) setTimeout(() => {}, 0); setTimeout(again, 0); }; again(); }, []); return h("p", null, "x"); },
+    Endless: () => { useEffect(() => { const again = () => { for (let i = 0; i < 3000; i++) setTimeout(() => {}, 0); setTimeout(again, 0); }; again(); }, []); return h("p", null, "x"); },
     Plain: () => h("p", null, useCurrentFrame()),
   };
 `);
@@ -72,10 +81,10 @@ async function engines(t: TestContext) {
 const open = async (script = SCENES, realm = bareRealm()): Promise<Host> => load(realm, FOLLOWS + script);
 const textOf = (node: ReplayedNode): string => (node.text ?? "") + (node.children ?? []).map(textOf).join("");
 /** Shows frames of one runtime. A picture is its whole tree, and not the changes. */
-function viewer(host: Host) {
+function viewer(host: Host, props = "{}") {
   const replayer = new Replayer();
   return async (composition: string, frame: number) => {
-    const result = await ask(host, { kind: "frame", composition, props: "{}", frame });
+    const result = await ask(host, { kind: "frame", composition, props, frame });
     const tree = result.status === "frame" ? replayer.apply(result.bytes).tree() : null;
     return { status: result.status, tree, text: tree && tree.map(textOf).join(""), diagnostics: "diagnostics" in result ? result.diagnostics : [] };
   };
@@ -98,7 +107,7 @@ test("clocks, timers and animation frames all say n / fps", async (t) => {
 });
 
 test("a frame is the same, whichever frames were asked for before it", async (t) => {
-  for (const scene of ["Clock", "Random", "Counter", "Module", "Holds", "Promised", "Plain"]) {
+  for (const scene of ["Clock", "Random", "Counter", "Module", "Roots", "Caught", "Holds", "Promised", "Plain"]) {
     const every = viewer(await open());
     const pictures = [];
     for (let frame = 0; frame < 32; frame++) pictures.push(await every(scene, frame));
@@ -110,13 +119,16 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
     }
     for (const frame of [0, 1, 17, 31]) assert.deepEqual(await viewer(await open())(scene, frame), pictures[frame], `${scene} ${frame} alone`);
   }
+  // What was caught in a frame that nobody asked for.
+  const { diagnostics } = await viewer(await open())("Caught", 9);
+  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
 test("the list of compositions changes nothing in the frames", async () => {
-  for (const scene of ["Clock", "Random", "Module"]) {
+  for (const scene of ["Clock", "Random", "Module", "Roots"]) {
     const host = await open();
     assert.equal((await ask(host, { kind: "list" })).status, "compositions");
-    assert.deepEqual((await viewer(host)(scene, 20)).tree, (await viewer(await open())(scene, 20)).tree, scene);
+    assert.deepEqual(await viewer(host)(scene, 20), await viewer(await open())(scene, 20), scene);
   }
 });
 
@@ -124,7 +136,7 @@ test("timers of the module, promises and waiting", async () => {
   const text = async (scene: string, frame: number) => (await viewer(await open())(scene, frame)).text;
   assert.equal(await text("Module", 30), "30 9"); // The one at 1000 ms runs after the frame was rendered, and does not change any state of React.
   assert.equal(await text("Promised", 30), "10");
-  assert.equal(await text("Holds", 0), "at 0");
+  assert.equal(await text("Holds", 0), "at 400"); // The code that the frame waited for sees that time has passed.
   assert.equal(await text("Counter", 30), "20");
 });
 
@@ -162,11 +174,119 @@ test("a frame that never comes to rest, and a video that is too long, are errors
   const endless = await viewer(await open())("Endless", 3);
   assert.deepEqual([endless.status, endless.diagnostics.at(-1)!.code], ["failed", "BV3009"]);
   const long = await viewer(await open())("Plain", 18_000);
-  assert.deepEqual([long.status, long.diagnostics.at(-1)!.code], ["failed", "BV9001"]);
-  assert.match(long.diagnostics.at(-1)!.message, /only the first 18000 frames/);
+  assert.deepEqual([long.status, long.diagnostics.at(-1)!.code], ["failed", "BV3035"]);
+  assert.match(long.diagnostics.at(-1)!.message, /only for the first 18000/);
 });
 
 test("without the host's word, the time is an error as before", async () => {
   const host = await load(bareRealm(), await scriptOf(`const scenes = { Now: () => h("p", null, Date.now()), Random: () => h("p", null, Math.random()) };`));
   for (const scene of ["Now", "Random"]) assert.equal((await viewer(host)(scene, 0)).status, "failed", scene);
+});
+
+test("what a frame waits for sees time pass, and the video does not", async () => {
+  const script = await scriptOf(`
+    const debounce = (run, wait) => { let last, id; const look = () => { const left = wait - (Date.now() - last); if (left > 0) id = setTimeout(look, left); else run(); }; return () => { last = Date.now(); id ??= setTimeout(look, wait); }; };
+    const Held = (work) => () => {
+      const [n, setN] = useState(0);
+      const [open, setOpen] = useState(true);
+      const [handle] = useState(() => delayRender("work"));
+      useCurrentFrame();
+      useEffect(() => work(() => { setOpen(false); continueRender(handle); }, setN), []);
+      return h("p", null, [open ? "open" : "done", n, performance.now()].join(" "));
+    };
+    const scenes = {
+      Repeats: Held((done, setN) => { const f = () => { setN((n) => n + 1); setTimeout(f, 100); }; setTimeout(f, 100); setTimeout(done, 450); }),
+      Interval: Held((done, setN) => { setInterval(() => setN((n) => n + 1), 100); setTimeout(done, 450); }),
+      Debounce: Held((done) => { const call = debounce(done, 50); call(); setTimeout(call, 30); }),
+      Looks: Held((done) => { (async () => { const start = Date.now(); while (Date.now() - start < 500) await new Promise((next) => setTimeout(next, 50)); done(); })(); }),
+      Never: Held((done, setN) => { setInterval(() => setN((n) => n + 1), 100); }),
+    };`);
+  const at = async (scene: string, ...frames: number[]) => {
+    const show = viewer(await open(script));
+    const texts = [];
+    for (const frame of frames) texts.push((await show(scene, frame)).text);
+    return texts;
+  };
+  // Four calls in the wait. The next one was half way there, so it comes 50 ms later, and then one every 100 ms.
+  assert.deepEqual(await at("Repeats", 0, 1, 2, 30), ["done 4 0", "done 4 33.333333333333336", "done 5 66.66666666666667", "done 14 1000"]);
+  assert.deepEqual(await at("Interval", 0, 1, 2, 30), ["done 4 0", "done 4 33.333333333333336", "done 5 66.66666666666667", "done 14 1000"]);
+  assert.deepEqual(await at("Debounce", 0, 30), ["done 0 0", "done 0 1000"]);
+  assert.deepEqual(await at("Looks", 0, 30), ["done 0 0", "done 0 1000"]);
+  const never = await viewer(await open(script))("Never", 0);
+  assert.deepEqual([never.status, never.diagnostics.at(-1)!.code], ["failed", "BV3009"]);
+});
+
+test("timers from loading run early only if loading waits for them", async () => {
+  const scenes = 'const scenes = { One: () => h("p", null, value + " " + useCurrentFrame()) };';
+  const one = async (body: string, frame: number) => (await viewer(await open(await scriptOf(`let value = "empty"; ${body} ${scenes}`)))("One", frame)).text;
+  assert.deepEqual([await one('setTimeout(() => { value = "there"; }, 50);', 0), await one('setTimeout(() => { value = "there"; }, 50);', 2)], ["empty 0", "there 2"]);
+  assert.equal(await one('const top = delayRender("data"); setTimeout(() => { value = "there"; continueRender(top); }, 50);', 0), "there 0");
+  assert.equal(await one("const later = true;", 0), "empty 0");
+});
+
+test("a composition without a frame rate, or with a very low one, does not run for ever", async () => {
+  const with30 = await scriptOf(`const scenes = { One: () => { useEffect(() => { setInterval(() => {}, 1e9); }, []); return h("p", null, useCurrentFrame()); } };`);
+  assert.equal(with30.split("fps: 30").length, 2);
+  const script = (fps: string) => with30.replace("fps: 30", `fps: ${fps}`);
+  for (const fps of ["0", "NaN", "undefined", "-1", "Infinity"]) {
+    const [first, later] = [await viewer(await open(script(fps)))("One", 0), await viewer(await open(script(fps)))("One", 1)];
+    assert.deepEqual(later.diagnostics.map(({ code }) => code), ["BV3010"], fps);
+    assert.deepEqual(later.diagnostics, first.diagnostics, fps);
+  }
+  assert.equal((await viewer(await open(script("1e-10")))("One", 0)).text, "0");
+  assert.equal((await viewer(await open(script("0.01")))("One", 2)).text, "2");
+  const lowest = await viewer(await open(script("1e-10")))("One", 1);
+  assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
+});
+
+test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
+  const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
+  const alone = await viewer(await open(script))("Alone", 60);
+  assert.equal(alone.text, "00");
+  assert.match(alone.diagnostics[0]!.fix, /call useCurrentFrame\(\)/);
+  assert.equal((await viewer(await open(script))("Asks", 60)).text, "02");
+});
+
+test("motion draws nothing wrong without an error", async () => {
+  const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
+  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
+  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.ok(errors((await viewer(await open(packages))(scene, 20)).diagnostics).includes("BV3008"), scene);
+  const debounced = await viewer(await open(packages))("Debounce", 0);
+  assert.equal(debounced.text, String(1_767_225_600_050));
+
+  // Each way of writing is as without the switch, or an error.
+  const motion = await bundled(join(import.meta.dirname, "fixtures/motion/src/index.tsx"));
+  const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
+  assert.equal(listed.status, "compositions");
+  const right: string[] = [];
+  const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
+  const before: string[] = [];
+  const replayer = new Replayer();
+  const one = async (name: string) => {
+    const result = await ask(fast, { kind: "frame", composition: listed.compositions.find(({ defaultProps }) => (defaultProps as { name: string }).name === name)!.id, props: JSON.stringify({ name }), frame: 20 });
+    return { tree: result.status === "frame" ? replayer.apply(result.bytes).tree() : null, diagnostics: result.diagnostics };
+  };
+  for (const { id, defaultProps } of listed.compositions) {
+    const { name } = defaultProps as { name: string };
+    const props = JSON.stringify({ name });
+    const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
+    if (errors(without.diagnostics).length === 0) before.push(name);
+    if (errors(withIt.diagnostics).length > 0) continue;
+    right.push(name);
+    assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
+  }
+  // The other 24 change with the frame. A component that stays may miss that, so they are errors.
+  assert.deepEqual([before.length, right.length], [36, 12]);
+
+  const keyed = await viewer(await open(packages))("MotionKeyed", 20);
+  assert.deepEqual([JSON.stringify(keyed.tree).includes("translateX(20px)"), errors(keyed.diagnostics)], [true, []]);
+  const plain = await viewer(await open(packages))("MotionStyle", 20);
+  assert.deepEqual(errors(plain.diagnostics), ["BV3016"]);
+  assert.match(plain.diagnostics.at(-1)!.fix, /key=\{frame\}/);
+});
+
+test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {
+  const script = await scriptOf(`const scenes = { One: () => { useState(() => delayRender("x")); useEffect(() => { setTimeout(() => { Promise.resolve().then(() => { try { Math.random(); } catch {} }); throw new Error("from the timer"); }, 5); }, []); return null; } };`);
+  const { status, diagnostics } = await viewer(await load(bareRealm(), script))("One", 0);
+  assert.deepEqual([status, diagnostics.map(({ code }) => code)], ["failed", ["BV3001"]]);
 });
