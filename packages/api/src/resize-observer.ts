@@ -12,8 +12,8 @@ interface Observation {
   target: object;
   node: HostElement;
   box: BoxName;
-  /** What was told last. It starts at 0 x 0, so an empty element is not told. */
-  last: Pair;
+  /** What was told last. Null before the first time, so that also an empty element is told. The specification starts with 0 x 0. */
+  last: Pair | null;
 }
 const boxOf = ({ content, borderBox }: Size, box: BoxName): Pair => (box === "border-box" ? borderBox : [content[2], content[3]]);
 
@@ -80,7 +80,7 @@ export class ResizeObserver {
         if (depth <= deeperThan) continue;
         const size = sizeOf(observation.node, NAME, false);
         const [width, height] = boxOf(size, observation.box);
-        if (width !== observation.last[0] || height !== observation.last[1]) found.push({ observation, depth, size });
+        if (observation.last === null || width !== observation.last[0] || height !== observation.last[1]) found.push({ observation, depth, size });
       }
       observer.#active = found;
       return found.length === 0 ? null : Math.min(...found.map(({ depth }) => depth));
@@ -117,13 +117,17 @@ export class ResizeObserver {
     if (box !== "content-box" && box !== "border-box") throw new TypeError(`${NAME}.observe() knows no box "${String(box)}"`);
     // Only the outermost <svg> has a box of CSS. The others tell the size of their shape.
     if (node.isSvg && (node.tag !== "svg" || node.parent?.isSvg)) refuse("browserGlobal", `${NAME}.observe()`, `the size of an <${node.tag}> in an <svg> is not known here`, "Watch the outer <svg>.", node.source);
+    // Chrome keeps one that is watched with the same box. By the specification, it would begin anew.
+    if (this.#observations.some((one) => one.node === node && one.box === box)) return;
     this.unobserve(target);
-    this.#observations.push({ target: target as object, node, box, last: [0, 0] });
+    this.#observations.push({ target: target as object, node, box, last: null });
     watching.add(this);
   }
   unobserve(target: unknown): void {
     const node = this.#nodeOf(target, "unobserve");
     this.#observations = this.#observations.filter((one) => one.node !== node);
+    // Chrome does not tell it any more either. By the specification, only disconnect() does that.
+    this.#active = this.#active.filter(({ observation }) => observation.node !== node);
     if (this.#observations.length === 0) watching.delete(this);
   }
   disconnect(): void {

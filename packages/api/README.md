@@ -339,7 +339,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
   - `contentRect`, `contentBoxSize` and `borderBoxSize` are there. These are BV3007: `devicePixelContentBoxSize`, watching the page itself, and watching an element inside of an `<svg>`.
   - Each frame in which something is watched costs a layout, also if nobody asked for it.
 - **An `IntersectionObserver` looks once in each frame too**, when the sizes are at rest. The same limits hold: an element that comes into view and leaves again between two frames of the video is not told, and more than 10 rounds of calls in one frame are BV3013.
-  - The page is as large as the composition, and only the page can be the `root`. Another one is BV3007, and so are `scrollMargin` and `trackVisibility`. `threshold` and `rootMargin` work.
+  - The page is as large as the composition, and only the page can be the `root`. Another one is BV3007, and so are `scrollMargin` and `trackVisibility`. `threshold` and `rootMargin` work. As in Chrome, and other than in the specification, `isIntersecting` is `false` if less of the element is in view than the smallest threshold.
   - **What the elements around it cut off is not in view.** The host has to say which part is left, in `bloodVideo.visiblePart`. No host in this repository does that yet. If it cannot say it for an element, that is BV3036.
 - The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
 - **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.

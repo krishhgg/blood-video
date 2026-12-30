@@ -21,6 +21,4 @@ for (const [name, { scene, expected }] of Object.entries({ ...RESIZE, ...INTERSE
   place.remove();
   out.push([name, said]);
 }
-const pre = document.body.appendChild(document.createElement("pre"));
-pre.id = "out";
-pre.textContent = btoa(JSON.stringify({ browser: navigator.userAgent.match(/\w*Chrome\/[\d.]+/)[0], size: [innerWidth, innerHeight], out }));
+await fetch("/out", { method: "POST", body: JSON.stringify({ browser: navigator.userAgent.match(/\w*Chrome\/[\d.]+/)[0], size: [innerWidth, innerHeight], out }) });

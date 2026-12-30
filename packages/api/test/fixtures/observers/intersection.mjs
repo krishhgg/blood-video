@@ -1,4 +1,5 @@
 // What an IntersectionObserver tells, written down from the specification before the first run of record.mjs. The page is 800 x 600.
+// Three answers of Chrome were different, and are marked with "Chrome".
 // https://w3c.github.io/IntersectionObserver/#update-intersection-observations-algo
 import { createElement as h, useEffect, useRef } from "react";
 
@@ -46,12 +47,13 @@ export const INTERSECTION = {
     },
     expected: [["a true 0.2 (0 20 20 50)"], ["a true 0.5 (0 20 50 50)"], [], ["a true 1 (0 20 100 50)"], ["a true 0 (0 20 0 50)"], ["a false 0 (0 0 0 0)"]],
   },
-  "less of it than the only threshold": {
+  // Chrome. By the specification, an element is in view as soon as any part of it is.
+  "less of it than the only threshold is not in view": {
     scene: ({ frame, say }) => {
       const [box] = useWatch(say, ["a"], { threshold: 0.5 });
       return h("div", null, box("a", [[-80, -70, -40, -90][frame], 20, 100, 50]));
     },
-    expected: [["a true 0.2 (0 20 20 50)"], [], ["a true 0.6 (0 20 60 50)"], ["a true 0.1 (0 20 10 50)"]],
+    expected: [["a false 0.2 (0 20 20 50)"], [], ["a true 0.6 (0 20 60 50)"], ["a false 0.1 (0 20 10 50)"]],
   },
   "an element without a size is in view if its place is": {
     scene: ({ frame, say }) => {
@@ -102,12 +104,13 @@ export const INTERSECTION = {
     },
     expected: [["a true 0.5 (0 10 50 100)", "-50 10 100 100"], ["a false 0 (0 0 0 0)", "-110 10 100 100"]],
   },
+  // Chrome. The ratio is 0.74375, which a number of 32 bits puts below the half.
   "parts of a pixel": {
     scene: ({ say }) => {
       const [box] = useWatch(say, ["a", "b"], undefined, ([{ boundingClientRect }]) => say(four(boundingClientRect)));
       return h("div", null, box("a", [10.5, 20.25, 100.5, 50.75]), box("b", [-20.5, 10, 80, 10.5]));
     },
-    expected: [["a true 1 (10.5 20.25 100.5 50.75), b true 0.7438 (0 10 59.5 10.5)", "10.5 20.25 100.5 50.75"]],
+    expected: [["a true 1 (10.5 20.25 100.5 50.75), b true 0.7437 (0 10 59.5 10.5)", "10.5 20.25 100.5 50.75"]],
   },
   "a scale, also of the element that cuts off": {
     scene: ({ say }) => {
@@ -149,7 +152,7 @@ export const INTERSECTION = {
     },
     expected: [["first: a true 1 (5 6 7 8)", "job", "second: b true 1 (1 2 3 4)"], []],
   },
-  // The entries are made before any call, so they are told what was there.
+  // Chrome. By the specification, the entries that are made stay, and are told.
   "an observer that stops a later one, or takes its element": {
     scene: ({ say }) => {
       const later = useRef(null);
@@ -159,7 +162,25 @@ export const INTERSECTION = {
       later.current = [observer, refs, last];
       return h("div", null, box("a", [5, 6, 7, 8]), second("b", [1, 2, 3, 4]), third("c", [1, 2, 3, 4]));
     },
-    expected: [["first: a true 1 (5 6 7 8)", "second: b true 1 (1 2 3 4)", "third: c true 1 (1 2 3 4)"], []],
+    expected: [["first: a true 1 (5 6 7 8)"], []],
+  },
+  "an observer that takes one of two elements from a later one": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { say(`first: ${text}`); later.current[1].current.unobserve(later.current[0].current.b); }, ["a"]);
+      const [second, refs, observer] = useWatch((text) => say(`second: ${text}`), ["b", "c"]);
+      later.current = [refs, observer];
+      return h("div", null, box("a", [5, 6, 7, 8]), second("b", [1, 2, 3, 4]), second("c", [2, 2, 3, 4]));
+    },
+    expected: [["first: a true 1 (5 6 7 8)", "second: c true 1 (2 2 3 4)"], []],
+  },
+  // As above: ratios and thresholds are numbers of 32 bits, so a ratio of 0.3 reaches the threshold 0.3.
+  "ratios and thresholds with all digits": {
+    scene: ({ say }) => {
+      const [box, , observer] = useWatch(() => {}, ["a", "b", "c", "d"], { threshold: [0.3, 0.1] }, (entries) => say([...entries.map(({ intersectionRatio, isIntersecting }) => `${intersectionRatio} ${isIntersecting}`), ...observer.current.thresholds].join(", ")));
+      return h("div", null, box("a", [-70, 0, 100, 10]), box("b", [-90, 0, 100, 10]), box("c", [-2, 0, 3, 3]), box("d", [-20.5, 10, 80, 10.5]));
+    },
+    expected: [["0.30000001192092896 true, 0.10000000149011612 true, 0.3333333432674408 true, 0.7437499761581421 true, 0.10000000149011612, 0.30000001192092896"]],
   },
   "what it says of itself": {
     scene: ({ say }) => {
