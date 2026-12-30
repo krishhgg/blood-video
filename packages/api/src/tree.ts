@@ -51,6 +51,8 @@ export class HostElement {
   content: Content;
   source: SourcePosition | null;
   written: Written | null = null;
+  /** Null at the top, and once React has taken it away. */
+  parent: HostElement | null = null;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
 
@@ -163,8 +165,13 @@ function ownChildren(parent: Container): HostNode[] {
   return parent.children as HostNode[];
 }
 
+function setParent(child: HostNode, parent: Container | null): void {
+  if (child instanceof HostElement) child.parent = parent instanceof HostElement ? parent : null;
+}
+
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
   if (parent instanceof HostElement) parent.childrenChange();
+  setParent(child, parent);
   const children = ownChildren(parent);
   const at = children.indexOf(child);
   if (at !== -1) children.splice(at, 1);
@@ -173,10 +180,12 @@ export function place(parent: Container, child: HostNode, before: HostNode | nul
 }
 /** Puts a new child last. */
 export function append(parent: Container, child: HostNode): void {
+  setParent(child, parent);
   ownChildren(parent).push(child);
 }
 export function take(parent: Container, child: HostNode): void {
   if (parent instanceof HostElement) parent.childrenChange();
+  setParent(child, null);
   const children = ownChildren(parent);
   children.splice(children.indexOf(child), 1);
 }

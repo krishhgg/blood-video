@@ -1,5 +1,6 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
+import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
@@ -57,15 +58,15 @@ const UNSURE = "a browser may write this value in another way, so it cannot be r
 
 /**
  * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
- * a promise or JSON.stringify() asks for, is simply not there.
+ * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part.
  */
-function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void): object {
+function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype): object {
   return new Proxy(
-    {},
+    Object.create(kind) as object,
     {
-      get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : other(part)),
+      get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : absent.includes(part) ? undefined : other(part)),
       set: (_, part, value) => (typeof part === "symbol" ? report(String(part)) : write(part, value), true),
-      has: (_, part) => typeof part !== "symbol" && (Object.hasOwn(parts, part) || report(`${JSON.stringify(part)} in`)),
+      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || report(`${JSON.stringify(part)} in`)),
       ownKeys: () => report("the list of its parts"),
       defineProperty: (_, part) => report(String(part)),
       deleteProperty: (_, part) => report(`delete ${String(part)}`),
@@ -146,6 +147,12 @@ function styleOf(node: HostElement, reportElement: Report): object {
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
 
+/** The nearest <svg> around an element. */
+function ownerOf(node: HostElement): object | null {
+  for (let up = node.parent; up !== null; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
+  return null;
+}
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
@@ -177,12 +184,17 @@ function build(node: HostElement): object {
   const parts: Record<string, () => unknown> = {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
     style: () => style,
+    // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
+    tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
   };
-  return reporting(report, parts, (part) => report(part), (part, value) => {
+  const write = (part: string, value: unknown) => {
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
-  });
+  };
+  // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
+  if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
+  return reporting(report, parts, (part) => report(part), write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */
@@ -201,6 +213,7 @@ class Behind extends Given {
     return #node in value ? value.#node : null;
   }
 }
-export const elementBehindRef = (node: HostElement): object => new Behind(build(node), node);
+/** The same object each time, also for the ref. */
+export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
