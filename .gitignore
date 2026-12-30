@@ -50,3 +50,4 @@ Thumbs.db
 *.pcm
 # Small clips of our own, which pkg/clip reads in its tests
 !pkg/clip/testdata/files/*
+!pkg/clip/testdata/webm/*
