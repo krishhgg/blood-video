@@ -1,0 +1,157 @@
+/// `text-transform`. The letters are those of the Unicode standard, and what `capitalize` counts as a word is from
+/// recordings: `testdata/cases.tsv`.
+namespace bvideo.scene
+
+@derive(Copy, Eq, Show)
+pub enum LetterCase { AsWritten, Upper, Lower, Capital }
+
+/// Capital letters, from the first to the last with a step, and the small letter of the first. The others follow with
+/// the same step.
+priv const CAPITALS: [(u32, u32, u32, u32); 28] = [
+    (0x41, 0x5A, 1, 0x61), (0xC0, 0xD6, 1, 0xE0), (0xD8, 0xDE, 1, 0xF8), (0x100, 0x12E, 2, 0x101), (0x132, 0x136, 2, 0x133),
+    (0x139, 0x147, 2, 0x13A), (0x14A, 0x176, 2, 0x14B), (0x178, 0x178, 1, 0xFF), (0x179, 0x17D, 2, 0x17A),
+    (0x1A0, 0x1A0, 1, 0x1A1), (0x1AF, 0x1AF, 1, 0x1B0), (0x1CD, 0x1DB, 2, 0x1CE), (0x218, 0x21A, 2, 0x219),
+    (0x386, 0x386, 1, 0x3AC), (0x388, 0x38A, 1, 0x3AD), (0x38C, 0x38C, 1, 0x3CC), (0x38E, 0x38F, 1, 0x3CD),
+    (0x391, 0x3A1, 1, 0x3B1), (0x3A3, 0x3AB, 1, 0x3C3), (0x400, 0x40F, 1, 0x450), (0x410, 0x42F, 1, 0x430),
+    (0x460, 0x480, 2, 0x461), (0x48A, 0x4BE, 2, 0x48B), (0x4C0, 0x4C0, 1, 0x4CF), (0x4C1, 0x4CD, 2, 0x4C2),
+    (0x4D0, 0x52E, 2, 0x4D1), (0x1E00, 0x1E94, 2, 0x1E01), (0x1EA0, 0x1EFE, 2, 0x1EA1),
+]
+
+/// Small letters that are not the small letter of their capital, and the capital.
+priv const OTHER_SMALL: [(u32, u32); 4] = [('µ', 'Μ'), ('ı', 'I'), ('ſ', 'S'), ('ς', 'Σ')]
+
+/// From the first to the last: the letters whose case we know.
+priv const KNOWN_LETTERS: [(u32, u32); 20] = [
+    ('A', 'Z'), ('a', 'z'), ('ª', 'ª'), ('µ', 'µ'), ('º', 'º'), (0xC0, 0xD6), (0xD8, 0xF6), (0xF8, 0x17F), (0x1A0, 0x1A1), (0x1AF, 0x1B0),
+    (0x1CD, 0x1DC), (0x218, 0x21B), (0x386, 0x386), (0x388, 0x38F), (0x391, 0x3AF), (0x3B1, 0x3CE), (0x400, 0x481), (0x48A, 0x52F),
+    (0x1E00, 0x1E95), (0x1EA0, 0x1EFF),
+]
+
+/// Where the other letters are, by their category in the Unicode standard, and marks and signs that count as letters in a
+/// word.
+priv const OTHER_LETTERS: [(u32, u32); 7] = [('¸', '¸'), (0x180, 0x2C7), (0x370, 0x52F), (0x1E00, 0x1FFF), (0x2100, 0x214F), (0x2160, 0x2188), (0x24B6, 0x24E9)]
+priv const NO_LETTERS: str = "℃℅℉№℗℠™"
+
+/// Signs between a word and a small sigma that do not matter for whether the sigma is the last letter. Each sign we know is
+/// recorded there in `testdata/cases.tsv`.
+priv const PASSED_OVER: str = "'.:^`¨¯´·‘’․"
+
+/// What a character does in a word.
+@derive(Copy, Eq, Show)
+priv enum Role {
+    Letter, Digit,
+    /// Goes on with a word, but is not its first letter.
+    Joins,
+    /// Goes on with a word if there are letters on both sides.
+    Between,
+    Apart,
+    Unknown,
+}
+
+priv fn is_one_of(c: u32, ranges: [(u32, u32)]) -> bool { ranges.any({ r => c >= r.0 && c <= r.1 }) }
+
+priv fn has_char(text: str, wanted: u32) -> bool {
+    for c in text.chars() { if c == wanted { return true } }
+    false
+}
+
+priv fn role_of(c: u32) -> Role {
+    if is_one_of(c, KNOWN_LETTERS) { return .Letter }
+    if is_number(c) { return .Digit }
+    if c == '_' || c == 0x202F { return .Joins }
+    if has_char("'·‘’․", c) { return .Between }
+    if is_one_of(c, OTHER_LETTERS) && !has_char(NO_LETTERS, c) { return .Unknown }
+    .Apart
+}
+
+priv fn small_letter(c: u32) -> u32 {
+    for (from, to, step, small) in CAPITALS {
+        if c >= from && c <= to && (c - from) % step == 0 { return small + (c - from) }
+    }
+    c
+}
+
+priv fn capital_letter(c: u32) -> u32 {
+    for (small, capital) in OTHER_SMALL { if c == small { return capital } }
+    for (from, to, step, small) in CAPITALS {
+        if c >= small && c - small <= to - from && (c - small) % step == 0 { return from + (c - small) }
+    }
+    c
+}
+
+priv fn push_letter(c: u32, mut out: str) { out.push_char(std.text.Char(c)) }
+
+/// Adds the capital of a character. At the start of a word, only the first of two letters is one.
+priv fn push_capital(c: u32, is_first: bool, mut out: str) {
+    match c {
+        'ß' => out.push(if is_first { "Ss" } else { "SS" }),
+        'ŉ' => out.push("ʼN"),
+        _ => push_letter(capital_letter(c), mut out),
+    }
+}
+
+/// The text of a node with other letters. `before` is the last character in front of it, or 0. It counts only for
+/// `capitalize`. For a sigma in `lowercase`, a word ends with its node, whatever comes next. Both are recorded. Fails with
+/// a character whose letters we do not know.
+priv fn with_case(text: str, to: LetterCase, before: u32) -> Result<str, u32> {
+    if to == .AsWritten { return .Ok(text.clone()) }
+    for c in text.chars() {
+        if role_of(c) == .Unknown || (to == .Lower && c == 'İ') { return .Err(c) }
+    }
+    match to {
+        .Lower => .Ok(lowered(text)),
+        .Capital => if role_of(before) == .Unknown { .Err(before) } else { .Ok(capitalized(text, role_of(before) == .Letter)) },
+        _ => {
+            let out = ""
+            for c in text.chars() { push_capital(c, false, mut out) }
+            .Ok(out)
+        },
+    }
+}
+
+/// A sigma at the end of a word has a small letter of its own (Unicode standard, `Final_Sigma`).
+priv fn lowered(text: str) -> str {
+    let chars: Vec<u32> = [code(c) for c in text.chars()]
+    // Whether a letter comes after each character, with nothing but signs that do not matter before it.
+    let goes_on = Vec.filled(chars.len() + 1, false)
+    for back in 0..chars.len() {
+        let i = chars.len() - 1 - back
+        goes_on[i] = if has_char(PASSED_OVER, chars[i]) { goes_on[i + 1] } else { role_of(chars[i]) == .Letter }
+    }
+    let (out, is_in_word) = ("", false)
+    for i in 0..chars.len() {
+        let c = chars[i]
+        push_letter(if c == 'Σ' && is_in_word && !goes_on[i + 1] { 'ς' } else { small_letter(c) }, mut out)
+        if !has_char(PASSED_OVER, c) { is_in_word = role_of(c) == .Letter }
+    }
+    out
+}
+
+/// `is_in_word`: a letter is right in front of the text.
+priv fn capitalized(text: str, is_in_word: bool) -> str {
+    let (out, has_first, last) = ("", is_in_word, if is_in_word { Role.Letter } else { Role.Apart })
+    for c in text.chars() {
+        let role = role_of(c)
+        let goes_on = match role {
+            // If a sign has no letter before it, no letter has been the first one since then.
+            .Letter => last != .Apart,
+            .Digit | .Joins => last == .Letter || last == .Digit || last == .Joins,
+            .Between => last == .Letter,
+            .Apart | .Unknown => false,
+        }
+        if !goes_on { has_first = false }
+        if !has_first && (role == .Letter || role == .Digit) {
+            push_capital(c, true, mut out)
+            has_first = true
+        } else { out.push_char(c) }
+        last = role
+    }
+    out
+}
+
+/// Whether Chromium changes the letters of a language in its own way. The others with two letters are as without a
+/// language: `testdata/record_cases.mjs`.
+priv fn has_own_case(language: str) -> bool {
+    let first = language.split("-")[0].clone()
+    ["az", "el", "lt", "nl", "tr"].any({ l => first.eq_ignore_ascii_case(l) })
+}

@@ -114,7 +114,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3003 | Part of an API function not supported |
 | BV3004 | Prop of a component not supported |
 | BV3005 | Event that never happens |
-| BV3006 | Use of a DOM element through a ref |
+| BV3006 | Use of a DOM element through a ref. If the time follows the video, only of a part that is not supported or whose result is not certain |
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time, a random number, or what a listener for `resize` has counted. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
@@ -136,6 +136,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3033 | The project uses the time, and it follows the video. A warning that names the first call, and also the first that asks for a date: a video starts at 1 January 2026, 00:00 UTC. Only if the host lets the time follow the video |
 | BV3034 | The project uses random numbers, and they are the same in every render. A warning that names the first call. Only if the host lets the time follow the video |
 | BV3035 | Frame that comes too late for time that follows the video. It would need all frames before it |
+| BV3036 | Size of an element behind a ref that is not certain, or that cannot be given at this moment. The message says why. Only if the host has a layout at hand |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |

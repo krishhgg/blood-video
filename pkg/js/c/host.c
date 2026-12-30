@@ -1,6 +1,7 @@
 #if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#include "desk.h"
 #include "host.h"
 
 /* The clocks must round alike on every platform. See engine.c. */
@@ -95,6 +96,7 @@ typedef struct Host {
     bool failed; /* a turn failed, so the project's state is unknown */
     uint64_t time; /* BVJS_TIME_* */
     bool uses_time;
+    BvDesk *desk; /* NULL if sizes are not answered */
     bool load_began; /* so it is too late for bvjs_set_input_props and bvjs_set_metadata */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
@@ -737,6 +739,225 @@ static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
 }
 
+static bool may_wait(void *opaque) {
+    Host *h = opaque;
+    return on_interrupt(h->ctx, h) == 0;
+}
+
+static const char *const ASK_NAMES[] = {
+    [BVJS_ABOUT_SIZES] = "sizes",           [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
+    [BVJS_ABOUT_SOUND_LENGTH] = "soundLength", [BVJS_ABOUT_FETCH] = "fetch",           [BVJS_ABOUT_BODY] = "body",
+    [BVJS_ABOUT_SOUND_RANGE] = "soundRange", [BVJS_ABOUT_SOUND_SAMPLES] = "soundSamples",
+    [BVJS_ABOUT_RULE] = "rule",
+};
+
+/* A text of a question, which JS_FreeCString must free, or NULL with an exception. */
+static const char *text_of(JSContext *ctx, JSValueConst value, const char *name, const char *what, const uint8_t **text, size_t *len) {
+    if (!JS_IsString(value)) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs %s", name, what);
+        return NULL;
+    }
+    const char *made = JS_ToCStringLen(ctx, len, value);
+    *text = (const uint8_t *)made;
+    return made;
+}
+
+/* A whole number from 0 to `most`. False with an exception if it is none. */
+static bool whole_number(JSContext *ctx, JSValueConst value, uint64_t most, const char *name, const char *what, uint64_t *number) {
+    double given = -1;
+    if (JS_IsNumber(value)) {
+        JS_ToFloat64(ctx, &given, value);
+    }
+    if (!(given >= 0 && given <= (double)most) || given != (double)(uint64_t)given) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs %s", name, what);
+        return false;
+    }
+    *number = (uint64_t)given;
+    return true;
+}
+
+/* The first three arguments of a question about an element. False with an exception if one is wrong. */
+static bool read_element(JSContext *ctx, JSValueConst *argv, const char *name, BvQuestion *question) {
+    if (!JS_IsNull(argv[0])) {
+        if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
+            JS_ThrowTypeError(ctx, "bloodVideo.%s needs a Uint8Array or null", name);
+            return false;
+        }
+        question->ops = JS_GetUint8Array(ctx, &question->ops_len, argv[0]);
+        if (!question->ops) {
+            if (!JS_HasException(ctx)) {
+                JS_ThrowTypeError(ctx, "bloodVideo.%s got an empty message", name);
+            }
+            return false;
+        }
+    }
+    if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
+        return false;
+    }
+    JS_ToUint32(ctx, &question->node, argv[1]);
+    return true;
+}
+
+/* Turns bytes into UTF-8 as browsers do: without a BOM at the start, and with U+FFFD for each wrong part, see
+ * https://encoding.spec.whatwg.org/#utf-8-decoder. QuickJS puts one for each wrong byte. Returns the length, and writes only if `to` is given. */
+static size_t web_text(const uint8_t *from, size_t len, uint8_t *to) {
+    size_t made = 0;
+    size_t at = len >= 3 && memcmp(from, "\xef\xbb\xbf", 3) == 0 ? 3 : 0;
+    while (at < len) {
+        uint8_t first = from[at];
+        int missing = first < 0x80 ? 0 : first < 0xc2 ? -1 : first < 0xe0 ? 1 : first < 0xf0 ? 2 : first < 0xf5 ? 3 : -1;
+        uint8_t least = first == 0xe0 ? 0xa0 : first == 0xf0 ? 0x90 : 0x80, most = first == 0xed ? 0x9f : first == 0xf4 ? 0x8f : 0xbf;
+        size_t size = 1;
+        for (; missing > 0 && at + size < len && from[at + size] >= least && from[at + size] <= most; size++, missing--) {
+            least = 0x80;
+            most = 0xbf;
+        }
+        const uint8_t *part = missing == 0 ? from + at : (const uint8_t *)"\xef\xbf\xbd";
+        size_t part_len = missing == 0 ? size : 3;
+        if (to) {
+            memcpy(to + made, part, part_len);
+        }
+        made += part_len;
+        at += size;
+    }
+    return made;
+}
+
+static JSValue new_web_text(JSContext *ctx, const uint8_t *bytes, size_t len) {
+    size_t made_len = web_text(bytes, len, NULL);
+    uint8_t *made = js_malloc(ctx, made_len + 1);
+    if (!made) {
+        return JS_EXCEPTION;
+    }
+    web_text(bytes, len, made);
+    JSValue text = JS_NewStringLen(ctx, (const char *)made, made_len);
+    js_free(ctx, made);
+    return text;
+}
+
+/* Asks the thread at the desk and waits:
+ * - bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name). `ops` is a
+ *   Uint8Array, or null if nothing has changed since the last question, and `fonts` is text. The others have nothing to do with the
+ *   elements, so the operations wait for the next question of this kind or the end of the frame.
+ * - bloodVideo.soundLength(asset), bloodVideo.soundRange(asset, channel) and bloodVideo.soundSamples(asset, channel, start, count)
+ * - bloodVideo.fetch(requests) and bloodVideo.body(number, asText)
+ * - bloodVideo.rule(text)
+ * None of it is looked at. Returns the numbers of the answer, its text for `computed`, `fetch` and `rule`, for `body` an ArrayBuffer or a text, and for
+ * `soundSamples` an ArrayBuffer. */
+static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
+    (void)this_val;
+    (void)argc; /* QuickJS fills up to four */
+    Host *h = JS_GetContextOpaque(ctx);
+    const char *name = ASK_NAMES[about];
+    BvQuestion question = {.about = about, .fonts = (const uint8_t *)"[]", .fonts_len = 2};
+    const char *fonts = NULL, *asked = NULL;
+    uint64_t number = 0, samples = 0;
+    /* QuickJS looks at the clock only after many steps, and a loop that asks takes few of them for each question. */
+    if (on_interrupt(ctx, h)) {
+        return JS_ThrowInternalError(ctx, "interrupted");
+    }
+    switch (about) {
+    case BVJS_ABOUT_SOUND_SAMPLES:
+        if (!whole_number(ctx, argv[2], (1ull << 53) - 1, name, "the first sample", &question.start)
+            || !whole_number(ctx, argv[3], UINT32_MAX, name, "how many samples", &samples)) {
+            return JS_EXCEPTION;
+        }
+        question.count = (uint32_t)samples;
+        /* fall through */
+    case BVJS_ABOUT_SOUND_RANGE:
+        if (!whole_number(ctx, argv[1], UINT32_MAX, name, "the number of a channel", &number)) {
+            return JS_EXCEPTION;
+        }
+        question.node = (uint32_t)number;
+        /* fall through */
+    case BVJS_ABOUT_SOUND_LENGTH:
+        asked = text_of(ctx, argv[0], name, "the asset as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_FETCH:
+        asked = text_of(ctx, argv[0], name, "the requests as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_RULE:
+        asked = text_of(ctx, argv[0], name, "the rule as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_BODY:
+        if (!whole_number(ctx, argv[0], UINT32_MAX, name, "the number of a body", &number)) {
+            return JS_EXCEPTION;
+        }
+        question.node = (uint32_t)number;
+        break;
+    default:
+        if (!read_element(ctx, argv, name, &question)) {
+            return JS_EXCEPTION;
+        }
+        if (about == BVJS_ABOUT_COMPUTED) {
+            asked = text_of(ctx, argv[3], name, "the name of a property", &question.name, &question.name_len);
+            if (!asked) {
+                return JS_EXCEPTION;
+            }
+        }
+        fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
+        question.fonts = (const uint8_t *)fonts;
+    }
+    if (JS_HasException(ctx)) {
+        JS_FreeCString(ctx, asked);
+        return JS_EXCEPTION;
+    }
+    double numbers[BVJS_MAX_NUMBERS];
+    size_t count = 0;
+    char *text = NULL;
+    size_t text_len = 0;
+    /* Loading from the web has a limit of its own, and it is not the script that takes this time. */
+    const int64_t deadline = h->run_deadline_ns, began = real_ns();
+    if (about == BVJS_ABOUT_FETCH) {
+        h->run_deadline_ns = 0;
+    }
+    BvReply reply = bv_desk_ask(h->desk, &question, may_wait, h, numbers, &count, &text, &text_len);
+    if (about == BVJS_ABOUT_FETCH && deadline != 0) {
+        h->run_deadline_ns = deadline + (real_ns() - began);
+    }
+    JS_FreeCString(ctx, fonts);
+    JS_FreeCString(ctx, asked);
+    switch (reply) {
+    case BV_ANSWERED:
+        if (text) {
+            const bool is_bytes = about == BVJS_ABOUT_SOUND_SAMPLES || (about == BVJS_ABOUT_BODY && !JS_ToBool(ctx, argv[1]));
+            JSValue answer = is_bytes                  ? JS_NewArrayBufferCopy(ctx, (const uint8_t *)text, text_len)
+                             : about == BVJS_ABOUT_BODY ? new_web_text(ctx, (const uint8_t *)text, text_len)
+                                                        : JS_NewStringLen(ctx, text, text_len);
+            free(text);
+            return answer;
+        }
+        break;
+    case BV_REFUSED: {
+        JSValue error = JS_NewError(ctx);
+        JSValue message = text ? JS_NewStringLen(ctx, text, text_len) : JS_NewString(ctx, "the renderer did not say why");
+        free(text);
+        if (JS_IsException(error) || JS_IsException(message)
+            || JS_DefinePropertyValueStr(ctx, error, "message", message, JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, error);
+            return JS_EXCEPTION;
+        }
+        return JS_Throw(ctx, error);
+    }
+    case BV_NOBODY: /* Ends the call: neither `try` nor a promise catches an InternalError in QuickJS-ng. */
+        return JS_ThrowInternalError(ctx, "the renderer has stopped answering questions");
+    case BV_TOO_LATE: /* may_wait has noted it, and `finish` reports it */
+        return JS_ThrowInternalError(ctx, "interrupted");
+    case BV_NO_MEMORY:
+        h->limits.ran_out = true;
+        return JS_ThrowOutOfMemory(ctx);
+    }
+    JSValue answer = JS_NewArray(ctx);
+    for (size_t i = 0; i < count && !JS_IsException(answer); i++) {
+        if (JS_DefinePropertyValueUint32(ctx, answer, (uint32_t)i, JS_NewFloat64(ctx, numbers[i]), JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, answer);
+            answer = JS_EXCEPTION;
+        }
+    }
+    return answer;
+}
+
 /* bloodVideo.usesTime(), for a bundle whose project has asked for the time or for something that runs by it. */
 static JSValue js_uses_time(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -786,6 +1007,12 @@ static int install_globals(Host *h) {
     failed |= set_property(ctx, api, "usesTime", JS_NewCFunction(ctx, js_uses_time, "usesTime", 0)) < 0;
     if (h->time == BVJS_TIME_ASKS || h->time == BVJS_TIME_FOLLOWS_VIDEO) {
         failed |= set_property(ctx, api, "time", JS_NewString(ctx, h->time == BVJS_TIME_ASKS ? "asks" : "video")) < 0;
+    }
+    if (h->desk) {
+        for (int about = 0; about < (int)(sizeof ASK_NAMES / sizeof *ASK_NAMES); about++) {
+            const char *name = ASK_NAMES[about];
+            failed |= set_property(ctx, api, name, JS_NewCFunctionMagic(ctx, js_ask, name, 4, JS_CFUNC_generic_magic, about)) < 0;
+        }
     }
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
@@ -1115,10 +1342,19 @@ int32_t bvjs_config_problem(const BvjsConfig *config) {
     if (!within(config->wait_limit_ms, 0, BVJS_MAX_TIME_MS)) {
         return BVJS_BAD_WAIT_LIMIT;
     }
-    return within(config->run_limit_ms, 0, BVJS_MAX_TIME_MS) ? 0 : BVJS_BAD_RUN_LIMIT;
+    if (!within(config->run_limit_ms, 0, BVJS_MAX_TIME_MS)) {
+        return BVJS_BAD_RUN_LIMIT;
+    }
+    return 0;
 }
 
-uint64_t bvjs_open(const BvjsConfig *config) {
+static void leave_desk(Host *h) {
+    if (h->desk) {
+        bv_desk_drop(h->desk);
+    }
+}
+
+static uint64_t open_host(const BvjsConfig *config, uint64_t desk) {
     if (bvjs_config_problem(config) != 0) {
         return 0;
     }
@@ -1138,6 +1374,13 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     h->run_limit_ms = config->run_limit_ms;
     h->epoch_ms = config->epoch_ms;
     h->time = config->time;
+    if (desk != 0) {
+        h->desk = bv_desk_use(desk);
+        if (!h->desk) {
+            free(h);
+            return 0;
+        }
+    }
     h->limits.memory = (size_t)config->memory_limit_bytes;
     h->limits.source = (size_t)(config->max_source_bytes > 0 ? config->max_source_bytes : BVJS_MAX_SOURCE);
 
@@ -1152,6 +1395,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     };
     h->rt = JS_NewRuntime3(&options);
     if (!h->rt) {
+        leave_desk(h);
         free(h);
         return 0;
     }
@@ -1175,6 +1419,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
             JS_FreeContext(h->ctx);
         }
         JS_FreeRuntime(h->rt);
+        leave_desk(h);
         free(h);
         return 0;
     }
@@ -1183,6 +1428,18 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     begin_turn(h, LOAD_TURN, 0);
     h->used_inputs = 0;
     return (uint64_t)(uintptr_t)h;
+}
+
+uint64_t bvjs_open(const BvjsConfig *config) {
+    return open_host(config, 0);
+}
+
+uint64_t bvjs_open_at(const BvjsConfig *config, uint64_t desk) {
+    uint64_t host = bvjs_desk_is_open(desk) ? open_host(config, desk) : 0;
+    if (host == 0) {
+        bvjs_desk_leave(desk); /* so that nobody waits there */
+    }
+    return host;
 }
 
 int32_t bvjs_uses_time(uint64_t handle) {
@@ -1211,6 +1468,7 @@ void bvjs_close(uint64_t handle) {
     }
 #endif
     free(h->log);
+    leave_desk(h);
     free(h);
 }
 
@@ -1860,10 +2118,15 @@ int32_t bvjs_load_problems(uint64_t handle) {
     return rc;
 }
 
-int32_t bvjs_compositions(uint64_t handle, const uint8_t *composition, size_t composition_len, const uint8_t *overrides, size_t overrides_len,
-                          const uint8_t *props, size_t props_len) {
-    const Asked asked = {composition, composition_len, overrides, overrides_len};
-    Host *h = host_of(handle);
+/* The thread that answers waits for this after each of the two calls, however it ended. */
+static int32_t tell_desk(Host *h, int32_t rc) {
+    if (h->desk) {
+        bv_desk_call_ended(h->desk);
+    }
+    return rc;
+}
+
+static int32_t call_compositions(Host *h, const Asked *asked, const uint8_t *props, size_t props_len) {
     int32_t rc = begin_call(h);
     if (rc != BVJS_OK) {
         return rc;
@@ -1872,7 +2135,14 @@ int32_t bvjs_compositions(uint64_t handle, const uint8_t *composition, size_t co
         return set_error(h, BVJS_NOT_CONNECTED, "the bundle never called bloodVideo.connect");
     }
     begin_turn(h, COMPOSITIONS_TURN, 0);
-    return end_turn(h, compositions(h, &asked, props, props_len));
+    return end_turn(h, compositions(h, asked, props, props_len));
+}
+
+int32_t bvjs_compositions(uint64_t handle, const uint8_t *composition, size_t composition_len, const uint8_t *overrides, size_t overrides_len,
+                          const uint8_t *props, size_t props_len) {
+    const Asked asked = {composition, composition_len, overrides, overrides_len};
+    Host *h = host_of(handle);
+    return tell_desk(h, call_compositions(h, &asked, props, props_len));
 }
 
 /* { composition, frame, props } */
@@ -2022,9 +2292,8 @@ static int32_t evaluate(Host *h, JSValue request) {
     return BVJS_OK;
 }
 
-int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
+static int32_t call_evaluate(Host *h, const uint8_t *composition, size_t composition_len,
                       const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
-    Host *h = host_of(handle);
     int32_t rc = begin_call(h);
     if (rc == BVJS_OK) {
         rc = check_time(h, time_ms);
@@ -2037,6 +2306,12 @@ int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t compos
     }
     begin_turn(h, FRAME_TURN(frame), time_ms);
     return end_turn(h, evaluate(h, new_frame_request(h, composition, composition_len, props, props_len, frame)));
+}
+
+int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
+                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
+    Host *h = host_of(handle);
+    return tell_desk(h, call_evaluate(h, composition, composition_len, props, props_len, frame, time_ms));
 }
 
 uint64_t bvjs_diagnostics_len(uint64_t handle) {

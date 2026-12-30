@@ -4,11 +4,12 @@ import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { calculationOf, type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
-import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
-import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
+import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
+import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
+import { measureWith } from "./sizes.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { calculate, type Calculating, finishMetadata } from "./metadata.ts";
@@ -64,6 +65,9 @@ let calculating: Calculating | null = null;
 let calls = 0;
 /** Before the last call. */
 let remembered: unknown[] | null = null;
+/** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
+let pictured: unknown[] | null = null;
+let isRenderedAgain = false;
 /** The events of that call. */
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
@@ -76,7 +80,7 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
  * a component in Remotion hears the event as often as its tab has rendered frames, and only one that does the same each time gives the same
  * picture. Returns false when there is nothing left to do.
  */
-function sendPageEvents(mount: Mount): boolean {
+function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
@@ -84,8 +88,16 @@ function sendPageEvents(mount: Mount): boolean {
     return true;
   }
   if (calls < 2) {
+    if (!hasPageListeners(false)) {
+      calls = 2;
+      return false;
+    }
+    if (order !== null) {
+      if (!isRenderedAgain) return renderEverything(order.frame);
+      pictured = pictureOf(stage.children);
+      isRenderedAgain = false;
+    }
     calls = 2;
-    if (!hasPageListeners(false)) return false;
     if (done !== null) {
       // As often as in the first render, but the tree has been compared before. So one that turns a variable on and off leaves it as it was.
       callPageListeners(false);
@@ -96,18 +108,41 @@ function sendPageEvents(mount: Mount): boolean {
     for (const name of heardAgain) heard.add(name);
     return true;
   }
-  if (heardAgain.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
+  // Not after everything was rendered again: a component may remember how often that was.
+  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
     const name = listenerFor(heardAgain);
+    heardAgain = [];
     heard.clear(); // One report is enough.
     const isLarge = remembered === null;
     const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
     const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
     addNew(diagnostics, found);
     if (order !== null) addNew(order.soFar, found);
+  } else if (pictured !== null && heardAgain.length > 0) {
+    if (!isRenderedAgain) return renderEverything(order!.frame);
+    if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
+      const found = problem("notRepeatable", listenerFor(heardAgain), "it was called again, and then the same frame gave another picture, so the picture depends on how often the event came. In Remotion that differs with the number of tabs", "Let it write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig().");
+      addNew(diagnostics, found);
+      addNew(order!.soFar, found);
+    }
   }
-  heardAgain = []; // Compared once. If the time follows the video, timers run after this, and what they change is no fault of a listener.
+  // Compared once. If the time follows the video, timers run after this, and what they change is no fault of a listener.
+  heardAgain = [];
   remembered = null;
+  pictured = null;
   return false;
+}
+/**
+ * What a listener writes to a variable of a module is only seen when a component runs again. So everything that reads the frame or the size of
+ * the video does, and all that is not in a memo(), in the tree that stays. The numbers of Math.random() are the same ones both times.
+ */
+function renderEverything(frame: number): true {
+  const back = keepRandom();
+  selected = { id: selected!.id, props: { ...selected!.props } };
+  render(request!, frame);
+  back();
+  isRenderedAgain = true;
+  return true;
 }
 const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].map((event) => `"${event}"`).join(" or ")}`;
 /**
@@ -177,6 +212,15 @@ function forget() {
   }
 }
 
+// Frames that can come in any order have no sizes: what a component keeps from one would be there in the next.
+measureWith(() => {
+  if (order === null || !mounted) return null;
+  const [stage] = find(mounted.mount.container, STAGE);
+  if (!stage) return null;
+  const { frame } = order;
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+});
+
 /** Loading is not over before it has ended its own holds and there is something to render. */
 const fireLoad = (): boolean => fireLoadTimer(openHolds().length > 0 || rootComponent() === null);
 
@@ -224,6 +268,8 @@ function callsBegin(): void {
   heardAgain = [];
   heard = new Set();
   remembered = null;
+  pictured = null;
+  isRenderedAgain = false;
 }
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
@@ -423,7 +469,7 @@ function poll(): Result {
 
   try {
     // Before the clock goes on, so that every frame hears them, whichever frames are asked for.
-    if (sendPageEvents(mounted.mount)) return waiting([], []);
+    if (sendPageEvents(mounted.mount, stage)) return waiting([], []);
   } catch (error) {
     thrown = { error };
     return poll();

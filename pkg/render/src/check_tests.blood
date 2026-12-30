@@ -32,9 +32,12 @@ fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -
 }
 
 /// What one worker with little memory and time finds in 30 frames.
-priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
-    write_bundle("/b", std.bytes.of_str(scripted("", body)), [])?
-    let p = open_project("/b")?
+priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let dir = std.test.TempDir.new()?
+    defer dir.close_quiet()
+    let bundle = dir.join("bundle")?
+    write_bundle(bundle, std.bytes.of_str(scripted("", body)), [])?
+    let p = open_project(bundle)?
     defer Project.close(move p)
     let video = film(30)?
     let stop = Stop.new()
@@ -44,7 +47,7 @@ priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs 
 }
 
 test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
         assert found_alone("")? == []
         assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 9 || frame === 12) throw new Error('b')")? == ["BV3030 3", "BV3030 9"]
         assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 5) for (;;) {} if (frame === 9) throw new Error('b')")? == ["BV3030 3", "BV3030 5", "BV3032 0"]
@@ -240,7 +243,7 @@ test "files with the same bytes are named by the address that a frame uses" {
 }
 
 test "the check keeps no pixels of pictures, and decodes each of them once" {
-    provide { std.sys.Host, bvideo.js.Engine } {
+    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // Another picture in each of the first five frames, then the same ones again.
@@ -341,13 +344,13 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop }
             for k in 0..workers {
                 let asks_time = false
-                let rt = p.content.open_runtime(job.engine, job.props, .None, mut asks_time)?
-                defer bvideo.js.Runtime.close(move rt)
+                let js = job.open_script(mut asks_time)?
+                defer js.close()
                 let w = new_worker()
                 let at: Option<u32> = .Some(k.to_u32())
                 while at is .Some(n) {
                     let new: Vec<Found> = []
-                    let list: Option<bvideo.contract.DisplayList> = if w.look(mut rt, job, n, mut new)? is .Some(painted) { .Some(painted.list.clone()) } else { .None }
+                    let list: Option<bvideo.contract.DisplayList> = if w.look(mut js, job, n, mut new)? is .Some(painted) { .Some(painted.list.clone()) } else { .None }
                     assert list.is_some() == !(n == 1 || n == 4 || n == 7 || n == 10)
                     if workers == 16 { alone.push(move list) } else { assert list == alone[n] }
                     at = next_of(job, n)

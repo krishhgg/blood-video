@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 60] = [
+priv const WITHOUT_EFFECT: [(str, str); 59] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
     ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -35,7 +35,7 @@ priv const WITHOUT_EFFECT: [(str, str); 60] = [
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
-    ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
+    ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-wrap", "wrap"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
@@ -172,7 +172,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
-        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
+        "white-space" => {
+            let (wraps, spaces) = pick(mut v, [("normal", (true, KeptSpaces.Collapse)), ("nowrap", (false, .Collapse)), ("pre", (false, .Keep)), ("pre-wrap", (true, .Keep)), ("pre-line", (true, .KeepLines))])?
+            c.style.text.wraps = wraps
+            c.style.text.spaces = spaces
+        },
 
         // It changes only form controls, and of those only a button is supported. Its own look has a border that is
         // refused, and that look is gone as soon as a project sets the border or the background. `none` is the same
@@ -182,11 +187,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.is_list_item = v.take_word("list-item")
             c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
+        "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
-        "width" => c.style.width = read_size(mut v, em, "auto")?,
-        "height" => c.style.height = read_size(mut v, em, "auto")?,
+        "width" => c.style.width = read_own_size(mut v, em)?,
+        "height" => c.style.height = read_own_size(mut v, em)?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
@@ -346,6 +352,13 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
 }
 
+priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
+    for (word, value) in [("baseline", Alignment.Baseline), ("middle", .Middle), ("super", .Super), ("sub", .Sub), ("text-top", .TextTop), ("text-bottom", .TextBottom), ("top", .Top), ("bottom", .Bottom)] {
+        if v.take_word(word) { return value }
+    }
+    .Raised(read_length(mut v, em)?)
+}
+
 /// The value that belongs to the next word.
 priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
     for (word, value) in choices {
@@ -415,6 +428,14 @@ priv fn read_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
 /// `none` is the word for no size, `auto` or `none`.
 priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
+}
+
+/// A `width` or `height`, which can also follow from the contents.
+priv fn read_own_size(mut v: Values, em: f64) -> Size fails { BadValue } {
+    for (word, fit) in [("min-content", Fit.Least), ("max-content", .Most), ("fit-content", .Room)] {
+        if v.take_word(word) { return .Content(fit) }
+    }
+    read_size(mut v, em, "auto")?
 }
 
 /// A margin or an inset. These can be negative.
