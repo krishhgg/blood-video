@@ -113,6 +113,8 @@ These are reported:
 
 **How exact.** `make_gradient_pages.mjs` makes pages with 60 random gradients each, in boxes that lie between pixels. The limit was set before 480 of them were recorded (seeds 81 and 82, Linux x86-64): no pixel is more than 2 steps of 255 off, except where its centre lies within 0.01 px of a hard change from one colour to another. All 480 are within it, and the largest difference is 1 step. On a hard change 4 of the 480 have pixels that are further off, all of them repeating gradients: a row of 30 and a diagonal of 34 pixels with seed 81, and two single pixels with seed 82. The last digit decides there, see [Painting](#painting). Three of the four pages with seed 81 are in `fixtures/layout`. The fourth, `gradient-repeats-81`, is not, because it has the first two of these four.
 
+**In every kind of background.** `capture_gradient_forms.mjs` puts radial, repeating and Oklab gradients where they meet the rest of a background: with a size and a place, as layers, with sums, between two pixels, in a border, under a transform and in round corners. The limits stand in its first lines and were written down before the final set of 900 boxes was recorded (`SEED=8101`, Linux x86-64). All of them are met:
+
 | Kind, 100 boxes each | Drawn | Most steps of 255 off | With the warning BV5013 | Lowest SSIM |
 |---|---|---|---|---|
 | a size and a place | 100 | 3 | | 0.996 |

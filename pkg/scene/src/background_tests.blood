@@ -490,3 +490,11 @@ test "several gradients on one element look as in Chromium" {
         assert "$cells $refused ${std.text.join(missed, ", ")}" == "140 1 80: 10"
     }
 }
+
+/// Two radial, two repeating and other gradients in each kind: see `capture_gradient_forms.mjs`.
+test "gradients of every form look as in Chromium in every kind of background" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (cells, refused, missed) = judged("gradient_forms", 3, 5)?
+        assert "$cells $refused ${std.text.join(missed, ", ")}" == "108 4 "
+    }
+}
