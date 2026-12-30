@@ -697,6 +697,29 @@ test("a remote stylesheet stays in styles.css for the renderer to accept or refu
   assert.ok(text(result.files["styles.css"]).includes(url));
 });
 
+test("the advice for a CSS url from the root names a path only if the file is there", async (t) => {
+  const reset = { "src/styles/reset.css": "a { background: url(/a/mark.svg?x) }" };
+  for (const [file, advice] of [
+    ["public/a/mark.svg", ', such as "../../public/a/mark.svg".'],
+    ["a/mark.svg", ', such as "../../a/mark.svg".'],
+    ["src/mark.svg", "."],
+    ["public/a/mark.svg/inner", "."],
+  ] as const) {
+    const [error] = await errorsFor(t, { ...reset, [file]: "<svg/>" });
+    assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, file);
+  }
+  for (const [url, advice] of [
+    ["/src", "."],
+    ["/", "."],
+    ["/icons", ', such as "../icons".'],
+    ["/src/a.svg#symbol", ', such as "./a.svg#symbol".'],
+    ["/src/.a.svg", ', such as "./.a.svg".'],
+  ] as const) {
+    const [error] = await errorsFor(t, { "src/Title.tsx": 'import "./x.css";\nexport const Title = () => null;\n', "src/x.css": `a { background: url(${url}) }`, "src/a.svg": "<svg/>", "src/.a.svg": "<svg/>", "public/icons/a.svg": "<svg/>", icons: "x" });
+    assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, url);
+  }
+});
+
 test("an output folder inside public/ is refused, also through a link", async (t) => {
   const temp = tempFolder(t);
   const root = installSample(join(temp, "project"));

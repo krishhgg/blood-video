@@ -103,6 +103,8 @@ The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed 
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
+- An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
+- Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
