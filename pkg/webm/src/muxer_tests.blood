@@ -262,7 +262,10 @@ test "a wrong VP9 configuration is refused" {
     let profile = features()
     profile[2] = 1
     assert config_error(move profile) == limit("this WebM writer takes only VP9 profile 0")
-    assert config_error([1, 1, 0]) == why("VP9 configuration does not have its four features")
+    assert config_error([1, 1, 0, 3, 1, 8, 4, 1, 0]) == .None
+    let missing = "VP9 configuration does not say its profile, bits and chroma position"
+    for part in [[1u8, 1, 0, 3, 1, 8], [1, 1, 0, 4, 1, 0], [3, 1, 8, 4, 1, 0]] { assert config_error(std.slice.to_vec(part)) == why(missing) }
+    assert config_error([1, 1, 0, 3, 1, 8, 4, 1]) == why("VP9 configuration is damaged")
 }
 
 /// What the muxer says to a second picture with this data.
