@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { createContext, createElement as h, Fragment, type ReactNode, useContext } from "react";
 import type { ReplayedNode } from "./engine-host.ts";
+import type { Diagnostic } from "../src/problem.ts";
 import { build, plain, type Tree } from "./fixtures/observe/src/evaluate.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
@@ -72,8 +73,10 @@ function browserText(style: [string, string][]): string {
     .join(" ");
 }
 
-/** Pages where only the last digits of a fraction differ, by less than 1e-9 of a frame. The README lists them. */
-const LAST_DIGIT: Record<string, number> = { mixed: 6, mixed2: 1 };
+/** Pages where only the last digits of a fraction differ, by less than 1e-9 of a frame, as "tree at frame". Each one has the warning. */
+const LAST_DIGIT: Record<string, string[]> = { mixed: [43, 44, 45, 46, 47, 48].map((frame) => `112 at ${frame}`), mixed2: ["180 at 12"] };
+/** The sets with loops. Pages of the others can have such a frame too, but there it is the same as in Remotion, so nothing is said. */
+const WITH_LOOPS = ["loop", "mixed", "mixed2"];
 const rounded = ([id, text]: (string | undefined)[]) => {
   const [frame, ...rest] = JSON.parse(text!) as [number, ...unknown[]];
   return [id, Math.round(frame * 1e9) + 0, ...rest]; // Without -0.
@@ -81,8 +84,11 @@ const rounded = ([id, text]: (string | undefined)[]) => {
 
 const host = { engine, runJobs };
 const replayer = new Replayer();
+/** Of the last page that was shown. */
+let uncertain: Diagnostic[] = [];
 async function show(composition: string, frame: number, props: object): Promise<ReplayedNode[] | null> {
   const result = await ask(host, { kind: "frame", composition, props: JSON.stringify(props), frame });
+  uncertain = result.diagnostics.filter(({ feature }) => feature.endsWith("in a loop with a fraction"));
   return result.status === "frame" ? replayer.apply(result.bytes).tree() : null;
 }
 
@@ -91,7 +97,7 @@ for (const [set, trees] of Object.entries(sets)) {
   const observed: Run[][] = read(set).trees;
   test(`trees match the ${set} set`, async (t) => {
     let compared = 0;
-    let lastDigit = 0;
+    const lastDigit: string[] = [];
     for (const [index, tree] of trees.entries()) {
       const name = JSON.stringify(tree);
       if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
@@ -101,13 +107,17 @@ for (const [set, trees] of Object.entries(sets)) {
         for (let frame = first; frame <= last; frame++) {
           const ours = await show(set in far || set in margin ? "Far" : "Trees", frame, { set, index });
           compared++;
+          if (!WITH_LOOPS.includes(set)) assert.deepEqual(uncertain, [], `${name} at ${frame}`);
           if ("error" in seen || nan) {
             assert.equal(ours, null, `${name} must fail`);
             continue;
           }
           assert.ok(ours, `${name} at ${frame} must not fail`);
           const probes = flat(ours).filter((node) => node.tag === "i").map((node) => [new Map(node.attributes).get("id"), textOf(node.children!)]);
-          if (Array.isArray(seen.text) && set in LAST_DIGIT && !isDeepStrictEqual(probes, seen.text) && isDeepStrictEqual(probes.map(rounded), seen.text.map(rounded))) lastDigit++;
+          if (Array.isArray(seen.text) && set in LAST_DIGIT && !isDeepStrictEqual(probes, seen.text) && isDeepStrictEqual(probes.map(rounded), seen.text.map(rounded))) {
+            lastDigit.push(`${index} at ${frame}`);
+            assert.equal(uncertain.length, 1, `${name} at ${frame} has a warning`);
+          }
           else if (Array.isArray(seen.text)) assert.deepEqual(probes, seen.text, `${name} at ${frame}`);
           if (!seen.elements) continue;
           if (name !== '["Config"]') assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
@@ -120,9 +130,20 @@ for (const [set, trees] of Object.entries(sets)) {
       }
     }
     t.diagnostic(`${compared} pages compared`);
-    assert.equal(lastDigit, LAST_DIGIT[set] ?? 0, "pages with another last digit");
+    assert.deepEqual(lastDigit, LAST_DIGIT[set] ?? [], "pages with another last digit");
   });
 }
+
+test("a loop that hands out a frame just beside a whole one says so, in every order of the frames", async () => {
+  const said = async (frame: number) => {
+    await show("Trees", frame, { set: "mixed", index: 112 });
+    return uncertain.map(({ code, severity, feature }) => [code, severity, feature]);
+  };
+  const warning = [["BV3003", "warning", "<Sequence> in a loop with a fraction"]];
+  for (const frame of [43, 2, 48, 43, 44]) assert.deepEqual(await said(frame), frame === 2 ? [] : warning, `frame ${frame}`);
+  assert.match(uncertain[0]!.message, /useCurrentFrame\(\) can give 7e-15 where Remotion gives 0/);
+  assert.match(uncertain[0]!.fix, /Math\.round/);
+});
 
 test("AbsoluteFill leaves out the same inline styles for class names", async () => {
   const ours = await show("Classes", 0, {});

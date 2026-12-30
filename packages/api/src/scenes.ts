@@ -1,7 +1,7 @@
 // Components that place others in time. "Docs" is a page of https://www.remotion.dev/docs, and "recorded" is a page in test/observed-freeze.json, -series.json or -loop.json.
 import { Children, createElement, Fragment, isValidElement, type ReactElement, type ReactNode, useContext, useMemo } from "react";
 import { container, type SequenceProps } from "./components.ts";
-import { Clock, frozenAt, Iteration, type LoopInfo, report, type TimingProps, useCurrentFrame } from "./timeline.ts";
+import { Clock, frozenAt, Iteration, type LoopInfo, report, type TimingProps, uncertainFrame, useCurrentFrame } from "./timeline.ts";
 import { problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 
@@ -12,14 +12,15 @@ export interface FreezeProps {
   children?: ReactNode;
 }
 
-export function Freeze({ frame, active = true, children }: FreezeProps): ReactNode {
+export function Freeze(props: FreezeProps): ReactNode {
+  const { frame, active = true, children } = props;
   if (typeof frame !== "number" || !Number.isFinite(frame)) throw new TypeError(`<Freeze> needs a finite number as its "frame", but got ${String(frame)}`);
   const now = useCurrentFrame();
   const clock = useContext(Clock)!; // useCurrentFrame() has already refused a place outside a composition.
   // Recorded: a function may return anything, but a value that is neither true nor a function does not freeze.
   const stops = typeof active === "function" ? Boolean(active(now)) : active === true;
   const time = useMemo(() => (stops ? frozenAt(clock, frame) : clock), [stops, clock, frame]);
-  return createElement(Clock.Provider, { value: time }, children);
+  return createElement(Clock.Provider, { value: time }, children, uncertainFrame("Freeze", clock, time, useContext(Iteration) !== null, sourceOf(props)));
 }
 
 /** Docs, loop: these props, and those that a Sequence has for loading ahead in a player. */
@@ -64,7 +65,7 @@ SeriesSequence.displayName = "Series.Sequence";
 
 type SceneElement = ReactElement<SeriesSequenceProps>;
 
-/** Recorded: fragments and lists are looked into, but no component is. The keys stay the same when a scene before is left out. */
+/** Recorded: fragments and lists are looked into, but no component is. Our own choice: the keys stay the same when a scene before is left out, so a scene keeps its state. */
 function scenesIn(children: ReactNode, prefix = ""): [key: string, scene: SceneElement][] {
   return Children.toArray(children).flatMap((child) => {
     if (typeof child === "string" && child.trim() === "") return [];

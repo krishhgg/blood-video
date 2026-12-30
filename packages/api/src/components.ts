@@ -62,7 +62,7 @@ export function container(component: string, props: object, over: TimingProps = 
     const base = { ...FILL, width: width ?? FILL.width, height: height ?? FILL.height };
     content = host("div", { style: fillStyle(base, className, style), className, ref, children }, props);
   } else throw new Error(`The layout of a <${component}> is "absolute-fill" or "none", but got ${String(layout)}`);
-  return [createElement(Timed, { key: "timed", timing: { ...timing, ...over }, width, height, ...(times === undefined ? {} : { times }) }, content), ...problems];
+  return [createElement(Timed, { key: "timed", component, source: sourceOf(props), timing: { ...timing, ...over }, width, height, ...(times === undefined ? {} : { times }) }, content), ...problems];
 }
 
 export interface AbsoluteFillProps extends TimingProps {
@@ -76,12 +76,12 @@ export interface AbsoluteFillProps extends TimingProps {
 export function AbsoluteFill(props: AbsoluteFillProps): ReactNode {
   const { timing, rest, problems } = splitProps("AbsoluteFill", props, sourceOf(props));
   const element = host("div", { ...rest, style: fillStyle({ ...FILL, flexDirection: "column" }, rest["className"], rest["style"] as CSSProperties) }, props);
-  return timedElement(element, timing, problems);
+  return timedElement("AbsoluteFill", props, element, timing, problems);
 }
 
-function timedElement(element: ReactNode, timing: TimingProps | null, problems: ReactNode[]): ReactNode {
+function timedElement(component: string, props: object, element: ReactNode, timing: TimingProps | null, problems: ReactNode[]): ReactNode {
   if (timing === null && problems.length === 0) return element;
-  return [createElement(Timed, { key: "timed", timing: timing ?? {} }, element), ...problems];
+  return [createElement(Timed, { key: "timed", component, source: sourceOf(props), timing: timing ?? {} }, element), ...problems];
 }
 
 // Docs, img: these props. How a browser loads the picture. The renderer reads the file itself and reports one that it cannot read.
@@ -101,7 +101,7 @@ export function Img(props: ImgProps): ReactNode {
   const { effects, ...attributes } = rest;
   for (const name of IMAGE_LOADING) delete attributes[name];
   if (effects != null && !(Array.isArray(effects) && effects.length === 0)) problems.push(report(problem("componentProp", "<Img effects>", "effects are not supported", "Remove them, or apply them to the image file.", source), "effects"));
-  return timedElement(host("img", attributes, props), timing, problems);
+  return timedElement("Img", props, host("img", attributes, props), timing, problems);
 }
 
 /** Exists only to be refused, with the place where it was written. */

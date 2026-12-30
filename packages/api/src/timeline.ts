@@ -88,6 +88,20 @@ const TIMING = ["from", "durationInFrames", "trimBefore", "freeze", "hidden", "l
 /** For the Studio, or for loading ahead in a player. The documentation says that premounting has no effect in a render. */
 const NO_EFFECT = ["name", "showInTimeline", "premountFor", "postmountFor", "styleWhilePremounted", "styleWhilePostmounted", "documentationLink", "outlineRef", "refForOutline"];
 
+/**
+ * In a loop, rounding can give 7e-15 where Remotion gives 0, and a component that asks for frame 0 then takes the other way. The report
+ * comes from the outermost one that hands out such a frame. See "last digit" in the README.
+ */
+export function uncertainFrame(component: string, outer: Time, inner: Time, inLoop: boolean, source: SourcePosition | null): ReactNode {
+  if (!inLoop || !isNearlyWhole(inner) || isNearlyWhole(outer)) return null;
+  return report(problem("apiPart", `<${component}> in a loop with a fraction`, "the last digit of the frame is not certain, so useCurrentFrame() can give 7e-15 where Remotion gives 0, and the picture may differ", "Use whole numbers of frames, for example with Math.round(). Or compare Math.round(frame) and not the frame.", source, "warning"));
+}
+function isNearlyWhole({ at, start }: Time): boolean {
+  const frame = at - start;
+  const off = Math.abs(frame - Math.round(frame));
+  return off > 0 && off < 1e-9;
+}
+
 export function report(found: ReturnType<typeof problem>, key?: string): ReactNode {
   return createElement(PROBLEM, { problem: found, ...(key === undefined ? {} : { key }) });
 }
@@ -123,7 +137,7 @@ function checkTiming({ from, durationInFrames, trimBefore, freeze, loop }: Timin
 }
 
 /** Shows its children for part of the time, and gives them their own clock. `times` limits a loop. */
-export function Timed({ timing, times = Infinity, width, height, children }: { timing: TimingProps; times?: number; width?: number | undefined; height?: number | undefined; children?: ReactNode }): ReactNode {
+export function Timed({ component, source, timing, times = Infinity, width, height, children }: { component: string; source: SourcePosition | null; timing: TimingProps; times?: number; width?: number | undefined; height?: number | undefined; children?: ReactNode }): ReactNode {
   checkTiming(timing);
   const { from: begin = 0, trimBefore = 0, freeze, hidden, loop } = timing;
   const duration = timing.durationInFrames ?? Infinity;
@@ -146,5 +160,5 @@ export function Timed({ timing, times = Infinity, width, height, children }: { t
     return freeze == null ? { at, start: start + own, own, last } : frozenAt({ own, last }, freeze);
   }, [at, start, last, from, trimBefore, freeze]);
   if (hidden || (loop && !(iteration >= 0 && iteration < times)) || at - (start + from) < -rounding || at - (start + (from + duration)) >= -rounding) return null;
-  return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, createElement(Iteration.Provider, { value: round }, children)));
+  return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, createElement(Iteration.Provider, { value: round }, children, uncertainFrame(component, outer!, inner, round !== null, source))));
 }
