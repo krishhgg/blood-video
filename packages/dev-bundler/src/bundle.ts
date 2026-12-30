@@ -17,7 +17,7 @@ import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
-import { explainMissing, isPlainVersion } from "./not-found.ts";
+import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
@@ -287,17 +287,20 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
 const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx)$|react-dom(\/|$)|google-font\/))/.test(input);
 
+const isOwn = (input: string) => input.startsWith(`${OWN}:`);
+const realFileOf = ({ root, own }: Context, input: string) => realPath(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input));
+
 const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
 
 /** The last check on everything that goes into the output folder. It looks at real files, however they were reached. */
-function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
-  const isOwn = (input: string) => input.startsWith(`${OWN}:`);
+function originProblems(context: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
+  const { root, entry, styleAssets } = context;
   const files = new Map(
     Object.keys(inputs)
       .filter(isOnDisk)
       .sort(byText)
-      .map((input) => [input, realPath(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input))]),
+      .map((input) => [input, realFileOf(context, input)]),
   );
   const ownFiles = new Set([...files].filter(([input]) => isOwn(input)).map(([, file]) => file));
   // Our own files may lie anywhere, but not when the project reaches them by a path.
@@ -442,7 +445,7 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
 function installedReact(root: string): string | null {
   try {
     const { version } = readJson(createRequire(join(root, "package.json")).resolve("react/package.json"));
-    return isPlainVersion(version) ? version : "of an unknown version";
+    return typeof version === "string" ? version : "";
   } catch {
     return null;
   }
@@ -517,14 +520,14 @@ function isMetaEnv(code: string, at: number): boolean {
 
 type Lines = (file: string) => { code: string; starts: number[] } | null;
 
-/** The code of a file and where its lines start. Each file is read once. */
+/** The code of a file, as our own loader gives it, and where its lines start. Each file is read once. */
 function linesIn(root: string): Lines {
   const known = new Map<string, ReturnType<Lines>>();
   return (file) => {
     let found = known.get(file);
     if (found === undefined) {
       const path = resolve(root, file);
-      const code = existsSync(path) ? readFileSync(path, "utf8") : null;
+      const code = existsSync(path) ? readable(readFileSync(path, "utf8")) : null;
       found = code === null ? null : { code, starts: [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)].map(({ index }) => index) };
       known.set(file, found);
     }
@@ -532,39 +535,56 @@ function linesIn(root: string): Lines {
   };
 }
 
+/** A place where a package reads `import.meta.env`. The file and the folder of the package are the real ones. */
+interface EnvPlace {
+  name: string;
+  folder: string;
+  file: string;
+}
+
 /** The package that reads `import.meta.env` here, or null. Some bundlers set it, and without them it is undefined, as here. */
-function readsEnv(linesOf: Lines, { id, location }: esbuild.Message): string | null {
-  const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(location?.file ?? "")?.[1];
-  if (id !== "empty-import-meta" || location === null || name === undefined) return null;
+function readsEnv(context: Context, linesOf: Lines, message: esbuild.Message): EnvPlace | null {
+  const { id, location } = message;
+  if (id !== "empty-import-meta" || location === null || !isOnDisk(location.file)) return null;
+  const file = toPosix(realFileOf(context, location.file));
+  const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(isOwn(location.file) ? file : location.file)?.[1];
+  if (name === undefined) return null;
+  const place = { name, folder: `${file.slice(0, file.lastIndexOf(`/node_modules/${name}/`))}/node_modules/${name}`, file };
   // The message has one line, and the code may go on in the next one. Columns are counted in bytes.
-  const start = Buffer.from(location.lineText).subarray(location.column).toString();
-  if (isMetaEnv(start, 0)) return name;
+  const text = Buffer.from(location.lineText).subarray(location.column).toString();
+  if (isMetaEnv(text, 0)) return place;
   // Mostly the line has another whole name, and the file need not be read.
-  if (/^import\.meta\.\w/.test(start) || !["", "file"].includes(location.namespace)) return null;
-  const lines = linesOf(location.file);
+  if (/^import\.meta\.\w/.test(text)) return null;
+  const lines = linesOf(file);
   if (lines === null) return null;
   const { code, starts } = lines;
   const line = starts[location.line - 1] ?? code.length;
-  return isMetaEnv(code, line + Buffer.from(code.slice(line, line + location.column)).subarray(0, location.column).toString().length) ? name : null;
+  const column = withoutMark(context.root, message).location?.column ?? 0;
+  return isMetaEnv(code, line + Buffer.from(code.slice(line, line + column)).subarray(0, column).toString().length) ? place : null;
 }
 
 /** A build that failed has its other findings too. Of these, only import.meta is an error. */
-function withMetaErrors(linesOf: Lines, error: unknown): unknown {
+function withMetaErrors(context: Context, linesOf: Lines, error: unknown): unknown {
   const { errors, warnings } = error as Partial<esbuild.BuildFailure>;
-  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(linesOf, message) === null));
+  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(context, linesOf, message) === null));
   return error;
 }
 
 const isBefore = (a: SourcePosition, b: SourcePosition) => (byText(a.file, b.file) || a.line - b.line || a.column - b.column) < 0;
 
-/** One warning for each installed package that reads `import.meta.env`, at the first place. `readers` has their folders. */
-function envWarnings(root: string, readers: ReadonlyMap<string, { name: string; count: number; first: SourcePosition }>): Diagnostic[] {
-  const all = [...readers].sort(([a, one], [b, two]) => byText(one.name, two.name) || byText(a, b));
-  return all.map(([folder, { name, count, first }], index) => {
-    const hasTwin = [all[index - 1], all[index + 1]].some((other) => other?.[1].name === name);
-    const which = hasTwin ? ` in ${toPosix(relative(realPath(root), folder))}` : "";
+/** One warning for each installed package that reads `import.meta.env`, at the first place. */
+function envWarnings(places: Iterable<EnvPlace & { source: SourcePosition }>): Diagnostic[] {
+  const packages = new Map<string, { first: EnvPlace & { source: SourcePosition }; count: number }>();
+  for (const place of places) {
+    const { first, count } = packages.get(place.folder) ?? { first: place, count: 0 };
+    packages.set(place.folder, { first: isBefore(place.source, first.source) ? place : first, count: count + 1 });
+  }
+  const all = [...packages.values()].sort(({ first: a }, { first: b }) => byText(a.name, b.name) || byText(a.folder, b.folder));
+  return all.map(({ first: { name, folder, file, source: first }, count }, index) => {
+    const hasTwin = [all[index - 1], all[index + 1]].some((other) => other?.first.name === name);
+    const shown = first.file.slice(0, folder.length - file.length);
     return {
-      ...problem("importMeta", "import.meta.env", `the package "${name}"${which} reads this${count > 1 ? ` in ${count} places` : ""}, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", first),
+      ...problem("importMeta", "import.meta.env", `the package "${name}"${hasTwin ? ` in ${shown}` : ""} reads this${count > 1 ? ` in ${count} places` : ""}, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", first),
       severity: "warning",
     };
   });
@@ -744,6 +764,9 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
 }
 
 const major = (version: string) => version.split(".")[0];
+const PLAIN_VERSION = /^\d{1,9}\.\d{1,9}\.\d{1,9}(-(canary|beta|alpha|rc|next|experimental)(\.\d{1,9})*)?$/;
+/** What a message may show of an installed version. An odd one could hold a password. */
+const shownVersion = (version: string) => (PLAIN_VERSION.test(version) ? version : (/^\d{1,9}(?=\.)/.exec(version)?.[0] ?? "of an unknown version"));
 
 export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const report = (diagnostics: Diagnostic[]): Report => ({
@@ -779,11 +802,12 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   }
 
   const api = readApiPackage(options.apiPackage ?? resolve(import.meta.dirname, "../../api"));
+  const installed = installedReact(root);
   const react = {
     bundled: String(readJson(createRequire(join(api.folder, "package.json")).resolve("react/package.json"))["version"]),
-    project: installedReact(root),
+    project: installed === null ? null : shownVersion(installed),
   };
-  if (react.project !== null && major(react.project) !== major(react.bundled)) {
+  if (installed !== null && major(installed) !== major(react.bundled)) {
     const at = existsSync(join(root, "package.json")) ? (locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null) : null;
     return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Change react to version ${major(react.bundled)} in the dependencies of this project and install it.`, at));
   }
@@ -856,7 +880,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         ],
       });
     } catch (error) {
-      throw withMetaErrors(linesOf, error);
+      throw withMetaErrors(context, linesOf, error);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
@@ -889,21 +913,15 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // The parts of react-dom are made up here.
   const inputNames = Object.keys(built.metafile.inputs).filter((path) => !path.startsWith(`${OWN}:`) || !isPartOfReactDom(path.slice(OWN.length + 1))).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
-  const readers = new Map<string, { name: string; count: number; first: SourcePosition }>();
+  const envPlaces = new Map<string, EnvPlace & { source: SourcePosition }>();
   const messages = built.warnings.flatMap((message) => {
     if (message.pluginName === ADDRESS_NOTES) return [];
     if (message.id === "empty-import-meta") {
-      const [name, found] = [readsEnv(linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
-      if (name === null || found.source === null) return found;
-      const [, folder = ""] = /^(.*\/)[^/]+$/.exec(found.source.file) ?? [];
-      const at = `node_modules/${name}/`;
-      const real = realPath(resolve(root, folder.slice(0, folder.lastIndexOf(at) + at.length)));
-      const known = readers.get(real);
-      if (known === undefined) readers.set(real, { name, count: 1, first: found.source });
-      else {
-        known.count += 1;
-        if (isBefore(found.source, known.first)) known.first = found.source;
-      }
+      const [place, found] = [readsEnv(context, linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
+      if (place === null || found.source === null) return found;
+      // The project and our own package can both load this file. It counts once, with our own name for it.
+      const key = `${place.file}:${found.source.line}:${found.source.column}`;
+      if (!envPlaces.has(key) || isOwn(found.source.file)) envPlaces.set(key, { ...place, source: found.source });
       return [];
     }
     const diagnostic = fromEsbuild(withoutMark(root, message), "warning", isAboutCode(context, message));
@@ -922,7 +940,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...messages,
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
-    ...envWarnings(root, readers),
+    ...envWarnings(envPlaces.values()),
     ...(await silentProblems(root, built.metafile.inputs)),
     ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin]);
