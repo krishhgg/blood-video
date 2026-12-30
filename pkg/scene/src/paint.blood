@@ -440,6 +440,9 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     }
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
+    if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) {
+        p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
+    }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
@@ -623,7 +626,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         let s = p.boxes[child].style
         if p.is_raised(child) || s.clips { continue }
         if s.corners == SQUARE {
-            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+            let is_filled = !s.clips_to_text && (is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false }))
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
@@ -856,6 +859,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             let has_size = fragment.width > 0 && fragment.height > 0
             if has_size && p.is_on_page(place) {
                 if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
+                if s.clips_to_text && (s.background.a > 0.0 || s.gradient.is_some()) { p.found.error("BV5010", "background-clip", "a background that only the letters show is not supported", source, "Remove `background-clip: text`, and give the text a `color`.") }
                 if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
             }
             // A shadow of nothing is nothing, unless it is larger.

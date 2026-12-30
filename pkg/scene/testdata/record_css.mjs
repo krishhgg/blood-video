@@ -143,6 +143,14 @@ for (const [name, make] of [["transform", () => `${pick(["rotate", "skewX", "ske
     cases.set(`${name}\t${value}`, [name, value]);
   }
 }
+// A background that only the letters show.
+const cut = () => shuffled([() => "text", () => pick(["border-box", "padding-box", "text", "content-box"]), picture, repeat, () => pick(names)].filter((_, i) => i === 0 || below(3) === 0)).map((make) => make()).join(" ");
+for (const [name, make] of [["background", cut], ["background-clip", () => some(1, 2, word("text", "border-box", "padding-box", "border"), pick([" ", ", "]))], ["-webkit-text-fill-color", color]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });
