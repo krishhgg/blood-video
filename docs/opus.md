@@ -32,7 +32,7 @@ A sample that is not a finite number, sound that ends between two channels, and 
 
 [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1), section 2.1.1, names 64 to 128 kbit/s for stereo music and 48 to 64 for mono. We use the upper end. We have not done a listening test.
 
-By default, libopus limits the size of each packet, which is for live calls. We lift this limit (`OPUS_SET_VBR_CONSTRAINT(0)`), so that a sound that starts or ends at once gets the bits it needs. So the real bit rate depends on the sound. Measured with stereo sound at 128 kbit/s:
+By default, libopus limits the size of each packet, which is for live calls. The [documentation of Opus](https://opus-codec.org/docs/opus_api-1.5/group__opus__encoderctls.html) calls it "Constrained VBR (default)". We lift this limit (`OPUS_SET_VBR_CONSTRAINT(0)`), so that a sound that starts or ends at once gets the bits it needs. So the real bit rate depends on the sound. Measured with stereo sound at 128 kbit/s:
 
 | Sound | With the limit | Without it |
 |---|---|---|
@@ -41,7 +41,7 @@ By default, libopus limits the size of each packet, which is for live calls. We 
 | 20 seconds of pink noise, whole file | 132 kbit/s | 91 kbit/s |
 | The same noise, sound compared with the error | 9.1 dB | 7.3 dB |
 
-The last line is the price: steady noise gets fewer bits and is further from the original. The noise was measured with the libopus of ffmpeg, the tones with ours.
+The last line is the price: steady noise gets fewer bits and is further from the original. The noise was measured with the libopus of ffmpeg, the tones with ours. ffmpeg has no such limit by default either: [its documentation](https://ffmpeg.org/ffmpeg-codecs.html) names `vbr` `on`, "Use variable bit rate encoding (the default)", and a `compression_level` of 10, which is also our effort.
 
 ## The start and the end
 
