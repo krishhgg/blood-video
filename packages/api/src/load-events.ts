@@ -1,6 +1,8 @@
 // The events that a page sends once, after its modules have loaded and before the first component: DOMContentLoaded, load and pageshow. Only
 // for listeners from the top of a module, and only if the time follows the video. The order and the targets are in
 // https://html.spec.whatwg.org/multipage/parsing.html#the-end, and were recorded: test/fixtures/window/questions.ts.
+import { whileNotAborted } from "./abort.ts";
+
 export type Place = "window" | "document";
 interface Listener {
   place: Place;
@@ -30,7 +32,12 @@ export function addLoadListener(place: Place, type: string, run: unknown, option
   if (run === null || run === undefined) return true;
   if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
   const added = listenerOf(place, type, run, options);
-  if (!listeners.some((one) => isSame(one, added))) listeners = [...listeners, added];
+  if (listeners.some((one) => isSame(one, added))) return true;
+  whileNotAborted(
+    options,
+    () => void (listeners = [...listeners, added]),
+    () => void (listeners = listeners.filter((one) => one !== added)),
+  );
   return true;
 }
 export function removeLoadListener(place: Place, type: string, run: unknown, options: unknown): void {

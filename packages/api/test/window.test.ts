@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { HEARD, LOADING } from "./fixtures/window/questions.ts";
+import { ABORTING, HEARD, LOADING } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -33,6 +33,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   pathIsOne: ["[typeof new Path2D().addPath(new Path2D()), new Path2D() instanceof Path2D, document instanceof Path2D]", ["undefined", true, false]],
   body: ["[!!document.body, document.body === document.documentElement]", [true, false]],
   scroll: ["[document.scrollingElement === document.documentElement, document.scrollingElement.scrollTop, document.scrollingElement.scrollLeft, scrollX, scrollY, window.pageXOffset, window.pageYOffset]", [true, 0, 0, 0, 0, 0, 0]],
+  ...Object.fromEntries(ABORTING.map((one, at) => [`aborting${at}`, one])),
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
@@ -98,6 +99,15 @@ const script = await (async () => {
         /** An element knows that it is one, and not which tag's class it is of. */
         isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
         tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
+        /** The listener goes away with the signal, in frame 2. */
+        stopsHearing: () => {
+          const frame = useCurrentFrame(); const [stop] = useState(() => new AbortController());
+          useEffect(() => { if (frame === 2) stop.abort(); });
+          const [count, setCount] = useState(0);
+          useEffect(() => { const run = () => setCount(frame); window.addEventListener("resize", run, { signal: stop.signal }); return () => window.removeEventListener("resize", run); }, [frame]);
+          return h("p", null, count);
+        },
+        failsToAbort: () => { useEffect(() => { const c = new AbortController(); c.signal.addEventListener("abort", () => { throw new Error("mine"); }); c.abort(); }, []); return h("p", null, "x"); },
         hears: () => {
           const [heard, setHeard] = useState("");
           useEffect(() => { const w = window; const run = (event) => setHeard([event.type, event.target === window, w.innerWidth].join()); w.addEventListener("resize", run); return () => w.removeEventListener("resize", run); }, []);
@@ -151,6 +161,13 @@ test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async
 
 test("whether an element is a <div> is an error and not false", () => inBoth(async (show) => assert.deepEqual((await show("isDiv")).said, ["BV3007 instanceof HTMLDivElement"])));
 test("reportError() is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("tells")).said, ["BV3001 reportError()"])));
+
+test("a listener that was added with a signal goes away with it", () =>
+  inBoth(async (show) => {
+    assert.deepEqual(await show("stopsHearing", 1), { text: "1", said: [] });
+    assert.equal((await show("stopsHearing", 4)).text, "1");
+  }));
+test("an error in a listener of a signal is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("failsToAbort")).said, ["BV3001 reportError()"])));
 
 test("1, 4 and 8 workers give the same frames, also the last one alone", async () => {
   const sum = (frame: number) => (frame * (frame + 1)) / 2;
