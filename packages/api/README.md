@@ -295,8 +295,11 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
 
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
+- **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
 - **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
 - **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.

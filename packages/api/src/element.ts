@@ -29,23 +29,62 @@ const isPlainValue = (name: string) => LENGTHS.has(name) || NUMBERS.has(name) ||
 const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name);
 
 const IS_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
-// As a browser writes a number: no zeros around it, and at most six digits, because Chrome keeps no more.
-const PLAIN = String.raw`-?(?!0{2}|0[1-9]|[\d.]*\.\d*0(?!\d))(?!(?:\d\.?){7})(?:\d+)(?:\.\d+)?`;
-const PLAIN_NUMBER = new RegExp(`^(?!-0$)${PLAIN}$`);
-const PLAIN_LENGTH = new RegExp(`^(?!-0[a-z%])${PLAIN}(?:px|%|em|rem|vw|vh)$`);
-const LENGTH = `${PLAIN}(?:px|%|em|rem|vw|vh)`;
-const FUNCTION = `(?:translate(?:[XYZ]|3d)?\\(${LENGTH}(?:, ${LENGTH})*\\)|scale[XYZ]?\\(${PLAIN}(?:, ${PLAIN})?\\)|(?:rotate[XYZ]?|skew[XY])\\(${PLAIN}deg\\))`;
-const PLAIN_TRANSFORM = new RegExp(`^${FUNCTION}(?: ${FUNCTION})*$`);
+const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
+const LENGTH = `(?:${NUMBER}(?:px|%|em|rem|vw|vh)|[+-]?0(?![\\d.]))`;
+const PIXELS = `(?:${NUMBER}px|[+-]?0(?![\\d.]))`;
+const ANGLE = `(?:${NUMBER}deg|[+-]?0(?![\\d.]))`;
+const FUNCTION = `(?:translate(?:[XYZ]|3d)?\\(${LENGTH}(?:, *${LENGTH})*\\)|scale(?:[XYZ]|3d)?\\(${NUMBER}(?:, *${NUMBER})*\\)|(?:rotate[XYZ]?|skew[XY])\\(${ANGLE}\\))`;
+const IS_LENGTH = new RegExp(`^${LENGTH}$`);
+const IS_TRANSFORM = new RegExp(`^${FUNCTION}(?: *${FUNCTION})*$`);
+const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
+
+/**
+ * As Chrome writes a number: six digits that count, and an exponent if it is very small or large. Null if it is exactly between two numbers,
+ * which Chrome does not always round the same way. This and what follows was recorded: test/observed-refs.json.
+ */
+function shortNumber(text: string): string | null {
+  const given = Number(text);
+  const number = Number(given.toPrecision(6));
+  if (Number((given * (1 + 1e-12)).toPrecision(6)) !== Number((given * (1 - 1e-12)).toPrecision(6))) return null;
+  const size = Math.abs(number);
+  if (size === 0) return "0";
+  if (size >= 1e-4 && size < 1e6) return String(number);
+  const [digits, exponent] = number.toExponential().split("e") as [string, string];
+  return `${digits}e${exponent[0]}${exponent.slice(1).padStart(2, "0")}`;
+}
+/** Writes every number short. If `cut`, each one loses what is after its seventh decimal first. */
+function shortNumbers(text: string, cut: boolean): string | null {
+  let isCertain = true;
+  const short = text.replace(EVERY_NUMBER, (_, before: string, number: string) => {
+    const written = shortNumber(cut && !/e/i.test(number) ? number.replace(/(\.\d{7})\d+/, "$1") : number);
+    isCertain &&= written !== null;
+    return before + written;
+  });
+  return isCertain ? short : null;
+}
+/** A transform of nothing but these loses decimals, and with any other function beside them it does not. */
+const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
   if (LENGTHS.has(name)) {
-    if (text === "0") return "0px";
-    if (PLAIN_LENGTH.test(text) || text === "auto") return text;
+    if (text === "auto") return text;
+    if (IS_LENGTH.test(text)) {
+      // Some lengths lose decimals in px and %, others do not.
+      const short = shortNumbers(text, false);
+      return short !== null && short === shortNumbers(text, true) ? short.replace(/^0$/, "0px") : null;
+    }
   }
-  if (NUMBERS.has(name) && PLAIN_NUMBER.test(text)) return text;
-  if (name === "transform" && !/-0[a-z%,)]/.test(text) && PLAIN_TRANSFORM.test(text)) return text;
+  if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
+  if (name === "transform" && IS_TRANSFORM.test(text)) {
+    const short = shortNumbers(text, CUTS.test(text));
+    if (short === null) return null;
+    return short
+      .replace(/, */g, ", ")
+      .replace(/\) *(?=[a-z])/g, ") ")
+      .replace(/(translate|rotate|skew)([^(]*)\(([^)]*)\)/g, (_, kind: string, axis: string, values: string) => `${kind}${axis}(${values.replace(/(^| )0(?=,|$)/g, `$10${kind === "translate" ? "px" : "deg"}`)})`);
+  }
   return WORDS.has(name) && /^[a-z]+(-[a-z]+)*$/.test(text) ? text : null;
 }
 
@@ -153,6 +192,28 @@ function ownerOf(node: HostElement): object | null {
   return null;
 }
 
+/** From the top down to the element itself. */
+function pathOf(node: HostElement): HostElement[] {
+  const path = [node];
+  for (let up = node.parent; up !== null; up = up.parent) path.unshift(up);
+  return path;
+}
+/**
+ * Which of two elements comes first, or which one is inside the other, as the sum of bits that a browser gives. Null if they have no element
+ * around both. https://dom.spec.whatwg.org/#dom-node-comparedocumentposition
+ */
+function positionOf(other: HostElement, node: HostElement): number | null {
+  if (other === node) return 0;
+  const [theirs, own] = [pathOf(other), pathOf(node)];
+  const at = own.findIndex((one, index) => one !== theirs[index]);
+  if (at === -1) return 4 + 16; // The other one is inside this one, and follows.
+  if (at === theirs.length) return 2 + 8; // It is around this one, and precedes.
+  if (at === 0) return null;
+  const siblings = own[at - 1]!.shownChildren;
+  const [their, mine] = [siblings.indexOf(theirs[at]!), siblings.indexOf(own[at]!)];
+  return their === -1 || mine === -1 ? null : their < mine ? 2 : 4;
+}
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
@@ -180,6 +241,10 @@ function build(node: HostElement): object {
     removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
+    compareDocumentPosition: (other: unknown): number => {
+      const position = positionOf(elementOf(other) ?? report("compareDocumentPosition()", "it can only compare with another element behind a ref"), node);
+      return position ?? report("compareDocumentPosition()", "the two are not inside one element of the project, so their order is not known here");
+    },
   };
   const parts: Record<string, () => unknown> = {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
