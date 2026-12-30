@@ -1,15 +1,11 @@
 // What `import … from "@remotion/media-utils"` gives a project. "Docs" is https://www.remotion.dev/docs/media-utils and the pages below it.
 // "Recorded" is what version 4.0.552 returned for sounds made for the purpose: test/observed-visualize.json.
+import { drawsFrom, type MediaUtilsAudioData, type Samples, unreadSamples } from "./audio-data.ts";
 import { refuse } from "./problem.ts";
 
-export interface MediaUtilsAudioData {
-  channelWaveforms: Float32Array[];
-  sampleRate: number;
-  durationInSeconds: number;
-  numberOfChannels: number;
-  resultId: string;
-  isRemote: boolean;
-}
+export { getAudioData, useAudioData } from "./audio-data.ts";
+
+export type { MediaUtilsAudioData };
 
 export interface VisualizeAudioOptions {
   audioData: MediaUtilsAudioData;
@@ -21,10 +17,6 @@ export interface VisualizeAudioOptions {
   dataOffsetInSeconds?: number;
 }
 
-const noSamples = (name: string): never => refuse("apiPart", `${name}() of @remotion/media-utils`, "the samples of a sound file do not reach a project yet", "Calculate the values before the render and import them as JSON.");
-export const useAudioData = (_src: string, _options?: { sampleRate?: number }): MediaUtilsAudioData | null => noSamples("useAudioData");
-export const getAudioData = async (_src: string, _options?: { sampleRate?: number }): Promise<MediaUtilsAudioData> => noSamples("getAudioData");
-
 /** Recorded: a sample counts in steps of 1/32767, and of 1/32768 below 0. */
 const inSteps = (sample: number): number => sample * (sample < 0 ? 32768 : 32767);
 
@@ -33,7 +25,7 @@ const wholeSteps = (sample: number): number => (Math.trunc(Math.fround(inSteps(s
 
 const peaks = new WeakMap<ArrayLike<number>, number>();
 /** The loudest sample. Recorded: of the whole channel, in steps that are neither cut nor wrapped. */
-function peakOf(channel: ArrayLike<number>): number {
+function peakIn(channel: ArrayLike<number>): number {
   let peak = peaks.get(channel);
   if (peak !== undefined) return peak;
   peak = 0;
@@ -75,29 +67,41 @@ function spectrum(samples: Float64Array<ArrayBuffer>): number[] {
   return Array.from({ length: size / 2 }, (_, k) => Math.sqrt(re[k]! ** 2 + im[k]! ** 2));
 }
 
-function barsAt(channel: ArrayLike<number>, sampleRate: number, frame: number, fps: number, count: number): number[] {
-  const peak = peakOf(channel);
+/** Samples that a project has as a list. */
+const samplesIn = (channel: ArrayLike<number>): Samples => ({ length: channel.length, peak: () => peakIn(channel), read: (start, count) => Array.from({ length: count }, (_, i) => channel[start + i]!) });
+
+function barsAt(samples: Samples, sampleRate: number, frame: number, fps: number, count: number): number[] {
+  const peak = samples.peak(inSteps);
   if (peak === 0) return new Array<number>(count).fill(0);
   // Recorded: `count` samples on each side of the frame's place. What lies outside the sound is silent.
   const from = Math.floor((frame / fps) * sampleRate) - count;
-  let bars = spectrum(Float64Array.from({ length: 2 * count }, (_, i) => wholeSteps(channel[from + i] ?? 0))).map((size) => size / count / peak);
+  const [first, end] = [Math.max(from, 0), Math.min(from + 2 * count, samples.length)];
+  const steps = new Float64Array(2 * count);
+  if (first < end) {
+    const heard = samples.read(first, end - first);
+    for (let i = 0; i < heard.length; i++) steps[first - from + i] = wholeSteps(heard[i]!);
+  }
+  let bars = spectrum(steps).map((size) => size / count / peak);
   // Recorded: three times, each bar becomes the average of itself and its neighbours. The first and the last stay.
   for (let round = 0; round < 3; round++) bars = bars.map((bar, i) => (i === 0 || i === count - 1 ? bar : (bars[i - 1]! + bar + bars[i + 1]!) / 3));
   return bars;
 }
+
+const listOf = (channel: ArrayLike<number> | undefined): Samples | null => (typeof channel === "object" && channel !== null && typeof channel.length === "number" ? samplesIn(channel) : null);
 
 /** Docs: the loudness of `numberOfSamples` ranges of tones at a frame, low tones first. Recorded: "speed" and "accuracy" give the same. */
 export function visualizeAudio({ audioData, frame, fps, numberOfSamples, smoothing = true, dataOffsetInSeconds = 0 }: VisualizeAudioOptions): number[] {
   if (dataOffsetInSeconds !== 0) refuse("apiPart", "visualizeAudio() of @remotion/media-utils", "dataOffsetInSeconds is not supported", "Give it the whole sound and leave dataOffsetInSeconds out.");
   // Docs: a power of two. Recorded: anything else throws.
   if (!(numberOfSamples >= 1 && Number.isInteger(Math.log2(numberOfSamples)))) throw new RangeError(`visualizeAudio() needs a power of two as numberOfSamples, such as 32, but got ${String(numberOfSamples)}`);
-  // Recorded: only the first channel counts.
-  const channel: ArrayLike<number> | undefined = audioData?.channelWaveforms?.[0];
-  if (typeof channel !== "object" || channel === null || typeof channel.length !== "number") throw new TypeError("visualizeAudio() needs audioData with a list of samples in channelWaveforms[0]. A Float32Array that went through JSON has lost its length.");
+  // Recorded: only the first channel counts. That of a file is not loaded as a whole for this.
+  const samples = unreadSamples(audioData?.channelWaveforms) ?? listOf(audioData?.channelWaveforms?.[0]);
+  if (samples === null) throw new TypeError("visualizeAudio() needs audioData with a list of samples in channelWaveforms[0]. A Float32Array that went through JSON has lost its length.");
   if (!(audioData.sampleRate > 0 && fps > 0)) throw new RangeError(`visualizeAudio() needs a sampleRate and an fps above 0, but got ${String(audioData.sampleRate)} and ${String(fps)}`);
   // Recorded: a shorter sound throws, at every frame.
-  if (channel.length < 2 * numberOfSamples) throw new RangeError(`visualizeAudio() needs at least ${2 * numberOfSamples} samples for numberOfSamples={${numberOfSamples}}, but the sound has ${channel.length}`);
-  const bars = (at: number): number[] => barsAt(channel, audioData.sampleRate, at, fps, numberOfSamples);
+  if (samples.length < 2 * numberOfSamples) throw new RangeError(`visualizeAudio() needs at least ${2 * numberOfSamples} samples for numberOfSamples={${numberOfSamples}}, but the sound has ${samples.length}`);
+  drawsFrom(audioData.channelWaveforms);
+  const bars = (at: number): number[] => barsAt(samples, audioData.sampleRate, at, fps, numberOfSamples);
   if (!smoothing) return bars(frame);
   // Docs: the average of the frame before, this one and the next. Recorded: also at both ends, where a frame outside the sound counts as silent.
   const [before, now, after] = [bars(frame - 1), bars(frame), bars(frame + 1)];

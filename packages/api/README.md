@@ -97,8 +97,8 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
-| `visualizeAudio` of `@remotion/media-utils` | For sound data that the project made itself, see below. Not `dataOffsetInSeconds`. |
-| `useAudioData`, `getAudioData` of `@remotion/media-utils` | Always refused (BV3003), because the samples of a sound file do not reach a project yet |
+| `visualizeAudio` of `@remotion/media-utils` | For the data of a file and for data that the project made itself, see below. Not `dataOffsetInSeconds`. |
+| `useAudioData`, `getAudioData` of `@remotion/media-utils` | For a file of the project, if the host answers questions about sounds. **No renderer of ours does yet, so for now they are errors (BV3003).** Not another `sampleRate` than 48000, and no address of a server. `requestInit` has no effect. |
 | `Audio` | Always refused, at the place where it is written |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
@@ -130,6 +130,23 @@ Anything else in this table's right column is reported when it is used. Other na
 - A sound with fewer than `2 * numberOfSamples` samples is an error, as in Remotion.
 - The loudest sample is searched once for each array. Do not change an array after the first call: make a new one.
 - `channelWaveforms` must hold lists of numbers. `JSON.parse(JSON.stringify(audioData))` turns a `Float32Array` into an object without a length, which is an error.
+
+The samples of a file stay with the host. `visualizeAudio()` asks for the few that a frame needs. Reading `channelWaveforms[0]` loads that whole channel, and a script can hold 16,000,000 samples of all files together. More is an error. With several files, it can come with one worker and not with eight, because each worker holds only what its own frames read. The arrays are the same in every frame, so do not write into them. A copy such as `{...audioData}` works and loads nothing. `JSON.stringify(audioData)` loads every channel.
+
+**The bars of a loud file can differ visibly from Remotion's if it does not have 48,000 samples a second**, and a warning says so. It also comes if you draw another channel, as with `channelWaveforms: [audioData.channelWaveforms[1]]`, but not for an array that you copied yourself. Near full volume the smallest difference between Chrome's filter and ours decides whether a sample wraps around. Measured with WAV files against Chromium 161 on Linux x86-64, as bars of `64 * 5 * sqrt(value)` pixels, at most 64, with 256 values and smoothing:
+
+| Sound with 44,100 samples a second | Bars more than 1 px off | 99 % are under | Worst |
+| --- | --- | --- | --- |
+| below full volume | 0 % | 0.01 px | 0.04 px |
+| 1.5 times too loud, cut at full volume | 39 % | 11.4 px | 19.3 px |
+| 4 times too loud, cut at full volume | 74 % | 13.8 px | 22.5 px |
+
+These are three made-up sounds of one second for each line, not real music. Two of the limits that were written down before the measurement did not hold:
+
+- At 48,000 samples a second, every sample was to be the same. But Chrome divides 16-bit samples above 0 by 32,767, and our mixer divides all by 32,768. The bars differ by at most 0.00007.
+- For white noise at 44,100 and 22,050, every bar was to be within 1/255. The worst was 0.05 off, because Chrome's filter lets less of the highest tones through.
+
+Made at 48,000 samples a second, the same loud sounds gave the same bars, to 0.00007. Turning a loud file down after it was cut does not always help: the bars of three of six such files were more than 1/255 off.
 
 ### Repeatable frames
 

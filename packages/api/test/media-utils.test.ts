@@ -66,6 +66,7 @@ test("visualizeAudio() takes the first channel, smooths by itself and says what 
 });
 
 test("what needs the samples of a file is an error by name, also if it is caught", async () => {
+  // This process has no host that answers questions about sounds.
   assert.throws(() => useAudioData("/a.wav"), /do not reach a project yet/);
   await assert.rejects(getAudioData("/a.wav"), /do not reach a project yet/);
   assert.throws(() => visualizeAudio({ audioData: data([new Float32Array(100)]), fps: 30, frame: 0, numberOfSamples: 8, dataOffsetInSeconds: 1 }), /dataOffsetInSeconds is not supported/);
