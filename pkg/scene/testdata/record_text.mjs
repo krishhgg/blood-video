@@ -6,6 +6,7 @@
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
+//   node pkg/scene/testdata/record_text.mjs contents 8 400 > pkg/scene/testdata/contents-text.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -17,6 +18,7 @@
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
 // recorded with those fonts, too.
+// "contents" is "random" with many sizes from the contents, such as `min-height: fit-content`.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -75,6 +77,7 @@ function block(depth) {
   const out = look(true);
   const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
   add(0.5, "width", ["60px", "100px", "133.3px", "240px", "50%", "301.7px"]);
+  if (process.argv[2] === "contents") for (const [name, chance] of [["width", 0.2], ["height", 0.3], ["min-height", 0.5]]) add(chance, name, ["40px", ...["fit-content", "fit-content", "min-content", "max-content"]].slice(name === "height" ? 0 : 1));
   add(0.3, "text-align", ["center", "right", "left"]);
   add(0.1, "white-space", ["nowrap"]);
   add(0.2, "padding", ["5px", "3.3px 12px"]);

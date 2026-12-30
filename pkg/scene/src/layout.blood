@@ -167,7 +167,14 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         } else { outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? room }
         width = fit_width(s, wanted, .Some(space.base), frame.across())
     }
-    let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
+    // The height of the contents, if `min-height` asks for it. It counts more than `max-height`.
+    let floor = if s.min_height is .Content(_) && !space.is_natural { flow(boxes, faces, at, Space { width: .Some(width), is_natural: true, base: space.base, base_height: space.base_height }, false, mut l)?.height } else { 0 }
+    if write && s.min_height is .Content(_) && known_height is .Some(h) && (has_height_shares(boxes, at) || (boxes[at].content == .Flex && floor > h)) {
+        // Recorded: what a share of the height counts from is not always the same, nor is what flex items do.
+        l.found.error("BV5001", "min-height", "`fit-content` and the like are not supported beside another height, if something in the box has a height in % or if a flex box is too low for its contents", boxes[at].source, "Remove the `min-height`, or the height.")
+    }
+    known_height = known_height.map({ move h => std.num.max(h, floor) })
+    let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? floor) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
     let inside = Inside {
         x: frame.left
@@ -212,7 +219,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         if open_bottom { bottom = bottom.join(filled.bottom) } else { content += filled.bottom.sum() }
     }
     let natural = limited(std.num.max(content, 0) + frame.down())
-    let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }
+    let height = known_height ?? if space.is_natural { natural } else { std.num.max(fit_height(s, natural, space.base_height, frame.down()), floor) }
     // Where a limit cuts in, the margin of the last child does not reach the outside.
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {
@@ -226,6 +233,18 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
+}
+
+/// Whether something in the flow of a box counts from its height, itself or through boxes without a height of their own.
+priv fn has_height_shares(boxes: Vec<LayoutBox>, at: u64) -> bool {
+    let open = boxes[at].children.clone()
+    while open.try_pop() is .Some(child) {
+        let s = boxes[child].style
+        if s.position == .Absolute { continue }
+        if s.height is .Set(.Percent(_)) || s.min_height is .Set(.Percent(_)) || s.max_height is .Set(.Percent(_)) || s.basis is .Set(.Percent(_)) || (s.position != .Static && (s.inset.a is .Set(.Percent(_)) || s.inset.c is .Set(.Percent(_)))) { return true }
+        if !(s.height is .Set(_)) { open.append_cloned(boxes[child].children) }
+    }
+    false
 }
 
 /// Where the items of a column wrap while only its contents are measured: at the height that the

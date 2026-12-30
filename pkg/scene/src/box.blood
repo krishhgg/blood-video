@@ -180,6 +180,9 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
+    if style.min_height is .Content(_) && content is .Image { .. } {
+        b.found.error("BV5001", "min-height", "`fit-content` and the like are not supported on an image", n.source, "Remove it, because an image has a size of its own.")
+    }
     let isolated = style.clips || was_inline || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     if style.position != .Absolute { b.last = 0 }
