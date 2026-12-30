@@ -27,7 +27,7 @@ function inPage(tree, searches) {
   });
   document.body.textContent = btoa(JSON.stringify(found));
 }
-const random = randomSearches(600);
+const random = randomSearches(1500);
 const folder = mkdtempSync(join(tmpdir(), "blood-video-search-"));
 try {
   const page = join(folder, "page.html");
