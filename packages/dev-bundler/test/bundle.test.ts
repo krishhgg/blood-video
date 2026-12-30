@@ -668,6 +668,14 @@ test("a package may look for import.meta.env, which is undefined, and for nothin
     ['the package "alpha" reads this', "node_modules/alpha/index.js", 1],
     ['the package "zeta" reads this in 3 places', "node_modules/zeta/a.js", 2],
   ]);
+  // Two versions of one package are two packages.
+  const same = (folder: string, count: number) => npmPackage(folder, { "index.js": reads.repeat(count) }, { name: "same", type: "module" });
+  const twice = { ...same("same", 3), ...same("outer/node_modules/same", 2), ...npmPackage("outer", { "index.js": 'import "same";\n' }, { type: "module" }), "src/index.ts": 'import "same";\nimport "outer";\n' };
+  const versions = succeeded(await run(installSample(tempFolder(t), twice)));
+  assert.deepEqual(versions.diagnostics.map(({ message, source }) => [message.split(",")[0], source?.file, source?.line]), [
+    ['the package "same" in node_modules/outer/node_modules/same reads this in 2 places', "node_modules/outer/node_modules/same/index.js", 1],
+    ['the package "same" in node_modules/same reads this in 3 places', "node_modules/same/index.js", 1],
+  ]);
   // Also if something else is wrong.
   const both = await errorsFor(t, { ...using(looks), "src/index.ts": 'import "./gone";\nimport "meta";\nglobalThis.found = import.meta.env;\n' });
   assert.deepEqual(both.map((d) => [d.code, d.source?.line]), [["BV1004", 1], ["BV1010", 3]]);
