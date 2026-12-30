@@ -211,16 +211,17 @@ test("the source map of a style sheet brings nothing into the script's map", asy
 
 test("what is from the project keeps its name and text", async (t) => {
   const long = `data:text/javascript,${encodeURIComponent(`export const a = 1;${"/* é */\n".repeat(80)}`)}`;
+  const json = "data:application/json;base64,IsOpIg==";
   const files = {
     ...TURNED_OFF,
     ...dep(`\uFEFF${MODULE}\n`),
-    "src/index.js": `import "off";\n${USE}import { a as long } from "${long}";\nimport t from "data:text/plain;base64,w6k=";\nimport image from "./a.png";\nout.push(long, t, image);\n`,
+    "src/index.js": `import "off";\n${USE}import { a as long } from "${long}";\nimport t from "${json}";\nimport image from "./a.png";\nout.push(long, t, image);\n`,
     "src/a.png": "image",
   };
   const { map } = await build(t, files);
   assert.ok(!map.sources.includes(null as never), map.sources.join("\n"));
   assert.equal(map.sourcesContent[map.sources.indexOf("src/index.js")], files["src/index.js"]);
-  for (const name of ["node_modules/dep/index.js", "src/a.png", `dataurl:${long}`]) assert.ok(map.sources.includes(name), name);
+  for (const name of ["node_modules/dep/index.js", "src/a.png", `dataurl:${long}`, `dataurl:${json}`]) assert.ok(map.sources.includes(name), name);
 });
 
 test("bytes that are not UTF-8 do not make a file foreign", async (t) => {
