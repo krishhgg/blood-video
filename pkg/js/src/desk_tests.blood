@@ -282,6 +282,37 @@ test "a script gets the range of a channel and samples of it" {
     }
 }
 
+priv const ASKS_RULES: str = r#"const { rule } = bloodVideo, early = rule(".a { color: red }");
+bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const got = [early];
+    for (const args of [["größe"], [""], ["refuse"], ["number"], [], [{}]]) try { got.push(rule(...args)); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a script asks whether a rule is taken, also while it loads" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_RULES) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .Rule} ${q.name} ${q.node} ${q.ops.is_some()}")
+            match q.name {
+                "refuse" => desk.refuse("no"),
+                "number" => desk.answer([1.0]),
+                "" => desk.answer_text("refused"),
+                _ => desk.answer_text("taken"),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true .a { color: red } 0 false, true größe 0 false, true  0 false, true refuse 0 false, true number 0 false"
+        let needs = "[\"bloodVideo.rule needs the rule as text\"]"
+        assert std.sys.Thread.join(move script) == "[\"taken\",\"taken\",\"refused\",[\"no\"],[\"the renderer gave an answer of the wrong kind\"],$needs,$needs]"
+    }
+}
+
 test "1, 4 and 8 workers get the same answers" {
     provide { Engine, std.sys.Threads.Live } {
         let alone = with_workers(1, 64)?

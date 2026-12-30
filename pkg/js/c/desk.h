@@ -32,6 +32,7 @@ int32_t bvjs_desk_next(uint64_t desk);
 #define BVJS_ABOUT_BODY 5
 #define BVJS_ABOUT_SOUND_RANGE 6
 #define BVJS_ABOUT_SOUND_SAMPLES 7
+#define BVJS_ABOUT_RULE 8
 int32_t bvjs_desk_about(uint64_t desk);
 uint32_t bvjs_desk_node(uint64_t desk); /* for BVJS_ABOUT_BODY the number of the body, for BVJS_ABOUT_SOUND_RANGE and _SAMPLES the channel */
 /* The first sample and how many, for BVJS_ABOUT_SOUND_SAMPLES, else 0. */
@@ -42,11 +43,11 @@ uint64_t bvjs_desk_ops_len(uint64_t desk);
 uint64_t bvjs_desk_ops_read(uint64_t desk, uint8_t *out, size_t out_len);
 uint64_t bvjs_desk_fonts_len(uint64_t desk);
 uint64_t bvjs_desk_fonts_read(uint64_t desk, uint8_t *out, size_t out_len);
-/* The CSS name for BVJS_ABOUT_COMPUTED, the asset for BVJS_ABOUT_SOUND_LENGTH, _RANGE and _SAMPLES, the requests for BVJS_ABOUT_FETCH, else empty. */
+/* The CSS name for BVJS_ABOUT_COMPUTED, the asset for BVJS_ABOUT_SOUND_LENGTH, _RANGE and _SAMPLES, the requests for BVJS_ABOUT_FETCH, the rule for BVJS_ABOUT_RULE, else empty. */
 uint64_t bvjs_desk_name_len(uint64_t desk);
 uint64_t bvjs_desk_name_read(uint64_t desk, uint8_t *out, size_t out_len);
-/* All of these do nothing if no question is open, for example because the script has waited for too long. BVJS_ABOUT_COMPUTED and
- * BVJS_ABOUT_FETCH need a text, BVJS_ABOUT_BODY and BVJS_ABOUT_SOUND_SAMPLES bytes and the others numbers, and an answer of the wrong kind refuses the question. */
+/* All of these do nothing if no question is open, for example because the script has waited for too long. BVJS_ABOUT_COMPUTED,
+ * BVJS_ABOUT_FETCH and BVJS_ABOUT_RULE need a text, BVJS_ABOUT_BODY and BVJS_ABOUT_SOUND_SAMPLES bytes and the others numbers, and an answer of the wrong kind refuses the question. */
 void bvjs_desk_answer(uint64_t desk, const double *numbers, size_t count);
 void bvjs_desk_answer_text(uint64_t desk, const uint8_t *text, size_t text_len);
 void bvjs_desk_answer_bytes(uint64_t desk, const uint8_t *bytes, size_t len);

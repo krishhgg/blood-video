@@ -10,6 +10,7 @@ const ABOUT_FETCH: i32 = 4
 const ABOUT_BODY: i32 = 5
 const ABOUT_SOUND_RANGE: i32 = 6
 const ABOUT_SOUND_SAMPLES: i32 = 7
+const ABOUT_RULE: i32 = 8
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -42,6 +43,8 @@ pub enum About {
     /// `bloodVideo.soundSamples`: a piece of a channel. The asset and the channel are where `SoundRange` has them, and [[Question.start]] and [[Question.count]] say which
     /// samples. The answer is bytes.
     SoundSamples
+    /// `bloodVideo.rule`: whether a browser takes a CSS rule. The rule is in [[Question.name]], and the answer is a text. It depends on nothing else.
+    Rule
 }
 
 pub struct Question {
@@ -50,7 +53,7 @@ pub struct Question {
     pub ops: Option<Vec<u8>>
     /// The id of the element in SceneOps, the number for [[About.Body]], or the channel of a sound.
     pub node: u32
-    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset of a sound, or the requests for [[About.Fetch]]. Else empty.
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset of a sound, the requests for [[About.Fetch]], or the rule for [[About.Rule]]. Else empty.
     pub name: str
     /// The first sample and how many, for [[About.SoundSamples]]. Else 0.
     pub start: u64
@@ -117,6 +120,7 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
             ABOUT_BODY => .Body,
             ABOUT_SOUND_RANGE => .SoundRange,
             ABOUT_SOUND_SAMPLES => .SoundSamples,
+            ABOUT_RULE => .Rule,
             _ => .Sizes,
         }
         let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
@@ -126,12 +130,12 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
     .Left
 }
 
-/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] and [[About.Fetch]] use [[Desk.answer_text]], and for [[About.Body]] and [[About.SoundSamples]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
+/// At most 32 numbers. The script gets them as they are. For [[About.Computed]], [[About.Fetch]] and [[About.Rule]] use [[Desk.answer_text]], and for [[About.Body]] and [[About.SoundSamples]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
 pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
     Engine.desk_answer(desk.id, numbers)
 }
 
-/// The answer for [[About.Computed]] and [[About.Fetch]]. The script gets the text as it is.
+/// The answer for [[About.Computed]], [[About.Fetch]] and [[About.Rule]]. The script gets the text as it is.
 pub fn Desk.answer_text(mut desk: Desk, text: str) needs { Engine } {
     Engine.desk_answer_text(desk.id, std.bytes.of_str(text))
 }

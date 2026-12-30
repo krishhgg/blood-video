@@ -235,6 +235,8 @@ A question has the operations since the last question (`q.ops`, a whole SceneOps
 
 `bloodVideo.fetch(text)` asks for files from the web or of the project. The text is in `q.name`, the answer is a text, and `pkg/js` looks at neither: the writing API and the renderer agree on them. `bloodVideo.body(number, asText)` then gets the bytes of one answer, given with `desk.answer_bytes(…)`, as an `ArrayBuffer` or as the text that a browser makes of them: UTF-8, without a BOM, and with U+FFFD for each wrong part. The number is in `q.node`. A script can ask both also while it loads. The bytes count toward `memory_limit_bytes` once they are in the script; the copy on the way does not.
 
+`bloodVideo.rule(text)` asks whether a browser takes a CSS rule, for `insertRule()`. The rule is in `q.name`, and the answer is a text. A script can ask this also while it loads.
+
 Without a desk none of these functions exists. The host does not look inside the operations, the numbers, the texts or the bytes.
 
 - **Nobody waits for a thread that is gone.** If the desk is closed, the call fails, also if the script catches the error. If the runtime closes, cannot be opened or its call ends, `next()` says so. A thread that ends before it opens a runtime must call `leave()` on the key.
