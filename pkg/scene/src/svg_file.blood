@@ -1,0 +1,195 @@
+/// An SVG file as the picture of an `<img>`: its elements become a tree of their own, and are painted as shapes.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/, chapter 2 says what a file cannot do as a picture: no scripts, nothing from outside. What a
+/// document leaves open is recorded in Chromium, see `testdata/svg-files.txt`.
+namespace bvideo.scene
+
+/// What is drawn for an SVG file.
+@derive(std.Default)
+pub struct Artwork {
+    priv drawing: Drawing = Drawing {}
+    /// In pixels, if the file says it. What has no `viewBox` is stretched from this size.
+    priv width: Option<f64> = .None
+    priv height: Option<f64> = .None
+    /// The natural size for layout.
+    priv across: i64 = 0
+    priv down: i64 = 0
+    priv sides: Sides = .Sized
+    /// What cannot be drawn. It matters only if a frame shows the file.
+    priv problems: Vec<bvideo.contract.Diagnostic> = []
+}
+
+/// Whether a file can be an SVG file. No other kind of picture starts like this.
+pub fn is_svg(bytes: [u8]) -> bool {
+    let at = if bytes.len() >= 3 && bytes[0] == 239 && bytes[1] == 187 && bytes[2] == 191 { 3u64 } else { 0 }
+    while at < bytes.len() && (bytes[at] == 32 || (bytes[at] >= 9 && bytes[at] <= 13)) { at += 1 }
+    at < bytes.len() && bytes[at] == '<'
+}
+
+/// Reads an SVG file. `url` names it.
+pub fn read_svg(url: str, bytes: [u8]) -> ImageFacts fails { bvideo.svg.BadDocument } {
+    let parts = bvideo.svg.read_document(bytes)?
+    let found = Findings { list: [] }
+    let art = artwork_of(parts, lines_of(bytes), mut found)
+    art.problems = found.list
+    // Rounded up, so that only a file that says so has no size.
+    ImageFacts { url: url.clone(), width: (art.width ?? 300.0).ceil().to_u32(), height: (art.height ?? 150.0).ceil().to_u32(), sha256: std.crypto.sha256(bytes), art: .Some(art) }
+}
+
+/// Where each line starts, in bytes.
+priv fn lines_of(bytes: [u8]) -> Vec<u64> {
+    let out: Vec<u64> = [0]
+    for i in 0..bytes.len() { if bytes[i] == '\n' { out.push(i + 1) } }
+    out
+}
+
+/// The line and the column of a byte, both from 1. The file is named by the picture.
+priv fn position_of(lines: Vec<u64>, at: u64) -> Option<bvideo.contract.SourcePos> {
+    let (low, high) = (0u64, lines.len())
+    while high - low > 1 {
+        let middle = (low + high) / 2
+        if lines[middle] <= at { low = middle } else { high = middle }
+    }
+    .Some(bvideo.contract.SourcePos { file: "svg", line: (low + 1).to_u32(), column: (at - lines[low] + 1).to_u32() })
+}
+
+priv fn artwork_of(parts: Vec<bvideo.svg.Part>, lines: Vec<u64>, mut found: Findings) -> Artwork {
+    let tree = tree_of(parts, lines, mut found) catch { BadScene { .. } => {
+        found.error("BV5010", "<svg>", "elements are nested more than $MAX_DEPTH deep, or one has more than $MAX_NAMES styles", .None, "Simplify the file.")
+        return Artwork {}
+    } }
+    let root = tree.children(ROOT)[0]
+    let n = tree.node(root)
+    for a in n.attributes { if !is_known_on_svg(a) { refuse_attribute(a, n, mut found) } }
+    let s = shape_style(n, TextStyle {}, mut found)
+    if s.opacity < 1.0 || s.display == .None { found.error("BV5010", "opacity or display on the outer <svg>", "it is not supported on the outer element of a file", n.source, "Put it on a <g> in the <svg>.") }
+    let links = Links {}
+    let drawing = drawing_of(tree, root, s, mut links, mut found)
+    // CSS Images 3, 4.1 and 5.3: the same rules as for an `<svg>` on a page. Recorded in `testdata/svg-file-sizes.txt`.
+    let (across, down, sides) = svg_size(n, drawing)
+    let (width, height) = (number_in(n, "width"), number_in(n, "height"))
+    if width is .Some(w) && height is .Some(h) && w > 0.0 && h > 0.0 {
+        // The ratio is that of the numbers in the file. In units of 1/64 px it can be another one.
+        let scale = 10000000.0 / std.f64.max(w, h)
+        sides = .Ratio { width: units(w * scale), height: units(h * scale) }
+    }
+    Artwork { drawing, width, height, across, down, sides }
+}
+
+/// The elements as the tree of a page has them. Left out is what has no effect in a picture, and what is reported here.
+priv fn tree_of(parts: Vec<bvideo.svg.Part>, lines: Vec<u64>, mut found: Findings) -> Tree fails { BadScene } {
+    let ops: Vec<bvideo.contract.Op> = []
+    let open: Vec<u32> = [0]
+    // How deep this is in an element that is left out.
+    let hidden = 0u64
+    let id = 0u32
+    for part in parts {
+        match part {
+            // Text draws nothing without a `<text>`.
+            .Text(_) => {},
+            .Close => if hidden > 0 { hidden -= 1 } else { open.truncate(open.len() - 1) },
+            .Open { name, attributes, at } => {
+                if hidden > 0 { hidden += 1; continue }
+                let source = position_of(lines, at)
+                let fix = "Draw it with shapes, or save the picture as a PNG."
+                match name {
+                    "text" => found.error("BV3020", "<text>", "text in a file is not supported, because a file sees only the fonts of the computer", source, "Save the text as paths."),
+                    "image" => found.error("BV3020", "<image>", "a picture in a file is not supported", source, fix),
+                    "style" => found.error("BV3020", "<style>", "a style sheet in a file is not supported yet", source, "Save the file with its styles as attributes."),
+                    _ => {},
+                }
+                // SVG 2, 2.7.1: no scripts run in a picture.
+                if holds(["text", "image", "style", "script"], name) { hidden = 1; continue }
+                id += 1
+                ops.push(.Create { id, tag: name.clone(), source: source.clone() })
+                for (key, value) in attributes {
+                    // Without a style sheet a class names nothing. The others are no longer part of SVG, or are about text.
+                    if holds(["class", "xml:space", "xml:lang", "xml:id", "lang", "baseProfile", "enable-background"], key) || (open.len() == 1 && (key == "x" || key == "y")) { continue }
+                    // Like no size: CSS Images 3, 5.1.
+                    if open.len() == 1 && (key == "width" || key == "height") && (attribute_part(value).is_some() || value.trim() == "auto") { continue }
+                    if key != "style" { ops.push(.SetAttribute { id, name: key.clone(), value: value.clone() }); continue }
+                    let .Some(list) = declarations_in(value) else {
+                        found.error("BV2001", "style=\"$value\"", "it cannot be read", source, "Write `name: value` pairs with a semicolon between them.")
+                        continue
+                    }
+                    for (property, own) in list { if property != "enable-background" { ops.push(.SetStyle { id, name: property.clone(), value: own.clone() }) } }
+                }
+                ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
+                open.push(id)
+            },
+        }
+    }
+    let tree = Tree.new()
+    tree.apply(ops)?
+    tree
+}
+
+/// The declarations of a `style` attribute. CSS Syntax 3, 5.4.4. None if a part of it is no declaration, or if it has a comment or an escape.
+priv fn declarations_in(text: str) -> Option<Vec<(str, str)>> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<(str, str)> = []
+    let (start, colon, depth, quote) = (0u64, 0u64, 0u64, 0u8)
+    let has_colon = false
+    for i in 0..bytes.len() + 1 {
+        let b = if i == bytes.len() { 59u8 } else { bytes[i] }
+        if i < bytes.len() {
+            if b == '\\' || (b == '/' && i + 1 < bytes.len() && bytes[i + 1] == '*') { return .None }
+            if quote != 0 { if b == quote { quote = 0 }; continue }
+            if b == '"' || b == '\'' { quote = b; continue }
+            if b == '(' { depth += 1; continue }
+            if b == ')' { if depth == 0 { return .None }; depth -= 1; continue }
+            if depth > 0 { continue }
+            if b == ':' && !has_colon { colon = i; has_colon = true; continue }
+            if b != ';' { continue }
+        } else if quote != 0 || depth > 0 { return .None }
+        if !has_colon {
+            if !text[start..i].trim().is_empty() { return .None }
+        } else {
+            let (name, value) = (text[start..colon].trim().clone(), text[colon + 1..i].trim().clone())
+            if name.is_empty() || value.is_empty() { return .None }
+            out.push((if name.starts_with("--") { name } else { name.lower() }, value))
+        }
+        start = i + 1
+        has_colon = false
+    }
+    .Some(out)
+}
+
+/// Adds reports about a file, at the place of the `<img>` that shows it.
+priv fn name_file(list: Vec<bvideo.contract.Diagnostic>, url: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    for d in list {
+        let line = if d.source is .Some(p) { ", line ${p.line}" } else { "" }
+        // What is said of an `<svg>` on a page would be wrong here.
+        let fix = if d.code == "BV3020" && d.fix.contains("use a picture of it") { "Draw it with other shapes, or save the picture as a PNG." } else { d.fix.clone() }
+        let feature = "${d.feature} in $url$line"
+        if d.severity == .Error { found.error(d.code, feature, d.message, source, fix) } else { found.warning(d.code, feature, d.message, source, fix) }
+    }
+}
+
+/// Paints the file into this place, which is in whole pixels. `width` and `height` are the size of the `<img>` before rounding.
+/// Recorded: the file is laid out in that size, stretched to the whole pixels and cut off there. How the cut looks between two
+/// pixels of the page is not known.
+fn Painter.artwork(mut p: Painter, at: u64, art: Artwork, url: str, x: i64, y: i64, w: i64, h: i64, width: f64, height: f64) {
+    let d = art.drawing
+    if d.marks.is_empty() || !(width > 0.0 && height > 0.0) { return }
+    let is_on_page = p.is_on_page(Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() })
+    let place = bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: w.to_f32(), height: h.to_f32() }
+    if is_on_page && !lies_on_pixels(place, matrix_of(p.map())) {
+        p.found.warning("BV5013", "<img src=\"$url\">", "the edge of this SVG file lies between two pixels under its transform, and a browser can cut the drawing differently there", p.boxes[at].source.clone(), "Compare this frame with a browser. It matters only if something in the file reaches its edge.")
+    }
+    p.push_clip(at, "<img>", bvideo.contract.RoundedRect { rect: place, radii: SQUARE_RADII })
+    let start = [w.to_f64() / width, 0.0, 0.0, h.to_f64() / height, x.to_f64(), y.to_f64()]
+    p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
+    // A side that the file does not give is as long as that of the `<img>`.
+    let (across, down) = (art.width ?? width, art.height ?? height)
+    let (m, whole) = if d.view.is_some() { placing(d.view, width, height) } else { ([width / across, 0.0, 0.0, height / down, 0.0, 0.0], (across, down)) }
+    let page = times(p.map(), start)
+    // Its reports have places in the file, and have to name it.
+    let outside = std.mem.replace(mut p.found, Findings { list: [] })
+    let faces: Vec<Face> = []
+    p.marks(faces, at, d.marks, d.tiles, d.fades, m, page, whole, is_on_page)
+    let inside = std.mem.replace(mut p.found, move outside)
+    name_file(inside.list, url, p.boxes[at].source, mut p.found)
+    p.commands.push(.PopTransform)
+    p.commands.push(.PopClip)
+}

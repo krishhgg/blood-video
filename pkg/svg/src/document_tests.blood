@@ -1,0 +1,89 @@
+namespace bvideo.svg
+
+priv const NS: str = "xmlns=\"http://www.w3.org/2000/svg\""
+
+/// The parts in a short form.
+priv fn told(file: str) -> str {
+    let parts = read_document(std.bytes.of_str(file)) catch { e => return "${e.mistake} ${e.at}".replace("Mistake.", "") }
+    let out = ""
+    for p in parts {
+        match p {
+            .Open { name, attributes, .. } => {
+                out = "$out<$name"
+                for (key, value) in attributes { out = "$out $key=[$value]" }
+                out = "$out>"
+            },
+            .Text(t) => out = "$out$t",
+            .Close => out = "$out</>",
+        }
+    }
+    out
+}
+
+test "the elements of an SVG file" {
+    for (file, wanted) in [
+        ("<svg $NS/>", "<svg></>"), ("<svg $NS><g><rect x=\"1\" y = '2' /></g>\n</svg >", "<svg><g><rect x=[1] y=[2]></></>\n</>")
+        ("\u{feff}<?xml version=\"1.0\" encoding='UTF-8' standalone=\"no\"?>\n<!-- made by - hand -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"a>b.dtd\">\n<svg $NS></svg>\n<!---->\n", "<svg></>")
+        // References, line ends and white space.
+        ("<svg $NS a=\"&lt;&#65;&#x1F600;&amp;&quot;\"><text>a &gt;\r\nb\rc</text></svg>", "<svg a=[<A\u{1f600}&\"]><text>a >\nb\nc</></>"), ("<svg $NS a=\"1\r\n2\t3&#10;4\"/>", "<svg a=[1 2 3\n4]></>")
+        ("<svg $NS><text>a<!-- b -->c<![CDATA[<d>&]]>e<?f g?>h</text></svg>", "<svg><text>ac<d>&eh</></>")
+        // Other prefixes for the same namespaces, and elements that are not of SVG.
+        ("<s:svg xmlns:s=\"http://www.w3.org/2000/svg\"><s:g/><g/></s:svg>", "<svg><g></></>"), ("<svg $NS xmlns:l=\"http://www.w3.org/1999/xlink\"><use l:href=\"#a\" xml:space=\"preserve\"/></svg>", "<svg><use xlink:href=[#a] xml:space=[preserve]></></>")
+        ("<svg $NS xmlns:i=\"urn:i\" i:v=\"1\"><i:view><g $NS/>text</i:view><g xmlns=\"\"/><g/></svg>", "<svg><g></></>"), ("<svg $NS><g xmlns=\"urn:x\"/><g/></svg>", "<svg><g></></>")
+        ("<svg $NS><\u{e9}/><\u{6f22}/><a\u{b7}/><?a?>\u{85}</svg>", "<svg><\u{e9}></><\u{6f22}></><a\u{b7}></>\u{85}</>"), ("<?xml version=\"1.1\"?><!DOCTYPE html><svg $NS/>", "<svg></>")
+    ] {
+        assert "$file: ${told(file)}" == "$file: $wanted"
+    }
+}
+
+test "a file with a mistake is refused" {
+    for (file, wanted) in [
+        ("", "NotXml"), ("text", "NotXml"), ("<svg $NS>", "NotXml"), ("<svg $NS></g>", "NotXml"), ("<svg $NS/><svg $NS/>", "NotXml"), ("<svg $NS/>a", "NotXml"), ("<svg $NS><rect></svg>", "NotXml"), ("<svg $NS a=\"1\" a=\"2\"/>", "NotXml"), ("<svg $NS a=\"1\"b=\"2\"/>", "NotXml")
+        // Recorded in Chromium, as everything here that is `NotXml` or `NotSvg`: names, characters and instructions.
+        ("<svg $NS><\u{d7}/></svg>", "NotXml"), ("<svg $NS><a\u{d7}/></svg>", "NotXml"), ("<svg $NS><\u{b7}/></svg>", "NotXml"), ("<svg $NS><a\u{2028}/></svg>", "NotXml"), ("<svg $NS><1a/></svg>", "NotXml"), ("<svg $NS>\u{fffe}</svg>", "NotXml"), ("<svg $NS><!--\u{1}--></svg>", "NotXml")
+        ("<svg $NS/><!DOCTYPE svg>", "NotXml"), ("<!DOCTYPE svg><!DOCTYPE svg><svg $NS/>", "NotXml"), ("<!DOCTYPE><svg $NS/>", "NotXml"), ("<svg $NS><?XML ?></svg>", "NotXml"), ("<svg $NS><?a+?></svg>", "NotXml"), ("<svg $NS>< g/></svg>", "NotXml"), ("<svg $NS><g></ g></svg>", "NotXml"), ("<svg $NS><g / ></svg>", "NotXml")
+        ("<svg $NS/><![CDATA[a]]>", "NotXml"), ("<svg $NS/>&#65;", "NotXml"), ("<svg $NS/>\u{0}", "NotXml"), ("<svg $NS><a:b:c/></svg>", "NotXml"), ("<svg $NS><g:/></svg>", "NotXml"), ("<svg $NS><!-- a ---></svg>", "NotXml"), ("<?xml version=\"2\"?><svg $NS/>", "NotXml"), ("<?xml version=\"1.0\" standalone=\"maybe\"?><svg $NS/>", "NotXml")
+        ("<svg $NS a=1/>", "NotXml"), ("<svg $NS a/>", "NotXml"), ("<svg $NS a=\"<\"/>", "NotXml"), ("<svg $NS a=\"1/>", "NotXml"), ("<svg $NS>&nbsp;</svg>", "NotXml"), ("<svg $NS>&#0;</svg>", "NotXml"), ("<svg $NS>&#xD800;</svg>", "NotXml"), ("<svg $NS>&#;</svg>", "NotXml"), ("<svg $NS>&#1114112;</svg>", "NotXml"), ("<svg $NS>&#65", "NotXml")
+        ("<svg $NS>]]></svg>", "NotXml"), ("<svg $NS>\u{1}</svg>", "NotXml"), ("<svg $NS><!-- a -- b --></svg>", "NotXml"), ("<svg $NS><!-- a", "NotXml"), ("<svg $NS><![CDATA[a", "NotXml"), (" <?xml version=\"1.0\"?><svg $NS/>", "NotXml"), ("<?xml encoding=\"utf-8\"?><svg $NS/>", "NotXml")
+        ("<svg $NS><a:g/></svg>", "NotXml"), ("<svg $NS a:b=\"1\"/>", "NotXml"), ("<svg $NS xmlns:a=\"\"/>", "NotXml"), ("<svg $NS xmlns:a=\"http://www.w3.org/1999/xlink\" xmlns:b=\"http://www.w3.org/1999/xlink\" a:href=\"1\" b:href=\"2\"/>", "NotXml")
+        ("<svg/>", "NotSvg"), ("<html xmlns=\"http://www.w3.org/1999/xhtml\"/>", "NotSvg"), ("<g $NS/>", "NotSvg")
+        ("<!DOCTYPE svg [<!ENTITY a \"b\">]><svg $NS/>", "Unsupported"), ("<?xml version=\"1.0\" encoding=\"latin1\"?><svg $NS/>", "Unsupported")
+    ] {
+        assert "$file: ${told(file).split(" ")[0]}" == "$file: $wanted"
+    }
+    let deep = "<svg $NS>"
+    for _ in 1..MAX_DEPTH { deep.push("<g>") }
+    assert told(deep).starts_with("NotXml") && told("$deep<g>").starts_with("TooLarge")
+    // Nothing is built from what is beyond a limit.
+    let many: fn(u64, str) -> str = { n, piece => std.text.join([piece.replace("#", "$i") for i in 0..n], "") }
+    assert !told("<svg $NS${many(MAX_ATTRIBUTES - 1, " a#=''")}/>").starts_with("TooLarge") && told("<svg $NS${many(MAX_ATTRIBUTES, " a#=''")}/>").starts_with("TooLarge")
+    let nested = "<svg $NS${many(100, " xmlns:a#='b'")}><g${many(100, " xmlns:b#='b'")}/></svg>"
+    assert told(nested).starts_with("TooLarge")
+    assert told("<svg $NS>${many(MAX_PARTS / 2, "<g/>")}</svg>").starts_with("TooLarge") && !told("<svg $NS>${many(MAX_PARTS / 2 - 2, "<g/>")}</svg>").starts_with("TooLarge")
+    assert (try read_document(Vec.filled<u8>(MAX_FILE + 1, 32))).err() == .Some(BadDocument { at: 0, mistake: .TooLarge })
+    assert (try read_document([60, 115, 233])).err() == .Some(BadDocument { at: 0, mistake: .Unsupported })
+}
+
+test "damaged files only fail" (seed: u64) {
+    let file = std.bytes.of_str("<?xml version=\"1.0\"?><!DOCTYPE svg><svg $NS a='&#65;'><!-- b --><g><text>c&amp;<![CDATA[d]]></text></g><?e f?></svg>")
+    let state = seed
+    for _ in 0..200 {
+        let bytes: Vec<u8> = [b for b in file]
+        for _ in 0..3 {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+            bytes[(state >> 33) % bytes.len()] = ((state >> 20) & 255).to_u8()
+        }
+        let cut = (state >> 40) % bytes.len()
+        for some in [bytes[..], bytes[0..cut]] {
+            // Either there is a picture, with as many ends as starts, or the mistake is in the file.
+            match try read_document(some) {
+                .Ok(parts) => {
+                    let depth = 0i64
+                    for p in parts { depth += if p is .Open { .. } { 1i64 } else if p == .Close { -1 } else { 0 } }
+                    assert parts.len() >= 2 && depth == 0
+                },
+                .Err(e) => assert e.at <= some.len(),
+            }
+        }
+    }
+}

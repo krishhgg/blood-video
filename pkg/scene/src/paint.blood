@@ -907,6 +907,18 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         p.push_clip(at, "<img>", less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l))
     }
     if p.is_on_page(raw) { p.seen += 1 }
+    if images[image].art is .Some(art) {
+        let before = p.layers
+        if is_round {
+            // One more than `MOST_OPEN_IN_A_BOX` counts.
+            p.layers += 1
+            p.check_depth(at, "border-radius")
+        }
+        p.artwork(at, art, images[image].url, x, y, w, h, raw.right - raw.left, raw.bottom - raw.top)
+        p.layers = before
+        if is_round { p.commands.push(.PopClip) }
+        return
+    }
     let number = p.resource(.Image, images[image].sha256)
     if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {

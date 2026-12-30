@@ -1,0 +1,371 @@
+/// Reads an SVG file: which elements it has, with their attributes and text.
+///
+/// "XML" is https://www.w3.org/TR/xml/, "Names" is https://www.w3.org/TR/xml-names/. A file with a mistake has no picture, as in a
+/// browser, so the first mistake ends reading. Nothing is fetched: a file that defines entities of its own is refused.
+namespace bvideo.svg
+
+@derive(Eq, Show)
+pub enum Part {
+    /// `at` is where the tag starts, in bytes. Attributes of XLink have the prefix `xlink:`, whatever the file calls it.
+    Open { name: str, attributes: Vec<(str, str)>, at: u64 },
+    Text(str),
+    Close,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mistake {
+    /// The file breaks a rule of XML.
+    NotXml
+    /// The first element is not an `<svg>` in the namespace of SVG.
+    NotSvg
+    /// Entities of its own, or not in UTF-8.
+    Unsupported
+    /// More than one of the limits below.
+    TooLarge
+}
+
+@derive(Copy, Eq, Show)
+pub struct BadDocument { pub at: u64, pub mistake: Mistake }
+
+/// Most bytes of a file.
+pub const MAX_FILE: u64 = 16777216
+
+/// Most elements in each other.
+pub const MAX_DEPTH: u64 = 256
+
+/// Most starts and ends of elements and pieces of text.
+pub const MAX_PARTS: u64 = 200000
+
+/// Most attributes of one element, and most prefixes at one place. Each is compared with all the others.
+pub const MAX_ATTRIBUTES: u64 = 128
+
+priv const SVG: str = "http://www.w3.org/2000/svg"
+
+priv const XLINK: str = "http://www.w3.org/1999/xlink"
+
+/// An element that is open. `bound` is how many prefixes were bound before it.
+priv struct Level { name: str, is_kept: bool, bound: u64 }
+
+priv fn wrong(r: Reader) -> BadDocument { BadDocument { at: r.at, mistake: .NotXml } }
+
+/// XML has fewer white characters than SVG.
+priv fn is_white(b: u8) -> bool { b == ' ' || b == '\t' || b == '\n' || b == '\r' }
+
+priv fn skip_white(mut r: Reader, bytes: [u8]) { while r.at < bytes.len() && is_white(bytes[r.at]) { r.at += 1 } }
+
+priv fn follows(r: Reader, bytes: [u8], word: str) -> bool {
+    if bytes.len() < r.at + word.len() { return false }
+    for i in 0..word.len() { if bytes[r.at + i] != word.byte(i) { return false } }
+    true
+}
+
+/// XML, 2.2: a file cannot have control characters, U+FFFE and U+FFFF. The bytes are known to be UTF-8.
+priv fn check_character(r: Reader, bytes: [u8]) -> () fails { BadDocument } {
+    let b = bytes[r.at]
+    if b < 32 && !is_white(b) { fail wrong(r) }
+    if b == 239 && bytes[r.at + 1] == 191 && bytes[r.at + 2] >= 190 { fail wrong(r) }
+}
+
+/// Goes behind the next `word`, and gives where it starts.
+priv fn skip_to(mut r: Reader, bytes: [u8], word: str) -> u64 fails { BadDocument } {
+    let start = r
+    while r.at < bytes.len() {
+        if follows(r, bytes, word) {
+            let found = r.at
+            r.at += word.len()
+            return found
+        }
+        check_character(r, bytes)?
+        r.at += 1
+    }
+    fail wrong(start)
+}
+
+priv fn words(bytes: [u8], from: u64, to: u64) -> str fails { BadDocument } {
+    let out: Vec<u8> = []
+    for i in from..to { out.push(bytes[i]) }
+    std.text.from_utf8(out) catch { _ => fail BadDocument { at: from, mistake: .Unsupported } }
+}
+
+/// The first and the last of the characters outside of ASCII with which a name can start. XML, 2.3.
+priv const NAME_STARTS: [(u32, u32); 12] = [
+    (0xC0, 0xD6), (0xD8, 0xF6), (0xF8, 0x2FF), (0x370, 0x37D), (0x37F, 0x1FFF), (0x200C, 0x200D), (0x2070, 0x218F), (0x2C00, 0x2FEF),
+    (0x3001, 0xD7FF), (0xF900, 0xFDCF), (0xFDF0, 0xFFFD), (0x10000, 0xEFFFF),
+]
+
+/// XML, 2.3.
+priv fn read_name(mut r: Reader, bytes: [u8]) -> str fails { BadDocument } {
+    let from = r.at
+    while r.at < bytes.len() {
+        let b = bytes[r.at]
+        let starts = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b == ':' || b >= 128
+        if !starts && (r.at == from || !((b >= '0' && b <= '9') || b == '-' || b == '.')) { break }
+        r.at += 1
+    }
+    if r.at == from { fail wrong(r) }
+    let name = words(bytes, from, r.at)?
+    let is_first = true
+    for c in name.chars() {
+        let code = c
+        let is_inside = code == 0xB7 || (code >= 0x300 && code <= 0x36F) || code == 0x203F || code == 0x2040
+        if code >= 128 && !(is_inside && !is_first) && !NAME_STARTS.any({ part => code >= part.0 && code <= part.1 }) { fail BadDocument { at: from, mistake: .NotXml } }
+        is_first = false
+    }
+    name
+}
+
+/// Adds a character as UTF-8.
+priv fn push_utf8(mut out: Vec<u8>, c: u64) {
+    if c < 128 { out.push(c.to_u8()); return }
+    let more = if c < 2048 { 1u64 } else if c < 65536 { 2 } else { 3 }
+    let first = if more == 1 { 192u64 } else if more == 2 { 224 } else { 240 }
+    out.push((first + (c >> (6 * more))).to_u8())
+    for i in 0..more { out.push((128 + ((c >> (6 * (more - 1 - i))) & 63)).to_u8()) }
+}
+
+/// Reads what stands behind a `&`. XML, 4.1 and 4.6.
+priv fn read_reference(mut r: Reader, bytes: [u8], mut out: Vec<u8>) -> () fails { BadDocument } {
+    let start = r
+    r.at += 1
+    for (name, c) in [("lt;", 60u64), ("gt;", 62), ("amp;", 38), ("quot;", 34), ("apos;", 39)] {
+        if follows(r, bytes, name) {
+            r.at += name.len()
+            push_utf8(mut out, c)
+            return
+        }
+    }
+    if !follows(r, bytes, "#") { fail wrong(start) }
+    r.at += 1
+    let is_hex = follows(r, bytes, "x")
+    if is_hex { r.at += 1 }
+    let (c, digits) = (0u64, 0u64)
+    while r.at < bytes.len() && bytes[r.at] != ';' {
+        let b = bytes[r.at]
+        let digit = if b >= '0' && b <= '9' { b.to_u64() - 48 } else if is_hex && b >= 'a' && b <= 'f' { b.to_u64() - 87 } else if is_hex && b >= 'A' && b <= 'F' { b.to_u64() - 55 } else { fail wrong(start) }
+        c = c * (if is_hex { 16 } else { 10 }) + digit
+        if c > 1114111 { fail wrong(start) }
+        digits += 1
+        r.at += 1
+    }
+    let is_char = c == 9 || c == 10 || c == 13 || (c >= 32 && c < 55296) || (c >= 57344 && c != 65534 && c != 65535)
+    if digits == 0 || r.at == bytes.len() || !is_char { fail wrong(start) }
+    r.at += 1
+    push_utf8(mut out, c)
+}
+
+/// Adds the byte at `r` as it counts in text: all ends of lines are one `\n`. XML, 2.2 and 2.11.
+priv fn read_byte(mut r: Reader, bytes: [u8], mut out: Vec<u8>) -> () fails { BadDocument } {
+    check_character(r, bytes)?
+    let b = bytes[r.at]
+    r.at += 1
+    if b == '\r' {
+        if r.at < bytes.len() && bytes[r.at] == '\n' { r.at += 1 }
+        out.push(10)
+    } else { out.push(b) }
+}
+
+priv fn finished(out: Vec<u8>, at: u64) -> str fails { BadDocument } { std.text.from_utf8(out) catch { _ => fail BadDocument { at, mistake: .Unsupported } } }
+
+/// The value of an attribute, with its quotes. XML, 3.3.3: white space in it becomes spaces.
+priv fn read_value(mut r: Reader, bytes: [u8]) -> str fails { BadDocument } {
+    let start = r
+    if r.at == bytes.len() || (bytes[r.at] != '"' && bytes[r.at] != '\'') { fail wrong(r) }
+    let quote = bytes[r.at]
+    r.at += 1
+    let out: Vec<u8> = []
+    while r.at < bytes.len() && bytes[r.at] != quote {
+        if bytes[r.at] == '<' { fail wrong(r) }
+        if bytes[r.at] == '&' { read_reference(mut r, bytes, mut out)?; continue }
+        read_byte(mut r, bytes, mut out)?
+        let last = out.len() - 1
+        if is_white(out[last]) { out[last] = 32 }
+    }
+    if r.at == bytes.len() { fail wrong(start) }
+    r.at += 1
+    finished(out, start.at)?
+}
+
+/// ` name="value"` as often as it is there, and the white space behind.
+priv fn read_attributes(mut r: Reader, bytes: [u8]) -> Vec<(str, str)> fails { BadDocument } {
+    let out: Vec<(str, str)> = []
+    loop {
+        let before = r.at
+        skip_white(mut r, bytes)
+        if r.at == bytes.len() || holds_byte("/>?", bytes[r.at]) { return out }
+        if r.at == before { fail wrong(r) }
+        let start = r
+        if out.len() == MAX_ATTRIBUTES { fail BadDocument { at: r.at, mistake: .TooLarge } }
+        let name = read_name(mut r, bytes)?
+        if out.any({ a => a.0 == name }) { fail wrong(start) }
+        skip_white(mut r, bytes)
+        if !follows(r, bytes, "=") { fail wrong(r) }
+        r.at += 1
+        skip_white(mut r, bytes)
+        out.push((name, read_value(mut r, bytes)?))
+    }
+}
+
+priv fn holds_byte(list: str, b: u8) -> bool {
+    for i in 0..list.len() { if list.byte(i) == b { return true } }
+    false
+}
+
+/// `prefix:name` in its parts. The prefix is empty if there is none.
+priv fn parts_of_name(name: str) -> Option<(str, str)> {
+    let part = name.split(":")
+    if part.len() == 1 { return .Some(("", name.clone())) }
+    if part.len() != 2 || part[0].is_empty() || part[1].is_empty() { return .None }
+    .Some((part[0].clone(), part[1].clone()))
+}
+
+/// What a prefix stands for here, the innermost first. Names, 3 and 6.
+priv fn bound_to(bindings: Vec<(str, str)>, prefix: str) -> Option<str> {
+    for i in 0..bindings.len() {
+        let (name, space) = bindings[bindings.len() - 1 - i].clone()
+        if name == prefix { return .Some(space) }
+    }
+    if prefix.is_empty() { .Some("") } else { .None }
+}
+
+/// Reads a file. The first part is the outer `<svg>`, and the last one closes it. Elements that are not of SVG are left out with all that
+/// is in them, and so are comments, instructions and attributes with other prefixes.
+pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
+    if bytes.len() > MAX_FILE { fail BadDocument { at: 0, mistake: .TooLarge } }
+    if (try std.text.from_utf8(bytes.to_vec())) is .Err(_) { fail BadDocument { at: 0, mistake: .Unsupported } }
+    let r = Reader { at: 0 }
+    let out: Vec<Part> = []
+    let open: Vec<Level> = []
+    let bindings: Vec<(str, str)> = [("xml", "xml")]
+    let (has_root, has_type) = (false, false)
+    let text: Vec<u8> = []
+    if bytes.len() >= 3 && bytes[0] == 239 && bytes[1] == 187 && bytes[2] == 191 { r.at = 3 }
+    if follows(r, bytes, "<?xml") && r.at + 5 < bytes.len() && is_white(bytes[r.at + 5]) {
+        r.at += 5
+        let start = r
+        let said = read_attributes(mut r, bytes)?
+        if !follows(r, bytes, "?>") || said.is_empty() || said[0].0 != "version" || !said[0].1.starts_with("1.") { fail wrong(start) }
+        for (name, value) in said { if name == "standalone" && !holds_word(["yes", "no"], value) { fail wrong(start) } }
+        for (name, value) in said { if name == "encoding" && !holds_word(["utf-8", "us-ascii"], value.lower()) { fail BadDocument { at: start.at, mistake: .Unsupported } } }
+        r.at += 2
+    }
+    while r.at < bytes.len() {
+        if out.len() >= MAX_PARTS { fail BadDocument { at: r.at, mistake: .TooLarge } }
+        let start = r
+        let is_kept = !open.is_empty() && open[open.len() - 1].is_kept
+        if bytes[r.at] != '<' {
+            if open.is_empty() {
+                if !is_white(bytes[r.at]) { fail wrong(r) }
+                r.at += 1
+            } else if bytes[r.at] == '&' { read_reference(mut r, bytes, mut text)? } else {
+                if follows(r, bytes, "]]>") { fail wrong(r) }
+                read_byte(mut r, bytes, mut text)?
+            }
+            continue
+        }
+        if follows(r, bytes, "<!--") {
+            r.at += 4
+            let _ = skip_to(mut r, bytes, "--")?
+            // XML, 2.5: two dashes only at the end.
+            if !follows(r, bytes, ">") { fail wrong(r) }
+            r.at += 1
+            continue
+        }
+        if follows(r, bytes, "<![CDATA[") {
+            if open.is_empty() { fail wrong(r) }
+            r.at += 9
+            while !follows(r, bytes, "]]>") {
+                if r.at >= bytes.len() { fail wrong(start) }
+                read_byte(mut r, bytes, mut text)?
+            }
+            r.at += 3
+            continue
+        }
+        if follows(r, bytes, "<?") {
+            r.at += 2
+            if read_name(mut r, bytes)?.lower() == "xml" || (!follows(r, bytes, "?>") && (r.at == bytes.len() || !is_white(bytes[r.at]))) { fail wrong(start) }
+            let _ = skip_to(mut r, bytes, "?>")?
+            continue
+        }
+        if follows(r, bytes, "<!DOCTYPE") {
+            if has_root || has_type { fail wrong(r) }
+            has_type = true
+            r.at += 9
+            let before = r.at
+            skip_white(mut r, bytes)
+            if r.at == before { fail wrong(r) }
+            let _ = read_name(mut r, bytes)?
+            while r.at < bytes.len() && bytes[r.at] != '>' {
+                if bytes[r.at] == '[' { fail BadDocument { at: r.at, mistake: .Unsupported } }
+                let quote = bytes[r.at]
+                r.at += 1
+                if quote == '"' || quote == '\'' { let _ = skip_to(mut r, bytes, if quote == '"' { "\"" } else { "'" })? }
+            }
+            if r.at == bytes.len() { fail wrong(start) }
+            r.at += 1
+            continue
+        }
+        // Here an element starts or ends, so the text before it is whole.
+        if !text.is_empty() {
+            if is_kept { out.push(.Text(finished(text, start.at)?)) }
+            text = []
+        }
+        if follows(r, bytes, "</") {
+            r.at += 2
+            let name = read_name(mut r, bytes)?
+            skip_white(mut r, bytes)
+            if !follows(r, bytes, ">") || open.is_empty() || open[open.len() - 1].name != name { fail wrong(start) }
+            r.at += 1
+            bindings.truncate(open[open.len() - 1].bound)
+            open.truncate(open.len() - 1)
+            if is_kept { out.push(.Close) }
+            continue
+        }
+        r.at += 1
+        if open.is_empty() && has_root { fail wrong(start) }
+        let name = read_name(mut r, bytes)?
+        let written = read_attributes(mut r, bytes)?
+        let is_empty = follows(r, bytes, "/>")
+        if !is_empty && !follows(r, bytes, ">") { fail wrong(r) }
+        r.at += if is_empty { 2 } else { 1 }
+        let bound = bindings.len()
+        for (key, value) in written {
+            let .Some((prefix, local)) = parts_of_name(key) else { fail wrong(start) }
+            if prefix.is_empty() && local == "xmlns" { bindings.push(("", value.clone())) }
+            if prefix == "xmlns" {
+                // Names, 3: only the default can be taken back.
+                if value.is_empty() || local == "xmlns" || local == "xml" { fail wrong(start) }
+                bindings.push((local, value.clone()))
+            }
+        }
+        if bindings.len() > MAX_ATTRIBUTES { fail BadDocument { at: start.at, mistake: .TooLarge } }
+        let .Some((prefix, local)) = parts_of_name(name) else { fail wrong(start) }
+        let .Some(space) = bound_to(bindings, prefix) else { fail wrong(start) }
+        let is_svg = space == SVG
+        if !has_root && !(is_svg && local == "svg") { fail BadDocument { at: start.at, mistake: .NotSvg } }
+        let keeps = is_svg && (is_kept || !has_root)
+        has_root = true
+        let attributes: Vec<(str, str)> = []
+        for (key, value) in written {
+            let .Some((before, own)) = parts_of_name(key) else { fail wrong(start) }
+            if before == "xmlns" || (before.is_empty() && own == "xmlns") { continue }
+            if before.is_empty() { attributes.push((own, value.clone())); continue }
+            let .Some(space) = bound_to(bindings, before) else { fail wrong(start) }
+            let whole = if space == XLINK { "xlink:$own" } else if space == "xml" { "xml:$own" } else { continue }
+            // Names, 6.3: two prefixes for the same name.
+            if attributes.any({ a => a.0 == whole }) { fail wrong(start) }
+            attributes.push((whole, value.clone()))
+        }
+        if keeps { out.push(.Open { name: local, attributes, at: start.at }) }
+        if is_empty {
+            bindings.truncate(bound)
+            if keeps { out.push(.Close) }
+        } else {
+            if open.len() == MAX_DEPTH { fail BadDocument { at: start.at, mistake: .TooLarge } }
+            open.push(Level { name, is_kept: keeps, bound })
+        }
+    }
+    if !has_root || !open.is_empty() { fail wrong(r) }
+    out
+}
+
+priv fn holds_word(list: [str], word: str) -> bool { list.any({ w => w == word }) }

@@ -484,6 +484,14 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
     ([segment_of(s) for s in bvideo.svg.rect(own.x, own.y, own.width, own.height, .None, .None).segments], .Some(own))
 }
 
+/// The transform of a `viewBox` in an `<svg>` of this size, which is not rounded, and what percentages refer to. SVG 2, 8.2 for
+/// `xMidYMid meet`, and 8.9.
+priv fn placing(view: Option<[f64; 4]>, width: f64, height: f64) -> ([f64; 6], (f64, f64)) {
+    let .Some(v) = view else { return (SAME_PLACE, (width, height)) }
+    let scale = std.f64.min(width / v[2], height / v[3])
+    ([scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale], (v[2], v[3]))
+}
+
 /// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
 /// They are cut off at whole pixels. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
 fn Painter.drawing(mut p: Painter, faces: Vec<Face>, at: u64) {
@@ -497,17 +505,7 @@ fn Painter.drawing(mut p: Painter, faces: Vec<Face>, at: u64) {
     let is_on_page = p.is_on_page(whole)
     if is_on_page { p.seen += 1 }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
-    // SVG 2, 8.2, for `xMidYMid meet`, with the size before it is rounded.
-    let m = [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0]
-    let (width, height) = (raw.right - raw.left, raw.bottom - raw.top)
-    // What percentages refer to: SVG 2, 8.9.
-    let (whole_width, whole_height) = (width, height)
-    if d.view is .Some(v) {
-        whole_width = v[2]
-        whole_height = v[3]
-        let scale = std.f64.min(width / v[2], height / v[3])
-        m = [scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale]
-    }
+    let (m, percent_of) = placing(d.view, raw.right - raw.left, raw.bottom - raw.top)
     let (left, top, _, _) = p.edges(at)
     let (border, padding) = (p.placed[at].border, p.placed[at].padding)
     let (start_x, start_y) = (left + (border.left + padding.left).to_f64() / 64.0, top + (border.top + padding.top).to_f64() / 64.0)
@@ -528,7 +526,7 @@ fn Painter.drawing(mut p: Painter, faces: Vec<Face>, at: u64) {
         p.layers += 1
         p.check_depth(at, "border-radius")
     }
-    p.marks(faces, at, d.marks, d.tiles, d.fades, m, page, (whole_width, whole_height), is_on_page)
+    p.marks(faces, at, d.marks, d.tiles, d.fades, m, page, percent_of, is_on_page)
     p.layers = before
     if is_double { p.commands.push(.PopClip) }
     p.commands.push(.PopClip)

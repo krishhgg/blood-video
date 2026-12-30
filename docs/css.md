@@ -183,6 +183,7 @@ Drawn with the warning BV5013:
 | A line with a gradient around a `<rect>` in an `<svg>`, if an edge of the line lies between two pixels | The pixels along the edges. With lines in one colour they were 28 of 255 steps off at the median, and up to 224 if the drawing is stretched. Lines in one colour are drawn in another way and have no warning. See [lines around a rectangle](drawing.md#lines-around-a-rectangle). |
 | An upright `<pattern>` that is not as large on the page as its small picture, if a column or a row of pixels lies exactly on one of that picture | A browser can take the pixels beside it, all along the line. Of 160 random patterns 9 had such a line. In 8 it was right, and in one 125 of its 240 pixels were up to 74 of 255 steps off. See [patterns](drawing.md#patterns). |
 | A `<pattern>` with a side that is a whole number of pixels under a scale or a turn, but only after rounding, as 30 px at a scale of 0.9, or 30 px turned by 6 degrees. Not if it is upright at a scale of 1, 1.5 or 2, which has no rounding | A browser can repeat a picture that is one pixel larger. Of 80 recorded patterns 40 were of this kind. In 3 of them that was so, and up to a fifth of their pixels were up to 44 of 255 steps off. |
+| An SVG file in an `<img>` under a transform, if its edge lies between two pixels | Only pixels along that edge, and only if something in the file reaches it. In 200 random files on Linux x86-64 we compared Chromium with itself, with the same drawing written into the page. Of 120 upright files without a scale, 118 are equal, one is 1 or 2 steps off and one has 3 pixels up to 7 of 255 off. Of 40 scaled ones 19 were more than 2 steps off, and all 40 turned ones were, with up to 319 pixels and up to 169 of 255. |
 | A line with dashes in an `<svg>`, if a dash begins or ends somewhere along a curve or an arc | Most of these dashes are fine, some are not, and the warning does not mean that this one is wrong. A dash can sit a little further along the line than in a browser. See [the numbers](#dashes-on-curves). There is no warning if all of the curve is one dash, so also not for the last frame of a line that draws itself, and none for straight lines. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
@@ -281,6 +282,19 @@ A browser takes a curve for a little shorter than it is, and we take its exact l
 | Curves of 200 to 800 px, 147 of 300 dashes shorter than 20 px (6104) | 4 of 300 | 0.9066 |
 
 So the size of the curve alone does not make it safe: the four in the last row are three circles and a quadratic curve with dashes of 10 to 17 px. We tried a border at a length of 8 px, and it did not hold. That is why the warning has no such border.
+
+## SVG files
+
+An `<img>` can show an SVG file of the project. It is drawn as shapes at every size, like an [inline `<svg>`](#inline-svg), with the same elements, attributes and limits. A report names the file and the line, and has the place of the `<img>` in the project.
+
+- **Its place.** The drawing is laid out in the size of the `<img>`, then stretched to its box in whole pixels and cut off there. If the file has a `viewBox`, the drawing keeps its ratio and lies in the middle. Without one it is stretched from the `width` and `height` in the file. A side that the file does not give is not stretched.
+- **Its size.** `width` and `height` in the file give the natural size, or one of them and the ratio of the `viewBox`. A percentage in the file counts as if it were not there. With only a `viewBox` the `<img>` is as wide as the space around it, and without anything it is 300 by 150 px. In 23,520 recorded layouts none is refused and none is more than 1/32 px off, and 2,882 are 1/64 or 1/32 px off.
+- **Nothing of the page reaches into the file.** `currentcolor` is black, and `fill` or fonts of the page do not count. Scripts in a file do not run, and a `class` does nothing.
+- **Reported by name:** `<style>`, `<text>` and `<image>` in a file (BV3020), and an SVG file in an `<image>` (BV5010). A file with a mistake in its XML or without `xmlns="http://www.w3.org/2000/svg"` cannot be read (BV5012), and a browser shows nothing for it. A file with entities of its own (`<!ENTITY`) or not in UTF-8 cannot be read either, though a browser may show it.
+- **Limits:** 16 MiB for a file, 256 elements in each other, 200,000 starts and ends of elements and pieces of text, and 128 attributes on one element. They are checked before anything is drawn (BV5012).
+- **Under a transform** its edge can lie between two pixels. A browser then cuts the drawing in a way that we do not know, so there is a warning (BV5013).
+
+The rules are recorded in `pkg/scene/testdata/svg-files.txt` and `svg-file-sizes.txt`, from Linux x86-64.
 
 ## What elements start with
 

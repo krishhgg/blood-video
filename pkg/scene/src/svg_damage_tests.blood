@@ -1,0 +1,97 @@
+/// SVG files that are damaged at random, from a seed. Whatever a file says, it is refused, or reported, or drawn with a list of commands
+/// that keeps the rules of the contract, and soon. `blood test pkg/scene -k "damaged at random" --seeds N` tries more.
+namespace bvideo.scene
+
+priv const DAMAGED_FILES: u64 = 100
+/// Far more than these files of 1 KB need.
+priv const MOST_TIME: u64 = 2_000_000_000
+
+/// What stands in place of a number, or anywhere.
+priv const ODD_NUMBERS: [str; 16] = ["0", "-1", "1e39", "-1e39", "1e-40", "999999999999", "0.0000001", "33554432", "16777217", "-0", "NaN", "1e999", "50%", "-50%", "3px", "2em"]
+priv const ODD_PIECES: [str; 24] = [
+    "<g>", "</g>", "<rect width='9' height='9'/>", "<use href='#sea'/>", "<svg>", "</svg>", "<!--", "-->", "<![CDATA[", "]]>", "&#x1F600;", "&amp;", "&a;", " fill='url(#sea)'", " stroke='url(#tile)'", " clip-path='url(#cut)'",
+    " filter='url(#soft)'", " opacity='.5'", " transform='scale(0)'", " transform='scale(1e5) rotate(7)'", " id='sea'", " xmlns:a='b'", " stroke-dasharray='0 0.001'", "M0 0A1 1 0 0 1 1e9 1e9",
+]
+
+/// Every kind of element that is drawn.
+priv const RICH: str = r#"
+<svg xmlns='http://www.w3.org/2000/svg' xmlns:l='http://www.w3.org/1999/xlink' width='60' height='40' viewBox='0 0 60 40'><defs>
+<linearGradient id='sea' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#1b4d5c'/><stop offset='1' stop-color='red' stop-opacity='.3'/></linearGradient>
+<radialGradient id='sun' gradientUnits='userSpaceOnUse' cx='30' cy='20' r='18' fx='25' fy='15'><stop offset='.2' stop-color='#fff'/><stop offset='.9' stop-color='#000'/></radialGradient>
+<pattern id='tile' width='6' height='5' patternUnits='userSpaceOnUse'><rect width='3' height='2'/></pattern>
+<clipPath id='cut'><circle cx='30' cy='20' r='15'/></clipPath><filter id='soft' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='2'/></filter></defs>
+<rect width='60' height='40' fill='url(#sea)'/><rect x='5' y='5' width='20' height='10' fill='url(#tile)'/><circle cx='40' cy='12' r='8' fill='url(#sun)' stroke='#123' stroke-width='2' stroke-dasharray='4 3'/>
+<g clip-path='url(#cut)' opacity='.7'><path d='M4 30C10 5 20 45 30 20S50 0 55 35Z' style='fill:none;stroke:blue;stroke-width:3'/><ellipse cx='20' cy='30' rx='9' ry='4' filter='url(#soft)'/></g>
+<g transform='translate(3 4) rotate(12) scale(1.5)'><polygon points='1,1 9,2 5,8'/><line x1='0' y1='0' x2='9' y2='9' stroke='#0a0'/><rect rx='2' x='3' width='9' height='6'/><rect x='50%' width='10%' height='6'/></g></svg>
+"#
+
+/// Puts `piece` in place of the bytes from `from` to `to`.
+priv fn spliced(b: [u8], from: u64, to: u64, piece: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for x in b[0..from] { out.push(x) }
+    for x in piece { out.push(x) }
+    for x in b[to..] { out.push(x) }
+    out
+}
+
+/// One damage. Most of them change a number or an attribute, so that the file can still be read and its values go further.
+priv fn damaged(b: [u8], mut state: u64) -> Vec<u8> {
+    let at = next_random(mut state) % b.len()
+    let is_digit: fn(u8) -> bool = { x => x >= 48 && x <= 57 }
+    match next_random(mut state) % 10 {
+        0 => spliced(b, at, at + 1, [(next_random(mut state) & 255).to_u8()]),
+        1 => spliced(b, at, at, std.bytes.of_str(ODD_PIECES[next_random(mut state) % ODD_PIECES.len()])),
+        // A piece of it a second time, or left out.
+        2 => {
+            let end = std.num.min(at + next_random(mut state) % 200, b.len())
+            spliced(b, at, if next_random(mut state) % 2 == 0 { at } else { end }, if next_random(mut state) % 2 == 0 { b[at..end] } else { b[at..at] })
+        },
+        // An attribute behind the name of an element.
+        3 | 4 => {
+            let from = at
+            while from + 1 < b.len() && !(b[from] == '<' && b[from + 1] >= 'a' && b[from + 1] <= 'z') { from += 1 }
+            from += 1
+            while from < b.len() && b[from] >= 'A' && b[from] <= 'z' { from += 1 }
+            if from >= b.len() { return b.to_vec() }
+            spliced(b, from, from, std.bytes.of_str(ODD_PIECES[13 + next_random(mut state) % 10]))
+        },
+        // A number, but not one in a colour or in the name of the namespace, which end sooner.
+        _ => {
+            let from = at
+            while from < b.len() && !(is_digit(b[from]) && from > 0 && !is_digit(b[from - 1]) && b[from - 1] != '#' && b[from - 1] != '/' && !(b[from - 1] >= 'a' && b[from - 1] <= 'z')) { from += 1 }
+            let to = from
+            while to < b.len() && is_digit(b[to]) { to += 1 }
+            spliced(b, from, to, std.bytes.of_str(ODD_NUMBERS[next_random(mut state) % ODD_NUMBERS.len()]))
+        },
+    }
+}
+
+test "SVG files damaged at random are refused, reported or drawn by the rules" (seed: u64) {
+    provide { std.sys.Host } {
+        let state = 0x9E37_79B9_7F4A_7C15 ^ (seed + 1)
+        let wholes: Vec<Vec<u8>> = [std.bytes.of_str(RICH.trim()), std.sys.Fs.read("fixtures/layout/badge.svg")?, std.sys.Fs.read("fixtures/layout/leaf.svg")?]
+        // Whole, all of them are drawn. A dash along a curve has a warning.
+        for whole in wholes { assert holds(["", "BV5013 stroke-dasharray in a.svg, line 6"], reports_of(shown_file(read_svg("a.svg", whole)?, "width: 90px")?)) }
+        let (refused, reported, drawn) = (0u64, 0u64, 0u64)
+        for _ in 0..DAMAGED_FILES {
+            let bad = wholes[next_random(mut state) % wholes.len()].clone()
+            for _ in 0..1 + next_random(mut state) % 3 { bad = damaged(bad, mut state) }
+            let style = ["", "width: 90px", "height: 33.3px", "width: 100px; height: 20px; border-radius: 9px", "position: absolute; left: 7.7px; opacity: 0.5", "max-width: 10%"][next_random(mut state) % 6]
+            let around = ["display: flex", "display: flex; transform: rotate(9deg) scale(1.3)", "position: absolute; width: 50px; overflow: hidden"][next_random(mut state) % 3]
+            let start = std.sys.Clock.now()
+            match try read_svg("a.svg", bad) {
+                .Err(_) => refused += 1,
+                .Ok(file) => {
+                    let painted = shown_file(file, style, around)?
+                    if !painted.found.list.any({ d => d.severity == .Error }) {
+                        assert (try painted.list.encode()).is_ok()
+                        drawn += 1
+                    } else { reported += 1 }
+                },
+            }
+            assert std.sys.Clock.now() - start < MOST_TIME
+        }
+        // So that a search that tries nothing is seen.
+        assert refused >= 1 && reported >= 1 && drawn >= 1 || "$refused refused, $reported reported, $drawn drawn" == ""
+    }
+}

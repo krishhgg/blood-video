@@ -103,6 +103,10 @@ priv fn picture_of(n: Node, matrix: [f64; 6], is_tile: bool, images: Vec<ImageFa
     }
     for i in 0..images.len() {
         if images[i].url != address { continue }
+        if images[i].art.is_some() {
+            found.error("BV5010", "<image href=\"$address\">", "an SVG file in an <svg> is not supported yet", n.source, "Write its shapes into this <svg>, or save it as a PNG.")
+            return .None
+        }
         let (width, height) = (images[i].width.to_f64(), images[i].height.to_f64())
         if width == 0.0 || height == 0.0 { return .None }
         let place = place_of_image(n, width, height)
