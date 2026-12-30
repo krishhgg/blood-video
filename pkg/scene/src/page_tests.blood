@@ -364,13 +364,13 @@ test "the work of a line grows evenly with its elements" {
         let fonts = faces()?
         assert_grows_evenly(fonts, "font-size: 0; white-space: nowrap", "<span>A</span>")?
         let image = "<img src=\"lantern.png\" style=\"width: 9px\" />"
-        for one in [image, "a $image", "<span>$image</span>", "a<br />$image"] {
+        for one in ["$image", "a $image", "<span>$image</span>", "a<br />$image"] {
             assert_grows_evenly(fonts, "width: 1px", one)?
             assert_grows_evenly(fonts, "width: 90px", one)?
             assert_grows_evenly(fonts, "white-space: nowrap", one)?
         }
-        // Lines without any text.
-        assert_grows_evenly(fonts, "line-height: 1px", "<span></span><br />")?
+        // Empty elements have places, but no text.
+        for one in ["<span></span><br />", "<br /><span></span>", "<span><br /></span>", "a<span></span><br />", "<span></span>$image<br />"] { assert_grows_evenly(fonts, "line-height: 1px", one)? }
     }
 }
 

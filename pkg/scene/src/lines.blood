@@ -15,9 +15,9 @@ pub struct Piece {
     /// Where the text of the node starts on this line, also if other files set the first part of it.
     pub x: i64
     pub baseline: i64
-    /// From `x` to the end of this piece.
     /// Top of the line.
     pub line: i64
+    /// From `x` to the end of this piece.
     pub width: i64
     /// Positions count from `x` and the baseline.
     pub glyphs: Vec<font.Glyph>
@@ -219,9 +219,10 @@ priv fn end_of(part: Part) -> u64 {
     match part { .Text { to, .. } | .Image { to, .. } => to, .Open { at, .. } | .Close { at } | .Blank { at } | .Box { at, .. } => at }
 }
 
-/// Whether this is text or an image that starts after a place. Nothing from there on matters for a line that ends
-/// at that place.
-priv fn begins_after(part: Part, at: u64) -> bool { if part is .Text { from, .. } | .Image { from, .. } { from > at } else { false } }
+/// Whether this starts after a place. Nothing from there on matters for a line that ends at that place.
+priv fn begins_after(part: Part, at: u64) -> bool {
+    match part { .Text { from, .. } | .Image { from, .. } => from > at, _ => end_of(part) > at }
+}
 
 /// Where the next line starts.
 priv struct Cursor {
