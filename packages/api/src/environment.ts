@@ -3,6 +3,7 @@ import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { setFaceSource } from "./canvas-font.ts";
 import { utcDates } from "./dates.ts";
+import { facesFor } from "./font-match.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
@@ -713,6 +714,15 @@ export const fontSet = {
     return true;
   },
   has: (face: FontFace) => faces.has(face),
+  /**
+   * https://drafts.csswg.org/css-font-loading/#font-face-set-load. It gives only faces that the project added, so an empty list or an error
+   * never becomes "the font is there".
+   */
+  async load(font: string, text = " "): Promise<FontFace[]> {
+    const found = facesFor([...faces], String(font), String(text));
+    if (typeof found === "string") return refuse("browserGlobal", `document.fonts.load(${JSON.stringify(String(font))})`, found, "Load the font with FontFace or loadFont() before, and wait for that.");
+    return Promise.all(found.map((face) => face.load()));
+  },
   get ready() {
     return Promise.allSettled([...faces].map((face) => face.loaded)).then(() => pageFonts);
   },
@@ -742,7 +752,7 @@ export function only(name: string, known: object, message: string, fix: string, 
   parts.add(made);
   return made;
 }
-const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
+const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace, document.fonts.add() and document.fonts.load().");
 
 const NO_BROWSER = "there is no browser page";
 const USE_ELEMENTS = "Return the elements from the component instead.";

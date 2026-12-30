@@ -13,7 +13,8 @@ const inPage = async (cases, url) => {
   const answers = [];
   for (const { faces, asks } of cases) {
     const found = [];
-    for (const [text, sample] of asks) {
+    for (const [text, given] of asks) {
+      const sample = given ?? undefined; // JSON made it null.
       // New ones for each ask, so that none is loaded before.
       const made = faces.map(([family, weight, style, unicodeRange]) => new FontFace(family, `url(${url})`, { weight, style, ...(unicodeRange && { unicodeRange }) }));
       for (const face of made) document.fonts.add(face);

@@ -1,10 +1,12 @@
 // Fonts that a project asks for while it loads. Everything that waits for them is part of loading, so no frame may depend on it.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { facesFor } from "../src/font-match.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { CASES } from "./fixtures/fonts-load/cases.mjs";
 import { ask, frame, type Host, type ReplayedNode, Replayer } from "./engine-host.ts";
 
 const PROJECT = `// @ts-nocheck
@@ -165,3 +167,47 @@ test("a mistake from before an unanswered font is reported with every request", 
       assert.deepEqual([status, diagnostics.map(({ code }) => code)], ["failed", ["BV3007", "BV4002"]], `${engine}, frame ${at}`);
     }
   }));
+
+test("document.fonts.load() takes the faces that a browser takes", () => {
+  const { answers } = JSON.parse(readFileSync(new URL("observed-fonts-load.json", import.meta.url), "utf8")) as { answers: { places: number[]; isLoaded: boolean }[][] };
+  for (const [at, { faces, asks }] of CASES.entries()) {
+    const added = faces.map(([family, weight, style, unicodeRange = "U+0-10FFFF"]) => ({ family, weight, style, stretch: "normal", unicodeRange }));
+    for (const [place, [font, text, expected]] of asks.entries()) {
+      assert.deepEqual(answers[at]![place], { places: expected, isLoaded: true }, `the browser for ${font}`);
+      const found = facesFor(added, font, text ?? " ");
+      assert.deepEqual(typeof found === "string" ? found : found.map((face) => added.indexOf(face)), expected, `${font} ${text}`);
+    }
+  }
+});
+
+test("document.fonts.load() has a reason if it does not know the answer", () => {
+  const face = { family: "A", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
+  const reason = (font: string, ...more: object[]) => facesFor([face, ...more.map((one) => ({ ...face, ...one }))], font, " ");
+  for (const [font, words] of [["1px B", "the name B"], ["1px A, B", "the name B"], ["1px 'serif'", "the name serif"], ["A", "do not read"], ["1em A", "do not read"], ["oblique 1px A", "do not read"]] as const) assert.match(String(reason(font)), new RegExp(words), font);
+  for (const odd of [{ style: "oblique" }, { stretch: "50%" }, { weight: "lighter" }, { weight: "1001" }, { unicodeRange: "U+4?-5" }, { unicodeRange: "A" }, { unicodeRange: "U+110000" }]) assert.match(String(reason("1px A", odd)), /do not compare/, JSON.stringify(odd));
+  assert.match(String(reason("1px A", { weight: "100 900" })), /equally near/);
+  assert.match(String(reason("1px serif", { family: "serif" })), /the name serif/);
+});
+
+test("a component waits for document.fonts.load(), and a font that is not there is never there", () => {
+  const code = `
+    const Waits = ({ font }) => {
+      const [found, setFound] = useState("none");
+      useEffect(() => {
+        const handle = delayRender("fonts");
+        document.fonts.load(font).then((list) => setFound(list.map((one) => one.family + " " + one.status).join()), (error) => setFound("rejected")).finally(() => continueRender(handle));
+      }, []);
+      return createElement("p", null, found);
+    };
+    document.fonts.add(face("a"));
+    registerRoot(() => createElement(Composition, { id: "Waits", component: Waits, width: 6, height: 4, fps: 30, durationInFrames: 9, defaultProps: { font: "" } }));`;
+  return withProject(`import { useEffect, useState } from "react";${code}`, async (open, engine) => {
+    const answer = async (font: string) => {
+      const result = await ask(await open(), { kind: "frame", composition: "Waits", props: JSON.stringify({ font }), frame: 0 });
+      return [result.status === "frame" ? textOf(new Replayer().apply(result.bytes).tree()) : result.status, result.diagnostics.map(({ code, feature }) => `${code} ${feature}`)];
+    };
+    assert.deepEqual(await answer("12px a"), ["a loaded", []], engine);
+    assert.deepEqual(await answer("12px sans-serif"), ["", []], engine);
+    assert.deepEqual(await answer("12px b"), ["rejected", ['BV3007 document.fonts.load("12px b")']], engine);
+  });
+});
