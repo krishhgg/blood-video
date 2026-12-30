@@ -171,7 +171,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.found.error("BV5001", "clip-path", "it is not supported on an element in a line of text", n.source, "Make the element a flex item, or put it on an element around it.")
     }
     if made[0].style.text.wraps != p.looks[0].style.text.wraps {
-        b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
+        b.found.error("BV5001", "white-space or text-wrap", "a part of a text that wraps in another way is not supported", n.source, "Set it on the element around the whole text.")
     }
     let own = p.looks.len()
     p.looks.push(Look { place, parent: look, source: n.source.clone(), style: made[0].style.clone(), is_decorated: is_decorated(made[0].style) })
