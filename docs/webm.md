@@ -53,7 +53,7 @@ The media bytes go to disk at once. In memory stay 32 bytes for each packet, and
 
 ## Checking with ffmpeg
 
-`pkg/remux/check_webm.py` lets ffmpeg encode VP9 with hidden pictures, and Opus. It gives only the packets to our muxer and compares the result. Packet bytes, sizes, key pictures, decoded pictures and decoded sound must be the same, and times the same to the nearest millisecond. The sound must have exactly as many samples as went in. Jumps into the file must show the right picture. ffmpeg must give no warning.
+`pkg/remux/check_webm.py` lets ffmpeg encode VP9 with hidden pictures, and Opus. It gives only the packets to our muxer and compares the result. Packet bytes, sizes, key pictures, decoded pictures and decoded sound must be the same, and times the same to the nearest millisecond. The sound must have exactly as many samples as went in. Jumps into the file must show the right picture. ffmpeg must give no warning that it does not also give for a WebM file that it made itself from the same packets.
 
 ```sh
 blood build bvideo.remux.main --release -o remux
