@@ -33,7 +33,7 @@ in samples of the file, computed in `f64` in this order. Between two samples of 
 
 The part that is heard ends before `file_sample(trim_end)` or at the end of the file, whichever comes first. After that there is silence. For the resampler, the samples outside of this part are silence, too.
 
-With `looped`, call what follows the first `+` the way `t`. The length of a round is the way from `trim_start` to `trim_end` or to the end of the file, from `bvideo.file_place`, which does not round. `t` is in round `k = bvideo.round_at(t, length)`, and the place in the file is `file_sample(trim_start) + t - round_start(k, length)`. So a length of 3203.2 samples gives rounds of 3,203 and 3,204 samples, without a gap. The longer ones go on with the next sample of the file, or with one sample of silence if the file has no more. A length of less than one sample is an error. For the resampler, the round before and the one after are the neighbours.
+With `looped`, call what follows the first `+` the way `t`. The length of a round is the way from `trim_start` to `trim_end`, or to the end of the file if there is no `trim_end`, from `bvideo.file_place`, which does not round. `t` is in round `k = bvideo.round_at(t, length)`, and the place in the file is `file_sample(trim_start) + t - round_start(k, length)`. So a length of 3203.2 samples gives rounds of 3,203 and 3,204 samples, without a gap. The longer ones go on with the next sample of the file, or with one sample of silence if the file has no more. A length of less than one sample is an error. So is a `trim_end` whose nearest sample is behind the end of the file (BV7003): Remotion makes such a round as long as the trims say, with silence after the end of the file, and where the next one begins was not recorded. For the resampler, the round before and the one after are the neighbours.
 
 For an MP3 file, the file begins and ends where the sound that was encoded did, if the file says where that is. What an encoder adds before and after does not count.
 
@@ -48,6 +48,8 @@ Two records of frames `n` and `n + 1` are the same sound if source, asset, `loop
 ## Loudness
 
 `volume` is one value for a whole frame, and it changes from one frame to the next in a step. A file with one channel is heard on both sides, each `volume * mono_volume` as loud. A file with two channels is not changed by `mono_volume`.
+
+A `volume` function in a loop gets the frame of the round, with its fraction: `local_frame` minus the exact place `k * length` in frames of the film, and never less than 0. `k` is the same round as above. If the sound is first heard in the middle of its first round, the function counts from there until the second one. For this the writing API asks the host for the length of the file, as [its README](../../packages/api/README.md#a-volume-function-in-a-loop) says.
 
 ## Compared with Remotion
 
@@ -67,4 +69,5 @@ Recorded with Remotion 4.0.550 on Linux x86-64, from its output only. `Html5Audi
 
 ## Not decided
 
-- How the writing API learns the length of a file. It needs it for a `volume` function in a loop, which gets the frame of the round.
+- Which frame a `volume` function gets in a loop with another speed than normal that also has a trim or is first heard in the middle, and in the rest of a later round that is first heard in the middle. Until it is recorded, that is an error (BV7003).
+- Where the second round begins if `trim_end` is behind the end of the file.

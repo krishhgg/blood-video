@@ -129,6 +129,14 @@ A sound inside a hidden `<Activity>` of React is not in the message, from the fi
 
 A function for `volume` counts from the first frame in which the sound is heard, as in Remotion. With `<Sequence from={10} trimBefore={5}>` it gets 0 in frame 10 of the film, where `useCurrentFrame()` is 5. In a `Sequence` that began before the film, it gets 0 in the first frame of the film.
 
+#### A volume function in a loop
+
+The function gets the frame since the start of the round, with its fraction, as in Remotion. In a file of 31.25 frames, frame 32 is 0.75. With `trimBefore={10}` a round has 21.25 frames, and frame 22 is 0.75. With `playbackRate={2}` it has 15.625 frames of the video, and frame 16 is 0.375. If the first round begins in the middle, as with `<Sequence from={10} trimBefore={5}>`, the function gets 0 in the first heard frame there too.
+
+The length of a round depends on the file, so the host has to say how long that is. It is asked only for a sound that repeats and has such a function. If the file is damaged or of a kind that is not supported, that is the error.
+
+#### Settings that are errors
+
 These are errors (BV7003), with the setting in the name:
 
 | Setting | Why |
@@ -138,7 +146,10 @@ These are errors (BV7003), with the setting in the name:
 | `trimAfter` that changes, in `Audio` from `@remotion/media` | Not recorded what Remotion does. `trimBefore` may change, and each frame is then heard from its own place. `Html5Audio` may change both |
 | `toneFrequency` other than 1 | No other pitch |
 | `audioStreamIndex` other than 0 | Only the first sound of a file |
-| `volume` as a function with `loop` | It gets the frame of the round, and nothing tells us yet how long the file is. `loopVolumeCurveBehavior="extend"` works |
+| `volume` as a function with `loop`, if the host does not say how long the file is | It gets the [frame of the round](#a-volume-function-in-a-loop). `loopVolumeCurveBehavior="extend"` works |
+| `volume` as a function with `loop` and another `playbackRate`, if the sound also has a trim or is first heard in the middle | Not recorded which frame it gets. `loopVolumeCurveBehavior="extend"` works |
+| `volume` as a function with `loop`, if the sound is first heard in the middle of a later round | Not recorded which frame it gets in the rest of that round. `loopVolumeCurveBehavior="extend"` works |
+| `trimAfter` or `durationInFrames` behind the end of the file, with `loop` | Remotion is silent from the end of the file to the end of the round. Where the next round begins was not recorded. Found here only for a function as `volume`, otherwise when the sound is mixed |
 | `loop` in a `Sequence` that begins between two frames | The first round would be shorter than the others |
 
 ### Repeatable frames
@@ -239,6 +250,8 @@ A bundle connects itself in one of two ways.
 If a diagnostic of a frame is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
 
 Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the SceneOps message. If it is there when the bundle loads, it is used instead of the one in `src/wire.ts`. It must have the same methods and write the same bytes.
+
+It may also bring `bloodVideo.soundLength(asset)`, for [a volume function in a loop](#a-volume-function-in-a-loop). It gets the `asset` of the audio record and returns numbers, `[samples, samples a second]`, where a sample counts once for all channels. More numbers after these two do no harm. They must come from the reader that the mixer uses. If the file has no length, it throws an `Error`. Its message can be a report as JSON, `{"code", "feature", "message", "fix"}`, and then the frame has this error. Any other message becomes the reason in a BV7003.
 
 It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first request: after the timers and fonts from loading, before the first component. From then on, a changed built-in object is a mistake of the project.
 

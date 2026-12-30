@@ -4,6 +4,7 @@ import { createElement, type ReactNode, useContext } from "react";
 import { problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import type { Heard } from "./heard.ts";
+import { frameOfRound } from "./sound-round.ts";
 import { Clock, report, Timed, type TimingProps, useVideoConfig } from "./timeline.ts";
 import { SOUND } from "./tree.ts";
 import type { SoundRecord } from "./wire.ts";
@@ -16,7 +17,7 @@ type Given = Record<string, unknown>;
 
 function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNode {
   const { at, start, frozen, end, shownFrom = 0 } = useContext(Clock) ?? outside();
-  const { durationInFrames: shownFor } = useVideoConfig();
+  const { durationInFrames: shownFor, fps } = useVideoConfig();
   const source = sourceOf(given);
   const { src, muted, loop, volume, playbackRate, preservePitch, toneFrequency, audioStreamIndex, durationInFrames } = given;
   if (typeof src !== "string" || src === "") return report(problem("audio", "Audio", 'it needs a "src"', "Give it the address of a sound file.", source));
@@ -70,16 +71,35 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
   if (!isHtml5 && !loop && end !== undefined && Math.abs(end - Math.round(end)) > 1e-6) trimEnd = Math.min(trimEnd, trimStart + (end - firstFrame) * rate);
   if (!loop && localFrame * rate >= trimEnd - trimStart) return problems.length > 0 ? problems : null;
 
+  // The whole file can be in such an address, and it would be in the message of every frame.
+  const asset = /^data:/i.test(src) ? "data:" : src;
   const behavior = (isHtml5 ? null : given["loopBehavior"]) ?? given["loopVolumeCurveBehavior"] ?? "repeat";
   if (behavior !== "repeat" && behavior !== "extend") stop("loopBehavior", `it must be "repeat" or "extend", but it is ${String(behavior)}`, "Check the value.");
   let gain: unknown = volume ?? 1;
   if (typeof gain === "function") {
     // Recorded: it counts from the first frame that is heard, also where useCurrentFrame() does not. A begin between two frames counts.
-    // The function gets the frame of the round, with its fraction, and the length of a round can depend on the file.
+    let frame = Math.max(0, at - shownFrom);
     if (loop && behavior === "repeat") {
-      stop("volume", "a function for the volume of a sound that repeats is not supported yet", 'Set loopVolumeCurveBehavior="extend". The function then gets the frame since the sound began.');
-      gain = 1;
-    } else gain = (gain as (frame: number) => unknown)(Math.max(0, at - shownFrom));
+      const extend = 'Set loopVolumeCurveBehavior="extend". The function then gets the frame since the sound began.';
+      if (rate !== 1 && (trimStart !== 0 || trimEnd !== Infinity || shownFrom !== start)) {
+        // Nobody has recorded which frame it gets there. A wrong one would change the volume without a word.
+        stop("volume", "a function for the volume of a sound that repeats with another speed is not supported yet if it has a trim or is first heard in the middle", extend);
+        frame = NaN;
+      } else {
+        const found = frameOfRound(asset, localFrame, { fps, rate, trimStart, trimEnd });
+        // Recorded: a first round that begins in the middle counts from where it is first heard, and the next one from its start.
+        // The frame of the round is that of the sound only in the first round. For a later one that was not recorded.
+        if ("frame" in found && (found.frame <= frame || found.frame === localFrame)) frame = Math.min(frame, found.frame);
+        else {
+          if ("frame" in found) stop("volume", "a function for the volume of a sound that is first heard in the middle of a later round is not supported yet", extend);
+          else if ("problem" in found) problems.push(report({ ...found.problem, severity: "error", source }, "file"));
+          else stop("volume", `a function for the volume of a sound that repeats gets the frame of the round, and ${found.why}`, extend);
+          frame = NaN;
+        }
+      }
+    }
+    // Without a frame there is a report, and the function is not called.
+    gain = Number.isNaN(frame) ? 1 : (gain as (frame: number) => unknown)(frame);
   }
   if (!(typeof gain === "number" && gain >= 0 && gain < Infinity)) {
     stop("volume", `it must be a number from 0, but it is ${String(gain)}`, "Check the value.");
@@ -88,8 +108,7 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
 
   const record: SoundRecord = {
     source,
-    // The whole file can be in such an address, and it would be in the message of every frame.
-    asset: /^data:/i.test(src) ? "data:" : src,
+    asset,
     localFrame,
     volume: gain as number,
     // Recorded with Remotion 4.0.550: a file with one channel is 3 dB quieter in Html5Audio.
