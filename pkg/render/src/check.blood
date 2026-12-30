@@ -166,7 +166,7 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
 /// Lets JavaScript make a frame, and brings the tree to it. Returns the fonts that it asks for. If JavaScript made no
 /// frame, there are none: the tree is still that of an earlier frame of this worker, and stays so, because the next
 /// message builds on it.
-fn Worker.step(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> Option<Vec<bvideo.js.FontRequest>> needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+fn Worker.step(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> Option<Vec<bvideo.js.FontRequest>> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
     let out = w.evaluate(mut js, job, n, mut found)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for d in move reported {
@@ -179,7 +179,11 @@ fn Worker.step(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<F
     }
     let scene = bvideo.contract.SceneOps.decode(out.ops) catch { e => { found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); return .None } }
     if !scene.audio.is_empty() { found.push(at_frame(n, problem("BV7001", "sound", "sound is not supported yet", .Some("Remove it.")))) }
-    w.tree.apply(scene.ops) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
+    if scene.ops.any({ op => op == .StylesNow }) {
+        // The styles can count in letters of a font. What is wrong with one is told again when the frame is laid out, and counts once.
+        try { w.load_fonts(job.project, out.fonts.clone())? } catch { Stopped { list } => for f in list { found.push(at_frame(n, f.diagnostic.clone())) } }
+    }
+    w.apply(scene.ops, job.project.images, job.video.width, job.video.height, time_of(job, n)) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
     .Some(move out.fonts)
 }
 

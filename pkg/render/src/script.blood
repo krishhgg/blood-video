@@ -136,21 +136,25 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
     if !page.is_lent { fail NoAnswer { reason: "no frame is being made" } }
     let n = page.n
     let bvideo.js.Question { ops, node, fonts, .. } = move q
+    // Before the operations, because the styles at a `StylesNow` can count in letters of a font. What is wrong with one is told after
+    // them: the script has sent them and does not send them again.
+    let unloaded: Vec<Found> = []
+    if fonts != page.w.asked {
+        page.w.sizes = .None
+        try { page.w.load_fonts(p, move fonts)? } catch { Stopped { list } => unloaded = list }
+    }
     if ops is .Some(bytes) {
         page.w.sizes = .None
         let scene = bvideo.contract.SceneOps.decode(bytes) catch { e => { page.found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); fail NoAnswer { reason: "$e" } } }
-        page.w.tree.apply(scene.ops) catch { e => {
+        page.w.apply(scene.ops, p.images, width, height, page.time) catch { e => {
             let d = e.to_diagnostic()
             page.found.push(at_frame(n, d.clone()))
             fail NoAnswer { reason: d.message.clone() }
         } }
     }
-    if fonts != page.w.asked {
-        page.w.sizes = .None
-        try { page.w.load_fonts(p, move fonts)? } catch { Stopped { list } => {
-            for f in list { page.found.push(at_frame(n, f.diagnostic.clone())) }
-            fail NoAnswer { reason: "${list[0].diagnostic.feature}: ${list[0].diagnostic.message}" }
-        } }
+    if !unloaded.is_empty() {
+        for f in unloaded { page.found.push(at_frame(n, f.diagnostic.clone())) }
+        fail NoAnswer { reason: "${unloaded[0].diagnostic.feature}: ${unloaded[0].diagnostic.message}" }
     }
     if page.w.sizes.is_none() {
         let (sizes, styled) = page.w.measure(p.images, width, height, page.time) catch { bvideo.scene.Unsure { found: wrong } => {
@@ -177,6 +181,20 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
                 .Part(r) => [r.x, r.y, r.width, r.height].to_vec()
             }
         }
+    }
+}
+
+/// Brings the tree to this message. At a `StylesNow` a browser computes the styles, so from there on they are those of the last moment.
+/// Every frame needs it that has a time, also one that nobody draws: otherwise a worker that begins later has other styles.
+fn Worker.apply(mut w: Worker, ops: Vec<bvideo.contract.Op>, images: Vec<bvideo.scene.ImageFacts>, width: u32, height: u32, time: Option<f64>) -> () fails { bvideo.scene.BadScene } {
+    let .Some(now) = time else {
+        w.tree.apply(ops)?
+        return
+    }
+    let next = w.tree.apply_from(ops, 0)?
+    while next is .Some(from) {
+        w.before = .Some(bvideo.scene.styles_between(w.tree, images, w.faces, width, height, w.sheets, now, w.before))
+        next = w.tree.apply_from(ops, from)?
     }
 }
 
