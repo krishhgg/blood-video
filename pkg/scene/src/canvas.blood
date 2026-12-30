@@ -30,7 +30,7 @@ priv fn canvas_side(n: Node, name: str, without: i64) -> i64 {
 }
 
 /// Paints what is on a `<canvas>`. All of it is one picture, which goes onto the page once.
-fn Painter.canvas(mut p: Painter, at: u64) {
+fn Painter.canvas(mut p: Painter, faces: Vec<Face>, at: u64) {
     let .Some(d) = std.mem.take(mut p.boxes[at].canvas) else { return }
     if d.shapes.is_empty() { return }
     let (x, y, w, h) = p.content_box(at)
@@ -53,6 +53,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
     let colors = [canvas_color(c) for c in d.colors]
     // With one more pixel on each side.
     let room = Extent { left: -1.0, top: -1.0, right: d.width.to_f64() + 1.0, bottom: d.height.to_f64() + 1.0 }
+    let words = CanvasWords {}
     for shape in d.shapes {
         match shape {
             .Rectangle { color, x: left, y: top, width, height } => {
@@ -101,7 +102,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
                 path.push(.Close)
                 p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
             },
-            .Text { .. } => p.refuse(at, "text on a <canvas>", "it is not drawn yet", "Put the text into an element over the <canvas>."),
+            .Text { color, .. } => p.canvas_text(faces, at, d.texts, shape, colors[color.to_u64()], mut words),
         }
     }
     p.layers -= 4

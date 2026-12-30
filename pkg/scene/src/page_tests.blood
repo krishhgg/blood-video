@@ -50,7 +50,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
     ops
 }
 
-/// What the pages `canvas-*.html` draw. Each shape is a letter, numbers and a colour, see the scripts in them.
+/// What the pages `canvas-*.html` draw. Each shape is a letter, numbers and a colour, and a text has more, see the scripts in them.
 priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
     let d = bvideo.contract.Drawing { width: if tag.contains(" width=") { 0 } else { 300 }, height: if tag.contains(" height=") { 0 } else { 150 }, colors: [], shapes: [], texts: [] }
     for (name, side) in [(" width=\"", 0u64), (" height=\"", 1)] {
@@ -61,7 +61,8 @@ priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
     for shape in text.split("; ") {
         let words: Vec<str> = []
         for word in shape.split(" ") { words.push(word.clone()) }
-        let last = words.len() - 1
+        // The colour, which is before the look of a text.
+        let last = if words[0] == "t" { 5 } else { words.len() - 1 }
         let number: Vec<f64> = [std.num.parse_f64(w) ?? std.f64.NAN for w in words[1..last]]
         let color = d.colors.len().to_u32()
         // From #rrggbbaa. The contract has red in the lowest byte.
@@ -72,6 +73,18 @@ priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
             value = value | ((digit(digits[1 + i * 2]) * 16 + digit(digits[2 + i * 2])) << (i * 8).to_u32())
         }
         d.colors.push(value)
+        if words[0] == "t" {
+            let first = d.texts.len().to_u32()
+            let look = std.num.parse_u32(words[7]) ?? 0
+            d.texts.push(std.text.join([w.clone() for w in words[9..words.len()]], " "))
+            d.texts.push(std.text.join(["\"${name.replace("_", " ")}\"" for name in words[8].split(",")], ", "))
+            d.shapes.push(.Text {
+                color, x: number[0], y: number[1], scale: number[2], size: number[3], text: first, family: first + 1, weight: std.num.parse_u32(words[6]) ?? 0, is_italic: look % 2 == 1
+                align: match look / 2 % 3 { 0 => bvideo.contract.CanvasAlign.Left, 1 => bvideo.contract.CanvasAlign.Center, _ => bvideo.contract.CanvasAlign.Right }
+                baseline: match look / 6 { 0 => bvideo.contract.CanvasBaseline.Alphabetic, 1 => bvideo.contract.CanvasBaseline.Top, _ => bvideo.contract.CanvasBaseline.Middle }
+            })
+            continue
+        }
         d.shapes.push(match words[0].clone() {
             "r" => bvideo.contract.CanvasShape.Rectangle { color, x: number[0], y: number[1], width: number[2], height: number[3] },
             "c" => bvideo.contract.CanvasShape.Circle { color, x: number[0], y: number[1], radius: number[2] },
@@ -389,8 +402,8 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 76] = [
-    "canvas-circles", "canvas-confetti", "canvas-rectangles",
+priv const PAGES: [str; 77] = [
+    "canvas-circles", "canvas-confetti", "canvas-rectangles", "canvas-texts",
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",

@@ -21,5 +21,16 @@ pub fn Font.line_metrics(f: Font, size: i64) -> LineMetrics fails { OutOfRange }
     }
 }
 
+/// How far the em box reaches above the baseline, in 1/65536 px and rounded to 1/64 px. The typographic ascent and descent are
+/// made larger or smaller by the same factor until they add up to `size`: https://drafts.csswg.org/css-inline-3/#em-over-under.
+/// That Chromium takes these two also without the flag for them, and the rounding, was found from our recording: see "Text on a
+/// canvas" in docs/fonts.md. None if the font has none, or has baselines of its own.
+pub fn Font.em_over(f: Font, size: i64) -> Option<i64> {
+    let (over, under) = f.em_box?
+    let sum = over + under
+    // Twice the value in 1/64 px, for halves.
+    .Some(floor_div(2 * over * size + sum * (ONE / 64), 2 * sum * (ONE / 64)) * (ONE / 64))
+}
+
 /// Rounds to a whole pixel, halves up.
 priv fn whole(v: i64) -> i64 { floor_div(v + ONE / 2, ONE) * ONE }
