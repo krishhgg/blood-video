@@ -209,9 +209,43 @@ test "absolute boxes in text that wraps are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inside.txt")? == (196, 0, 0) }
 }
 
-/// 13 of them have something that is reported.
+/// What is reported for the texts of a file, for each that has something, with its place in the file.
+priv fn reports_in(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene, font.Malformed, font.Unsupported } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let fonts = faces()?
+    let out: Vec<str> = []
+    for i in 0..lines.len() / 3 {
+        let (_, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        if !laid.found.list.is_empty() { out.push("$i ${std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")}") }
+    }
+    out
+}
+
+/// Each with its place in the file: a box between an image and a space that has no room, a share of a line height
+/// that is `normal`, and margins that make an image narrower than nothing.
+test "the images in lines of text that are reported" {
+    provide { std.sys.Host } {
+        assert reports_in("inline.txt")? == [
+            "190 BV5001 position: absolute",
+            "284 BV5001 position: absolute",
+            "287 BV5001 position: absolute",
+            "297 BV5001 position: absolute",
+            "350 BV5001 vertical-align in %",
+            "380 BV5001 vertical-align in %",
+            "393 BV5001 vertical-align in %",
+            "418 BV5001 position: absolute",
+            "440 BV5001 vertical-align in %",
+            "444 BV5001 margin",
+            "451 BV5001 vertical-align in %",
+            "459 BV5001 vertical-align in %",
+            "479 BV5001 vertical-align in %",
+        ]
+    }
+}
+
+/// 13 of them have something that is reported, see above.
 test "images in lines of text are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("inline.txt")? == (608, 13, 0) }
+    provide { std.sys.Host } { assert compare_texts("inline.txt")? == (620, 13, 0) }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.

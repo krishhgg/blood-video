@@ -361,9 +361,16 @@ priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails 
 
 test "the work of a line grows evenly with its elements" {
     provide { std.sys.Host } {
-        assert_grows_evenly(faces()?, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+        let fonts = faces()?
+        assert_grows_evenly(fonts, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+        let image = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+        for one in [image, "a $image", "<span>$image</span>", "a<br />$image"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
         // Lines without any text.
-        assert_grows_evenly(faces()?, "line-height: 1px", "<span></span><br />")?
+        assert_grows_evenly(fonts, "line-height: 1px", "<span></span><br />")?
     }
 }
 

@@ -283,7 +283,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
     p.is_safe = Vec.filled(p.text.len() + 1, true)
     p.next_safe = [at for at in 0..p.text.len() + 1]
     let pen = 0i64
-    let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
+    let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, stop: p.parts.len(), reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
     if !has_scripts(p, p.looks[0].source, mut found) { return false }
     for s in shaped {
         let .Text { look, to, .. } = p.parts[s.part] else { continue }
@@ -474,6 +474,9 @@ priv struct End {
     /// Where the text ends that the last glyph depends on.
     past: u64
     next: u64
+    /// The first part that has nothing to do with this line. All loops over the parts of a line end there, and
+    /// the budget counts the parts up to there.
+    stop: u64
     /// Where glyphs start that have the letter spacing of another look, and which.
     reset: u64
     reset_look: u64
@@ -498,11 +501,8 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     // The look of the text since `start`, where it ends, and how much of `out` is finished.
     let last: Option<u64> = .None
     let (end, done) = (from, 0u64)
-    for i in first..p.parts.len() {
-        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else {
-            if end_of(p.parts[i]) > past { break }
-            continue
-        }
+    for i in first..line.stop {
+        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else { continue }
         if a >= past { break }
         if last is .Some(l) {
             if a != end || is_apart || is_cut || !is_same_font(p.looks[l], p.looks[look]) {
