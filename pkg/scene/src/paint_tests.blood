@@ -182,6 +182,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "canvas-rectangles" { wrong.push("$name: ${different(pixels, wanted, 0)} bytes are different\n") }
                 // Single pixels at the edge of a circle are up to 53 off. One that is missing is off by more.
                 if name == "canvas-circles" && different(pixels, wanted, 53) > 0 { wrong.push("$name: a circle is missing, or in another place\n") }
+                // The line was written before the page was recorded. Each shape alone has at least 90 between it and the ground.
+                if name == "canvas-confetti" && different(pixels, wanted, 60) > 0 { wrong.push("$name: a shape is missing, or in another place\n") }
                 // Lines of one pixel are too small for SSIM.
                 if name == "thin-boxes" { wrong.push("$name: ${different(pixels, wanted, 0)} bytes are different\n") }
                 // In column 14 is a box with round corners, which are up to 40 off under a scale.
