@@ -6,6 +6,7 @@ import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { Script } from "node:vm";
+import { NEVER_HERE } from "@blood-video/api/browser-names";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
@@ -446,10 +447,10 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
-  typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
-  in: (name) => [`"${name}" in globalThis`, "this gives false and the code for a browser does not run"],
-  read: (name) => [`globalThis.${name}`, "this gives undefined, and the code for a browser does not run or stops with an error"],
+const ASKED: Record<Question["form"], (name: string) => [feature: string, gives: string, then: string]> = {
+  typeof: (name) => [`typeof ${name}`, '"undefined"', "the code for a browser does not run"],
+  in: (name) => [`"${name}" in globalThis`, "false", "the code for a browser does not run"],
+  read: (name) => [`globalThis.${name}`, "undefined", "the code for a browser does not run or stops with an error"],
 };
 /** The project's own files that are in the output and ask for something that only a browser has. One warning for each file and name. */
 async function browserProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
@@ -458,9 +459,11 @@ async function browserProblems(root: string, inputs: readonly string[], { sizes 
   // The project may bring its own.
   const own = new Set(checks.flatMap(({ sets }) => sets));
   return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
-    const [feature, answer] = ASKED[form](name);
+    const [feature, gives, then] = ASKED[form](name);
+    // Which of the two it will be is decided when the video is made.
+    const answer = NEVER_HERE.has(name) ? `there is no ${name} here, so this gives ${gives} and ${then}` : `there is no ${name} here unless the time follows the video, so this can give ${gives}, and then ${then}`;
     const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
-    return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
+    return { ...problem("browserCheck", feature, answer, fix, at), severity: "warning" as const };
   });
 }
 
