@@ -4,9 +4,11 @@
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] > pkg/scene/testdata/cascade.jsonl
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] variables > pkg/scene/testdata/variables.jsonl
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] conditions > pkg/scene/testdata/conditions.jsonl
+//   node pkg/scene/testdata/record_cascade.mjs [count] [seed] embedded > pkg/scene/testdata/embedded.jsonl
 //
 // The second one has custom properties, `var()` and `@property` nearly everywhere, and the third one several style
-// sheets with `@layer`, `@media` and `@supports`. The window has the size 0 there, because it is not displayed.
+// sheets with `@layer`, `@media` and `@supports`. In the last one some of these are in `<style>` elements among the
+// others, whose text is in the line. The window has the size 0 there, because it is not displayed.
 //
 // Each line has the style sheets, the elements of the video (the place of the parent or null, the tag, class, id and
 // inline style), and for each element all computed values that a plain element with the same tag does not have, and
@@ -91,7 +93,8 @@ const rule = (some) => {
   const inner = chance(15) ? `; ${one(["&", "& &", "&.a", ".b", "> *"])} { ${list(some, 2)} }${chance(50) ? ` ${list(some, 2)}` : ""}` : "";
   return `${selector()} { ${list(some, 4)}${inner} }`;
 };
-const conditions = process.argv[4] === "conditions";
+const embedded = process.argv[4] === "embedded";
+const conditions = process.argv[4] === "conditions" || embedded;
 const layer = () => one(["l", "m", "n", "l.m", "l.n", "m.l"]);
 const condition = () => `${one([
   "@media screen", "@media print", "@media (min-width: 640px)", "@media (width < 640px)", "@media (max-width: 40rem) and (orientation: portrait)", "@media not all and (prefers-color-scheme: dark)",
@@ -108,8 +111,11 @@ const nested = (some, depth = 0) => {
 const cases = Array.from({ length: count }, () => {
   const some = Array.from({ length: 6 }, () => one(NAMES));
   const sheet = () => Array.from({ length: 1 + pick(5) }, () => nested(some)).join("\n");
+  const holders = [];
   const nodes = Array.from({ length: 3 + pick(6) }, (_, i) => {
-    const up = i === 0 || chance(25) ? null : pick(i);
+    if (embedded && (i === 1 || chance(25))) return { parent: holders.length === 0 || chance(50) ? null : one(holders), tag: "style", text: chance(5) ? "" : sheet(), ...(chance(20) ? { class: "a" } : {}) };
+    const up = i === 0 || chance(25) ? null : embedded ? one(holders) : pick(i);
+    holders.push(i);
     const node = { parent: up, tag: one(["div", "div", "div", "p", "span", "h1", "strong", "mark"]) };
     if (chance(75)) node.class = Array.from({ length: 1 + pick(2) }, () => one(["a", "b", "c"])).join(" ");
     if (chance(25)) node.id = one(["x", "y"]);
@@ -158,11 +164,12 @@ const lines = await page.evaluate(({ cases, around }) => {
       return s;
     });
     const made = [];
-    for (const { parent, tag, class: name, id, style } of one.nodes) {
+    for (const { parent, tag, class: name, id, style, text } of one.nodes) {
       const e = document_.createElement(tag);
       if (name) e.className = name;
       if (id) e.id = id;
       if (style) e.style.cssText = style;
+      if (text) e.textContent = text;
       made.push((parent == null ? host : made[parent]).appendChild(e));
     }
     const out = made.map((e, i) => {

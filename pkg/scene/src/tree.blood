@@ -116,11 +116,14 @@ pub fn Tree.node(t: Tree, place: u64) -> view Node { t.nodes[place] }
 /// How many nodes there are, the root included.
 pub fn Tree.len(t: Tree) -> u64 { t.nodes.len() - t.free.len() }
 
-/// Whether an element brings a style sheet of its own, also where nothing is displayed.
+/// Whether an element brings a style sheet that is not read, also where nothing is displayed.
 fn Tree.has_sheet(t: Tree) -> bool {
     // A removed node is an empty text until its place is used again.
-    t.nodes.any({ n => n.kind == .Element && (n.text.eq_ignore_ascii_case("style") || n.text.eq_ignore_ascii_case("link")) })
+    t.nodes.any({ n => n.kind == .Element && ((n.text != "style" && n.text.eq_ignore_ascii_case("style")) || n.text.eq_ignore_ascii_case("link")) })
 }
+
+/// Whether there is a `<style>`, see `with_embedded`.
+fn Tree.has_style(t: Tree) -> bool { t.nodes.any({ n => n.kind == .Element && n.text == "style" }) }
 
 /// The places of the children, in order.
 pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
