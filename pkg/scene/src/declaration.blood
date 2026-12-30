@@ -24,14 +24,13 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 55] = [
+priv const WITHOUT_EFFECT: [(str, str); 53] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
-    ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
-    ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
+    ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
@@ -169,6 +168,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "font-family" => c.style.text.families = read_families(mut v)?,
         "font-weight" => c.style.text.weight = read_any_weight(mut v, c.weight)?,
         "font-style" => c.style.text.italic = pick(mut v, [("normal", false), ("italic", true)])?,
+        // Of the parts of `font-variant` we have only this one.
+        "font-variant-numeric" | "font-variant" => c.style.text.tabular_numbers = pick(mut v, [("normal", false), ("tabular-nums", true)])?,
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },

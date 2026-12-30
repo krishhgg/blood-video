@@ -95,7 +95,7 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 
 ### Tabular numbers
 
-`ShapeOptions.tabular_numbers` is `font-variant-numeric: tabular-nums`. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-variant-numeric-prop) says that it turns on the font's feature `tnum`, which gives digits of one width. The style that sets it is not read yet.
+`ShapeOptions.tabular_numbers` is `font-variant-numeric: tabular-nums`. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-variant-numeric-prop) says that it turns on the font's feature `tnum`, which gives digits of one width.
 
 - **A font without `tnum` keeps its digits,** also if they have different widths. Chromium changes nothing then: 72 texts in our four fonts, at 13.5, 48 and 300 px, start every character at the same place with and without it. Poppins and PT Serif have no `tnum`. The digits of PT Serif all have one width, those of Poppins do not, so numbers in Poppins move while they count.
 - **A rule that gives one glyph for one is applied.** Width and kerning are those of the new glyph.
