@@ -47,7 +47,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
     p.commands.push(.PushTransform { matrix: matrix_of([1.0, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]), pure_scale: false })
     p.push_clip(at, "<canvas>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
     p.commands.push(.PushGroup)
-    p.layers += 3
+    p.layers += 4 // An ellipse has a transform of its own.
     p.check_depth(at, "<canvas>")
     let colors = [canvas_color(c) for c in d.colors]
     // With one more pixel on each side.
@@ -70,9 +70,39 @@ fn Painter.canvas(mut p: Painter, at: u64) {
                 let path = [segment_of(s) for s in bvideo.svg.circle(f(middle_x), f(middle_y), f(radius)).segments]
                 p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
             },
+            .Ellipse { color, x: middle_x, y: middle_y, radius_x, radius_y, turn } => {
+                let far = std.num.max(radius_x, radius_y)
+                let seen = both(Extent { left: middle_x - far, top: middle_y - far, right: middle_x + far, bottom: middle_y + far }, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                if far > MAX_LENGTH {
+                    p.refuse(at, "<canvas> with an ellipse that is too large", "one of its radii is more than $MAX_LENGTH pixels", "Draw a smaller one.")
+                    continue
+                }
+                let path = [segment_of(s) for s in bvideo.svg.ellipse(0.0, 0.0, .Some(f(radius_x)), .Some(f(radius_y))).segments]
+                let (cos, sin) = (turn.cos(), turn.sin())
+                p.commands.push(.PushTransform { matrix: matrix_of([cos, sin, -sin, cos, middle_x, middle_y]), pure_scale: false })
+                p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
+                p.commands.push(.PopTransform)
+            },
+            .Quadrilateral { color, corners: c } => {
+                let around = Extent {
+                    left: std.num.min(std.num.min(c[0], c[2]), std.num.min(c[4], c[6])), top: std.num.min(std.num.min(c[1], c[3]), std.num.min(c[5], c[7]))
+                    right: std.num.max(std.num.max(c[0], c[2]), std.num.max(c[4], c[6])), bottom: std.num.max(std.num.max(c[1], c[3]), std.num.max(c[5], c[7]))
+                }
+                let seen = both(around, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                if around.right - around.left > MAX_LENGTH || around.bottom - around.top > MAX_LENGTH {
+                    p.refuse(at, "<canvas> with a shape that is too large", "it is more than $MAX_LENGTH pixels wide or high", "Draw a smaller one.")
+                    continue
+                }
+                let path: Vec<bvideo.contract.Segment> = [.Move { to: bvideo.contract.Point { x: f(c[0]), y: f(c[1]) } }]
+                for i in 1u64..4 { path.push(.Line { to: bvideo.contract.Point { x: f(c[i * 2]), y: f(c[i * 2 + 1]) } }) }
+                path.push(.Close)
+                p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
+            },
         }
     }
-    p.layers -= 3
+    p.layers -= 4
     p.commands.push(.PopLayer)
     p.commands.push(.PopClip)
     p.commands.push(.PopTransform)

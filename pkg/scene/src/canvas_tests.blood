@@ -42,6 +42,15 @@ test "the shapes on a canvas are one group, cut off at its sides" {
     assert canvas_drawn(SIZE, [])? == ("", [])
 }
 
+test "an ellipse has its turn, and a shape with four corners is one path" {
+    let shapes: Vec<bvideo.contract.CanvasShape> = [.Ellipse { color: 0, x: 9.0, y: 8.0, radius_x: 2.5, radius_y: 1.0, turn: 0.0 }, .Quadrilateral { color: 1, corners: [1.0, 1.0, 5.0, 2.0, 4.0, 6.0, 0.0, 5.0] }]
+    assert canvas_drawn(SIZE, shapes)? == ("move(1 0 0) clip(40 30) group move(1 9 8) fill(2.5,0:MOOOOZ NonZero) back fill(1,1:MLLLZ NonZero) flat end back", [])
+    let outside: Vec<bvideo.contract.CanvasShape> = [.Ellipse { color: 0, x: -9.0, y: 8.0, radius_x: 2.5, radius_y: 7.0, turn: 1.0 }, .Quadrilateral { color: 1, corners: [50.0, 1.0, 55.0, 2.0, 54.0, 6.0, 50.0, 5.0] }]
+    assert canvas_drawn(SIZE, outside)? == ("move(1 0 0) clip(40 30) group flat end back", [])
+    assert canvas_drawn(SIZE, [.Ellipse { color: 0, x: 0.0, y: 0.0, radius_x: 1.0, radius_y: 1e200, turn: 0.0 }])?.1 == ["BV5010 <canvas> with an ellipse that is too large"]
+    assert canvas_drawn(SIZE, [.Quadrilateral { color: 0, corners: [0.0, 0.0, 1e200, 0.0, 1e200, 5.0, 0.0, 5.0] }])?.1 == ["BV5010 <canvas> with a shape that is too large"]
+}
+
 test "numbers that a display list cannot hold are cut at the canvas" {
     let far: Vec<bvideo.contract.CanvasShape> = [
         .Rectangle { color: 0, x: -1e200, y: 2.0, width: 2e200, height: 4.0 }, .Rectangle { color: 0, x: 1e200, y: 2.0, width: 1.0, height: 4.0 }
