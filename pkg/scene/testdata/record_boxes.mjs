@@ -244,6 +244,16 @@ wordRules.push(
   // Lengths that together are longer than the longest one are refused. These are not.
   box("display: flex", box("width: 9000000px; height: 9px; flex-shrink: 0").repeat(3)),
 );
+// What a table has besides `min-width: 100%`, around different contents and in different boxes. They come after the random ones.
+const tableRules = [];
+for (const parent of ["position: relative; width: 100px; height: 100px", "position: relative; width: 100px", "position: absolute"]) {
+  const lengths = ["min-height: 20px", "min-height: 90px", "min-height: 50%", "min-height: 90px; padding: 9px", "min-height: 90px; padding: 9px; box-sizing: border-box", "padding: 5%", "padding: 5%; box-sizing: border-box", "padding-top: 10%", "margin: auto", "margin: 5%", "border: 2px solid red"];
+  const widths = ["30px", "300px", "50%", "100%", "200%", "min-content", "max-content", "fit-content"].map((one) => `width: ${one}`);
+  const places = ["", "top: 10px; bottom: 10px", "top: 10px; bottom: 10px; margin: auto 0", "top: 0; bottom: 0; padding: 9px", "left: 10px; right: 10px", "left: 0; right: 0; margin: 0 auto", "left: 0; right: 0; margin: auto", "inset: 0", "inset: 0; margin: auto", "inset: 0; width: 30px; margin: auto", "inset: 10px; min-height: 90px", "right: 0; bottom: 0", "bottom: 0; min-height: 50%"].map((one) => `position: absolute; ${one}`);
+  for (const own of [...lengths, ...widths, ...places]) for (const inner of ["", box("width: 40px; height: 20px"), box("width: 40px; height: 20px") + box("height: 50%", box("height: 9px")), box("width: 50%; height: 200px; margin: 9px 0")]) {
+    tableRules.push(box(parent, box(`display: table; min-width: 100%; ${own}`, inner) + box("width: 9px; height: 9px")));
+  }
+}
 const rules = { images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
@@ -306,12 +316,13 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
+const last = withTables ? tableRules : [];
 if (inPage) rules.splice(0, rules.length, ...cells);
 if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
-for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
+for (let i = 0; i < (again ? pages.length : rules.length + count + last.length); i++) {
   depthHere = pick([1, deepest]);
-  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
+  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? last[i - rules.length - count] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
   const boxes = await page.evaluate(async ([html, inPage]) => {
     // The elements around a composition, recorded from the output of an installed copy, version 4.0.550.
     document.body.innerHTML = inPage ? '<div><div style="width: 640px; height: 360px; display: flex"><div id="page" style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div>' : "";

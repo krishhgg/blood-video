@@ -254,6 +254,7 @@ priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
             let why = if s.min_width != .Set(.Percent(100.0)) { "it is supported only with `min-width: 100%`" }
                 else if s.max_width != .Auto { "it is not supported with a `max-width`" }
                 else if s.height != .Auto { "it is not supported with a `height`" }
+                else if is_out && s.inset.a != .Auto && s.inset.c != .Auto { "it is not supported as an absolute box with both `top` and `bottom`" }
                 else if s.clips { "it is not supported with `overflow: hidden`" }
                 else if is_flex && !is_out { "it is not supported as an item of a flex box" }
                 else if gives_baseline[child] { "it is not supported where its text is lined up with other text" }
