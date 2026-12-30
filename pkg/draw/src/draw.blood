@@ -210,6 +210,9 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .FillLinearGradient { shape, start, end, stops } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
+            .FillPaint { shape, paint } => {
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: paint_or_why(paint, matrix, i)? })
+            },
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
                 if opacity < 1.0 {
@@ -379,6 +382,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
         .Fill { shape, paint } => Step.Fill { shape: shape.clone(), paint: match list.commands[command] {
             .FillRect { color, .. } | .FillRoundedRect { color, .. } => Paint.Solid { color: rgba(color, g.opacity) },
             .FillLinearGradient { start, end, stops, .. } => linear_paint(start, end, stops, m, g.opacity),
+            .FillPaint { paint: own, .. } => if paint_of(own, m, g.opacity) is .Ok(own) { own.clone() } else { paint.clone() },
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
@@ -537,7 +541,7 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
             if area.bottom <= top || area.top >= top + count { return }
             start_thin_walk(mut s.walk, line)
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
-                if paint is .Mixed { blend } { shade_path(blend, y, area.left, area.right, false, mut s.colors) }
+                if paint is .Mixed { blend } { shade(blend, y, area.left, area.right, false, mut s.colors) }
                 let whole = cover_thin(line, plan.thin, y, alpha, s.colors[0..if paint is .Mixed { .. } { width * 4 } else { 0 }], mut s.walk, mut s.cells, mut s.coverage)
                 let span = clipped(whole, clips, base, y - top, width, mut s.coverage)
                 if paint is .Solid { color } { blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span) } else {

@@ -34,6 +34,17 @@ test "colours are mixed before they are multiplied by alpha" {
     }
 }
 
+test "as in CSS a clear end does not change the colour" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // From clear red to blue is the same as from clear blue. A thin line takes its colours without alpha.
+        for shape in ["path nonzero PAINT M2,2 L60,9 L50,60 L5,40 Z", "stroke PAINT 6 round miter 4 M6,40 L58,14", "stroke PAINT 0.75 butt miter 4 M6,40 L58,14 L10,20"] {
+            let css = drawn_path("a\t${shape.replace("PAINT", "linear:8,0,56,0:srgb:pad:0,1,0,0,0/1,0,0,1,1")}")?.1
+            assert css == drawn_path("a\t${shape.replace("PAINT", "linear:8,0,56,0:pad:0,0,0,255,0/1,0,0,255,1")}")?.1
+            assert css != drawn_path("a\t${shape.replace("PAINT", "linear:8,0,56,0:pad:0,255,0,0,0/1,0,0,255,1")}")?.1
+        }
+    }
+}
+
 test "a radial gradient takes the largest circle through a point, and leaves points without one" {
     provide { std.tasks.PoolTasks } {
         // A circle with a radius of 2 that moves to the right, by 8 px for each step in `t`. Its front goes over a point last.
@@ -73,13 +84,6 @@ test "a focus is on the circle or not, whatever its last digit is" {
 test "a gradient that cannot be drawn is refused, and one on a flat path is nothing" {
     provide { std.tasks.PoolTasks } {
         let paint = colours_of("linear:0,0,8,0:pad:0,255,0,0,1/1,0,0,0,1")
-        let stops: Vec<bvideo.contract.PlainStop> = [bvideo.contract.PlainStop { offset: 0.0, x: 1.0, y: 0.0, z: 0.0, a: 1.0 }, bvideo.contract.PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }]
-        let css: bvideo.contract.Paint = .Linear { start: at(0.0, 0.0), end: at(8.0, 0.0), spread: .Pad, mix: .Premultiplied, stops: stops.clone() }
-        let matrix = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
-        let round: bvideo.contract.Paint = .Radial { focus: at(0.0, 0.0), focus_radius: 0.0, centre: at(0.0, 0.0), radius: 4.0, matrix, spread: .Pad, mix: .Premultiplied, stops: stops.clone() }
-        for p in [css, round] {
-            assert problem(washed(8, 8, p)) == .Some(Error.Unsupported { command: 0, why: "gradients of paths with colours multiplied by alpha are not drawn yet" })
-        }
         let steep: Option<Error> = .Some(Error.Unsupported { command: 2, why: "a gradient that is too steep" })
         for a in [0.0f32, 1.0e-32] {
             for p in [paint.clone(), colours_of("radial:0,0,0,0,0,8:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,0,1")] {
@@ -93,11 +97,11 @@ test "a gradient that cannot be drawn is refused, and one on a flat path is noth
     }
 }
 
-test "the opacity of a group goes into the gradient of a path alone in it" {
+test "the opacity of a group goes into the gradient of a path or box alone in it" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let segments = "M6,40 C20,-10,44,70,58,14"
         for gradient in ["linear:8,0,56,0:pad", "radial:20,20,0,30,30,20:1,0.2,0,1,0,0:repeat"] {
-            for part in ["path nonzero PAINT $segments", "stroke PAINT 6 round miter 4 $segments", "stroke PAINT 0.75 butt miter 4 $segments L10,20"] {
+            for part in ["paint PAINT 5.5 8 40.25 30 7", "path nonzero PAINT $segments", "stroke PAINT 6 round miter 4 $segments", "stroke PAINT 0.75 butt miter 4 $segments L10,20"] {
                 let whole = part.replace("PAINT", "$gradient:0,255,136,0,0.25/1,0,136,255,0.75")
                 let half = part.replace("PAINT", "$gradient:0,255,136,0,0.125/1,0,136,255,0.375")
                 let inside = "move 0.8 0.6 -0.6 0.8 20 -10"
@@ -152,10 +156,10 @@ test "a pixel of a gradient does not depend on where its row or band begins" {
         let .Ok(.Mixed { blend }) = paint else { continue }
         for y in [0u64, 31, 32, 77, 149] {
             let row = Vec.filled<u8>(800, 0)
-            shade_path(blend, y, 0, 200, true, mut row)
+            shade(blend, y, 0, 200, true, mut row)
             for from in 0..200u64 {
                 let rest = Vec.filled<u8>(800, 0)
-                shade_path(blend, y, from, 200, true, mut rest)
+                shade(blend, y, from, 200, true, mut rest)
                 assert rest[from * 4..800] == row[from * 4..800]
             }
         }
@@ -171,29 +175,126 @@ priv fn is_inside_shape(black: Vec<u8>, x: u64, y: u64) -> bool {
     true
 }
 
+/// One cell of a recording: how the pictures differ, how many pixels are inside of the shape, and how many of those differ
+/// by more than 2 steps.
+priv struct Seen { name: str, gap: Difference, inside: u64, beside: u64 }
+
+priv fn recorded_gradients(file: str) -> Vec<Seen> needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, font.OutOfRange, image.Error } {
+    let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/${file}.png")?, image.Caps.default())?
+    let out: Vec<Seen> = []
+    for line in std.sys.Fs.read_text("pkg/draw/testdata/${file}.tsv")?.lines() {
+        let theirs = crop(want.pixels, want.w.to_u64(), [out.len() % 20 * 64, out.len() / 20 * 64, 64, 64])
+        let (name, ours) = drawn_path(line)?
+        let words = line.split(" ")
+        let black = ""
+        for word in words { black = if word.starts_with("linear:") || word.starts_with("radial:") { "$black 0,0,0,1" } else if black == "" { word } else { "$black $word" } }
+        let (_, shape) = drawn_path(black)?
+        let seen = Seen { name, gap: compare(ours, theirs, 64, 64), inside: 0, beside: 0 }
+        for i in 0..4096u64 {
+            if !is_inside_shape(shape, i % 64, i / 64) { continue }
+            seen.inside += 1
+            if channel_gap(ours, theirs, i * 4) > 2 { seen.beside += 1 }
+        }
+        out.push(seen)
+    }
+    out
+}
+
 test "gradients along and inside of paths look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/gradients.png")?, image.Caps.default())?
-        let (cases, inside, beside) = (0u64, 0u64, 0u64)
-        for line in std.sys.Fs.read_text("pkg/draw/testdata/gradients.tsv")?.lines() {
-            let theirs = crop(want.pixels, want.w.to_u64(), [cases % 20 * 64, cases / 20 * 64, 64, 64])
-            let (name, ours) = drawn_path(line)?
-            let words = line.split(" ")
-            let black = ""
-            for word in words { black = if word.starts_with("linear:") || word.starts_with("radial:") { "$black 0,0,0,1" } else if black == "" { word } else { "$black $word" } }
-            let (_, shape) = drawn_path(black)?
-            let gap = compare(ours, theirs, 64, 64)
-            assert gap.ssim >= 0.95
+        let (inside, beside) = (0u64, 0u64)
+        let cells = recorded_gradients("gradients")?
+        assert cells.len() == 124
+        for cell in cells {
+            assert cell.gap.ssim >= 0.95
             // Each piece lies over the others with the alpha of its own pixel. Else this is up to 48.
-            if name.starts_with("thin and across itself") && !name.contains("turned") { assert gap.largest <= 2 }
-            for i in 0..4096u64 {
-                if !is_inside_shape(shape, i % 64, i / 64) { continue }
-                inside += 1
-                if channel_gap(ours, theirs, i * 4) > 2 { beside += 1 }
-            }
-            cases += 1
+            if cell.name.starts_with("thin and across itself") && !cell.name.contains("turned") { assert cell.gap.largest <= 2 }
+            inside += cell.inside
+            beside += cell.beside
         }
-        assert cases == 124
         assert (inside, beside) == (209884, 0)
+    }
+}
+
+test "gradients of CSS look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let cells = recorded_gradients("css_gradients")?
+        assert cells.len() == 48
+        let (inside, beside) = (0u64, 0u64)
+        for cell in cells {
+            assert cell.gap.ssim >= 0.95
+            inside += cell.inside
+            beside += cell.beside
+        }
+        assert (inside, beside) == (116442, 0)
+    }
+}
+
+priv fn some_box(mut r: std.rand.Rng) -> bvideo.contract.RoundedRect {
+    let quarter: fn(u64) -> f32 = { n => n.to_f32() / 4.0 }
+    rounded(box(quarter(r.below(120)), quarter(r.below(120)), 8.0 + quarter(r.below(120)), 8.0 + quarter(r.below(120))), 4.0, 0.0, 3.0, 1.0)
+}
+
+test "a FillPaint of one colour is a FillRoundedRect" {
+    provide { std.tasks.PoolTasks } {
+        let r = std.rand.seeded(5)
+        for i in 0..300u64 {
+            // Clips and groups around boxes, of which some are clear. Clear ones and those outside of a clip count in their own way.
+            let commands: Vec<bvideo.contract.Command> = [.FillRoundedRect { shape: rounded(box(0.0, 0.0, 64.0, 64.0), 0.0, 0.0, 0.0, 0.0), color: hex(0x3060a0, 1.0) }, .PushClip { shape: some_box(mut r) }]
+            if i % 2 == 0 { commands.push(.PushLayer { opacity: 0.61 }) }
+            if i % 3 == 0 { commands.push(.PushClip { shape: some_box(mut r) }) }
+            for _ in 0..1 + r.below(2) { commands.push(.FillRoundedRect { shape: some_box(mut r), color: hex(0xe0a040, [0.0f32, 0.37, 1.0][r.below(3)]) }) }
+            if i % 3 == 0 { commands.push(.PopClip) }
+            if i % 4 < 2 { commands.push(.FillRoundedRect { shape: some_box(mut r), color: hex(0x40e0a0, 0.45) }) }
+            if i % 2 == 0 { commands.push(.PopLayer) }
+            commands.push(.PopClip)
+            let painted: Vec<bvideo.contract.Command> = []
+            for c in commands { painted.push(if c is .FillRoundedRect { shape, color } { .FillPaint { shape, paint: .Solid { color } } } else { c.clone() }) }
+            assert draw_once(small(64, 64, commands.clone()), [])?.bytes == draw_once(small(64, 64, painted), [])?.bytes
+        }
+    }
+}
+
+test "a FillPaint counts for clips as a FillRoundedRect does, and a gradient always" {
+    let shape = rounded(box(3.0, 4.0, 20.0, 10.0), 0.0, 0.0, 0.0, 0.0)
+    let clear = colours_of("linear:0,0,8,0:srgb:pad:0,1,0,0,0/1,0,0,1,0")
+    assert !is_clear(.FillPaint { shape, paint: clear.clone() })
+    for alpha in [0.0f32, 0.5] {
+        assert is_clear(.FillPaint { shape, paint: .Solid { color: hex(0xe0a040, alpha) } }) == (alpha == 0.0)
+    }
+    let step = Step.Fill { shape: outline(shape, IDENTITY, 64, 64, .None), paint: Paint.Solid { color: CLEAR } }
+    let .Some(b) = bounds_of_drawing(.FillPaint { shape, paint: clear }, step, IDENTITY) else { assert false; return }
+    assert (b.from.x, b.from.y, b.to.x, b.to.y) == (3.0, 4.0, 23.0, 14.0)
+}
+
+test "a FillLinearGradient has the bytes of the FillPaint that it stands for" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(3.3, 2.6, 90.0, 50.0), 0.0, 9.0, 20.0, 4.0)
+        // Offsets, and colours that are multiplied by alpha.
+        let runs: Vec<Vec<(f32, bvideo.contract.Color)>> = [
+            [(0.0, bvideo.contract.Color { r: 1.0, g: 0.5, b: 0.0, a: 1.0 }), (1.0, bvideo.contract.Color { r: 0.0, g: 0.25, b: 0.75, a: 1.0 })],
+            [(0.25, bvideo.contract.Color { r: 0.5, g: 0.125, b: 0.0, a: 0.5 }), (0.5, bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }), (0.5, bvideo.contract.Color { r: 0.0, g: 0.75, b: 0.375, a: 0.75 }), (0.875, bvideo.contract.Color { r: 0.25, g: 0.25, b: 0.25, a: 0.25 })],
+        ]
+        for run in runs {
+            let short: Vec<bvideo.contract.Stop> = [bvideo.contract.Stop { offset: s.0, color: s.1 } for s in run]
+            let long: Vec<bvideo.contract.PlainStop> = []
+            for (offset, c) in run {
+                let k = if c.a > 0.0 { 1.0 / c.a } else { 0.0 }
+                long.push(bvideo.contract.PlainStop { offset, x: c.r * k, y: c.g * k, z: c.b * k, a: c.a })
+            }
+            let (start, end) = (at(10.0, 5.0), at(80.0, 47.0))
+            let pairs: Vec<bvideo.contract.Command> = [
+                .FillLinearGradient { shape, start, end, stops: short }
+                .FillPaint { shape, paint: .Linear { start, end, spread: .Pad, mix: .Premultiplied, stops: long } }
+            ]
+            for m in [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }, bvideo.contract.Transform { a: 0.9, b: 0.3, c: -0.2, d: 1.1, e: 12.0, f: -4.0 }] {
+                for opacity in [1.0f32, 0.6] {
+                    let list = small(100, 70, [.PushLayer { opacity }, transform(m), pairs[0].clone(), .PopTransform, .PopLayer])
+                    let first = draw_once(list, [])?.bytes
+                    list.commands[2] = pairs[1].clone()
+                    assert draw_once(list, [])?.bytes == first && first != Vec.filled<u8>(100 * 70 * 4, 0)
+                }
+            }
+        }
     }
 }

@@ -1,6 +1,6 @@
 namespace bvideo.draw
 
-// The gradients of paths. docs/contracts/display-list.md says what they mean, and docs/drawing.md has the captures
+// Gradients. docs/contracts/display-list.md says what they mean, and docs/drawing.md has the captures
 // that they were checked against.
 
 /// Leads from a pixel to its place `t` on the gradient.
@@ -14,8 +14,9 @@ priv enum Way {
     Rings { back: Matrix, first: f64, step: Spot, more: f64, square: f64 },
 }
 
-/// The gradient of a path. The channels in `parts` are from 0 to 1 and not multiplied by alpha. Alpha is in 1/255.
-priv struct Blend { way: Way, spread: bvideo.contract.Spread, parts: Vec<Part> }
+/// A gradient. Alpha in `parts` is in 1/255. If `mix` multiplies first, the other channels are
+/// multiplied by it. Else they are as in the stops.
+priv struct Blend { way: Way, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, parts: Vec<Part> }
 
 /// Largest number in the way from the surface to a gradient. Its square and that of an `f32` fit an `f64` together.
 priv const MAX_BACK: f64 = 1.0e60
@@ -27,15 +28,14 @@ priv fn is_near(m: Matrix) -> bool {
     true
 }
 
-/// The paint of a path under the transform `m`, or why it cannot be drawn.
+/// The paint of a path or a box under the transform `m`, or why it cannot be drawn.
 priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Result<Paint, str> {
     let steep = "a gradient that is too steep"
-    if paint is .Linear { mix, .. } | .Radial { mix, .. } && mix is .Premultiplied { return .Err("gradients of paths with colours multiplied by alpha are not drawn yet") }
     // Such a path has no area, and there is no way back to its gradient.
     if flattens(m) { return .Ok(Paint.Solid { color: CLEAR }) }
     match paint {
         .Solid { color } => .Ok(Paint.Solid { color: rgba(color, opacity) }),
-        .Linear { start, end, spread, stops, .. } => {
+        .Linear { start, end, spread, mix, stops } => {
             let back = inverse(m)
             if !is_near(back) { return .Err(steep) }
             let (dx, dy) = (end.x.to_f64() - start.x.to_f64(), end.y.to_f64() - start.y.to_f64())
@@ -43,9 +43,9 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             let (gx, gy) = (dx / square, dy / square)
             let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
             let way = Way.Straight { x: gx * back.a + gy * back.b, y: gx * back.c + gy * back.d, c }
-            .Ok(Paint.Mixed { blend: Blend { way, spread, parts: parts_of(stops, opacity) } })
+            .Ok(Paint.Mixed { blend: Blend { way, spread, mix, parts: parts_of(stops, mix, opacity) } })
         },
-        .Radial { focus, focus_radius, centre, radius, matrix, spread, stops, .. } => {
+        .Radial { focus, focus_radius, centre, radius, matrix, spread, mix, stops } => {
             let .Some(whole) = combine(m, matrix) else { return .Err(steep) }
             let back = inverse(whole)
             let (fx, fy, first) = (focus.x.to_f64(), focus.y.to_f64(), focus_radius.to_f64())
@@ -57,17 +57,23 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             let place = bvideo.contract.focus_place(focus, focus_radius, centre, radius)
             if place is .Almost { return .Err("a radial gradient whose focus is almost on the circle") }
             let square = if place is .On { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
-            .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, parts: parts_of(stops, opacity) } })
+            .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, mix, parts: parts_of(stops, mix, opacity) } })
         },
     }
 }
 
-priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<Part> {
-    let color: fn(bvideo.contract.PlainStop, f64) -> [f64; 4] = { s, alpha => [s.x.to_f64(), s.y.to_f64(), s.z.to_f64(), s.a.to_f64() * alpha] }
+/// The channels of a stop, as `Blend` has them. `alpha` is the opacity in 1/255.
+priv fn channels_of(s: bvideo.contract.PlainStop, mix: bvideo.contract.Mix, alpha: f64) -> [f64; 4] {
+    let a = s.a.to_f64() * alpha
+    let k = if mix is .Premultiplied { a } else { 1.0 }
+    [s.x.to_f64() * k, s.y.to_f64() * k, s.z.to_f64() * k, a]
+}
+
+priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, mix: bvideo.contract.Mix, opacity: f32) -> Vec<Part> {
     let alpha = opacity.to_f64() * 255.0
-    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: color(stops[0], alpha), slope: FLAT }]
+    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: channels_of(stops[0], mix, alpha), slope: FLAT }]
     for i in 1..stops.len() {
-        let (a, b) = (color(stops[i - 1], alpha), color(stops[i], alpha))
+        let (a, b) = (channels_of(stops[i - 1], mix, alpha), channels_of(stops[i], mix, alpha))
         let from = stops[i - 1].offset.to_f64()
         // Without a length no pixel falls between the two, and the slope is not used.
         let length = stops[i].offset.to_f64() - from
@@ -76,7 +82,7 @@ priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<Par
         parts.push(Part { from, start: a, slope })
     }
     let last = stops[stops.len() - 1]
-    parts.push(Part { from: last.offset.to_f64(), start: color(last, alpha), slope: FLAT })
+    parts.push(Part { from: last.offset.to_f64(), start: channels_of(last, mix, alpha), slope: FLAT })
     parts
 }
 
@@ -105,30 +111,70 @@ priv fn place_on(way: Way, x: f64, y: f64) -> Option<f64> {
     }
 }
 
+/// So many pixels are calculated at once.
+priv const RUN: u64 = 32
+
+/// The places of the pixels from `x` on in row `y`, before `spread`. NaN where nothing is painted.
+@inline
+priv fn places(way: Way, x: u64, y: u64, mut out: [f64]) {
+    let down = y.to_f64() + 0.5
+    match way {
+        .Straight { x: gx, y: gy, c } => {
+            let row = gy * down + c
+            for i in 0..out.len() { out[i] = gx * ((x + i).to_f64() + 0.5) + row }
+        },
+        .Rings { .. } => { for i in 0..out.len() { out[i] = place_on(way, (x + i).to_f64() + 0.5, down) ?? std.f64.NAN } },
+    }
+}
+
 /// Writes the colours of the pixels `from..to` of row `y`, and multiplies them by their alpha or not.
-priv fn shade_path(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: Vec<u8>) {
+priv fn shade(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: Vec<u8>) {
     let k = 0u64
     let n = g.parts.len()
-    for x in from..to {
-        let at = x * 4
-        let .Some(place) = place_on(g.way, x.to_f64() + 0.5, y.to_f64() + 0.5) else {
-            for c in 0..4u64 { out[at + c] = 0 }
-            continue
-        }
-        let t = match g.spread {
-            .Pad => place,
-            .Repeat => place - place.floor(),
+    let run = [0.0f64; 32]
+    // The channels are multiplied by alpha already, and so shall be the result.
+    let direct = g.mix is .Premultiplied && multiplied
+    let x = from
+    while x < to {
+        let count = std.num.min(to - x, RUN)
+        places(g.way, x, y, mut run[0..count])
+        match g.spread {
+            .Pad => {},
+            .Repeat => { for i in 0..count { run[i] -= run[i].floor() } },
             .Reflect => {
-                let back = place - 2.0 * (place / 2.0).floor()
-                if back > 1.0 { 2.0 - back } else { back }
+                for i in 0..count {
+                    let back = run[i] - 2.0 * (run[i] / 2.0).floor()
+                    run[i] = if back > 1.0 { 2.0 - back } else { back }
+                }
             },
         }
-        if (k + 1 < n && t >= g.parts[k + 1].from) || (k > 0 && t < g.parts[k].from) { k = part_at(g.parts, t) }
-        let p = g.parts[k]
-        let d = t - p.from
-        let alpha = p.start[3] + p.slope[3] * d
-        out[at + 3] = to_byte(alpha)
-        let (scale, most) = if multiplied { (alpha, out[at + 3]) } else { (255.0f64, 255u8) }
-        for c in 0..3u64 { out[at + c] = std.num.min(to_byte((p.start[c] + p.slope[c] * d) * scale), most) }
+        for i in 0..count {
+            let at = (x + i) * 4
+            let t = run[i]
+            if t != t {
+                for c in 0..4u64 { out[at + c] = 0 }
+                continue
+            }
+            if (k + 1 < n && t >= g.parts[k + 1].from) || (k > 0 && t < g.parts[k].from) { k = part_at(g.parts, t) }
+            let p = g.parts[k]
+            let d = t - p.from
+            let alpha = p.start[3] + p.slope[3] * d
+            let own = to_byte(alpha)
+            out[at + 3] = own
+            if direct {
+                // f64 rounding could leave a colour one step stronger than its alpha, and blending it would overflow. No
+                // test shows it, because it needs a difference below 1e-13 right at the rounding point. Colours outside of
+                // sRGB are cut here too.
+                for c in 0..3u64 { out[at + c] = std.num.min(to_byte(p.start[c] + p.slope[c] * d), own) }
+                continue
+            }
+            for c in 0..3u64 {
+                let v = p.start[c] + p.slope[c] * d
+                out[at + c] = if g.mix is .Plain {
+                    if multiplied { std.num.min(to_byte(v * alpha), own) } else { to_byte(v * 255.0) }
+                } else if alpha > 0.0 { to_byte(v / alpha * 255.0) } else { 0 }
+            }
+        }
+        x += count
     }
 }
