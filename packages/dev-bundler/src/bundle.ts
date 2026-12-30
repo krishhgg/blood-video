@@ -12,6 +12,7 @@ import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLoc
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
+import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
@@ -630,7 +631,7 @@ const fault = (message: string) => problem("bundlerFault", "development bundler"
 /** The place in the project for a line and a column of the script, both from 0. */
 function sourceAt(map: string, line: number, column: number): SourcePosition | null {
   const entry = new SourceMap(JSON.parse(map) as SourceMapPayload).findEntry(line, column);
-  const file = "originalSource" in entry ? sourcePath(entry.originalSource) : null;
+  const file = "originalSource" in entry && entry.originalSource ? sourcePath(entry.originalSource) : null;
   return "originalSource" in entry && file !== null ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : null;
 }
 
@@ -645,6 +646,49 @@ function syntaxProblem(script: string, map: string): Diagnostic | null {
     const at = line === undefined ? null : sourceAt(map, Number(line) - 1, column?.length ?? 0);
     return problem("invalidCode", "code", message, "Correct the code at this position. An ES module is always strict, and so is every file of a project whose tsconfig.json has \"strict\" or \"alwaysStrict\".", at);
   }
+}
+
+/** The path of a file of this build that has this name in a source map, or null. */
+function inputPath(source: string, inputs: esbuild.Metafile["inputs"]): string | null {
+  try {
+    const path = sourcePath(source);
+    return path !== null && (Object.hasOwn(inputs, path) || Object.hasOwn(inputs, `(disabled):${path}`)) ? path : null;
+  } catch {
+    return null; // Not a name that esbuild has written.
+  }
+}
+
+/**
+ * esbuild follows the source map of a file that readableFiles() has to leave alone, and of a data: URL. Such a map can bring
+ * in any path and any text, also under the name of a file that is in the bundle. So the texts are compared as well.
+ * What is not from this build becomes null, and its code has no known place. The project itself is fine, so this is no error.
+ */
+function withoutForeignSources({ root, assets }: Context, map: string, inputs: esbuild.Metafile["inputs"]): string {
+  const payload = JSON.parse(map) as SourceMapPayload;
+  const { sources, sourcesContent, names } = payload;
+  // Programs count the bytes that are not UTF-8 in different ways.
+  const plain = (text: string) => text.replace(/^\uFEFF/, "").replace(/\uFFFD+/g, "\uFFFD");
+  const isOwn = (source: string | null, index: number) => {
+    const text = sourcesContent[index];
+    if (source === null || typeof text !== "string") return false;
+    // The name of such a source is the whole URL. So one that has a source map in it is left out, name and text.
+    if (source.startsWith("dataurl:")) {
+      const url = source.slice("dataurl:".length);
+      return text === dataText(url) && carriesMap(url) === false;
+    }
+    const path = inputPath(source, inputs);
+    if (path === null) return false;
+    if (path.startsWith(`${OWN}:`) || (text === "" && Object.hasOwn(inputs, `(disabled):${path}`))) return true;
+    const file = resolve(root, path);
+    if (isImportableAsset(path)) return text === assets.get(file)?.url;
+    const code = readFileSync(file, "utf8");
+    return [code, readable(code)].some((own) => plain(own) === plain(text));
+  };
+  const own = sources.map(isOwn);
+  if (own.every(Boolean)) return map;
+  const kept = <T>(list: readonly T[]) => list.map((one, index) => (own[index] ? one : null));
+  // The list does not say which source a name is from.
+  return JSON.stringify({ ...payload, sources: kept(sources), sourcesContent: kept(sourcesContent), names: names.map(() => "") });
 }
 
 const major = (version: string) => version.split(".")[0];
@@ -833,7 +877,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error)));
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
-  const { script: code, map, styles, starts, sizes } = output;
+  const { script: code, styles, starts, sizes } = output;
+  const map = withoutForeignSources(context, output.map, built.metafile.inputs);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
@@ -842,13 +887,22 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
+  const inputOf = (source: string) => inputPath(source, built.metafile.inputs);
+  const { map: cleanMap, leftOut } = await withoutInlineMaps(map, (source) => built.metafile.inputs[inputOf(source) ?? ""]?.imports ?? []);
+  for (const { source, why } of leftOut.sort((a, b) => byText(a.source, b.source))) {
+    const file = inputOf(source) ?? source;
+    diagnostics.push({
+      ...problem("sourceTextLeftOut", file, `the source map has no text for this file: ${why}`, "Nothing has to change for the video. For the text, use a build of this file without source maps in it.", { file, line: 1, column: 1 }),
+      severity: "warning",
+    });
+  }
   return {
     ...report(diagnostics),
     ok: true,
     files: {
-      "bundle.json": manifest(script, Buffer.from(map), styles, assets),
+      "bundle.json": manifest(script, Buffer.from(cleanMap), styles, assets),
       "bundle.js": script,
-      "bundle.js.map": Buffer.from(map),
+      "bundle.js.map": Buffer.from(cleanMap),
       "styles.css": styles,
     },
     copies: new Map(assets.map((asset) => [copyPath(asset), join(root, asset.path)])),
