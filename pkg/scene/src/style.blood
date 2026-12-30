@@ -98,8 +98,14 @@ pub enum Transform {
     Rotate(f64),
     Skew { x: f64, y: f64 },
     Matrix(bvideo.contract.Transform),
-    /// It moves nothing, but Chromium paints the element on a layer of its own: `translateZ(0)`.
-    Layer,
+    // Chromium paints an element with one of these on a layer of its own, also if it moves nothing.
+    /// `translate3d()` and `translateZ()`. The depth is in px.
+    MoveInSpace { x: Length, y: Length, z: f64 },
+    ScaleInSpace { x: f64, y: f64, z: f64 },
+    /// Around an axis with the length 1, or with none, which turns nothing.
+    TurnInSpace { x: f64, y: f64, z: f64, degrees: f64 },
+    /// Columns one after the other, as in `matrix3d()`. The fourth row is always 0 0 0 1.
+    MatrixInSpace([f64; 16]),
 }
 
 /// `transform` and the properties that count together with it.
@@ -234,6 +240,10 @@ pub struct Style {
     pub transform: Vec<Transform> = []
     /// What `transform` is made from. Children can inherit it.
     priv moves: Moves = Moves {}
+    /// `transform-style: preserve-3d`
+    pub keeps_depth: bool = false
+    /// `backface-visibility: hidden`
+    pub hides_back: bool = false
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF
     /// About transitions and animations. At most one, and none for the initial values, because most elements have those.
@@ -242,6 +252,8 @@ pub struct Style {
     /// if it had one, also where the value does nothing.
     is_lifted: bool = false
     holds_children: bool = false
+    /// Whether an animation moves its opacity. The element is flat then, whatever `keeps_depth` says.
+    is_fading: bool = false
 }
 
 priv const ZERO: Length = Length.Px(0.0)

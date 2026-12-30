@@ -1,0 +1,101 @@
+namespace bvideo.scene
+
+/// What is reported about these elements, and how many commands are not about transforms.
+priv fn drawn_in_space(html: str) -> (str, u64) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let laid = lay_out_in_block(t, [], [], 640, 360)
+    let codes = ["${d.code} ${d.feature}" for d in laid.found.list]
+    let Painted { list, found, .. } = paint(move laid, [], [], 640, 360)
+    for d in found.list { codes.push("${d.code} ${d.feature}") }
+    let count = 0u64
+    let open = 0i64
+    for c in list.commands { match c {
+        .PushTransform { .. } => open += 1,
+        .PopTransform => {
+            open -= 1
+            assert open >= 0
+        },
+        _ => count += 1,
+    } }
+    assert open == 0
+    (std.text.join(codes, ", "), count)
+}
+
+test "an element with a depth has the warning of will-change" {
+    let box = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #f00"
+    // The cases of `will-change: transform` from pull request #389.
+    for (html, wanted) in [
+        ("<div style=\"$box; transform: translateZ(0)\"></div>", ""), ("<div style=\"$box; transform: translateX(7px) translateZ(4px)\"></div>", "")
+        ("<div style=\"$box; transform: translateZ(0); left: 10.3px\"></div>", "BV5013 transform"), ("<div style=\"$box; transform: translateZ(0); width: 40.3px\"></div>", "BV5013 transform")
+        ("<div style=\"$box; transform: translateZ(0)\"><div style=\"margin-top: 3.3px; height: 5px; background: #00f\"></div></div>", "BV5013 transform")
+        ("<div style=\"$box; transform: translate3d(7.5px, 0, 0)\"></div>", "BV5013 transform"), ("<div style=\"$box; transform: scale(2) translateZ(0)\"></div>", "BV5013 transform")
+        ("<div style=\"$box; transform: rotate(5deg)\"><div style=\"height: 5px; background: #00f; transform: translateZ(0)\"></div></div>", "BV5013 transform")
+        ("<div style=\"$box; transform: rotateX(10deg)\"></div>", "BV5013 transform"), ("<div style=\"$box; backface-visibility: hidden\"></div>", "")
+        ("<div style=\"$box; backface-visibility: hidden; transform: rotate(5deg)\"></div>", "BV5013 backface-visibility"), ("<div style=\"$box; backface-visibility: hidden; left: 10.3px\"></div>", "BV5013 backface-visibility")
+        ("<div style=\"$box; transform-style: preserve-3d; transform: rotate(5deg)\"></div>", "")
+        // Nothing of it is drawn.
+        ("<div style=\"$box; backface-visibility: hidden; transform: rotateX(170deg)\"></div>", "")
+    ] { assert "$html: ${drawn_in_space(html)?.0}" == "$html: $wanted" }
+}
+
+test "nothing is drawn of an edge and of a hidden back" {
+    let box = "position: absolute; left: 0; top: 0; width: 40px; height: 20px; background: #f00"
+    let hidden = "backface-visibility: hidden"
+    let deep = "position: absolute; left: 10px; top: 10px; width: 80px; height: 60px; transform-style: preserve-3d"
+    // Each as recorded in Chromium.
+    for (html, count) in [
+        ("<div style=\"$box; transform: rotateX(90deg)\"></div>", 0u64), ("<div style=\"$box; transform: rotateY(-270deg)\"></div>", 0), ("<div style=\"$box; transform: scaleZ(0)\"></div>", 0)
+        ("<div style=\"$box; transform: rotateX(180deg)\"></div>", 1), ("<div style=\"$box; $hidden; transform: rotateX(180deg)\"></div>", 0), ("<div style=\"$box; $hidden; transform: rotateX(80deg)\"></div>", 1)
+        ("<div style=\"$box; $hidden; transform: scaleX(-1)\"></div>", 1), ("<div style=\"$box; $hidden; transform: scaleZ(-1)\"></div>", 0)
+        // In the space of the parent, and in a flat one.
+        ("<div style=\"$deep; transform: rotateY(180deg)\"><div style=\"$box; $hidden\"></div></div>", 0), ("<div style=\"position: absolute; width: 80px; height: 60px; transform: rotateY(180deg)\"><div style=\"$box; $hidden\"></div></div>", 1)
+        ("<div style=\"$deep; transform: rotateY(180deg)\"><div style=\"$box; $hidden\"><div style=\"$box; transform: rotateY(180deg)\"></div></div></div>", 0)
+        ("<div style=\"$deep; transform: rotateY(180deg)\"><div style=\"$box; $hidden; transform-style: preserve-3d\"><div style=\"$box; transform: rotateY(180deg)\"></div></div></div>", 1)
+        ("<div style=\"$deep; transform: rotateY(180deg)\"><div style=\"$box; $hidden\"></div><div style=\"$box; $hidden; transform: rotateY(180deg)\"></div></div>", 1)
+        // What has a place of its own is there, and what has none goes with the parent.
+        ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; transform: translate(0, 0)\"></div></div>", 1)
+        ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; z-index: 1\"></div></div>", 0)
+        ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 1)
+        ("<div style=\"$deep; overflow: hidden; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 0)
+    ] {
+        let (codes, got) = drawn_in_space(html)?
+        assert "$html: $got ${codes.contains("BV5010")}" == "$html: $count false"
+    }
+}
+
+test "an order that the depth would change is reported" {
+    let red = "position: absolute; left: 0; top: 0; width: 40px; height: 20px; background: #f00"
+    let blue = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #00f"
+    for (a, b, is_known) in [
+        ("translateZ(0)", "translateZ(5px)", true), ("translateZ(5px)", "translateZ(5px)", true), ("translateZ(5px)", "translateZ(0)", false), ("translateZ(5px)", "none", false), ("none", "translateZ(5px)", true)
+        // They are apart on the screen.
+        ("translateZ(5px)", "translateX(60px)", true), ("translateZ(5px)", "translateX(29px)", false)
+        // One goes through the other.
+        ("rotateY(30deg)", "rotateY(-30deg)", false), ("rotateY(30deg)", "translateZ(30px)", true)
+    ] {
+        let inner = "<div style=\"$red; transform: $a\"></div><div style=\"$blue; transform: $b\"></div>"
+        for (outer, is_deep) in [("transform-style: preserve-3d", true), ("transform-style: preserve-3d; transform: rotate(20deg)", true), ("transform-style: preserve-3d; opacity: 0.5", false), ("transform: rotateX(20deg)", false)] {
+            let codes = drawn_in_space("<div style=\"position: absolute; left: 50px; top: 50px; width: 100px; height: 80px; $outer\">$inner</div>")?.0
+            assert "$a, $b, $outer: ${codes.contains("BV5010 transform-style: preserve-3d")}" == "$a, $b, $outer: ${is_deep && !is_known}"
+        }
+    }
+    // Seen from behind, the first one is the nearest. The background of the parent is in the same space.
+    let pair = "<div style=\"$red\"></div><div style=\"$blue; transform: translateZ(5px)\"></div>"
+    for (outer, wanted) in [("transform: rotateX(180deg)", true), ("transform: rotateX(80deg)", false), ("background: #0f0", false)] {
+        assert "$outer ${drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; $outer\">$pair</div>")?.0.contains("BV5010")}" == "$outer $wanted"
+    }
+    assert drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; background: #0f0\"><div style=\"$red; transform: translateZ(-1px)\"></div></div>")?.0 == "BV5010 transform-style: preserve-3d"
+}
+
+test "transforms with a depth are animated between functions of one kind" {
+    let turned = "@keyframes a { from { transform: rotateX(0deg) } to { transform: rotateX(90deg) } }"
+    let found = Findings { list: [] }
+    assert styles_at(turned, "animation: a 1s linear", [500.0], mut found)?[0].transform == [Transform.TurnInSpace { x: 1.0, y: 0.0, z: 0.0, degrees: 45.0 }]
+    assert styles_at("@keyframes a { to { transform: translate3d(10px, 0, 4px) scale3d(3, 1, 1) } }", "animation: a 1s linear", [500.0], mut found)?[0].transform == [Transform.MoveInSpace { x: .Px(5.0), y: .Px(0.0), z: 2.0 }, .ScaleInSpace { x: 2.0, y: 1.0, z: 1.0 }]
+    // The properties next to `transform` go by themselves.
+    assert styles_at("@keyframes a { from { translate: 10px } to { scale: 3 } }", "animation: a 1s linear; translate: 20px; transform: rotate(5deg)", [500.0], mut found)?[0].transform == [Transform.Translate { x: .Px(15.0), y: .Px(0.0) }, .Scale { x: 2.0, y: 2.0 }, .Rotate(5.0)]
+    assert found.list == []
+    let _ = styles_at("@keyframes a { from { transform: rotateX(0deg) } to { transform: rotateY(90deg) } }", "animation: a 1s linear", [500.0], mut found)?
+    assert ["${d.code}" for d in found.list] == ["BV2006"]
+}

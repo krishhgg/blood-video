@@ -99,8 +99,10 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
-| | `translateZ(0)` and `translate3d(x, y, 0)`, where the element is moved by whole pixels only, with all transforms around it. Elsewhere they are reported: Chromium paints such an element first and moves its pixels then, so that edges and letters look different. Another depth than 0 is reported too. |
-| `translate`, `rotate`, `scale` | `none`, one or two values, and a third one that does nothing: a depth of 0 or a factor of 1. `rotate` only around the z axis. They count in this order, before `transform`. |
+| | `translateZ`, `translate3d`, `scaleZ`, `scale3d`, `rotateX`, `rotateY`, `rotate3d`, and `matrix3d` whose fourth row is 0 0 0 1. See [Transforms with a depth](#transforms-with-a-depth). |
+| `translate`, `rotate`, `scale` | `none`, one to three values, and `rotate` around any axis. They count in this order, before `transform`. |
+| `transform-style` | `flat`, `preserve-3d` |
+| `backface-visibility` | `visible`, `hidden` |
 | `transform-origin` | one or two values |
 | `color` | colour |
 | `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`, and `font-variant-numeric` to `normal`. |
@@ -166,6 +168,18 @@ With `container-type: inline-size` the contents of a box count as nothing for it
 `polygon()`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Between `none` and a shape they are BV2006.
 
 `clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
+
+### Transforms with a depth
+
+There is no perspective: `perspective`, `perspective()` and a `matrix3d` with a perspective in it are reported. Without one, every element is still flat on the screen, so `rotateX(60deg)` looks like `scaleY(0.5)`. The matrices are multiplied with their depth (CSS Transforms Level 2), and the depth decides three things:
+
+- Nothing is drawn of an element that is seen exactly from its edge, or that has no depth left, as with `scaleZ(0)`.
+- With `backface-visibility: hidden`, nothing is drawn of an element that shows its back. This counts for all in it that has no `transform` or `preserve-3d` of its own in the same space.
+- With `transform-style: preserve-3d`, the children are in the space of the element. `overflow: hidden`, an `opacity` below 1 and an animation of the opacity make it flat again.
+
+Elements are not sorted by their depth. They are painted in the usual order, and if an element is behind one that was painted before it and both overlap on the screen, that is an error (BV5010). So is one that cuts through another.
+
+Chromium draws an element with one of these functions, or with `backface-visibility: hidden`, on a layer of its own, as with `will-change: transform`. If it is turned, scaled or between two pixels, or has something in it that is between two pixels, the picture may differ, and there is a warning (BV5013). `will-change-pictures.tsv` has how far such pictures are from others.
 
 ### What one may not expect
 

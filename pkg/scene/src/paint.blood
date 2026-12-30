@@ -26,7 +26,10 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let (sites, parts) = (sites_of(boxes, placed), Vec.filled(boxes.len(), false))
+    mark_parts(boxes, placed, sites, mut parts)
+    let parents = parents_of(boxes)
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites, parts, parents, boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, found, .. } = move p
@@ -67,6 +70,18 @@ priv struct Painter {
     layers: u64 = 0
     /// How often something was painted that can be seen.
     seen: u64 = 0
+    /// For each box the one that it is written in.
+    parents: Vec<u64>
+    /// Which boxes have something between two pixels.
+    parts: Vec<bool>
+    /// The space of the group that is being painted, if its content is in one.
+    space: Option<Solid> = .None
+    /// The depth of what is being painted, if it is in a space.
+    depth: Option<Depth> = .None
+    /// Whether it cannot be seen, because it shows its edge or a hidden back.
+    is_away: bool = false
+    /// What was painted in the space that is open.
+    planes: Vec<Plane> = []
 }
 
 /// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
@@ -117,10 +132,10 @@ priv const NEXT_TO_NOTHING: i64 = 4
 priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children || s.keeps_depth }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.is_lifted }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.is_lifted || s.keeps_depth }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -168,7 +183,7 @@ fn Painter.is_raised(p: Painter, at: u64) -> bool { p.boxes[at].style.position !
 fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
     for child in p.boxes[at].children {
         // Boxes in it that belong to this context are cut away too.
-        if p.rect_leaves(child) is .Some(false) { continue }
+        if p.rect_leaves(child) is .Some(false) || p.is_turned_away(child) { continue }
         if p.is_raised(child) { out.push((p.layer(child) ?? 0, child)) }
         if !p.is_context(child) { p.raised(child, mut out) }
     }
@@ -200,6 +215,8 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     if p.rect_leaves(at) is .Some(false) { return }
     p.check_rect(at)
     let outer = p.enter(at)
+    if p.is_away && !is_deep(p.boxes[at].style) { return p.leave(at, outer) }
+    p.look_at_layer(at)
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
     p.raised(at, mut raised)
@@ -224,6 +241,7 @@ fn Painter.refuse_inline_opacity(mut p: Painter, source: Option<bvideo.contract.
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
 fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    p.look_at_layer(at)
     p.decorate(images, at)
     p.blocks(images, at)
     p.contents(images, faces, at)
@@ -233,7 +251,8 @@ fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
 fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if p.boxes[at].content == .Flex { return }
     for child in p.boxes[at].children.clone() {
-        if p.is_raised(child) { continue }
+        if p.is_raised(child) || p.is_turned_away(child) { continue }
+        p.look_at_layer(child)
         p.decorate(images, child)
         p.blocks(images, child)
     }
@@ -248,40 +267,41 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     }
     let is_flex = p.boxes[at].content == .Flex
     for child in p.boxes[at].children.clone() {
-        if p.is_raised(child) { continue }
+        if p.is_raised(child) || p.is_turned_away(child) { continue }
         if is_flex { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
     }
 }
 
-/// Opens the group of a box. Returns the clips that were open and what `base` was.
-fn Painter.enter(mut p: Painter, at: u64) -> u64 {
+/// Opens the group of a box. Returns what was so before.
+fn Painter.enter(mut p: Painter, at: u64) -> Outer {
     let s = p.boxes[at].style
-    let before = p.base
-    if !is_group(s) { return before }
+    let outer = Outer { base: p.base, is_away: p.is_away, space: p.space, depth: p.depth, closed: .None, planes: .None }
+    if !is_group(s) { return outer }
     p.clip_to(p.sites[at].clips.clone(), at)
     p.base = p.open.len()
-    if !s.transform.is_empty() {
-        let m = p.matrix(at)
-        let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
-        // Also if one of them is not a number.
-        if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
-        // A layer is painted as if nothing had moved it, and its pixels are moved after that. That is the same only on whole
-        // pixels: `testdata/check_transforms.mjs`.
-        if s.transform.contains(.Layer) && (map[0..4] != [1.0, 0.0, 0.0, 1.0] || map[4] != map[4].round() || map[5] != map[5].round()) {
-            p.refuse(at, "transform", "`translateZ(0)` and `translate3d()` are supported only where the element is moved by whole pixels", "Use `translate()` instead.")
-        }
-        p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
-        p.maps.push(map)
+    if is_deep(s) || has_depth(s.transform) || p.space_around(at).is_some() {
+        p.enter_space(at, mut outer)
+    } else {
+        p.space = .None
+        if !s.transform.is_empty() { p.open_transform(at, p.matrix(at), p.is_pure_scale(at)) }
     }
     if s.opacity < 1.0 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
         p.layers += 1
     }
     p.check_depth(at, if s.opacity < 1.0 { "opacity" } else { "transform" })
-    before
+    outer
 }
 
-fn Painter.leave(mut p: Painter, at: u64, before: u64) {
+fn Painter.open_transform(mut p: Painter, at: u64, m: bvideo.contract.Transform, pure_scale: bool) {
+    let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
+    // Also if one of them is not a number.
+    if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
+    p.commands.push(.PushTransform { matrix: m, pure_scale })
+    p.maps.push(map)
+}
+
+fn Painter.leave(mut p: Painter, at: u64, move outer: Outer) {
     let s = p.boxes[at].style
     if !is_group(s) {
         if at == 0 { p.clip_to([], at) }
@@ -296,7 +316,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.commands.push(.PopTransform)
         p.maps.truncate(p.maps.len() - 1)
     }
-    p.base = before
+    p.leave_space(at, move outer)
 }
 
 fn Painter.close_clip(mut p: Painter) {
@@ -406,6 +426,7 @@ priv fn unscaled(transform: Vec<Transform>) -> (bool, bool) {
 
 /// `start`, and then a transform on a box of this size.
 priv fn product(start: [f64; 6], transform: Vec<Transform>, w: f64, h: f64) -> [f64; 6] {
+    if has_depth(transform) { return times(start, flattened(solid_of(transform, w, h))) }
     let m = start
     for t in transform {
         m = match t {
@@ -415,9 +436,10 @@ priv fn product(start: [f64; 6], transform: Vec<Transform>, w: f64, h: f64) -> [
                 let (s, c) = sin_cos(degrees)
                 times(m, [c, s, -s, c, 0.0, 0.0])
             },
-            .Layer => m,
             .Skew { x, y } => times(m, [1.0, tangent(y), tangent(x), 1.0, 0.0, 0.0]),
             .Matrix(n) => times(m, [n.a.to_f64(), n.b.to_f64(), n.c.to_f64(), n.d.to_f64(), n.e.to_f64(), n.f.to_f64()]),
+            // See above.
+            .MoveInSpace { .. } | .ScaleInSpace { .. } | .TurnInSpace { .. } | .MatrixInSpace(_) => m,
         }
     }
     m
@@ -745,6 +767,7 @@ fn Painter.cut_shape(mut p: Painter, at: u64) -> bvideo.contract.RoundedRect {
 /// before they are rounded. It shows in thin clips, and where a box ends exactly at a clip that a transform
 /// puts between two pixels.
 fn Painter.is_seen(mut p: Painter, at: u64, area: Extent) -> bool {
+    if p.is_away { return false }
     let place = mapped(p.map(), area)
     if area != EVERYWHERE { p.check_reach(at, place) }
     let a = both(place, p.cut().area)
@@ -753,6 +776,7 @@ fn Painter.is_seen(mut p: Painter, at: u64, area: Extent) -> bool {
         // The rounding of 32-bit numbers in Chromium decides.
         p.refuse(at, "overflow", "this box ends exactly at the edge of a scaled box that cuts it off and is thinner than half a pixel", "Round the size of the box that cuts it off to whole pixels.")
     }
+    if least > 0.000001 { p.note_plane(at, area) }
     least > 0.000001
 }
 
@@ -760,6 +784,7 @@ fn Painter.is_seen(mut p: Painter, at: u64, area: Extent) -> bool {
 /// a render for nothing. This looks one pixel further, before the transform and after it, so that no
 /// rounding matters.
 fn Painter.is_on_page(p: Painter, area: Extent) -> bool {
+    if p.is_away { return false }
     let o = outward(area)
     let a = both(mapped(p.map(), Extent { left: o.left - 1.0, top: o.top - 1.0, right: o.right + 1.0, bottom: o.bottom + 1.0 }), Extent { left: p.page.left - 1.0, top: p.page.top - 1.0, right: p.page.right + 1.0, bottom: p.page.bottom + 1.0 })
     a.left < a.right && a.top < a.bottom

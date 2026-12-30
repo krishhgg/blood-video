@@ -93,7 +93,22 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, colors_move, to.sides.c)?,
         "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
         "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
-        "transform" => to.transform = mix_transforms(a.transform, b.transform, p)?,
+        "transform" => {
+            to.moves.list = mix_transforms(a.moves.list, b.moves.list, p)?
+            to.transform = to.moves.in_order()
+        },
+        "translate" => {
+            to.moves.translate = mix_move(a.moves.translate, b.moves.translate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "rotate" => {
+            to.moves.rotate = mix_move(a.moves.rotate, b.moves.rotate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "scale" => {
+            to.moves.scale = mix_move(a.moves.scale, b.moves.scale, p)?
+            to.transform = to.moves.in_order()
+        },
         "transform-origin" => {
             to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
@@ -198,6 +213,12 @@ priv fn mix_transforms(a: Vec<Transform>, b: Vec<Transform>, p: f64) -> Vec<Tran
             (.Translate { x: ax, y: ay }, .Translate { x: bx, y: by }) => .Translate { x: mix_length(ax, bx, p, false)?, y: mix_length(ay, by, p, false)? },
             (.Scale { x: ax, y: ay }, .Scale { x: bx, y: by }) => .Scale { x: mix(ax, bx, p), y: mix(ay, by, p) },
             (.Rotate(s), .Rotate(t)) => .Rotate(mix(s, t, p)),
+            (.MoveInSpace { x: ax, y: ay, z: az }, .MoveInSpace { x: bx, y: by, z: bz }) => .MoveInSpace { x: mix_length(ax, bx, p, false)?, y: mix_length(ay, by, p, false)?, z: mix(az, bz, p) },
+            (.ScaleInSpace { x: ax, y: ay, z: az }, .ScaleInSpace { x: bx, y: by, z: bz }) => .ScaleInSpace { x: mix(ax, bx, p), y: mix(ay, by, p), z: mix(az, bz, p) },
+            (.TurnInSpace { x: ax, y: ay, z: az, degrees: s }, .TurnInSpace { x: bx, y: by, z: bz, degrees: t }) => {
+                if (ax, ay, az) != (bx, by, bz) { fail BadValue {} }
+                Transform.TurnInSpace { x: ax, y: ay, z: az, degrees: mix(s, t, p) }
+            },
             (.Skew { x: ax, y: ay }, .Skew { x: bx, y: by }) => {
                 // `skewX()` and `skewY()` are not of one kind.
                 if ax * by != 0.0 || ay * bx != 0.0 { fail BadValue {} }
@@ -212,6 +233,13 @@ priv fn mix_transforms(a: Vec<Transform>, b: Vec<Transform>, p: f64) -> Vec<Tran
     out
 }
 
+/// `translate`, `rotate` or `scale`. CSS Transforms Level 2, section 5: `none` is the value that changes nothing.
+priv fn mix_move(a: Option<Transform>, b: Option<Transform>, p: f64) -> Option<Transform> fails { BadValue } {
+    let list: fn(Option<Transform>) -> Vec<Transform> = { one => if one is .Some(t) { [t] } else { [] } }
+    let out = mix_transforms(list(a), list(b), p)?
+    if out.is_empty() { .None } else { .Some(out[0]) }
+}
+
 /// The function of the same kind that changes nothing.
 priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
     match t {
@@ -219,6 +247,9 @@ priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
         .Scale { .. } => .Scale { x: 1.0, y: 1.0 },
         .Rotate(_) => .Rotate(0.0),
         .Skew { .. } => .Skew { x: 0.0, y: 0.0 },
-        .Matrix(_) => fail BadValue {},
+        .MoveInSpace { .. } => .MoveInSpace { x: ZERO, y: ZERO, z: 0.0 },
+        .ScaleInSpace { .. } => .ScaleInSpace { x: 1.0, y: 1.0, z: 1.0 },
+        .TurnInSpace { x, y, z, .. } => .TurnInSpace { x, y, z, degrees: 0.0 },
+        .Matrix(_) | .MatrixInSpace(_) => fail BadValue {},
     }
 }
