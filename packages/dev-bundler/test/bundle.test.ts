@@ -477,7 +477,41 @@ test("an allowed folder does not allow the npm packages that are refused elsewhe
     write(root, { "src/index.ts": `import "../../${path}";\n` });
     assert.deepEqual((await run(root, { alsoRead: ["../shared"] })).diagnostics.map((d) => d.code), [code], path);
   }
-  for (const folder of ["../gone", "../shared-too/a.js"]) assert.deepEqual((await run(root, { alsoRead: [folder] })).diagnostics.map((d) => [d.code, d.feature]), [["BV1018", folder]]);
+  for (const [folder, message] of [["../gone", "this folder to read from does not exist"], ["../shared-too/a.js", "this path to read from is not a folder"]] as const) {
+    assert.deepEqual((await run(root, { alsoRead: [folder] })).diagnostics.map((d) => [d.code, d.feature, d.message]), [["BV1018", folder, message]]);
+  }
+});
+
+test("no link and no .. leads out of an allowed folder", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, {
+    "shared/up.js": 'import "../beside/a.js";\n',
+    "shared/through-link.js": 'import "./link.js";\n',
+    "shared/through-folder.js": 'import "./folder/a.js";\n',
+    "beside/a.js": "globalThis.found = 1;\n",
+  });
+  symlinkSync("../beside/a.js", join(temp, "shared/link.js"));
+  symlinkSync("../beside", join(temp, "shared/folder"));
+  for (const path of ["shared/up.js", "shared/through-link.js", "shared/through-folder.js", "shared/link.js", "shared/../beside/a.js"]) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    const { ok, diagnostics } = await run(root, { alsoRead: ["../shared"] });
+    assert.deepEqual([ok, diagnostics.map((d) => [d.code, /--also-read "(.*)"/.exec(d.fix)?.[1]])], [false, [["BV1020", "../beside"]]], path);
+    succeeded(await run(root, { alsoRead: ["../shared", "../beside"] }));
+  }
+});
+
+test("a folder allowed by its absolute path gives the same bundle, and the bundle names no path of this machine", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"), { "src/index.ts": 'import { found } from "../../shared/a.ts";\nglobalThis.found = found;\n' });
+  write(temp, { "shared/a.ts": "export const found: number = 1;\n" });
+  const relativePath = succeeded(await run(root, { alsoRead: ["../shared"] }));
+  const absolutePath = succeeded(await run(root, { alsoRead: [join(temp, "shared")] }));
+  assert.deepEqual(absolutePath.files, relativePath.files);
+  assert.deepEqual(succeeded(await run(root, { alsoRead: ["/"] })).files, relativePath.files);
+  const { sources } = JSON.parse(text(absolutePath.files["bundle.js.map"])) as { sources: string[] };
+  assert.ok(sources.includes("../shared/a.ts"), sources.join());
+  for (const [name, contents] of Object.entries(absolutePath.files)) assert.ok(!text(contents).includes(temp), name);
 });
 
 test("installed packages may lie outside the project root", async (t) => {

@@ -53,7 +53,7 @@ The entry file always runs, whatever `sideEffects` in the `package.json` of the 
 
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
 
-Or allow only the folder that is needed, with `--also-read <folder>`, as often as needed. The path is relative to the project root, and BV1020 names it. Nothing else changes: `public/`, `tsconfig.json` and all other settings are still those of the project root, and the npm packages of `remotion` and `react-dom` are refused there too.
+Or allow only the folder that is needed, with `--also-read <folder>`, as often as needed. The path is absolute, or relative to the project root as BV1020 names it. `--also-read /` allows every file that the process can read. Nothing else changes: `public/`, `tsconfig.json` and all other settings are still those of the project root, and the npm packages of `remotion` and `react-dom` are refused there too.
 
 ## What the writing API must provide
 

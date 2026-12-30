@@ -41,7 +41,7 @@ export interface BundleOptions {
   outFolder?: string;
   /** Default: the nearest folder above the entry with a package.json. */
   root?: string;
-  /** More folders that files may come from. Paths are relative to the root. */
+  /** More folders that files may come from. A path is absolute, or relative to the root. */
   alsoRead?: readonly string[];
   /** Default: tsconfig.json in the root. */
   tsconfig?: string;
@@ -799,8 +799,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const readable = [root];
   for (const folder of options.alsoRead ?? []) {
     const path = resolve(root, folder);
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
-      return fail(problem("badOption", folder, "this folder to read from does not exist", "Pass an existing folder, relative to the project root."));
+    const found = statSync(path, { throwIfNoEntry: false });
+    if (!found?.isDirectory()) {
+      return fail(problem("badOption", folder, found ? "this path to read from is not a folder" : "this folder to read from does not exist", "Pass an existing folder, as an absolute path or relative to the project root."));
     }
     readable.push(realPath(path));
   }
