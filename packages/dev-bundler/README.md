@@ -82,6 +82,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
 - `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
+- `takesFromProject` names the npm package that such a file takes from the project and not from us, as in `{ "@remotion/zod-types": "zod" }`. It is the copy that the entry file would get. This entry is optional.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
 

@@ -212,6 +212,15 @@ const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["
 - `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
 - The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
 
+### Colours, matrices and long texts in a schema
+
+`zColor()`, `zMatrix()` and `zTextarea()` come from `@remotion/zod-types`, and they use the `zod` that the project has installed. Without it the import is an error (BV1004). It is the copy that the entry file would get. Remotion 4.0.550 says the same with zod 3 and zod 4, and so do we.
+
+- They take the values that Remotion 4.0.550 takes, and give its messages, "Invalid color" and "Invalid matrix, must be a square matrix". `rgb()` and `hsl()` need commas there. `currentColor`, `var()` and names in capitals are not colours. A function such as `rgb(1,2,3)` counts also with other text around it.
+- Two texts differ: `"constructor"` and `"toString"` are colours in Remotion, by accident as it seems. Here they are not.
+- They have no `description`. Remotion's `zColor()` has one, for its Studio.
+- `<Composition schema>` is still a warning (BV3004): props are not checked against it. `schema.parse()` in the project's own code works.
+
 ### Fonts in components
 
 Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:

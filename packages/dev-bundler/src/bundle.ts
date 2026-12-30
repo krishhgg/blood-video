@@ -168,7 +168,7 @@ function projectFile({ root, publicFolder, usualPublicFolder }: Context, name: s
 }
 
 function redirects(context: Context): esbuild.Plugin {
-  const { root, publicFolder, api, own, assets, styleAssets, fonts, loaded } = context;
+  const { root, entry, publicFolder, api, own, assets, styleAssets, fonts, loaded } = context;
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
     const file = realPath(path);
@@ -179,12 +179,20 @@ function redirects(context: Context): esbuild.Plugin {
   // One React for everything: the reconciler only works with the version it was released with.
   const requireFromApi = createRequire(join(api.folder, "package.json"));
   const reactDom = new Set([api.reactDom, api.reactDomClient]);
+  const takesFromProject = api.takesFromProject ?? {};
+  const fromProject = new Set(Object.values(takesFromProject));
 
   return {
     name: "blood-video-redirects",
     setup(build) {
-      build.onResolve({ filter: /^(remotion|@remotion)(\/|$)/ }, ({ path }) => {
+      // The copy that the entry file would get, so that it is the one that the project uses itself.
+      const inProject = (path: string, kind: esbuild.ImportKind) => build.resolve(path, { kind, resolveDir: dirname(entry), pluginData: RESOLVING });
+      build.onResolve({ filter: /^(remotion|@remotion)(\/|$)/ }, async ({ path, kind }) => {
         const file = Object.hasOwn(api.provides, path) ? api.provides[path] : undefined;
+        const needed = Object.hasOwn(takesFromProject, path) ? takesFromProject[path] : undefined;
+        if (needed !== undefined && (await inProject(needed, kind)).errors.length > 0) {
+          return failure({ code: "notFound", feature: path, message: `this needs the package "${needed}", and the project does not have it`, fix: `Install "${needed}" where ${toPosix(relative(root, entry))} can import it.` });
+        }
         if (file !== undefined) return useOwn(file);
         const font = api.googleFont === undefined ? null : googleFontPath(path, fonts);
         if (font !== null) return { path: font, namespace: OWN };
@@ -224,6 +232,7 @@ function redirects(context: Context): esbuild.Plugin {
       build.onResolve({ filter: /.*/, namespace: OWN }, async ({ path, kind, resolveDir, pluginData }) => {
         if (pluginData === RESOLVING) return undefined;
         if (reactDom.has(path) || path === api.googleFont) return useOwn(path);
+        if (fromProject.has(path)) return inProject(path, kind);
         const found = await build.resolve(path, { kind, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };

@@ -13,6 +13,8 @@ export interface ApiManifest {
   jsxRuntime: string;
   /** Exact import name to file, such as {"remotion": "./src/index.ts"}. */
   provides: Record<string, string>;
+  /** Import name from `provides` to the npm package that its file takes from the project, such as {"@remotion/zod-types": "zod"}. */
+  takesFromProject?: Record<string, string>;
   /** What code gets that imports `react-dom`, also as the default export. */
   reactDom: string;
   /** The same for `react-dom/client`. */
@@ -48,6 +50,7 @@ export function readApiPackage(path: string): ApiPackage {
     reactDom: absolute(manifest.reactDom),
     reactDomClient: absolute(manifest.reactDomClient),
     needsPage: manifest.needsPage,
+    ...(manifest.takesFromProject !== undefined && { takesFromProject: manifest.takesFromProject }),
     ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
