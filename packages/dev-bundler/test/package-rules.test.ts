@@ -67,8 +67,8 @@ test("flushSync and unstable_batchedUpdates can be imported, in each of these wa
       // import and exports in one file.
       ...pkg("both", { "index.js": 'import { flushSync } from "react-dom";\nexports.a = flushSync(() => "both");\nout.push(exports.a);\n' }),
       ...pkg("development", { "index.js": 'import * as ReactDOM from "react-dom";\nif (process.env.NODE_ENV !== "production") console.log(ReactDOM);\nout.push(ReactDOM.flushSync(() => "production"));\n' }),
-      // What require() loads and what has exports of its own, esbuild keeps as a whole: "inner" and "both".
-    }, ["react-dom", "react-dom"]),
+      // None has a warning. esbuild keeps react-dom as a whole for "inner" and "both", but they use nothing that needs a page.
+    }),
     ["named", "object", "text", "again", ["flushSync"], "inner", "both", "production", 1, 2],
   );
 });
@@ -141,6 +141,37 @@ test("two files that pass on everything of react-dom pass on the same", async (t
   assert.deepEqual(await outOf(t, inTwo, ["react-dom"]), ["function", true]);
   const messages = async (files: Files) => (await build(t, files)).diagnostics.map(({ message }) => message.split(" takes ")[0]);
   assert.deepEqual([await messages(inOne), await messages(inTwo)], [['the package "dep"'], ['one of these: the package "@b/b" and the package "a". It']]);
+});
+
+test("a portal in a file that is also loaded later is still the one of its package", async (t) => {
+  const menu = 'import { createPortal } from "react-dom";\nexport const Menu = () => typeof createPortal;\n';
+  const files = {
+    ...pkg("a", { "index.js": 'export { Menu } from "./between.js";\nexport const load = () => import("./menu.js");\n', "between.js": 'export { Menu } from "./menu.js";\n', "menu.js": menu }, { sideEffects: false }),
+    ...pkg("b", { "index.js": 'export { flushSync } from "react-dom";\n' }),
+    "src/index.js": 'import { Menu, load } from "a";\nimport { flushSync } from "b";\nout.push(Menu(), typeof load, flushSync(() => 1));\n',
+  };
+  assert.deepEqual(await outOf(t, files, ["react-dom: createPortal"]), ["function", "function", 1]);
+  const [warning] = (await build(t, files)).diagnostics;
+  assert.deepEqual([warning?.message.split(" has ")[0], warning?.source?.file], ['the package "a"', "node_modules/a/menu.js"]);
+});
+
+test("a file that is also loaded later, or that require() loads, has a warning for exactly what it uses", async (t) => {
+  const cases: [string, ...string[]][] = [
+    ['import { flushSync } from "react-dom";\nexport const go = () => flushSync(() => 1);\n'],
+    ['import { createPortal } from "react-dom";\nexport const go = () => createPortal(null, null);\n', "react-dom: createPortal"],
+    ['import { createPortal } from "react-dom";\nexports.go = () => createPortal(null, null);\n', "react-dom: createPortal"],
+    ['import * as all from "react-dom";\nexport const go = () => all.createPortal(null, null);\n', "react-dom: createPortal"],
+    ['export * from "react-dom";\nexport const go = () => 1;\n', "react-dom: createPortal"],
+    ['import all from "react-dom";\nexport const go = () => all.flushSync(() => 1);\n', "react-dom"],
+    ['import * as all from "react-dom";\nexport const go = (name) => all[name];\n', "react-dom"],
+    ['export const go = () => import("react-dom");\n', "react-dom"],
+    ['export const go = () => require("react-dom");\n', "react-dom"],
+  ];
+  for (const [code, ...wanted] of cases) {
+    const files = (index: string) => ({ ...pkg("a", { "index.js": index, "go.js": code }, { sideEffects: false }), "src/index.js": 'import { go, load } from "a";\nout.push(typeof go, typeof load);\n' });
+    for (const index of ['export { go } from "./go.js";\nexport const load = () => import("./go.js");\n', 'export { go } from "./go.js";\nexport const load = () => require("./go.js");\n'])
+      assert.deepEqual(await outOf(t, files(index), wanted), ["function", "function"], code + index);
+  }
 });
 
 test("a name that this version of React does not have is an error, also in a dependency, and so is another entry point", async (t) => {
