@@ -356,7 +356,7 @@ fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
         at -= 1
         match commands[at] {
             .PopLayer | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }

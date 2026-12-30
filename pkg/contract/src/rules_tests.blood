@@ -631,6 +631,22 @@ test "a clip path is no clip, and its box follows the same rules" {
     assert list_verdict([], [.PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }, .PopClipPath])? == "pop does not match the last push"
 }
 
+priv fn cut_along(move path: Vec<Segment>) -> Command { Command.PushClipOutline { path: move path, rule: .EvenOdd } }
+
+test "a clip along a path follows the rules of paths, and ends like a clip path" {
+    assert list_verdict([], [cut_along(a_line()), .PopClipPath])? == "ok"
+    assert list_verdict([], [cut_along(a_line())])? == "a push has no pop"
+    assert list_verdict([], [cut_along(a_line()), .PopClip])? == "pop does not match the last push"
+    // The same words as for a FillPath with this path.
+    let color = Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+    let bad: Vec<Vec<Segment>> = [[], [Segment.Close], [Segment.Move { to: origin() }]]
+    for path in bad {
+        let want = list_verdict([], [.FillPath { path: path.clone(), rule: .EvenOdd, smooth: true, paint: Paint.Solid { color } }])?
+        assert want != "ok"
+        assert list_verdict([], [cut_along(path.clone()), .PopClipPath])? == want
+    }
+}
+
 test "filters have functions with amounts in range" {
     assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"

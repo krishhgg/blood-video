@@ -1,0 +1,230 @@
+box on whole px, one	outline nonzero M8,7 L42,7 L42,35 L8,35 Z;image 8 8 37 24 alpha;end
+box on whole px, two	outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+box on whole px, text	outline nonzero M8,7 L42,7 L42,35 L8,35 Z;text 6 28 20 200,40,90,1 Hago;end
+box on whole px, in a group	group 0.6;outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on whole px, backdrop	outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+box on whole px, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on whole px, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on whole px, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on whole px, in a clip	clip 11 9 32 24 0;outline nonzero M8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on whole px, around a clip	outline nonzero M8,7 L42,7 L42,35 L8,35 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, one	outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;image 8 8 37 24 alpha;end
+box between px, two	outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+box between px, text	outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;text 6 28 20 200,40,90,1 Hago;end
+box between px, in a group	group 0.6;outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, backdrop	outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+box between px, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, in a clip	clip 11 9 32 24 0;outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box between px, around a clip	outline nonzero M8.3,7.4 L41.9,7.4 L41.9,35.1 L8.3,35.1 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, one	outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;image 8 8 37 24 alpha;end
+box on halves, two	outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+box on halves, text	outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;text 6 28 20 200,40,90,1 Hago;end
+box on halves, in a group	group 0.6;outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, backdrop	outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+box on halves, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, in a clip	clip 11 9 32 24 0;outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box on halves, around a clip	outline nonzero M8.5,7.5 L41.5,7.5 L41.5,34.5 L8.5,34.5 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, one	outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;image 8 8 37 24 alpha;end
+small box between px, two	outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+small box between px, text	outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;text 6 28 20 200,40,90,1 Hago;end
+small box between px, in a group	group 0.6;outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, backdrop	outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+small box between px, moved	move 1 0 0 1 0.3 0.4;outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, in a clip	clip 11 9 32 24 0;outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+small box between px, around a clip	outline nonzero M20.3,14.4 L34.7,14.4 L34.7,28.6 L20.3,28.6 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, one	outline nonzero M28,4 L50,38 L6,38 Z;image 8 8 37 24 alpha;end
+triangle, two	outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+triangle, text	outline nonzero M28,4 L50,38 L6,38 Z;text 6 28 20 200,40,90,1 Hago;end
+triangle, in a group	group 0.6;outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, backdrop	outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+triangle, moved	move 1 0 0 1 0.3 0.4;outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, in a clip	clip 11 9 32 24 0;outline nonzero M28,4 L50,38 L6,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle, around a clip	outline nonzero M28,4 L50,38 L6,38 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, one	outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;image 8 8 37 24 alpha;end
+triangle between px, two	outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+triangle between px, text	outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;text 6 28 20 200,40,90,1 Hago;end
+triangle between px, in a group	group 0.6;outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, backdrop	outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+triangle between px, moved	move 1 0 0 1 0.3 0.4;outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, in a clip	clip 11 9 32 24 0;outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+triangle between px, around a clip	outline nonzero M27.4,4.7 L49.8,37.3 L5.9,33.1 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, one	outline nonzero M0,0 L47,0 L0,37 Z;image 8 8 37 24 alpha;end
+corner wipe, two	outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+corner wipe, text	outline nonzero M0,0 L47,0 L0,37 Z;text 6 28 20 200,40,90,1 Hago;end
+corner wipe, in a group	group 0.6;outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, backdrop	outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+corner wipe, moved	move 1 0 0 1 0.3 0.4;outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, in a clip	clip 11 9 32 24 0;outline nonzero M0,0 L47,0 L0,37 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+corner wipe, around a clip	outline nonzero M0,0 L47,0 L0,37 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, one	outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;image 8 8 37 24 alpha;end
+all but a corner, two	outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+all but a corner, text	outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;text 6 28 20 200,40,90,1 Hago;end
+all but a corner, in a group	group 0.6;outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, backdrop	outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+all but a corner, moved	move 1 0 0 1 0.3 0.4;outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, in a clip	clip 11 9 32 24 0;outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+all but a corner, around a clip	outline nonzero M0,0 L56,0 L56,17.5 L22.5,44 L0,44 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, one	outline nonzero M28,3 L50,22 L28,41 L6,22 Z;image 8 8 37 24 alpha;end
+diamond, two	outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+diamond, text	outline nonzero M28,3 L50,22 L28,41 L6,22 Z;text 6 28 20 200,40,90,1 Hago;end
+diamond, in a group	group 0.6;outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, backdrop	outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+diamond, moved	move 1 0 0 1 0.3 0.4;outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, in a clip	clip 11 9 32 24 0;outline nonzero M28,3 L50,22 L28,41 L6,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+diamond, around a clip	outline nonzero M28,3 L50,22 L28,41 L6,22 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, one	outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;image 8 8 37 24 alpha;end
+arrow, two	outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+arrow, text	outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;text 6 28 20 200,40,90,1 Hago;end
+arrow, in a group	group 0.6;outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backdrop	outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+arrow, moved	move 1 0 0 1 0.3 0.4;outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, in a clip	clip 11 9 32 24 0;outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, around a clip	outline nonzero M6,16 L28,16 L28,6 L50,22 L28,38 L28,28 L6,28 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, one	outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;image 8 8 37 24 alpha;end
+arrow, backwards, two	outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+arrow, backwards, text	outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;text 6 28 20 200,40,90,1 Hago;end
+arrow, backwards, in a group	group 0.6;outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, backdrop	outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+arrow, backwards, moved	move 1 0 0 1 0.3 0.4;outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, in a clip	clip 11 9 32 24 0;outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+arrow, backwards, around a clip	outline nonzero M6,28 L28,28 L28,38 L50,22 L28,6 L28,16 L6,16 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, one	outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;image 8 8 37 24 alpha;end
+clock, two	outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+clock, text	outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;text 6 28 20 200,40,90,1 Hago;end
+clock, in a group	group 0.6;outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, backdrop	outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+clock, moved	move 1 0 0 1 0.3 0.4;outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, in a clip	clip 11 9 32 24 0;outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clock, around a clip	outline nonzero M28,22 L28,-14 L64,-14 L64,58 L11.3,58 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, one	outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;image 8 8 37 24 alpha;end
+round from 24, two	outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+round from 24, text	outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;text 6 28 20 200,40,90,1 Hago;end
+round from 24, in a group	group 0.6;outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, backdrop	outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+round from 24, moved	move 1 0 0 1 0.3 0.4;outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, in a clip	clip 11 9 32 24 0;outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round from 24, around a clip	outline nonzero M45.00,22.00 L44.42,26.40 L42.72,30.50 L40.02,34.02 L36.50,36.72 L32.40,38.42 L28.00,39.00 L23.60,38.42 L19.50,36.72 L15.98,34.02 L13.28,30.50 L11.58,26.40 L11.00,22.00 L11.58,17.60 L13.28,13.50 L15.98,9.98 L19.50,7.28 L23.60,5.58 L28.00,5.00 L32.40,5.58 L36.50,7.28 L40.02,9.98 L42.72,13.50 L44.42,17.60 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, one	outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;image 8 8 37 24 alpha;end
+parts that meet, two	outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+parts that meet, text	outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;text 6 28 20 200,40,90,1 Hago;end
+parts that meet, in a group	group 0.6;outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, backdrop	outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+parts that meet, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, in a clip	clip 11 9 32 24 0;outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, around a clip	outline nonzero M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, one	outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;image 8 8 37 24 alpha;end
+parts that meet, evenodd, two	outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+parts that meet, evenodd, text	outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;text 6 28 20 200,40,90,1 Hago;end
+parts that meet, evenodd, in a group	group 0.6;outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, backdrop	outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+parts that meet, evenodd, moved	move 1 0 0 1 0.3 0.4;outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, larger	move 1.3 0 0 1.3 -4 -3;outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, in a clip	clip 11 9 32 24 0;outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet, evenodd, around a clip	outline evenodd M8,8 L28,8 L28,36 L46,36 L46,8 L28,8 L28,36 L8,36 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, one	outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;image 8 8 37 24 alpha;end
+parts that meet between px, two	outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+parts that meet between px, text	outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;text 6 28 20 200,40,90,1 Hago;end
+parts that meet between px, in a group	group 0.6;outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, backdrop	outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+parts that meet between px, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, in a clip	clip 11 9 32 24 0;outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+parts that meet between px, around a clip	outline nonzero M8,8 L27.6,8 L27.6,36 L46,36 L46,8 L27.6,8 L27.6,36 L8,36 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, one	outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;image 8 8 37 24 alpha;end
+star, two	outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+star, text	outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;text 6 28 20 200,40,90,1 Hago;end
+star, in a group	group 0.6;outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, backdrop	outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+star, moved	move 1 0 0 1 0.3 0.4;outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, in a clip	clip 11 9 32 24 0;outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, around a clip	outline nonzero M28,3 L39,38 L8,16 L48,16 L17,38 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, one	outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;image 8 8 37 24 alpha;end
+star, evenodd, two	outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+star, evenodd, text	outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;text 6 28 20 200,40,90,1 Hago;end
+star, evenodd, in a group	group 0.6;outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, backdrop	outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+star, evenodd, moved	move 1 0 0 1 0.3 0.4;outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, larger	move 1.3 0 0 1.3 -4 -3;outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, in a clip	clip 11 9 32 24 0;outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+star, evenodd, around a clip	outline evenodd M28,3 L39,38 L8,16 L48,16 L17,38 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, one	outline nonzero M8,6 L48,38 L48,6 L8,38 Z;image 8 8 37 24 alpha;end
+bow, two	outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+bow, text	outline nonzero M8,6 L48,38 L48,6 L8,38 Z;text 6 28 20 200,40,90,1 Hago;end
+bow, in a group	group 0.6;outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, backdrop	outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+bow, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, in a clip	clip 11 9 32 24 0;outline nonzero M8,6 L48,38 L48,6 L8,38 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+bow, around a clip	outline nonzero M8,6 L48,38 L48,6 L8,38 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, one	outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;image 8 8 37 24 alpha;end
+box twice, two	outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+box twice, text	outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;text 6 28 20 200,40,90,1 Hago;end
+box twice, in a group	group 0.6;outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, backdrop	outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+box twice, moved	move 1 0 0 1 0.3 0.4;outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, in a clip	clip 11 9 32 24 0;outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, around a clip	outline nonzero M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, one	outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;image 8 8 37 24 alpha;end
+box twice, evenodd, two	outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+box twice, evenodd, text	outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;text 6 28 20 200,40,90,1 Hago;end
+box twice, evenodd, in a group	group 0.6;outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, backdrop	outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+box twice, evenodd, moved	move 1 0 0 1 0.3 0.4;outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, larger	move 1.3 0 0 1.3 -4 -3;outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, in a clip	clip 11 9 32 24 0;outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+box twice, evenodd, around a clip	outline evenodd M8,7 L42,7 L42,35 L8,35 L8,7 L42,7 L42,35 L8,35 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, one	outline nonzero M6,6 L50,38 L28,22 Z;image 8 8 37 24 alpha;end
+no area, two	outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+no area, text	outline nonzero M6,6 L50,38 L28,22 Z;text 6 28 20 200,40,90,1 Hago;end
+no area, in a group	group 0.6;outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, backdrop	outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+no area, moved	move 1 0 0 1 0.3 0.4;outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, in a clip	clip 11 9 32 24 0;outline nonzero M6,6 L50,38 L28,22 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+no area, around a clip	outline nonzero M6,6 L50,38 L28,22 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, one	outline nonzero M6,20 L50,20 Z;image 8 8 37 24 alpha;end
+level, two	outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+level, text	outline nonzero M6,20 L50,20 Z;text 6 28 20 200,40,90,1 Hago;end
+level, in a group	group 0.6;outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, backdrop	outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;backdrop 14 10 26 20 0 1 blur 3;fill 6 6 40 30 255,255,255,0.4 0;end;end
+level, moved	move 1 0 0 1 0.3 0.4;outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, larger	move 1.3 0 0 1.3 -4 -3;outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, turned	move 0.96 0.28 -0.28 0.96 6 -2;outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, in a clip	clip 11 9 32 24 0;outline nonzero M6,20 L50,20 Z;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+level, around a clip	outline nonzero M6,20 L50,20 Z;clip 11 9 32 24 5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end

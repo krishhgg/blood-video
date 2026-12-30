@@ -328,7 +328,8 @@ test "a clip path around a backdrop is a group too, so a scaled image alone in i
     let image = bvideo.contract.Command.DrawImage { image: 0, from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 30.0, height: 20.0 }, to: area }
     let own = bvideo.contract.Command.DrawImage { image: 0, from: area, to: area }
     let layer = bvideo.contract.Command.PushLayer { opacity: 0.9 }
-    let paths: Vec<bvideo.contract.Command> = [.PushClipPath { shape }]
+    let outline = bvideo.contract.Command.PushClipOutline { path: [.Move { to: none }, .Line { to: bvideo.contract.Point { x: 60.0, y: 0.0 } }, .Line { to: bvideo.contract.Point { x: 30.0, y: 40.0 } }, .Close], rule: .EvenOdd }
+    let paths: Vec<bvideo.contract.Command> = [.PushClipPath { shape }, outline]
     for path in paths {
         let cases: Vec<(Vec<bvideo.contract.Command>, bool)> = [
             ([path.clone(), image.clone()], true), ([path.clone(), own.clone()], false), ([path.clone(), image.clone(), image.clone()], false)

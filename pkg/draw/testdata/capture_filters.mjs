@@ -30,6 +30,12 @@
 // `node capture_filters.mjs clip-paths` records clip-paths.png and clip-paths.tsv, elements with `clip-path`:
 //
 //   path 6.3 6 40 30.5 8    end        the box and the radius that are left of an element as large as the page
+//
+// `node capture_filters.mjs polygons` records polygons.png and polygons.tsv, elements with `clip-path: polygon()`, with the rule and the corners:
+//
+//   outline evenodd M6,6 L40,6 L6,30 Z    end
+//
+// `POLYGONS=1 node capture_filters.mjs SEED` records 400 random ones.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -145,6 +151,22 @@ const paths = () => [
   ...Object.entries({ "whole px": "8 7 34 28 0", "parts of a px": "8.3 7.4 33.6 27.7 0", "round": "8 7 34 28 7" }).flatMap(([name, at]) => [[`${name}, twice`, `path ${at};path ${at};${A};${OVER};end;end`], [`${name}, in a clip like it`, `clip 8 7 34 28 0;path ${at};${A};${OVER};end;end`], [`${name}, around a clip like it`, `path ${at};clip 8 7 34 28 0;${A};${OVER};end;end`]]),
 ];
 
+const corners = (...points) => points.map((p, i) => `${i ? "L" : "M"}${p}`).join(" ") + " Z";
+const polygons = () => [
+  ...Object.entries({
+    "box on whole px": `nonzero ${corners("8,7", "42,7", "42,35", "8,35")}`, "box between px": `nonzero ${corners("8.3,7.4", "41.9,7.4", "41.9,35.1", "8.3,35.1")}`, "box on halves": `nonzero ${corners("8.5,7.5", "41.5,7.5", "41.5,34.5", "8.5,34.5")}`, "small box between px": `nonzero ${corners("20.3,14.4", "34.7,14.4", "34.7,28.6", "20.3,28.6")}`,
+    "triangle": `nonzero ${corners("28,4", "50,38", "6,38")}`, "triangle between px": `nonzero ${corners("27.4,4.7", "49.8,37.3", "5.9,33.1")}`, "corner wipe": `nonzero ${corners("0,0", "47,0", "0,37")}`, "all but a corner": `nonzero ${corners("0,0", "56,0", "56,17.5", "22.5,44", "0,44")}`,
+    "diamond": `nonzero ${corners("28,3", "50,22", "28,41", "6,22")}`, "arrow": `nonzero ${corners("6,16", "28,16", "28,6", "50,22", "28,38", "28,28", "6,28")}`, "arrow, backwards": `nonzero ${corners("6,28", "28,28", "28,38", "50,22", "28,6", "28,16", "6,16")}`,
+    "clock": `nonzero ${corners("28,22", "28,-14", "64,-14", "64,58", "11.3,58")}`, "round from 24": `nonzero ${corners(...Array.from({ length: 24 }, (_, i) => `${(28 + 17 * Math.cos((i * Math.PI) / 12)).toFixed(2)},${(22 + 17 * Math.sin((i * Math.PI) / 12)).toFixed(2)}`))}`,
+    "parts that meet": `nonzero ${corners("8,8", "28,8", "28,36", "46,36", "46,8", "28,8", "28,36", "8,36")}`, "parts that meet, evenodd": `evenodd ${corners("8,8", "28,8", "28,36", "46,36", "46,8", "28,8", "28,36", "8,36")}`, "parts that meet between px": `nonzero ${corners("8,8", "27.6,8", "27.6,36", "46,36", "46,8", "27.6,8", "27.6,36", "8,36")}`,
+    "star": `nonzero ${corners("28,3", "39,38", "8,16", "48,16", "17,38")}`, "star, evenodd": `evenodd ${corners("28,3", "39,38", "8,16", "48,16", "17,38")}`, "bow": `nonzero ${corners("8,6", "48,38", "48,6", "8,38")}`, "box twice": `nonzero ${corners("8,7", "42,7", "42,35", "8,35", "8,7", "42,7", "42,35", "8,35")}`, "box twice, evenodd": `evenodd ${corners("8,7", "42,7", "42,35", "8,35", "8,7", "42,7", "42,35", "8,35")}`,
+    "no area": `nonzero ${corners("6,6", "50,38", "28,22")}`, "level": `nonzero ${corners("6,20", "50,20")}`,
+  }).flatMap(([name, at]) => Object.entries({
+    "one": NOISE, "two": `${A};${OVER}`, "text": "text 6 28 20 200,40,90,1 Hago", "in a group": [`group 0.6;outline ${at};${A};${OVER};end;end`], "backdrop": `${A};backdrop 14 10 26 20 0 1 blur 3;${WHITE};end`,
+    "moved": [`move 1 0 0 1 0.3 0.4;outline ${at};${A};${OVER};end;end`], "larger": [`move 1.3 0 0 1.3 -4 -3;outline ${at};${A};${OVER};end;end`], "turned": [`move ${TURNED};outline ${at};${A};${OVER};end;end`], "in a clip": [`clip 11 9 32 24 0;outline ${at};${A};${OVER};end;end`], "around a clip": `clip 11 9 32 24 5;${A};${OVER};end`,
+  }).map(([what, d]) => [`${name}, ${what}`, Array.isArray(d) ? d[0] : `outline ${at};${d};end`])),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -175,6 +197,14 @@ const random = (seed) => {
     return [`move ${scale} 0 0 ${scale} ${part(-4, 4)} ${part(-3, 3)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${2 + below(12)} ${2 + below(9)} ${24 + below(20)} ${20 + below(14)} ${pick([0, 0, 0, 7])}`, pick([null, null, `group 0.${1 + below(9)}`])].filter(Boolean);
   };
   return Array.from({ length: 400 }, (_, i) => {
+    if (process.env.POLYGONS) {
+      // Every fifth is an upright box, and every fourth has a backdrop inside and no scale.
+      const [x, y, r, b] = [part(2, 20), part(2, 14), part(30, 54), part(24, 42)], whole = below(4) === 0, spot = () => (whole ? `${below(57)},${below(45)}` : `${part(-6, 62)},${part(-6, 50)}`);
+      const points = below(5) ? Array.from({ length: 3 + below(6) }, spot) : [`${x},${y}`, `${r},${y}`, `${r},${b}`, `${x},${b}`], effect = below(4) ? [] : behind();
+      const outer = effect.length ? pick([null, `group 0.${1 + below(9)}`, `move 1 0 0 1 ${part(-3, 3)} ${part(-3, 3)}`]) : (around()?.() ?? pick([null, `move ${TURNED}`, `move 0.${80 + below(20)} 0 0 0.${80 + below(20)} 3 2`]));
+      const all = [outer, `outline ${pick(["nonzero", "evenodd"])} ${corners(...points)}`, effect.length ? thing() : null, ...effect].filter(Boolean);
+      return [`random ${seed} ${i}`, [...all, ...Array.from({ length: 1 + below(3) }, thing), ...Array(all.filter((p) => /^(move|clip|outline|group|backdrop) /.test(p)).length).fill("end")].join(";")];
+    }
     if (process.env.CARDS === "inside") {
       // Nothing reaches out of a card: the backdrop fills it or lies in it, and all else lies in one of the two.
       const inPath = process.env.PATHS, parts = () => (inPath ? part(0, 1) : 0);
@@ -198,9 +228,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "clip-paths" ? paths() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "clip-paths" ? paths() : wanted === "polygons" ? polygons() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "clip-paths" || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "clip-paths" || wanted === "polygons" || process.env.POLYGONS || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -220,6 +250,7 @@ const html = (drawing) => drawing.split(";").map((part) => {
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     case "path": return box(0, 0, WIDE, HIGH, `clip-path:inset(${+v[1]}px ${WIDE - v[0] - v[2]}px ${HIGH - v[1] - v[3]}px ${+v[0]}px round ${v[4].split("/").map((r) => `${r}px`).join("/")})`);
+    case "outline": return box(0, 0, WIDE, HIGH, `clip-path:polygon(${v[0]},${v.slice(1, -1).map((p) => p.slice(1).split(",").map((n) => `${n}px`).join(" ")).join(",")})`);
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
     // Chromium loses digits in `matrix(0.9, ...)` that it keeps in `scale(0.9)`, and a backdrop can then be one pixel off.
@@ -235,7 +266,7 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask", "backdrop", "path"].includes(kind)) open.push(kind);
+    if (["group", "filter", "move", "clip", "mask", "backdrop", "path", "outline"].includes(kind)) open.push(kind);
     return kind === "end" && ["clip", "mask", "backdrop"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
@@ -251,6 +282,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "clip-paths"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "clip-paths", "polygons"].includes(wanted) ? wanted : `${process.env.POLYGONS ? "polygons" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

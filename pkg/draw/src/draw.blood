@@ -101,6 +101,8 @@ priv enum Step {
     Shadow { shadow: u64, area: Area, hole: Hole, color: Rgba },
     /// The first `outside` open clips hold too. Those between them and this one are part of `shape`.
     PushClip { shape: Shape, outside: u64 },
+    /// The same with a path.
+    PushOutline { path: Filled, outside: u64 },
     PopClip,
     /// The steps from here to `end` draw on a layer.
     PushLayer { area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, end: u64 },
@@ -185,6 +187,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let extra: Vec<u64> = []
     // Whether each open PushClipPath is.
     let paths: Vec<bool> = []
+    // Whether each open clip has a path inside of its box.
+    let twice: Vec<bool> = []
     // The step and the area of each mask that is in use, and how many layers lie inside each other in it.
     let masks: Vec<(u64, Area, u64)> = []
     // Filters without a picture that are open here, and the end of the last one with a picture.
@@ -214,12 +218,23 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 cull = culls.pop() ?? cull
                 if whole { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
             },
-            .PushClip { shape } | .PushClipPath { shape } => {
+            .PushClip { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => {
+                let is_path = if list.commands[i] is .PushClip { .. } { false } else { true }
+                // A path is cut by the box around it too. One that is nothing but this box needs no more.
+                let (frame, rest) = match list.commands[i] {
+                    .PushClip { shape } | .PushClipPath { shape } => (frame_of(shape), false),
+                    .PushClipOutline { path, .. } => {
+                        check_reach(path, matrix, i)?
+                        let all = bounds_of_path(path, IDENTITY)
+                        (Frame { from: all.from, to: all.to, radii: SQUARE }, only_box(path, IDENTITY) is .None)
+                    },
+                    _ => continue,
+                }
                 if groups.len() > 0 { groups[groups.len() - 1].real = true }
-                if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
+                if (fences.len() + (if rest { 2 } else { 1 })) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
                 culls.push(cull)
-                cull = shared(cull, bounds_of(shape.rect))
-                let (frame, outside, space) = (frame_of(shape), fences.len(), (outer.len(), groups.len()))
+                cull = shared(cull, Bounds { from: frame.from, to: frame.to })
+                let (outside, space) = (fences.len(), (outer.len(), groups.len()))
                 // Chromium makes one clip of some that lie directly inside each other, and rounds only that one.
                 if outside > 0 && fences[outside - 1].space == space && fences[outside - 1].used == .No && merged(fences[outside - 1].frame, frame) is .Some(one) {
                     frame = one
@@ -233,14 +248,22 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     let to = cut_where_more(b, moved(bounds_with_contents(list, i, .None), matrix))
                     shape = shape_of_box(to, w, h)
                 }
-                if list.commands[i] is .PushClipPath { .. } && exact is .Some(b) && has_area(b) && has_backdrop(list, i) {
+                if is_path && exact is .Some(b) && has_area(b) && has_backdrop(list, i) {
                     // With a backdrop in it, it leaves all pixels whole that it touches.
                     shape = shape_of_box(Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } }, w, h)
                 }
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, exact, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
-                if list.commands[i] is .PushClipPath { .. } {
+                if rest && list.commands[i] is .PushClipOutline { path, rule } {
+                    let (within_box, around) = (fences.len(), room_of(fences, fences.len(), w, h))
+                    let filled = trace_path(path, rule, matrix, w, h, around, mut plan.edges, i)?
+                    // It never becomes one clip with another, and is not a plain cut.
+                    fences.push(Fence { area: common(around, filled.area), sides: Sides { whole: false, top: FAR_AWAY, bottom: -FAR_AWAY, ..NO_SIDES }, frame, exact: .None, outside: within_box, space: (0xffff_ffff, 0), used: .No })
+                    steps.push(Step.PushOutline { path: filled, outside: within_box })
+                }
+                twice.push(rest)
+                if is_path {
                     // Only a backdrop can tell that it is a group.
                     let whole = has_backdrop(list, i)
                     paths.push(whole)
@@ -252,9 +275,10 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             },
             .PopClip | .PopClipPath => {
                 if list.commands[i] is .PopClipPath && (paths.pop() ?? false) { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
-                fences.truncate(fences.len() - 1)
+                let count = if twice.pop() ?? false { 2 } else { 1 }
+                fences.truncate(fences.len() - count)
                 cull = culls.pop() ?? cull
-                steps.push(Step.PopClip)
+                for _ in 0..count { steps.push(Step.PopClip) }
             },
             .FillRect { rect, color } => {
                 let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
@@ -507,7 +531,7 @@ priv fn count_step(command: bvideo.contract.Command, i: u64, steps: Vec<Step>, m
     let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > 0 { bounds_of_drawing(command, steps[steps.len() - 1], matrix) } else { .None }
     if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {
         let around = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
-        if command is .PushClip { .. } || command is .PushClipPath { .. } {
+        if command is .PushClip { .. } || command is .PushClipPath { .. } || command is .PushClipOutline { .. } {
             if groups.len() > 0 && has_area(cull) { use_clips(mut fences, std.num.min(fences[fences.len() - 1].outside, around), around) }
         } else if bounds is .Some(b) && has_area(shared(cull, b)) {
             use_clips(mut fences, if is_clear(command) { around } else { fences.len() }, around)
@@ -737,6 +761,21 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
             let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
             for i in 0..count {
                 let span = clipped(cover(shape, top + i, mut s.cells, mut s.coverage), clips[0..outside], base, i, width, mut s.coverage)
+                for x in span.from..span.to { mask.coverage[i * width + x] = s.coverage[x] }
+                mask.spans.push(span)
+            }
+            clips.push(move mask)
+        },
+        .PushOutline { path, outside } => {
+            let mask = Mask { spans: Vec.with_capacity<Span>(count), coverage: Vec.filled<u8>(width * count, 0) }
+            start_walk(mut s.walk, path)
+            for i in 0..count {
+                let y = top + i
+                if y < path.area.top || y >= path.area.bottom {
+                    mask.spans.push(NOTHING)
+                    continue
+                }
+                let span = clipped(cover_path(path, plan.edges.list, y, mut s.walk, mut s.cells, mut s.coverage), clips[0..outside], base, i, width, mut s.coverage)
                 for x in span.from..span.to { mask.coverage[i * width + x] = s.coverage[x] }
                 mask.spans.push(span)
             }
