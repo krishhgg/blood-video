@@ -240,6 +240,19 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
+test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const given = new Set();
+    const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
+    const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
+  `);
+  const show = await viewer(await open(script));
+  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
+  // Also if nobody has asked for the frame that had the rule.
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);
