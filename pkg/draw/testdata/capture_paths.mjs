@@ -10,7 +10,7 @@
 // All colours are grey, and the page is white.
 //
 // With MORE=n it writes n other random curves for each file instead, and none of the cases by hand. SEED gives others
-// again.
+// again. With STRETCH=s the thin ones are also turned, and stretched so that their width differs by up to s/255 px.
 //
 // The stored files are from Linux x86-64.
 import { writeFileSync } from "node:fs";
@@ -199,7 +199,20 @@ if (process.env.MORE) {
   for (let i = 0; i < Number(process.env.MORE); i++) {
     const kind = ["quadratic", "cubic", "arc", "line"][i % 4], cap = ["butt", "round", "square"][Math.floor(i / 12) % 3];
     const d = kind === "arc" ? arc() : kind === "line" ? `M${some(2, 8, 56)}L${some(2, 8, 56)}` : curve(kind, some(8, 8, 56));
-    add(`more ${kind}, ${i}`, line(d, THIN[Math.floor(i / 4) % 3], { cap }));
+    const width = THIN[Math.floor(i / 4) % 3];
+    if (!process.env.STRETCH) {
+      add(`more ${kind}, ${i}`, line(d, width, { cap }));
+      continue;
+    }
+    // Two turns with a stretch between them. In every second case it is as strong as it may be.
+    const most = Number(process.env.STRETCH);
+    const less = 1 - ((i % 2 ? most : random(0, most)) / 255 / width) * 0.999;
+    const [first, second] = [random(0, 6.283), random(0, 6.283)];
+    const turn = (angle) => [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle)];
+    const times = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3]];
+    const m = times(turn(first), times([1, 0, 0, less], turn(second)));
+    const move = [...m, 32 - m[0] * 32 - m[2] * 32, 32 - m[1] * 32 - m[3] * 32].map((v) => +v.toFixed(6));
+    add(`more ${kind}, ${i}`, `move ${move.join(" ")}`, line(d, width, { cap }));
   }
 } else {
   for (let i = 0; i < 24; i++) add(`line, ${i}`, line(`M${some(2)}L${some(2)}`, THIN[i % 3], { cap: ["butt", "round", "square"][Math.floor(i / 3) % 3] }));
