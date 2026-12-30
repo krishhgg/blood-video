@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, forgetCaughtNames, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
@@ -185,13 +185,14 @@ function poll(): Result {
   const on = [...openHolds(), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : [])];
   // Whatever React has just done may have started a promise.
   if (commitCount() !== before) return waiting(on, fonts);
+  if (on.length > 0) frameStillWaits();
+  try {
+    if (on.length === 0 ? fireShortTimer() : fonts.length > 0 || fireNextTimer()) return waiting(on, fonts);
+  } catch (error) {
+    thrown = { error };
+    return poll();
+  }
   if (on.length > 0) {
-    try {
-      if (fonts.length > 0 || fireNextTimer()) return waiting(on, fonts);
-    } catch (error) {
-      thrown = { error };
-      return poll();
-    }
     return fail(...on.map((name) => problem("neverContinued", name, "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers", "Call continueRender() with the handle, also after an error.")));
   }
 

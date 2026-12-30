@@ -26,6 +26,12 @@ reach("script");
 void Promise.resolve().then(() => reach("job"));
 setTimeout(() => reach("timer"), 0);
 
+/** Shows how many timers have fired, for timers that the function sets after the first render. */
+const counts = (set: (fired: () => void, frame: number) => void) => () => {
+  const [[count, setCount], frame] = [useState(0), useCurrentFrame()];
+  useEffect(() => set(() => setCount((old) => old + 1), frame), [frame]);
+  return <Text>{[count, frame]}</Text>;
+};
 const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
 const asks = (frame: number) => (frame === 0 ? "Math.random()" : "Date.now()");
 const cases: Record<string, ComponentType> = {
@@ -106,6 +112,27 @@ const cases: Record<string, ComponentType> = {
   Whole: gives(() => [_.now() === dayjs().valueOf(), BigInt(_.now())]),
   Saw: gives(() => saw),
   // Has the packages and asks for nothing.
+  // Timers that are left when the frame waits for nothing.
+  Short: counts((fired) => void [setTimeout(fired, 0), setTimeout(fired), setTimeout(fired, -5)]),
+  ShortInFew: counts((fired, frame) => void (frame % 3 === 0 && setTimeout(fired, 0))),
+  ShortStops: counts((fired) => {
+    setTimeout(() => (fired(), clearTimeout(second)), 0);
+    const second = setTimeout(fired, 0);
+  }),
+  ShortSetsShort: counts((fired) => void setTimeout(() => (fired(), setTimeout(fired, 0)), 0)),
+  ShortAndLong: counts((fired) => void [setTimeout(fired, 1), setTimeout(fired, 0)]),
+  ShortThenWaits: () => {
+    const [text, setText] = useState("first");
+    useEffect(() => void setTimeout(() => {
+      const handle = delayRender("later");
+      setTimeout(() => (continueRender(handle), setTimeout(() => setText("third"), 0)), 500);
+    }, 0), []);
+    return <Text>{text}</Text>;
+  },
+  ShortThrows: counts(() => void setTimeout(() => { throw new Error("in a short timer"); }, 0)),
+  Every: counts((fired) => void setInterval(fired, 0)),
+  Limit: counts((fired) => { const limit = setTimeout(fired, 9000); clearTimeout(limit); }),
+  LeftByLodash: counts((fired) => _.debounce(fired, 50)()),
   Silent: () => <p style={{ opacity: _.clamp(useCurrentFrame() / 30, 0, 1) }}>{dayjs("2020-06-01").year()}</p>,
 };
 

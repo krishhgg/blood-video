@@ -102,6 +102,8 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "in LazyMotion": () => <LazyMotion features={domAnimation}><m.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} /></LazyMotion>,
   "in MotionConfig": () => <MotionConfig reducedMotion="always"><motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} /></MotionConfig>,
   "duration 0": () => <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0 }} />,
+  "from -20 to 5": () => <motion.p initial={{ width: "1px", x: -20 }} animate={{ width: "9px", x: 5 }} />,
+  "from a text": () => <motion.p initial={{ width: "1px" }} animate={{ width: 9 }} />,
   "animate alone": (f) => <motion.p animate={{ opacity: f / 30 }} />,
   "initial=true": () => <motion.p initial animate={{ opacity: 1 }} />,
   "variants on a child": () => <motion.div initial="hidden" animate="shown"><motion.b variants={V} /></motion.div>,

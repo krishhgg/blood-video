@@ -31,6 +31,7 @@ const cases = {
   }),
   // Far down, where the bundle has no line of a package.
   OwnEval: gives(() => (0, eval)(`${"\n".repeat(100_000)}navigator`)),
+  OwnMoves: () => (useEffect(() => void requestAnimationFrame(() => {})), null),
   OwnEffect: () => (useEffect(() => void fetch("a.json")), null),
   OwnThrows: gives(() => {
     throw new TypeError("navigator is not defined");
