@@ -12,8 +12,12 @@ interface Offered {
   SceneWriter?: typeof ScriptWriter;
   /** The JSON text of an object: the props that the user gave to the render. They stay the same as long as this bundle runs. */
   inputProps?: string;
-  /** "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. */
+  /**
+   * "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. "asks": also errors, and
+   * usesTime() is also called if the project only looks whether there are animation frames.
+   */
   time?: string;
+  usesTime?: () => void;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -33,4 +37,13 @@ const offeredProps: unknown = offered?.inputProps;
 export const inputProps = offeredProps === undefined ? null : objectText(offeredProps, "bloodVideo.inputProps");
 /** The one switch for it. Nothing else has a default of its own. */
 export const timeFollowsVideo = offered?.time === "video";
+export const looksForTime = offered?.time === "asks";
+const report = typeof offered?.usesTime === "function" ? offered.usesTime.bind(offered) : null;
+let reported = false;
+/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number. */
+export function usesTime(): void {
+  if (reported) return;
+  reported = true;
+  report?.();
+}
 delete globals.bloodVideo;
