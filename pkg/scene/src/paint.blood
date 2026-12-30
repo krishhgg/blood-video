@@ -514,6 +514,7 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
     }
     let .Some(color) = color else { return }
     if sides.all({ side => side.width == 0 || side.color.a == 0.0 }) { return }
+    if sides.any({ side => side.dashed }) { return p.dashed_border(at, shape) }
     if !same {
         if !has_solid_border(p.boxes[at].style) || p.sites[at].is_turned || shape.radii != SQUARE_RADII {
             if p.is_box_on_page(at) { p.refuse(at, "border", "a border whose sides have different colours is not supported on this element", "Use one colour. Sides with different colours need opaque colours, square corners, and no transform but a translation.") }
@@ -549,6 +550,57 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
     // If all is cut at the edge of the box, the border reaches over that edge.
     let outer = if is_cut { bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: shape.rect.x - 1.0, y: shape.rect.y - 1.0, width: shape.rect.width + 2.0, height: shape.rect.height + 2.0 }, radii: SQUARE_RADII } } else { shape }
     p.commands.push(.FillRing { outer, inner: p.inside(at), color })
+}
+
+/// Chromium draws each side as one dashed line along its middle, from corner to corner.
+fn Painter.dashed_border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
+    let b = p.boxes[at].style.border
+    let all_same = b.a == b.b && b.a == b.c && b.a == b.d
+    // Two sides that meet share a corner. What becomes of it was only recorded for four equal sides.
+    let meet = (b.a.width > 0 || b.c.width > 0) && (b.b.width > 0 || b.d.width > 0)
+    if shape.radii != SQUARE_RADII || (meet && !all_same) {
+        if p.is_box_on_page(at) { p.refuse(at, "border", "a dashed border with round corners, or with sides that meet and are not all the same, is not supported", "Use square corners, and the same border on all four sides or only on one side or two opposite ones.") }
+        return
+    }
+    p.note_thin_border(at)
+    let (x, y, w, h) = p.edges(at)
+    // A translucent corner that two sides cover has the colour only once.
+    let faint = meet && !is_opaque(b.a.color)
+    if faint { p.commands.push(.PushLayer { opacity: b.a.color.a }) }
+    for (side, from, to, length) in [
+        (b.a, (x, y + b.a.width.to_f64() / 2.0), (x + w, y + b.a.width.to_f64() / 2.0), w)
+        (b.b, (x + w - b.b.width.to_f64() / 2.0, y), (x + w - b.b.width.to_f64() / 2.0, y + h), h)
+        (b.c, (x, y + h - b.c.width.to_f64() / 2.0), (x + w, y + h - b.c.width.to_f64() / 2.0), w)
+        (b.d, (x + b.d.width.to_f64() / 2.0, y), (x + b.d.width.to_f64() / 2.0, y + h), h)
+    ] {
+        if side.width == 0 || side.color.a == 0.0 { continue }
+        // Alpha is multiplied into the colours.
+        let color = if faint { bvideo.contract.Color { r: side.color.r / side.color.a, g: side.color.g / side.color.a, b: side.color.b / side.color.a, a: 1.0 } } else { side.color }
+        if !side.dashed {
+            // Beside a dashed one that lies opposite.
+            p.fill(from.0 - (if from.0 == to.0 { side.width.to_f64() / 2.0 } else { 0.0 }), from.1 - (if from.1 == to.1 { side.width.to_f64() / 2.0 } else { 0.0 }), if from.0 == to.0 { side.width.to_f64() } else { w }, if from.1 == to.1 { side.width.to_f64() } else { h }, color)
+            continue
+        }
+        p.commands.push(.StrokePath {
+            path: [.Move { to: bvideo.contract.Point { x: f(from.0), y: f(from.1) } }, .Line { to: bvideo.contract.Point { x: f(to.0), y: f(to.1) } }]
+            width: side.width.to_f32(), cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: border_dashes(side.width.to_f64(), length), dash_offset: 0.0, smooth: true
+            paint: .Solid { color }
+        })
+    }
+    if faint { p.commands.push(.PopLayer) }
+}
+
+/// The length of a dash and of a gap on a side. None if the side is one line. CSS leaves them to the browser. These are
+/// those of Chromium: docs/css.md, "Dashed borders".
+priv fn border_dashes(width: f64, length: f64) -> Vec<f32> {
+    let (dash, gap) = if width >= 3.0 { (2.0 * width, width) } else { (3.0 * width, 2.0 * width) }
+    if length <= 2.0 * dash { return [] }
+    let least = 2.0 * dash + gap
+    if length < least { return [f(dash * length / least), f(gap * length / least)] }
+    // A side begins and ends with a whole dash. So the gap changes, as little as it can.
+    let count = ((length + gap) / (dash + gap)).floor()
+    let (wide, narrow) = ((length - count * dash) / (count - 1.0), (length - (count + 1.0) * dash) / count)
+    [f(dash), f(if narrow > 0.0 && (narrow - gap).abs() <= (wide - gap).abs() { narrow } else { wide })]
 }
 
 /// Chromium draws a side that a scale makes thinner than a pixel in another way, which we do not know. Measured on the
@@ -639,7 +691,7 @@ priv fn is_opaque(c: bvideo.contract.Color) -> bool { c.a * 255.0 >= 254.5 }
 
 /// Whether nothing can be seen through the border. Also true without one.
 priv fn has_solid_border(s: Style) -> bool {
-    for side in [s.border.a, s.border.b, s.border.c, s.border.d] { if side.width > 0 && !is_opaque(side.color) { return false } }
+    for side in [s.border.a, s.border.b, s.border.c, s.border.d] { if side.width > 0 && (side.dashed || !is_opaque(side.color)) { return false } }
     true
 }
 

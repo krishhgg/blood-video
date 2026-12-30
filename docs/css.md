@@ -32,7 +32,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `width`, `height`, `min-width`, `min-height` | length, `%`, `auto` |
 | `max-width`, `max-height` | length, `%`, `none` |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
-| `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
+| `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `dashed`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
 | `z-index` | `auto`, integer |
@@ -134,6 +134,10 @@ A background is left out if something opaque in the box covers it: an image, a c
 
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
+**Dashed borders.** CSS leaves the lengths to the browser, and ours are those of Chromium. Each side is one dashed line along its middle, over the whole length of the box. A dash is two widths long and a gap one. At a width of 1 or 2 px they are three and two widths. A side begins and ends with a whole dash, so its gaps are made longer or shorter: of the two numbers of dashes that come into question, the one counts whose gap is closer to the wanted one. A side that is at most two dashes long is one line. If it is longer than that, but too short for two dashes and a gap, both dashes and the gap are shortened alike. Four translucent sides show their colour once where they meet. The background of the element shows through the gaps. These lengths are general knowledge, source unknown, written down before the first recording. How the gap changes was read from recordings on Linux arm64, of sides with every whole length up to 400 px in eight widths. `dotted` is reported.
+
+`dashed-borders.html` has 60 boxes with such borders, recorded on Linux x86-64. We expected them to stay within 2 steps of 255, and lines of 1 px within 5. 56 are within 2. Two with lines of 1 px are 4 steps off. **Two miss it with 7 and 8 steps,** on 1 and 12 pixels: they have a transform that moves them by a part of a pixel down. Chromium draws the long edges of a level dash at their exact place there, and we round them to a quarter of a pixel, as in every other path.
+
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
 Clips, corners and scales still differ from Chromium in single pixels at edges. What the drawing itself does in another way is in [drawing.md](drawing.md#known-differences). Each number is the largest that we saw, of 255, on Linux arm64:
@@ -154,9 +158,10 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Refused | What to do |
 |---|---|
 | Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
+| Round corners on a dashed border, and dashed sides that meet others and are not all the same | Use square corners, and the same border on all four sides, or only on one side or two opposite ones. |
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
-| A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
+| A gradient under a translucent or dashed border | Make the border opaque and solid, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
@@ -213,7 +218,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 70 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 

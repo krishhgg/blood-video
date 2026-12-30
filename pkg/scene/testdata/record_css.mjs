@@ -45,7 +45,7 @@ const color = () =>
     () => `hsl(${separated([hue(), channel(), percent()], alpha())})`,
   ])();
 const word = (...words) => () => pick([...words, "nonsense", words[0].toUpperCase()]);
-const lineStyle = word("solid", "none", "hidden");
+const lineStyle = word("solid", "none", "hidden", "dashed");
 const width = () => pick([`${number()}px`, "thin", "medium", "thick", "0", "2%"]);
 const shuffled = (parts) => parts.map((p) => [random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
 const place = () => pick(["left", "right", "top", "bottom", "center", length()]);

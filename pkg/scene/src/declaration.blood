@@ -13,7 +13,10 @@ priv struct UnknownProperty {}
 
 /// What is known about one side of a border until all declarations are read.
 @derive(Copy)
-priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
+priv struct Side { line: LineStyle, width: f64, color: Option<bvideo.contract.Color> }
+
+@derive(Copy, Eq)
+priv enum LineStyle { None, Solid, Dashed }
 
 /// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are those of
 /// the parent, which the properties of the same name count from.
@@ -33,7 +36,7 @@ priv const WITHOUT_EFFECT: [(str, str); 26] = [
 /// does not.
 priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
     let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.color, start.text.weight)
-    let c = Cascade { style: move start, sides: Four.all(Side { solid: false, width: 3.0, color: .None }), size, has_size, color, weight }
+    let c = Cascade { style: move start, sides: Four.all(Side { line: .None, width: 3.0, color: .None }), size, has_size, color, weight }
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
     for first in [true, false] {
         for (name, value) in own {
@@ -65,8 +68,8 @@ priv fn Cascade.read(mut c: Cascade, name: str, value: str, mut found: Findings,
 
 /// Widths go down to whole pixels, but not to none.
 priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
-    if !side.solid || side.width == 0.0 { return NO_BORDER }
-    Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current }
+    if side.line == .None || side.width == 0.0 { return NO_BORDER }
+    Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current, dashed: side.line == .Dashed }
 }
 
 fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
@@ -310,7 +313,7 @@ priv fn read_corner(mut v: Values, em: f64) -> Corner fails { BadValue } {
 
 /// The width, style and colour of one side, in any order. The style has to be there to have a line.
 priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Side fails { BadValue } {
-    let side = Side { solid: false, width: 3.0, color: .None }
+    let side = Side { line: .None, width: 3.0, color: .None }
     let seen = [false, false, false]
     while true {
         let part = part_at(v)?
@@ -318,7 +321,7 @@ priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Sid
         seen[part] = true
         match part {
             0 => side.width = read_line_width(mut v, em)?,
-            1 => side.solid = read_line_style(mut v)?,
+            1 => side.line = read_line_style(mut v)?,
             _ => side.color = .Some(read_color(mut v, current)?),
         }
         if v.is_empty() { return side }
@@ -333,7 +336,7 @@ priv fn part_at(v: Values) -> u64 fails { BadValue } {
         .Number { .. } | .Dimension { .. } => 0,
         .Word { name, .. } => match name {
             "thin" | "medium" | "thick" => 0,
-            "none" | "hidden" | "solid" => 1,
+            "none" | "hidden" | "solid" | "dashed" => 1,
             _ => 2,
         },
         _ => 2,
@@ -349,7 +352,7 @@ priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     width
 }
 
-priv fn read_line_style(mut v: Values) -> bool fails { BadValue } { pick(mut v, [("solid", true), ("none", false), ("hidden", false)])? }
+priv fn read_line_style(mut v: Values) -> LineStyle fails { BadValue } { pick(mut v, [("solid", LineStyle.Solid), ("dashed", .Dashed), ("none", .None), ("hidden", .None)])? }
 
 /// The side, or 4 for all of them, and the part that a name such as `border-top-width` sets.
 priv fn border_part(name: str) -> Option<(u64, u64)> {
@@ -379,10 +382,10 @@ priv fn read_border_part(mut v: Values, em: f64, current: bvideo.contract.Color,
 
 /// A side of which only this part counts.
 priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: u64) -> Side fails { BadValue } {
-    let side = Side { solid: false, width: 0.0, color: .None }
+    let side = Side { line: .None, width: 0.0, color: .None }
     match part {
         0 => side.width = read_line_width(mut v, em)?,
-        1 => side.solid = read_line_style(mut v)?,
+        1 => side.line = read_line_style(mut v)?,
         _ => side.color = .Some(read_color(mut v, current)?),
     }
     side
@@ -391,7 +394,7 @@ priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: 
 priv fn set_part(mut side: Side, new: Side, part: u64) {
     match part {
         0 => side.width = new.width,
-        1 => side.solid = new.solid,
+        1 => side.line = new.line,
         _ => side.color = new.color,
     }
 }
