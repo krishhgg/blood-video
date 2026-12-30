@@ -95,6 +95,11 @@ test "the shapes on a canvas have a size and a colour of the list" {
     assert scene_reason(circle) == "ok"
     assert scene_reason(patched(circle, 50, 2)) == "unknown kind of shape"
     assert scene_reason(patched(circle, 85, 0x40)) == "a circle has a fourth number"
+    // `x` ends at 61, `y` at 69 and the radius at 77. The last byte of 1.0 makes it infinite, and one more no number.
+    for end in [61u64, 69, 77] {
+        assert scene_reason(patched(circle, end, 0x7F)) == "number is not finite, or is negative zero"
+        assert scene_reason(patched(patched(circle, end, 0x7F), end - 1, 0xF8)) == "number is not finite, or is negative zero"
+    }
 }
 
 test "the three ids of an insert differ" {
