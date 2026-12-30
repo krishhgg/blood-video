@@ -436,3 +436,32 @@ test "a composition whose numbers come from the time is read with the time of th
         }
     }
 }
+
+test "a transition is an error only if a value changes from one frame to the next, at any number of workers" {
+    let box = element(1, "div", [("position", "absolute"), ("width", "64px"), ("height", "36px"), ("transition", "opacity 1s")], [])
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (change, first, last, wanted) in [
+            // There and back between two frames of one block.
+            ("if (frame === 7) writer.setStyle(1, 'opacity', '0.5'); if (frame === 8) writer.setStyle(1, 'opacity', '1');", 0u32, 19u32, ["7/2"].to_vec())
+            ("", 0, 19, [])
+            // Exactly between two blocks of 2, 4 and 8 workers.
+            ("if (frame === 10) writer.setStyle(1, 'opacity', '0.5');", 0, 19, ["10/1"].to_vec())
+            ("if (frame === 5) writer.setStyle(1, 'opacity', '0.5');", 0, 19, ["5/1"].to_vec())
+            // It starts before the frames that are wanted, or with the first one.
+            ("if (frame === 7) writer.setStyle(1, 'opacity', '0.5');", 15, 19, ["7/1"].to_vec())
+            ("if (frame === 15) writer.setStyle(1, 'opacity', '0.5');", 15, 19, ["15/1"].to_vec())
+            // A value without a transition.
+            ("writer.setStyle(1, 'width', (40 + frame) + 'px');", 0, 19, [])
+        ] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(scripted(box, change)), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            // The same without a project that asks for the time.
+            for time in [bvideo.js.Time.FollowsVideo, .Asks, .Stops] {
+                for workers in [1u64, 2, 4, 8] { assert short(looked(p, Composition { time, ..film(20)? }, first, last, workers)?) == ["BV2007 transition: opacity 1s $w" for w in wanted] }
+            }
+        }
+    }
+}

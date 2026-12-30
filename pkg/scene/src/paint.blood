@@ -25,8 +25,8 @@ priv struct Site {
 
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
-    let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let Laid { boxes, placed, lines, found, .. } = move laid
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, height: height.to_f64(), sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -47,12 +47,13 @@ priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
-priv struct Painter {
+struct Painter {
     boxes: Vec<LayoutBox>
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
     page: Extent
+    height: f64
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
     /// The number of each resource. An image and a font could have the same digest.
@@ -73,6 +74,12 @@ priv struct Painter {
     base: u64
     /// Groups with an opacity that are open.
     layers: u64 = 0
+    /// The open elements that a browser draws for themselves, from the outside in.
+    apart: Vec<Apart> = []
+    /// Whether the warning about turned text in one of them is there.
+    is_turn_told: bool = false
+    /// The same for a line of text between two rows of pixels.
+    is_tie_told: bool = false
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -122,13 +129,13 @@ priv fn is_thin(start: i64, size: i64) -> bool { size > NEXT_TO_NOTHING && snap(
 
 priv const NEXT_TO_NOTHING: i64 = 4
 
-priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v) => size * v / 100.0 } }
+priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || s.is_lifted }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -160,7 +167,7 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
 }
 
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].is_root || is_group(p.boxes[at].style) || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
@@ -241,6 +248,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
 fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     let s = p.boxes[at].style
     let before = p.base
+    p.set_apart(at)
     if !is_group(s) { return before }
     p.clip_to(p.sites[at].clips.clone(), at)
     p.base = p.open.len()
@@ -266,6 +274,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         if at == 0 { p.clip_to([], at) }
         return
     }
+    if is_kept_apart(s) { p.look_at_turn(at) }
     while p.open.len() > p.base { p.close_clip() }
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
@@ -823,6 +832,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
+        p.look_at_row(f(baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
         p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
     }

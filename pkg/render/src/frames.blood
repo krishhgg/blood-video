@@ -30,7 +30,8 @@ fn Easel.close(move e: Easel) {
 /// Draws the frames of worker `k`, until one fails or nobody wants them any more.
 priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>>) needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
     let w = new_worker(job.pictures)
-    let at: Option<u32> = .Some(if job.follows_video() { 0 } else { (job.first.to_u64() + k).to_u32() })
+    w.sheets = job.project.sheets_for(job.video)
+    let at: Option<u32> = .Some(if job.builds_up() { 0 } else { (job.first.to_u64() + k).to_u32() })
     let result: Result<(), Stopped> = try {
         let asks_time = false
         let rt = job.project.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
@@ -40,7 +41,7 @@ priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.C
             if job.is_own(k, n) {
                 let frame = w.draw(mut rt, job, n, [])?
                 if sink.send(.Ok(move frame)).is_err() { break }
-            } else { w.pass(mut rt, job, n)? }
+            } else { w.go_over(mut rt, job, n)? }
             at = next_of(job, n)
         }
     }
@@ -48,9 +49,9 @@ priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.C
 }
 
 /// Starts to draw the frames from `first` to `last`. Check them first with [[Project.check]], which also sets
-/// `video.time`. `props` is JSON.
+/// `video.time` and `video.moves`. `props` is JSON.
 pub fn Project.start_frames(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
-    Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop, engine: engine_with(video.time) }.start()?
+    Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop, engine: engine_with(video.time), moves: video.moves }.start()?
 }
 
 fn Job.start(job: Job) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {

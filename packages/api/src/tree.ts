@@ -52,7 +52,7 @@ export class HostElement {
     this.#readText();
   }
   #readText() {
-    const text = onlyText(this.props);
+    const text = onlyText(this.tag, this.props);
     if (text === null) return;
     const [known] = this.children;
     if (text === "") this.children = NO_NODES;
@@ -71,7 +71,18 @@ export class HostElement {
 }
 
 /** The text of an element that has nothing else in it. "" is no node at all, and null means that React builds the children. */
-export function onlyText({ children }: Props): string | null {
+export function onlyText(tag: string, props: Props): string | null {
+  const { children } = props;
+  const raw = tag === "style" ? props["dangerouslySetInnerHTML"] : null;
+  if (raw !== null && raw !== undefined) {
+    // Recorded from react-dom 19.3.1 in Chrome, the messages too.
+    if (typeof raw !== "object" || !("__html" in raw)) throw new Error("`props.dangerouslySetInnerHTML` must be in the form `{__html: ...}`. Please visit https://react.dev/link/dangerously-set-inner-html for more information.");
+    if (raw.__html !== null && raw.__html !== undefined) {
+      if (children !== null && children !== undefined) throw new Error("Can only set one of `children` or `props.dangerouslySetInnerHTML`.");
+      // A template and not String(), which would take a symbol. The browser reads no HTML inside of a <style>.
+      return `${raw.__html}`;
+    }
+  }
   return typeof children === "string" ? children : typeof children === "number" || typeof children === "bigint" ? `${children}` : null;
 }
 

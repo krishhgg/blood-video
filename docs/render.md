@@ -25,7 +25,8 @@ The packages of the project have to be installed too, in its own folder.
 | Works today | Stops with an error today |
 |---|---|
 | On Linux a WebM file with VP9, and one PNG file for each frame everywhere | An `.mp4` file, and on a Mac any video file (BV6005) |
-| Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
+| Inline styles and style sheets with the properties in [css.md](css.md) | Other properties and values (BV2001, BV2002) |
+| Animations of style sheets, by the time of the video | A transition that a browser would start (BV2007) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
 | Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
@@ -76,13 +77,15 @@ Each is BV6023, and none shows its value.
 ## What it does
 
 1. **Bundle**, only for an entry file. The bundle goes to a temporary folder beside the output.
-2. **Open** the bundle. Every file is checked against its SHA-256. A style sheet is an error (BV2005), because none is applied yet.
+2. **Open** the bundle. Every file is checked against its SHA-256.
 3. **Choose** the composition, its props and its rate. Its `calculateMetadata()` runs here, once for the render, in a runtime that makes no frames. Every worker gets its result. If it fails, nothing is drawn. A video keeps an odd size that it returns, and the options `--width`, `--height`, `--fps` and `--duration` are still errors.
 4. **Check** every frame, without drawing it: JavaScript, fonts, layout, painting, pictures and the limits of the drawer (BV5011). A component can appear at any frame, so all of them are looked at. No frame has been written yet.
 5. **Draw** the frames and store them in a temporary folder beside the output. For a video, one thread encodes them in their order, and each worker has at most two frames that wait for it.
 6. **Rename** that folder or file to its final name.
 
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
+
+**If a style sheet moves something,** a frame also depends on those before it: an animation starts in the frame that shows its element first, and a transition where a value changes. As soon as the check meets an element with one of them, it begins again at frame 0. Then each worker goes through all frames in their order, also those before `--frames`. It checks one block of them, and later draws every `n`-th one. Of the others it makes the JavaScript, and the styles if they are needed, but places and draws nothing. So such a video gains less from more workers. A frame that cannot be made ends the check.
 
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. All of this is for each worker: at most 1.5 GiB, which are 1 GiB for the pictures of its frame, 256 MiB kept from earlier frames and 256 MiB for new smaller copies. It is that much only if a frame needs it. The number of workers is not chosen by the free memory.
 

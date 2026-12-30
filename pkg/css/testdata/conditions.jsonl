@@ -1,0 +1,1544 @@
+{"media":"( 959pt  < /* a */ width /* a */ ) /**/ or ( /* a */ min-height/**/:719.5px  ) /**/ or (/**/orientation  ),only speech and ( prefers-color-scheme: light  )","width":1280,"height":720,"answer":true}
+{"media":"NOT Screen and ( min-aspect-ratio: 4/3 )","width":640,"height":640,"answer":true}
+{"media":"( width /* a */ >67.5em )","width":1080,"height":1920,"answer":false}
+{"media":"( /* a */ prefers-reduced-motion) /**/ or (  width)","width":768,"height":1024,"answer":true}
+{"media":"NOT screen and (prefers-color-scheme) and (.5px< width>810pt)","width":1080,"height":1920,"answer":false}
+{"media":"((width: /* a */ 1280px )) /**/ or (/**/7in<=width<0 /* a */ ) /**/ or (max-width /* a */ :+640px)","width":1080,"height":1920,"answer":false}
+{"media":"Screen and (foo: 1) and (min-width)  and (height /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"(/**/prefers-reduced-motion: reduce) and (((prefers-color-scheme /* a */ ))  or (NOT ((  prefers-color-scheme/**/))) or ((/**/119em>  width  )))","width":1920,"height":1080,"answer":false}
+{"media":"only speech and (prefers-reduced-motion: reduce/**/)","width":1920,"height":1080,"answer":false}
+{"media":"not tv and (  width<+640px)","width":1920,"height":1080,"answer":true}
+{"media":"only tv and (/**/max-aspect-ratio: 1280 / 720)","width":1280,"height":720,"answer":false}
+{"media":"only speech and ( min-width: /* a */ 50% /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"screen and (  809pt> /* a */ width ) and (width => 1px)","width":1080,"height":1920,"answer":false}
+{"media":"(479pt>= /* a */ width>  479pt /* a */ ) or (/**/min-aspect-ratio: 1/1/**/) /**/ or (not (((  height <26q))))","width":640,"height":640,"answer":true}
+{"media":"not ((prefers-color-scheme/**/) and (min-width/**/: 80REM) /**/ and (/**/13q /* a */ >=height )), not tv and (a b c) and (prefers-color-scheme), not screen and ( /* a */ 1zed/**/>=height >= 45em/**/)","width":1280,"height":720,"answer":true}
+{"media":"screen","width":1080,"height":1920,"answer":true}
+{"media":"((width<  48.5rem/**/) /**/ and (min-aspect-ratio: 1)  and (/**/max-WIDTH:  19in/**/))  or ((width  :/**/10 /* a */ ) and (min-height:/**/1024.01px  ))","width":768,"height":1024,"answer":false}
+{"media":"foo(1), (max-height :1440pt /* a */ ) or ( width <=1e3px/**/)","width":1080,"height":1920,"answer":true}
+{"media":"((  120REM >= /* a */ width /* a */ >0)),((  width/**/>/**/10  ) or (not ( /* a */ height>66.5REM ))  or ((  width <=  120em))) /**/ or ( /* a */ aspect-ratio: 9 / 16) /**/ or (/**/max-width :/**/29mm  )","width":1920,"height":1080,"answer":true}
+{"media":"NOT tv, ((  1zed <=  width <=/**/767.5px ) or (not (prefers-reduced-motion/**/))) and ((height >= /* a */ 1024px /* a */ ) or ( /* a */ 1in/**/<=/**/width <=  auto) or ( prefers-reduced-motion: reduce /* a */ ))  and (not ( min-aspect-ratio: 2  )), NOT ( min-height /* a */ : 64rem /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"NOT speech and (  width>= 767.5px  ) or ( /* a */ prefers-color-scheme) /**/ or ((width )  and (min-height  :  11q /* a */ )  and (((/**/max-width :1e3px/**/) /**/ or ( 48em /* a */ >/**/width))  and (  width)))","width":768,"height":1024,"answer":false}
+{"media":"screen","width":1280,"height":720,"answer":true}
+{"media":"screen and (height: /* a */ 539pt)  or ((prefers-reduced-motion: reduce)), screen and (  orientation: landscape)","width":1280,"height":720,"answer":true}
+{"media":"NOT all and ( prefers-reduced-motion: reduce) and ( /* a */ auto/**/>  width)","width":1280,"height":720,"answer":true}
+{"media":"print","width":1080,"height":1920,"answer":false}
+{"media":"( /* a */ width/**/<1439pt /* a */ ) or (a b c)  or (not (  width /* a */ >1920.01px  ))","width":1920,"height":1080,"answer":true}
+{"media":"((  min-width:/**/1080.02px  )) /**/ or (prefers-color-scheme ) /**/ or (( /* a */ 67.5rem<=width  <=/**/1zed ))","width":1080,"height":1920,"answer":true}
+{"media":"not screen and ((aspect-ratio: 768/1024  )) or ( .5px/**/> /* a */ width/**/)","width":768,"height":1024,"answer":false}
+{"media":"only tv and (481pt  >width )","width":640,"height":640,"answer":false}
+{"media":"not (( min-height/**/:50%)  or (height  >18cm  ) or (width < ))","width":768,"height":1024,"answer":false}
+{"media":"not print and (height )","width":1280,"height":720,"answer":true}
+{"media":"not screen","width":1080,"height":1920,"answer":false}
+{"media":"only screen and (  1081px /* a */ <width)","width":1080,"height":1920,"answer":false}
+{"media":"NOT all and ( 17q/**/>=height), ( /* a */ 1440pt<=width < /* a */ 1441pt/**/) /**/ or ( /* a */ height  <= 16cm  ), (orientation: landscape /* a */ ) or (/**/1920.98px <=  width  ) /**/ or ( min-width/**/:120em)","width":1920,"height":1080,"answer":true}
+{"media":"(80REM /* a */ > width > /* a */ 80REM )","width":1280,"height":720,"answer":false}
+{"media":"tv and (/**/width>19q )","width":1920,"height":1080,"answer":false}
+{"media":"(prefers-color-scheme: dark) and ( /* a */ ORIENTATION: Landscape ) /**/ and ((/**/orientation: portrait ) or (( /* a */ orientation: portrait) and (67.5REM/**/>=  width /* a */ ) and ((min-width > 1px)  and (10vw>= /* a */ height  >  1921px))))","width":1080,"height":1920,"answer":false}
+{"media":"NOT screen","width":1080,"height":1920,"answer":false}
+{"media":"NOT all, NOT (prefers-color-scheme/**/)","width":1080,"height":1920,"answer":false}
+{"media":"screen and ((ORIENTATION: Landscape  )  or (  max-WIDTH/**/:15q  ))  or (/**/aspect-ratio: 1920 / 1080  )  or ( /* a */ min-width:+640px ), NOT tv and ( /* a */ 10>= height >=  68rem  )  or ((orientation: portrait)  and ( orientation))  or ( max-aspect-ratio: 1 ), only screen and ((/**/2120px  <=width/**/) /**/ or (0 >width>=1441pt))","width":1920,"height":1080,"answer":false}
+{"media":"(height /* a */ ) or (NOT ( aspect-ratio: 4/3))  or (  26cm  >=  width> 67.5REM)","width":1080,"height":1920,"answer":true}
+{"media":"NOT tv and ( /* a */ width /* a */ <=4in)","width":768,"height":1024,"answer":true}
+{"media":"not ( width>811pt )","width":1080,"height":1920,"answer":true}
+{"media":"(  width  <= 1439pt /* a */ )  or (  aspect-ratio: 9 / 16)","width":1920,"height":1080,"answer":false}
+{"media":"( prefers-color-scheme ) /**/ or (max-height :/**/64em) /**/ or (width => 1px)","width":768,"height":1024,"answer":true}
+{"media":"( /* a */ max-height :980px /* a */ )  or (( orientation) /**/ and (( aspect-ratio: 1920/1080) /**/ or (orientation: portrait /* a */ ) /**/ or (/**/prefers-color-scheme: light /* a */ ))) /**/ or (/**/width = /* a */ 1920px  ), (aspect-ratio: 1920/1080  ) and ((prefers-color-scheme: light)  or (width < )  or ( /* a */ 2120px>= width>=  1920px)), only screen and ( aspect-ratio: 16/9  )","width":1920,"height":1080,"answer":true}
+{"media":"NOT tv","width":1920,"height":1080,"answer":true}
+{"media":"(66.5rem<=  width)","width":1080,"height":1920,"answer":true}
+{"media":"only tv and (foo)","width":1280,"height":720,"answer":false}
+{"media":"not (  prefers-color-scheme: light )","width":640,"height":640,"answer":false}
+{"media":"(min-WIDTH: 50%) and (height /* a */ )","width":640,"height":640,"answer":false}
+{"media":"not print and (  1080.02px<= width  <= .5px)","width":1080,"height":1920,"answer":true}
+{"media":"(min-WIDTH  : 840px )","width":640,"height":640,"answer":false}
+{"media":"not ( /* a */ 640px/**/>/**/width)","width":640,"height":640,"answer":true}
+{"media":"print","width":1280,"height":720,"answer":false}
+{"media":"speech and (  960pt </**/width<=/**/80.5REM )","width":1280,"height":720,"answer":false}
+{"media":"print and ( min-aspect-ratio: 640 / 640 /* a */ ) or (height  >= 540px /* a */ ) /**/ or ( width >= /* a */ 540px /* a */ )","width":640,"height":640,"answer":false}
+{"media":"only speech and (44em <= /* a */ height) and (/**/width:/**/80rem /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"NOT speech","width":1080,"height":1920,"answer":true}
+{"media":"not (  1180px=/**/width), screen and ( aspect-ratio: 9 / 16/**/) and (width/**/</**/10vw)","width":1280,"height":720,"answer":true}
+{"media":"( /* a */ 15q>= /* a */ width  >0 /* a */ ) /**/ or (  width>/**/80.5REM )","width":1280,"height":720,"answer":false}
+{"media":"( 40em /* a */ >=width > /* a */ 40.5em )","width":640,"height":640,"answer":false}
+{"media":"((NOT ( /* a */ width/**/= /* a */ 47rem/**/)))  or ( height/**/>=767pt ) /**/ or (1px < width > 2px),((( width/**/< 48.5rem /* a */ ))  or (min-height  :/**/64.5rem))","width":768,"height":1024,"answer":true}
+{"media":"( height< /* a */ 13pc)","width":1080,"height":1920,"answer":false}
+{"media":"only tv and ( /* a */ height /* a */ :  540pt /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"(((  min-width /* a */ :1079.98px )) or (50% > /* a */ width/**/>=  1280px /* a */ ))  and (  width  >= /* a */ 67.5REM)  and ((1439pt>=  height > /* a */ 3cm /* a */ ))","width":1080,"height":1920,"answer":false}
+{"media":"(height>45em  ),(min-width : /* a */ 1280.02px) /**/ or ( /* a */ 27pc <width /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"(  min-aspect-ratio: 1 ) or (not (NOT (  768px  < /* a */ width/**/)))  or (  max-width:/**/48em)","width":768,"height":1024,"answer":true}
+{"media":"not tv and (/**/width  =11q) and (a b c)","width":640,"height":640,"answer":true}
+{"media":"(/**/calc(1px + 2px)  >  width >  809pt),speech and (  min-WIDTH : 28in /* a */ ),((NOT ( /* a */ max-aspect-ratio: 1)) or (((1440pt>/**/height >= /* a */ 5mm ))  or((  height  </**/5pc /* a */ ) /**/ or (prefers-color-scheme: light  )  or[a])))  or (width  =/**/1q/**/)","width":1080,"height":1920,"answer":false}
+{"media":"screen and (/**/orientation: landscape  ) and (ORIENTATION: Landscape)","width":1920,"height":1080,"answer":true}
+{"media":"speech","width":1920,"height":1080,"answer":false}
+{"media":"(  height >= 28in) /**/ or (min-width/**/: /* a */ 17mm /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"not (/**/840px>=  width )","width":640,"height":640,"answer":false}
+{"media":"screen and ( /* a */ 809pt /* a */ < /* a */ width  ) and (/**/809pt  <width /* a */ ), NOT print and (max-aspect-ratio: 1)","width":1080,"height":1920,"answer":true}
+{"media":"NOT all and (  min-aspect-ratio: 768/1024) and (height > /* a */ 769pt  )","width":768,"height":1024,"answer":true}
+{"media":"((28cm<= /* a */ height  <719.98px /* a */ )  or (width>/**/+640px/**/)) /**/ or (  width  >/**/0)  or (( /* a */ 959pt  >=width /* a */ >=.5px )  and (((/**/width/**/>=  79rem)) and ((auto /* a */ <=height/**/<  541pt))  and (width < )) and ( width/**/= 1279.5px )),not all and (7q /* a */ <=/**/width/**/)","width":1280,"height":720,"answer":true}
+{"media":"NOT all and (  width< 1440pt) and ( aspect-ratio: 1/**/)","width":1920,"height":1080,"answer":true}
+{"media":"(not (((pointer: fine) or (  prefers-color-scheme/**/) or ( 1920.02px  = /* a */ width  ))  and(68em>height >19cm) and((prefers-reduced-motion: reduce)  and ( width) and (aspect-ratio: 1920 / 1080  )))) /**/ and (( width/**/</**/3cm  ) /**/ or (min-aspect-ratio: 2) or ( width >  auto /* a */ )) and (((/**/16in/**/> width)  or (orientation: portrait/**/)  or ( 1079.98px/**/>=height /* a */ )) /**/ and ( 10vw > /* a */ width>10vw/**/)  and ((( /* a */ prefers-color-scheme) and ( 1441pt>= width /* a */ <1920px/**/)  and (/**/120em >=/**/width/**/))))","width":1920,"height":1080,"answer":false}
+{"media":"[a],(/**/aspect-ratio: 9 / 16),(WIDTH:  auto  )  and ( /* a */ min-HEIGHT :/**/120rem/**/)","width":1080,"height":1920,"answer":true}
+{"media":"only screen","width":768,"height":1024,"answer":true}
+{"media":"speech and (  height) and (1440pt  <=/**/height /* a */ )","width":1080,"height":1920,"answer":false}
+{"media":"not (not (((foo))))","width":768,"height":1024,"answer":false}
+{"media":"(NOT (orientation)) /**/ or ( min-aspect-ratio: 4/3 ),(/**/48rem=/**/width /* a */ ) and(( aspect-ratio: 4/3 /* a */ ) and ((( prefers-color-scheme)  or (max-aspect-ratio: 1/1 /* a */ ))  and (( /* a */ width /* a */ <0 /* a */ ) or (  width /* a */ :768.02px /* a */ ))  and ((max-aspect-ratio: 768/1024))) /**/ and ((/**/48.5REM< /* a */ width<= /* a */ 1q /* a */ ) and (  8cm /* a */ >width  ) and (prefers-reduced-motion: reduce /* a */ ))) /**/ and(48.5REM  >=width/**/)","width":768,"height":1024,"answer":false}
+{"media":"print and (3mm  >width /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"NOT all and (min-width > 1px) and ( prefers-color-scheme )","width":1920,"height":1080,"answer":false}
+{"media":"not (18in/**/<=width)","width":640,"height":640,"answer":true}
+{"media":"NOT print, NOT screen and (/**/width /* a */ ), NOT screen","width":768,"height":1024,"answer":true}
+{"media":"all and [a]","width":1280,"height":720,"answer":false}
+{"media":"not ((hover: hover) /**/ and ( /* a */ min-aspect-ratio: 1/1 /* a */ )), only screen and (/**/18in/**/>=  width /* a */ )","width":1080,"height":1920,"answer":true}
+{"media":"only screen and (  prefers-color-scheme)","width":1280,"height":720,"answer":true}
+{"media":"speech","width":1280,"height":720,"answer":false}
+{"media":"not print and ( /* a */ aspect-ratio: 1/1  )","width":640,"height":640,"answer":true}
+{"media":"NOT screen and (max-height/**/: /* a */ 2120px)","width":1080,"height":1920,"answer":false}
+{"media":"(foo)  or ( /* a */ width /* a */ <29q)","width":1080,"height":1920,"answer":false}
+{"media":"not screen and (  min-aspect-ratio: 1 /* a */ )","width":640,"height":640,"answer":false}
+{"media":"NOT speech and ( /* a */ 810pt>=width ) and (  width/**/>=  1080.01px )","width":1080,"height":1920,"answer":true}
+{"media":"not [a]","width":1920,"height":1080,"answer":false}
+{"media":"only print and (  max-WIDTH:1919px)","width":1920,"height":1080,"answer":false}
+{"media":"NOT ((not ( /* a */ HEIGHT : 1023.98px)))","width":768,"height":1024,"answer":false}
+{"media":"only speech","width":1920,"height":1080,"answer":false}
+{"media":"NOT tv","width":768,"height":1024,"answer":true}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"(NOT (640px/**/<=width<=  639px))  and (not (max-height /* a */ :640.01px /* a */ ))  and ((NOT (NOT (width /* a */ >=40rem ))) and (min-aspect-ratio: 1/1)),(  479pt<=width  )  and (  1zed<=  width /* a */ <14pc /* a */ )","width":640,"height":640,"answer":false}
+{"media":"( /* a */ 2in<  width /* a */ <= /* a */ 29in) /**/ and (width ) /**/ and (  10cm  <=/**/width  <  1820px)","width":1920,"height":1080,"answer":false}
+{"media":"not speech and (  ORIENTATION: Landscape /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"screen and (prefers-color-scheme: light  )","width":640,"height":640,"answer":true}
+{"media":"(prefers-reduced-motion: no-preference) /**/ and (10 /* a */ > /* a */ height /* a */ ), screen and (width), (  width/**/> /* a */ 26q  ) and (  1279px/**/=/**/width  )","width":1280,"height":720,"answer":true}
+{"media":"(15pc=  width /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"(17mm <width/**/)  or ( prefers-reduced-motion: no-preference /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"only Screen","width":768,"height":1024,"answer":true}
+{"media":"(811pt/**/>=  height )","width":1920,"height":1080,"answer":true}
+{"media":"((width/**/<= /* a */ 1920px) and (( /* a */ prefers-color-scheme/**/) and (NOT (  min-aspect-ratio: 1)) /**/ and (not (prefers-reduced-motion  ))))","width":1920,"height":1080,"answer":false}
+{"media":"print and (/**/min-HEIGHT/**/:67.5rem  ) and (min-width > 1px)","width":1920,"height":1080,"answer":false}
+{"media":"(min-width/**/:  79REM  ) and (NOT ( /* a */ height/**/>=45REM /* a */ ))","width":1280,"height":720,"answer":false}
+{"media":"speech and (1px < width > 2px) and ( height /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"only all and (/**/prefers-color-scheme  )","width":1920,"height":1080,"answer":true}
+{"media":"NOT screen and (min-aspect-ratio: 4/3  )","width":768,"height":1024,"answer":true}
+{"media":"only speech and ()","width":1280,"height":720,"answer":false}
+{"media":"(prefers-color-scheme  ) /**/ or ( /* a */ 14pc  </**/width <=  15in  ) or ( /* a */ aspect-ratio: 16/9  )","width":1080,"height":1920,"answer":true}
+{"media":"speech and (/**/height) and (20mm  < /* a */ width  )","width":768,"height":1024,"answer":false}
+{"media":"( /* a */ min-aspect-ratio: 1/1/**/)","width":768,"height":1024,"answer":false}
+{"media":"only screen","width":1280,"height":720,"answer":true}
+{"media":"(( /* a */ 480pt<= width/**/>  13q /* a */ ) and (  height/**/<= /* a */ 840px  ) and ((/**/40REM/**/< width/**/<= 641px/**/))) /**/ and (  orientation: portrait ),Screen,only Screen and (  2cm /* a */ > /* a */ width /* a */ >40.5em  ) and (10vw/**/<= /* a */ width)","width":640,"height":640,"answer":true}
+{"media":"not ( /* a */ 48em/**/</**/width /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"(  29q<width /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"(not (width>/**/22in  ))  and (/**/481pt /* a */ >=  width >= /* a */ 24mm)","width":640,"height":640,"answer":true}
+{"media":"speech","width":1920,"height":1080,"answer":false}
+{"media":"speech and ( /* a */ max-width:18pc  ) and (  min-aspect-ratio: 16/9 /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"only screen and (/**/height  </**/calc(1px + 2px) ) and ( /* a */ width  :/**/28pc)","width":1080,"height":1920,"answer":false}
+{"media":"speech","width":1280,"height":720,"answer":false}
+{"media":"((not (not ( /* a */ width  :1280.01px ))))","width":1280,"height":720,"answer":true}
+{"media":"NOT tv","width":1080,"height":1920,"answer":true}
+{"media":"NOT Screen and (  max-width:1439pt/**/)","width":1920,"height":1080,"answer":true}
+{"media":"not Screen and (min-aspect-ratio: 9 / 16  ) or (ORIENTATION: Landscape)","width":1920,"height":1080,"answer":false}
+{"media":"NOT tv","width":1080,"height":1920,"answer":true}
+{"media":"NOT speech and (min-width  : /* a */ 119em  ) and ( 50%/**/<height< 0q /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"(((/**/64em<height  ) /**/ and ( width =  47REM /* a */ )) /**/ or (  aspect-ratio: 9 / 16 )) /**/ and [a],not screen and (not (width: red))","width":768,"height":1024,"answer":false}
+{"media":"speech and (width => 1px)","width":768,"height":1024,"answer":false}
+{"media":"(min-HEIGHT: 17cm) or (WIDTH:  1281px /* a */ ) or (a b c)","width":1280,"height":720,"answer":true}
+{"media":"(foo)","width":1280,"height":720,"answer":false}
+{"media":"(not (a b c)) /**/ and (/**/orientation: portrait) /**/ and ( /* a */ max-aspect-ratio: 16/9)","width":1080,"height":1920,"answer":false}
+{"media":"screen and (max-aspect-ratio: 1/**/) and ( min-aspect-ratio: 16/9)","width":640,"height":640,"answer":false}
+{"media":"Screen and (67.5REM >=width  >67.5em /* a */ ) and (  width  <=1079px)","width":1080,"height":1920,"answer":false}
+{"media":"screen","width":768,"height":1024,"answer":true}
+{"media":"NOT tv and NOT (/**/min-aspect-ratio: 1/1 ),NOT Screen and ((/**/12cm /* a */ >=width) /**/ and (  min-HEIGHT /* a */ : 541pt/**/) and (max-foo: 2px))","width":1280,"height":720,"answer":true}
+{"media":"speech and ((((hover: hover) and (min-height:540pt)  and (/**/min-aspect-ratio: 1/1/**/)) /**/ or ((a b c))) and (a b c) /**/ and [a]), NOT Screen","width":1280,"height":720,"answer":false}
+{"media":"NOT tv and (width > 1e3px/**/) and (max-height:10)","width":768,"height":1024,"answer":true}
+{"media":"NOT ( /* a */ height< /* a */ 14mm)","width":1920,"height":1080,"answer":true}
+{"media":"( /* a */ max-width:/**/18q /* a */ ) /**/ or ( /* a */ prefers-color-scheme  )","width":1920,"height":1080,"answer":true}
+{"media":"only speech and not ( /* a */ 479pt <=  height  >  40rem )","width":640,"height":640,"answer":false}
+{"media":"print and (1024px /* a */ < height <768pt )","width":768,"height":1024,"answer":false}
+{"media":"only Screen and (not (  min-height  : 23in)),(/**/120REM <= /* a */ width/**/) /**/ and ( /* a */ prefers-color-scheme: dark/**/)  and (min-width > 1px),NOT all and ( ORIENTATION: Landscape /* a */ ) /**/ and ((not ( max-height /* a */ :/**/25q)))","width":1920,"height":1080,"answer":true}
+{"media":"NOT speech and (  max-WIDTH: /* a */ 1280px)","width":1080,"height":1920,"answer":true}
+{"media":"NOT (/**/aspect-ratio: 1/**/)","width":1920,"height":1080,"answer":true}
+{"media":"(/**/width/**/<=68rem  ) /**/ and (67.5rem /* a */ >/**/width>=/**/1079.5px  )  and ( orientation: portrait)","width":1080,"height":1920,"answer":false}
+{"media":"only speech and ( height  ) and ( 641px<width<= 39em  )","width":640,"height":640,"answer":false}
+{"media":"(not ( /* a */ width  )) or ( /* a */ min-height  :/**/540pt ) /**/ or (79rem<=width /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"only Screen, NOT (/**/1e3px /* a */ > /* a */ width)","width":1920,"height":1080,"answer":true}
+{"media":"not screen","width":1080,"height":1920,"answer":false}
+{"media":"only screen and (/**/max-aspect-ratio: 4/3 )","width":640,"height":640,"answer":true}
+{"media":"( /* a */ 40REM< width/**/<.5px  ),(prefers-color-scheme  )","width":640,"height":640,"answer":true}
+{"media":"speech and (/**/1280px< width/**/< 10in ) and (orientation)","width":1280,"height":720,"answer":false}
+{"media":"NOT tv and (1px < width > 2px)","width":1920,"height":1080,"answer":true}
+{"media":"(576pt< width<=768.98px),not (1e3px <=width  )","width":768,"height":1024,"answer":true}
+{"media":"(/**/20pc >  height  >=1919.5px/**/)","width":1080,"height":1920,"answer":false}
+{"media":"screen, (1025px  >=height/**/) or ((prefers-reduced-motion: no-preference))","width":768,"height":1024,"answer":true}
+{"media":"only screen and (  prefers-color-scheme: dark  ), print and (NOT (width=/**/640px/**/)) /**/ or (/**/481pt/**/</**/width/**/<= 479pt )","width":640,"height":640,"answer":false}
+{"media":"only tv and (width>=767.5px) and (min-WIDTH: /* a */ 768px)","width":768,"height":1024,"answer":false}
+{"media":"print","width":1920,"height":1080,"answer":false}
+{"media":"(17cm  > width>4q /* a */ )","width":1080,"height":1920,"answer":false}
+{"media":"tv and ( 1080.01px <=  width  )","width":1080,"height":1920,"answer":false}
+{"media":"(ORIENTATION: Landscape )","width":768,"height":1024,"answer":false}
+{"media":"(NOT ( /* a */ prefers-reduced-motion)),not (max-aspect-ratio: 9 / 16  )","width":1080,"height":1920,"answer":true}
+{"media":"only screen","width":1280,"height":720,"answer":true}
+{"media":"not Screen","width":1280,"height":720,"answer":false}
+{"media":"screen and (not (  22mm/**/>  width))","width":1280,"height":720,"answer":true}
+{"media":"(  prefers-color-scheme  ), print, only Screen and ( /* a */ HEIGHT/**/: /* a */ 1080.98px)","width":1920,"height":1080,"answer":true}
+{"media":"screen","width":1280,"height":720,"answer":true}
+{"media":"(min-height /* a */ :/**/767pt )  and (( /* a */ height: /* a */ 23cm) or (48rem/**/<=width))  and (height/**/= /* a */ 20in)","width":768,"height":1024,"answer":false}
+{"media":"not print and (prefers-reduced-motion: no-preference/**/) or ((  width  >768px))","width":768,"height":1024,"answer":false}
+{"media":"(not ( /* a */ .5px /* a */ <width/**/<= 640px )) /**/ and (height)","width":640,"height":640,"answer":false}
+{"media":"( prefers-reduced-motion: no-preference)","width":640,"height":640,"answer":true}
+{"media":"NOT (( prefers-reduced-motion)  or (width/**/>40REM))","width":640,"height":640,"answer":true}
+{"media":"NOT speech and (/**/40.5REM/**/>=/**/width/**/>=/**/640px ) and (  aspect-ratio: 640/640)","width":640,"height":640,"answer":true}
+{"media":"not print and (/**/max-width:  calc(1px + 2px) )","width":1920,"height":1080,"answer":true}
+{"media":"NOT all and (width => 1px) or (/**/639.98px  >=width >  39em )","width":640,"height":640,"answer":false}
+{"media":"speech and (width )","width":1920,"height":1080,"answer":false}
+{"media":"not Screen and (/**/max-width  :/**/40REM  ) and (orientation: landscape  ), ( /* a */ min-height:25mm/**/) /**/ and (  prefers-color-scheme) /**/ and ( width/**/), not all and (639.98px <=/**/width  ) and ( prefers-color-scheme: light  )","width":640,"height":640,"answer":true}
+{"media":"(prefers-reduced-motion: reduce) /**/ and (width>=48em/**/) and (/**/min-HEIGHT: 25pc /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"(3q<=width < 80REM /* a */ )  and (NOT (( ORIENTATION: Landscape/**/)))","width":1280,"height":720,"answer":false}
+{"media":"not speech and (foo)","width":1280,"height":720,"answer":true}
+{"media":"((prefers-color-scheme: dark/**/))  or (( height>=calc(1px + 2px)) /**/ and (width) and (min-aspect-ratio: 4/3 /* a */ )) or (/**/961pt  >=  width/**/),screen","width":1280,"height":720,"answer":true}
+{"media":"( 1e3px /* a */ <=  width/**/< 10vw/**/)","width":1920,"height":1080,"answer":false}
+{"media":"only Screen,not tv and ( /* a */ prefers-color-scheme: dark ) and ( width /* a */ >4in/**/)","width":1280,"height":720,"answer":true}
+{"media":"not ( /* a */ height>=  1081px/**/)","width":1920,"height":1080,"answer":true}
+{"media":"(  aspect-ratio: 2 ) and (/**/orientation  )","width":640,"height":640,"answer":false}
+{"media":"( prefers-color-scheme: light /* a */ ) and (not (/**/height))","width":1920,"height":1080,"answer":false}
+{"media":"(  max-width/**/:/**/50%/**/) and (9q <=height/**/< 1081px /* a */ ) /**/ and (1439pt  >= width)","width":1920,"height":1080,"answer":false}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"NOT print and ( width>= /* a */ 641px  ) and (840px/**/>  height )","width":640,"height":640,"answer":true}
+{"media":"Screen","width":768,"height":1024,"answer":true}
+{"media":"(min-width : 21mm )","width":1920,"height":1080,"answer":true}
+{"media":"not speech and (/**/height > /* a */ 22mm /* a */ ) and (  min-aspect-ratio: 1920 / 1080)","width":1920,"height":1080,"answer":true}
+{"media":"screen","width":1080,"height":1920,"answer":true}
+{"media":"(((not (/**/width /* a */ <= 68rem /* a */ )) or (not ( prefers-reduced-motion: reduce )) /**/ or ( /* a */ ORIENTATION: Landscape /* a */ )))","width":1080,"height":1920,"answer":true}
+{"media":"(/**/1e3px< width  )","width":640,"height":640,"answer":false}
+{"media":"screen, not print","width":1080,"height":1920,"answer":true}
+{"media":"only speech and (48.5em /* a */ <=  width <  1e3px )","width":768,"height":1024,"answer":false}
+{"media":"NOT ( /* a */ prefers-reduced-motion: no-preference  )","width":1280,"height":720,"answer":false}
+{"media":"(/**/24mm <=/**/width /* a */ )","width":1080,"height":1920,"answer":true}
+{"media":"(/**/64.5em/**/>height>= /* a */ +640px /* a */ )  or (  width/**/) or ([a] or (((/**/prefers-color-scheme: light/**/))))","width":768,"height":1024,"answer":true}
+{"media":"only speech and (  auto>=  height/**/>/**/1079.5px ) and ( /* a */ orientation: portrait /* a */ ), only screen and (height  <=20cm /* a */ ) and (max-width  :1921px), (1440pt<=/**/width/**/)  or ((/**/width /* a */ <=  1920.01px  ) /**/ and ( 120.5REM/**/<= width) and ((67.5REM<=height /* a */ )))","width":1920,"height":1080,"answer":true}
+{"media":"only print and (( width  :/**/1920px ))","width":1920,"height":1080,"answer":false}
+{"media":"foo(1)","width":1920,"height":1080,"answer":false}
+{"media":"only screen","width":1080,"height":1920,"answer":true}
+{"media":"Screen","width":640,"height":640,"answer":true}
+{"media":"(prefers-reduced-motion)","width":1920,"height":1080,"answer":false}
+{"media":"(not (min-aspect-ratio: 4/3/**/))","width":1280,"height":720,"answer":false}
+{"media":"NOT tv and (  min-height :  +640px  ) and (  width>= 1440pt /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"tv and ( prefers-color-scheme: light/**/)","width":1920,"height":1080,"answer":false}
+{"media":"( width>40em )","width":640,"height":640,"answer":false}
+{"media":"not all and (min-aspect-ratio: 1  ) and ( min-height /* a */ :1080px/**/)","width":1920,"height":1080,"answer":false}
+{"media":"NOT tv and (max-aspect-ratio: 1/1) and (max-WIDTH: 575pt /* a */ ),speech and (prefers-reduced-motion: no-preference) and ( /* a */ min-aspect-ratio: 4/3 /* a */ ),only screen and (  width  >= /* a */ 19cm)","width":768,"height":1024,"answer":true}
+{"media":"screen and (prefers-reduced-motion: no-preference/**/)","width":1920,"height":1080,"answer":true}
+{"media":"(hover: hover)  and (/**/1920px>= height> 1441pt  ) and ( /* a */ 809pt<=/**/width/**/), not screen and (/**/width <=21pc /* a */ ) and (67.5em /* a */ >=width>=66.5em  ), not screen","width":1080,"height":1920,"answer":true}
+{"media":"screen and ( /* a */ width >=10cm)","width":768,"height":1024,"answer":true}
+{"media":"[a]","width":640,"height":640,"answer":false}
+{"media":"( /* a */ min-aspect-ratio: 2 ) and (  8pc/**/<=  height < /* a */ 1081px  )","width":1920,"height":1080,"answer":false}
+{"media":"NOT tv and ( orientation: portrait  )","width":1280,"height":720,"answer":true}
+{"media":"( /* a */ width/**/<=48em /* a */ ), (((10/**/<  height  )  or ( 6pc>  width /* a */ )) or (  height <769pt ) /**/ or (a b c)) and ((aspect-ratio: 1/1) and (max-aspect-ratio: 768 / 1024))","width":768,"height":1024,"answer":true}
+{"media":"NOT screen and (  14in /* a */ <=width  <= 809pt  )","width":1080,"height":1920,"answer":true}
+{"media":"(  height/**/) /**/ and (NOT (/**/min-aspect-ratio: 2  ))","width":1920,"height":1080,"answer":true}
+{"media":"(width <=811pt  )","width":1080,"height":1920,"answer":true}
+{"media":"all","width":1920,"height":1080,"answer":true}
+{"media":"not print and (/**/ORIENTATION: Landscape) and (prefers-reduced-motion), not (max-foo: 2px)","width":1080,"height":1920,"answer":true}
+{"media":"not screen and (/**/width> 119em) /**/ and ( /* a */ 68rem  < height  < 67.5em /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"not all and (min-width) and ( /* a */ 8q <=width)","width":640,"height":640,"answer":false}
+{"media":"(  .5px <= width /* a */ )","width":640,"height":640,"answer":true}
+{"media":"screen and (aspect-ratio: 1/1 )","width":1920,"height":1080,"answer":false}
+{"media":"NOT ((/**/width /* a */ <=/**/668px  ) and ((width:575pt))  and (([a] /**/ or (max-width  :577pt/**/)))), NOT print and (((NOT ( 767px >width))  or ())  and ( max-aspect-ratio: 768/1024) and ( max-HEIGHT:/**/64rem )) /**/ and (/**/aspect-ratio: 9 / 16)  and (/**/prefers-reduced-motion: reduce), NOT screen and ( /* a */ width<= /* a */ 48.5REM )","width":768,"height":1024,"answer":true}
+{"media":"not all and (1079.5px/**/>/**/height /* a */ >= 68rem/**/) and ( WIDTH /* a */ : /* a */ 1441pt )","width":1920,"height":1080,"answer":true}
+{"media":"not screen and (orientation)","width":1080,"height":1920,"answer":false}
+{"media":"(width/**/<=47REM) and (( /* a */ width /* a */ >=47REM) /**/ or ( /* a */ 769px  > width)) and (  48rem/**/>= width > /* a */ auto /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"(/**/min-aspect-ratio: 640/640) and ((  width /* a */ ))","width":640,"height":640,"answer":true}
+{"media":"only speech","width":1920,"height":1080,"answer":false}
+{"media":"(( /* a */ auto = width )) /**/ and (ORIENTATION: Landscape/**/) /**/ and (NOT (prefers-reduced-motion  ))","width":1080,"height":1920,"answer":false}
+{"media":"not all and (68rem  >=width >  2q/**/) and (  min-HEIGHT :0 ), only screen and (aspect-ratio: 1080 / 1920 /* a */ ) /**/ and ((  min-width/**/:  9in/**/) /**/ or(  29cm >= /* a */ width /* a */ )) /**/ and ( /* a */ prefers-reduced-motion: no-preference/**/), speech and (/**/6cm  > /* a */ width /* a */ >=/**/809pt )","width":1080,"height":1920,"answer":false}
+{"media":"NOT screen and (prefers-color-scheme: dark /* a */ )","width":640,"height":640,"answer":true}
+{"media":"not tv and (.5px= width /* a */ )","width":1080,"height":1920,"answer":true}
+{"media":"not ( /* a */ 66.5REM</**/width/**/</**/67.5em)","width":1080,"height":1920,"answer":true}
+{"media":"(480pt>  height >  0) or (not ( /* a */ aspect-ratio: 1))  or ((NOT (prefers-reduced-motion: reduce)))","width":640,"height":640,"answer":true}
+{"media":"NOT speech and ( /* a */ min-aspect-ratio: 1280/720 /* a */ ), ( aspect-ratio: 1 ), (  min-width: /* a */ 1280.02px  )","width":1280,"height":720,"answer":true}
+{"media":"NOT screen","width":1080,"height":1920,"answer":false}
+{"media":"(((( /* a */ max-aspect-ratio: 2 ))) and (height)  and (( prefers-color-scheme: light  )))","width":640,"height":640,"answer":true}
+{"media":"(480pt > width/**/>=  479pt  ), not (/**/50%<width  )","width":640,"height":640,"answer":false}
+{"media":"not ( max-width/**/:/**/68REM )","width":1080,"height":1920,"answer":false}
+{"media":"(width ) or (prefers-color-scheme: light ) /**/ or ((not ( width/**/)) /**/ and (min-width > 1px))","width":640,"height":640,"answer":true}
+{"media":"((/**/50% <=/**/width/**/) or ( width) or (not (not (width: red))))  or (/**/prefers-color-scheme: dark  ) /**/ or ( /* a */ prefers-color-scheme: dark),screen and ( orientation  ) and (  calc(1px + 2px)</**/height ),( orientation: landscape /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"((width /* a */ >15cm ) and (40em/**/>= width  >27mm  )),NOT tv,only all","width":640,"height":640,"answer":true}
+{"media":"Screen and (  prefers-reduced-motion: no-preference),only Screen and (width>/**/10in/**/) and (not (aspect-ratio: 4/3 )) /**/ and (((a b c))),print and (/**/orientation)","width":640,"height":640,"answer":true}
+{"media":"not ((  width =960pt) or (541pt /* a */ >=  height>= 719.98px  ) /**/ or (  width/**/>  28q)), NOT (  height  = /* a */ 721px ), (((width /* a */ >=/**/calc(1px + 2px) ) /**/ and ((/**/541pt>=/**/height>= 10 /* a */ )) and ( /* a */ HEIGHT: 13in))) /**/ or (79REM /* a */ >/**/width> /* a */ 14pc )  or(  width  :  29q  )","width":1280,"height":720,"answer":true}
+{"media":"screen and ( /* a */ orientation) and (  height/**/=541pt  )","width":1280,"height":720,"answer":false}
+{"media":"only all and (  width:119em) and (max-width/**/:-1px/**/)","width":1920,"height":1080,"answer":false}
+{"media":"Screen","width":1920,"height":1080,"answer":true}
+{"media":"((/**/767pt>=  height> 1e3px  ) and (ORIENTATION: Landscape/**/)) and (  max-width:968px) and ((height /* a */ <10vw  ) or ( /* a */ width))","width":768,"height":1024,"answer":false}
+{"media":"((/**/max-HEIGHT/**/:  12q) and ((width/**/=480pt /* a */ ) /**/ and (  width>= 640.02px)) /**/ and ( /* a */ min-width:  39REM  ))","width":640,"height":640,"answer":false}
+{"media":"all and (/**/width /* a */ >=29in/**/)","width":768,"height":1024,"answer":false}
+{"media":"NOT speech and (/**/min-width/**/: /* a */ calc(1px + 2px)  ) /**/ or ( 810pt  >width/**/>  1081px) /**/ or (  height<8in)","width":1080,"height":1920,"answer":false}
+{"media":"((not (/**/height  >/**/767pt /* a */ ))  or (/**/prefers-color-scheme: dark))","width":768,"height":1024,"answer":false}
+{"media":"not all and ( 4q< /* a */ width<40.5em /* a */ )","width":640,"height":640,"answer":false}
+{"media":"NOT ((/**/width<= /* a */ 79rem))","width":1280,"height":720,"answer":true}
+{"media":"NOT Screen","width":1080,"height":1920,"answer":false}
+{"media":"NOT tv","width":1280,"height":720,"answer":true}
+{"media":"(((foo) and (/**/prefers-reduced-motion: reduce)))","width":1280,"height":720,"answer":false}
+{"media":"speech and (  12in >height /* a */ ) and ( width <=  40REM), NOT all and ((prefers-reduced-motion: no-preference /* a */ )), ( /* a */ min-aspect-ratio: 2  ) /**/ or (6q >width)","width":640,"height":640,"answer":false}
+{"media":"not speech","width":1920,"height":1080,"answer":true}
+{"media":"((/**/max-aspect-ratio: 1/1  ) and (prefers-color-scheme))","width":1280,"height":720,"answer":false}
+{"media":"NOT tv and (foo: 1) and ( width :79em)","width":1280,"height":720,"answer":true}
+{"media":"NOT screen","width":1080,"height":1920,"answer":false}
+{"media":"NOT speech and (prefers-color-scheme  )","width":1280,"height":720,"answer":true}
+{"media":"(/**/width=  48REM) or (768.02px/**/>=width /* a */ ) or (/**/10vw /* a */ <height <= auto  )","width":768,"height":1024,"answer":true}
+{"media":"speech","width":1080,"height":1920,"answer":false}
+{"media":"(  max-width/**/:20cm), (max-width /* a */ :  119REM  )  or (prefers-reduced-motion: reduce /* a */ ), only screen and (aspect-ratio: 1920/1080 /* a */ ) and (  width</**/1920px)","width":1920,"height":1080,"answer":false}
+{"media":"(( /* a */ prefers-reduced-motion  ) and (min-width: /* a */ 1mm)  and (foo: 1))","width":1920,"height":1080,"answer":false}
+{"media":"(width: red)","width":768,"height":1024,"answer":false}
+{"media":"( max-width /* a */ :50% /* a */ ) and ((min-width > 1px))  and (/**/min-aspect-ratio: 1920/1080/**/)","width":1920,"height":1080,"answer":false}
+{"media":"NOT ((( /* a */ min-width:80rem)  or ( /* a */ 961pt/**/>= width /* a */ ) or (  prefers-color-scheme: dark)))","width":1280,"height":720,"answer":false}
+{"media":"((max-WIDTH:  959pt  ) or ( /* a */ orientation  ) or(not (/**/width  >=+640px ))) /**/ and (5mm  <= height <45REM  )","width":1280,"height":720,"answer":false}
+{"media":"not screen and NOT (  prefers-reduced-motion )","width":1280,"height":720,"answer":false}
+{"media":"not (1080px<= /* a */ width/**/<= 0)","width":1080,"height":1920,"answer":true}
+{"media":"not speech","width":768,"height":1024,"answer":true}
+{"media":"tv and ( width > /* a */ 540px),(orientation/**/),NOT screen and (  width  >=/**/40REM/**/) and (/**/prefers-color-scheme: light  )","width":640,"height":640,"answer":true}
+{"media":"only speech and ((not (( /* a */ prefers-reduced-motion: reduce  ) /**/ or (/**/orientation: landscape) /**/ or (height  )))) /**/ and (not ( 1919px<  width<=/**/22q)) /**/ and (NOT (/**/prefers-reduced-motion: reduce  ))","width":1920,"height":1080,"answer":false}
+{"media":"NOT print and (29mm  <=height/**/<= /* a */ 120rem  ) /**/ and (( /* a */ ORIENTATION: Landscape/**/)),print and (width:  809pt) and ( /* a */ max-WIDTH :/**/-1px)","width":1080,"height":1920,"answer":true}
+{"media":"((/**/prefers-color-scheme: dark )) /**/ and (orientation: landscape ) and ( /* a */ prefers-reduced-motion: no-preference  )","width":1920,"height":1080,"answer":false}
+{"media":"(max-foo: 2px),NOT ( height  : /* a */ 44REM/**/)","width":1280,"height":720,"answer":true}
+{"media":"speech and (1q >/**/width /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"not ( /* a */ prefers-color-scheme: light  ), (/**/0 /* a */ > width) and (  orientation: landscape/**/) /**/ and (/**/orientation)","width":640,"height":640,"answer":false}
+{"media":"(/**/orientation: landscape) or (not ( /* a */ width/**/)) /**/ or (aspect-ratio: 1/1 )","width":768,"height":1024,"answer":false}
+{"media":"( /* a */ width<67.5rem/**/)","width":1080,"height":1920,"answer":false}
+{"media":"speech","width":768,"height":1024,"answer":false}
+{"media":"speech and (width: red)","width":768,"height":1024,"answer":false}
+{"media":"NOT tv and ( min-width  :480pt ) and (  width /* a */ >= /* a */ 481pt /* a */ )","width":640,"height":640,"answer":true}
+{"media":"(min-height  :  66.5rem ) or (  width /* a */ < /* a */ 120rem/**/) /**/ or (  ORIENTATION: Landscape/**/)","width":1920,"height":1080,"answer":true}
+{"media":"(HEIGHT:11in /* a */ )  or ( /* a */ 40.5em>=  height  ),not ( prefers-reduced-motion )","width":640,"height":640,"answer":true}
+{"media":"(orientation: portrait)","width":640,"height":640,"answer":true}
+{"media":"all and (min-height  :/**/768pt  )","width":768,"height":1024,"answer":true}
+{"media":"(prefers-reduced-motion)","width":1080,"height":1920,"answer":false}
+{"media":"( /* a */ 1440pt< /* a */ width /* a */ < 1441pt )","width":1920,"height":1080,"answer":false}
+{"media":"screen and ( /* a */ min-aspect-ratio: 4/3 /* a */ ) and (480pt=width)","width":640,"height":640,"answer":false}
+{"media":"screen and ((not ((  prefers-color-scheme )))  and (prefers-reduced-motion/**/) and (max-foo: 2px)) /**/ or ( width  <=+640px) /**/ or (/**/120.5rem <= height /* a */ ),( /* a */ prefers-color-scheme: dark  ),not screen","width":1080,"height":1920,"answer":false}
+{"media":"tv and ()","width":1080,"height":1920,"answer":false}
+{"media":"(not (/**/811pt /* a */ > /* a */ width> /* a */ 1zed  ))","width":1080,"height":1920,"answer":false}
+{"media":"only tv and (/**/40rem/**/>= height/**/), NOT speech and (  height> 640.01px/**/) and (orientation: landscape /* a */ )","width":640,"height":640,"answer":true}
+{"media":"Screen and (/**/min-aspect-ratio: 1280 / 720 /* a */ ) and (/**/width/**/<= /* a */ 23q/**/)","width":1280,"height":720,"answer":false}
+{"media":"all,(576pt>width ),not print","width":768,"height":1024,"answer":true}
+{"media":"not (  width = /* a */ 1280.98px/**/)","width":1280,"height":720,"answer":true}
+{"media":"( width)","width":1280,"height":720,"answer":true}
+{"media":"only speech, only Screen and (  540pt>=height>= /* a */ 19in) and (prefers-reduced-motion ), ((( height  >=539pt /* a */ )  or (/**/min-aspect-ratio: 2 ) /**/ or (width  ))  or (( 540pt= /* a */ height)  or ( width/**/<=  80REM)))","width":1280,"height":720,"answer":true}
+{"media":"all,(  max-aspect-ratio: 4/3 ),NOT ( width  )","width":1080,"height":1920,"answer":true}
+{"media":"((40em >  width)  or (  height  > calc(1px + 2px))) and (7q<width/**/<= /* a */ 480pt )","width":640,"height":640,"answer":true}
+{"media":"only print","width":640,"height":640,"answer":false}
+{"media":"((  1441pt /* a */ >width  >= 1439pt  )),(  width/**/<= /* a */ 119rem )  and (((  orientation /* a */ ) and (/**/max-width/**/:/**/119REM  )) and ( max-aspect-ratio: 1920/1080 ))","width":1920,"height":1080,"answer":true}
+{"media":"(10vw  >=width/**/>= 10vw )","width":768,"height":1024,"answer":false}
+{"media":"NOT (/**/width/**/>=80em)","width":1280,"height":720,"answer":false}
+{"media":"NOT screen and (orientation) and ( /* a */ 119rem>=width/**/>=119rem )","width":1920,"height":1080,"answer":true}
+{"media":"( max-aspect-ratio: 4/3 )","width":640,"height":640,"answer":true}
+{"media":"(/**/WIDTH  :1180px /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"NOT screen","width":1280,"height":720,"answer":false}
+{"media":"not tv","width":640,"height":640,"answer":true}
+{"media":"not tv and not ((  width>  1440pt) and (prefers-color-scheme: dark) and (calc(1px + 2px)= /* a */ width/**/))","width":1920,"height":1080,"answer":true}
+{"media":"tv and (/**/auto  >width/**/>= 48rem) and (  aspect-ratio: 4/3)","width":768,"height":1024,"answer":false}
+{"media":"([a]) /**/ or ((pointer: fine) or (/**/min-aspect-ratio: 9 / 16/**/) /**/ or (/**/640px<width /* a */ <=24q))","width":640,"height":640,"answer":true}
+{"media":"(24pc </**/height<= /* a */ 64em) /**/ and (foo: 1) /**/ and ( max-aspect-ratio: 2)","width":768,"height":1024,"answer":false}
+{"media":"print","width":1920,"height":1080,"answer":false}
+{"media":"( prefers-reduced-motion: no-preference  )","width":768,"height":1024,"answer":true}
+{"media":"NOT (( /* a */ width <= /* a */ 576pt))","width":768,"height":1024,"answer":false}
+{"media":"(  576pt<= /* a */ width),speech and (/**/width) and ( height /* a */ <768pt),(min-aspect-ratio: 1/1)  or (( /* a */ min-width :  575pt))","width":768,"height":1024,"answer":true}
+{"media":"((( /* a */ width /* a */ >  840px ) /**/ or ((  min-aspect-ratio: 1) and (max-width :  640px/**/))))","width":640,"height":640,"answer":true}
+{"media":"(  height /* a */ >= /* a */ 1024px/**/),(  orientation: landscape  ) /**/ and (  48.5REM  <=  width< /* a */ 48REM  ) and (( 10vw < width ))","width":768,"height":1024,"answer":true}
+{"media":"((ORIENTATION: Landscape /* a */ ))","width":1920,"height":1080,"answer":true}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"NOT screen and ((  aspect-ratio: 640/640) /**/ and foo(1)) /**/ and (/**/height/**/)","width":640,"height":640,"answer":false}
+{"media":"not (39REM  <=/**/width  <=40.5rem/**/)","width":640,"height":640,"answer":false}
+{"media":"( 17q /* a */ >/**/width  >  24in)","width":768,"height":1024,"answer":false}
+{"media":"screen and (/**/orientation: portrait) and (NOT (width < ))  and ( /* a */ prefers-color-scheme/**/), only speech and (min-width), (/**/width/**/<= /* a */ 10 )  and (NOT (  1920.98px /* a */ >=width )) /**/ and ((not ( /* a */ 1440pt<width/**/)) or (orientation: portrait  ))","width":1920,"height":1080,"answer":false}
+{"media":"screen and NOT (1080px>width>67.5REM /* a */ )","width":1080,"height":1920,"answer":true}
+{"media":"foo(1)","width":768,"height":1024,"answer":false}
+{"media":"NOT speech","width":1920,"height":1080,"answer":true}
+{"media":"(width) /**/ or ( /* a */ width=  2pc  ) or (/**/aspect-ratio: 1)","width":1920,"height":1080,"answer":true}
+{"media":"(  17q<=/**/height  )","width":1920,"height":1080,"answer":true}
+{"media":"( orientation: landscape)","width":640,"height":640,"answer":false}
+{"media":"(/**/width) and (width = 68REM)","width":1080,"height":1920,"answer":false}
+{"media":"only tv and (width< calc(1px + 2px) )","width":1080,"height":1920,"answer":false}
+{"media":"NOT tv","width":768,"height":1024,"answer":true}
+{"media":"(  40REM /* a */ <=  width<=640.98px  )","width":640,"height":640,"answer":true}
+{"media":"NOT tv and (  min-width : /* a */ 4q/**/)","width":1080,"height":1920,"answer":true}
+{"media":"tv and (  11cm /* a */ >=/**/width/**/> 66.5REM  ) and (prefers-color-scheme: light )","width":1080,"height":1920,"answer":false}
+{"media":"(  width /* a */ >/**/809pt/**/) and ( /* a */ height /* a */ <= 1441pt)","width":1080,"height":1920,"answer":true}
+{"media":"NOT print, only speech, not ( prefers-reduced-motion/**/)","width":1280,"height":720,"answer":true}
+{"media":"Screen and (/**/13mm/**/<=height )","width":640,"height":640,"answer":true}
+{"media":"(not (  min-aspect-ratio: 2/**/))","width":640,"height":640,"answer":true}
+{"media":"(not ((NOT ( /* a */ prefers-color-scheme: light/**/)) /**/ or (/**/ORIENTATION: Landscape  )))  and (orientation: portrait/**/)","width":1920,"height":1080,"answer":false}
+{"media":"( /* a */ height</**/809pt) /**/ and (not ((  max-aspect-ratio: 1920/1080 /* a */ ) /**/ and (6q  <  width<= 1440pt))) and (prefers-reduced-motion: reduce)","width":1920,"height":1080,"answer":false}
+{"media":"(  orientation: portrait ) /**/ and (not ((width/**/>  7cm)  or (max-height/**/: /* a */ -1px  ) /**/ or (-1px  >  height)))","width":768,"height":1024,"answer":false}
+{"media":"NOT tv and (min-width > 1px)  and ( /* a */ height /* a */ <= 1441pt ) and (calc(1px + 2px) >= /* a */ height>1920px )","width":1080,"height":1920,"answer":true}
+{"media":"not speech, Screen and (orientation: landscape  )","width":768,"height":1024,"answer":true}
+{"media":"(NOT (1279.98px /* a */ <width  <=79em )) /**/ and ((orientation: landscape /* a */ )  or ((  1480px<= /* a */ width /* a */ )  and (foo: 1)) or ((/**/min-aspect-ratio: 1280/720/**/) /**/ and ( /* a */ max-height/**/:720px/**/) /**/ and ((  width /* a */ >80em) or (orientation: portrait)  or (min-aspect-ratio: 16/9))))","width":1280,"height":720,"answer":true}
+{"media":"NOT (width /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"tv","width":1920,"height":1080,"answer":false}
+{"media":"not (max-WIDTH :/**/1079.98px)","width":1080,"height":1920,"answer":true}
+{"media":"speech and not (pointer: fine)","width":640,"height":640,"answer":false}
+{"media":"screen","width":1080,"height":1920,"answer":true}
+{"media":"NOT Screen and (1080.02px/**/>=height /* a */ >-1px )","width":1920,"height":1080,"answer":false}
+{"media":"NOT (prefers-color-scheme: light  )","width":640,"height":640,"answer":false}
+{"media":"not tv and (width)","width":1920,"height":1080,"answer":true}
+{"media":"(prefers-reduced-motion: reduce)","width":768,"height":1024,"answer":false}
+{"media":"((/**/max-aspect-ratio: 2  ) or (11q <  height<= /* a */ 0 /* a */ )) /**/ or (10vw/**/<width /* a */ ) or ( /* a */ aspect-ratio: 2/**/)","width":640,"height":640,"answer":true}
+{"media":"not screen and (width: red)  or (( /* a */ width:  8mm/**/) and (foo: 1) and ( width /* a */ )) or ( /* a */ min-width  : /* a */ -1px )","width":1280,"height":720,"answer":false}
+{"media":"NOT screen and (height ) and (orientation)","width":1280,"height":720,"answer":false}
+{"media":"not tv","width":768,"height":1024,"answer":true}
+{"media":"Screen and ( /* a */ 576pt  <=width)","width":768,"height":1024,"answer":true}
+{"media":"print and foo(1) and (width /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"(68REM /* a */ > /* a */ width  ) /**/ and ( /* a */ 50%<width  )","width":1080,"height":1920,"answer":false}
+{"media":"not screen and (min-width) and (811pt<=  height/**/> 811pt/**/)","width":1920,"height":1080,"answer":false}
+{"media":"only tv and ( 1920.01px  >  height >=3q /* a */ ) and (max-aspect-ratio: 1 /* a */ )","width":1080,"height":1920,"answer":false}
+{"media":"tv and (foo) and (orientation: portrait)","width":640,"height":640,"answer":false}
+{"media":"(1441pt<=height/**/) and (/**/width/**/), (  9cm< /* a */ width /* a */ <=/**/67.5REM )","width":1080,"height":1920,"answer":true}
+{"media":"Screen and ((not ( /* a */ orientation: portrait /* a */ ))) or (not (/**/height= /* a */ 3mm)) /**/ or ((prefers-reduced-motion))","width":1080,"height":1920,"answer":false}
+{"media":"only speech and ( /* a */ auto/**/< /* a */ height /* a */ <= /* a */ 15mm /* a */ ), not print and (prefers-reduced-motion: no-preference ) and ( /* a */ width/**/<9cm  ), NOT screen and (calc(1px + 2px)>/**/width ) and (max-foo: 2px)","width":640,"height":640,"answer":true}
+{"media":"only Screen and ( /* a */ 14mm /* a */ >= /* a */ width) and (width= /* a */ 767px)","width":768,"height":1024,"answer":false}
+{"media":"(not (  prefers-color-scheme: dark)) /**/ or ((( max-width:/**/3in))  and (  max-width :  14in )) or ((  auto  <=  width)  or ((( max-aspect-ratio: 768/1024 /* a */ )))), screen and (height>=64rem )  or ((/**/min-height /* a */ :  +640px/**/))","width":768,"height":1024,"answer":true}
+{"media":"(( min-width:/**/481pt /* a */ ) or (/**/480pt < /* a */ width<=/**/10 /* a */ ) /**/ or (width  >/**/480pt ))","width":640,"height":640,"answer":false}
+{"media":"not ( prefers-color-scheme /* a */ )","width":640,"height":640,"answer":false}
+{"media":"only tv","width":1080,"height":1920,"answer":false}
+{"media":"not tv and (orientation: landscape/**/) and (/**/width /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"speech","width":640,"height":640,"answer":false}
+{"media":"(( /* a */ 22pc  = width)  and( /* a */ height<= 10)) and (  max-aspect-ratio: 16/9/**/) and ( /* a */ width<=/**/17cm /* a */ )","width":1280,"height":720,"answer":false}
+{"media":"(  26cm  <=width/**/<= 67.5em  ), Screen and (min-width > 1px) and (max-aspect-ratio: 9 / 16 ), ( 1441pt /* a */ </**/height  )  and (/**/prefers-reduced-motion)  and ( prefers-color-scheme: dark /* a */ )","width":1080,"height":1920,"answer":true}
+{"media":"(( 17pc  >=/**/height ) /**/ and( orientation: landscape)) or (  1441pt  </**/width  )","width":1920,"height":1080,"answer":false}
+{"media":"(((/**/min-WIDTH/**/: 481pt)) and ( /* a */ max-aspect-ratio: 9 / 16  )) and ((/**/width /* a */ )) /**/ and (NOT (min-WIDTH: /* a */ 10vw)), (((/**/prefers-reduced-motion  ))  or ( 18q<width /* a */ )  or ((min-aspect-ratio: 4/3  )  and (  width=/**/39em ) /**/ and (/**/orientation: landscape)))","width":640,"height":640,"answer":true}
+{"media":"NOT speech","width":1280,"height":720,"answer":true}
+{"media":"NOT (/**/576pt  <=/**/width )","width":768,"height":1024,"answer":false}
+{"media":"only speech and (1px < width > 2px) and ( /* a */ 577pt> /* a */ width), (prefers-color-scheme  ) /**/ or ( /* a */ max-HEIGHT :0cm/**/) or (  48.5rem/**/<=  width /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"Screen and (/**/14pc >=width  >  calc(1px + 2px)  )","width":640,"height":640,"answer":false}
+{"media":"(/**/50%<=height< -1px /* a */ ) /**/ or ( /* a */ aspect-ratio: 1) /**/ or (not (  height  >=1919.98px))","width":1080,"height":1920,"answer":false}
+{"media":"not tv and () and (foo)","width":768,"height":1024,"answer":true}
+{"media":"((not (max-aspect-ratio: 1))) and (/**/19in  >=height /* a */ >=  769pt)  and ( width  <=767.5px)","width":768,"height":1024,"answer":false}
+{"media":"(1024.01px> height)","width":768,"height":1024,"answer":true}
+{"media":"not ((NOT (width  ))  and ((auto/**/< height ) or (max-width  :/**/480pt )  and ((  639.98px<=/**/height /* a */ ) /**/ or ( /* a */ orientation))))","width":640,"height":640,"answer":true}
+{"media":"(811pt<=  width< /* a */ 1080px )","width":1080,"height":1920,"answer":false}
+{"media":"Screen and foo(1) and ( height/**/), not all and (width: red) and (prefers-color-scheme  ), (not (( orientation: portrait /* a */ )))  or (width <=119rem) or (( /* a */ prefers-reduced-motion/**/) or ((not (width /* a */ )) and ( /* a */ height<  810pt /* a */ ))  or (/**/aspect-ratio: 1/1))","width":1920,"height":1080,"answer":true}
+{"media":"not ( width/**/>= 768.02px/**/)","width":768,"height":1024,"answer":true}
+{"media":"((/**/max-width/**/: /* a */ 40rem  ) or (prefers-color-scheme /* a */ ))","width":640,"height":640,"answer":true}
+{"media":"not Screen and (ORIENTATION: Landscape/**/)  or ((WIDTH: /* a */ 811pt )) /**/ or (( 809pt  < width</**/809pt  ) /**/ and ( width>= /* a */ 67.5REM  ))","width":1080,"height":1920,"answer":false}
+{"media":"speech","width":640,"height":640,"answer":false}
+{"media":"tv and (prefers-reduced-motion: reduce  ) and ( aspect-ratio: 2)","width":1280,"height":720,"answer":false}
+{"media":"not tv and (7pc<= /* a */ height/**/< /* a */ 1280px/**/) and ( min-height :  810pt/**/),(not (  min-aspect-ratio: 1920/1080/**/)) /**/ and ((/**/width /* a */ = 8pc/**/)) /**/ and ( /* a */ min-height /* a */ :  17in )","width":1920,"height":1080,"answer":true}
+{"media":"all and ( orientation: portrait) and (  max-aspect-ratio: 2)","width":1280,"height":720,"answer":false}
+{"media":"not (/**/3cm >/**/width /* a */ > /* a */ 640.98px /* a */ )","width":640,"height":640,"answer":true}
+{"media":"( /* a */ width<=/**/2q) /**/ or (width> 27mm), not tv","width":1280,"height":720,"answer":true}
+{"media":"(  prefers-reduced-motion ) and (min-width/**/:1079.98px),NOT tv,speech and (/**/max-WIDTH :  1079.98px/**/) and (prefers-color-scheme)","width":1080,"height":1920,"answer":true}
+{"media":"(/**/aspect-ratio: 9 / 16 /* a */ ) /**/ or (  10vw>= width  > /* a */ 1440pt )  or ((orientation: landscape) /**/ and (/**/aspect-ratio: 1920 / 1080 )  and ((foo)))","width":1920,"height":1080,"answer":false}
+{"media":"(  min-aspect-ratio: 1/**/)  or (((67.5rem /* a */ <width<10vw) /**/ or (prefers-color-scheme)))  or ((aspect-ratio: 16/9  ))","width":1080,"height":1920,"answer":true}
+{"media":"(  min-aspect-ratio: 1/1 )  or (7q <= /* a */ width  )","width":1080,"height":1920,"answer":true}
+{"media":"not screen,NOT all,not ( /* a */ max-aspect-ratio: 2 /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"only speech and ( min-aspect-ratio: 4/3 /* a */ ) and ( /* a */ aspect-ratio: 1)","width":768,"height":1024,"answer":false}
+{"media":"( /* a */ width : 0/**/) /**/ or ( /* a */ min-width:/**/-1px), screen","width":768,"height":1024,"answer":true}
+{"media":"NOT (120.5REM >= height )","width":1080,"height":1920,"answer":false}
+{"media":"( 1zed>=/**/width>=/**/10/**/)  or ( /* a */ 480pt> width >  640px)","width":640,"height":640,"answer":false}
+{"media":"not (  width >/**/1280.01px /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"(((NOT ( /* a */ height /* a */ )))  or (( /* a */ max-height:  50%/**/) and (( width /* a */ >= 1920.98px /* a */ )) and (ORIENTATION: Landscape)) or (  min-width:120em )) /**/ and (/**/orientation: portrait),((( height )))","width":1920,"height":1080,"answer":true}
+{"media":"not ((max-foo: 2px) or (80rem /* a */ >  width /* a */ ))","width":1280,"height":720,"answer":false}
+{"media":"NOT print","width":640,"height":640,"answer":true}
+{"media":"not (height <=22in ),(aspect-ratio: 1280/720/**/) or (max-aspect-ratio: 4/3 ),only tv","width":1280,"height":720,"answer":true}
+{"media":"tv and not ( orientation: portrait /* a */ ),((/**/orientation: portrait /* a */ )  and ((NOT ( 1280px<height))) /**/ and (  prefers-reduced-motion: no-preference))","width":1920,"height":1080,"answer":false}
+{"media":"not screen and (width/**/:/**/28mm) and (/**/width/**/< 48em)","width":768,"height":1024,"answer":true}
+{"media":"(( orientation: portrait) /**/ or (not (min-aspect-ratio: 1 )) or (  max-WIDTH: /* a */ 48REM /* a */ )),only print and (/**/prefers-reduced-motion/**/),not (  height =/**/63REM)","width":768,"height":1024,"answer":true}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"(aspect-ratio: 4/3 /* a */ )","width":1920,"height":1080,"answer":false}
+{"media":"(1zed>/**/width /* a */ >= /* a */ 640.01px)","width":640,"height":640,"answer":false}
+{"media":"tv and ( 1080.01px/**/>width /* a */ >/**/67.5em ) and (  orientation)","width":1080,"height":1920,"answer":false}
+{"media":"( /* a */ width /* a */ )","width":640,"height":640,"answer":true}
+{"media":"all and ( /* a */ min-width  : 80rem ) and ( 1279px>=/**/width )","width":1280,"height":720,"answer":false}
+{"media":"NOT (767.98px/**/<width ),not tv,NOT (( /* a */ width /* a */ >576pt/**/)  and (  min-aspect-ratio: 768 / 1024 ))","width":768,"height":1024,"answer":true}
+{"media":"not speech and ( /* a */ 960pt >width>20cm ) and ( max-aspect-ratio: 1)","width":1280,"height":720,"answer":true}
+{"media":"NOT (prefers-reduced-motion: no-preference  )","width":1280,"height":720,"answer":false}
+{"media":"((min-width > 1px)) /**/ and ( 479pt /* a */ > /* a */ height  ) /**/ and [a], NOT screen and ( aspect-ratio: 9 / 16  ), (not ((/**/orientation: portrait)))","width":640,"height":640,"answer":true}
+{"media":"NOT screen and (  min-height: /* a */ 1920.01px )","width":1080,"height":1920,"answer":false}
+{"media":"((NOT (/**/min-width  :11in)) and (prefers-color-scheme)) and ((not (NOT (  max-aspect-ratio: 2  )))  and (480pt  <width))","width":640,"height":640,"answer":false}
+{"media":"( /* a */ max-HEIGHT: /* a */ 540px ) or (NOT (max-WIDTH/**/: .5px  ))","width":640,"height":640,"answer":true}
+{"media":"((/**/prefers-reduced-motion: reduce /* a */ ) /**/ or ((/**/10  >=  height )) /**/ or (NOT ( width  >/**/10)))","width":1280,"height":720,"answer":false}
+{"media":"( min-width: 79rem /* a */ ) or (width) or (/**/min-height:26pc),print and (  1e3px<  height  ) and (/**/.5px/**/>=width  >/**/960pt )","width":1280,"height":720,"answer":true}
+{"media":"screen","width":640,"height":640,"answer":true}
+{"media":"only speech, NOT screen, Screen and (0  >=  height>=  1224px)","width":768,"height":1024,"answer":false}
+{"media":"only screen and (height>= /* a */ 719.5px/**/) and (min-width/**/:/**/80rem),(  959pt /* a */ <width /* a */ <80em /* a */ ) /**/ or (( /* a */ max-height/**/:/**/auto)) /**/ or (prefers-color-scheme/**/),only print and (  prefers-color-scheme: dark  )","width":1280,"height":720,"answer":true}
+{"media":"(540pt/**/>=/**/height /* a */ >11cm /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"[a]","width":1920,"height":1080,"answer":false}
+{"media":"((809pt<=/**/width) and (foo(1) /**/ and ( 809pt< width</**/67.5em))),NOT tv","width":1080,"height":1920,"answer":true}
+{"media":"screen and (  max-WIDTH/**/: /* a */ 479pt)","width":640,"height":640,"answer":false}
+{"media":"tv and (/**/prefers-reduced-motion: no-preference) and (width: red),print,NOT (  height /* a */ <=39em )","width":640,"height":640,"answer":true}
+{"media":"(pointer: fine)","width":768,"height":1024,"answer":true}
+{"media":"screen and (/**/575pt>=width) and (  min-width:auto /* a */ )","width":768,"height":1024,"answer":false}
+{"media":"NOT speech","width":640,"height":640,"answer":true}
+{"media":"all and ( 1439pt/**/< width<  2120px/**/)","width":1920,"height":1080,"answer":true}
+{"media":"speech and ( width> calc(1px + 2px)  ) and (aspect-ratio: 1280 / 720/**/)","width":1280,"height":720,"answer":false}
+{"media":"NOT ( /* a */ max-WIDTH  :  67.5em )","width":1080,"height":1920,"answer":false}
+{"media":"tv and (min-width:  960pt), ( /* a */ 1zed/**/<width  <19mm )","width":1280,"height":720,"answer":false}
+{"media":"( /* a */ max-aspect-ratio: 1280 / 720) /**/ or (/**/prefers-reduced-motion) /**/ or ( /* a */ min-aspect-ratio: 1280/720)","width":1280,"height":720,"answer":true}
+{"media":"( /* a */ 8mm/**/<width <= /* a */ +640px  )  or ( width  <=  .5px) or (/**/1280.98px< /* a */ width)","width":1280,"height":720,"answer":false}
+{"media":"(min-aspect-ratio: 16/9)","width":768,"height":1024,"answer":false}
+{"media":"( orientation: landscape) /**/ and (prefers-reduced-motion: reduce )","width":1080,"height":1920,"answer":false}
+{"media":"screen and ( /* a */ prefers-color-scheme  )","width":1280,"height":720,"answer":true}
+{"media":"not screen and (width>/**/809pt  )","width":1080,"height":1920,"answer":false}
+{"media":"NOT tv and ( /* a */ 1920.02px /* a */ <=width<=26q/**/) and ( min-aspect-ratio: 1/1/**/)","width":1920,"height":1080,"answer":true}
+{"media":"all and (/**/orientation: landscape ) and (width => 1px)","width":1080,"height":1920,"answer":false}
+{"media":"(  min-aspect-ratio: 640 / 640 )","width":640,"height":640,"answer":true}
+{"media":"not Screen","width":640,"height":640,"answer":false}
+{"media":"all and NOT (max-aspect-ratio: 1080 / 1920/**/), NOT [a], NOT print","width":1080,"height":1920,"answer":true}
+{"media":"(/**/width /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"not ( height )","width":1280,"height":720,"answer":false}
+{"media":"tv and (/**/aspect-ratio: 1) and (  959pt> width>=0),(( min-width:  29mm  )) or ((min-aspect-ratio: 1/1  ) /**/ or (height) or (orientation: landscape /* a */ ))  or (/**/max-height /* a */ :11q)","width":1280,"height":720,"answer":true}
+{"media":"not (  prefers-reduced-motion /* a */ ),( 641px <  width<= /* a */ .5px)","width":640,"height":640,"answer":true}
+{"media":"NOT all and ( /* a */ 1441pt<=width /* a */ <= 120.5REM) and ( /* a */ width <120REM )","width":1920,"height":1080,"answer":true}
+{"media":"NOT screen and ( width  <=/**/39em /* a */ )","width":640,"height":640,"answer":true}
+{"media":"(  orientation)  and (((width/**/>= /* a */ 767px  )))","width":768,"height":1024,"answer":true}
+{"media":"( 1cm/**/>=/**/width >577pt) or ((  width>-1px ) /**/ or (((  width/**/<=10vw  )  or (/**/width > .5px)) and ((ORIENTATION: Landscape )))  or (  3pc/**/<=width<=768.01px ))  or (( 63em <height))","width":768,"height":1024,"answer":true}
+{"media":"(( /* a */ prefers-color-scheme: light )  or (/**/height))  and (width < )  and (  aspect-ratio: 16/9 /* a */ )","width":640,"height":640,"answer":false}
+{"media":"screen and ( /* a */ 80rem= /* a */ width )","width":1280,"height":720,"answer":true}
+{"media":"screen and (/**/width<=21in  ) and ( prefers-reduced-motion: reduce/**/), tv and (ORIENTATION: Landscape  ) and ( /* a */ height), not (/**/120rem  >=/**/width/**/> +640px/**/)","width":1920,"height":1080,"answer":false}
+{"media":"tv","width":768,"height":1024,"answer":false}
+{"media":"(  576pt /* a */ >= /* a */ width  ) or ( /* a */ prefers-color-scheme: dark /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"not Screen and (height>= 540pt/**/) or ((max-foo: 2px)), not ( /* a */ max-height/**/:/**/541pt /* a */ ), (  ORIENTATION: Landscape)","width":1280,"height":720,"answer":true}
+{"media":"only all","width":640,"height":640,"answer":true}
+{"media":"tv and (width < )  or (prefers-reduced-motion  )  or (17mm/**/<=width  ),not ( width/**/< .5px)","width":1920,"height":1080,"answer":true}
+{"media":"(prefers-reduced-motion: reduce )  and ((min-width :27cm  ) and (67.5em>= width)  or (/**/orientation: portrait)) and ( /* a */ 809pt< width/**/)","width":1080,"height":1920,"answer":false}
+{"media":"all","width":640,"height":640,"answer":true}
+{"media":"not speech and (not (1px < width > 2px))","width":1920,"height":1080,"answer":true}
+{"media":"not tv and ( 47REM  < /* a */ width  ) and ( /* a */ orientation: landscape  )","width":768,"height":1024,"answer":true}
+{"media":"only Screen","width":1920,"height":1080,"answer":true}
+{"media":"only Screen and (max-aspect-ratio: 1920/1080  ) and (/**/prefers-color-scheme /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"NOT print","width":1280,"height":720,"answer":true}
+{"media":"print","width":1080,"height":1920,"answer":false}
+{"media":"not all and not (max-WIDTH/**/: 1281px )","width":1280,"height":720,"answer":true}
+{"media":"((/**/max-aspect-ratio: 1)) /**/ or (min-width)","width":768,"height":1024,"answer":true}
+{"media":"not screen and ( min-width:  1cm  ),(/**/1279.5px>/**/width/**/) /**/ or (1px < width > 2px)","width":1280,"height":720,"answer":false}
+{"media":"Screen and (  max-WIDTH/**/:640px  )  and (((  min-aspect-ratio: 2) and (( orientation: landscape )) /**/ and ( /* a */ 19cm/**/>=width)) or ( max-HEIGHT /* a */ :/**/480pt) or ( width/**/))","width":640,"height":640,"answer":true}
+{"media":"Screen","width":1080,"height":1920,"answer":true}
+{"media":"not all and ( /* a */ orientation: landscape) and ( prefers-color-scheme)","width":1280,"height":720,"answer":false}
+{"media":"(/**/prefers-color-scheme  )  and ( /* a */ 66.5em  > /* a */ height /* a */ >/**/13in )","width":1920,"height":1080,"answer":false}
+{"media":"( /* a */ width  </**/810pt )","width":1080,"height":1920,"answer":false}
+{"media":"(calc(1px + 2px) > width/**/)","width":1280,"height":720,"answer":false}
+{"media":"not speech and (  max-aspect-ratio: 768 / 1024/**/)","width":768,"height":1024,"answer":true}
+{"media":"((prefers-reduced-motion  ))","width":1080,"height":1920,"answer":false}
+{"media":"screen and (/**/min-aspect-ratio: 9 / 16)","width":1080,"height":1920,"answer":true}
+{"media":"NOT print and ( /* a */ 6in /* a */ <=  width)","width":1920,"height":1080,"answer":true}
+{"media":"screen and ((/**/width )  or (/**/1281px  <  width /* a */ <= 19cm ) /**/ or (  10/**/>=/**/height /* a */ >= /* a */ 19in  )),(orientation: portrait),only Screen","width":1280,"height":720,"answer":true}
+{"media":"(/**/max-aspect-ratio: 9 / 16) or (prefers-color-scheme: light/**/) /**/ or ( /* a */ 480pt>= width/**/)","width":640,"height":640,"answer":true}
+{"media":"(not (max-height  : 18mm/**/)), not [a], speech","width":1280,"height":720,"answer":true}
+{"media":"(/**/min-aspect-ratio: 16/9 )","width":1080,"height":1920,"answer":false}
+{"media":"print","width":1080,"height":1920,"answer":false}
+{"media":"(width/**/>=14in/**/)","width":1080,"height":1920,"answer":false}
+{"media":"( prefers-color-scheme  )","width":640,"height":640,"answer":true}
+{"media":"((( /* a */ width=/**/810pt /* a */ ) and (/**/max-height/**/: /* a */ 1820px )  and ( 809pt>/**/width ))) /**/ or (prefers-reduced-motion  )  or (  prefers-reduced-motion), NOT (/**/width  >=27q )","width":1080,"height":1920,"answer":false}
+{"media":"Screen and (height<  1820px)","width":1080,"height":1920,"answer":false}
+{"media":"not Screen and (/**/576pt  >  width> /* a */ 2pc)","width":768,"height":1024,"answer":true}
+{"media":"( /* a */ prefers-reduced-motion) and ( /* a */ width >=  639px)  and((aspect-ratio: 1 )  or ( /* a */ 39rem<= height  ))","width":640,"height":640,"answer":false}
+{"media":"not speech and (/**/120em>= /* a */ width  ) and (/**/prefers-color-scheme /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"(min-height :1439pt/**/)","width":1080,"height":1920,"answer":true}
+{"media":"(  prefers-color-scheme/**/) /**/ or ( width)","width":1920,"height":1080,"answer":true}
+{"media":"(  479pt /* a */ >=/**/width  )","width":640,"height":640,"answer":false}
+{"media":"not (( 768.98px  >= width) or ( /* a */ width  <= /* a */ 1e3px  ) /**/ or (prefers-color-scheme )), speech and ((50%<  width  <= 7mm)  and ( min-HEIGHT:767pt)) /**/ or (orientation: landscape )  or ((NOT (min-WIDTH /* a */ : 768px/**/)) /**/ and (767.98px/**/>=  width  >/**/15in  ) and (14in>=/**/width >/**/577pt /* a */ )), only all and (  577pt <=/**/width  ) and ( width ) and (height  )","width":768,"height":1024,"answer":false}
+{"media":"not speech and (max-aspect-ratio: 9 / 16 /* a */ )","width":1920,"height":1080,"answer":true}
+{"media":"NOT (( /* a */ width  :/**/26pc))","width":768,"height":1024,"answer":true}
+{"media":"(max-foo: 2px)","width":640,"height":640,"answer":false}
+{"media":"not tv","width":768,"height":1024,"answer":true}
+{"media":"screen","width":1280,"height":720,"answer":true}
+{"media":"((min-width /* a */ :.5px /* a */ ) and ((/**/40em  <=height<5in)  or (( /* a */ width/**/<=0mm ) /**/ or ( width=/**/40rem)  or ( /* a */ height= 40REM  ))) and (((/**/39em<width)  and (/**/max-WIDTH/**/: 481pt ) and (width < auto /* a */ )) /**/ and ( /* a */ 4cm  >/**/width< 0 ))) /**/ and (( min-height  :640px  ) /**/ or (0pc <=  width< 639.5px  )  or ( 481pt >=width /* a */ > /* a */ auto /* a */ ))  and ( width <=479pt)","width":640,"height":640,"answer":false}
+{"media":"print and ( /* a */ 80REM /* a */ >/**/width ) and ( /* a */ width /* a */ :  960pt  )","width":1280,"height":720,"answer":false}
+{"media":"NOT screen and ( /* a */ orientation: landscape) and (/**/width< 480pt )","width":640,"height":640,"answer":true}
+{"media":"screen","width":1920,"height":1080,"answer":true}
+{"media":"(  64em> height>=1024.02px/**/) /**/ and (not (not (width < )))","width":768,"height":1024,"answer":false}
+{"media":"((not ( /* a */ width /* a */ >=  577pt))) /**/ and ( 10 /* a */ >=  width) /**/ and (25cm /* a */ <width )","width":768,"height":1024,"answer":false}
+{"media":"NOT screen and (/**/120em  <=width /* a */ <=  1919px)","width":1920,"height":1080,"answer":true}
+{"media":"NOT screen and ( /* a */ min-aspect-ratio: 16/9), (not (/**/min-WIDTH:  1920.02px)) /**/ or (width <=1440pt) or (min-height /* a */ : /* a */ 809pt )","width":1920,"height":1080,"answer":true}
+{"media":"speech and (  811pt  > height >811pt)","width":1920,"height":1080,"answer":false}
+{"media":"all","width":1920,"height":1080,"answer":true}
+{"media":"( prefers-color-scheme ),( 1079.5px > width>66.5rem) /**/ and ((aspect-ratio: 9 / 16  ))","width":1080,"height":1920,"answer":true}
+{"media":"[a]","width":1080,"height":1920,"answer":false}
+{"media":"speech and (min-aspect-ratio: 1/1 /* a */ ) and [a]","width":640,"height":640,"answer":false}
+{"media":"(max-foo: 2px) /**/ or ( /* a */ 1439pt  </**/width <  120.5em)","width":1920,"height":1080,"answer":true}
+{"media":"only all and (height  <= /* a */ calc(1px + 2px) /* a */ ) and (aspect-ratio: 1080 / 1920 /* a */ )","width":1080,"height":1920,"answer":false}
+{"media":"(( 1480px/**/<=/**/width) or (((  height  <=  720.98px ) /**/ and (max-foo: 2px)) and (prefers-reduced-motion/**/)))","width":1280,"height":720,"answer":false}
+{"media":"( /* a */ max-aspect-ratio: 16/9 /* a */ ) /**/ and (min-width)","width":1080,"height":1920,"answer":false}
+{"media":"all and (/**/prefers-reduced-motion)","width":640,"height":640,"answer":false}
+{"media":"NOT all and (/**/orientation: portrait /* a */ ) and ( orientation  )","width":1920,"height":1080,"answer":true}
+{"media":"( prefers-color-scheme  )","width":1920,"height":1080,"answer":true}
+{"media":"( /* a */ prefers-color-scheme/**/) or ( /* a */ width<= 576pt /* a */ ) or ( max-width /* a */ : /* a */ 48.5rem  )","width":768,"height":1024,"answer":true}
+{"media":"only all and ( min-aspect-ratio: 9 / 16/**/)","width":1080,"height":1920,"answer":true}
+{"media":"only screen and (+640px >/**/height)  or (width  <= /* a */ 11q /* a */ )  or ((min-aspect-ratio: 1  )  and (prefers-reduced-motion /* a */ )),not Screen and (1e3px<width < /* a */ 10  )  or (/**/prefers-reduced-motion: no-preference) or (  max-width:1281px  )","width":1280,"height":720,"answer":false}
+{"media":"(  80REM <=width ), (  prefers-color-scheme: dark)  or ( WIDTH /* a */ :17cm  )  or ( 959pt /* a */ <= /* a */ width< /* a */ 1280px /* a */ ), speech and (/**/1279px/**/>=/**/width)","width":1280,"height":720,"answer":true}
+{"media":"print and (width > /* a */ 767.98px ) and (.5px  >width >=768.98px )","width":768,"height":1024,"answer":false}
+{"media":"NOT speech and [a]","width":1920,"height":1080,"answer":false}
+{"media":"(width: red)","width":1920,"height":1080,"answer":false}
+{"media":"speech","width":640,"height":640,"answer":false}
+{"media":"(width /* a */ >=1921px ) /**/ or (1919.5px  <= width) or (/**/calc(1px + 2px)/**/>=height  ),only Screen and (4in <= /* a */ height/**/> /* a */ calc(1px + 2px)  ),not (hover: hover)","width":1920,"height":1080,"answer":true}
+{"media":"(aspect-ratio: 9 / 16 /* a */ ) /**/ and (/**/min-WIDTH :/**/40em),(/**/height/**/:1zed)","width":640,"height":640,"answer":false}
+{"media":"( max-aspect-ratio: 2)","width":1280,"height":720,"answer":true}
+{"media":"not (not (810pt<width))","width":1080,"height":1920,"answer":false}
+{"media":"not all and ( /* a */ width>  640px/**/) or (ORIENTATION: Landscape /* a */ ),(/**/40REM = /* a */ width)","width":640,"height":640,"answer":true}
+{"media":"only print","width":640,"height":640,"answer":false}
+{"media":"screen and (1919px>= /* a */ width /* a */ >=119em )","width":1920,"height":1080,"answer":false}
+{"media":"speech and (0pc /* a */ <= width /* a */ <80em/**/) and ( /* a */ 961pt /* a */ <width /* a */ ),( 27mm >=/**/width  > 79rem  ),not tv and ( /* a */ 18in  >=height  >= /* a */ 21in  )","width":1280,"height":720,"answer":true}
+{"media":"NOT speech and ( prefers-reduced-motion: no-preference ) and ( /* a */ min-width  :/**/66.5rem /* a */ )  and ((min-width > 1px))","width":1080,"height":1920,"answer":true}
+{"media":"Screen and ( width/**/> /* a */ 20q  ) and (1q < width /* a */ )","width":1280,"height":720,"answer":true}
+{"media":"tv","width":1080,"height":1920,"answer":false}
+{"media":"all and not ( width  >/**/120REM)","width":1920,"height":1080,"answer":true}
+{"media":"(  max-aspect-ratio: 1)","width":768,"height":1024,"answer":true}
+{"media":"(1in  >  width> /* a */ 767.5px/**/) or ( /* a */ 48.5REM<= width < /* a */ 1zed)","width":768,"height":1024,"answer":false}
+{"media":"only screen","width":1920,"height":1080,"answer":true}
+{"media":"((width /* a */ ) /**/ or (/**/height /* a */ )) /**/ and (prefers-color-scheme )","width":1280,"height":720,"answer":true}
+{"media":"not ((/**/1079.98px>  width) and ( height< 1919px /* a */ ) /**/ and (1079.5px > width>  calc(1px + 2px) )), screen","width":1080,"height":1920,"answer":true}
+{"media":"only speech and ( 50%>= /* a */ width>1280.01px) and ( 80rem/**/<= width)","width":1280,"height":720,"answer":false}
+{"media":"(( prefers-color-scheme  ) and (width  ))","width":1280,"height":720,"answer":true}
+{"media":"(  orientation /* a */ )","width":768,"height":1024,"answer":true}
+{"media":"(width/**/>  67.5rem)","width":1080,"height":1920,"answer":false}
+{"media":"only Screen","width":768,"height":1024,"answer":true}
+{"media":"(/**/767.5px<= width <=/**/48.5em) and (/**/height )  and (max-aspect-ratio: 1  )","width":768,"height":1024,"answer":true}
+{"media":"tv and not (max-height  :1080.02px ), ( /* a */ max-aspect-ratio: 16/9  ), (((pointer: fine) /**/ or (orientation) /**/ or (  orientation ))  and (NOT (0  >  width))  and (1px < width > 2px))","width":1920,"height":1080,"answer":true}
+{"media":"((height) /**/ or ( /* a */ 577pt<=width  <50%  )  or ((/**/min-aspect-ratio: 768/1024))) or (not (width  =  768.98px))","width":768,"height":1024,"answer":true}
+{"media":"(((  +640px>=width  >= 10vw/**/))) and (((( orientation: landscape /* a */ )) and (height/**/))  and (68REM /* a */ <=width<=/**/66.5em  )  and ( max-aspect-ratio: 9 / 16)) and (/**/prefers-reduced-motion)","width":1080,"height":1920,"answer":false}
+{"media":"((width>/**/+640px/**/)  and (min-width > 1px))","width":1280,"height":720,"answer":false}
+{"media":"NOT print and ((( /* a */ prefers-color-scheme)) or (  +640px/**/>=/**/width/**/>=/**/1441pt/**/)),not ( prefers-color-scheme: dark/**/)","width":1920,"height":1080,"answer":true}
+{"media":"Screen and (prefers-reduced-motion )","width":1080,"height":1920,"answer":false}
+{"media":"((1921px  </**/width )  and (((min-aspect-ratio: 1  ) /**/ or (/**/1441pt <=  width/**/) or ( /* a */ 1920.98px  >=width/**/))  and ( /* a */ prefers-color-scheme: dark /* a */ )  and ( /* a */ max-aspect-ratio: 16/9))) /**/ or (/**/width )","width":1920,"height":1080,"answer":true}
+{"media":"NOT print and (( max-aspect-ratio: 768/1024) /**/ or (+640px>/**/height /* a */ )) and (max-aspect-ratio: 2/**/),((( 64rem>=/**/height)) /**/ and (/**/768px/**/<width )) and ((max-aspect-ratio: 9 / 16  ) or ((( 768px<=  width/**/<768px/**/))) /**/ or ( /* a */ prefers-reduced-motion /* a */ )) and ( width /* a */ <= 48rem)","width":768,"height":1024,"answer":true}
+{"media":"NOT (( /* a */ width))","width":1280,"height":720,"answer":false}
+{"media":"(  orientation)  and ( 1080px  >width/**/)","width":1080,"height":1920,"answer":false}
+{"media":"(resolution)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 1)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution > 1dppx) and (resolution <= 2dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(1x < resolution < 192dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 1.5)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 0.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 0.5dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 0.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution < 0.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 0.5dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 1dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(min-resolution: 1dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 1dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 1dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 1dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 1x)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(min-resolution: 1x)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 1x)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 1x)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 1.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 1.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 1.5dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 1.5dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 1.5dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 2dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 2dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 2dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 2dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 2dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 2X)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 2X)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 2X)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 2X)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 2X)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 96dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(min-resolution: 96dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 96dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 96dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 96dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 144DPI)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 144DPI)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 144DPI)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 144DPI)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 144DPI)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 192dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 192dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 192dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 192dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 192dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 300dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 300dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 300dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 300dpi)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 300dpi)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 30dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 30dpcm)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 30dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution < 30dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 30dpcm)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 60dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 60dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 60dpcm)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < 60dpcm)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution >= 60dpcm)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: calc(1x))","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(min-resolution: calc(1x))","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: calc(1x))","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution < calc(1x))","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= calc(1x))","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: 2px)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 2px)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: 2px)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution < 2px)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 2px)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution: 0dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: 0dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(max-resolution: 0dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution < 0dppx)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= 0dppx)","width":640,"height":360,"scale":1,"answer":true}
+{"media":"(resolution: -1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(min-resolution: -1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(max-resolution: -1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution < -1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution >= -1x)","width":640,"height":360,"scale":1,"answer":false}
+{"media":"(resolution)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 1)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution > 1dppx) and (resolution <= 2dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(1x < resolution < 192dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 1.5)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 0.5dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 0.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 0.5dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 0.5dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 0.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 1dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 1dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 1dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 1dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 1dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 1x)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 1x)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 1.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(min-resolution: 1.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 1.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 1.5dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 1.5dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 2dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 2dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 2dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 2dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution >= 2dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: 2X)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 2X)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 2X)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 2X)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution >= 2X)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: 96dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 96dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 96dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 96dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 96dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 144DPI)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(min-resolution: 144DPI)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 144DPI)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 144DPI)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 144DPI)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 192dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 192dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 192dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 192dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution >= 192dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: 300dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 300dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 300dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 300dpi)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution >= 300dpi)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: 30dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 30dpcm)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 30dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 30dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 30dpcm)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 60dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 60dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 60dpcm)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution < 60dpcm)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution >= 60dpcm)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: calc(1x))","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: calc(1x))","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: calc(1x))","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < calc(1x))","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= calc(1x))","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: 2px)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 2px)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: 2px)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 2px)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 2px)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution: 0dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: 0dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(max-resolution: 0dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < 0dppx)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= 0dppx)","width":640,"height":360,"scale":1.5,"answer":true}
+{"media":"(resolution: -1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(min-resolution: -1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(max-resolution: -1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution < -1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution >= -1x)","width":640,"height":360,"scale":1.5,"answer":false}
+{"media":"(resolution)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 1)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution > 1dppx) and (resolution <= 2dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(1x < resolution < 192dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(-webkit-min-device-pixel-ratio: 1.5)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 0.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 0.5dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 0.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 0.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 0.5dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 1dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 1dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 1dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 1dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 1dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 1x)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 1x)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 1.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 1.5dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 1.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 1.5dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 1.5dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 2dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(min-resolution: 2dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 2dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution < 2dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 2dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 2X)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(min-resolution: 2X)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 2X)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution < 2X)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 2X)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 96dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 96dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 96dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 96dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 96dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 144DPI)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 144DPI)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 144DPI)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 144DPI)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 144DPI)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 192dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(min-resolution: 192dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 192dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution < 192dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 192dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 300dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 300dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(max-resolution: 300dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution < 300dpi)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution >= 300dpi)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution: 30dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 30dpcm)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 30dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 30dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 30dpcm)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 60dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 60dpcm)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 60dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 60dpcm)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 60dpcm)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: calc(1x))","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: calc(1x))","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: calc(1x))","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < calc(1x))","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= calc(1x))","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: 2px)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 2px)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(max-resolution: 2px)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 2px)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 2px)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution: 0dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: 0dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(max-resolution: 0dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < 0dppx)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= 0dppx)","width":640,"height":360,"scale":2,"answer":true}
+{"media":"(resolution: -1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(min-resolution: -1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(max-resolution: -1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution < -1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution >= -1x)","width":640,"height":360,"scale":2,"answer":false}
+{"media":"(resolution)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution: 1)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution > 1dppx) and (resolution <= 2dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(1x < resolution < 192dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(-webkit-min-device-pixel-ratio: 1.5)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 0.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(min-resolution: 0.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(max-resolution: 0.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 0.5dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution >= 0.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution: 1dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 1dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 1dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 1dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 1dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 1x)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 1x)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 1.5dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 1.5dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 1.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 1.5dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 1.5dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 2dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 2dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 2dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 2dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 2dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 2X)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 2X)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 2X)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 2X)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 2X)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 96dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 96dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 96dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 96dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 96dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 144DPI)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 144DPI)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 144DPI)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 144DPI)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 144DPI)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 192dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 192dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 192dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 192dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 192dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 300dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 300dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 300dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 300dpi)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 300dpi)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 30dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 30dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 30dpcm)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 30dpcm)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 30dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 60dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 60dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 60dpcm)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < 60dpcm)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= 60dpcm)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: calc(1x))","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: calc(1x))","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: calc(1x))","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution < calc(1x))","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution >= calc(1x))","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 2px)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 2px)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: 2px)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution < 2px)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution >= 2px)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution: 0dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: 0dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(max-resolution: 0dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution < 0dppx)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution >= 0dppx)","width":640,"height":360,"scale":0.5,"answer":true}
+{"media":"(resolution: -1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(min-resolution: -1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(max-resolution: -1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution < -1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"media":"(resolution >= -1x)","width":640,"height":360,"scale":0.5,"answer":false}
+{"supports":"font-tech(color-svg)","answer":false}
+{"supports":"(/**/display:  contents /* a */ )","answer":true}
+{"supports":"selector(& a) /**/ or (not ( perspective: 1px))","answer":true}
+{"supports":"(FOO:1) /**/ or ((not (font-tech(color-colrv1))))  or selector(a > b)","answer":true}
+{"supports":"selector(:open) /**/ or (justify-content/**/:start)","answer":true}
+{"supports":"not (  object-fit:  contain )","answer":false}
+{"supports":"(translate :/**/0/**/)","answer":true}
+{"supports":"selector(:-moz-focusring)","answer":false}
+{"supports":"(((/**/contain: /* a */ strict) /**/ or (  align-items/**/: /* a */ safe center /* a */ ) or (( /* a */ POSITION-ANCHOR: --A/**/))) or ((resize: /* a */ both  ) /**/ and (not selector(:modal)))) or (BACKGROUND-IMAGE: LINEAR-GRADIENT(IN LAB, RED, RED) )","answer":true}
+{"supports":"(  GAP: 1PX /* a */ )","answer":true}
+{"supports":"NOT (/**/filter/**/:/**/blur(10px) /* a */ )","answer":false}
+{"supports":"(display: inline-grid)","answer":true}
+{"supports":"NOT ( /* a */ backdrop-filter :  blur(0))","answer":false}
+{"supports":"(())  or (scroll-snap-align/**/:/**/start  )","answer":true}
+{"supports":"(selector(:-webkit-autofill)) and ( /* a */ filter :blur(10px)/**/)","answer":true}
+{"supports":"(scrollbar-width/**/:thin)  and (-ms-ime-align: auto) /**/ and ( /* a */ backdrop-filter:  blur(10px)/**/)","answer":false}
+{"supports":"(top: 1zed)  or (foo: 1) /**/ or ( writing-mode: vertical-lr  )","answer":true}
+{"supports":"( /* a */ FONT-FEATURE-SETTINGS: NORMAL/**/) or(text-wrap/**/:  nowrap)","answer":false}
+{"supports":"(color)  and selector(::view-transition)  and ((FOO:1) or (  margin-inline-start :1px ) /**/ or (/**/mix-blend-mode/**/:  screen /* a */ ))","answer":false}
+{"supports":"((all  : /* a */ revert-layer)) and (--a:)","answer":true}
+{"supports":"(grid-template-columns:subgrid )","answer":true}
+{"supports":"((--a:))","answer":true}
+{"supports":"(foo(1)) and (top: 1zed)","answer":false}
+{"supports":"(view-timeline-name/**/: /* a */ --a /* a */ )","answer":true}
+{"supports":"( x /* a */ : 1px  ) or font-tech(color-svg)","answer":true}
+{"supports":"NOT ( -webkit-mask-image/**/:/**/none /* a */ )","answer":false}
+{"supports":"(/**/isolation/**/: /* a */ isolate)  or (  -webkit-appearance /* a */ :  none/**/)","answer":true}
+{"supports":"(/**/translate/**/:1px) /**/ and (  BACKGROUND: CONIC-GRADIENT(RED, RED))","answer":true}
+{"supports":"NOT (color: /* a */ color(display-p3 1 0 0) /* a */ )","answer":false}
+{"supports":"(all/**/: unset)","answer":true}
+{"supports":"NOT ((not selector(& a)) /**/ and selector(::scroll-marker))","answer":true}
+{"supports":"(( /* a */ -webkit-hyphens: none/**/))  and ((-webkit-transform-style: /* a */ preserve-3d)  and (/**/scroll-snap-align /* a */ : /* a */ start) and (  background-image: conic-gradient(red, blue) /* a */ ))","answer":false}
+{"supports":"selector(::-webkit-scrollbar)","answer":true}
+{"supports":"not ((padding/**/:env(safe-area-inset-bottom) /* a */ ))","answer":false}
+{"supports":"(not (animation-timeline /* a */ : scroll()))","answer":false}
+{"supports":"(color :contrast-color(red)  ) and ((-moz-orient: inline))","answer":false}
+{"supports":"not (((  scrollbar-width  : thin /* a */ )))","answer":false}
+{"supports":"( /* a */ position-area:  top/**/) /**/ and (foo: 1) /**/ and (  place-items :  center/**/)","answer":false}
+{"supports":"NOT (-moz-orient: inline)","answer":true}
+{"supports":"(  margin-inline-start :  1px) /**/ or ( /* a */ all :unset  ) /**/ or ((( PADDING: MAX(0PX, 1PX)  ) or (height:100vh)  or (not ( position:/**/-webkit-sticky )))  and (color:  rgb(from red r g b)) and (--a: b))","answer":true}
+{"supports":"NOT (/**/width:100vw  )","answer":false}
+{"supports":"(top: 1zed)  or (/**/display /* a */ : /* a */ flow-root /* a */ )","answer":true}
+{"supports":"(not ((color:color-mix(in oklab, red, red)  ) /**/ and (  overflow-anchor /* a */ :  none ))) or ((backdrop-filter  :blur(5px) /* a */ )) /**/ or (((( color/**/:rgb(from red r g b) ))  or selector(::-webkit-details-marker)) or (((  GRID-GAP: 1PX /* a */ ) or ( COLOR: COLOR(DISPLAY-P3 0 0 0)  ) /**/ or (-webkit-backdrop-filter/**/: blur(0)  ))) /**/ or (/**/font-synthesis :/**/none /* a */ ))","answer":true}
+{"supports":"selector(:has(+ *)) /**/ and (/**/field-sizing/**/:content)","answer":true}
+{"supports":"( /* a */ PADDING-TOP: ENV(safe-AREA-INSET-TOP))  and (  width :calc(1px)/**/)  and (not ( /* a */ color/**/:color-mix(in srgb, red, blue) ))","answer":false}
+{"supports":"(  margin-trim:block /* a */ )  and ((top: 1zed)  and (foo: 1))","answer":false}
+{"supports":"selector(:has(*))","answer":true}
+{"supports":"((( /* a */ text-decoration-thickness:/**/1px )) and ( scroll-behavior /* a */ :smooth) /**/ and (((/**/align-items/**/:/**/safe center) /**/ and (clip-path :shape(from 0 0, line to 1px 1px) )) /**/ or (/**/image-rendering : /* a */ crisp-edges  ) or (selector(:is(*)))))  and ( -webkit-backdrop-filter/**/: /* a */ blur(4px)  ) /**/ and ( /* a */ animation-timeline  : scroll()/**/)","answer":false}
+{"supports":"not (( /* a */ -webkit-backdrop-filter :  blur(16px)  ))","answer":true}
+{"supports":"(--a: b) /**/ or ( /* a */ ASPECT-RATIO: 1 / 1  )","answer":true}
+{"supports":"((((  writing-mode: sideways-lr  )  and ( /* a */ scrollbar-width/**/:thin )) or (/**/color: /* a */ hsl(from red h s l) )) /**/ or ( rotate:1deg/**/))  or (((CONTAIN-INTRINSIC-SIZE: 1PX  ) or (/**/row-gap /* a */ :  1px /* a */ )  or ( /* a */ -webkit-text-stroke  :  1px red )) or (/**/clip-path /* a */ : /* a */ shape(from 0 0, line to 1px 1px)) /**/ or ( BACKDROP-FILTER: BLUR(12PX) /* a */ )) /**/ or (TEXT-DECORATION-THICKNESS: 1PX)","answer":true}
+{"supports":"(MIN-HEIGHT: 100DVH) and (-webkit-hyphens/**/: /* a */ none)  and (((-webkit-font-smoothing/**/:  antialiased )))","answer":false}
+{"supports":"(( SCROLL-BEHAVIOR: SMOOTH) and ((font-format(embedded-opentype)) /**/ or (margin-inline-start: 1px )) and ( display/**/:  inline-grid  ))","answer":true}
+{"supports":"((((color) and ( /* a */ hyphens /* a */ :  auto /* a */ ) /**/ and (line-height : /* a */ 1lh)))  and selector(:popover-open) /**/ and (padding:max(0px) ))","answer":false}
+{"supports":"(/**/mask-composite/**/:/**/intersect  ) and (color) and (selector(:-webkit-full-screen) /**/ and () /**/ and ((-WEBKIT-MASK-COMPOSITE: XOR/**/)))","answer":false}
+{"supports":"(--a:) or (aspect-ratio  : /* a */ 1 / 1) /**/ or font-tech(palettes)","answer":true}
+{"supports":"(clip-path : inset(0) /* a */ )","answer":true}
+{"supports":"((not (--a: b !important))  or (NOT (/**/justify-content :start/**/)))","answer":false}
+{"supports":"(((top: 1zed)  and (COLOR: RGB(0 0 0 / 50%)) /**/ and ((/**/text-decoration-skip-ink  :/**/auto/**/)))  and selector(:user-valid) /**/ and selector(::highlight(a)))","answer":false}
+{"supports":"(())","answer":false}
+{"supports":"(  appearance :  none)","answer":true}
+{"supports":"(  top/**/:anchor(--a bottom) /* a */ )","answer":true}
+{"supports":"(  -webkit-background-clip: /* a */ text ) and (--a: b) and (align-items: safe center  )","answer":true}
+{"supports":"(JUSTIFY-CONTENT: START )","answer":true}
+{"supports":"((top: 1zed) /**/ or ( /* a */ appearance /* a */ : base-select  ) or (--a:)) /**/ and (( /* a */ mix-blend-mode/**/:screen)  or (selector(:user-invalid)) /**/ or (font-synthesis :/**/none)) /**/ and ((  PADDING-INLINE: 1PX))","answer":true}
+{"supports":"NOT (MIX-BLEND-MODE: DIFFERENCE/**/)","answer":false}
+{"supports":"(color)","answer":false}
+{"supports":"(align-items/**/:  safe center)  or ((/**/SCROLLBAR-COLOR: AUTO))","answer":true}
+{"supports":"NOT ((color))","answer":true}
+{"supports":"(  color /* a */ : /* a */ rgb(0 0 0 / 50%) )  and (((opacity /* a */ :0))  and (/**/-webkit-background-clip /* a */ :text) and (not (/**/animation-timeline:  auto  ))) /**/ and (SCROLLBAR-COLOR: RED RED)","answer":false}
+{"supports":"(display :grid-lanes) /**/ or (--a:) or (ALL: REVERT-LAYER)","answer":true}
+{"supports":"(NOT (  font-size:/**/1cap/**/))  or (--a: b)","answer":true}
+{"supports":"((/**/overscroll-behavior:contain /* a */ ))","answer":true}
+{"supports":"NOT (top: 1zed)","answer":true}
+{"supports":"not (interpolate-size  : allow-keywords/**/)","answer":false}
+{"supports":"(/**/GRID-TEMPLATE-ROWS: SUBGRID)","answer":true}
+{"supports":"((anchor-name  :/**/--a) /**/ and selector(&)  and (opacity:/**/0 /* a */ )) /**/ or (/**/-webkit-hyphens : /* a */ none )  or (( /* a */ width/**/: -webkit-fill-available  ))","answer":true}
+{"supports":"((color: color(display-p3 0 0 0)/**/))","answer":true}
+{"supports":"( /* a */ margin-inline: auto  )","answer":true}
+{"supports":"(((FOO:1))) or ((mask-image: /* a */ none))","answer":true}
+{"supports":"(NOT ((  place-items :/**/center))) orfont-tech(features-opentype)","answer":false}
+{"supports":"((( /* a */ -webkit-text-stroke :/**/1px black ) /**/ or ( /* a */ COLOR: RGB(0 0 0 / 0) /* a */ )) /**/ or (color:/**/color(srgb 0 0 0) ) or (((  -WEBKIT-LINE-CLAMP: 1 ))))","answer":true}
+{"supports":"( font-feature-settings:normal)","answer":true}
+{"supports":"not selector(:user-valid)","answer":false}
+{"supports":"font-tech(palettes)","answer":true}
+{"supports":"not (user-select :none /* a */ )","answer":false}
+{"supports":"( /* a */ pointer-events:none/**/)","answer":true}
+{"supports":"((filter:blur(1px) )) or(/**/position: -webkit-sticky) /**/ or (foo: 1)","answer":false}
+{"supports":"(columns :2  ) /**/ and (font-size/**/: 1rlh) /**/ and (foo: 1)","answer":false}
+{"supports":"(--a: b)","answer":true}
+{"supports":"not ( /* a */ height /* a */ :  100svh  )","answer":false}
+{"supports":"(--a: b !important)","answer":true}
+{"supports":"( padding  :max(0px) /* a */ ) or (DISPLAY: CONTENTS  ) /**/ or (  width  : 100dvw)","answer":true}
+{"supports":"(  background : /* a */ paint(a)) /**/ or ((not ( height/**/: 100svh )))  or (/**/clip-path:circle(50%)/**/)","answer":true}
+{"supports":"selector(:has(a))  or (user-select: /* a */ none) or ((  translate:none))","answer":true}
+{"supports":"(( /* a */ margin-inline /* a */ :auto) /**/ and ( min-height  :/**/100svh  )) and (  color-scheme : /* a */ dark/**/)","answer":true}
+{"supports":"((-ms-ime-align: auto)) and ((not (  clip-path /* a */ : /* a */ shape(from 0 0, line to 1px 1px)  )) /**/ or ((/**/color  :var(--a)) and (selector(:where(*)) /**/ or (width/**/:min(1px, 2px)  )) and (--a:)) /**/ or ( width:  100dvw  )) /**/ and (align-content:/**/center /* a */ )","answer":false}
+{"supports":"(HYPHENS: AUTO /* a */ )","answer":true}
+{"supports":"NOT (--a: b)","answer":false}
+{"supports":"( overscroll-behavior :/**/contain /* a */ ) /**/ and (/**/font-variation-settings : /* a */ \"wdth\" 115)","answer":true}
+{"supports":"(inset :0 )","answer":true}
+{"supports":"(-moz-orient: inline)","answer":false}
+{"supports":"selector(:popover-open)  and ((not (-ms-ime-align: auto))  or (BACKGROUND-IMAGE: CONIC-GRADIENT(RED, BLUE)/**/))","answer":true}
+{"supports":"(--a: b)  and (/**/text-box-trim:  trim-both/**/)","answer":true}
+{"supports":"(rotate /* a */ :/**/1deg ) or (( /* a */ PLACE-CONTENT: CENTER)) /**/ or ((--a:))","answer":true}
+{"supports":"(scrollbar-color  :  auto) /**/ and (/**/-webkit-backdrop-filter /* a */ :blur(0)/**/)  and (gap :  1px /* a */ )","answer":false}
+{"supports":"selector(::-webkit-details-marker)","answer":false}
+{"supports":"not (all : revert)","answer":false}
+{"supports":"NOT ((top: 1zed))","answer":true}
+{"supports":"(/**/animation-timeline:scroll(root)) /**/ and (pointer-events:/**/none)  and ((pointer-events /* a */ :/**/none  )  and (font-optical-sizing :  auto /* a */ ))","answer":true}
+{"supports":"( padding /* a */ :max(0px))","answer":true}
+{"supports":"(  padding-inline: /* a */ 1px) /**/ or (WIDTH: CALC(1PX * SIN(1))/**/)","answer":true}
+{"supports":"(filter /* a */ : blur(1px)  ) /**/ or ( -webkit-overflow-scrolling /* a */ :  touch)","answer":true}
+{"supports":"( /* a */ mask-image  :linear-gradient(black, transparent))","answer":true}
+{"supports":"((GRID-GAP: 1PX ) and (((height:-webkit-fill-available ))))","answer":true}
+{"supports":"(((( /* a */ GAP: 1REM))  and ( /* a */ display /* a */ : inline-grid/**/)) or (  overflow  :  clip/**/) or (selector(&))) /**/ or( font-palette:  normal/**/)","answer":false}
+{"supports":"(  backdrop-filter /* a */ :/**/blur(20px)  ) or ((text-decoration-thickness  :/**/1px /* a */ )) /**/ or ((top: 1zed) and ( backdrop-filter  :blur(20px)) and selector(::scroll-marker))","answer":true}
+{"supports":"(DISPLAY: -MS-FLEXBOX /* a */ )","answer":false}
+{"supports":"(((font-size /* a */ :clamp(1rem, 1vw, 2rem) /* a */ ) /**/ or (NOT (color: /* a */ color-mix(in srgb, red 50%, blue)/**/))) /**/ and (/**/width:calc(1px) /* a */ )  and (  field-sizing/**/:  content  ))  and ((-ms-ime-align: auto))","answer":false}
+{"supports":"((  font-feature-settings /* a */ :/**/\"a\") /**/ or (  place-content /* a */ : center /* a */ )  or ((-WEBKIT-BACKDROP-FILTER: BLUR(0)) /**/ and ((  animation-timeline /* a */ :/**/auto)))) /**/ and (selector(::scroll-marker)  or (  line-clamp:/**/2))","answer":true}
+{"supports":"( /* a */ width  : /* a */ fit-content) /**/ and ( gap  :/**/1rem)  and (x:  1px)","answer":true}
+{"supports":"(/**/overflow:  clip  ) and (not (FOO:1)) /**/ and (not (/**/anchor-name:--a))","answer":false}
+{"supports":"selector(:not(a, b)) /**/ and (  DISPLAY: SUBGRID)","answer":false}
+{"supports":"NOT (  place-items  :  center)","answer":false}
+{"supports":"(  WIDTH: MAX-CONTENT  )  and (  background-image:  conic-gradient(red, blue))  and (/**/scroll-snap-align /* a */ :  start)","answer":true}
+{"supports":"not (  color  :  revert  )","answer":false}
+{"supports":"() /**/ and (WIDTH: FIT-CONTENT  )","answer":false}
+{"supports":"( view-transition-class /* a */ :/**/a  ) or ( /* a */ content-visibility :/**/auto /* a */ ) or (image-rendering:  -webkit-optimize-contrast )","answer":true}
+{"supports":"NOT (-ms-ime-align: auto)","answer":true}
+{"supports":"(all: /* a */ revert )","answer":true}
+{"supports":"(selector(:-webkit-full-screen)) and selector(:lang(a)) and selector(::scroll-button(left))","answer":true}
+{"supports":"NOT (height:  100svh )","answer":false}
+{"supports":"not ( -webkit-mask/**/:  url(\"\"))","answer":false}
+{"supports":"(clip-path /* a */ :path(\"\"))  or ( /* a */ -webkit-backdrop-filter :blur(1px))","answer":false}
+{"supports":"(((-webkit-mask-image:none))  or (font-tech(color-svg)) or selector(:autofill)) and font-tech(color-colrv1)","answer":true}
+{"supports":"not ( reading-flow/**/:/**/normal )","answer":false}
+{"supports":"((-ms-ime-align: auto))","answer":false}
+{"supports":"not (  SCROLLBAR-WIDTH: NONE)","answer":false}
+{"supports":"(FOO:1)","answer":false}
+{"supports":"(/**/padding-inline:  1px /* a */ )","answer":true}
+{"supports":"( /* a */ all: unset  ) or ( padding  : /* a */ env(a)) or ((top/**/:  0/**/) and (PAINT-ORDER: STROKE /* a */ ))","answer":true}
+{"supports":"(((-ms-ime-align: auto))  or (height/**/: 100lvh /* a */ ) or ((BACKGROUND: CONIC-GRADIENT(RED, RED)/**/))) and (-ms-ime-align: auto)","answer":false}
+{"supports":"((-webkit-initial-letter  :2) and (WRITING-MODE: VERTICAL-RL/**/))","answer":false}
+{"supports":"(display:contents /* a */ )","answer":true}
+{"supports":"(  BACKDROP-FILTER: BLUR(8PX) ) /**/ or (top: 1zed)","answer":true}
+{"supports":"(object-fit /* a */ :contain ) and ((/**/TEXT-WRAP: BALANCE  ) /**/ or (image-rendering: /* a */ pixelated /* a */ ) /**/ or (padding:/**/max(0px, 1px)))","answer":true}
+{"supports":"( /* a */ CLIP-PATH: INSET(0))","answer":true}
+{"supports":"(/**/color  :/**/light-dark(red, red)) /**/ or ((/**/view-transition-name/**/:a/**/)) /**/ or ((not (animation-range/**/: entry)) or (not (( row-gap/**/:/**/1px  )))  or selector(:open))","answer":true}
+{"supports":"(-webkit-line-clamp/**/:2 /* a */ )  and (  aspect-ratio:/**/16 / 9 /* a */ )  and selector(:focus-within)","answer":true}
+{"supports":"( all  :/**/revert/**/) or (--a:)","answer":true}
+{"supports":"(-moz-orient: inline)","answer":false}
+{"supports":"not (  -webkit-mask-composite : xor/**/)","answer":false}
+{"supports":"(  width:if(else: 1px) /* a */ ) /**/ and (-ms-ime-align: auto)","answer":false}
+{"supports":"(((/**/image-rendering: -webkit-optimize-contrast /* a */ )))","answer":true}
+{"supports":"( font-variant-numeric/**/:tabular-nums)  or (/**/clip-path: /* a */ circle(50%) ) or foo(1)","answer":true}
+{"supports":"selector(:nth-child(1 of x))  or (ANIMATION-TIMELINE: AUTO /* a */ )  or (( /* a */ width /* a */ : 100dvw/**/)  or ( /* a */ width: max-content)  or (-WEBKIT-FONT-SMOOTHING: AUTO/**/))","answer":true}
+{"supports":"not selector(a > b)","answer":false}
+{"supports":"((translate : /* a */ none))","answer":true}
+{"supports":"font-tech(features-opentype)  or (position :sticky/**/)","answer":true}
+{"supports":"(foo: 1)","answer":false}
+{"supports":"(  -webkit-mask /* a */ :url(\"\") /* a */ ) /**/ and (foo(1))","answer":false}
+{"supports":"(not (  will-change  :transform /* a */ )) and (backdrop-filter:blur(5px)/**/)","answer":false}
+{"supports":"(/**/PADDING: MAX(0PX)) or (( /* a */ backdrop-filter/**/: /* a */ blur(2px)/**/))","answer":true}
+{"supports":"( /* a */ IMAGE-RENDERING: PIXELATED)","answer":true}
+{"supports":"((((OVERFLOW-ANCHOR: NONE/**/)  and (top: 1zed) and (-ms-ime-align: auto)))) or (height:100vh)","answer":true}
+{"supports":"(foo: 1)  and (position /* a */ :-webkit-sticky/**/) and ( /* a */ resize: /* a */ both )","answer":false}
+{"supports":"( /* a */ overflow-anchor  :/**/none /* a */ )","answer":true}
+{"supports":"((((--a: b))))","answer":true}
+{"supports":"(/**/color:rgb(from red r g b) )","answer":true}
+{"supports":"( /* a */ padding-top  :/**/env(safe-area-inset-top) ) or foo(1)","answer":true}
+{"supports":"(top: 1zed) /**/ or (width: /* a */ calc(1px + 1px) )","answer":true}
+{"supports":"not ( gap/**/:/**/1rem)","answer":false}
+{"supports":"((width:/**/min(1px, 2px) )) /**/ or (FOO:1) /**/ or ((font-variation-settings:\"wdth\" 115 /* a */ ))","answer":true}
+{"supports":"( clip-path/**/: shape(from 0 0, line to 1px 1px))","answer":true}
+{"supports":"(NOT (not (( /* a */ COLOR: RGB(FROM WHITE R G B) )))) or (width: /* a */ calc(1px)  )","answer":true}
+{"supports":"(opacity :0 )  or ( HEIGHT: 100VH )","answer":true}
+{"supports":"(/**/clip-path :  circle(50%) /* a */ )","answer":true}
+{"supports":"not (FONT-FEATURE-SETTINGS: NORMAL /* a */ )","answer":false}
+{"supports":"not (background :  linear-gradient(in oklch, red, red) /* a */ )","answer":false}
+{"supports":"(/**/-webkit-appearance :none  )","answer":true}
+{"supports":"(not ( /* a */ background:linear-gradient(in oklch, red, red)  ))  or ( /* a */ font /* a */ : -apple-system-body) /**/ or (  gap: /* a */ 1px/**/)","answer":true}
+{"supports":"((( TRANSITION-BEHAVIOR: ALLOW-DISCRETE)) and ((() /**/ or (  display:-webkit-flex ))  and (/**/grid-area /* a */ :/**/auto /* a */ )) /**/ and ((-WEBKIT-MASK-IMAGE: LINEAR-GRADIENT(BLACK, TRANSPARENT) /* a */ )  or ((-moz-orient: inline)) /**/ or (-webkit-appearance/**/:/**/button ))) /**/ and (selector(::marker))","answer":true}
+{"supports":"NOT (not at-rule(@layer))","answer":true}
+{"supports":"( /* a */ color /* a */ :/**/color-mix(in srgb, red, red)  ) /**/ or (not (not (-moz-orient: inline)))","answer":true}
+{"supports":"(not (/**/FONT-SIZE: CLAMP(1REM, 1VW, 2REM) ))  or (/**/animation-timeline /* a */ : /* a */ scroll(root)/**/) /**/ or ((/**/all: /* a */ revert-rule  ) and ( color: /* a */ rgb(0 0 0 / 50%) ))","answer":true}
+{"supports":"not (-moz-orient: inline)","answer":true}
+{"supports":"(foo(1))  and (selector(:has(*)))  and ((/**/user-select:  none  )  and (line-clamp  :  2 ))","answer":false}
+{"supports":"NOT ((-ms-ime-align: auto) /**/ and selector(:has(+ *)) /**/ and (--a: b))","answer":true}
+{"supports":"selector(:focus-within)","answer":true}
+{"supports":"not (( all:/**/revert-rule))","answer":false}
+{"supports":"(not (font-synthesis /* a */ :  none )) or (/**/view-transition-class:/**/a/**/)","answer":true}
+{"supports":"( color: var(--color)) or (text-wrap : /* a */ nowrap  )","answer":true}
+{"supports":"(CLIP-PATH: POLYGON(0 0, 100% 0, 100% 100%) )","answer":true}
+{"supports":"foo(1)","answer":false}
+{"supports":"( /* a */ will-change: /* a */ transform )","answer":true}
+{"supports":"((width/**/:/**/fit-content))","answer":true}
+{"supports":"not (scrollbar-color:red red )","answer":false}
+{"supports":"( /* a */ object-fit :  cover) or (background-image/**/:conic-gradient(red, blue) /* a */ )","answer":true}
+{"supports":"(  scrollbar-gutter :stable)","answer":true}
+{"supports":"not ((((height  :/**/-webkit-fill-available) /**/ or ( -webkit-appearance/**/: none/**/)) /**/ and (-ms-ime-align: auto)  and (font-synthesis /* a */ :none /* a */ )) and ( /* a */ color /* a */ : color-mix(in oklab, red, red) ) /**/ and (font-variation-settings/**/: normal ))","answer":true}
+{"supports":"foo(1)  or (not (NOT ( all: revert-layer/**/)))","answer":true}
+{"supports":"font-format(truetype)","answer":true}
+{"supports":"(/**/WIDTH: ATTR(A TYPE(<LENGTH>)))  or ( /* a */ gap /* a */ :1px/**/)","answer":true}
+{"supports":"(foo: 1) /**/ and (--a: b)","answer":false}
+{"supports":"(-ms-ime-align: auto) /**/ or (NOT ( -WEBKIT-BACKDROP-FILTER: BLUR(12PX)  )) or (NOT selector(:modal))","answer":true}
+{"supports":"(NOT ( -webkit-appearance:none /* a */ ))  and (( /* a */ width:  if(else: 1px)))","answer":false}
+{"supports":"not (  anchor-name  :  --a)","answer":false}
+{"supports":"(-WEBKIT-LINE-CLAMP: 1)","answer":true}
+{"supports":"(display :  grid-lanes /* a */ )","answer":false}
+{"supports":"selector(&)","answer":true}
+{"supports":"not selector(:defined)","answer":false}
+{"supports":"( /* a */ GRID-TEMPLATE-ROWS: SUBGRID/**/)  or (((/**/object-fit  :cover  )) and (( /* a */ overflow:  overlay ) /**/ or (width :1rem  ))  and (not (clip-path:  shape(from 0 0, line to 1px 1px) /* a */ )))  or ( DISPLAY: FLEX)","answer":true}
+{"supports":"(selector(:state(a)))  and (/**/ANIMATION-TIMELINE: AUTO /* a */ )  or (--a:)","answer":false}
+{"supports":"selector(a)  and (-WEBKIT-BACKDROP-FILTER: BLUR(16PX)  )","answer":false}
+{"supports":"( -webkit-appearance /* a */ : -apple-pay-button)","answer":false}
+{"supports":"not (text-wrap :/**/pretty)","answer":false}
+{"supports":"NOT (  width:min-content /* a */ )","answer":false}
+{"supports":"((padding-bottom : /* a */ env(safe-area-inset-bottom)/**/) or (color:  var(--color) ) or ((( /* a */ display /* a */ :flex/**/)))) /**/ and ( HEIGHT: CALC-SIZE(AUTO, SIZE) /* a */ )","answer":true}
+{"supports":"( /* a */ margin-trim :block  )","answer":true}
+{"supports":"(mask-composite: exclude  )","answer":true}
+{"supports":"(color)","answer":false}
+{"supports":"not ( /* a */ TEXT-BOX: TRIM-BOTH CAP ALPHABETIC /* a */ )","answer":false}
+{"supports":"( min-height /* a */ : 100dvh)","answer":true}
+{"supports":"((( /* a */ background:/**/conic-gradient(red, red) ) /**/ or (width : /* a */ attr(a px))  or (color)) or (FOO:1) or (backdrop-filter  :/**/blur(10px) ))  and(ASPECT-RATIO: 1/**/)  and ((( opacity: /* a */ 1  ) /**/ and ((/**/grid-template-columns /* a */ :subgrid  ) or selector(::checkmark))))","answer":false}
+{"supports":"selector(:-webkit-autofill)","answer":true}
+{"supports":"( text-decoration-thickness /* a */ : /* a */ 1px) /**/ or (FOO:1)","answer":true}
+{"supports":"(mask:  url(\"\") /* a */ )","answer":true}
+{"supports":"(foo: 1) /**/ and ( overflow:  overlay  ) and (/**/OVERFLOW-ANCHOR: NONE/**/)","answer":false}
+{"supports":"( /* a */ ANIMATION-TIMELINE: SCROLL(ROOT) )","answer":true}
+{"supports":"( /* a */ color:  lch(0% 0 0) /* a */ )  and (((  padding:  max(0px, 1px) ))  and ( -webkit-text-stroke: 1px red) and (  clip-path :inset(0)))","answer":true}
+{"supports":"not ((--a: b) /**/ and (  columns: 2))","answer":false}
+{"supports":"selector(:nth-child(1 of x))","answer":true}
+{"supports":"(( place-items: /* a */ center  ) or (selector(::marker) or selector(:is(a))))","answer":true}
+{"supports":"(not ((/**/-WEBKIT-BACKDROP-FILTER: BLUR(10PX)  )  or (NOT (scrollbar-gutter: stable)) or selector(:lang(a))))  or ((display /* a */ :-webkit-box/**/)  and ((( COLOR: OKLCH(50% 0.1 20))) and (  font-variation-settings  :\"wght\" 400/**/)) /**/ and (NOT ( /* a */ transform/**/:translate3d(0, 0, 0)  ))) /**/ or ( clip-path/**/: /* a */ path(\"\")/**/)","answer":false}
+{"supports":"( /* a */ inset :0 /* a */ )","answer":true}
+{"supports":"( /* a */ -webkit-font-smoothing  :  auto /* a */ )","answer":true}
+{"supports":"(  -webkit-backdrop-filter: blur(1px) )","answer":false}
+{"supports":"NOT (not ( /* a */ display:  contents  ))","answer":true}
+{"supports":"(  POSITION: STICKY/**/)","answer":true}
+{"supports":"(/**/width:1cqw)","answer":true}
+{"supports":"(--a: b)","answer":true}
+{"supports":"(  color  :/**/color-mix(in lab, red, red))","answer":true}
+{"supports":"(NOT ( offset-path/**/: /* a */ path(\"\")))","answer":true}
+{"supports":"(FOO:1) and selector(::highlight(a)) and ((scrollbar-width  : none) /**/ and ( height/**/: 100svh) and (  place-items: /* a */ center))","answer":false}
+{"supports":"(content-visibility /* a */ :  hidden  )","answer":true}
+{"supports":"not (/**/width:clamp(1px, 2px, 3px))","answer":false}
+{"supports":"( color /* a */ : color-mix(in lab, red, red)  ) or (not selector(:autofill))","answer":true}
+{"supports":"(  r:1px/**/)  or ((  overscroll-behavior  : /* a */ none  ) /**/ or (ASPECT-RATIO: 16/9/**/)  or (/**/clip-path /* a */ :/**/polygon(0 0, 100% 0, 100% 100%))) /**/ or (--a: b !important)","answer":true}
+{"supports":"not (mask-composite:  intersect)","answer":false}
+{"supports":"(( place-items:center))","answer":true}
+{"supports":"not (  color /* a */ :revert/**/)","answer":false}
+{"supports":"(( /* a */ anchor-name :  --a)  and ( color :/**/color-mix(in oklab, red, red) )  and (  COLOR: OKLAB(0 0 0)))","answer":true}
+{"supports":"(/**/columns:/**/2)  and (selector(:host-context(a)) and (/**/padding:env(a) ) /**/ and (/**/margin-inline  : auto  ))  and (not (FOO:1))","answer":true}
+{"supports":"( BACKGROUND-IMAGE: IMAGE-SET(\"A.PNG\" 1X) /* a */ ) /**/ or (NOT ((/**/view-timeline:--a  ))) /**/ or (/**/image-rendering  :  -webkit-optimize-contrast )","answer":true}
+{"supports":"(foo: 1)  and font-format(collection) and (not ( PLACE-CONTENT: CENTER))","answer":false}
+{"supports":"( /* a */ -webkit-box-reflect  : /* a */ below /* a */ )","answer":true}
+{"supports":"(IMAGE-RENDERING: CRISP-EDGES /* a */ )","answer":true}
+{"supports":"(( color:color-mix(in oklab, red, red) )  or selector(::view-transition) or (( WIDTH: ATTR(A PX))))","answer":true}
+{"supports":"(/**/height /* a */ :100svh  ) /**/ and ( /* a */ color/**/: /* a */ oklch(from red l c h)) and (top: 1zed)","answer":false}
+{"supports":"( -webkit-backdrop-filter /* a */ : /* a */ blur(8px) /* a */ )","answer":false}
+{"supports":"(/**/-webkit-transform-style:preserve-3d  )","answer":true}
+{"supports":"selector(:is(*)) /**/ and (  height : /* a */ -webkit-fill-available) /**/ and (color)","answer":false}
+{"supports":"( /* a */ view-timeline  : --a /* a */ ) and (not (font-format(embedded-opentype) /**/ or (user-select  : none/**/) /**/ or ( font-variant-numeric :/**/tabular-nums /* a */ )))","answer":false}
+{"supports":"(/**/scale /* a */ :1  )","answer":true}
+{"supports":"(  background: linear-gradient(in oklch, red, red)/**/) or ( /* a */ -webkit-appearance /* a */ :-apple-pay-button/**/)","answer":true}
+{"supports":"(  margin-trim : /* a */ block )","answer":true}
+{"supports":"( /* a */ -webkit-mask:url(\"\") /* a */ ) /**/ and (transform /* a */ :translatez(0) ) and (foo: 1)","answer":false}
+{"supports":"not (( /* a */ -webkit-backdrop-filter  : /* a */ blur(20px)  ) /**/ and foo(1))","answer":true}
+{"supports":"(/**/width  : /* a */ calc(1px)) or ( position-anchor:  --a)","answer":true}
+{"supports":"selector(:modal)","answer":true}
+{"supports":"((--a: b !important)) and font-tech(color-colrv0)  and (RESIZE: BOTH)","answer":true}
+{"supports":"( /* a */ transform /* a */ : translate3d(0, 0, 0)  ) and (perspective  :1px ) /**/ and (BACKDROP-FILTER: BLUR(12PX)/**/)","answer":true}
+{"supports":"()","answer":false}
+{"supports":"( /* a */ -webkit-text-stroke:/**/1px red  ) /**/ and ()  and ( /* a */ COLOR: COLOR(DISPLAY-P3 1 1 1)  )","answer":false}
+{"supports":"(((( /* a */ grid-template-rows/**/:  masonry) or (/**/color /* a */ :  color(display-p3 0 0 0)))  or (  rotate:/**/0deg  )) /**/ and (/**/width:  attr(a type(<length>))))","answer":true}
+{"supports":"(  all/**/:  revert ) /**/ or ( POSITION: STICKY ) /**/ or ( /* a */ aspect-ratio :  1 / 1 /* a */ )","answer":true}
+{"supports":"(padding:  env(a)  ) or selector(:-moz-focusring)  or (--a:)","answer":true}
+{"supports":"(CONTAINER-TYPE: INLINE-SIZE  )","answer":true}
+{"supports":"not ( isolation:  isolate/**/)","answer":false}
+{"supports":"(/**/text-decoration-thickness:/**/1px)  or (NOT ((  -webkit-mask-composite  :xor  ) and ( /* a */ backdrop-filter :/**/blur(0) /* a */ )  and ( background  :conic-gradient(red, red)))) or (width  :-webkit-fill-available/**/)","answer":true}
+{"supports":"(BACKDROP-FILTER: BLUR(10PX)/**/) /**/ or selector(:is(*))  or ((((contain  :/**/paint/**/) /**/ or selector(:-moz-focusring) or (  width:  100dvw/**/)) or ((  font-feature-settings  :  \"a\"/**/)  or ( view-transition-name /* a */ :a)  or (  display:flow-root /* a */ )) /**/ or (  position:/**/-webkit-sticky ))  and (color /* a */ :  rgb(0 0 0 / 50%)  )  and (/**/overflow  :/**/overlay  ))","answer":true}
+{"supports":"(((--a: b !important) or (selector(:autofill) /**/ and (/**/writing-mode  :sideways-lr) /**/ and ( user-select:none))) and ((  VIEW-TRANSITION-NAME: NONE )  and selector(:state(a))))","answer":true}
+{"supports":"(-ms-ime-align: auto)","answer":false}
+{"supports":"selector(:focus-within)  or ( /* a */ field-sizing:content  )","answer":true}
+{"supports":"((  scrollbar-color  : auto /* a */ )  and ((FOO:1)  or selector(::-webkit-scrollbar)))","answer":true}
+{"supports":"NOT (FOO:1)","answer":true}
+{"supports":"((selector(::checkmark))) /**/ orfont-format(collection)","answer":false}
+{"supports":"(not (/**/width  :if(else: 1px)  )) and (not (COLOR: RGB(FROM RED R G B)))","answer":false}
+{"supports":"( mix-blend-mode  : /* a */ difference/**/) and ((NOT ( BOTTOM: ENV(safe-AREA-INSET-BOTTOM)))) /**/ and ( transform : translatez(0) /* a */ )","answer":false}
+{"supports":"( /* a */ scroll-snap-align: /* a */ start  )  or (/**/font-feature-settings :  normal /* a */ )","answer":true}
+{"supports":"(not (width:calc(1px) )) and (/**/aspect-ratio:  1)","answer":false}
+{"supports":"(NOT ( /* a */ transform  :/**/translate3d(0, 0, 0) )) and (  transform: /* a */ translatez(0) )","answer":false}
+{"supports":"(color/**/:color(display-p3 1 0 0)  ) /**/ or ( color:  contrast-color(red) /* a */ )  or selector(& a)","answer":true}
+{"supports":"font-tech(color-colrv1)","answer":true}
+{"supports":"( /* a */ color:/**/lab(0% 0 0)/**/)","answer":true}
+{"supports":"font-tech(color-svg)","answer":false}
+{"supports":"(offset-path  :/**/path(\"\")) or(PADDING-TOP: CONSTANT(safe-AREA-INSET-TOP) /* a */ )  or (((  ANIMATION-TIMELINE: SCROLL())) /**/ or ( BACKGROUND: CONIC-GRADIENT(RED, RED) ) /**/ or (width:/**/calc(1px + 1px)))","answer":false}
+{"supports":"(FOO:1) /**/ or ( WIDTH: MAX(1PX, 2PX) )  or ( /* a */ WIDTH: ATTR(A TYPE(<LENGTH>)) /* a */ )","answer":true}
+{"supports":"( row-gap :/**/1px/**/)","answer":true}
+{"supports":"NOT (selector(::-webkit-scrollbar))","answer":false}
+{"supports":"foo(1)  or ( /* a */ font-variant-numeric: /* a */ tabular-nums  )  or (  touch-action/**/:none)","answer":true}
+{"supports":"selector(:has(+ *)) or(text-wrap /* a */ :/**/nowrap /* a */ ) /**/ or ( TOUCH-ACTION: NONE/**/)","answer":false}
+{"supports":"not (( /* a */ -webkit-background-clip  :text ))","answer":false}
+{"supports":"((content-visibility : hidden/**/))","answer":true}
+{"supports":"NOT (/**/BACKGROUND: LINEAR-GRADIENT(IN OKLCH, RED, RED) )","answer":false}
+{"supports":"((align-items:safe center /* a */ ))  and ((--a: b !important) /**/ or (( top /* a */ :  0px)  or (-webkit-mask-image /* a */ :none  )) or (hyphens:/**/none /* a */ )) /**/ and foo(1)","answer":false}
+{"supports":"(top:anchor(bottom)  )","answer":true}
+{"supports":"(/**/contain/**/: /* a */ strict/**/) /**/ or (  gap /* a */ : 1rem)","answer":true}
+{"supports":"(-ms-ime-align: auto) /**/ or (not (  display /* a */ :flow-root ))","answer":false}
+{"supports":"(  bottom :env(safe-area-inset-bottom)  )","answer":true}
+{"supports":"(COLUMNS: 2 /* a */ )","answer":true}
+{"supports":"NOT ( /* a */ mix-blend-mode  :screen/**/)","answer":false}
+{"supports":"((paint-order  :stroke  )) and ( /* a */ margin-inline /* a */ :auto/**/)","answer":true}
+{"supports":"not (not (( COLOR: VAR(--COLOR) ) or (-ms-ime-align: auto)))","answer":true}
+{"supports":"not selector(:dir(rtl))","answer":false}
+{"supports":"(--a: b)","answer":true}
+{"supports":"NOT (not ( /* a */ width : fit-content))","answer":true}
+{"supports":"((/**/mask-composite:exclude  ) /**/ or ((view-transition-name:  a )) or (--a: b)) /**/ or (FOO:1) or ( top /* a */ :/**/anchor(--a bottom))","answer":true}
+{"supports":"((--a: b !important) /**/ or (/**/color/**/:  oklch(0% 0 0) /* a */ ))","answer":true}
+{"supports":"not (-webkit-backdrop-filter :blur(1px) /* a */ )","answer":true}
+{"supports":"(/**/TRANSLATE: 1PX/**/)  and ((--a: b) /**/ and ( /* a */ aspect-ratio :1 ))  and (mix-blend-mode  :plus-lighter  )","answer":true}
+{"supports":"(/**/color  :/**/lch(0% 0 0)/**/)  and font-tech(color-colrv1)","answer":true}
+{"supports":"(writing-mode  : /* a */ vertical-lr/**/)","answer":true}
+{"supports":"(  backdrop-filter/**/: blur(12px) /* a */ )","answer":true}
+{"supports":"font-tech(color-colrv0)","answer":true}
+{"supports":"(background-image : linear-gradient(in oklab, red, red)  )","answer":true}
+{"supports":"( COLOR: RGB(FROM WHITE R G B)) /**/ or (--a: b)","answer":true}
+{"supports":"(mask-composite: /* a */ exclude)  and (NOT (PLACE-ITEMS: CENTER  ))  and ( background  :  conic-gradient(red, red))","answer":false}
+{"supports":"( FONT-SIZE: 1RLH)","answer":true}
+{"supports":"( /* a */ padding:max(0px) )","answer":true}
+{"supports":"(grid-template-rows  :  masonry  )","answer":false}
+{"supports":"(-WEBKIT-BACKDROP-FILTER: BLUR(1PX) /* a */ )","answer":false}
+{"supports":"(  hyphens  :auto ) /**/ and ((selector(&) /**/ or foo(1)  or (selector(:host-context(a)) /**/ and (background-image: /* a */ linear-gradient(in oklab, red, red)  )  andselector(:-moz-focusring))))","answer":true}
+{"supports":"((/**/HEIGHT: CALC-SIZE(AUTO, SIZE) /* a */ )) and (scrollbar-color : red red /* a */ )","answer":true}
+{"supports":"(  -webkit-appearance :/**/none /* a */ ) /**/ and (NOT ((not (text-wrap  :  balance  )) or (/**/animation-timeline:/**/view()/**/)  or (padding /* a */ : env(a)  )))  or font-tech(color-svg)","answer":false}
+{"supports":"not (selector(&))","answer":false}
+{"supports":"not (FOO:1)","answer":true}
+{"supports":"(selector(:where(*)))","answer":true}
+{"supports":"(  backdrop-filter  : blur(20px)  )","answer":true}
+{"supports":"(width:1rem /* a */ )","answer":true}
+{"supports":"foo(1)","answer":false}
+{"supports":"( /* a */ mask-image /* a */ : none/**/)  or ( margin-inline-start :  1px)  or ((NOT (())))","answer":true}
+{"supports":"( background-image: /* a */ linear-gradient(in lab, red, red)/**/)","answer":true}
+{"supports":"(backdrop-filter :  blur(0)  )","answer":true}
+{"supports":"(/**/HEIGHT: AUTO  )","answer":true}
+{"supports":"selector(::picker(select))","answer":true}
+{"supports":"((color: lch(0% 0 0)/**/) /**/ and())","answer":false}
+{"supports":"(/**/align-items  :safe center  )","answer":true}
+{"supports":"( /* a */ -webkit-text-stroke:1px black)  and (--a: b !important)  and (color)","answer":false}
+{"supports":"not (  display/**/:  -webkit-box )","answer":false}
+{"supports":"( /* a */ OVERFLOW-X: CLIP ) or (-webkit-mask-composite/**/: /* a */ xor  )  or ((--a: b) /**/ or (( /* a */ VIEW-TIMELINE-NAME: --A)  and (-moz-orient: inline)))","answer":true}
+{"supports":"(/**/corner-shape /* a */ :  squircle )","answer":true}
+{"supports":"((NOT (BACKGROUND-IMAGE: CONIC-GRADIENT(RED, BLUE))) or (((row-gap  :/**/1px  )))) or (not (--a: b)) /**/ or selector(:host-context(a))","answer":true}
+{"supports":"(  WIDTH: CALC(1PX * SIN(1))) /**/ or (/**/justify-content /* a */ :start)","answer":true}
+{"supports":"not (/**/view-transition-name /* a */ :none)","answer":false}
+{"supports":"(  mix-blend-mode:/**/difference) /**/ and ((selector(:nth-child(1 of x)) and (/**/MASK-COMPOSITE: INTERSECT /* a */ )  and ( /* a */ color:  rgb(0 0 0 / 0)/**/)))","answer":true}
+{"supports":"((FONT-VARIATION-SETTINGS: \"WGHT\" 400)) /**/ or ( display: /* a */ inline-grid)","answer":true}
+{"supports":"(  all:  revert) /**/ or ( height:/**/100lvh/**/)","answer":true}
+{"supports":"(padding-inline  :/**/1px/**/) /**/ and ((--a: b))","answer":true}
+{"supports":"(height/**/:100vh  )","answer":true}
+{"supports":"(color/**/:light-dark(red, red)/**/) /**/ and (( text-wrap:balance/**/))","answer":true}
+{"supports":"(  height/**/:100vh/**/) /**/ or ((( width:1rem ) /**/ and (-moz-orient: inline) and (scale  :/**/1))) or ( width:/**/clamp(1px, 2px, 3px))","answer":true}
+{"supports":"foo(1) /**/ and ((/**/position-anchor :--a  ))","answer":false}
+{"supports":"(not (((-ms-ime-align: auto))))","answer":true}
+{"supports":"(/**/BACKGROUND-IMAGE: LINEAR-GRADIENT(IN OKLAB, RED, RED))","answer":true}
+{"supports":"()  orselector(a)","answer":false}
+{"supports":"selector(a > b) /**/ and (top: 1zed)","answer":false}
+{"supports":"(/**/font-palette  : /* a */ normal)","answer":true}
+{"supports":"(not (  CLIP-PATH: POLYGON(0 0, 100% 0, 100% 100%)  )) /**/ or (color)","answer":false}
+{"supports":"( image-rendering/**/: /* a */ -webkit-optimize-contrast) and (--a: b !important)","answer":true}
+{"supports":"((((/**/PADDING: ENV(A)/**/))) /**/ or (aspect-ratio:16/9))  or ((--a:) or(-moz-orient: inline))","answer":true}
+{"supports":"(  backdrop-filter  :/**/blur(8px) ) /**/ or ((top: 1zed))","answer":true}
+{"supports":"(  accent-color /* a */ : /* a */ auto )","answer":true}
+{"supports":"(not ( /* a */ rotate:1deg)) /**/ and (--a:)","answer":false}
+{"supports":"(/**/display/**/: /* a */ flex )","answer":true}
+{"supports":"NOT ((-ms-ime-align: auto))","answer":true}
+{"supports":"(gap: 1px /* a */ )","answer":true}
+{"supports":"not (/**/display/**/:  -webkit-flex/**/)","answer":false}
+{"supports":"not (/**/padding-bottom  :env(safe-area-inset-bottom) )","answer":false}
+{"supports":"()  or (/**/-webkit-initial-letter  :2 )","answer":false}
+{"supports":"(  display/**/: flex  ) and ((/**/-WEBKIT-FONT-SMOOTHING: AUTO ) or (/**/COLUMN-COUNT: 2))","answer":true}
+{"supports":"(overflow-anchor:none)","answer":true}
+{"supports":"(/**/mask: url(\"\"))","answer":true}
+{"supports":"( -webkit-backdrop-filter : blur(20px) /* a */ ) and font-format(svg) and ( ANCHOR-NAME: --A)","answer":false}
+{"supports":"selector(&) and font-format(collection)  and ( /* a */ TRANSFORM-STYLE: PRESERVE-3D )","answer":true}
+{"supports":"NOT (  -webkit-overflow-scrolling  : /* a */ touch  )","answer":true}
+{"supports":"(  backdrop-filter /* a */ :blur(0))","answer":true}
+{"supports":"(NOT (foo: 1))","answer":true}
+{"supports":"not (/**/color/**/:/**/color(display-p3 1 0 0) /* a */ )","answer":false}
+{"supports":"( -webkit-backdrop-filter /* a */ :  blur(5px) )  and (( /* a */ paint-order :  stroke ))  and (PADDING: ENV(A)/**/)","answer":false}
+{"supports":"not (--a: b)","answer":false}
+{"supports":"not (width :/**/attr(a type(<length>))  )","answer":false}
+{"supports":"(  BACKDROP-FILTER: BLUR(0PX))","answer":true}
+{"supports":"(not (POSITION-AREA: TOP  )) /**/ and font-format(embedded-opentype) and ( width: clamp(1px, 2px, 3px)  )","answer":false}
+{"supports":"(NOT (/**/height/**/:  auto )) /**/ or (width:  attr(a px))  or (overflow: /* a */ overlay  )","answer":true}
+{"supports":"(not (/**/color/**/:color-mix(in oklch, red, red) ))  and (  TRANSLATE: 1PX )  and (not ( anchor-name/**/: --a))","answer":false}
+{"supports":"(( /* a */ COLOR: COLOR-MIX(IN OKLAB, RED, BLUE) /* a */ ) and ((/**/x/**/:/**/1px/**/)))  and ( /* a */ width:calc(1px + 1px))  and ( mask-image :  linear-gradient(black, transparent) )","answer":true}
+{"supports":"(-webkit-backdrop-filter  :  none) /**/ or (opacity :/**/0/**/)  or (foo(1) or (NOT ( /* a */ -webkit-text-stroke :1px red  )))","answer":true}
+{"supports":"(/**/color: oklch(from white l c h)  )","answer":true}
+{"supports":"(NOT (accent-color:/**/red)) and(not (not (  top  :anchor(bottom)))) /**/ and (animation-timeline/**/:/**/view())","answer":false}
+{"supports":"selector(::part(a))","answer":true}
+{"supports":"(  animation-timeline:scroll(root))","answer":true}
+{"supports":"not (( WRITING-MODE: VERTICAL-LR) /**/ or ((NOT (/**/FONT-VARIATION-SETTINGS: \"WDTH\" 115)) and (  line-height/**/: 1lh  ) /**/ and (  contain:/**/paint)) /**/ or (top: 1zed))","answer":false}
+{"supports":"( /* a */ background: conic-gradient(red, blue)  )  and selector(:lang(a))","answer":true}
+{"supports":"(animation-timeline/**/:  scroll(root)) and(display/**/:  grid  )","answer":false}
+{"supports":"selector(::scroll-marker)","answer":true}
+{"supports":"(columns :2)  and ((not (--a: b)))","answer":false}
+{"supports":"( /* a */ COLOR: RGB(FROM WHITE R G B) )","answer":true}
+{"supports":"(interpolate-size :  allow-keywords/**/)","answer":true}
+{"supports":"((not (selector(:where(*)))) /**/ and ((selector(:-webkit-full-screen) /**/ or ( /* a */ width/**/:/**/attr(a type(<length>))))) and ((not (top: 1zed))))","answer":false}
+{"supports":"selector(:-webkit-autofill)","answer":true}
+{"supports":"not (-webkit-backdrop-filter:/**/blur(10px) /* a */ )","answer":true}
+{"supports":"(color  : /* a */ red )","answer":true}
+{"supports":"(color/**/:red)  or selector(:focus-visible)","answer":true}
+{"supports":"not (FOO:1)","answer":true}
+{"supports":"not (  COLOR: COLOR-MIX(IN OKLAB, RED, RED))","answer":false}
+{"supports":"font-tech(features-opentype)","answer":true}
+{"supports":"(color)","answer":false}
+{"supports":"(not (/**/COLOR: LIGHT-DARK(RED, RED)))  and (/**/COLOR: VAR(--A) )  and (/**/mix-blend-mode:multiply/**/)","answer":false}
+{"supports":"(  all/**/:  revert-layer /* a */ ) and (  mask:url(\"\")) and (/**/contain:strict)","answer":true}
+{"supports":"((resize/**/: both)  or (  -WEBKIT-BACKDROP-FILTER: BLUR(16PX)) or at-rule(@layer))","answer":true}
+{"supports":"(place-items /* a */ : /* a */ center/**/) or selector(:where(*))","answer":true}
+{"supports":"(-ms-ime-align: auto)","answer":false}
+{"supports":"( background-image : /* a */ -webkit-image-set(url(a.png) 1x)  ) /**/ or (/**/view-transition-name: none)","answer":true}
+{"supports":"selector(:user-invalid) and (  IMAGE-RENDERING: -WEBKIT-OPTIMIZE-CONTRAST /* a */ )","answer":true}
+{"supports":"(/**/position /* a */ :/**/-webkit-sticky  ) or ((/**/hyphens :  auto ) and (( display: /* a */ contents/**/) or (( /* a */ text-box: trim-both cap alphabetic) and (clip-path  :circle(50%)) and ( /* a */ scrollbar-color:/**/red red)) /**/ or (/**/object-fit:/**/contain  )))","answer":true}
+{"supports":"(text-decoration-thickness  : /* a */ 1px) /**/ or ( initial-letter :/**/2/**/)","answer":true}
+{"supports":"((/**/background-blend-mode/**/:/**/multiply ))","answer":true}
+{"supports":"( color  :revert-layer)","answer":true}
+{"supports":"selector(:modal)  and (/**/mask-image:/**/none)","answer":true}
+{"supports":"(NOT (color: /* a */ contrast-color(red)))  or ((top: 1zed)  and (/**/-webkit-backdrop-filter/**/:blur(20px) /* a */ ))  or (/**/CLIP-PATH: POLYGON(0 0, 100% 0, 100% 100%) )","answer":true}
+{"supports":"(/**/gap /* a */ :1rem )  or (writing-mode:  vertical-rl /* a */ ) /**/ or ( color :color(display-p3 0 0 0)/**/)","answer":true}
+{"supports":"(background-image:/**/conic-gradient(red, blue) )","answer":true}
+{"supports":"not (selector(:has(a)))","answer":false}
+{"supports":"(not ((  TRANSLATE: NONE /* a */ ))) and ( /* a */ color : /* a */ rgb(from red r g b)/**/)","answer":false}
+{"supports":"(BACKDROP-FILTER: BLUR(8PX)/**/)","answer":true}
+{"supports":"NOT (backdrop-filter /* a */ : blur(20px))","answer":false}
+{"supports":"(color) /**/ or ((-ms-ime-align: auto)) /**/ or ((color) or ((clip-path /* a */ :shape(from 0 0, line to 1px 1px) /* a */ ) /**/ or ((/**/backdrop-filter  :/**/none )  or ( /* a */ BACKGROUND-IMAGE: IMAGE-SET(\"A.PNG\" 1X) )  or ( color  : /* a */ rgb(0 0 0 / 0) ))) /**/ or (--a: b))","answer":true}
+{"supports":"( margin-inline-start: 1px )","answer":true}
+{"supports":"not ( display:-ms-flexbox )","answer":true}
+{"supports":"(padding : /* a */ env(safe-area-inset-bottom)/**/)","answer":true}
+{"supports":"(-webkit-mask : url(\"\"))","answer":true}
+{"supports":"( /* a */ aspect-ratio  : 1 / 1) /**/ and selector(:dir(rtl))","answer":true}
+{"supports":"( /* a */ -WEBKIT-BACKGROUND-CLIP: TEXT  )  and (/**/aspect-ratio: /* a */ 1 / 1 /* a */ )  and (/**/color: light-dark(white, black))","answer":true}
+{"supports":"( display:-webkit-flex )  and (not (( top/**/:anchor(--a bottom) )))  and (( /* a */ -webkit-backdrop-filter/**/: blur(2px)) or (--a:) or ((color: var(--a))))","answer":false}
+{"supports":"(pointer-events:/**/none  )","answer":true}
+{"supports":"( r /* a */ : /* a */ 1px /* a */ )  or (( zoom /* a */ :1/**/)  and selector(::marker))  or (NOT ( padding:  env(a) /* a */ ))","answer":true}
+{"supports":"not (( -webkit-backdrop-filter  : /* a */ blur(16px)))","answer":true}
+{"supports":"NOT (not ((color)))","answer":false}
+{"supports":"(  padding:  max(0px, 1px)  )","answer":true}
+{"supports":"(((NOT font-tech(variations)) /**/ or (  ACCENT-COLOR: RED)  or (/**/mix-blend-mode  :multiply /* a */ ))  and font-tech(variations))","answer":true}
+{"supports":"selector(:focus-within)","answer":true}
+{"supports":"(  font-variation-settings:  \"wght\" 400/**/) and (not (  padding/**/:env(a)))","answer":false}
+{"supports":"( translate /* a */ :0)","answer":true}
+{"supports":"not font-format(woff2)","answer":false}
+{"supports":"(-webkit-backdrop-filter  :blur(10px)  )","answer":false}
+{"supports":"(-ms-ime-align: auto) /**/ or ( width /* a */ :/**/1cqw/**/)","answer":true}
+{"supports":"(translate /* a */ :  0/**/) /**/ and selector(::-moz-range-thumb)","answer":false}
+{"supports":"NOT (not ( /* a */ zoom:/**/1/**/))","answer":true}
+{"supports":"not (/**/view-timeline-name  :--a )","answer":false}
+{"supports":"selector(:focus-within)","answer":true}
+{"supports":"(WIDTH: MIN-CONTENT)","answer":true}
+{"supports":"( /* a */ scale /* a */ :  1) and (selector(:popover-open)) /**/ and (color/**/:var(--color) /* a */ )","answer":true}
+{"supports":"NOT font-tech(color-colrv1)","answer":false}
+{"supports":"NOT ( perspective/**/: /* a */ 1px )","answer":false}
+{"supports":"(width /* a */ :100vw  )","answer":true}
+{"supports":"not selector(:defined)","answer":false}
+{"supports":"()","answer":false}
+{"supports":"( isolation /* a */ :  isolate )","answer":true}
+{"supports":"not (  padding :max(0px, 1px)  )","answer":false}
+{"supports":"not (/**/all /* a */ : revert-rule)","answer":false}
+{"supports":"not font-format(truetype)","answer":false}
+{"supports":"(  mix-blend-mode:/**/difference)","answer":true}
+{"supports":"(  accent-color  : red  )","answer":true}
+{"supports":"((selector(::highlight(a)) /**/ and (  min-height :/**/100dvh) or selector(:defined)) and ((-moz-orient: inline)  and (( transform-style  :/**/preserve-3d /* a */ ) /**/ and (/**/PADDING-INLINE: 1PX/**/) /**/ and (WIDTH: MAX-CONTENT /* a */ ))))","answer":false}
+{"supports":"not (  pointer-events/**/:  none )","answer":false}
+{"supports":"(not ( min-height: 100svh))  and (  COLOR: RGB(0 0 0 / 0) /* a */ ) and(-moz-orient: inline)","answer":false}
+{"supports":"( display:  -ms-flexbox)","answer":false}
+{"supports":"((display: subgrid /* a */ ))","answer":false}
+{"supports":"(width/**/:  calc(1px + 1px)  ) or selector(::-moz-range-thumb)  or (/**/MASK-IMAGE: LINEAR-GRADIENT(BLACK, TRANSPARENT) )","answer":true}
+{"supports":"(color  :color(display-p3 1 0 0)/**/)","answer":true}
+{"supports":"(position-anchor/**/:--a )","answer":true}
+{"supports":"not (-moz-orient: inline)","answer":true}
+{"supports":"( top/**/:anchor(--a bottom)) /**/ or (writing-mode:  vertical-rl /* a */ )","answer":true}
+{"supports":"(-ms-ime-align: auto)  and ((not (/**/appearance :  base-select /* a */ )))","answer":false}
+{"supports":"( scroll-snap-type  :  x mandatory) and (--a: b !important)","answer":true}
+{"supports":"(NOT (ASPECT-RATIO: 16/9/**/))  and (((/**/width:attr(a type(<length>))/**/)) and (color) and ((  overflow-x:clip /* a */ )  and (not (  display/**/:-webkit-flex  ))))","answer":false}
+{"supports":"(color)  and (( /* a */ -webkit-backdrop-filter: blur(2px))  and ((  animation-timeline: /* a */ scroll() /* a */ ) and ((/**/backdrop-filter  :blur(8px))) and selector(:focus-visible)) /**/ or (ROTATE: 1DEG))  and ()","answer":false}
+{"supports":"( container-type  :/**/inline-size/**/)","answer":true}
+{"supports":"((-moz-orient: inline))  and (--a: b !important) and ( /* a */ grid-template-columns /* a */ :subgrid/**/)","answer":false}
+{"supports":"(top: 1zed)  or font-format(svg)","answer":false}
+{"supports":"not (color)","answer":true}
+{"supports":"( overflow-x /* a */ : /* a */ clip ) /**/ and (  SCROLL-SNAP-ALIGN: START)","answer":true}
+{"supports":"( animation-timeline  : scroll(root) )","answer":true}
+{"supports":"(x :  1px  )","answer":true}
+{"supports":"( /* a */ appearance : /* a */ base-select /* a */ )","answer":true}
+{"supports":"(  BACKDROP-FILTER: BLUR(12PX)  ) /**/ and (--a:)","answer":true}
+{"supports":"NOT (FOO:1)","answer":true}
+{"supports":"((/**/height :auto  )  or ( WIDTH: 1CQW/**/)) /**/ and ((  background-blend-mode  :/**/multiply)) /**/ and (/**/mask-image  :  none )","answer":true}
+{"supports":"((  scrollbar-color: auto ) or (overflow-x/**/:/**/clip ))  and (background  : conic-gradient(red, red) /* a */ ) /**/ and ( corner-shape :/**/squircle)","answer":true}
+{"supports":"not (  -webkit-text-stroke:  1px /* a */ )","answer":false}
+{"supports":"(grid-gap /* a */ :1px)","answer":true}
+{"supports":"not ((/**/width: /* a */ 100dvw  ))","answer":false}
+{"supports":"(field-sizing /* a */ :  content)  and (ASPECT-RATIO: 1 / 1/**/)  and ((( /* a */ backdrop-filter:var(--a)) /**/ or ((top: 1zed) /**/ and ( /* a */ mask-image /* a */ :  linear-gradient(black, transparent)))) and (not (text-box:trim-both cap alphabetic/**/)) /**/ and (/**/color :oklab(0% 0 0) ))","answer":false}
+{"supports":"(not (not font-format(collection)))","answer":true}
+{"supports":"( /* a */ background-image/**/:/**/image-set(\"a.png\" 1x) )  and (MASK-COMPOSITE: INTERSECT )  and (COLOR: CONTRAST-COLOR(RED)  )","answer":true}
+{"supports":"( /* a */ view-timeline-name/**/:  --a)","answer":true}
+{"supports":"(not (color))","answer":true}
+{"supports":"not (/**/view-transition-name/**/: /* a */ none  )","answer":false}
+{"supports":"selector(a)  and (  text-decoration-skip-ink /* a */ :/**/auto)","answer":true}
+{"supports":"(  color:  color-mix(in srgb, red 50%, blue) )","answer":true}
+{"supports":"(backdrop-filter /* a */ :  blur(12px)) /**/ and selector(:where(*))","answer":true}
+{"supports":"( /* a */ grid-area:auto ) /**/ or (-ms-ime-align: auto)  or font-tech(incremental)","answer":true}
+{"supports":"((isolation:/**/isolate /* a */ ))  or (top: 1zed) /**/ or font-tech(color-colrv1)","answer":true}
+{"supports":"not (/**/position-area /* a */ :  top)","answer":false}
+{"supports":"( /* a */ COLUMNS: 2 /* a */ ) or (((margin-inline/**/: auto ))) /**/ or (foo: 1)","answer":true}
+{"supports":"foo(1)","answer":false}
+{"supports":"NOT (color)","answer":true}
+{"supports":"(  COLOR: CONTRAST-COLOR(RED) ) /**/ or ((/**/color  : /* a */ color-mix(in oklab, red, blue)/**/))  or ((backdrop-filter: blur(4px) /* a */ ))","answer":true}
+{"supports":"(/**/field-sizing :content)","answer":true}
+{"supports":"not (not (margin-block /* a */ :1px))","answer":true}
+{"supports":"(-WEBKIT-BACKDROP-FILTER: BLUR(4PX))  or ( READING-FLOW: NORMAL /* a */ )  or (/**/MIN-HEIGHT: 100DVH/**/)","answer":true}
+{"supports":"(-ms-ime-align: auto) /**/ and (display /* a */ :contents /* a */ )","answer":false}
+{"supports":"not ((/**/X: 1PX/**/))","answer":false}
+{"supports":"(font-synthesis /* a */ : /* a */ none) /**/ and (/**/scrollbar-gutter  :/**/stable/**/)","answer":true}
+{"supports":"(image-rendering/**/:-webkit-optimize-contrast)","answer":true}
+{"supports":"(  width  :  attr(a type(<length>)) )","answer":true}
+{"supports":"(selector(:user-invalid) or (color) or ((  font-synthesis: none)  or ((contain/**/:paint )) or (width:calc(1px * sin(1))  ))) /**/ and (margin-inline-start :/**/1px)","answer":true}
+{"supports":"(BACKGROUND-IMAGE: CONIC-GRADIENT(RED, BLUE)) and (/**/-webkit-backdrop-filter:/**/blur(8px)/**/)","answer":false}
+{"supports":"(((  grid-template-rows : /* a */ subgrid))  and ((grid-template-rows : masonry/**/)))  or (--a: b !important)  or ( -webkit-backdrop-filter/**/:blur(1px)/**/)","answer":true}
+{"supports":"( /* a */ line-height:1lh) /**/ or (--a: b !important) or font-format(woff)","answer":true}
+{"supports":"( -webkit-text-stroke /* a */ :  1px red  ) and (  filter:/**/blur(10px) /* a */ )  and (color)","answer":false}
+{"supports":"((-webkit-backdrop-filter  : /* a */ blur(5px)  )  or selector(:hover) or ((/**/color /* a */ :  hwb(0 0% 0%) )))  and (font-variant-numeric/**/:  tabular-nums /* a */ ) and ((()) and ( /* a */ MARGIN-INLINE-START: 1PX /* a */ ))","answer":false}
+{"supports":"(( resize :  both) /**/ and (all :  unset/**/))  and (top: 1zed)  and (  -webkit-mask-image/**/:linear-gradient(black, transparent)  )","answer":false}
+{"supports":"NOT ((  column-count:  2) and ((--a:)))","answer":false}
+{"supports":"(display : subgrid)  and ( text-wrap :  pretty  )","answer":false}
+{"supports":"(not (container-type:/**/inline-size /* a */ ))  and (((/**/display /* a */ :-webkit-box/**/) or ( /* a */ TEXT-WRAP: PRETTY /* a */ )))","answer":false}
+{"supports":"(((font-format(svg) or ( mix-blend-mode :/**/screen/**/))))","answer":true}
+{"supports":"(selector(::scroll-marker) and ((/**/grid-template-rows :subgrid) and (( /* a */ translate  :1px  )  or ( color: color(srgb 0 0 0) /* a */ ))))  and (/**/font  :  -apple-system-body /* a */ )","answer":false}
+{"supports":"(  display:/**/flow-root  )","answer":true}
+{"supports":"(-webkit-mask-image  :linear-gradient(black, transparent)) and ((not (( background-image  :/**/linear-gradient(in lab, red, red)  ))) /**/ and (-webkit-mask /* a */ : /* a */ url(\"\") /* a */ )  and ( /* a */ POSITION: STICKY))","answer":false}
+{"supports":"(( /* a */ rotate /* a */ :/**/1deg )  or (all:  revert-rule/**/))  and ( opacity :0  )  and ((gap  :  1px ) and (foo: 1))","answer":false}
+{"supports":"(line-height:/**/1lh)  or ( -webkit-appearance  :-apple-pay-button )","answer":true}
+{"supports":"( /* a */ writing-mode:vertical-lr)","answer":true}
+{"supports":"not (-ms-ime-align: auto)","answer":true}
+{"supports":"(  color  : rgb(0 0 0 / 50%)  )  or ((--a:)  and (color: /* a */ light-dark(white, black)  ))","answer":true}
+{"supports":"NOT (--a: b)","answer":false}
+{"supports":"((NOT (( /* a */ backdrop-filter:blur(16px)  ) or (--a:)))) or(not ((selector(::scroll-marker))))","answer":false}
+{"supports":"( /* a */ translate/**/:  0/**/)  and (margin-inline : /* a */ auto)  and (NOT ((NOT ( text-box-trim :  trim-both))  and ( font-synthesis:  none)))","answer":true}
+{"supports":"(CORNER-SHAPE: SQUIRCLE )","answer":true}
+{"supports":"(-WEBKIT-BACKDROP-FILTER: BLUR(16PX)  )","answer":false}
+{"supports":"selector(::part(a))  and (OVERSCROLL-BEHAVIOR: CONTAIN )","answer":true}
+{"supports":"(/**/text-decoration-thickness : /* a */ 1px  )","answer":true}
+{"supports":"(NOT (selector(:has(+ *))))","answer":false}
+{"supports":"( backdrop-filter  :blur(8px))","answer":true}
+{"supports":"not ((( /* a */ zoom:1) /**/ and (foo: 1) /**/ and ((appearance : none/**/) /**/ and ( width:/**/if(else: 1px) /* a */ )))  and (hyphens /* a */ :auto) and (not (color /* a */ : /* a */ lch(0% 0 0)/**/)))","answer":true}
+{"supports":"((-webkit-text-stroke :  1px red))","answer":true}
+{"supports":"(offset-path:/**/path(\"\")/**/) /**/ or (translate:  0/**/)","answer":true}
+{"supports":"not (-moz-orient: inline)","answer":true}
+{"supports":"((not (/**/padding:max(0px)/**/))  and font-tech(color-colrv0)) /**/ and foo(1)  and (/**/align-content :center  )","answer":false}
+{"supports":"(( /* a */ offset-path:path(\"\"))) /**/ and ( margin-block :  1px ) /**/ and (  LINE-HEIGHT: 1LH  )","answer":false}
+{"supports":"((/**/color :revert  ))","answer":true}
+{"supports":"(  mask-composite/**/:/**/exclude/**/)  and (width /* a */ :calc(1px + 1px) /* a */ )","answer":true}
+{"supports":"not ( grid-template-rows/**/: subgrid/**/)","answer":false}
+{"supports":"( background/**/:conic-gradient(red, blue))","answer":true}
+{"supports":"not selector(:has(a))","answer":false}
+{"supports":"(  mask /* a */ :url(\"\") )  or (  translate /* a */ :  none  )","answer":true}
+{"supports":"(line-clamp  : /* a */ 2/**/)","answer":false}
+{"supports":"(  aspect-ratio :1  )  and (TOP: 0 )","answer":true}
+{"supports":"(SCROLL-SNAP-ALIGN: START )","answer":true}
+{"supports":"(--a: b !important)","answer":true}
+{"supports":"(-webkit-hyphens:none)","answer":false}
+{"supports":"((not (  -webkit-hyphens/**/:  none )) /**/ or (not (width/**/:  max(1px, 2px)  )) or (  BACKDROP-FILTER: BLUR(12PX)))  and (/**/display:/**/-ms-flexbox)","answer":false}
+{"supports":"((/**/align-items :/**/safe center)  or (clip-path:  inset(0)  ))","answer":true}
+{"supports":"(/**/color/**/: color(display-p3 1 0 0)) /**/ or ((font-palette /* a */ : normal ))  or (not (/**/reading-flow :normal ))","answer":true}
+{"supports":"selector(:host-context(a)) /**/ or (/**/backdrop-filter:blur(1px) ) /**/ or (top: 1zed)","answer":true}
+{"supports":"(/**/CONTAINER-TYPE: INLINE-SIZE )","answer":true}
+{"supports":"((offset-path: /* a */ path(\"\")  ) /**/ and (display:/**/contents ) /**/ and (( /* a */ translate  :/**/1px) and font-format(opentype)  and ((COLOR: REVERT  ) /**/ or (-webkit-background-clip /* a */ : text /* a */ ))))","answer":false}
+{"supports":"not (/**/object-fit :  cover/**/)","answer":false}
+{"supports":"((selector(::target-text)))","answer":true}
+{"supports":"(NOT foo(1))  and (DISPLAY: CONTENTS) /**/ and (  -WEBKIT-BACKDROP-FILTER: NONE)","answer":false}
+{"supports":"(/**/content-visibility /* a */ : /* a */ hidden ) or (( -webkit-background-clip: /* a */ text)  or (WIDTH: 1CQW  )) /**/ or selector(:hover)","answer":true}
+{"supports":"selector(:-moz-focusring)","answer":false}
+{"supports":"(/**/scrollbar-gutter:/**/stable/**/)","answer":true}
+{"supports":"(/**/bottom  :  env(safe-area-inset-bottom) /* a */ )","answer":true}
+{"supports":"((not (-moz-orient: inline)) or (/**/color: /* a */ revert) /**/ or foo(1))","answer":true}
+{"supports":"NOT (  WIDTH: CALC(1PX + 1PX)/**/)","answer":false}
+{"supports":"(not ( /* a */ background-image :-webkit-image-set(url(a.png) 1x))) or ( /* a */ color:red )","answer":true}
+{"supports":"NOT (  padding-top /* a */ : /* a */ constant(safe-area-inset-top) /* a */ )","answer":true}
+{"supports":"(width /* a */ :stretch  ) /**/ or (foo: 1) /**/ or(  line-clamp/**/:2  )","answer":false}
+{"supports":"( width /* a */ :-webkit-fill-available )  or ((--a: b)  or (  scroll-behavior /* a */ :smooth)) /**/ or ((/**/text-decoration-skip-ink:  auto/**/) and (((  animation-timeline  :  works) /**/ or (width/**/: max(1px, 2px)))  and ( min-height  :  100dvh) /**/ and ((--a: b !important)  and (  overscroll-behavior/**/: /* a */ none)  and ( WIDTH: CALC(1PX)/**/))))","answer":true}
+{"supports":"(((selector(:is(a)) and (-webkit-overflow-scrolling/**/:/**/touch  )  and (/**/transition : opacity 1s allow-discrete/**/)) or selector(:dir(rtl))  or ((/**/PAINT-ORDER: STROKE )  and (-webkit-font-smoothing:/**/antialiased ) and (/**/font : /* a */ -apple-system-body ))) /**/ or selector(:defined)  or ( /* a */ color:color-mix(in srgb, red 50%, blue) ))","answer":true}
+{"supports":"(/**/color  :  oklch(from white l c h)) and (((selector(:open) /**/ and (-ms-ime-align: auto)  and ( row-gap:  1px/**/))) /**/ or ( /* a */ text-box:/**/trim-both cap alphabetic/**/))","answer":true}
+{"supports":"NOT (--a: b)","answer":false}
+{"supports":"(color)","answer":false}
+{"supports":"(/**/text-box-trim:trim-both /* a */ )","answer":true}
+{"supports":"NOT (NOT selector(:has(*)))","answer":true}
+{"supports":"not selector(::-webkit-details-marker)","answer":true}
+{"supports":"(NOT ((/**/FONT-SYNTHESIS: NONE/**/)  or (/**/bottom/**/:env(safe-area-inset-bottom)) /**/ or (BACKGROUND: CONIC-GRADIENT(RED, RED))))","answer":false}
+{"supports":"((-WEBKIT-BACKDROP-FILTER: BLUR(4PX)/**/) or (will-change: transform ) or ( align-content : center ))","answer":true}

@@ -115,6 +115,13 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
     b.boxes[at].paragraph = move p
 }
 
+/// The parent of loose text is not its own box, but the element around that.
+priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
+    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
+    let owner = b.boxes[at].owner
+    [Made { place, style: style_of(n, place, b.matches, b.boxes[owner].style, b.allows_classes, mut b.found) }]
+}
+
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
     if n.kind == .Text {
@@ -131,10 +138,10 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         }
         return
     }
-    let s = style_of(n, p.looks[look].style.text, mut b.found)
-    if s.display == .None { return }
-    if s.position == .Absolute {
-        refuse_in_text(s, n.source, mut b.found)
+    let made = style_in_line(n, place, at, look, p, mut b)
+    if made[0].style.display == .None { return }
+    if made[0].style.position == .Absolute {
+        refuse_in_text(made[0].style, n.source, mut b.found)
         p.is_apart = !p.text.is_empty()
         if look > 0 { p.is_split = true }
         p.box_source = n.source.clone()
@@ -145,7 +152,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
             if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
             around = p.looks[around].parent
         }
-        add(t, images, faces, at, place, move s, mut b)
+        add(t, images, faces, at, mut made[0], mut b)
         b.boxes[at].faded_by = outside
         return
     }
@@ -153,18 +160,18 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         p.text.push("\n")
         return
     }
-    if n.text == "img" || s.display != .Inline {
-        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
+    if n.text == "img" || made[0].style.display != .Inline {
+        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Give it `display: block` or `display: flex`, and put the text beside it in an element of its own.")
         return
     }
-    if s.position != .Static || s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
+    if made[0].style.position != .Static || made[0].style.margin != ZERO_SIZES || made[0].style.padding != ZERO_LENGTHS || made[0].style.border != NO_BORDERS {
         b.found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
     }
-    if s.text.wraps != p.looks[0].style.text.wraps {
+    if made[0].style.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
     let own = p.looks.len()
-    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: s.clone(), is_decorated: is_decorated(s) })
+    p.looks.push(Look { place, parent: look, source: n.source.clone(), style: made[0].style.clone(), is_decorated: is_decorated(made[0].style) })
     let (open, from) = (p.parts.len(), p.text.len())
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     if p.is_apart { p.is_split = true }
@@ -262,19 +269,19 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     }
     let face = faces[at]
     look.face = at
-    look.size = font.page_size(s.size)
+    look.size = font.page_size(s.letter_size())
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.size))) else {
-        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.letter_size()))) else {
+        found.error("BV5001", "font-size: ${s.letter_size()}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
         return false
     }
     look.ascent = m.ascent / UNIT
     look.descent = m.descent / UNIT
     let height = match s.line_height {
         .Normal => m.normal_height() / UNIT,
-        .Times(n) => times_size(n, s.size),
+        .Times(n) => times_size(n, s.letter_size()),
         .Px(px) => units(rounded(px)),
     }
     let (up, down) = split_height(height, look.ascent, look.descent)

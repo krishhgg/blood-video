@@ -20,6 +20,12 @@ const at = (type: ComponentType<never> | string, props: object, line: number) =>
 /** What a component is like that only fails while it renders. */
 const using = (run: () => unknown) => () => h("p", null, String(run()));
 
+/** What a library does that makes its style sheet while the page runs. Without a document it would leave its rules out in silence. */
+const madeClass = (rule: string) => {
+  if (typeof document !== "undefined") document.head.appendChild(document.createElement("style")).sheet!.insertRule(`.made { ${rule} }`);
+  return "made";
+};
+
 const Waits = ({ finish }: { finish: (handle: number) => void }) => {
   const [handle] = useState(() => delayRender("my data"));
   useEffect(() => finish(handle), [finish, handle]);
@@ -134,6 +140,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   FixedDate: { show: using(() => new Date(Date.UTC(2020, 1, 3)).toISOString()), status: "frame", text: "2020-02-03T00:00:00.000Z", expected: [] },
   Performance: { show: using(() => performance.now()), expected: [["BV3008", "error", "performance.now()"]] },
   Document: { show: using(() => document.createElement("canvas")), expected: [["BV3007", "error", "document.createElement"]] },
+  StyleSheet: { show: () => h("p", { className: madeClass("color: red") }, "text"), expected: [["BV3007", "error", "document.head"]] },
   Title: { show: using(() => (document.title = "x")), expected: [["BV3007", "error", "document.title"]] },
   Throws: { show: using(() => { throw new TypeError("half \ud83d pair"); }), expected: [["BV3001", "error", "component"]] },
   Cancels: { show: using(() => cancelRender("no data")), expected: [["BV3002", "error", "cancelRender()"]] },
@@ -157,7 +164,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   Copied: { show: () => at(Passes as never, { onLoad: () => {} }, 18), status: "frame", expected: [["BV3005", "error", "onLoad", 19]] },
   // What a component of the project throws has a stack, and never had a line of its own.
   WrongItself: { show: () => at(Wrong as never, {}, 20), expected: [["BV3001", "error", "component"]] },
-  Html: { show: () => at("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }, 8), status: "frame", expected: [["BV3012", "error", "dangerouslySetInnerHTML", 8]] },
+  Html: { show: () => at("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }, 8), status: "frame", text: "", expected: [["BV3012", "error", "dangerouslySetInnerHTML", 8]] },
   Outputs: { show: using(() => api.interpolate(0.5, [0, 1], ["0px", "10px"] as never)), expected: [["BV3003", "error", "interpolate() to a string"]] },
 };
 const [keptText, keptAudio] = [at("p", { onLoad: () => {} }, 21), at(Sound as never, {}, 22)];

@@ -132,6 +132,26 @@ test "if the time follows the video, every worker draws a frame after all those 
     }
 }
 
+test "an animation of a style sheet follows the video, also over frames that a worker does not draw" {
+    let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px"), ("background-color", "rgb(0, 0, 0)")], [])
+    // It begins in frame 5, and goes up by one step of red in each frame.
+    let body = "if (frame === 5) writer.setStyle(1, 'animation', 'redder 1s linear')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(scripted(build, body)), [], [std.bytes.of_str("@keyframes redder { from { background-color: rgb(0, 0, 0) } to { background-color: rgb(30, 0, 0) } }")])?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        let video = Composition { fps: 30.0, ..small_film(20)? }
+        for (i, first, workers) in [(0u32, 0u32, 1u64), (1, 0, 4), (2, 0, 8), (3, 10, 1), (4, 10, 4), (5, 12, 8)] {
+            let out = dir.join("out$i")?
+            assert stored(p, video, first, 19, workers, out)?.is_empty()
+            for n in first..20u32 { assert "$i $n ${red_of(out, n)?}" == "$i $n ${if n < 5 { 0u32 } else { n - 5 }}" }
+        }
+    }
+}
+
 test "of several errors while drawing, the one in the first frame counts" {
     for workers in [1u64, 2, 4, 7] {
         provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
