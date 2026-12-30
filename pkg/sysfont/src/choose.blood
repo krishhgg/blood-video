@@ -82,6 +82,43 @@ pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library, std.sys.Fs
     provide { Source.Live(f.handle, f.fonts.view_of()) } { choose(q, f.fonts, f.sorted, f.emoji)? }
 }
 
+/// The font of the computer for one entry of a list, at place `nth`. The font after the list has the length of the list.
+@derive(Eq, Show)
+pub struct Link {
+    pub nth: u64
+    /// Its number in [[Fonts.all]].
+    pub font: u32
+    /// Why it is not certain that Chromium takes it, if so.
+    pub doubt: Option<str>
+}
+
+/// The fonts that a character is looked for in, in this order. Entries without a font are not in it, nor are fonts of the project.
+/// What comes after them is up to [[Fonts.choose]].
+pub fn Fonts.chain(f: Fonts, families: Vec<Listed>, weight: f64, is_slanted: bool) -> Vec<Link> needs { Library, std.sys.Fs } fails { Error } {
+    let places = provide { Source.Live(f.handle, f.fonts.view_of()) } { places_of(families, weight_of(weight), if is_slanted { 100 } else { 0 }, f.fonts)? }
+    let out: Vec<Link> = []
+    for (nth, place) in places {
+        let .Computer { font } = place else { continue }
+        let one = f.fonts[font.to_u64()]
+        out.push(Link { nth, font, doubt: if one.problem is .Some(why) { .Some(why.clone()) } else { doubt(one, f.fonts) } })
+    }
+    out
+}
+
+/// The answer of the computer for one list. `left_out` is how many fonts cannot be used, if one of them is of a family in the list.
+pub struct Installed { pub fonts: Vec<(Link, Font)>, pub left_out: u64 }
+
+/// Asks the computer about one list, without a handle to keep. `settings` is a settings file of fontconfig, or empty for the computer's own.
+pub fn look_up(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bool) -> Installed needs { Library, std.sys.Fs } fails { Error } {
+    let f = if settings.is_empty() { Fonts.open()? } else { Fonts.open_with(settings)? }
+    defer Fonts.close(move f)
+    let names_bad = families.any({ entry => if entry is .Name { name } { f.has_unusable(name) } else { false } })
+    Installed {
+        fonts: [(link.clone(), f.fonts[link.font.to_u64()].clone()) for link in f.chain(families, weight, is_slanted)?]
+        left_out: if names_bad { f.count_unusable() } else { 0u64 }
+    }
+}
+
 /// Unsure if the font has a problem, because we do not know whether a browser takes it.
 priv fn has(font: u32, all: [Font]) -> Choice {
     let place = Place.Computer { font }
@@ -202,22 +239,27 @@ priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
     false
 }
 
-fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs { Source } fails { Error } {
-    let c = q.character
-    let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
-    let places = Vec.new<Place>()
-    for i in 0..q.families.len() {
-        let found = match q.families[i] {
-            .Project { .. } => { places.push(.Project { listed: i }); continue },
+/// The fonts of a list and the browser's standard font after it, each with its place in the list.
+priv fn places_of(families: Vec<Listed>, weight: i32, slant: i32, all: [Font]) -> Vec<(u64, Place)> needs { Source } fails { Error } {
+    let places = Vec.new<(u64, Place)>()
+    for i in 0..families.len() {
+        let found = match families[i] {
+            .Project { .. } => { places.push((i, .Project { listed: i })); continue },
             .Name { name } => named(all, name, weight, slant)?,
             .Generic { name } => generic(all, name, weight, slant)?,
         }
-        if found is .Some(font) { places.push(.Computer { font }) }
+        if found is .Some(font) { places.push((i, .Computer { font })) }
     }
-    // After the list comes the browser's standard font.
     let standard = named(all, "Times New Roman", weight, slant)?
-    if standard is .None && !q.families.any({ entry => is_known_generic(entry) }) { standard = best(all, "sans", weight, slant)? }
-    if standard is .Some(font) { places.push(.Computer { font }) }
+    if standard is .None && !families.any({ entry => is_known_generic(entry) }) { standard = best(all, "sans", weight, slant)? }
+    if standard is .Some(font) { places.push((families.len(), .Computer { font })) }
+    places
+}
+
+fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs { Source } fails { Error } {
+    let c = q.character
+    let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
+    let places = [place for (_, place) in places_of(q.families, weight, slant, all)?]
 
     for place in places {
         if place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
