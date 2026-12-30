@@ -127,7 +127,7 @@ function compareAgain(picture: unknown[] | null): Result {
   finished = true;
   if (!isSame) {
     if (picture !== null && countsByItself(before, more[0]!, more[1]!, picture)) {
-      result.diagnostics.push(problem("notRepeatable", name, "this frame has other numbers in a text or attribute each time it is made, also without the listener, so the picture depends on the frames before. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
+      result.diagnostics.push(problem("notRepeatable", name, "this frame has other numbers in its ids each time it is made, also without the listener, so the picture depends on the frames before. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
     } else {
       keepForAllFrames(problem("notRepeatable", name, "after it was called, the same frame gave another picture, so the picture depends on the frames before. In Remotion that differs with the number of tabs and the order of the frames", "Do not let it write to a variable at the top of a module. Keep the value in the component with useState(), or use width and height from useVideoConfig(), also to decide which elements are there. If something else counts on there, such as a package that makes ids, remove the listener."));
     }

@@ -128,31 +128,41 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
   return out;
 }
 /**
- * Whether what differs between the four pictures of a frame would also differ if no listener was called. Only a text whose numbers rise by the
- * same step each time counts, and only if all four are written in the same way. A listener was called after the first two and not after the
- * third, so what it counts gives uneven steps. If it cannot be told, the answer is no.
+ * Whether what differs between the four pictures of a frame would also differ if no listener was called. That is only so for the numbers in ids
+ * that something else makes, such as a package: they rise by the same step each time and are written in the same way. A listener was called
+ * after the first two and not after the third, so what it counts gives uneven steps. If it cannot be told, the answer is no.
  */
 export function countsByItself(first: readonly unknown[], second: readonly unknown[], third: readonly unknown[], fourth: readonly unknown[]): boolean {
   const all = [first, second, third, fourth];
   if (all.some(({ length }) => length !== first.length)) return false;
   return first.every((value, at) => {
     const values = all.map((picture) => picture[at]);
-    return values.every((other) => Object.is(other, value)) || hasEvenSteps(values);
+    return values.every((other) => Object.is(other, value)) || onlyIdsRise(values);
   });
 }
-function hasEvenSteps(values: readonly unknown[]): boolean {
+function onlyIdsRise(values: readonly unknown[]): boolean {
   if (!values.every((value) => typeof value === "string")) return false;
   const [pattern, ...others] = values.map((text) => text.replace(/\d+/g, "0"));
   if (others.some((other) => other !== pattern)) return false;
-  const runs = values.map((text) => text.match(/\d+/g) ?? []);
-  return runs[0]!.every((run, at) => {
-    const digits = runs.map((list) => list[at]!);
+  const runs = values.map((text) => [...text.matchAll(/\d+/g)]);
+  return runs[0]!.every(([run], at) => {
+    const found = runs.map((list) => list[at]!);
+    const digits = found.map(([text]) => text);
     if (digits.every((other) => other === run)) return true;
+    if (!found.every(isInId)) return false;
     // "0" and "00" are one number, so the way of writing must stay the same too: without zeros in front, or with one length.
     if (digits.some((one) => /^0\d/.test(one)) && digits.some(({ length }) => length !== run.length)) return false;
     const [a, b, c, d] = digits.map(Number) as [number, number, number, number];
     return Number.isSafeInteger(d) && b > a && b - a === d - c && c - b === d - c;
   });
+}
+/** As in clip1, mask-12, :r3: and url(#a_7). Any other number can be a value: 12, 0.8, -1, 1e5, or the colour #a10. */
+function isInId({ 0: run, index, input }: RegExpExecArray): boolean {
+  const before = input.slice(0, index);
+  const after = input.slice(index + run.length);
+  if (!/([a-z_]|[a-z\d][-_:])$/i.test(before) || /\de-?$/i.test(before) || /^\.\d/.test(after)) return false;
+  const [, hex] = /(?<!url\(["']?)#([\da-f]*)$/i.exec(before) ?? [];
+  return hex === undefined || ![3, 4, 6, 8].includes(`${hex}${run}${/^[\da-z_-]*/i.exec(after)![0]}`.length);
 }
 const TEXT_NODE = Symbol("text");
 const END = Symbol("end");
