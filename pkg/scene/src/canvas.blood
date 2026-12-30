@@ -44,6 +44,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
         }
         return
     }
+    if p.is_on_page(raw) { p.seen += 1 }
     p.commands.push(.PushTransform { matrix: matrix_of([1.0, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]), pure_scale: false })
     p.push_clip(at, "<canvas>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
     p.commands.push(.PushGroup)

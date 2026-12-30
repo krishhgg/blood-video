@@ -88,3 +88,14 @@ test "a canvas has no box of its own yet" {
         assert "$style ${canvas_drawn("$SIZE style=\"$style\"", one())?.1}" == "$style $wanted"
     }
 }
+
+test "the opacity of an inline element around a canvas is reported, if something is on it" {
+    let drawn = bvideo.contract.Drawing { width: 40, height: 30, colors: [RED], shapes: one() }
+    for (place, drawing, wanted) in [("left: 0", drawn.clone(), true), ("left: 2000px", drawn, false), ("left: 0", bvideo.contract.Drawing { width: 40, height: 30, colors: [], shapes: [] }, false)] {
+        let t = Tree.new()
+        t.apply(operations("<div><span style=\"opacity: 0.5\"><canvas $SIZE style=\"position: absolute; top: 0; $place\"></canvas></span></div>"))?
+        t.apply([.SetDrawing { id: 3, drawing: drawing.clone() }])?
+        let reports = [d.feature.clone() for d in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list]
+        assert "$place $reports" == "$place ${if wanted { ["opacity"].to_vec() } else { [] }}"
+    }
+}
