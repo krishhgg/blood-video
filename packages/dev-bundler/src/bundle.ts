@@ -13,9 +13,11 @@ import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, pro
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
+import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
 import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
+import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { packageLines } from "./package-lines.ts";
 import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
@@ -448,7 +450,10 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   const contents = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
   const sizes = new Map<string, number>();
   for (const { inputs } of Object.values(metafile.outputs)) for (const [input, { bytesInOutput }] of Object.entries(inputs)) sizes.set(input, (sizes.get(input) ?? 0) + bytesInOutput);
-  return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), starts: [0], sizes };
+  const script = contents("bundle.js").toString();
+  let map = contents("bundle.js.map").toString();
+  if (Object.keys(metafile.inputs).some(isNodeImport)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT])));
+  return { script, map, styles: contents("bundle.css"), starts: [0], sizes };
 }
 
 const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
@@ -556,16 +561,19 @@ function withoutMark(root: string, message: esbuild.Message): esbuild.Message {
   return marked ? { ...message, location: { ...location, column: Math.max(0, location.column - 3) } } : message;
 }
 
-/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
-async function bundleApart({ root, own }: Context, first: Built, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
-  const { inputs } = first.metafile;
-  // esbuild names an input by its path from the root, or by its namespace and path.
-  const nameOf = (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`);
-  const placeOf = (input: string): Place => {
+/** esbuild names an input by its path from the root, or by its namespace and path. */
+const inputNamesOf = ({ root, own }: Context) => ({
+  nameOf: (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`),
+  placeOf: (input: string): Place => {
     if (!input.startsWith(`${OWN}:`)) return { path: resolve(root, input), namespace: "file", folder: dirname(resolve(root, input)) };
     const path = input.slice(OWN.length + 1);
     return { path, namespace: OWN, folder: dirname(own.file(path)) };
-  };
+  },
+});
+
+/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
+async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"], { styles }: Output, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
+  const { nameOf, placeOf } = inputNamesOf(context);
   const sides = new Sides(inputs, loose, nameOf, placeOf);
   const buildLoose = (refused: Map<string, Explanation>) => build({ contents: sides.looseEntry(), sourcefile: LOOSE_ENTRY }, FRAME.loose(KEYED_JSX_NAME), [sides.loosePlugin(refused)]);
   try {
@@ -581,14 +589,14 @@ async function bundleApart({ root, own }: Context, first: Built, loose: Readonly
       // This build fails, and esbuild adds the position of the path.
       await buildLoose(new Map(refused.map((input) => [input, why(input)])));
     }
-    const [before, parts] = [outputOf(first), [outputOf(looseBuilt), outputOf(strictBuilt)] as const];
-    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs));
+    const parts = [outputOf(looseBuilt), outputOf(strictBuilt)] as const;
+    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs)).filter((input) => !isNodeImport(input));
     if (unknown.length > 0) return [fault(`the builds have different files: ${unknown.join(", ")}`)];
-    if (!before.styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
+    if (!styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles: before.styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
   } catch (error) {
     return failures(error);
   }
@@ -737,8 +745,21 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
+  let first: Output;
+  let always: esbuild.Plugin[] = [];
   try {
     built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
+    first = outputOf(built);
+    const { nameOf, placeOf } = inputNamesOf(context);
+    const inputs = withNodeImports(built.metafile.inputs, placeOf);
+    const kept = new Set([...leadToLazyFiles(inputs)].filter(isOnDisk));
+    always = [nodeImports(inputs, nameOf), keepFiles(kept, inputs, nameOf, placeOf)];
+    if (leadToLazyFiles(built.metafile.inputs).size > 0) {
+      const second = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), always);
+      const unknown = Object.keys(second.metafile.inputs).filter((input) => !isNodeImport(input) && !Object.hasOwn(built.metafile.inputs, input));
+      if (unknown.length > 0) return fail(fault(`the builds have different files: ${unknown.join(", ")}`));
+      first = outputOf(second);
+    }
   } catch (error) {
     return fail(...failures(error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
   }
@@ -762,7 +783,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
     ...publicFiles.outside.map(nameOf).map((file) => outsideRoot(file, { file, line: 1, column: 1 })),
   ];
-  const first = outputOf(built);
   const diagnostics = [
     ...messages,
     ...(await reactDomProblems(root, built.metafile.inputs)),
@@ -784,9 +804,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(root, built.metafile.inputs);
-  const again: Build = (stdin, frame, plugins) => build(stdin, frame, cleaner === null ? plugins : [...plugins, cleaner]);
+  const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
   const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(error)));
-  const output = loose.size === 0 ? await once() : await bundleApart(context, built, loose, start, again);
+  const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, map, styles, starts, sizes } = output;
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));

@@ -43,6 +43,10 @@ The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[f
 - For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
 
+## Packages without side effects
+
+A file that is also loaded with `import()` or `require()` runs only when it is asked for. If a package has `"sideEffects": false`, esbuild 0.28.2 can forget to ask, and a value of the package is undefined. `motionValue` of Motion 15 is an example. So if a project loads an ES module that way, everything is bundled a second time, and the files that lead to such a module are kept. The bundle gets a little larger, and files run that esbuild would otherwise drop. In that bundle, and in the two for loose and strict files, an import of a CommonJS file by a package with `"type": "module"` goes through a small module of ours, because esbuild would otherwise forget that such a package gets all of `module.exports` as the default import, as in Node. Its files then also share one object for `import * as`, except a file that the CommonJS file leads back to: that one gets its own.
+
 ## Project root
 
 The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
@@ -102,6 +106,7 @@ The bundler reports BV1001 to BV1021, BV4009 and BV4010 for the font lock file, 
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.
+- `import * as` differs from Node in two ways, as in every bundle that esbuild 0.28.2 makes. The object has what every object inherits, so `"toString" in all` is true. And two files that import the same CommonJS file this way mostly get two objects with the same values, so they are not `===`.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own.
