@@ -226,7 +226,7 @@ The record keeps its size, and its second field gets a name that fits all of the
 
 It has two parts, which can be written and tested apart:
 
-- **`info(bytes)`** decodes no picture. It gives codec, width and height after rotation, time base, [what the file says about its colours](#what-info-says-about-the-colours), the start of each picture in the order of showing, the length of picture and sound, and whether there is sound. The layout uses it.
+- **`info(bytes)`** reads the descriptions of the tracks and the tables of the pictures, wherever they are in the file. It never reads the pictures, because a file can have several GB. It gives codec, width and height after rotation, time base, [what the file says about its colours](#what-info-says-about-the-colours), the start of each picture in the order of showing, the length of picture and sound, and whether there is sound. The layout uses it.
 - **`picture(bytes, number, kind)`** gives premultiplied sRGB pixels, as `pkg/picture` does. `kind` is 3 or 4, as in the DisplayList, and decides only about the colours. The result is always the same, whatever was asked before.
 
 A picture inside a group needs those before it, so a worker should get neighbouring frames, and the decoder may keep what it has decoded. That may change the speed, never a pixel.
@@ -239,9 +239,10 @@ This is a proposal, and nothing here was recorded. The layout needs it to refuse
 |---|---|
 | matrix, transfer, primaries and range, each with its value or "not named" | The stream and the container do not contradict each other. The code 2, "unspecified", is "not named". |
 | "stream and container say different things" | Both name one of the four, with different values. |
-| "not known" | The parameter sets of the stream are only inside the pictures, or what they say about the colours changes on the way. Also for every codec and container other than H.264 in MP4, until this page describes them. |
+| "not known" | The track has another type than `avc1`, such as `avc3`, or it has several descriptions that do not say the same about the colours. Also for every codec and container other than H.264 in MP4, until this page describes them. |
 
-- **No decoder is needed for H.264 in MP4.** The parameter sets are in the container's description of the track (`avcC`), and what the container says itself is beside them (`colr`). To see whether they change on the way, `info` compares all descriptions of the track, and the parameter sets between the pictures if there are any. It finds those by the length and the type of each unit.
+- **No decoder is needed for H.264 in MP4.** With `avc1`, the parameter sets of the stream are in the description of the track (`avcC`), and what the container says itself is beside them (`colr`). With `avc3` they may be between the pictures. The W3C page on [MP4 as a byte stream](https://www.w3.org/TR/mse-byte-stream-format-isobmff/) names the two types for these two places.
+- **`info` relies on the type.** This is our choice. An `avc1` file can still have a parameter set inside a picture. If it is one that the description does not have, the decoder stops [with an error](#errors) when it reads that picture. It never takes the new one silently.
 - **If only one of the two names a value, that value counts.** This is our choice and was not recorded: the file says it once, and nothing contradicts it.
 - The layout refuses the second and the third answer, and of the first everything that [the table](#colours) does not have.
 
@@ -251,6 +252,7 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 
 - a container, codec or pixel format that we cannot read, by its name
 - a damaged picture, with its time in the file. The one before is never shown instead.
+- a parameter set inside a picture that the description of the track does not have, with the time of that picture in the file
 - a clip that has sound and is not `muted`, as long as there is no mixer (BV7001). A clip without a sound track needs no `muted`.
 - an address on the network
 - `effects`, `onVideoFrame`, and every other prop that would change the picture and is not on this page
@@ -267,4 +269,5 @@ These must be recorded before code depends on them:
 - **Rotation** and pixels that are not square.
 - **Edit lists.** The recorded clip that starts at 0.5 s was not checked for one.
 - **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720, other codecs, how the smaller colour planes are enlarged, and HDR with `toneMapped`.
+- **A new parameter set in an earlier group of pictures.** The decoder starts at the group of the picture that it is asked for, so it does not see one that came before. The later pictures are then read with the description of the track. What the two components show for such a file was not recorded.
 - **Transparent clips.** `OffthreadVideo` needs `transparent` for them.
