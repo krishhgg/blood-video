@@ -51,7 +51,7 @@ priv fn place_items(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> Cells fail
     let widest = 1i64
     for child in boxes[at].children {
         let s = boxes[child].style
-        if s.position == .Absolute { continue }
+        if s.position.is_out() { continue }
         let (column, columns) = span_of(s.place.b, s.place.d, g.columns.len())
         let (row, rows) = span_of(s.place.a, s.place.c, g.rows.len())
         if column is .Some(c) {
@@ -433,7 +433,7 @@ priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, mut 
     }
     if s.height is .Set(.Px(_)) { return .None }
     for child in boxes[at].children {
-        if boxes[child].style.position == .Absolute { continue }
+        if boxes[child].style.position.is_out() { continue }
         if (find_open_image(boxes, child, false, mut l)?) is .Some(image) { return .Some(image) }
     }
     .None
@@ -566,7 +566,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     }
     if write {
         for child in boxes[at].children {
-            if boxes[child].style.position != .Absolute { continue }
+            if !boxes[child].style.position.is_out() { continue }
             l.placed[child].x = inside.x
             l.placed[child].y = inside.y
         }

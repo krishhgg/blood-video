@@ -1862,6 +1862,7 @@ font-family	Arial, revert-rule Foo	1
 font-family	"revert-rule"	1	
 font-family	"revert-rule" Foo	0	
 line-height	-1	0	
+position	fixed	1	
 box-shadow	0 0 -1px red	0	
 vertical-align	baseline	1	
 vertical-align	middle	1	

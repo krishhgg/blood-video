@@ -12,7 +12,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
             let least = 0i64
             let most = 0i64
             for child in boxes[at].children {
-                if boxes[child].style.position == .Absolute { continue }
+                if boxes[child].style.position.is_out() { continue }
                 let (a, b) = outer_widths(boxes, faces, at, child, height, mut l)?
                 least = std.num.max(least, a)
                 most = std.num.max(most, b)

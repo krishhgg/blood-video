@@ -135,6 +135,10 @@ priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v
 /// Whether absolute boxes inside refer to this box.
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.will_change.holds }
 
+/// Whether boxes with `position: fixed` inside refer to this box, and not to the frame. An inline element never holds
+/// them. `testdata/fixed-holders.tsv` has what Chromium does for each property.
+priv fn holds_fixed(s: Style) -> bool { !s.transform.is_empty() || s.will_change.holds }
+
 /// Whether `isolation` or `will-change` makes an inline element a stacking context. A box also is one in other cases.
 priv fn is_isolated(s: Style) -> bool { s.isolates || s.will_change.isolates }
 
@@ -143,17 +147,18 @@ priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() 
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
-    // A box, and the clips for the absolute boxes in it.
-    let next: Vec<(u64, Vec<u64>)> = [(0u64, [])]
-    while (try next.pop()).ok() is .Some((at, around)) {
+    // A box, and the clips for the absolute and the fixed boxes in it.
+    let next: Vec<(u64, Vec<u64>, Vec<u64>)> = [(0u64, [], [])]
+    while (try next.pop()).ok() is .Some((at, around, held)) {
         let s = boxes[at].style
         let within = out[at].clips.clone()
         if s.clips { within.push(at) }
         let around = if at == 0 || holds_absolutes(s) { within.clone() } else { around }
+        let held = if at == 0 || holds_fixed(s) { within.clone() } else { held }
         for child in boxes[at].children {
             // An inline element with `position: relative` has no clip of its own.
             let around = if boxes[child].holder == 0 { around } else { within }
-            let clips = if boxes[child].style.position == .Absolute { around.clone() } else { within.clone() }
+            let clips = match boxes[child].style.position { .Absolute => around.clone(), .Fixed => held.clone(), _ => within.clone() }
             let (x, y) = (out[at].x + placed[child].x, out[at].y + placed[child].y)
             let transform = boxes[child].style.transform
             if transform.is_empty() {
@@ -166,7 +171,7 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
                 let (left, top) = (snap(x), snap(y))
                 out[child] = Site { x: if keeps_x { x - left * PX } else { 0 }, y: if keeps_y { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !(keeps_x && keeps_y) }
             }
-            next.push((child, around.clone()))
+            next.push((child, around.clone(), held.clone()))
         }
     }
     out
@@ -203,7 +208,7 @@ fn Painter.warn_of_will_change(mut p: Painter, will: WillChange, has_parts: bool
 }
 
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || is_isolated(p.boxes[at].style) || p.boxes[at].style.will_change.isolates_box || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].style.position == .Fixed || is_group(p.boxes[at].style) || is_isolated(p.boxes[at].style) || p.boxes[at].style.will_change.isolates_box || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
@@ -440,7 +445,7 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
     let same = 0u64
     while same < wanted.len() && same < p.open.len() && wanted[same] == p.open[same] { same += 1 }
     if same < p.base {
-        p.refuse(at, "position: absolute", "this box reaches out of a box with `overflow: hidden`, from inside a box with opacity", "Give the box with `overflow: hidden` a `position: relative`.")
+        p.refuse(at, if p.boxes[at].style.position == .Fixed { "position: fixed" } else { "position: absolute" }, "this box reaches out of a box with `overflow: hidden`, from inside a box with opacity", "Give the box with `overflow: hidden` a `position: relative`. If this box is fixed, or in a fixed one, remove `overflow: hidden` or the opacity.")
         return
     }
     while p.open.len() > same { p.close_clip() }

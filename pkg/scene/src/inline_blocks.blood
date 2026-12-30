@@ -13,7 +13,7 @@ priv struct Holders {
 }
 
 /// Whether a child is out of the way of lines and blocks: `display: none`, or an absolute box.
-priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Absolute }
+priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position.is_out() }
 
 /// Whether an element holds other parts of a line.
 priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && n.text != "img" && n.text != "br" }
@@ -181,7 +181,7 @@ priv fn check_holders(t: Tree, children: Vec<(u64, Style)>, holders: Vec<u64>, a
     let is_closed = false
     let nth = 0u64
     for (place, style) in children {
-        if style.position == .Absolute { continue }
+        if style.position.is_out() { continue }
         let n = t.node(place)
         let is_holder = nth < holders.len() && holders[nth] == place
         if is_holder { nth += 1 }
