@@ -1114,7 +1114,6 @@ void bvjs_close(uint64_t handle) {
 
 /* ---- loading ---- */
 
-/* Also with a cache, so that a bundle does not depend on having one. */
 static int32_t refuse_source(Host *h, size_t len) {
     snprintf(h->text, sizeof h->text, BV_SOURCE_TOO_LARGE, len, h->limits.source);
     return set_error(h, BVJS_BAD_INPUT, h->text);
@@ -1174,11 +1173,7 @@ int32_t bvjs_load(uint64_t handle, uint64_t id) {
     if (!cache) {
         return set_error(h, BVJS_BAD_CACHE, "the cache was closed");
     }
-    if (cache->source_len > h->limits.source) {
-        rc = refuse_source(h, cache->source_len);
-        drop_cache(cache);
-        return rc;
-    }
+    /* max_source_bytes bounds the parser, and nothing is parsed here. */
     begin_turn(h, LOAD_TURN, 0);
     JSValue result = read_cache(h, cache);
     if (!JS_IsException(result)) {

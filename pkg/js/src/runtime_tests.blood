@@ -318,12 +318,7 @@ test "code over the size limit is refused before it is parsed" {
         // The project may catch it, and the runtime stays usable.
         assert outcome(mut rt, "try { eval(')'.repeat(101)) } catch {}")? == "ok"
         assert outcome(mut rt, "try { new Function(')'.repeat(101)) } catch {}")? == "ok"
-        // A cache does not get around it.
-        let maker = Runtime.open(Config {})?
-        defer Runtime.close(move maker)
-        let cache = maker.compile("test.js", over)?
-        defer Cache.close(move cache)
-        assert try { rt.load(cache)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        assert try { rt.load_source("test.js", over)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
         for (code, start) in [
             ("eval(')'.repeat(101))", "RangeError: ${reason}"),
             ("(0, eval)(')'.repeat(101))", "RangeError: ${reason}"),
@@ -342,26 +337,37 @@ test "code over the size limit is refused before it is parsed" {
     }
 }
 
-test "a cache counts towards the size limit of the runtime that loads it" {
+test "a cache may be larger than the size limit, but the same text for new Function may not" {
     provide { Engine } {
-        let fits = "bloodVideo.onFrame(function f() { return new Uint8Array([String(f).length]) })"
-        let over = "$fits "
-        let limit = fits.len()
+        let source = r#"
+            bloodVideo.onFrame(function draw(frame) {
+                if (frame === 0) {
+                    try {
+                        new Function(String(draw));
+                        return new Uint8Array([0]);
+                    } catch (e) {
+                        const right = /^the source has \d+ bytes, more than the limit of 100 \(max_source_bytes\)$/.test(e.message);
+                        return new Uint8Array([e instanceof RangeError && right ? 1 : 2]);
+                    }
+                }
+                return new Uint8Array([frame, String(draw).length % 251, new Function("return 7")()]);
+            });
+        "#
         let large = Runtime.open(Config {})?
         defer Runtime.close(move large)
-        let fits_cache = large.compile("a.js", fits)?
-        defer Cache.close(move fits_cache)
-        let over_cache = large.compile("a.js", over)?
-        defer Cache.close(move over_cache)
-        // A runtime with a smaller limit gets only the one that fits.
-        large.load(over_cache)?
-        large.load(fits_cache)?
-        let small = Runtime.open(Config { max_source_bytes: limit })?
+        let cache = large.compile("a.js", source)?
+        defer Cache.close(move cache)
+        let small = Runtime.open(Config { max_source_bytes: 100 })?
         defer Runtime.close(move small)
-        let reason = "the source has ${limit + 1} bytes, more than the limit of $limit (max_source_bytes)"
-        assert try { small.load(over_cache)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
-        small.load(fits_cache)?
-        assert small.render(0, 0.0)? == large.render(0, 0.0)?
+        let reason = "the source has ${source.len()} bytes, more than the limit of 100 (max_source_bytes)"
+        assert try { small.load_source("a.js", source)?; "" } catch { Error.BadInput { reason: found } => found, e => fail e } == reason
+        large.load(cache)?
+        small.load(cache)?
+        assert large.render(0, 0.0)? == [0u8]
+        assert small.render(0, 0.0)? == [1u8]
+        let next = small.render(5, 0.0)?
+        assert next == large.render(5, 0.0)?
+        assert next.len() == 3 && next[0] == 5 && next[2] == 7
     }
 }
 
