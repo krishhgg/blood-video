@@ -82,6 +82,7 @@ const RANGE = `${VERSION}(?:(?: | - | ?\\|\\| ?)${VERSION})*`;
 const PLAIN_VERSION = new RegExp(`^(?:(?:workspace:|npm:(?:@[\\w.-]+/)?[\\w.-]+@)?${RANGE}|workspace:[~^])$`);
 const PLAIN_PATH = /^(?:[\w.-]+\/)*[\w.-]+$/;
 
+export const isPackageName = (value: unknown): value is string => typeof value === "string" && /^(@[\w.~-]+\/)?[\w.~-]+$/.test(value);
 export const isPlainVersion = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && PLAIN_VERSION.test(value);
 
 /** Where the nearest package.json lists the package, for an import in `from`. Above the root, only that of a workspace or of an installed package counts. */

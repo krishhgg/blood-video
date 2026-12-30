@@ -20,6 +20,7 @@ import { explainMissing, isPlainVersion } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { oldReactIs } from "./old-react-is.ts";
 import { packageLines } from "./package-lines.ts";
 import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
@@ -859,6 +860,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...(await silentProblems(root, built.metafile.inputs)),
     ...(await windowProblems(root, inputNames, first)),
+    ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
 
