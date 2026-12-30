@@ -235,3 +235,14 @@ export const NAMES: [code: string, answer: unknown][] = [
   ["(() => { const all = Object.getOwnPropertyNames(window); return [all.includes('Array'), all.includes('fetch'), all.includes('localStorage'), all.includes('innerWidth'), all.includes('document'), all.includes('NaN'), all.includes('addEventListener'), all.includes('toString'), all.includes('madeUp'), new Set(all).size === all.length]; })()", [true, true, true, true, true, true, false, false, false, true]],
   ["(window.madeUp = 1, globalThis.madeUpToo = 1, [Object.getOwnPropertyNames(window).filter((name) => name.startsWith('madeUp')).sort(), delete window.madeUp, delete window.madeUpToo, Object.getOwnPropertyNames(window).some((name) => name.startsWith('madeUp'))])", [["madeUp", "madeUpToo"], true, true, false]],
 ];
+/**
+ * What packages ask while they load, and a browser does not have, or answers without a page: core-js, paper and "@react-three/fiber".
+ * https://wicg.github.io/is-input-pending/#dom-scheduling-isinputpending: nobody touches the page.
+ */
+export const NOT_THERE: [code: string, answer: unknown][] = [
+  ["[typeof navigator.scheduling.isInputPending, navigator.scheduling.isInputPending(), navigator.scheduling.isInputPending({ includeContinuous: true }), navigator.scheduling.isInputPending.length]", ["function", false, false, 0]],
+  // https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has the four.
+  ["['CSSRuleList', 'HTMLCollection', 'NamedNodeMap', 'StyleSheetList', 'NodeList', 'DOMTokenList'].map((name) => typeof window[name].prototype.values)", ["undefined", "undefined", "undefined", "undefined", "function", "function"]],
+  ["Object.getOwnPropertyNames(window).filter((name) => /^[A-Z]/.test(name) && name !== 'Array' && window[name]?.prototype?.[Symbol.iterator] === Array.prototype.values).filter((name) => new Set(['keys', 'values', 'entries', 'forEach'].map((part) => part in window[name].prototype && window[name].prototype[part] === Array.prototype[part])).size !== 1)", []],
+  ["[document.get, document.documentMode, 'get' in document, 'cookie' in document, 'styleSheets' in document, 'ontouchstart' in document]", [null, null, false, true, true, false]],
+];

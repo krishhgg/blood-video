@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import * as asked from "./questions.ts";
 
 const { HEARD, LOADING } = asked;
-const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED, ...asked.IN_BODY, ...asked.CODING, ...asked.LISTS, ...asked.CUES, ...asked.NAMES];
+const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED, ...asked.IN_BODY, ...asked.CODING, ...asked.LISTS, ...asked.CUES, ...asked.NAMES, ...asked.NOT_THERE];
 
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
@@ -24,8 +24,9 @@ function inPage(questions, loading) {
   const nameOf = (target) => (target === window ? "window" : target === document ? "document" : "other");
   for (const type of loading) for (const target of [window, document]) target.addEventListener(type, (event) => heard.push(`${event.type} ${nameOf(event.target)} ${nameOf(event.currentTarget)}`));
   const documentMethods = [];
+  const documentValues = [];
   for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
-    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
+    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor") (typeof Object.getOwnPropertyDescriptor(from, name).value === "function" ? documentMethods : documentValues).push(name);
   }
   // What each object of `navigator` has itself, and null for a function.
   const inNavigator = {};
@@ -34,6 +35,7 @@ function inPage(questions, loading) {
     inNavigator[name] = typeof value === "object" && value !== null ? Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter((part) => part !== "constructor").sort() : null;
   }
   const lists = kindsOfLists();
+  const iterable = lists.filter((name) => window[name].prototype.values === Array.prototype.values);
   // Before the questions, because they change something. Without the names that every object has.
   const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
@@ -44,8 +46,8 @@ function inPage(questions, loading) {
   }
   const inherited = [...new Set([...kinds.functions, ...kinds.values, ...kinds.attributes, ...kinds.readOnly])].filter((name) => !Object.hasOwn(window, name)).sort();
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
-  for (const list of [...Object.values(kinds), documentMethods]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, lists, inherited, ...kinds };
+  for (const list of [...Object.values(kinds), documentMethods, documentValues]) list.sort();
+  const facts = { isSecure: isSecureContext, answers, documentMethods, documentValues, inNavigator, lists, iterable, inherited, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -144,9 +146,15 @@ ${lines(facts.inherited)}\`;
 /** Classes whose prototype has the iterator of an array. */
 export const WINDOW_LISTS = \`
 ${lines(facts.lists)}\`;
+/** Those of them that also have \`keys\`, \`values\`, \`entries\` and \`forEach\`. The others have none of the four. */
+export const WINDOW_ITERABLE = \`
+${lines(facts.iterable)}\`;
 /** The functions of \`document\`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
 export const DOCUMENT_METHODS = \`
 ${lines(facts.documentMethods).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)/g, "$&.")}\`;
+/** What else \`document\` has. */
+export const DOCUMENT_VALUES = \`
+${lines([...new Set(facts.documentValues)])}\`;
 `;
   const of = (is) => Object.keys(open.parts).filter((name) => open.parts[name].is === is).sort();
   // Not the number of cores, because navigator.ts has one of our own.
