@@ -146,12 +146,13 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
     if now.is_there {
         for name in names {
             // Also where the value at this moment does nothing.
-            if name == "opacity" || name == "transform" { s.is_lifted = true }
-            if name == "transform" { s.holds_children = true }
+            let moves = name == "transform" || name == "translate" || name == "rotate" || name == "scale"
+            if name == "opacity" || moves { s.is_lifted = true }
+            if moves { s.holds_children = true }
         }
     }
     let .Some(p) = now.at else { return }
-    let old = s.text.color
+    let (old, old_wide) = (s.text.color, s.text.wide.clone())
     let colors_move = names.contains("color")
     // The others can depend on the colour.
     names.sort_by_key({ name => name != "color" })
@@ -179,14 +180,14 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         if !done { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: $name", "the values between these keyframes are not supported", source, "Give the keyframes values of the same kind, or compute them from useCurrentFrame().") }
         if !s.motion[0].moved.contains(name) { s.motion[0].moved.push(name.clone()) }
     }
-    if (try { renew_colors(mut s, old)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a gradient with `currentcolor` cannot change with this animation", source, "Write the colours into the gradient.") }
+    if (try { renew_colors(mut s, old, old_wide)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a gradient or a mixed colour with `currentcolor` cannot change with this animation", source, "Write the colours out, without `currentcolor`.") }
 }
 
 /// What a keyframe says for this element.
 priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, parent: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Stop {
     let frame = o.k.frames[i]
     let c = cascade_from(o.base.clone(), o.units)
-    c.color = parent.text.color
+    c.color = parent.text.wide.clone()
     c.size = parent.text.size
     c.has_size = parent.text.has_size
     c.weight = parent.text.weight

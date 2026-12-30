@@ -324,7 +324,11 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.back.places_y != b.back.places_y { out.push("background-position-y") }
     if a.back.sizes != b.back.sizes && (a.back.sizes.len() > 1 || b.back.sizes.len() > 1 || has_between(a.back.size(), b.back.size())) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
-    if a.transform != b.transform { out.push("transform") }
+    // `transform` of the style has all four in one list.
+    if a.moves.translate != b.moves.translate { out.push("translate") }
+    if a.moves.rotate != b.moves.rotate { out.push("rotate") }
+    if a.moves.scale != b.moves.scale { out.push("scale") }
+    if a.moves.list != b.moves.list { out.push("transform") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }
     out
 }

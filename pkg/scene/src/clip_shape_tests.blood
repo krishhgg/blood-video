@@ -81,7 +81,7 @@ test "the shapes between two keyframes are those of Chromium" {
 test "clip-path" {
     assert clip_of("none") == [] && styled("clip-path: circle(); clip-path: initial").clip == []
     assert clip_of("circle(5px)") == clip_of("CIRCLE(5PX at center)")
-    for wrong in ["polygon(0 0, 5px 5px, 0 5px)", "path(\"M0 0\")", "url(#a)", "content-box", "inset(0) border-box", "rect(0 5px 5px 0)"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
+    for wrong in ["polygon(0 0, 5px 5px, 0 5px)", "path(\"M0 0\")", "url(#a)", "content-box", "inset(0) border-box", "rect(0 5px 5px 0)", "inset(0 round calc(infinity * 1px))"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
     // It is not inherited, and has no shape between two kinds.
     assert !can_mix_clips(clip_of("circle(5px)"), clip_of("ellipse(5px 5px)")) && !can_mix_clips([], clip_of("inset(0)"))
 }

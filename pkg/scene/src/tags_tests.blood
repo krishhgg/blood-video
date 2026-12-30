@@ -145,7 +145,7 @@ test "lists, links and italic text are as in Chromium" {
 
 test "own values win, and what they count from is the parent" {
     let found = Findings { list: [] }
-    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3) }
+    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3), wide: old_srgb(1, 2, 3, 1.0) }
     // Not twice as large as the heading would be.
     assert tag_style("h1", parent, "font-size: 3em; margin-bottom: 1em", mut found).text.size == 30.0
     assert tag_style("h1", parent, "font-size: 150%", mut found).text.size == 15.0

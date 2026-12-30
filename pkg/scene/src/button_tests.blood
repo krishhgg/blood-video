@@ -29,7 +29,7 @@ test "a button without a border of its own is reported once, with what to write"
 
 test "a button starts with its own text style, and a border alone is black" {
     let found = Findings { list: [] }
-    let parent = TextStyle { size: 30.0, weight: 700, color: color(1, 2, 3), align: .Right, letter_spacing: 4.0 }
+    let parent = TextStyle { size: 30.0, weight: 700, color: color(1, 2, 3), wide: old_srgb(1, 2, 3, 1.0), align: .Right, letter_spacing: 4.0 }
     let s = tag_style("button", parent, "border-style: solid", mut found)
     // The computed value is written as 13.3333px. In Chromium, 30000em of it are 400000 px and not 399999.
     assert s.text.size == (40.0f64 / 3.0).to_f32().to_f64() && s.text.weight == 400 && s.text.color == BLACK && s.text.align == .Center && s.text.letter_spacing == 0.0
