@@ -219,6 +219,11 @@ def check_sound(path, rate, wanted, codec="opus"):
     samples = array("f", wave.stdout)
     if sys.byteorder != "little":
         samples.byteswap()
+    return compare_sound(samples, flash, wanted)
+
+
+def compare_sound(samples, flash, wanted):
+    """Compares decoded samples with those that went in. `flash` is when the picture of the tone is shown."""
     channels = [samples[c :: wanted[1]] for c in range(wanted[1])]
     count = len(wanted[2][0])
     if len(channels[0]) != count:
