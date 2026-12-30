@@ -18,6 +18,7 @@
 //  - A film with a flash and a click in the first, the middle and the last frame: the flashes are in exactly these pictures, each click begins at
 //    most 1 sample beside its picture, both tracks are 3 s long, and 1, 4 and 8 workers give the same bytes. ffmpeg decodes both.
 //  - A film with trims, a loop, a volume that changes and another speed has the samples that follow from its files, see tools/check-video.
+//  - A loop whose trimAfter is behind the end of its file is an error (BV7003), and no video appears.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
 // Exit code: 0 passed, 1 failed.
@@ -331,6 +332,18 @@ async function settings() {
   return soundProblems(soundOf(video), wanted);
 }
 
+/** The mixer finds this error, and only when it has read the file. */
+async function tooLong() {
+  const at = join(folder, "too-long");
+  mkdirSync(at);
+  const { status, stdout } = await render(SOUND, "TooLong", join(at, "film.webm"), "--json");
+  const found = JSON.parse(stdout).diagnostics.map((d) => `${d.severity} ${d.code} ${d.feature}`);
+  const problems = [];
+  if (status !== 1 || !isDeepStrictEqual(found, ["error BV7003 <Audio trimAfter>"])) problems.push(`the exit code is ${status}, with ${found.join(", ")}`);
+  if (readdirSync(at).length > 0) problems.push(`these files appeared: ${readdirSync(at).join(", ")}`);
+  return problems;
+}
+
 /** An older file stays if the render may not replace it, and after Ctrl-C. A whole render replaces it. */
 async function olderVideo() {
   const at = join(folder, "older");
@@ -445,6 +458,7 @@ try {
       await part("a video of a film with sound", withSound);
       await part("clicks and flashes together", clicks);
       await part("trims, a loop, a volume that changes and a speed", settings);
+      await part("a loop that is longer than its file", tooLong);
     }
   }
 } finally {

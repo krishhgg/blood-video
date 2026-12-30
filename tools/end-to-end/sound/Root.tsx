@@ -1,4 +1,4 @@
-// Two films of three seconds with sounds. end-to-end.mjs knows at which sample each of them has to be heard.
+// Films of three seconds with sounds. end-to-end.mjs knows at which sample each of them has to be heard.
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Composition, Sequence, staticFile, useCurrentFrame } from "remotion";
 
@@ -34,11 +34,15 @@ const Settings = () => (
   </AbsoluteFill>
 );
 
+/** The file has only 15 frames. What Remotion does in the second round was not recorded, so this is an error. */
+const TooLong = () => <Audio src={staticFile("music.wav")} loop trimAfter={20} />;
+
 const film = { width: 640, height: 360, fps: 30, durationInFrames: 90 };
 
 export const Root = () => (
   <>
     <Composition id="Clicks" component={Clicks} {...film} />
     <Composition id="Settings" component={Settings} {...film} />
+    <Composition id="TooLong" component={TooLong} {...film} />
   </>
 );
