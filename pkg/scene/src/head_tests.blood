@@ -172,3 +172,24 @@ test "the warning about classes knows the rules of document.head and of a style 
     assert names_without_rule(with_styles([".missing {}"]))? == "a"
     assert names_without_rule(with_styles([]))? == "a missing"
 }
+
+test "the warning about unseen style sheets goes away only if some arrive, in every order of the workers" {
+    let code: fn(Classes, bool) -> str = { c, can_grow => if c.warning(can_grow) is .Some(d) { d.code.clone() } else { "" } }
+    let sheets = Sheets.read([("a.css", ".project {}")], true, 64, 36)
+    let trees: Vec<Tree> = []
+    for ops in [with_styles([]), with_styles([".a {}"]), head_with([[".a {}"]])] {
+        let t = Tree.new()
+        t.apply(ops)?
+        trees.push(move t)
+    }
+    let seen: Vec<str> = []
+    for (first, second) in [(0u64, 1u64), (0, 2), (2, 0)] {
+        let one = Classes.new()
+        let two = Classes.new()
+        one.look(trees[first], 0, sheets, lay_out(trees[first], [], [], 64, 36, sheets).own_sheets)
+        two.look(trees[second], 1, sheets, lay_out(trees[second], [], [], 64, 36, sheets).own_sheets)
+        one.join(two)
+        seen.push(code(one, true).clone())
+    }
+    assert seen == ["BV2014", "", ""]
+}

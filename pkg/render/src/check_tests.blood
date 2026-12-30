@@ -465,3 +465,20 @@ test "a transition is an error only if a value changes from one frame to the nex
         }
     }
 }
+
+test "the warning about unseen style sheets stays away if the script sends one, at any number of workers" {
+    let box = element(1, "div", [("height", "36px")], [])
+    let head = "writer.create(2, 'head', null); writer.create(3, 'style', null); writer.createText(4, '.a { color: red }'); writer.insert(4, 3, 0); writer.insert(3, 2, 0); writer.insert(2, 0, 1);"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        // The second one has it from a late frame on. The third one has no head at all.
+        let nothing: Vec<str> = []
+        for (change, wanted) in [("if (frame === 0) { $head }", nothing.clone()), ("if (frame === 13) { $head }", nothing.clone()), ("", ["BV2014 style sheets -/0"].to_vec())] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str("// insertRule\n${scripted(box, change)}"), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            for workers in [1u64, 2, 4, 8] { assert short(looked(p, Composition { time: .FollowsVideo, ..film(20)? }, 0, 19, workers)?) == wanted }
+        }
+    }
+}
