@@ -168,6 +168,10 @@ test "shadows, transforms and origins" {
         Shadow { x: 1.0, y: 2.0, blur: 0.0, spread: 0.0, color: color(255, 0, 0) },
         Shadow { x: 0.0, y: -3.0, blur: 4.0, spread: 5.0, color: color(0, 0, 255) },
     ]
+    let light = Shadow { x: 0.0, y: 1.0, blur: 2.0, spread: 0.0, color: color(255, 0, 0), is_inset: true }
+    for value in ["inset 0 1px 2px red", "0 1px 2px red inset", "red inset 0 1px 2px", "inset red 0 1px 2px", "red 0 1px 2px INSET"] { assert styled("box-shadow: $value").shadows == [light] }
+    assert styled("box-shadow: 0 1px 2px red, inset 0 1px 2px red").shadows.map({ c => c.is_inset }) == [false, true]
+    for value in ["inset", "inset red", "inset inset 0 1px red", "0 inset 1px red", "0 1px red 2px", "red 0 1px red", "inset 0 1px -2px red", "0 1px,"] { assert refusals("box-shadow: $value") == ["BV2002"] }
     let s = styled("transform: translate(1px) translateY(2%) scale(2) scaleX(50%) rotate(1turn) skewY(3deg) matrix(1, 2, 3, 4, 5, 6)")
     assert s.transform == [
         Transform.Translate { x: .Px(1.0), y: .Px(0.0) }, .Translate { x: .Px(0.0), y: .Percent(2.0) }, .Scale { x: 2.0, y: 2.0 },
@@ -199,7 +203,7 @@ test "elements start as in the page of a Remotion project" {
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
     assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
-    assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("box-shadow: inset 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without var().
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
     assert refusals("--a: 3px; width: var(--a)") == ["BV2002"]

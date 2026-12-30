@@ -431,6 +431,11 @@ priv fn is_unsteady(m: [f64; 6], blur: f64, width: f64, height: f64) -> bool {
 /// Whether upright edges stay upright, or lie level after a quarter turn.
 priv fn is_upright(m: [f64; 6]) -> bool { (m[1] == 0.0 && m[2] == 0.0) || (m[0] == 0.0 && m[3] == 0.0) }
 
+/// Whether an inset shadow without a blur has an edge inside of the box: it has a hole, which does not cover the box.
+priv fn has_sharp_edge(c: Shadow, box: bvideo.contract.Rect) -> bool {
+    c.is_inset && c.blur == 0.0 && c.color.a > 0.0 && std.f64.min(box.width.to_f64(), box.height.to_f64()) > 2.0 * c.spread && c.spread + std.f64.max(c.x.abs(), c.y.abs()) > 0.0
+}
+
 priv fn tangent(degrees: f64) -> f64 {
     let (s, c) = sin_cos(degrees)
     s / c
@@ -454,15 +459,11 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if !p.is_decoration_seen(at, has_background) { return }
     if p.is_on_page(p.reach(at)) { p.seen += 1 }
     let shape = p.shape(at)
-    if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
-        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
-    }
-    if s.shadows.any({ c => c.color.a > 0.0 && is_unsteady(p.map(), c.blur, w + 2.0 * c.spread, h + 2.0 * c.spread) }) && p.is_on_page(p.reach(at)) {
-        p.found.warning("BV5013", "box-shadow", "the blur is large for this box, so the picture may differ. Look at the shadow: it can be lighter or darker", p.boxes[at].source.clone(), "Use a smaller blur, below 115px after all scales, or a box that is not turned and has both sides more than three times as long as the blur.")
-    }
+    p.check_shadows(at, w, h)
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
         let c = s.shadows[s.shadows.len() - 1 - i]
+        if c.is_inset { continue }
         p.commands.push(.BoxShadow { shape, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), spread: f(c.spread), color: c.color, opaque_box: is_opaque(s.background) })
     }
     if is_empty { return }
@@ -478,8 +479,38 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
     if has_background && !is_under { p.commands.push(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) }
     if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g) }
+    p.inset_shadows(at)
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
+}
+
+/// Warns about the shadows of a box of this size that can look different in Chromium.
+fn Painter.check_shadows(mut p: Painter, at: u64, width: f64, height: f64) {
+    let shadows = [c for c in p.boxes[at].style.shadows if c.color.a > 0.0]
+    if shadows.is_empty() || !p.is_on_page(p.reach(at)) { return }
+    let (m, inside) = (p.map(), p.inside(at))
+    if shadows.any({ c => c.blur > 0.0 }) && is_stretched(m) {
+        p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
+    }
+    // The box with its spread, or the hole.
+    if shadows.any({ c => if c.is_inset { is_unsteady(m, c.blur, inside.rect.width.to_f64() - 2.0 * c.spread, inside.rect.height.to_f64() - 2.0 * c.spread) } else { is_unsteady(m, c.blur, width + 2.0 * c.spread, height + 2.0 * c.spread) } }) {
+        p.found.warning("BV5013", "box-shadow", "the blur is large for this box, so the picture may differ. Look at the shadow: it can be lighter or darker", p.boxes[at].source.clone(), "Use a smaller blur, below 115px after all scales, or a box that is not turned and has both sides more than three times as long as the blur.")
+    }
+    if !is_upright(m) && inside.radii == SQUARE_RADII && shadows.any({ c => has_sharp_edge(c, inside.rect) }) {
+        p.found.warning("BV5013", "box-shadow", "the element is turned or skewed, and its inset shadow has no blur, so the picture may differ. Look at the edges of the shadow: they can be lighter or darker", p.boxes[at].source.clone(), "Give the shadow a blur, the box round corners, or use a border.")
+    }
+}
+
+/// Those inside of a box, in its padding box. The first one is on top.
+fn Painter.inset_shadows(mut p: Painter, at: u64) {
+    if !p.boxes[at].style.shadows.any({ c => c.is_inset }) { return }
+    let shape = p.inside(at)
+    if shape.rect.width <= 0.0 || shape.rect.height <= 0.0 { return }
+    let all = p.boxes[at].style.shadows.clone()
+    for i in 0..all.len() {
+        let c = all[all.len() - 1 - i]
+        if c.is_inset { p.commands.push(.InsetShadow { shape, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), spread: f(c.spread), color: c.color }) }
+    }
 }
 
 /// What a background fills. Under an opaque and round border it ends in the middle of the border, so that it
@@ -735,6 +766,7 @@ fn Painter.reach(p: Painter, at: u64) -> Extent { with_shadows(p.raw(at, Edges {
 priv fn with_shadows(raw: Extent, shadows: Vec<Shadow>) -> Extent {
     let all = raw
     for c in shadows {
+        if c.is_inset { continue }
         // The blur ends after three standard deviations.
         let reach = c.spread + 1.5 * c.blur
         all = Extent { left: std.f64.min(all.left, raw.left + c.x - reach), top: std.f64.min(all.top, raw.top + c.y - reach), right: std.f64.max(all.right, raw.right + c.x + reach), bottom: std.f64.max(all.bottom, raw.bottom + c.y + reach) }
@@ -876,7 +908,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
                 if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
             }
             // A shadow of nothing is nothing, unless it is larger.
-            let shadows = [c for c in s.shadows if c.color.a > 0.0 && (has_size || c.spread > 0.0)]
+            let shadows = [c for c in s.shadows if c.color.a > 0.0 && (has_size || (c.spread > 0.0 && !c.is_inset))]
             if !shadows.is_empty() && p.is_on_page(with_shadows(place, shadows)) { p.found.error("BV5010", "box-shadow", "it is not supported on an inline element", source, "Make the element a flex item.") }
         }
     }

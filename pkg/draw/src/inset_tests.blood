@@ -126,6 +126,15 @@ test "an inset shadow that nobody can see costs nothing, and one without a hole 
     }
 }
 
+test "an inset shadow of 300 px over the whole picture has the bytes of Chromium" {
+    provide { std.tasks.PoolTasks } {
+        // Of the pixels of a page of 1920 by 1080 px, white, with `box-shadow: inset 0 0 300px #000` on a box as large as it,
+        // recorded on Linux x86-64.
+        let list = small(1920, 1080, [fill(box(0.0, 0.0, 1920.0, 1080.0), 0xffffff), .InsetShadow { shape: rounded(box(0.0, 0.0, 1920.0, 1080.0), 0.0, 0.0, 0.0, 0.0), offset: at(0.0, 0.0), blur: 300.0, spread: 0.0, color: hex(0, 1.0) }])
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(list, [])?.bytes)) == "076708bdff214ab90621b6e53b556b613b6c5d8eeb943bb10b580ab6222d9e3d"
+    }
+}
+
 test "wild inset shadows neither crash nor leave a colour stronger than its alpha" (seed: u64) {
     provide { std.tasks.PoolTasks } {
         let r = std.rand.seeded(seed)
