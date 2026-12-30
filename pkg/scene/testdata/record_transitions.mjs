@@ -21,7 +21,7 @@ const SPREADS = ["normal", "center", "flex-end", "space-between"];
 /** Longhands of what the package reads. The first value is the initial one, unless it is `none` of these. */
 const LONG = {
   color: ["red", "#0f06", "black", "currentcolor", "transparent"], "font-size": ["16px", "20px", "2em", "50%"], "font-weight": ["normal", "bold", "300"], "font-family": ["A", "B", "A, B"], "font-kerning": ["auto", "none", "normal"],
-  "line-height": ["normal", "2", "1.5", "30px", "200%"], "letter-spacing": ["normal", "0", "1px", "0.1em"], "text-align": ["start", "center", "right"], "white-space": ["normal", "nowrap"],
+  "line-height": ["normal", "2", "1.5", "30px", "200%"], "letter-spacing": ["normal", "0", "1px", "0.1em", "5%", "0%", "calc(5% + 1px)"], "text-align": ["start", "center", "right"], "white-space": ["normal", "nowrap"],
   display: ["block", "inline", "flex"], position: ["static", "relative", "absolute"], "z-index": ["auto", "0", "1", "-2"], "box-sizing": ["content-box", "border-box"],
   width: ["auto", ...EXTENTS], height: ["auto", ...EXTENTS], "min-width": ["auto", ...EXTENTS], "min-height": ["auto", ...EXTENTS], "max-width": ["none", ...EXTENTS], "max-height": ["none", ...EXTENTS],
   "margin-top": OFFSETS, "margin-left": OFFSETS, "padding-right": EXTENTS, "padding-bottom": EXTENTS, top: OFFSETS, right: OFFSETS, bottom: OFFSETS, left: OFFSETS,
@@ -30,6 +30,7 @@ const LONG = {
   "justify-content": SPREADS, "align-content": SPREADS, "align-items": ["normal", "center", "flex-end"], "align-self": ["auto", "center", "stretch"],
   overflow: ["visible", "hidden"], opacity: ["1", "0.5", "0"], "background-color": COLORS, "background-image": ["none", "linear-gradient(red, blue)", "linear-gradient(blue, red)", "linear-gradient(90deg, #111, #222 30%)"],
   "aspect-ratio": ["auto", "1", "2 / 2", "16 / 9", "0 / 1"],
+  "-webkit-text-stroke-color": ["currentcolor", "red", "#0f06", "transparent"], "-webkit-text-stroke-width": ["0", "1px", "1.5px", "thin", "0.1em"],
   "-webkit-text-fill-color": ["red", "#0f06", "currentcolor", "lime"], "background-clip": ["border-box", "text"],
   "background-size": ["auto", "20px", "20px 10%", "auto 10%", "50% auto", "0", "cover", "contain", "calc(10% + 3px) 4px"], "background-position-x": ["0%", "10px", "right", "calc(10% + 3px)", "0px"], "background-position-y": ["0%", "10px", "bottom", "-20%"], "background-repeat": ["repeat", "no-repeat", "repeat-x"],
   "box-shadow": ["none", "1px 2px 3px red", "0 0 4px", "1px 2px 3px red, 5px 5px blue"], transform: ["none", "scale(2)", "translate(10%, 2px)", "translate(0)", "rotate(30deg)", "scale(2) rotate(30deg)", "scale(1)"], "transform-origin": ["50% 50%", "0 0", "left"],

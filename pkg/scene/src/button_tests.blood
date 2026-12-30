@@ -29,17 +29,17 @@ test "a button without a border of its own is reported once, with what to write"
 
 test "a button starts with its own text style, and a border alone is black" {
     let found = Findings { list: [] }
-    let parent = TextStyle { size: 30.0, weight: 700, color: color(1, 2, 3), align: .Right, letter_spacing: 4.0 }
+    let parent = TextStyle { size: 30.0, weight: 700, color: color(1, 2, 3), align: .Right, letter_spacing: Length.Px(4.0) }
     let s = tag_style("button", parent, "border-style: solid", mut found)
     // The computed value is written as 13.3333px. In Chromium, 30000em of it are 400000 px and not 399999.
-    assert s.text.size == (40.0f64 / 3.0).to_f32().to_f64() && s.text.weight == 400 && s.text.color == BLACK && s.text.align == .Center && s.text.letter_spacing == 0.0
+    assert s.text.size == (40.0f64 / 3.0).to_f32().to_f64() && s.text.weight == 400 && s.text.color == BLACK && s.text.align == .Center && s.text.letter_spacing == .Px(0.0)
     assert s.border.a.width == 2 && s.border.a.color == BLACK && s.is_button && s.border_box
     assert tag_style("button", parent, "border: none; box-sizing: revert", mut found).border_box && !tag_style("div", parent, "box-sizing: revert", mut found).border_box
     // Its border does not follow its text, unless a `border` starts anew.
     assert tag_style("button", parent, "color: red; border-style: solid", mut found).border.a.color == BLACK
     assert tag_style("button", parent, "color: red; border: 1px solid", mut found).border.a.color == color(255, 0, 0)
     let reset = tag_style("button", parent, "border: 0 solid; font: inherit; color: inherit; letter-spacing: inherit", mut found)
-    assert reset.text.size == 30.0 && reset.text.weight == 700 && reset.text.color == color(1, 2, 3) && reset.text.align == .Center && reset.text.letter_spacing == 4.0
+    assert reset.text.size == 30.0 && reset.text.weight == 700 && reset.text.color == color(1, 2, 3) && reset.text.align == .Center && reset.text.letter_spacing == .Px(4.0)
     assert found.list.is_empty()
     assert !tag_style("div", parent, "", mut found).is_button
 }

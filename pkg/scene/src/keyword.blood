@@ -18,7 +18,7 @@ priv fn keyword_of(value: str) -> Option<Keyword> {
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "-webkit-text-fill-color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "-webkit-text-fill-color" | "-webkit-text-stroke-color" | "-webkit-text-stroke-width" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
@@ -69,6 +69,8 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
     match name {
         "color" => to.text.color = from.text.color,
         "-webkit-text-fill-color" => to.text.text_fill = from.text.text_fill,
+        "-webkit-text-stroke-color" => to.text.stroke = from.text.stroke,
+        "-webkit-text-stroke-width" => to.text.stroke_width = from.text.stroke_width,
         "font-size" => {
             to.text.size = from.text.size
             to.text.has_size = from.text.has_size
@@ -203,8 +205,8 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 95] = [
-    "color", "-webkit-text-fill-color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "aspect-ratio", "container-type", "container-name", "min-height", "max-width", "max-height",
+priv const EVERY: [str; 97] = [
+    "color", "-webkit-text-fill-color", "-webkit-text-stroke-color", "-webkit-text-stroke-width", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "aspect-ratio", "container-type", "container-name", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",

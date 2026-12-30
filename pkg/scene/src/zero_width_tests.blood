@@ -10,7 +10,7 @@ priv fn px_in(s: Style, property: str) -> Option<f64> {
         "row-gap" => .Some(s.row_gap),
         "border-top-left-radius" => .Some(s.corners.a.x),
         "font-size" => .Some(.Px(s.text.size)),
-        "letter-spacing" => .Some(.Px(s.text.letter_spacing)),
+        "letter-spacing" => .Some(s.text.letter_spacing),
         "line-height" => if s.text.line_height is .Px(n) { Option.Some(Length.Px(n)) } else { .None },
         "border-top-width" => .Some(.Px(s.border.a.width.to_f64())),
         "box-shadow" => if s.shadows.len() == 1 && s.shadows[0].x == s.shadows[0].blur { Option.Some(Length.Px(s.shadows[0].x)) } else { .None },
