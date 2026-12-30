@@ -11,6 +11,7 @@ import { IntersectionObserver } from "./intersection-observer.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
 import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
+import { openNavigator } from "./navigator.ts";
 import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
 import { ResizeObserver } from "./resize-observer.ts";
@@ -94,6 +95,10 @@ function openWindow(): object {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
     Object.defineProperty(globalThis, name, { get, set, enumerable: true, configurable: true });
   }
+
+  const navigator = openNavigator();
+  // Only read, as in a browser.
+  Object.defineProperty(globalThis, "navigator", { get: () => navigator, enumerable: true, configurable: true });
 
   const page: object = new Proxy(globalThis, {
     get(target, name) {
