@@ -10,7 +10,7 @@
 
 For the later ones nobody compared numbers of tabs.
 
-- **Recordings of `Html5Video`, edits, rotation, colours and edges**, also on 30 December 2026: 62 films with all three elements side by side, 15 more of `Html5Video` alone, 12 with every pair of colour values, and 120 stills for the edges. Made on Linux arm64 and x64, unless a line says otherwise.
+- **Recordings of `Html5Video`, edits, rotation, colours and edges**, also on 30 December 2026: 62 films with all three elements side by side, 15 more of `Html5Video` alone, 12 with every pair of colour values, and 120 stills for the edges. Made on Linux arm64 and x64, unless a line says otherwise. The browser was the one that Remotion 4.0.550 downloads, Chromium 158.0.8127.2 on both. On arm64 it was asked for its version. On x64 the number is that of [the reference lab](../reference-lab.md) for the same Remotion, because the runs did not print it.
 
 **Documented** means the linked public page. **Our choice** is neither. What is not known yet stands under [Open](#open).
 
@@ -103,7 +103,11 @@ The rule was found in recordings on Linux arm64. Then 15 new films were made on 
 - **Even** is decided from the starts of the pictures in the file alone, in ticks. All steps are equal, or both of these hold: a tick is 1 ms or shorter, and every picture starts less than one tick beside its place on an even line from the first start to the last. Exactly one tick beside it is uneven. If the steps differ and a tick is longer than 1 ms, or if there is only one picture, the file cannot tell, and that is an error too.
 - **In a loop** the limit does not reach over the end of a round, as with rule 1. The recorded loops agree with that, apart from late pictures.
 
-**The warning** comes once for each film and kind of element. It says that the original can show an older picture in some frames, one or two pictures late, that ours always shows the one that the rule gives, and that `OffthreadVideo` is exact. If the box, after all moves, starts between whole pixels in a frame that shows it, the same warning also says that the right and the lower edge can be one pixel further out in the original.
+**The warning** is BV5013, "drawn, but the picture may differ", and comes once for each film. The feature it names is the element. **Its text is always the same,** so no worker has to know what another one saw, and any number of workers gives the same report. It says:
+
+- that the original can show an older picture in some frames, one or two pictures late, and that ours always shows the one that the rule gives
+- that, if the box starts between whole pixels, the right and the lower edge can be one pixel further out in the original
+- that `OffthreadVideo` is exact in both
 
 ## Edits, rotation and the shape of a pixel
 
@@ -247,7 +251,7 @@ The element is a `video` for [`Html5Video`](https://www.remotion.dev/docs/html5-
 | The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
 | The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it, and a file for which `info` answers ["not known" or "stream and container say different things"](#what-info-says-about-the-colours) | BV3004 |
 | The layout | With rule 3: a clip with an uneven rate, or one whose file cannot tell, [as said above](#html5video-the-rule-is-not-confirmed) | BV3004 |
-| The layout | With rule 3: every other clip | BV3004 as a warning, once for each film |
+| The layout | With rule 3: every other clip | BV5013, a warning, [always with the same text](#html5video-the-rule-is-not-confirmed) |
 | The layout | [Edits that are an error](#edits-rotation-and-the-shape-of-a-pixel), and pixels that are not square | BV3004 |
 
 **How long it holds.** A node that has had a SetVideo shows a video until it is removed. There is no operation that turns it back into an image, so the writing API makes a new node for that. If only `src` changes, the last SetVideo holds for the new file.
