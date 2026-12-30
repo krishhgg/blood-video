@@ -114,6 +114,31 @@ test("props that are no text are refused, also null, and a frame needs them", as
   }
 });
 
+test("every field of a request is read once, so what was checked is what is drawn", async () => {
+  // Started in the realm itself, because the helper sends a request as text, and that has no getters.
+  const changing = (fields: Record<string, [unknown, unknown]>) =>
+    `bloodVideo.start({ ${Object.entries(fields).map(([name, [first, later]]) => `get ${name}() { reads.push("${name}"); return reads.filter((one) => one === "${name}").length === 1 ? ${JSON.stringify(first)} : ${JSON.stringify(later)}; }`).join()} })`;
+  const first = '{"title":"first"}';
+  const early = `globalThis.asksEarly = true; globalThis.bloodVideo = { inputProps: ${JSON.stringify(first)} };`;
+  for (const before of ["", early]) {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.reads = []; ${before} ${script}`);
+    const replayer = new Replayer();
+    const finish = () => ask({ ...host, engine: { ...host.engine, start: () => {} } }, { kind: "list" });
+    // The second one begins late, because the tree of the first has to go before.
+    for (const [composition, at] of [["Values", 3], ["Remembers", 4], ["Values", 5]] as const) {
+      realm.run(`reads = []; ${changing({ kind: ["frame", "list"], composition: [composition, "Changes"], props: [first, '{"title":"second"}'], frame: [at, 9] })}; ""`);
+      const result = await finish();
+      assert.ok(result.status === "frame");
+      assert.deepEqual(JSON.parse(replayer.apply(result.bytes).tree()[0]!.text!), composition === "Values" ? [at, 30, "first", { title: "first" }] : { title: "first" });
+      assert.equal(realm.run("reads.sort().join()"), "composition,frame,kind,props");
+    }
+    realm.run(`reads = []; ${changing({ kind: ["list", "frame"], props: [first, "[]"] })}; ""`);
+    assert.equal((await finish()).status, "compositions");
+    assert.equal(realm.run("reads.sort().join()"), "kind,props");
+  }
+});
+
 test("bloodVideo.inputProps is read once", async () => {
   const realm = bareRealm();
   const host = await load(realm, `globalThis.reads = 0; globalThis.bloodVideo = { get inputProps() { return ++globalThis.reads === 1 ? '{"a":1}' : '{"a":2}'; } }; ${script}`);
