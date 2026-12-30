@@ -109,6 +109,57 @@ export const RESIZE = {
     },
     expected: [["first: a 0 0 10 10", "second: b 0 0 7 7"], ["first: a 0 0 11 10", "second: b 0 0 8 7"]],
   },
+  // The jobs of promises run after each call, as after every callback: https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script
+  "the jobs of promises run between two observers": {
+    scene: ({ say }) => {
+      const [box] = useWatch((text) => { say(`first: ${text}`); Promise.resolve().then(() => say("job")); }, ["a"]);
+      const [other] = useWatch((text) => say(`second: ${text}`), ["b"]);
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
+    },
+    expected: [["first: a 0 0 10 10", "job", "second: b 0 0 7 7"], []],
+  },
+  // disconnect() also empties the list of what is to be told, and unobserve() does not.
+  "an observer that stops a later one": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { say(`first: ${text}`); later.current.current.disconnect(); }, ["a"]);
+      const [other, , observer] = useWatch((text) => say(`second: ${text}`), ["b"]);
+      later.current = observer;
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
+    },
+    expected: [["first: a 0 0 10 10"], []],
+  },
+  "an observer that takes the element from a later one": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { say(`first: ${text}`); const [refs, observer] = later.current; observer.current.unobserve(refs.current.b); }, ["a"]);
+      const [other, refs, observer] = useWatch((text) => say(`second: ${text}`), ["b"]);
+      later.current = [refs, observer];
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
+    },
+    expected: [["first: a 0 0 10 10", "second: b 0 0 7 7"], []],
+  },
+  // There is no new layout between two calls, unless the project asks for a size. The element is as deep as the first, so the change waits.
+  "an observer that changes the element of a later one": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { say(`first: ${text}`); later.current.current.b.style.width = "9px"; }, ["a"]);
+      const [other, refs] = useWatch((text) => say(`second: ${text}`), ["b"]);
+      later.current = refs;
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
+    },
+    expected: [["first: a 0 0 10 10", "second: b 0 0 7 7", "second: b 0 0 9 7"], []],
+  },
+  "an observer that changes the element of a later one and asks for its size": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { const { b } = later.current.current; b.style.width = "9px"; say(`first: ${text}, then ${b.offsetWidth}`); }, ["a"]);
+      const [other, refs] = useWatch((text) => say(`second: ${text}`), ["b"]);
+      later.current = refs;
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
+    },
+    expected: [["first: a 0 0 10 10, then 9", "second: b 0 0 9 7"], []],
+  },
   "what is not allowed": {
     scene: ({ say }) => {
       useEffect(() => {
