@@ -215,7 +215,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 - **One that the standard defines for other elements only** draws nothing on a `<div>` or `<span>`, such as `width` or `color`. This includes the old ones, such as `bgcolor`.
 - **All others that we do not follow** are reported with BV3021: `hidden`, `align`, `width` on an image, `colSpan` on a paragraph. So are names with a colon, such as `xml:lang`, and names that begin with `on`.
 
-SVG elements have lists of their own.
+This is about HTML elements only.
 
 ## How it is checked
 
