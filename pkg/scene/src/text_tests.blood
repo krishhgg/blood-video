@@ -278,7 +278,7 @@ test "the face for a weight is chosen as CSS says" {
 }
 
 test "a unicode-range is read as CSS says" {
-    // CSS Syntax 3, 7.1.
+    // CSS Syntax 3, 4.3.11 and 4.3.14.
     for (text, ranges) in [("U+26", "0026-0026"), ("u+0-7F", "0000-007F"), ("U+4??", "0400-04FF"), ("U+0025-00FF, u+4a0", "0025-00FF 04A0-04A0"), ("U+0-10FFFF", "0000-10FFFF"), ("U+??", "0000-00FF")] {
         assert std.text.join(["${hex(a)}-${hex(b)}" for (a, b) in ranges_of(text) ?? []], " ") == ranges
     }
@@ -287,7 +287,8 @@ test "a unicode-range is read as CSS says" {
     }
 }
 
-test "every letter that Chromium makes from a letter and a mark is refused, and no other" {
+/// 650 Latin letters, each after an "n" in one family. singles.txt has other scripts and places.
+test "a Latin letter after an n is refused if Chromium makes it from a letter and a mark" {
     provide { std.sys.Host } {
         let fonts = range_faces()?
         let count = (0u64, 0u64, 0u64)
@@ -299,6 +300,103 @@ test "every letter that Chromium makes from a letter and a mark is refused, and 
             if kind == "whole" { count.0 += 1 } else if kind == "made" { count.1 += 1 } else { count.2 += 1 }
         }
         assert count == (154, 124, 372)
+    }
+}
+
+/// A family with all characters in one file, and before it a file with some of them.
+priv fn single_faces(name: str, ranges: str) -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    [same_face("pkg/scene/testdata/singles/all.ttf", "")?, same_face("pkg/scene/testdata/singles/$name.ttf", ranges)?]
+}
+
+/// Each line of singles.txt has a character, a file, the parts that are in its range, and what sets the character,
+/// alone and after a letter.
+test "a character that stands for others never comes from another file than in Chromium" {
+    provide { std.sys.Host } {
+        // Its glyph is that of the right file, or the text is refused. The last count is refused without need.
+        let (same, refused, spare) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        let files: Vec<(str, Vec<Face>)> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/singles.txt")?.lines() {
+            let w = [v.clone() for v in line.split(" ")]
+            let c = std.num.parse_u64_radix(w[0], 16)?.to_u32()
+            let bits = std.num.parse_u64(w[2])?
+            // The parts that the range leaves out.
+            let out: Vec<u32> = []
+            let last = c
+            while other_of(last) is .Some(to) { last = to }
+            if bits & 1 == 0 { out.push(c) }
+            if bits & 2 == 0 && last != c { out.push(last) }
+            while parts_of(last) is .Some((letter, mark)) {
+                if bits & 4 == 0 { out.push(mark) }
+                last = letter
+            }
+            if bits & 4 == 0 { out.push(last) }
+            out.sort()
+            let ranges = ""
+            let from = 0u32
+            for o in out {
+                if o > from { ranges.push("U+${hex(from)}-${hex(o - 1)}, ") }
+                if o >= from { from = o + 1 }
+            }
+            ranges.push("U+${hex(from)}-10FFFF")
+            let key = "${w[1]} $ranges"
+            let at = files.find_index({ f => f.0 == key }) ?? files.len()
+            if at == files.len() { files.push((key, single_faces(w[1], ranges)?)) }
+            for column in 3..5 {
+                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
+                add_files(files[at].1, mut look)
+                let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
+                match file_for(files[at].1, look, c, mut choices) {
+                    .Ok(file) => {
+                        // The file with the range has to set it with the glyph of the character itself.
+                        if w[column] == (if file == 0 { "all" } else { w[0] }) { same += 1 } else { wrong.push("$line: $file") }
+                    },
+                    .Err(_) => { if w[column] == "all" { spare += 1 } else { refused += 1 } },
+                }
+            }
+        }
+        assert wrong == []
+        assert (same, refused, spare) == (2020, 2742, 332)
+    }
+}
+
+/// The case from a review: "ά" is U+1F71, which stands for U+03AC.
+test "a letter is refused if an earlier file has the one that it stands for" {
+    provide { std.sys.Host } {
+        for (name, ranges, inner, report) in [
+            ("6", "U+20, U+3B1, U+3AC, U+301", "α\u{1F71}", "BV4006 text \"α\u{1F71}\""), ("6", "U+20, U+3AC", "\u{1F71}", "BV4006 text \"\u{1F71}\""),
+            // In two steps.
+            ("4", "U+20, U+3B1, U+301", "α\u{1F71}", "BV4006 text \"α\u{1F71}\""), ("4", "U+20, U+3B1", "α\u{1F71}", ""),
+            ("7", "U+20, U+3B1, U+1F71", "α\u{1F71}", ""), ("0", "U+20, U+1F71", "\u{1F71}", ""),
+        ] {
+            assert reports(single_faces(name, ranges)?, "font-family: Same", inner)? == report
+        }
+        // What `font` cannot set stays refused.
+        for c in ["\u{340}", "\u{344}", "\u{2329}", "\u{F900}", "\u{2F800}"] { assert reports(single_faces("7", "U+0-10FFFF")?, "font-family: Same", c)? != "" }
+    }
+}
+
+test "italic text takes the italic files, and other text the upright ones" {
+    provide { std.sys.Host } {
+        let all = range_faces()?
+        let upright = [f.clone() for f in all if !f.italic]
+        let italic = [f.clone() for f in all if f.italic]
+        // No Cyrillic letters in the italic files of "Own Sans": the upright ones have them, and must not count.
+        for (style, inner, report) in [
+            ("font-style: italic", "Va", ""), ("font-style: italic", "да", "BV4006 text \"да\""), ("", "да", ""),
+            ("font-style: italic; font-family: 'Own Sans', 'Own Serif'", "да", ""),
+        ] {
+            assert reports(all, "font-family: 'Own Sans'; $style", inner)? == report
+        }
+        assert reports(upright, "font-family: 'Own Sans'; font-style: italic", "Va")? == "BV4005 font-style: italic"
+        // CSS Fonts 4, 5.2: without an upright file, the italic one is right.
+        assert reports(italic, "font-family: 'Own Sans'", "Va")? == ""
+        for is_italic in [false, true] {
+            let style = if is_italic { "italic" } else { "normal" }
+            let (_, laid) = lay_out_page(all, "<div style=\"font-family: 'Own Sans', 'Own Serif'; font-style: $style\">Va xT A</div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            for l in laid.lines { for piece in l.pieces { assert all[piece.face].italic == is_italic } }
+        }
     }
 }
 

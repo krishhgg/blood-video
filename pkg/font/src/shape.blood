@@ -51,7 +51,8 @@ priv const MAX_UNITS: i64 = 2147483647
 /// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
 priv const MAX_WIDTH: i64 = 72057594037927936
 
-/// What is left of the limits for a text that is set in several parts. It cannot be copied, as a copy would start
+/// What is left of the limits for a text that is set in several parts. It covers only the calls that get the same
+/// one, and not all text of a page. It cannot be copied, as a copy would start
 /// the limits again: `blood-lint.json` lists it for that.
 pub struct Work {
     priv left: u64

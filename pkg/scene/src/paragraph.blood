@@ -488,7 +488,8 @@ priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut
 }
 
 /// The glyphs of text between two bytes of the paragraph. No rule of a font reaches from one file into
-/// another, but the widths add up without rounding. All files together have one work limit.
+/// another, but the widths add up without rounding. The files of this one text share a work limit.
+/// Each other call has its own: for each style, each line and each part that is measured.
 priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) -> font.Run fails { font.Malformed, font.Unsupported, font.OutOfRange } {
     let run = font.Run { glyphs: [], width: 0 }
     let work = font.Work.new()

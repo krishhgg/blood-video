@@ -1,7 +1,7 @@
 /// Which font file sets which character, as CSS Fonts 4 says and as measured in Chromium 161.
 namespace bvideo.scene
 
-/// Reads a `unicode-range`: CSS Fonts 4, 4.5, and CSS Syntax 3, 7.1. None if it is not one.
+/// Reads a `unicode-range`: CSS Fonts 4, 4.5, and CSS Syntax 3, 4.3.11 and 4.3.14. None if it is not one.
 pub fn ranges_of(text: str) -> Option<Vec<(u32, u32)>> {
     let out: Vec<(u32, u32)> = []
     for part in text.split(",") {
@@ -156,19 +156,17 @@ priv fn has_glyph(face: Face, c: u32) -> bool {
     id != 0
 }
 
-/// Whether a browser may set a character from other glyphs of a file that is asked before the right
-/// one, or has no glyph for it. In Chromium 161 a file makes a letter with a mark if it is for both
-/// and has both, even if it is not for the whole letter: Google's latin files are for U+0304, so
-/// where one has it, "ā" does not come from the latin-ext file. If no other character near it comes
-/// from that file, Chromium does not ask it. We do not tell these apart.
+/// Whether a browser may set a character from other glyphs of a file that is asked before the right one. Recorded in
+/// Chromium 161 in `testdata/singles.txt`, for all characters that `font.shape` can set and that Unicode makes of
+/// others. A file that is for the character and has its glyph always sets it. Else it does so with the character that
+/// this one stands for, or with a letter and marks, if it is for them and has them. If its range does not have the
+/// character itself, that is only so after text from the same file. We do not tell these apart.
 priv fn may_replace(face: Face, c: u32) -> bool {
     if c < 0xA0 { return false }
     if c == 0xA0 || c == 0x202F || c == 0x205F || (c >= 0x2000 && c <= 0x200A) { return is_for(face, c) || sets(face, 0x20) }
     if c == 0x2011 { return is_for(face, c) || sets(face, 0x2010) }
-    // Another form of a single character: UnicodeData.txt 15.0, field 5.
-    for (from, to) in [(0x374u32, 0x2B9u32), (0x37E, 0x3B), (0x387, 0xB7), (0x2126, 0x3A9), (0x212A, 0x4B), (0x212B, 0xC5)] {
-        if c == from { return is_for(face, c) || sets(face, to) || may_replace(face, to) }
-    }
+    // U+1F71 can come from U+03AC, and that one from U+03B1 and U+0301. So each step can choose this file.
+    if other_of(c) is .Some(to) { return sets(face, to) || may_replace(face, to) }
     let .Some((letter, mark)) = parts_of(c) else { return false }
     sets(face, mark) && (sets(face, letter) || may_replace(face, letter))
 }
