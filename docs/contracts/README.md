@@ -12,7 +12,7 @@ They are drafts. A v0 format can change in any pull request that also updates it
 | [FrameSink, Encoder and Muxer](media.md) | drawing | video file | Blood types |
 | [Diagnostics](diagnostics.md) | every part | people and tools | text, JSON |
 
-[AudioTimeline](audio-timeline.md) is a provisional note, not a contract.
+[AudioTimeline](audio-timeline.md) and [pictures of a video](video.md) are provisional notes, not contracts.
 
 ## Rules for the binary formats
 
