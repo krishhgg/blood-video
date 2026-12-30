@@ -6,6 +6,14 @@ import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame
 const say = (use) => () => <p>{JSON.stringify(use(useCurrentFrame()))}</p>;
 const matches = (query) => window.matchMedia(query).matches;
 const onResize = (run) => useEffect(() => (window.addEventListener("resize", run), () => window.removeEventListener("resize", run)));
+function useCalls(also, options) {
+  useState(() => void globalThis.calls.push("B"));
+  useEffect(() => {
+    const run = () => (globalThis.calls.push("R"), also?.(run));
+    window.addEventListener("resize", run, options);
+    window.matchMedia("(min-width: 100px)").addEventListener("change", () => void globalThis.calls.push("M"));
+  }, []);
+}
 const outside = { count: 0 };
 const moved = motionValue(0);
 /** Made at the top of a module, before the size is known. */
@@ -14,7 +22,7 @@ let fromTop = null;
 // It hides that a component's own listener is gone, so a test can leave it out.
 if (!globalThis.withoutTop) window.addEventListener("resize", () => fromTop?.());
 /** Written by listeners, and never by a state. */
-const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, open: false, width: 0, list: [] };
+const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, zeros: 0, late: 0, open: false, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -194,12 +202,35 @@ const cases = {
     useEffect(() => window.addEventListener("resize", () => void module.beside++, { once: true }), []);
     return <p>{`${id + module.beside}`}</p>;
   },
+  // These write down each build (B), and each call for `resize` (R) and for `change` of a media query (M).
+  CallsSame: () => (useCalls(), <p>{useId()}</p>),
+  CallsCounted: () => {
+    const [id] = useState(() => ++module.ids);
+    useCalls(() => void module.beside++);
+    return <p title={`${id}`}>{module.beside}</p>;
+  },
+  CallsOnce: () => {
+    useCalls(() => void module.beside++, { once: true });
+    return <p>{module.beside}</p>;
+  },
+  CallsAndLeaves: () => {
+    useCalls((run) => (module.beside++, window.removeEventListener("resize", run)));
+    return <p>{module.beside}</p>;
+  },
   Toggles: () => (onResize(() => void (module.open = !module.open)), <p>{module.open ? "open" : "closed"}</p>),
   // Two calls in one render change nothing.
   TogglesOnceWithIds: () => {
     const [id] = useState(() => ++module.ids);
     useEffect(() => window.addEventListener("resize", () => void (module.beside = 1 - module.beside), { once: true }), []);
     return <p>{`${id + module.beside}`}</p>;
+  },
+  // Four texts of zeros are the same number.
+  CountsZeros: () => (onResize(() => void module.zeros++), <p>{"0".repeat(module.zeros + 1)}</p>),
+  // The first two pictures have the same text, and the next two another one.
+  CountsLateWithIds: () => {
+    const [id] = useState(() => ++module.ids);
+    onResize(() => void module.late++);
+    return <p title={`${id}`}>{module.late < 3 ? "early" : "late"}</p>;
   },
   // Not a number that rises, so nobody can tell.
   ChangesByItself: () => {

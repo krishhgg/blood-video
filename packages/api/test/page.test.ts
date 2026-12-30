@@ -117,6 +117,18 @@ test("a listener that turns a variable of a module on and off gives the same fra
   }
 });
 
+test("every build calls the listeners in the same order, and builds without a listener come last", async () => {
+  // B is a build, R a call for `resize`, and M one for `change` of a media query, which only the second round has.
+  for (const [scene, calls] of [["CallsSame", "BRRMBRRM"], ["CallsCounted", "BRRMBRRMBB"], ["CallsOnce", "BRMBRMBB"], ["CallsAndLeaves", "BRMBRMBB"]] as const) {
+    const realm = bareRealm();
+    const show = await viewer(realm, `globalThis.withoutTop = true; globalThis.calls = []; ${script}`);
+    for (const at of [0, 5, 0]) {
+      await show(scene, at);
+      assert.equal(realm.run('calls.splice(0).join("")'), calls, `${scene} ${at}`);
+    }
+  }
+});
+
 test("a picture that changes by itself is not blamed on the listener", async () => {
   const host = await load(bareRealm(), script);
   for (const frame of [0, 1, 0]) {
@@ -133,10 +145,15 @@ test("only numbers that rise by the same step each time count by themselves", ()
   // Uneven at each of the three steps, another text, another kind of value, and too large to tell.
   for (const texts of [["1", "3", "4", "5"], ["1", "2", "4", "5"], ["1", "2", "3", "5"], ["a1", "b2", "a3", "a4"], [1, 2, 3, 4], ["90071992547409920", "90071992547409930", "90071992547409940", "90071992547409950"]]) assert.equal(same(...texts), false, texts.join());
   assert.equal(countsByItself(["1"], ["2"], ["3", "x"], ["4"]), false);
+  // Other texts can be the same number. The way of writing has to stay the same.
+  for (const texts of [["01", "02", "03", "04"], ["08 7", "09 7", "10 7", "11 7"], ["0", "1", "2", "3"], ["007", "008", "009", "010"]]) assert.equal(same(...texts), true, texts.join());
+  for (const texts of [["0", "000", "00000", "00000"], ["0", "00", "000", "0000"], ["1", "02", "003", "0004"], ["9", "10", "011", "12"], ["4", "3", "2", "1"], ["7 1", "07 2", "7 3", "7 4"]]) assert.equal(same(...texts), false, texts.join());
+  // The first two are the same, and a later one is not.
+  for (const texts of [["a", "a", "b", "b"], ["1", "1", "2", "2"], ["a", "a", "a", "b"], [1, 1, 1, 2]]) assert.equal(same(...texts), false, texts.join());
 });
 
 test("what changes by itself does not hide what a listener does, in every order of the frames", async () => {
-  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds"]) {
+  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds", "CountsZeros", "CountsLateWithIds"]) {
     for (const order of [[0, 1, 0], [5, 0]]) {
       const show = await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`);
       for (const at of order) assert.deepEqual((await show(scene, at)).said, ['BV3008 a listener for "resize"'], `${scene} ${order.join()}`);
