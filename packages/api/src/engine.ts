@@ -5,7 +5,7 @@ import { type CompositionInfo, Playhead, rootComponent, Selected } from "./compo
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
-import { callPageListeners, pageEvents } from "./page-events.ts";
+import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
@@ -58,9 +58,11 @@ let calls = 0;
 /** Before the last call. */
 let remembered: unknown[] | null = null;
 /** The events of that call. */
-let heard: string[] = [];
-/** A finished frame that had listeners, while it is rendered again. */
-let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; name: string } | null = null;
+let heardAgain: string[] = [];
+/** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
+let heard = new Set<string>();
+/** A finished frame that had listeners, while it is rendered again. `alone` is null, or has the pictures of renders in which no listener is called. */
+let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; name: string; alone: unknown[][] | null } | null = null;
 
 /**
  * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
@@ -68,24 +70,25 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
  * picture. Returns false when there is nothing left to do.
  */
 function sendPageEvents(mount: Mount): boolean {
-  if (calls === 0 && pageEvents(true).length > 0) {
+  if (done !== null && done.alone !== null) return false;
+  if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
-    callPageListeners(true);
+    for (const name of callPageListeners(true)) heard.add(name);
     return true;
   }
   if (done !== null) return false; // They have been compared before.
   if (calls < 2) {
-    const names = pageEvents(false);
     calls = 2;
-    if (names.length === 0) return false;
-    heard = names;
+    if (!hasPageListeners(false)) return false;
     remembered = mount.snapshot();
-    callPageListeners(false);
+    heardAgain = callPageListeners(false);
+    for (const name of heardAgain) heard.add(name);
     return true;
   }
-  if (heard.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
-    const name = listenerFor(heard);
-    heard = []; // One report is enough.
+  if (heardAgain.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
+    const name = listenerFor(heardAgain);
+    heardAgain = [];
+    heard.clear(); // One report is enough.
     const isLarge = remembered === null;
     const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
     diagnostics.push(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
@@ -93,23 +96,34 @@ function sendPageEvents(mount: Mount): boolean {
   remembered = null;
   return false;
 }
-const listenerFor = (events: string[]) => `a listener for ${events.map((event) => `"${event}"`).join(" or ")}`;
+const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].map((event) => `"${event}"`).join(" or ")}`;
 /**
  * A listener can also change something at the top of a module, which no tree shows and which stays for all frames. So the same frame is
- * rendered once more from a fresh tree, and has to give the same picture.
+ * rendered once more from a fresh tree, and has to give the same picture. If it does not, two more renders without any call show whether the
+ * picture changes by itself, for example because a package counts up for every id that it makes.
  */
 function renderAgain(result: Extract<Result, { status: "frame" }>, stage: HostElement): Result {
-  done = { result, picture: pictureOf(stage.children), name: listenerFor(heard) };
+  done = { result, picture: pictureOf(stage.children), name: listenerFor(heard), alone: null };
+  return renderFresh();
+}
+function renderFresh(): Result {
   unmount();
   finished = false;
   return waiting([], []);
 }
 /** `picture` is null if there was none this time. */
 function compareAgain(picture: unknown[] | null): Result {
-  const { result, picture: before, name } = done!;
+  const { result, picture: before, name, alone } = done!;
+  const isSame = alone === null && isSameSnapshot(before, picture);
+  if (!isSame && picture !== null && (alone === null || alone.length === 0)) {
+    done!.alone = alone === null ? [] : [picture];
+    return renderFresh();
+  }
   done = null;
   finished = true;
-  if (!isSameSnapshot(before, picture)) {
+  if (!isSame && picture !== null && !isSameSnapshot(alone![0]!, picture)) {
+    result.diagnostics.push(problem("notRepeatable", name, "it could not be checked, because this frame gives another text or attribute each time it is made, also without the listener. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
+  } else if (!isSame) {
     keepForAllFrames(problem("notRepeatable", name, "after it was called, the same frame gave another picture, so the picture depends on the frames before. In Remotion that differs with the number of tabs and the order of the frames", "Do not let it write to a variable at the top of a module. Keep the value in the component with useState(), or use width and height from useVideoConfig()."));
   }
   unmount();
@@ -162,7 +176,8 @@ function begin(next: Request): void {
   loaded = true;
   finished = true; // Until nothing below can throw any more.
   calls = 0;
-  heard = [];
+  heardAgain = [];
+  heard = new Set();
   remembered = null;
   beginEvaluating();
   if (first) tellLoaded?.();
@@ -304,7 +319,7 @@ function poll(): Result {
   for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
-  if (heard.length > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
+  if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
   leaveIfChanged(mounted.mount);
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }

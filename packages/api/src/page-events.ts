@@ -35,17 +35,19 @@ export function removePageListener(target: object, type: string, run: unknown, o
   if (found) change(listeners.filter((one) => one !== found));
 }
 
-/** The names of the events that somebody listens to. */
-export const pageEvents = (onlyCertain: boolean): string[] => [...new Set(listeners.filter(({ isCertain }) => isCertain || !onlyCertain).map(({ type }) => type))];
+export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
 
-/** Calls them once. The next frame starts from a fresh tree, because it would be called there again. */
-export function callPageListeners(onlyCertain: boolean): void {
+/** Calls them once, and returns the names of the events that somebody heard. The next frame starts from a fresh tree, because it would be called there again. */
+export function callPageListeners(onlyCertain: boolean): string[] {
   startNextFrameFresh();
+  const heard = new Set<string>();
   for (const one of listeners.filter(({ isCertain }) => isCertain || !onlyCertain)) {
     if (!listeners.includes(one)) continue; // Taken away by one before it.
     if (one.once) change(listeners.filter((other) => other !== one));
+    heard.add(one.type);
     const { run, target } = one;
     if (typeof run === "function") Reflect.apply(run, target, [one.event()]);
     else (run as { handleEvent?: (event: object) => void }).handleEvent?.(one.event());
   }
+  return [...heard];
 }

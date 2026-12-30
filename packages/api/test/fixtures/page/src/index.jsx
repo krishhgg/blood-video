@@ -1,6 +1,6 @@
 // What a page answers, and listeners for `resize` and for media queries. One composition for each case.
 import { motion, motionValue } from "motion/react";
-import { Component, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Component, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
 
 const say = (use) => () => <p>{JSON.stringify(use(useCurrentFrame()))}</p>;
@@ -11,9 +11,10 @@ const moved = motionValue(0);
 /** Made at the top of a module, before the size is known. */
 const wide = window.matchMedia("(min-width: 768px)");
 let fromTop = null;
-window.addEventListener("resize", () => fromTop?.());
+// It hides that a component's own listener is gone, so a test can leave it out.
+if (!globalThis.withoutTop) window.addEventListener("resize", () => fromTop?.());
 /** Written by listeners, and never by a state. */
-const module = { count: 0, width: 0, list: [] };
+const module = { count: 0, once: 0, left: 0, ids: 0, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -115,6 +116,12 @@ const cases = {
     useEffect(() => window.matchMedia("(prefers-reduced-motion: reduce)").addListener(() => setText("heard")), []);
     return <p>{text}</p>;
   },
+  // In every tree React gives other ids, in a text, a class, a style and an attribute.
+  Ids: () => {
+    const ids = [useId(), useId()];
+    onResize(() => {});
+    return <p id={ids[1]} className={`a ${ids[0]}`} style={{ filter: `url(#${ids[1]})` }}>{ids[0] === ids[1] ? "same" : ids.join()}</p>;
+  },
   // Errors.
   CountsState: () => {
     const [, setCount] = useState(0);
@@ -153,6 +160,24 @@ const cases = {
     return <p>it is {outside.count}</p>;
   },
   CountsModule: () => (onResize(() => void module.count++), <p>{module.count}</p>),
+  // They are gone when the listeners are called again.
+  CountsOnce: () => {
+    useEffect(() => window.addEventListener("resize", () => void module.once++, { once: true }), []);
+    return <p>{module.once}</p>;
+  },
+  CountsAndLeaves: () => {
+    useEffect(() => {
+      const run = () => (module.left++, window.removeEventListener("resize", run));
+      window.addEventListener("resize", run);
+    }, []);
+    return <p>{module.left}</p>;
+  },
+  // Counts by itself, as functions for ids in packages do.
+  CountsIds: () => {
+    const [id] = useState(() => ++module.ids);
+    onResize(() => {});
+    return <p title={`clip-${id}`}>ids</p>;
+  },
   // The same value each time, but the first frame does not have it yet.
   KeepsModule: () => (onResize(() => void (module.width = window.innerWidth)), <p>{module.width}</p>),
   FailsLater: () => {
