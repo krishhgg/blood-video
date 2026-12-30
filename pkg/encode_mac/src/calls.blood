@@ -9,6 +9,8 @@ pub const STUCK_MS: u64 = 60000
 priv const OPENING: u64 = 4294967294
 priv const SOUND: u64 = 4294967293
 priv const LOW: u64 = 4294967295
+/// In the place of a call: a thread is ending the process because of it.
+priv const CLAIMED: u64 = 18446744073709551615
 
 /// A call that takes too long.
 @derive(Copy, Eq, Show)
@@ -22,7 +24,8 @@ pub struct StuckCall {
 
 /// One for each video, for its pictures and its sound: one thread encodes both, so only one call runs at a time. That thread writes it, and any other can read it. End it with [[CallTime.close]].
 ///
-/// It holds 0, or the picture's number plus one in the upper half and the time of the start in the lower half.
+/// It holds 0, or the picture's number plus one in the upper half and the time of the start in the lower half. Or
+/// [[CLAIMED]], from which nothing leads back.
 pub linear struct CallTime { priv running: std.sync.Shared<std.sync.Atomic<u64>> }
 
 pub fn CallTime.new() -> CallTime { CallTime { running: std.sync.Shared.new_atomic(0u64) } }
@@ -39,8 +42,25 @@ pub fn CallTime.close(move c: CallTime) {
 
 /// The call that has been running for at least [[STUCK_MS]] at the time `now`, which comes from [[awake_ms]].
 pub fn CallTime.stuck(c: CallTime, now: u64) -> Option<StuckCall> {
+    read_stuck(c.running.with({ a => a.load(.SeqCst) }), now)
+}
+
+/// Like [[CallTime.stuck]], for a thread that then ends the process. From here on the other thread cannot get past that
+/// call, even if the encoder answers after all: it neither finishes nor deletes a file. If the call has just returned,
+/// this gives none, and the caller must leave everything alone.
+pub fn CallTime.claim(c: CallTime, now: u64) -> Option<StuckCall> {
     let held = c.running.with({ a => a.load(.SeqCst) })
-    if held == 0 { return .None }
+    if read_stuck(held, now) is .Some(call) && c.swap(held, CLAIMED) { .Some(call) } else { .None }
+}
+
+/// Whether the counter still had `from`, and now has `to`.
+priv fn CallTime.swap(c: CallTime, from: u64, to: u64) -> bool {
+    let (_, done) = c.running.with({ a => a.compare_exchange(from, to, .SeqCst, .SeqCst) })
+    done
+}
+
+priv fn read_stuck(held: u64, now: u64) -> Option<StuckCall> {
+    if held == 0 || held == CLAIMED { return .None }
     // Only the lower half of the time is kept. It starts again after 49 days, which the difference does not notice.
     let ms = now.wrapping_sub(held & LOW) & LOW
     // The other thread can have begun a call after `now` was read. That is no long call.
@@ -49,7 +69,11 @@ pub fn CallTime.stuck(c: CallTime, now: u64) -> Option<StuckCall> {
     .Some(StuckCall { ms, picture: if picture >= SOUND { .None } else { .Some(picture) }, sound: picture == SOUND })
 }
 
-fn CallTime.begin(c: CallTime, picture: Option<u64>, now: u64) {
+/// Just before a call about pictures, on the thread that makes it. None is the call that opens the encoder.
+///
+/// This overwrites the counter without a look at it. That is right only because one thread makes all calls: another one
+/// claims only a call that is running, never the 0 between two calls.
+pub fn CallTime.begin(c: CallTime, picture: Option<u64>, now: u64) {
     c.store(if picture is .Some(n) { std.num.min(n, SOUND - 1) } else { OPENING }, now)
 }
 
@@ -57,7 +81,19 @@ fn CallTime.begin_sound(c: CallTime, now: u64) { c.store(SOUND, now) }
 
 priv fn CallTime.store(c: CallTime, number: u64, now: u64) { c.running.with({ a => a.store((number + 1) << 32 | now & LOW, .SeqCst) }) }
 
-fn CallTime.end(c: CallTime) { c.running.with({ a => a.store(0, .SeqCst) }) }
+/// Just after the call, on the same thread. If another thread has claimed the call, this never returns: that thread is
+/// ending the process, and only one of the two may touch the files.
+pub fn CallTime.end(c: CallTime) needs { Clock } {
+    if c.returned() { return }
+    // The end of the process is only some milliseconds away. Tests set the counter back.
+    while c.running.with({ a => a.load(.SeqCst) }) == CLAIMED { if std.os.target_os() == 1 { let _ = Clock.sleep_us(1000) } }
+}
+
+/// Whether the call has returned before another thread claimed it.
+priv fn CallTime.returned(c: CallTime) -> bool {
+    let held = c.running.with({ a => a.load(.SeqCst) })
+    held != CLAIMED && c.swap(held, 0)
+}
 
 /// Milliseconds on a clock that stands still while the Mac sleeps, so a closed laptop does not make a call long. Only for
 /// [[CallTime.stuck]]. Other systems have no such calls, and get 0.
@@ -74,13 +110,13 @@ test "only one call that takes a minute is stuck" {
     // The clock stands still while the Mac sleeps, so the same time comes again and again.
     for now in [5000u64, 5000, 64999] { assert c.stuck(now).is_none() }
     assert c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .Some(7), sound: false })
-    c.end()
+    assert c.returned()
     assert c.stuck(65000).is_none()
     // Many short calls never add up.
     for n in 0u64..100 {
         c.begin(.Some(n), 5000 + n * 59000)
         assert c.stuck(5000 + n * 59000 + 58999).is_none()
-        c.end()
+        assert c.returned()
     }
 }
 
@@ -98,7 +134,7 @@ test "a call about sound is told apart from the pictures and from opening" {
     defer c.close()
     c.begin_sound(5000)
     assert c.stuck(64999).is_none() && c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .None, sound: true })
-    c.end()
+    assert c.returned()
     assert c.stuck(65000).is_none()
     // No picture's number is so large that it looks like one of the others.
     for n in [SOUND - 1, SOUND, OPENING, 1 << 40] {
@@ -122,4 +158,43 @@ test "another thread sees the call" {
     defer other.close()
     c.begin(.Some(1), 0)
     assert other.stuck(60000).is_some()
+}
+
+test "a claimed call never returns, and one that has returned cannot be claimed" {
+    let c = CallTime.new()
+    defer c.close()
+    c.begin(.Some(4), 0)
+    assert c.claim(59999).is_none() && c.claim(60000) == .Some(StuckCall { ms: 60000, picture: .Some(4), sound: false })
+    assert !c.returned() && c.claim(60000).is_none() && c.stuck(60000).is_none()
+
+    let other = CallTime.new()
+    defer other.close()
+    other.begin(.Some(4), 0)
+    let old = other.running.with({ a => a.load(.SeqCst) })
+    assert other.returned() && other.claim(60000).is_none()
+    // Whoever judged the first call cannot claim the next one.
+    other.begin(.Some(5), 60000)
+    assert !other.swap(old, CLAIMED) && other.returned()
+}
+
+test "if the call returns at the moment of the claim, exactly one of the two threads wins" {
+    provide { std.tasks.PoolTasks } {
+        for n in 0u64..500 {
+            let c = CallTime.new()
+            defer c.close()
+            let flag = c.flag()
+            defer std.sync.Shared.release_atomic(move flag)
+            c.begin(.Some(n), 0)
+            let (claimed, returned) = scope {
+                let watching = fork {
+                    let seen = CallTime.of(flag.share())
+                    defer seen.close()
+                    seen.claim(60000).is_some()
+                }
+                let returned = c.returned()
+                (std.tasks.Task.join_ok(move watching), returned)
+            }
+            assert claimed != returned
+        }
+    }
 }

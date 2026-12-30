@@ -1,0 +1,98 @@
+namespace bvideo.cli
+
+priv const HERE: Options = Options { kind: .Mp4, output: "/out/a.mp4", with_pictures: "blood-video render A a/" }
+
+test "it says how long the encoder has not answered, and where" {
+    let at = no_answer(HERE, bvideo.encode_mac.StuckCall { ms: 60019, picture: .Some(12), sound: false }).diagnostic
+    assert at.code == "BV6025" && at.message == "the video encoder of this Mac has not answered for 60 seconds, at picture 12 of the video"
+    assert at.fix.ends_with("or render a folder of PNG files: blood-video render A a/")
+    assert no_answer(HERE, bvideo.encode_mac.StuckCall { ms: 61000, picture: .None, sound: false }).diagnostic.message == "the video encoder of this Mac has not answered for 61 seconds, when it was opened"
+    assert no_answer(HERE, bvideo.encode_mac.StuckCall { ms: 60000, picture: .None, sound: true }).diagnostic.message == "the sound encoder of this Mac has not answered for 60 seconds"
+}
+
+/// The exit codes that a process asked for.
+priv shareable service Exits { fn codes() -> Vec<u8> }
+
+/// A process that notes its end instead of ending. So the other threads go on, longer than they could in a real one.
+priv layer Noted: std.sys.Process, Exits {
+    let state: std.sync.Shared<std.sync.Mutex<Vec<u8>>> = std.sync.Shared.new_mutex<Vec<u8>>([])
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } { fail std.sys.io(.NotFound, cmd.program) }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(.NotFound, "") }
+    fn pid() -> u32 { 1 }
+    fn kill(pid: u64, sig: i32) fails { std.os.Errno } { fail std.os.Errno { code: std.os.ESRCH } }
+    fn ignore_sigpipe() { () }
+    fn exit(code: u8) { state.with({ m => m.with({ mut all => all.push(code) }) }) }
+    fn codes() -> Vec<u8> { state.with({ m => m.with({ mut all => all.clone() }) }) }
+}
+
+/// Makes a film of one picture. The encoder takes the picture at time 0, and answers as soon as `answers` is true.
+priv fn film(calls: bvideo.encode_mac.CallTime, answers: std.sync.Atomic<bool>) -> () needs { bvideo.encode_mac.Clock, std.sys.Clock, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let w = bvideo.file.Writer.create(HERE.output, bvideo.mp4.Muxer.new())?
+    defer w.close()
+    let config: Vec<u8> = [1, 66, 0, 40, 255, 225, 0, 1, 0x67, 1, 0, 1, 0x68]
+    let track = w.add_track(bvideo.contract.Track { timescale: 30, format: .H264 { width: 16, height: 16, color: .Bt709Limited, config } })?
+    calls.begin(.Some(0), 0)
+    while !answers.load(.SeqCst) { std.sys.Clock.sleep(std.time.millis(1)) }
+    calls.end()
+    w.write(track, bvideo.contract.Packet { pts: 0, dts: 0, duration: 1, key: true, data: [0, 0, 0, 2, 5, 1] })?
+    w.finish()?
+}
+
+/// What a user finds after the process has ended.
+struct Left { files: Vec<str>, video: Vec<u8>, codes: Vec<u8>, text: str }
+
+/// Renders over an older file. The encoder answers before or after the watching thread has claimed the call, and that
+/// thread then goes on at once or only after a while.
+priv fn race(answers_first: bool, slowly: bool) -> Left needs { bvideo.encode_mac.Clock, Exits, std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/out")?
+    std.sys.Fs.make_dir_all("/bundle")?
+    std.sys.Fs.write(HERE.output, b"from before")?
+    let calls = bvideo.encode_mac.CallTime.new()
+    defer calls.close()
+    let flag = calls.flag()
+    defer std.sync.Shared.release_atomic(move flag)
+    let answers: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+    let a_while = std.time.millis(100)
+    let left = scope {
+        let encoding = fork {
+            let seen = bvideo.encode_mac.CallTime.of(flag.share())
+            defer seen.close()
+            film(seen, answers)?
+        }
+        while calls.stuck(60000).is_none() { std.sys.Clock.sleep(std.time.millis(1)) }
+        if answers_first {
+            answers.store(true, .SeqCst)
+            while calls.stuck(60000).is_some() { std.sys.Clock.sleep(std.time.millis(1)) }
+            end_if_stuck(HERE, "/bundle", calls, 60000)
+        } else if calls.claim(60000) is .Some(call) {
+            answers.store(true, .SeqCst)
+            if slowly { std.sys.Clock.sleep(a_while) }
+            end(HERE, "/bundle", call)
+        }
+        std.sys.Clock.sleep(a_while)
+        let left = try { Left { files: [e.name.clone() for e in std.sys.Fs.list("/out")?], video: std.sys.Fs.read(HERE.output)?, codes: Exits.codes(), text: std.sys.Stdio.Capture.stderr_text() catch { std.Malformed { .. } => "not UTF-8" } } }
+        // A real process is gone by now. This one lets the other thread go.
+        flag.with({ a => a.store(0, .SeqCst) })
+        let _ = std.tasks.Task.join(move encoding)
+        left
+    }
+    left?
+}
+
+test "if the encoder answers just after the call was claimed, the older file and the exit code are right" {
+    for slowly in [false, true] {
+        provide { std.sys.MemFs, std.sys.Clock.Live, std.sys.Stdio.Capture, Noted, bvideo.encode_mac.Clock, std.tasks.PoolTasks } {
+            let left = race(false, slowly)?
+            assert left.files == ["a.mp4"] && left.video == b"from before".to_vec()
+            assert left.codes == [1] && left.text.contains("BV6025")
+        }
+    }
+}
+
+test "if the encoder answers first, the film is finished and nothing is said" {
+    provide { std.sys.MemFs, std.sys.Clock.Live, std.sys.Stdio.Capture, Noted, bvideo.encode_mac.Clock, std.tasks.PoolTasks } {
+        let left = race(true, false)?
+        assert left.files == ["a.mp4"] && left.video != b"from before".to_vec() && left.video.len() > 100
+        assert left.codes.is_empty() && left.text == ""
+    }
+}

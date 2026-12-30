@@ -49,7 +49,7 @@ A name that ends with `.webm` gives a video on Linux, with VP9. One that ends wi
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
-- On a Mac, a call to the encoder can get stuck. After 60 seconds in one call, without the time that the Mac slept, the command deletes its temporary files and ends with BV6025. An older file stays.
+- On a Mac, a call to the encoder can get stuck. After 60 seconds in one call, without the time that the Mac slept, the command deletes its temporary files and ends with BV6025. An older file stays. Ctrl-C has no effect while such a call hangs, so the end can come up to 60 seconds later, and then with BV6025.
 
 For the video of the other system it stops before any work with BV6005, and shows what works here. Without a name, the output is an `.mp4`. Any other name is an error.
 
