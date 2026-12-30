@@ -163,6 +163,12 @@ priv fn add(mut s: Sheet, move command: bvideo.contract.Command) { s.list.comman
 
 /// Shapes a line and places it at `x` on `baseline`, both from the JSON of the page.
 priv fn write(mut s: Sheet, face: Face, size: f64, color: bvideo.contract.Color, x: f64, baseline: f64, text: str) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let (number, glyphs) = set_line(mut s, face, size, x, baseline, 0.0, text)?
+    add(mut s, .DrawGlyphs { font: number, size: size.to_f32(), color, glyphs })
+}
+
+/// The glyphs of a line, `spacing` px further apart, and the number of their font.
+priv fn set_line(mut s: Sheet, face: Face, size: f64, x: f64, baseline: f64, spacing: f64, text: str) -> (u32, Vec<bvideo.contract.Glyph>) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
     let name = match face {
         .Poppins => "poppins/Poppins-Regular",
         .PoppinsBold => "poppins/Poppins-Bold",
@@ -172,13 +178,14 @@ priv fn write(mut s: Sheet, face: Face, size: f64, color: bvideo.contract.Color,
     let bytes = std.sys.Fs.read("fixtures/fonts/$name.ttf")?
     let resource = bvideo.contract.Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(bytes) }
     let f = font.parse(move bytes)?
-    let glyphs = [bvideo.contract.Glyph { id: g.id, x: (x + font.to_px(g.x)).to_f32(), y: (baseline + font.to_px(g.y)).to_f32() } for g in f.shape(text, font.px(size), font.ShapeOptions {})?.glyphs]
+    let found = f.shape(text, font.px(size), font.ShapeOptions { ligatures: spacing == 0.0 })?.glyphs
+    let glyphs = [bvideo.contract.Glyph { id: found[i].id, x: (x + font.to_px(found[i].x) + spacing * i.to_f64()).to_f32(), y: (baseline + font.to_px(found[i].y)).to_f32() } for i in 0..found.len()]
     let number = s.list.resources.find_index { r => r == resource }
     if number is .None {
         s.list.resources.push(resource)
         s.drawer.add_font(resource.sha256, 0, move f)
     }
-    add(mut s, .DrawGlyphs { font: (number ?? s.list.resources.len() - 1).to_u32(), size: size.to_f32(), color, glyphs })
+    ((number ?? s.list.resources.len() - 1).to_u32(), glyphs)
 }
 
 /// Draws a page and checks the pass lines against Chromium's picture.

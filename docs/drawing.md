@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images and opacity layers.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, text shadows, transforms, clips, glyphs, images and opacity layers.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -25,6 +25,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
+- **Blurred letters.** The letters of blurred text shadows count for the limit of all glyphs, each with the space that its blur needs. They are kept for later frames, up to 32 MiB (`MAX_SOFT_BYTES`). If they need more, all are dropped and made again. That never changes a pixel.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
@@ -141,6 +142,20 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Missed lines.** Away from the box, at least 99% of the changed pixels should be equal and none should differ by more than 1 step. The random cases have 98.96% and the cards 99.22%. 7 pixels in two cases differ by 2 steps, both turned.
 - **SSIM** should be 0.9995 or better for each case. One of the 346 has less. It has corners of different sizes, up to 35 by 25 px, without a blur, and 0.99944.
 - **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 75 of 165,733 pixels differ by more. 73 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other two differ by 5 or 6 steps.
+
+### Text shadows
+
+[The contract](contracts/display-list.md#text-shadows) has the rules. They come from captures.
+
+`capture_text_shadows.mjs` records 150 cases of 240 by 120 px, on Linux x86-64: 90 picked ones and 60 random titles, in four fonts from 12 to 160 px, with blurs from 0 to 40 px, one to four shadows, offsets with fractions, translucent colours, letters over each other and scales. 85 of the picked cases have a clear text, so that only the shadow shows. The lines were written down before the drawer ran for the first time:
+
+- **SSIM** should be 0.9995 or better for each case. The lowest is 0.99977.
+- **A blur of 4 px or more on the surface, only the shadow:** no pixel should be more than 2 steps of 255 off, and 99% equal or 1 step off. Of 240,713 pixels 229,493 are equal and 29 differ by 2 steps.
+- **A smaller blur or none** has the differences of the letters themselves. The largest is 12 steps.
+
+One font was missing in the first recording, because its name in the page meant any font with serifs. The 19 cases with it failed then. All 150 were recorded again.
+
+Which clips a text shadow uses is not recorded: we take the box that is named in the contract, as for box shadows. What an element with a picture of its own does with a text shadow is not part of this. In Chromium the box of the letters without a blur counts for the size of that picture, moved by the offset and larger by `1.5 * blur`.
 
 ### Known differences
 
@@ -277,6 +292,17 @@ The shadow of the title card's picture: 640 by 800 px, turned by 2 degrees, a ra
 A shadow is kept for the next frame and used again if the shape, the transform and the blur stay the same. Its colour may change. It is forgotten after a frame without it.
 
 The most work that a list can ask for is the limit of 128 MiB full of shadows. That took 0.3 to 1.7 s with 1 thread and 0.05 to 0.23 s with 8, at a load of 13. The slowest are those with a blur of just under 4 px.
+
+A text shadow with a blur of 40 px: a line of 42 characters in 60 px, on an empty picture of 1920 by 1080 px. Release build, Linux arm64 with 16 cores and all threads, on a busy machine (load 15). The times are those of the whole frame. There are 12 later frames.
+
+| | First frame | Later frames |
+| --- | --- | --- |
+| Without the shadow | 2.4 ms | 0.2 to 0.5 ms |
+| Shadow that stays | 7.2 ms | 1.3 to 3.4 ms |
+| Shadow that moves by 1.3 px in each frame | 8.6 ms | 1.5 to 9.8 ms |
+| Blur that grows by 0.5 px in each frame | 8.5 ms | 5.8 to 8.4 ms |
+
+The blurred letters of one frame take 0.7 MB.
 
 ## For the code that writes display lists
 

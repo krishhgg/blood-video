@@ -25,6 +25,8 @@ priv struct InkKey {
     dx: i64
     dy: i64
     tone: font.Tone
+    /// The bits of the deviation of a blur.
+    soft: u64
     left: u64
     top: u64
     width: u64
@@ -40,9 +42,79 @@ priv const FAR: f64 = 16777216.0
 /// A baseline that rises less than this for each unit counts as level.
 priv const LEVEL: f64 = 0.00048828125
 
+/// What makes a run of glyphs the shadow of a text: where it goes, and the standard deviation of its blur on the surface.
+/// None is a shadow without a blur.
+@derive(Copy)
+priv struct Cast { offset: bvideo.contract.Point, deviation: Option<f64> }
+
+/// Most memory for blurred glyphs that are kept from frame to frame, in bytes. If they need more, all are dropped.
+pub const MAX_SOFT_BYTES: u64 = 33554432
+
+/// Blurred glyphs. The rules are in docs/contracts/display-list.md, "Text shadows".
+priv struct Softs { places: Map<SoftKey, u64>, masks: Vec<font.Mask>, bytes: u64 }
+
+@derive(Eq, Hash)
+priv struct SoftKey { font: u32, glyph: u32, turn: font.Turn, dx: i64, dy: i64, deviation: u64 }
+
+/// Where in `masks` this glyph is.
+priv fn Softs.place_of(mut s: Softs, move key: SoftKey, sharp: font.Mask, deviation: f64) -> u64 {
+    if s.places.lookup(key) is .Some(i) { return i }
+    let mask = soften(sharp, deviation)
+    // With what an entry takes itself.
+    let cost = mask.coverage.len() + 128
+    if s.bytes + cost > MAX_SOFT_BYTES { s = Softs { places: Map.new(), masks: [], bytes: 0 } }
+    s.bytes += cost
+    s.places.insert(move key, s.masks.len())
+    s.masks.push(move mask)
+    s.masks.len() - 1
+}
+
+/// Blurs one glyph like the shadow of a box. It gets larger on each side by what the blur reads.
+priv fn soften(m: font.Mask, deviation: f64) -> font.Mask {
+    let reach = reach_of(deviation).to_u64()
+    if reach == 0 || m.width == 0 || m.height == 0 { return font.Mask { left: m.left, top: m.top, width: m.width, height: m.height, coverage: m.coverage.clone() } }
+    let (width, height) = (m.width + 2 * reach, m.height + 2 * reach)
+    let shift = -reach.to_i64()
+    let room: [Vec<u64>; 3] = [[], [], []]
+    let coverage = Vec.filled<u8>(width * height, 0)
+    if deviation < 2.0 {
+        // First down, then across.
+        let w = weights(deviation)
+        let between = Vec.filled<u8>(m.width * height, 0)
+        let (line, out) = (Vec.filled<u8>(m.height, 0), Vec.filled<u8>(height, 0))
+        for x in 0..m.width {
+            for y in 0..m.height { line[y] = m.coverage[y * m.width + x] }
+            weigh(line, w, shift, mut out[0..height])
+            for y in 0..height { between[y * m.width + x] = out[y] }
+        }
+        let line = Vec.filled<u8>(m.width, 0)
+        for y in 0..height {
+            for x in 0..m.width { line[x] = between[y * m.width + x] }
+            weigh(line, w, shift, mut coverage[y * width..(y + 1) * width])
+        }
+    } else {
+        let w = widths(deviation)
+        let between = Vec.filled<u8>(width * m.height, 0)
+        let line = Vec.filled<u8>(m.width, 0)
+        for y in 0..m.height {
+            for x in 0..m.width { line[x] = m.coverage[y * m.width + x] }
+            average(line, w, shift, mut room, mut between[y * width..(y + 1) * width])
+        }
+        let (line, out) = (Vec.filled<u8>(m.height, 0), Vec.filled<u8>(height, 0))
+        for x in 0..width {
+            for y in 0..m.height { line[y] = between[y * width + x] }
+            average(line, w, shift, mut room, mut out[0..height])
+            for y in 0..height { coverage[y * width + x] = out[y] }
+        }
+    }
+    font.Mask { left: m.left - reach.to_i64(), top: m.top - reach.to_i64(), width, height, coverage }
+}
+
 /// Draws the masks of a run of glyphs, or takes them from the cache, and keeps what is on the surface.
-priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.OutOfRange, InkFull } {
-    let tone = font.Tone.from_premultiplied(color.r, color.g, color.b, color.a)
+priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut softs: Softs, mut ink: Ink, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, cast: Cast, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.OutOfRange, InkFull } {
+    // Chromium does not change the contrast of letters that it blurs.
+    let tone = if cast.deviation is .Some(_) { font.Tone.none() } else { font.Tone.from_premultiplied(color.r, color.g, color.b, color.a) }
+    let (right, below) = (cast.offset.x.to_f64(), cast.offset.y.to_f64())
     let out = Text { stamps: [], color: rgba(color, 1.0) }
     let em = size.to_f64()
     let turn = font.Turn.of(em, m.a, m.b, m.c, m.d)
@@ -58,29 +130,39 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
     let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
     let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
     for g in glyphs {
-        let p = place(m, Spot { x: g.x.to_f64(), y: g.y.to_f64() })
+        let p = place(m, Spot { x: g.x.to_f64() + right, y: g.y.to_f64() + below })
         if !(p.x.abs() < FAR && p.y.abs() < FAR) { continue }
         let x = to_fixed(p.x)
-        let y = to_fixed(if level { level_row(m, g.y.to_f64(), edge) } else { p.y })
+        let y = to_fixed(if level { level_row(m, g.y.to_f64() + below, edge) } else { p.y })
         if small {
             x = floor_div(x + step_x / 2, step_x) * step_x
             y = floor_div(y + step_y / 2, step_y) * step_y
         }
         let (column, row) = (floor_div(x, ONE), floor_div(y, ONE))
         let (dx, dy) = (x - column * ONE, y - row * ONE)
-        let mask = masks.mask_turned(number, f, g.id, font.Weight.fixed(), turn, dx, dy, tone)?
-        let left = column + mask.left
-        let top = row + mask.top
-        let from_x = std.num.max(left, 0)
-        let from_y = std.num.max(top, 0)
-        let to_x = std.num.min(left + mask.width.to_i64(), width.to_i64())
-        let to_y = std.num.min(top + mask.height.to_i64(), height.to_i64())
-        if from_x >= to_x || from_y >= to_y { continue }
-        let (across, down) = ((to_x - from_x).to_u64(), (to_y - from_y).to_u64())
-        let from = ink.keep(InkKey { font: number, glyph: g.id, turn, dx, dy, tone: shared, left: (from_x - left).to_u64(), top: (from_y - top).to_u64(), width: across, height: down }, mask)?
-        out.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: across, height: down, from })
+        let sharp = masks.mask_turned(number, f, g.id, font.Weight.fixed(), turn, dx, dy, tone)?
+        let key = InkKey { font: number, glyph: g.id, turn, dx, dy, tone: shared, soft: 0, left: 0, top: 0, width: 0, height: 0 }
+        match cast.deviation {
+            .None => out.push_mask(mut ink, sharp, move key, column, row, width, height)?,
+            .Some(v) => {
+                let i = softs.place_of(SoftKey { font: number, glyph: g.id, turn, dx, dy, deviation: v.to_bits() }, sharp, v)
+                out.push_mask(mut ink, softs.masks[i], InkKey { soft: v.to_bits(), ..key }, column, row, width, height)?
+            },
+        }
     }
     out
+}
+
+/// Adds what is on the surface of a glyph whose origin is in this pixel. `key` does not say yet which part that is.
+priv fn Text.push_mask(mut t: Text, mut ink: Ink, mask: font.Mask, move key: InkKey, column: i64, row: i64, width: u32, height: u32) -> () fails { InkFull } {
+    let (left, top) = (column + mask.left, row + mask.top)
+    let (from_x, from_y) = (std.num.max(left, 0), std.num.max(top, 0))
+    let to_x = std.num.min(left + mask.width.to_i64(), width.to_i64())
+    let to_y = std.num.min(top + mask.height.to_i64(), height.to_i64())
+    if from_x >= to_x || from_y >= to_y { return }
+    let (across, down) = ((to_x - from_x).to_u64(), (to_y - from_y).to_u64())
+    let from = ink.keep(InkKey { left: (from_x - left).to_u64(), top: (from_y - top).to_u64(), width: across, height: down, ..key }, mask)?
+    t.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: across, height: down, from })
 }
 
 /// The row of a baseline under a transform that only scales and moves. Between two rows the last digit decides,

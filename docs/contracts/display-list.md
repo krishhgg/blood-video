@@ -65,6 +65,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
+| 97 | TextShadow | `font: u32`, `size: f32`, `color: Color`, `offset: Point`, `blur: f32`, `glyphs: Glyph[]` |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
@@ -79,6 +80,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+- **TextShadow** is one CSS text shadow. `glyphs` have the places of the text itself, and `color` is that of the shadow. It belongs right before the DrawGlyphs of its text, with the first shadow of the element on top. [Text shadows](#text-shadows) says how it looks.
 
 ## Paths
 
@@ -156,7 +158,7 @@ The two shapes are intersected in their own space, before any transform and any 
 
 - Here a group is a layer with an opacity below 1 or a [pure scale](#pure-scales).
 - A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients, images and paths always count.
-- A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs.
+- A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs. A TextShadow has the box that its glyphs have without a blur, moved by its offset, and `1.5 * blur` larger on each side.
 - FillPath has the smallest upright box around its curves, not around their control points. The ends and the turning points of **every** part count, also those of a subpath that is only a `Move` and a `Close`. Only a path whose whole box has no width or no height shares no area with a clip.
 - StrokePath has the box that FillPath would have, larger on every side by `width / 2 * f`. `f` is the largest of 1, `sqrt(2)` if the caps are square, and `miter_limit` if the joins are miters. The caps count also if every subpath is closed, and the miter limit also if there is no corner. Only for a path of one `Move` and one `Line` the miter limit does not count.
 - Inside a group a PushClip counts like a drawing, also if nothing is drawn in it, but it only uses the clips around that group.
@@ -234,6 +236,15 @@ With `blur: 0`, `offset` 0 and `spread` 0 there is nothing to see, and nothing i
 - All outer shadows of an element have the same value.
 
 It matters where the box covers a pixel only partly. With the shadow under it, that pixel is a mix of the box and its shadow. Without, the ground shines through as a light line.
+
+### Text shadows
+
+1. **The places.** Add `offset` to the place of each glyph. Then it is placed as the glyphs of a DrawGlyphs are, with the same steps to a quarter of a pixel or a whole row.
+2. **Without a blur** the glyphs are drawn as by a DrawGlyphs with this `color`. The contrast of the letters is that for the colour of the shadow, not for the colour of the text.
+3. **With a blur,** also a small one, the contrast of the letters is not changed. Each glyph is blurred by itself: with the deviation `σ` of step 2 above, by step 6. Below a `σ` of 1/3 px nothing is blurred.
+4. **The colour.** The glyphs are blended one after the other, in their order. So where two of them lie on each other, a shadow is darker.
+
+These rules come from captures of Chromium, on Linux x86-64 and arm64. [drawing.md](../drawing.md#text-shadows) has the numbers. A shadow with a blur is recorded for text that is only moved and scaled, by the same factor in both directions, and for letters of up to 256 px per em on the surface. A backend refuses all others by name.
 
 ## Not decided
 
