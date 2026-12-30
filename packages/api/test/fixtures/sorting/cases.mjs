@@ -70,3 +70,4 @@ function series(seed, count) {
   return Array.from({ length: count }, () => [...pair(), one(OPTIONS)]);
 }
 export const RANDOM = series(20270101, 6000);
+export const KEPT = series(5702887, 6000);
