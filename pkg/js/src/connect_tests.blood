@@ -243,7 +243,7 @@ test "the text of a result counts toward the memory limit" {
         for request in 0u32..3u32 {
             let rt = Runtime.open(Config { memory_limit_bytes: 64000000 })?
             defer Runtime.close(move rt)
-            rt.load("test.js", source)?
+            rt.load_source("test.js", source)?
             let error = match try { if request == 2 { rt.compositions("{}")?.len() } else { rt.evaluate("Title", "{}", request, 0.0)?.ops.len() } } {
                 .Ok(_) => "",
                 .Err(e) => "$e",
@@ -258,7 +258,7 @@ test "the time limit holds while a result is written" {
         for made in ["new Array(2 ** 32 - 1)", "[Array.from({ length: 40 }).reduce((half) => ({ a: half, b: half }), {})]"] {
             let rt = Runtime.open(Config { run_limit_ms: 5.0 })?
             defer Runtime.close(move rt)
-            rt.load("test.js", "const made = ${made}; bloodVideo.connect({ compositions: () => made, evaluate() {}, waitingFor() {} })")?
+            rt.load_source("test.js", "const made = ${made}; bloodVideo.connect({ compositions: () => made, evaluate() {}, waitingFor() {} })")?
             let error = match try rt.compositions("{}") {
                 .Ok(_) => "",
                 .Err(e) => "$e",

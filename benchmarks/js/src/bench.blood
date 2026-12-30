@@ -31,10 +31,16 @@ pub struct Report {
     lanes: Vec<Lane>
 }
 
+/// What every runtime loads.
+@derive(Copy)
+pub enum Script {
+    Source { name: view str, text: view str }
+    Compiled { cache: view bvideo.js.Cache }
+}
+
+@derive(Copy)
 pub struct Bundle {
-    pub name: view str
-    pub source: view str
-    pub cache: Option<view bvideo.js.Cache>
+    pub script: Script
     /// For a project with our writing API. Without it, the bundle uses `bloodVideo.onFrame`.
     pub composition: Option<view str> = .None
 }
@@ -48,7 +54,10 @@ priv fn fill_lane(mut lane: Lane, bundle: Bundle, frames: [u32]) needs { bvideo.
     let rt = bvideo.js.Runtime.open(bvideo.js.Config {})?
     defer bvideo.js.Runtime.close(move rt)
     let t1 = std.perf.now_ns()
-    rt.load(bundle.name, bundle.source, bundle.cache)?
+    match bundle.script {
+        .Source { name, text } => rt.load_source(name, text)?,
+        .Compiled { cache } => rt.load(cache)?,
+    }
     lane.open_ns = t1 - t0
     lane.load_ns = std.perf.now_ns() - t1
     for frame in frames {

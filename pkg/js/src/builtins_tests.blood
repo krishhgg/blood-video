@@ -65,9 +65,10 @@ test "a function from a cache is not taken for one of the engine" {
         let compiler = Runtime.open(Config {})?
         defer Runtime.close(move compiler)
         let cache = compiler.compile("test.js", source)?
+        defer Cache.close(move cache)
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        rt.load("test.js", source, .Some(cache))?
+        rt.load(cache)?
         assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == OWN
         assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics.contains(report("Array.fromAsync", "it was changed"))
     }
@@ -217,7 +218,7 @@ priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
             .Err(_) => continue,
         }
         defer Runtime.close(move rt)
-        let now = match try { rt.load("test.js", source)?; let _ = rt.evaluate("Title", "{}", 0, 0.0)?; "ok" } {
+        let now = match try { rt.load_source("test.js", source)?; let _ = rt.evaluate("Title", "{}", 0, 0.0)?; "ok" } {
             .Ok(_) => "ok",
             .Err(Error.OutOfMemory) => "OutOfMemory",
             .Err(_) => "other",
