@@ -33,6 +33,8 @@ export class Replayer {
   ops: string[] = [];
   /** The tree at each StylesNow of the last message. */
   moments: ReplayedNode[][] = [];
+  /** The attribute id of each element that the last message has moved. */
+  moves: (string | undefined)[] = [];
 
   constructor() {
     this.#root = this.#node("root", null);
@@ -69,6 +71,7 @@ export class Replayer {
     this.frame = u32();
     this.ops = [];
     this.moments = [];
+    this.moves = [];
     for (let count = u32(); count > 0; count--) {
       const op = OPS[u16()];
       const id = u32();
@@ -89,8 +92,10 @@ export class Replayer {
       const node = this.#nodes.get(id);
       assert.ok(node && id !== 0, `${op}: node ${id} exists`);
       const isText = node.tag === null;
-      if (op === "Insert") this.#insert(node, u32(), u32());
-      else if (op === "Remove") {
+      if (op === "Insert") {
+        if (node.parent) this.moves.push(node.attributes.get("id"));
+        this.#insert(node, u32(), u32());
+      } else if (op === "Remove") {
         assert.ok(node.parent, "a removed node was in the tree");
         node.parent.children.splice(node.parent.children.indexOf(node), 1);
         this.#forget(node);

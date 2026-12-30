@@ -10,7 +10,7 @@ import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
-import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
+import { append, type Container, HostElement, type HostNode, HostText, moved, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
 
 let commits = 0;
 /** Grows each time React changes the tree. */
@@ -69,14 +69,18 @@ function refusePortal({ within, by }: Props, fiber: Fiber): never {
 }
 
 let hasNew = false;
-/** All ways in which React puts something into the page. What it moves has been there. */
+/**
+ * All ways in which React puts something into the page. What it moves counts too: a browser takes that out and puts it in again, so nothing
+ * fades from the style of before. Recorded with Chrome 161, also for what is inside of a moved element.
+ */
 function put(parent: Container, child: HostNode, before: HostNode | null): void {
-  hasNew ||= child.id === 0 && child instanceof HostElement;
+  hasNew ||= child instanceof HostElement;
+  if (videoTime !== null && child.id !== 0) moved.add(child);
   place(parent, child, before);
 }
 let whenNew: () => void = nothing;
 /**
- * Called when a new element is in the page and React has done all that it does at once: effects of useLayoutEffect(), the states that they
+ * Called when a new or moved element is in the page and React has done all that it does at once: effects of useLayoutEffect(), the states that they
  * set, and other effects that these pull forward. This is where a browser computes styles, as recorded with Chrome 161: a later change
  * starts a transition, also one from useEffect(), and none of the changes before does.
  */

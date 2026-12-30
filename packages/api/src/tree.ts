@@ -188,6 +188,8 @@ function setParent(child: HostNode, parent: Container | null): void {
   child.isAtTop = parent !== null && child.parent === null;
 }
 
+/** What was in the last message and React has put into another place since then, if the time follows the video. */
+export const moved = new Set<HostNode>();
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
   if (parent instanceof HostElement) parent.childrenChange();
   setParent(child, parent);
@@ -364,6 +366,7 @@ export class Scene {
     for (const id of this.#gone) this.#to.remove(id);
     this.#gone = [];
     this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
+    moved.clear();
   }
   get #to(): SceneWriter {
     if (this.#momentIn !== -1) {
@@ -380,7 +383,7 @@ export class Scene {
   }
 
   #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
-    if (sameNodes(rendered, sent)) {
+    if (sameNodes(rendered, sent) && (moved.size === 0 || !rendered.some((child) => moved.has(child)))) {
       for (const child of sent) this.#node(child);
       return sent;
     }
@@ -397,14 +400,15 @@ export class Scene {
       if (!isWanted.has(child)) this.#to.remove(child.id);
       return isWanted.has(child);
     });
-    // `left` is the order on the other side. Whatever is not next there is put in front of what is.
+    // `left` is the order on the other side. Whatever is not next there is put in front of what is. What React has moved is put there in any
+    // case, and nothing else is: the renderer has to know what a browser has taken out for a moment.
     const placed = new Set<HostNode>();
     let next = 0;
     for (const child of wanted) {
-      while (next < left.length && placed.has(left[next]!)) next++;
+      while (next < left.length && (placed.has(left[next]!) || moved.has(left[next]!))) next++;
       const isNew = child.id === 0;
       this.#node(child);
-      if (!isNew && child === left[next]) next++;
+      if (!isNew && child === left[next]) next++; // Not a moved one, because `next` is behind those.
       else {
         this.#to.insert(child.id, parent, left[next]?.id ?? 0);
         placed.add(child);

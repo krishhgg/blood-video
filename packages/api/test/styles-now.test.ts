@@ -41,6 +41,24 @@ before(async () => {
       const Inner = () => { const [on, set] = useState(false); useEffect(() => set(true), []); return h("main", null, on && h(Fade, { hook: "effect state" })); };
       const Known = () => { const frame = useCurrentFrame(); const [o, set] = useState(0); useEffect(() => set(frame), [frame]); return h("p", { style: { opacity: o } }); };
       const Moved = () => { const list = useCurrentFrame() % 2 ? ["a", "b"] : ["b", "a"]; return h("main", null, list.map((key) => h("p", { key }, key))); };
+      /** In frame 2 React moves "a" and "b" behind "c". The one that fades is "a" or what is in it. */
+      const Reordered = ({ kind }) => {
+        const isAfter = useCurrentFrame() >= 2, ref = useRef(null);
+        const [on, set] = useState(false);
+        useEffect(() => { if (isAfter && kind !== "alone") set(true); }, [isAfter]);
+        const box = h("p", { key: "a", id: "a", style: { opacity: on ? 1 : isAfter && kind !== "only" ? 0 : 0.5 } });
+        const first = kind === "parent" ? h("div", { key: "a", id: "parent" }, box) : box;
+        const others = ["b", "c"].map((key) => h("p", { key, id: key }));
+        return h("main", null, isAfter ? [others[1], first, others[0]] : [first, ...others]);
+      };
+      /** There and back in two commits of one frame. */
+      const Back = () => { const frame = useCurrentFrame(); const [turned, set] = useState(false); useLayoutEffect(() => set(frame === 2), [frame]); useLayoutEffect(() => { if (turned) set(false); }, [turned]); return h("main", null, (turned ? ["b", "a"] : ["a", "b"]).map((key) => h("p", { key, id: key }))); };
+      /** Seven names in another order in each frame, and one or two of them are missing. */
+      const Shuffled = () => {
+        const frame = useCurrentFrame();
+        const list = [..."abcdefg"].map((id, i) => [id, (Math.imul(frame * 7 + i + 1, 2654435761) >>> 8) % 1009]).filter(([, n]) => n % 5 > 0).sort((one, other) => one[1] - other[1]).map(([id]) => id);
+        return h("main", { title: list.join(" ") }, list.map((id) => h("p", { key: id, id })));
+      };
       const Text = () => { const [text, set] = useState("a"); useEffect(() => set("b"), []); return text; };
       const Texts = () => h(Later, null, h(Text));
       const Heavy = () => { const [o, set] = useState(0); useEffect(() => set(1), []); return h("main", { style: { opacity: o } }, Array.from({ length: 3000 }, (_, i) => h("p", { key: i }, h("i", null, i)))); };
@@ -49,18 +67,19 @@ before(async () => {
       const loaded = Promise.resolve().then(() => "loaded");
       const Waits = () => h("p", null, use(loaded));
       const scenes = {};
+      for (const kind of ["alone", "effect", "only", "parent"]) scenes["Moved-" + kind] = () => h(Reordered, { kind });
       for (const hook of ["effect state", "effect ref", "layout state", "layout ref", "pulled state", "pulled ref", "timer state", "timer ref"]) {
         const name = hook.replace(" ", "-");
         scenes[name] = () => h(Fade, { hook });
         scenes[name + "-later"] = () => h(Later, null, h(Fade, { hook }));
         scenes[name + "-sync"] = () => h(Sync, null, h(Fade, { hook }));
       }
-      Object.assign(scenes, { Inner, Known, Moved, Text: Texts, Heavy, Still: () => h("p", { style: { opacity: useCurrentFrame() / 10 } }), Suspended: () => h(Suspense, { fallback: "waits" }, h(Waits)) });
+      Object.assign(scenes, { Inner, Known, Moved, Back, Shuffled, Text: Texts, Heavy, Still: () => h("p", { style: { opacity: useCurrentFrame() / 10 } }), Suspended: () => h(Suspense, { fallback: "waits" }, h(Waits)) });
       for (const at of ["render", "layout", "effect"]) {
         scenes["throws-" + at] = () => h(Throws, { at });
         scenes["catches-" + at] = () => h(Boundary, null, h(Throws, { at }));
       }
-      registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+      registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 61 })));
     `);
     script = await bundled(join(folder, "index.ts"));
   } finally {
@@ -75,7 +94,7 @@ async function frames(composition: string, last: number, host = FOLLOWS, first =
   for (let frame = first; frame <= last; frame++) {
     const result = await ask(loaded, { kind: "frame", composition, props: "{}", frame });
     if (result.status === "frame") replayer.apply(result.bytes);
-    all.push({ ...result, tree: result.status === "frame" ? replayer.tree() : null, ops: result.status === "frame" ? replayer.ops : [], moments: result.status === "frame" ? replayer.moments : [] });
+    all.push({ ...result, tree: result.status === "frame" ? replayer.tree() : null, ops: result.status === "frame" ? replayer.ops : [], moves: result.status === "frame" ? replayer.moves : [], moments: result.status === "frame" ? replayer.moments : [] });
   }
   return all;
 }
@@ -111,7 +130,48 @@ test("each commit with a new element has its own moment, if something changes af
   assert.deepEqual(first!.moments.map((tree) => [tree[0]!.children!.length, opacity(tree)]), [[0, undefined], [1, "0"]]);
 });
 
+const idOf = (node: ReplayedNode) => ("tag" in node ? new Map(node.attributes as [string, string][]).get("id") : undefined);
+test("a moved element counts as new, as in Chrome, and the message names the ones that React has moved", async () => {
+  // How often the transition ran in Chrome, of 40 pages: an ordinary update and a flushSync().
+  for (const [scene, ran, before] of [["alone", 0, "0.5"], ["effect", 12, "0"], ["only", 26, "0.5"], ["parent", 29, "0"]] as const) {
+    const made = (await frames(`Moved-${scene}`, 3)).slice(2);
+    const box = (tree: ReplayedNode[]) => { const at = tree[0]!.children![1]!; return new Map((scene === "parent" ? at.children![0]! : at).style).get("opacity"); };
+    assert.deepEqual(made[0]!.moments.map(box), ran > 0 ? [before] : [], scene);
+    assert.equal(box(made[0]!.tree!), ran > 0 ? "1" : "0", scene);
+    const first = scene === "parent" ? "parent" : "a";
+    assert.deepEqual([made[0]!.tree![0]!.children!.map(idOf), made[0]!.moves], [["c", first, "b"], [first, "b"]], scene);
+    assert.deepEqual(made[1]!.ops, [], scene);
+  }
+});
+
+test("what React moves there and back in one frame was moved", async () => {
+  const [, , at, after] = await frames("Back", 3);
+  assert.deepEqual([at!.tree![0]!.children!.map(idOf), at!.moves, after!.ops], [["a", "b"], ["a", "b"], []]);
+});
+
+test("in any order of children, the message moves what React moves", async () => {
+  const made = await frames("Shuffled", 60);
+  let before: string[] = [];
+  let count = 0;
+  for (const { tree, moves } of made) {
+    const now = tree![0]!.children!.map((node) => idOf(node)!);
+    assert.deepEqual(now, tree![0]!.children!.map((_, i) => new Map((tree![0] as { attributes: [string, string][] }).attributes).get("title")!.split(" ")[i]));
+    // As recorded with a MutationObserver: from the front, what was before one that has already been passed is moved.
+    let last = -1;
+    const wanted = now.filter((id) => {
+      const was = before.indexOf(id);
+      if (was !== -1 && was < last) return true;
+      last = Math.max(last, was);
+      return false;
+    });
+    assert.deepEqual(moves, wanted, `${before.join(" ")} to ${now.join(" ")}`);
+    [before, count] = [now, count + moves.length];
+  }
+  assert.ok(count > 60);
+});
+
 test("without a new element, or without a change after it, a message has no such moment", async () => {
+  // Nothing changes after a move.
   for (const scene of ["Still", "Moved"]) for (const { moments } of await frames(scene, 3)) assert.deepEqual(moments, [], scene);
   // The element is new in frame 0 only, and later it is known.
   assert.deepEqual((await frames("Known", 3)).map(({ moments }) => moments.length), [0, 0, 0, 0]);
