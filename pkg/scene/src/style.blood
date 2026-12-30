@@ -207,6 +207,10 @@ pub struct Style {
     pub origin_y: Length = HALF
     /// About transitions and animations. At most one, and none for the initial values, because most elements have those.
     priv motion: Vec<Motion> = []
+    /// Whether an animation moves its opacity or its transform, and whether it is the transform. A browser then treats it as
+    /// if it had one, also where the value does nothing.
+    is_lifted: bool = false
+    holds_children: bool = false
 }
 
 priv const ZERO: Length = Length.Px(0.0)

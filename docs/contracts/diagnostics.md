@@ -88,7 +88,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element in a frame that has a style sheet that is not read |
 | BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
-| BV2006 | Animation of a style sheet that does something |
+| BV2006 | Animation of a style sheet that does something, and either there is no time of the video, or it has a value that is not supported in a keyframe |
 | BV2007 | Transition that starts between two frames |
 | BV2008 | Style sheet on another server, not loaded |
 | BV2009 | Too large or too many style sheets, or too much work to find the rules for a frame |
