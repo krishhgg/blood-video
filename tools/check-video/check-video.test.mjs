@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
+import { closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, orderOf, remember, resultProblems, streamProblems, toRgb } from "./lib.mjs";
 
 const paint = (width, height, colour) => {
   const data = new Uint8Array(width * height * 4);
@@ -132,6 +132,31 @@ test("a picture is closer to the frame that it shows, however small the differen
   assert.ok(closeness(own, other, own.with(42, 82)) > 1);
   assert.ok(closeness(own, other, own.with(42, 88)) < 1);
   assert.equal(closeness(own, own, other), null);
+});
+
+test("the order is not decided where two frames hardly differ, and still decided where they do", () => {
+  const own = new Float32Array(10000).fill(80);
+  const faint = own.with(42, 90); // 0.1 of 255 for the whole picture
+  const clear = own.with(42, 110); // 0.3
+  assert.equal(orderOf(own, [faint], faint).undecided, true);
+  assert.ok(orderOf(own, [faint], faint).order < 1);
+  assert.equal(orderOf(own, [clear], clear).undecided, false);
+  assert.ok(orderOf(own, [clear], clear).order < 1);
+  // The clear one counts, whatever the other is like.
+  assert.equal(orderOf(own, [faint, clear], own.with(42, 109)).undecided, false);
+  assert.ok(orderOf(own, [faint, clear], own).order > 1);
+  assert.deepEqual(orderOf(own, [own], own), { order: null, undecided: false });
+  // The picture shows a frame from long before. Those beside it are too close to tell, but that one is not.
+  assert.equal(orderOf(own, [faint], clear, [clear]).undecided, false);
+  assert.equal(orderOf(own, [faint], faint, [clear.with(42, 50)]).undecided, true);
+  const earlier = [];
+  for (let i = 0; i < 100; i++) remember(earlier, own.with(42, 80 + i));
+  assert.deepEqual(earlier.map((frame) => frame[42]), [80, 90, 100, 110, 120, 130, 140, 150, 160, 170]);
+  for (let i = 0; i < 100; i++) remember(earlier, own.with(42, i % 2 ? 80 : 120));
+  assert.equal(earlier.length, 16);
+  const problems = resultProblems([{ name: "a", ssim: 1, detail: 1, order: 0.5, undecided: true, flat: { count: 1, error: 0 } }], { ssim: 0.97, detail: 0.98, flat: 4 });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^about the order: it cannot be decided.* in 1 pictures, the first is a$/);
 });
 
 // Whole videos. They need ffmpeg with an H.264 encoder.
@@ -293,6 +318,33 @@ test("in slow fades, right videos pass and wrong orders fail", { skip }, () => {
     assert.equal(status, 1, `${name}: ${text}`);
     assert.match(text, /closer than the right one/, name);
   }
+});
+
+test("a film that nearly stands still is not decided, and the same film with two clear frames swapped fails", { skip }, () => {
+  // Six pixels change in each frame, too little to tell. In frames 8 to 15 a box moves, too.
+  const film = (name, order) => {
+    mkdirSync(join(folder, name));
+    ffmpeg("-f", "lavfi", "-i", "color=0x406080:size=160x96:rate=30,format=gbrp,geq=r='64+3*N*eq(X,40)*lt(Y,6)':g='96+3*N*eq(X,40)*lt(Y,6)':b='128'", "-frames:v", "16", "-pix_fmt", "rgb24", "-start_number", "0", join(folder, name, "s%06d.png"));
+    for (let i = 0; i < 16; i++) ffmpeg("-i", join(folder, name, `s${String(i).padStart(6, "0")}.png`), "-vf", `drawbox=x=${i >= 8 ? 10 * (i - 7) : 0}:y=40:w=16:h=16:color=white:t=fill`, "-pix_fmt", "rgb24", join(folder, name, `t${String(i).padStart(6, "0")}.png`));
+    order.forEach((from, i) => copyFileSync(join(folder, name, `t${String(from).padStart(6, "0")}.png`), join(folder, name, `${String(i).padStart(6, "0")}.png`)));
+    for (const file of readdirSync(join(folder, name))) if (/^[st]/.test(file)) rmSync(join(folder, name, file));
+  };
+  const right = Array.from({ length: 16 }, (_, i) => i);
+  film("still", right);
+  film("still swapped", right.with(3, 4).with(4, 3));
+  film("moving swapped", right.with(11, 12).with(12, 11));
+  const quiet = check(encode("still-swapped.mp4", { frames: "still swapped", crf: "0" }), { frames: "still" });
+  assert.match(quiet.text, /NOT DECIDED: about the order: .* in 2 pictures, the first is 000003\.png/);
+  assert.doesNotMatch(quiet.text, /FAIL|PASSED/);
+  assert.equal(quiet.status, 3, quiet.text);
+  // Seven frames apart the two differ enough, although none differs from those beside it.
+  film("still swapped far", right.with(0, 7).with(7, 0));
+  const far = check(encode("still-swapped-far.mp4", { frames: "still swapped far", crf: "0" }), { frames: "still" });
+  assert.equal(far.status, 1, far.text);
+  assert.match(far.text, /closer than the right one in 1 pictures, the first is 000007\.png/);
+  const moving = check(encode("moving-swapped.mp4", { frames: "moving swapped", crf: "0" }), { frames: "still" });
+  assert.equal(moving.status, 1, moving.text);
+  assert.match(moving.text, /closer than the right one in 2 pictures, the first is 000011\.png/);
 });
 
 test("frames with a gap cannot be compared", { skip }, () => {
