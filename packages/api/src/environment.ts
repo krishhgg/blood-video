@@ -111,7 +111,7 @@ interface Timer {
 const timers = new Map<number, Timer>();
 let lastTimer = 0;
 let now = 0;
-/** Since the frame, or loading, began. */
+/** Since the frame, or loading, began. Both ways to fire a timer count here, and stop at MOST_TIMERS. */
 let fired = 0;
 /** In virtual milliseconds. The documented time limit of delayRender() is the same. */
 const LONGEST_WAIT = 30_000;
@@ -137,7 +137,7 @@ const stopTimer = (id?: unknown) => void timers.delete(id as number);
 export function fireNextTimer(): boolean {
   let first: [number, Timer] | undefined;
   for (const entry of timers) if (!first || entry[1].due < first[1].due) first = entry;
-  if (!first || first[1].due > LONGEST_WAIT || fired === MOST_TIMERS) return false;
+  if (!first || first[1].due > LONGEST_WAIT || fired >= MOST_TIMERS) return false;
   fire(...first);
   return true;
 }
@@ -153,8 +153,9 @@ function fire(id: number, timer: Timer): void {
     throw error;
   }
 }
-/** The short timers of this round that have not fired yet. */
+/** The short timers of this round, and the place of the next one that has not had its turn. */
 let round: [number, Timer][] = [];
+let nextInRound = 0;
 let rounds = 0;
 /**
  * Remotion 4.0.550 always showed what a chain of five setTimeout(run, 0) did, each set by the one before: in 96 of 96 frames on Linux x64 and
@@ -163,21 +164,25 @@ let rounds = 0;
 const MOST_ROUNDS = 5;
 export function frameStillWaits(): void {
   round = [];
+  nextInRound = 0;
   rounds = 0;
 }
-/** For a frame that waits for nothing any more. Returns false if no short timer is left, or after the last round. */
+/** For a frame that waits for nothing any more. Returns false if no short timer is left, after the last round, or if this has gone on for too long. */
 export function fireShortTimer(): boolean {
-  for (;;) {
-    for (let next = round.shift(); next !== undefined; next = round.shift()) {
+  while (fired < MOST_TIMERS) {
+    while (nextInRound < round.length) {
+      const next = round[nextInRound++]!;
       if (!timers.has(next[0])) continue; // Stopped by one before it.
       fire(...next);
       return true;
     }
     if (rounds === MOST_ROUNDS) return false;
     round = [...timers].filter(([, { isShort }]) => isShort);
+    nextInRound = 0;
     if (round.length === 0) return false;
     rounds++;
   }
+  return false;
 }
 /**
  * Returns what to say about the timers that are dropped. In Remotion they fire at some time while the video is made, so the picture there

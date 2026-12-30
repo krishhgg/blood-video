@@ -33,6 +33,13 @@ const counts = (set: (fired: () => void, frame: number) => void) => () => {
   return <Text>{[count, frame]}</Text>;
 };
 const chain = (length: number, fired: () => void): void => void (length > 0 && setTimeout(() => (fired(), chain(length - 1, fired)), 0));
+const manyThenWaits = (count: number) => {
+  useEffect(() => {
+    for (let at = 1; at < count; at++) setTimeout(() => {}, 0);
+    setTimeout(() => (delayRender("the last"), setInterval(() => {}, 10)), 0);
+  }, []);
+  return <Text>shown</Text>;
+};
 const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
 const asks = (frame: number) => (frame === 0 ? "Math.random()" : "Date.now()");
 const cases: Record<string, ComponentType> = {
@@ -124,6 +131,9 @@ const cases: Record<string, ComponentType> = {
   Chain5: counts((fired) => chain(5, fired)),
   Chain6: counts((fired) => chain(6, fired)),
   TwoChains: counts((fired) => [2, 5].forEach((length) => chain(length, fired))),
+  // The last of them lets the frame wait, with an interval that never ends.
+  Short2000: () => manyThenWaits(2000),
+  Short2001: () => manyThenWaits(2001),
   ShortByEffect: () => {
     const [count, setCount] = useState(0);
     useEffect(() => void (count < 9 && setTimeout(() => setCount(count + 1), 0)), [count]);

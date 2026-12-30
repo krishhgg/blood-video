@@ -237,6 +237,8 @@ test("a timer of 0 ms fires before the frame is complete, and any other that is 
       Chain5: ["5", []],
       Chain6: ["5", [LEFT("setTimeout()")]],
       TwoChains: ["7", []],
+      Short2000: [null, ["error BV3009 the last"]],
+      Short2001: ["shown", [LEFT("setTimeout()")]],
       ShortByEffect: ["5", [LEFT("setTimeout()")]],
       ShortAndLong: ["1", [LEFT("setTimeout()")]],
       ShortThenWaits: ["third", []],
