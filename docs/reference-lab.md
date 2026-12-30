@@ -48,10 +48,14 @@ Each page has one `#root` element with a fixed size. `fonts.css` only makes the 
 ```sh
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install --with-deps --only-shell chromium)
-node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
+node tools/reference/verify-layout.mjs --against fixtures/layout/reference/linux-x64
 ```
 
 `verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
+
+All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it.
+
+The tests in `fonts.test.mjs` and `settle.test.mjs` start Chrome, and each says so in its first line.
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
@@ -217,10 +221,10 @@ It renders the composition three times with the pinned Remotion:
 npm --prefix fixtures ci
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install-deps chromium)   # Linux system packages
-node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --against fixtures/title-card/reference/linux-x64
 ```
 
-This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `run-1/frames/` of the folder that the script prints, such as `out/remotion-verify`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
 To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 
@@ -245,7 +249,7 @@ In `sequence.json` each case has 60 entries, one per composition frame. `null` m
 Nothing else differs, apart from sizes that follow from `box-sizing`. Our layout needs the same defaults. To record it again:
 
 ```sh
-node tools/reference/verify-remotion.mjs --part values --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --part values --against fixtures/title-card/reference/linux-x64
 ```
 
 The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
@@ -255,10 +259,10 @@ The other values are the same on macOS x64 and Linux x64. The browser computes t
 `fixtures/motion/` has four boxes from `motion` 15.0.3, each with another way to move by the frame: `x` and the like in `style` (two boxes), `animate` with `initial={false}`, and `initial` alone. Capture them with:
 
 ```sh
-node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motion/reference/linux-x64
+node tools/reference/verify-motion.mjs --against fixtures/motion/reference/linux-x64
 ```
 
-It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
+It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `run-1/frames/` of the folder that the script prints.
 
 **The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
 

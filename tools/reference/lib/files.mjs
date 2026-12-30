@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 export const REPO = resolve(import.meta.dirname, "../../..");
@@ -8,6 +8,24 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 export function save(path, content) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, typeof content === "string" || Buffer.isBuffer(content) ? content : toJson(content));
+}
+
+const isFree = (dir) => !existsSync(dir) || (statSync(dir).isDirectory() && readdirSync(dir).length === 0);
+
+/**
+ * The folder that a script may fill. A given one must be new or empty, because nothing that is there is ever deleted.
+ * Without one it is `usual`, or `usual-2`, `usual-3` and so on if that is taken, so that a second run does not fail.
+ */
+export function outputFolder(given, usual) {
+  if (given !== undefined) {
+    const dir = resolve(given);
+    if (!isFree(dir)) throw new Error(`${dir} already exists and is not an empty folder. Choose a new one, or leave out --out`);
+    return dir;
+  }
+  for (let n = 1; ; n++) {
+    const dir = resolve(n === 1 ? usual : `${usual}-${n}`);
+    if (isFree(dir)) return dir;
+  }
 }
 
 /** Pretty JSON, with lists of numbers and small flat objects kept on one line so that diffs stay readable. */

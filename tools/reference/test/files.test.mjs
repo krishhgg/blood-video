@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { differences, hashList, hashListProblems, listFiles, save, toJson } from "../lib/files.mjs";
+import { differences, hashList, hashListProblems, listFiles, outputFolder, save, toJson } from "../lib/files.mjs";
 import { temporaryFolder } from "./folder.mjs";
 
 const folder = (t, files) => {
@@ -52,4 +53,28 @@ test("hashListProblems notices every kind of damage", (t) => {
   const twice = (dir) => writeFileSync(join(dir, "SHA256SUMS"), hashList(dir, ["a", "a", "sub/b"]));
   assert.deepEqual(damaged(twice), ["SHA256SUMS: a is listed twice"]);
   assert.match(damaged(sums(""))[0], /lists no files/);
+});
+
+test("outputFolder takes a new or an empty folder, and finds a free one when none is given", (t) => {
+  const dir = folder(t, { "full/a": "1", file: "1", "usual/a": "1", "usual-2/a": "1" });
+  mkdirSync(join(dir, "empty"));
+  assert.equal(outputFolder(join(dir, "new"), "x"), join(dir, "new"));
+  assert.equal(outputFolder(join(dir, "empty"), "x"), join(dir, "empty"));
+  for (const name of ["full", "file", ".", "full/../full"]) assert.throws(() => outputFolder(join(dir, name), "x"), /not an empty folder/, name);
+  assert.equal(outputFolder(undefined, join(dir, "usual")), join(dir, "usual-3"));
+  assert.equal(outputFolder(undefined, join(dir, "other")), join(dir, "other"));
+});
+
+test("no script touches a folder that has something in it", (t) => {
+  const scripts = readdirSync(join(import.meta.dirname, "..")).filter((name) => /^(capture|verify)-.*\.mjs$/.test(name));
+  assert.ok(scripts.length >= 6);
+  for (const script of scripts) {
+    // The names that the scripts themselves use, too.
+    const dir = folder(t, { "notes.txt": "keep", "run-1/a": "keep", SHA256SUMS: "keep" });
+    const { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "..", script), "--out", "."], { cwd: dir, encoding: "utf8" });
+    assert.equal(status, 1, script);
+    assert.match(stderr, /already exists and is not an empty folder/, script);
+    assert.deepEqual(listFiles(dir), ["SHA256SUMS", "notes.txt", "run-1/a"]);
+    for (const file of listFiles(dir)) assert.equal(readFileSync(join(dir, file), "utf8"), "keep");
+  }
 });

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { differences, hashListProblems } from "./files.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { differences, hashListProblems, outputFolder } from "./files.mjs";
 
 const hashes = (dir) =>
   new Map(
@@ -27,12 +27,13 @@ export function hashDifferences(left, right, include = () => true) {
 /**
  * Runs a capture script twice, and fails the process unless both runs give the same bytes. With
  * `against`, it also checks those references against their own SHA256SUMS and compares the first run with
- * them. notInGit says which listed files the references may leave out.
+ * them. Without `out` it takes the folder `usual`, or a new one beside it. notInGit says which listed files the references may leave out.
  */
-export function verifyTwice({ script, args = [], out, against, include, notInGit }) {
-  const runs = ["run-1", "run-2"].map((name) => join(resolve(out), name));
+export function verifyTwice({ script, args = [], out, usual, against, include, notInGit }) {
+  const folder = outputFolder(out, usual);
+  if (against && !existsSync(against)) throw new Error(`No references at ${against}`);
+  const runs = ["run-1", "run-2"].map((name) => join(folder, name));
   for (const run of runs) {
-    rmSync(run, { recursive: true, force: true });
     execFileSync(process.execPath, [join(import.meta.dirname, "..", script), "--out", run, ...args], { stdio: ["ignore", "ignore", "inherit"] });
   }
   const report = (title, found) => {
@@ -40,10 +41,9 @@ export function verifyTwice({ script, args = [], out, against, include, notInGit
     for (const line of found) console.log(`  ${line}`);
     if (found.length > 0) process.exitCode = 1;
   };
-  console.log(`${hashes(runs[0]).size + 1} files per run`);
+  console.log(`${hashes(runs[0]).size + 1} files per run in ${folder}`);
   report("Run 1 and run 2", differences(...runs));
   if (against) {
-    if (!existsSync(against)) throw new Error(`No references at ${against}`);
     report(`${against} and its SHA256SUMS`, hashListProblems(against, notInGit));
     report(`Run 1 and ${against}`, hashDifferences(runs[0], against, include));
   }
