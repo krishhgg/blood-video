@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
+import { browserBuilds } from "./browser-build.ts";
 import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
@@ -960,6 +961,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
             },
           },
           redirects(context),
+          browserBuilds(),
         ],
       });
     } catch (error) {
