@@ -107,7 +107,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           blood build bvideo.cli.main --release -o "$RUNNER_TEMP/blood-video"
-          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video"
+          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video" --encoder "$RUNNER_TEMP/encode_frames"
 
   node:
     name: Node

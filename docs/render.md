@@ -24,7 +24,7 @@ The packages of the project have to be installed too, in its own folder.
 
 | Works today | Stops with an error today |
 |---|---|
-| One PNG file for each frame | A video file (BV6005) |
+| On Linux a WebM file with VP9, and one PNG file for each frame everywhere | An `.mp4` file, and on a Mac any video file (BV6005) |
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
@@ -43,7 +43,13 @@ The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/c
 
 `<output>` ends with `/`, for example `frames/`. It becomes a folder with one PNG file for each frame, `000000.png` and up. The number is the number of the frame in the composition.
 
-**This version writes no video.** For a name such as `video.mp4` or `video.webm`, or without a name, it stops before any work with BV6005, and shows the command for a folder of PNG files. Any other name is an error.
+A name that ends with `.webm` gives a video, only on Linux: VP9 in BT.709 with the frame rate of the composition. [vp9.md](vp9.md) says how close its colours are.
+
+- **It has no sound yet.**
+- **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
+- The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
+
+**This version writes no `.mp4`.** For such a name, or without a name, it stops before any work with BV6005, and shows the command that works here. Any other name is an error.
 
 An option is written as `--name value` or `--name=value`.
 
@@ -73,8 +79,8 @@ Each is BV6023, and none shows its value.
 2. **Open** the bundle. Every file is checked against its SHA-256. A style sheet is an error (BV2005), because none is applied yet.
 3. **Choose** the composition, its props and its rate.
 4. **Check** every frame, without drawing it: JavaScript, fonts, layout, painting, pictures and the limits of the drawer (BV5011). A component can appear at any frame, so all of them are looked at. No frame has been written yet.
-5. **Draw** the frames and store them in a temporary folder beside the output.
-6. **Rename** that folder to its final name.
+5. **Draw** the frames and store them in a temporary folder beside the output. For a video, one thread encodes them in their order, and each worker has at most two frames that wait for it.
+6. **Rename** that folder or file to its final name.
 
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
 
@@ -100,7 +106,9 @@ The check ends early after 20 different errors in one worker, after a frame that
 | 2 | Wrong arguments |
 | 130 | Stopped with Ctrl-C, or with SIGTERM |
 
-**After an error, the final name has what it had before.** The command looks at the name before it does any work. An older folder is replaced only if it is empty or has nothing but frames, that is files such as `000000.png`. It is replaced as a whole, so no frame of a longer render is left, and the new folder has the usual permissions. It keeps its name until every new frame is stored. Then it is renamed, the new one gets the name, and the old one is deleted. If the process is killed between the two renames, both are beside the output, with `.old` and `.part` at the end. Anything else with that name, such as a file or a link, is never touched, and is an error (BV6020).
+**After an error, the final name has what it had before.** The command looks at the name before it does any work. A video replaces an older file, and nothing else. An older folder is replaced only if it is empty or has nothing but frames, that is files such as `000000.png`. It is replaced as a whole, so no frame of a longer render is left, and the new folder has the usual permissions. It keeps its name until every new frame is stored. Then it is renamed, the new one gets the name, and the old one is deleted. If the process is killed between the two renames, both are beside the output, with `.old` and `.part` at the end. Anything else with that name, such as a file or a link, is never touched, and is an error (BV6020).
+
+With `--overwrite=false` the command looks at the name of a video before the work, and again just before the rename. A file that another program gives this name in the moment between the two is still replaced.
 
 **Ctrl-C** sets a flag that the workers read between frames. Then the temporary files are deleted. A worker inside JavaScript ends at the latest after the runtime's limit of 60 seconds, except in one long built-in call, which can run past it. If the process is killed, temporary files can stay, but never the final name. Their names are the output's name with `.part` or `.bundle` at the end.
 
@@ -112,7 +120,8 @@ The JavaScript engine is not a security border. Its code runs inside our process
 
 ```sh
 npm ci --ignore-scripts
-node tools/end-to-end/end-to-end.mjs out/blood-video
+blood build bvideo.encode_frames.main --release -o out/encode_frames
+node tools/end-to-end/end-to-end.mjs out/blood-video --encoder out/encode_frames
 ```
 
 CI runs this on Linux x86-64 and Linux arm64.
@@ -120,4 +129,12 @@ CI runs this on Linux x86-64 and Linux arm64.
 - Both projects in `fixtures/refusals` must stop with the features, first frames, files and lines in their `expected.json`, and with a code and a fix. No file may appear, and a video that had the name must stay as it was.
 - The title card must stop with exactly the problems in `fixtures/title-card/unsupported.json`. If that list is empty, it must render without a warning, twice with the same bytes. Whether its frames look like the reference is not part of this check.
 - Ctrl-C while frames are written must end with 130 and leave the older frames as they were. A whole render must replace them.
-- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of a video must stop before any work.
+- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of an `.mp4` file must stop before any work.
+
+On Linux it also makes videos, and compares each with its PNG files by `tools/check-video`:
+
+- A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures.
+- The title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order.
+- An older video must stay as it was after Ctrl-C and with `--overwrite=false`. A whole render must replace it.
+
+**The title card misses the line for the order.** On arm64, 5 of its 150 pictures (23, 131, 133, 134 and 135) are closer to the frame before or after than to their own. x264 misses it in 6, see [vp9.md](vp9.md). Hardly anything moves there, and the encoder saves its bits. The check prints these pictures and does not fail for them, so the small film and the comparison of the bytes are what shows that no frame is in a wrong place.
