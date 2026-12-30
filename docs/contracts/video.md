@@ -146,14 +146,17 @@ Recorded with H.264 clips of flat colours, made by libx264.
 
 | The file says | `Video` | `OffthreadVideo` |
 |---|---|---|
-| BT.601 or BT.709, and limited or full range | what it says | what it says |
+| matrix, transfer and primaries, all three BT.709 or all three SMPTE 170M (BT.601, code 6), and the range | what it says | what it says |
 | nothing | BT.709, limited | limited, and by the height: BT.601 up to 718, BT.709 from 720 on |
-| full range, but no matrix | BT.601, full | BT.601, full |
+| full range, and none of the three, at 640 x 360 or 1280 x 720 | BT.601, full | BT.601, full |
 
-- **The height alone decides** for `OffthreadVideo`. Recorded with every combination of a width of 64, 640 or 1280 and heights from 64 to 2160, with 714 to 724 in steps of 2, and with widths from 64 to 2560 at three heights. A height of 719 was not recorded. So the layout refuses it, but only for `OffthreadVideo` and a file that names neither matrix nor range.
-- **Every other combination is an error** in the layout until it is recorded: a matrix without a range, limited range without a matrix, and any other matrix.
+- **The height alone decides** for `OffthreadVideo` if the file says nothing. Recorded at 15 heights from 64 to 2160 for each of the widths 64, 640 and 1280, at a few widths from 64 to 2560 for the heights 64, 360 and 720, and at 15 usual sizes. The heights were found by halving, so this is not every combination. For the heights between the recorded ones the same rule is our choice.
+- **No odd height was recorded.** The same rule is our choice there too, except for 719, which lies on the border: the layout refuses it, but only for `OffthreadVideo` and a file that says nothing.
+- **`Video`, if the file says nothing,** was recorded at 18 sizes from 128 x 128 to 1920 x 1080, among them heights below and above 720. That it holds at every size is our choice.
+- **The other rows were recorded at 640 x 360 and 1280 x 720 only.** That a named matrix holds at every size is our choice. Full range without a matrix is an error at every other size until it is recorded.
+- **Every other combination is an error** in the layout until it is recorded: only some of the three named, or not all the same, BT.601 as code 5 (BT.470 BG), any other matrix, a matrix without a range, limited range without a matrix, and a stream and a container that say different things.
 - `OffthreadVideo` is within about 3 of 255 of what the ITU matrix gives, and `Video` within 2, with one exception.
-- **The exception is blue in `Video`**, with BT.709 and limited range, whether the file says it or says nothing. Red and green are those of BT.709. Blue is up to 10 away from it, and within 2 of what the matrix of BT.601 gives for the same numbers. Recorded with twelve colours. The cause is not known. So the decoder takes blue from BT.601 there.
+- **The exception is blue in `Video`**, with BT.709 and limited range, whether the file says it or says nothing. Red and green are those of BT.709. Blue is up to 10 away from it, and within 2 of what the matrix of BT.601 gives for the same numbers. Recorded with twelve colours. One of them was a grey, where both matrices give the same. The cause is not known. So the decoder takes blue from BT.601 there.
 
 **So one picture of one file can have two results.** The decoder and the DisplayList have to know which one is meant.
 
@@ -198,7 +201,7 @@ The element is an `img` for [`OffthreadVideo`](https://www.remotion.dev/docs/off
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
 | The layout | With `loop` 1: a frame for which a picture behind the end of the round would be chosen, [as said above](#sceneops) | BV3004 |
 | The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
-| The layout | A matrix and range that are not in [the table of colours](#colours) | BV3004 |
+| The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it | BV3004 |
 
 **How long it holds.** A node that has had a SetVideo shows a video until it is removed. There is no operation that turns it back into an image, so the writing API makes a new node for that. If only `src` changes, the last SetVideo holds for the new file.
 
@@ -249,5 +252,5 @@ These must be recorded before code depends on them:
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Rotation** and pixels that are not square.
 - **Edit lists.** The recorded clip that starts at 0.5 s was not checked for one.
-- **Colours:** a matrix without a range, limited range without a matrix, any other matrix, other codecs, how the smaller colour planes are enlarged, and HDR with `toneMapped`.
+- **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720, other codecs, how the smaller colour planes are enlarged, and HDR with `toneMapped`.
 - **Transparent clips.** `OffthreadVideo` needs `transparent` for them.
