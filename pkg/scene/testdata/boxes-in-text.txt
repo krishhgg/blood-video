@@ -871,3 +871,18 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; width: 80px">WAVE the<span><span style="border: 9px solid red"></span><img src="lantern.png" style="width: 3px; height: 50px" /><span style="padding: 0 5px">the (yes) the the AV x </span></span></div></div>
 0,0,40960,23040 0,0,5120,7744 0,3520,4091,4224 0,2944,1152,2560 1152,1408,192,3200 0,3520,4091,4224
 0,7,0,0,4499,1408 0,2,1664,3520,1497,1408+4,12,0,4928,3905,1408+14,21,0,6336,3771,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /></span></div></div>
+0,0,40960,23040 0,0,1984,2560 640,-256,1344,1728
+0,1,640,-256,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /></span></div></div>
+0,0,40960,23040 0,0,2624,1280 640,-256,1344,1728
+0,1,640,-256,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /></span>c</div></div>
+0,0,40960,23040 0,0,1984,3840 640,-256,1344,1728
+0,1,640,-256,1344,1728 0,0,0,2304,597,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0"><span style="margin: 0 10px">ab<br /><br /><br /></span>c</div></div>
+0,0,40960,23040 0,0,1984,5120 640,-256,1344,1728
+0,1,640,-256,1344,1728 0,0,0,3584,597,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1; position: absolute; left: 0; top: 0">a<span style="padding: 0 4px; background-color: #eeeeee">b<br /><br /></span></div></div>
+0,0,40960,23040 0,0,1601,2560 0,-256,1601,3008
+0,0,0,-256,647,1728 0,0,903,-256,698,1728

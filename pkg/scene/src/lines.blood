@@ -298,6 +298,7 @@ priv fn Images.behind(m: Images, p: Paragraph, first: u64, at: u64) -> i64 {
     let sum = 0i64
     for part in p.parts[first..] {
         if end_of(part) <= at { continue }
+        if end_of(part) > at + 1 { break }
         let .Close { look, .. } = part else { break }
         sum += m.frame(look).margin.right + m.frame(look).inner.right
     }

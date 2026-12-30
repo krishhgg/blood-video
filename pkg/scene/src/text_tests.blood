@@ -249,7 +249,7 @@ test "images in lines of text are as in Chromium" {
 }
 
 test "borders, padding and margins in lines of text are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (291, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (296, 0, 0) }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
