@@ -794,6 +794,9 @@ test("no message shows a value that could be a secret from a package.json or a f
   for (const file of ["settings.js", "settings.ts"]) cases.push(["./x", { "tsconfig.json": `{ "extends": "./${file}" }`, [file]: `{ "compilerOptions": { "target": ${quoted}, "jsxFactory": ${quoted} } }` }]);
   for (const version of [address, `19.${address}`, `19 ${address}`]) cases.push(["./x", { "node_modules/react/package.json": JSON.stringify({ name: "react", version }) }]);
 
+  // A message about an old react-is has its version, and the name of the package that uses it.
+  cases.push(["lib", { "node_modules/lib/package.json": JSON.stringify({ name: address, type: "module" }), "node_modules/lib/index.js": 'import { is } from "react-is";\nexport default is;\n', "node_modules/react-is/package.json": JSON.stringify({ name: "react-is", version: `16.${address}` }), "node_modules/react-is/index.js": "exports.is = Math.random();\n" }]);
+
   const codes = new Set<string>();
   const check = async ([specifier, files]: (typeof cases)[number]) => {
     const root = tempFolder(t);
@@ -810,7 +813,7 @@ test("no message shows a value that could be a secret from a package.json or a f
   };
   const next = cases.values();
   await Promise.all(Array.from({ length: 4 }, async () => { for (const one of next) await check(one); }));
-  assert.deepEqual([...codes].sort(), ["BV1004", "BV1012", "BV1015", "BV1017", "BV1019"]);
+  assert.deepEqual([...codes].sort(), ["BV1004", "BV1012", "BV1015", "BV1017", "BV1019", "BV1022"]);
 });
 
 test("a message about a setting names it, once, and JSX for another runtime is told by its place", async (t) => {

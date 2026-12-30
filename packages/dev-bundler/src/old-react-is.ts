@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { Metafile } from "esbuild";
 import { byText, toPosix } from "./assets.ts";
 import { type Diagnostic, problem } from "./diagnostics.ts";
+import { isPackageName, isPlainVersion } from "./not-found.ts";
 
 interface Installed {
   folder: string;
@@ -56,8 +57,9 @@ export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: Read
       const importer = version === null ? null : packageOf(input);
       // Its files also load each other.
       if (version === null || importer?.name === "react-is" || isUnharmed(importer, version)) continue;
-      versions.add(version);
-      importers.add(importer === null ? "this project" : typeof importer.name === "string" ? importer.name : importer.folder.slice(importer.folder.lastIndexOf("/node_modules/") + "/node_modules/".length));
+      const [major = ""] = version.split(".");
+      versions.add(isPlainVersion(version) ? version : major);
+      importers.add(importer === null ? "this project" : isPackageName(importer.name) ? importer.name : importer.folder.slice(importer.folder.lastIndexOf("/node_modules/") + "/node_modules/".length));
     }
   }
   if (versions.size === 0) return [];
