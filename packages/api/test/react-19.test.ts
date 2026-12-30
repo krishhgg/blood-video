@@ -24,7 +24,7 @@ async function inBoth(run: (show: Awaited<ReturnType<typeof viewer>>) => Promise
     quickjs.dispose();
   }
 }
-const lost = (name: string) => `error BV3019 <${name}> defaultProps`;
+const lost = (name: string) => `warning BV3019 <${name}> defaultProps`;
 const CASES: Record<string, [text: string | null, ...said: string[]]> = {
   Missing: ["given undefined", lost("Plain")],
   Created: ["given 5"],
@@ -42,13 +42,18 @@ const CASES: Record<string, [text: string | null, ...said: string[]]> = {
   Whole: ["default"],
   Once: ["once undefined", lost("Plain")],
   Package: ["undefined", lost("Badge")],
-  Context: [null, "error BV3019 <Reads> contextTypes"],
+  Context: [null, "warning BV3019 <Reads> contextTypes"],
+  FunctionContext: ["undefined", "warning BV3019 <ReadsAsFunction> contextTypes"],
+  MemoContext: ["undefined", "warning BV3019 <ReadsAsFunction> contextTypes"],
+  Circle: ["undefined", lost("Circle")],
+  OtherThrows: [null, "error BV3001 component"],
+  SameThrows: [null, lost("Tag"), "error BV3001 component"],
   NoContext: ["undefined"],
   Caught: ["caught", lost("Needs")],
   Crashes: [null, lost("Needs"), "error BV3001 component"],
 };
 
-test("a function component that needed its defaultProps is an error, and one that got every value is not", () =>
+test("a function component that needed its defaultProps gets a warning, and one that got every value does not", () =>
   inBoth(async (show) => {
     for (const [scene, [text, ...said]] of Object.entries(CASES)) for (const at of [0, 3]) assert.deepEqual(await show(scene, at).then(({ text, said }) => [text, ...said]), [text, ...said], `${scene} in frame ${at}`);
   }));
@@ -60,6 +65,25 @@ test("the first frame of a runtime says the same", async () => {
 test("the list of compositions says it too", async () => {
   const list = async (code: string) => (await ask(await load(bareRealm(), code), { kind: "list" })).diagnostics.map(({ feature }) => feature);
   assert.deepEqual([await list(`globalThis.oldRoot = true; ${script}`), await list(script)], [["<Rows> defaultProps"], []]);
+});
+
+test("20,000 elements that lack the same give one warning", async () => {
+  const { text, said } = await (await viewer())("Many");
+  assert.deepEqual([text, said], ["many", [lost("Plain")]]);
+});
+
+test("a component that names itself as its inner one does not stop the search", () => {
+  assert.doesNotThrow(() => bareRealm().run(`globalThis.oddMemo = true; ${script}`));
+});
+
+test("a component that throws is named only if every element of it lacks the same", async () => {
+  // Also after a frame in which another one lacked its colour.
+  const show = await viewer();
+  assert.deepEqual((await show("SameThrows")).said, [lost("Tag"), "error BV3001 component"]);
+  assert.deepEqual((await show("OtherThrows")).said, ["error BV3001 component"]);
+  const [found] = (await show("SameThrows")).found;
+  assert.equal(found!.source, null, "it is not known which of the two has thrown");
+  assert.notEqual((await show("Crashes")).found[0]!.source, null);
 });
 
 test("the report says which values are missing, what to write, and where", async () => {

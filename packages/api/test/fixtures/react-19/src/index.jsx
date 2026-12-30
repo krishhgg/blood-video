@@ -44,6 +44,22 @@ class Gives extends Component {
   getChildContext = () => ({ color: "red" });
   render = () => this.props.children;
 }
+const ReadsAsFunction = (props, context) => <p>{String(context?.color)}</p>;
+ReadsAsFunction.contextTypes = { color: any };
+const ReadsInMemo = memo(ReadsAsFunction);
+/** Some libraries put the component itself, or an older one, on it. */
+function Circle({ text }) {
+  return <p>{String(text)}</p>;
+}
+Circle.defaultProps = { text: "default" };
+Circle.type = Circle;
+const OddMemo = memo(Simple);
+OddMemo.type = OddMemo;
+function Tag({ color, children }) {
+  if (children === "throws") throw new Error(`no such colour ${color}`);
+  return <i>{children}</i>;
+}
+Tag.defaultProps = { color: "red" };
 /** Made once, so later frames make no new element of it. */
 let once;
 class Breaks extends Component {
@@ -78,7 +94,15 @@ const cases = {
   Once: () => <>{(once ??= <Plain text="once" />)}<b>{useCurrentFrame()}</b></>,
   Package: () => <Badge />,
   Context: () => <Gives><i><Reads /></i></Gives>,
+  FunctionContext: () => <Gives><ReadsAsFunction /></Gives>,
+  MemoContext: () => <Gives><ReadsInMemo /></Gives>,
+  Circle: () => <Circle />,
+  // The one that throws has its colour.
+  OtherThrows: () => <><Tag>fine</Tag><Tag color="blue">throws</Tag></>,
+  SameThrows: () => <><Tag>fine</Tag><Tag>throws</Tag></>,
+  Many: () => <><p>many</p>{Array.from({ length: 20000 }, (_, index) => <Plain key={index} text="given" />)}</>,
   NoContext: () => <Reads />,
 };
 const compositions = Object.entries(cases).map(([id, component]) => <Composition key={id} id={id} component={component} width={100} height={100} fps={30} durationInFrames={10} />);
+if (globalThis.oddMemo) React.createElement(OddMemo);
 registerRoot(() => <>{compositions}{globalThis.oldRoot && <Rows />}</>);
