@@ -879,7 +879,6 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                 if from >= end.next { break }
                 if done < shaped.len() {
                     let s = shaped[done]
-                    let k = p.looks[look]
                     // A space that ended the line before can be in an element that moved to this one. Then there is nothing.
                     write_pieces(p, images, faces, s, node, look, mut row, mut out)
                     row.width += s.width
@@ -1039,11 +1038,12 @@ priv fn side_at_box(p: Paragraph) -> Option<u64> {
 /// Chromium does not keep that side with the text before the box, and gives it a line of its own.
 priv fn side_in_way(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
     // An element that ends after the next break is on a later line, and this one is not too short because of its side.
+    // A <br> is one too.
     let next = end.next + 1
-    while next < p.text.len() && !p.breaks[next] { next += 1 }
+    while next < p.text.len() && !p.breaks[next] && p.text.byte(next - 1) != 0x0A { next += 1 }
     let stop = end.stop
     while stop < p.parts.len() && !begins_after(p.parts[stop], next) { stop += 1 }
-    spend(mut l, (stop - line.part) / STEP)?
+    spend(mut l, (stop - line.part + next - end.next) / STEP)?
     let is_after_box = false
     for i in line.part..stop {
         match p.parts[i] {

@@ -370,10 +370,13 @@ test "the deepest inline elements fit on the stack of a thread" {
 }
 
 /// Checks that twice as many of something take about twice as many steps, and not four times as many.
-priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } {
+priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } { assert_grows_evenly_in(fonts, style, "", one, "")? }
+
+/// The same with all of them between two texts, such as the start and the end of one element.
+priv fn assert_grows_evenly_in(fonts: Vec<Face>, style: str, before: str, one: str, after: str) -> () fails { BadScene } {
     let steps: Vec<u64> = []
     for count in [512u64, 1024] {
-        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">${repeated(one, count)}</div>", 640, 360)?
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">$before${repeated(one, count)}$after</div>", 640, 360)?
         assert laid.found.list.is_empty()
         // Each of them counts, or this would say nothing.
         assert laid.work >= count
@@ -433,7 +436,7 @@ priv fn assert_painting_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> 
 test "the work of painting grows evenly with groups and coloured elements" {
     provide { std.sys.Host } {
         let fonts = faces()?
-        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> "] {
+        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> ", "<span style=\"border: 1px solid #000\">a</span> "] {
             assert_painting_grows_evenly(fonts, "width: 90px", one)?
             assert_painting_grows_evenly(fonts, "white-space: nowrap", one)?
         }
@@ -457,6 +460,9 @@ test "the work of a line grows evenly with the sides of its elements" {
             assert_grows_evenly(fonts, "width: 90px", one)?
             assert_grows_evenly(fonts, "white-space: nowrap", one)?
         }
+        // An element that ends after a box, and the next place for a line to end far away.
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />", "")?
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />b$ONE_BOX", "")?
     }
 }
 

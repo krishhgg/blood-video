@@ -603,7 +603,11 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
 
 priv fn square(s: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect { bvideo.contract.RoundedRect { rect: s.rect, radii: SQUARE_RADII } }
 
+/// How far away a side is so that no pixel at the element has a part of it, in pixels of the element. The number is ours.
+/// It holds for scales from 0.001: there it is still one pixel of the picture.
 priv const FAR: f32 = 1000.0
+/// A radius above zero that nobody can see. The number is ours. A corner cuts off 0.215 times the radius squared, so up to
+/// a scale of 95 that is less than half of one step in 255.
 priv const HARDLY_ROUND: bvideo.contract.Point = bvideo.contract.Point { x: 0.001, y: 0.001 }
 priv const ALMOST_SQUARE: bvideo.contract.Radii = bvideo.contract.Radii { top_left: HARDLY_ROUND, top_right: HARDLY_ROUND, bottom_left: HARDLY_ROUND, bottom_right: HARDLY_ROUND }
 
@@ -1064,8 +1068,9 @@ fn Painter.is_between_pixels(p: Painter, a: Extent) -> bool {
     edges.any { v => is_part(v) }
 }
 
-/// Whether a length in pixels is not a whole number of them.
-priv fn is_part(v: f64) -> bool { (v - (v + 0.5).floor()).abs() > 1.0 / 64.0 }
+/// Whether a length in pixels is not a whole number of them. A millionth of a pixel is what the sums here may be off by;
+/// that number is ours.
+priv fn is_part(v: f64) -> bool { (v - (v + 0.5).floor()).abs() > 0.000001 }
 
 /// The place that is on a whole pixel after this scale and this move, nearest to `v`.
 priv fn nearest(v: f64, scale: f64, by: f64) -> f64 { ((v * scale + by + 0.5).floor() - by) / scale }
