@@ -214,7 +214,7 @@ priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Insi
 /// If this `is_fit`, only what has to be on the line counts. A break can come before an element with nothing in
 /// it, and after a space the sides of elements that end there need no room if text follows. At the end of the
 /// text, after an image, or where no space follows, only those count that come at once. Recorded in `testdata/boxes-in-text.txt`.
-priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is_fit: bool) -> (i64, i64) {
+priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is_fit: bool, mut l: Layout) -> (i64, i64) fails { TooComplex } {
     let sum = m.between(from, end.seen)
     if m.frames.is_empty() { return (sum, 0) }
     sum += m.ended(p, first, from)
@@ -227,7 +227,9 @@ priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is
     let after = 0i64
     // For each open element, whether it has something before the end.
     let open: Vec<bool> = []
-    for part in p.parts[first..] {
+    let seen = 0u64
+    for part in p.parts[first..end.stop] {
+        seen += 1
         match part {
             .Open { look, at, is_empty } => {
                 if at > last { break }
@@ -253,6 +255,7 @@ priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is
             _ => {},
         }
     }
+    spend(mut l, seen / STEP)?
     (sum, after)
 }
 
@@ -416,7 +419,7 @@ priv fn longest(p: Paragraph, images: Images, faces: Vec<Face>, room: Option<i64
         let end = line_end(p, images, faces, line, room, true, mut l)?
         let own = width_of(p, images, faces, line.part, line.start, end, mut l)? - images.between(line.start, end.seen)
         if room.is_some() { own += rounded_places(p, faces, line, end, mut l.found) }
-        let others = images.room(p, line.part, line.start, end, false)
+        let others = images.room(p, line.part, line.start, end, false, mut l)?
         own += match tail_of(p, images, line) {
             .Some(to) if room.is_some() => images.between(line.start, to) + images.behind(p, line.part, to),
             _ => others.0 + others.1 + images.behind(p, line.part, end.next - 1),
@@ -525,7 +528,7 @@ priv fn line_end(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, r
             let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
             let own = 0i64
             for s in shaped { own += s.width }
-            let (before, after) = images.room(p, line.part, from, ends[i], true)
+            let (before, after) = images.room(p, line.part, from, ends[i], true, mut l)?
             // What is after the last glyph never makes room for it.
             let others = before + std.num.max(after, 0)
             own += others

@@ -463,6 +463,8 @@ test "the work of a line grows evenly with the sides of its elements" {
         // An element that ends after a box, and the next place for a line to end far away.
         assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />", "")?
         assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />b$ONE_BOX", "")?
+        // Boxes on lines without any text.
+        assert_grows_evenly_in(fonts, "line-height: 1px", "${ONE_SIDE}a</span>", "<br />$ONE_BOX", "")?
     }
 }
 
