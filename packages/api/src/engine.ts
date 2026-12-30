@@ -59,6 +59,10 @@ let leaving = false;
 let unanswered = false;
 /** How often the listeners for events of the page were called in this frame. */
 let calls = 0;
+/** If the time follows the video: how many timers there had been before the first call, until somebody has looked whether it started one. */
+let startedBefore: number | null = null;
+/** It has, in this frame or an earlier one. So something that it waits for may come right after the first call. */
+let putsOff = false;
 /** Before the last call. */
 let remembered: unknown[] | null = null;
 /** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
@@ -84,16 +88,21 @@ function sendPageEvents(mount: Mount, stage: HostElement, onlyFirst = false): bo
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
+    startedBefore = videoTime?.mark() ?? null;
     for (const name of callPageListeners(true)) heard.add(name);
     return true;
   }
-  if (onlyFirst) return false;
+  if (order !== null && startedBefore !== null) {
+    putsOff ||= videoTime!.mark() > startedBefore;
+    startedBefore = null;
+  }
+  if (onlyFirst && !putsOff) return false;
   if (calls < 2) {
     if (!hasPageListeners(false)) {
       calls = 2;
       return false;
     }
-    if (order !== null) {
+    if (order !== null && !(putsOff && mount.container.hasMotion)) {
       if (!isRenderedAgain) return renderEverything(order.frame);
       pictured = pictureOf(stage.children);
       isRenderedAgain = false;
@@ -442,7 +451,8 @@ function poll(): Result {
 
   try {
     // Before the clock goes on, so that every frame hears them, whichever frames are asked for. If the time follows the video, the check comes
-    // after the message was made: it renders everything again, which a browser does not, and some packages then write another value.
+    // after the message was made: it renders everything again, which a browser does not, and some packages then write another value. But a
+    // listener that puts off its work is called again while that is still to come: then it stops it and starts it again, or leaves it alone.
     if (sendPageEvents(mounted.mount, stage, order !== null && !isChecking)) return waiting([], []);
     isChecking = false;
   } catch (error) {
