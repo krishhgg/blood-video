@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import type { Metafile, Plugin } from "esbuild";
-import type { ApiPackage } from "./api-package.ts";
+import { type ApiPackage, importOf } from "./api-package.ts";
 import { byText, toPosix } from "./assets.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./diagnostics.ts";
 import { readable } from "./loader.ts";
@@ -21,7 +21,7 @@ export const isPartOfReactDom = (path: string): boolean => MODULE.exec(path)?.[3
 export function reactDomText(path: string, api: ApiPackage): string {
   const [, name = "", , part, used] = MODULE.exec(path) ?? [];
   if (used !== undefined) return "export const used = (part) => part;\n";
-  const file = JSON.stringify(name === "react-dom" ? api.reactDom : api.reactDomClient);
+  const file = importOf(api, name === "react-dom" ? api.reactDom : api.reactDomClient);
   if (part !== undefined) return `import { ${part} as part } from ${file};\nimport { used } from ${JSON.stringify(`${path}/used`)};\nconst own = /* @__PURE__ */ used(part);\nexport { own as ${part} };\n`;
   const parts = ["default", ...(api.needsPage[name] ?? [])];
   return `export * from ${file};\n${parts.map((one) => `export { ${one} } from ${JSON.stringify(`${path}/part/${one}`)};\n`).join("")}`;

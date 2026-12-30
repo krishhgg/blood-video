@@ -117,3 +117,12 @@ test("packages of a workspace and folders that the user allows keep a path that 
     ["src/index.js", 4],
   ]);
 });
+
+test("the modules that the bundler makes up do not tell where the API package is", async (t) => {
+  const api = join(import.meta.dirname, "../../api");
+  const code = 'import { createPortal } from "react-dom";\nimport { createRoot } from "react-dom/client";\nimport { loadFont } from "@remotion/google-fonts/TitanOne";\nglobalThis.out = [createPortal, createRoot, loadFont];\n';
+  const { map, everything } = await build(project(t, { "src/index.js": code }), { apiPackage: api });
+  const made = map.sourcesContent.filter((text) => /^import \{ (createPortal as part|createRoot as part|googleFont) \} from "\.\/src\//.test(text ?? ""));
+  assert.equal(made.length, 3);
+  assert.ok(!everything.includes(JSON.stringify(api).slice(1, -1)));
+});
