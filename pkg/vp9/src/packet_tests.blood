@@ -1,0 +1,132 @@
+namespace bvideo.vp9
+
+/// Bits written as text, with spaces between the fields, then zeros up to `length` bytes.
+priv fn bits(text: str, length: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let (byte, n) = (0u8, 0u64)
+    for c in std.bytes.of_str(text) {
+        if c == 32 { continue }
+        byte = byte << 1 | (c - 48)
+        n += 1
+        if n == 8 {
+            out.push(byte)
+            byte = 0
+            n = 0
+        }
+    }
+    if n > 0 { out.push(byte << (8 - n).to_u8()) }
+    while out.len() < length { out.push(0) }
+    out
+}
+
+priv const SYNC: str = "01001001 10000011 01000010"
+/// 320 and 180, each less one.
+priv const SIZE: str = "0000000100111111 0000000010110011"
+
+priv fn key(shown: str) -> Vec<u8> { bits("10 00 0 0 $shown 0 $SYNC 010 0 $SIZE 0", 40) }
+
+/// A frame that uses others and has the size of the first of them.
+priv fn inter(shown: str) -> Vec<u8> {
+    let intra = if shown == "0" { "0" } else { "" }
+    bits("10 00 0 1 $shown 0 $intra 00 00000001 0000 0010 0100 1 0", 30)
+}
+
+/// The frames after each other, and the list of their sizes with `width` bytes each.
+priv fn pack(all: Vec<Vec<u8>>, width: u64) -> Vec<u8> {
+    let marker = (192 + (width - 1) * 8 + all.len() - 1).to_u8()
+    let out: Vec<u8> = []
+    for f in all { out.push_bytes(f) }
+    out.push(marker)
+    for f in all { for k in 0..width { out.push((f.len() >> (8 * k) & 255).to_u8()) } }
+    out.push(marker)
+    out
+}
+
+priv fn why(packet: Vec<u8>) -> str {
+    try {
+        let _ = picture(packet, 320, 180)?
+        ""
+    } catch { e => match e { .Damaged { why } => "damaged: $why", .Unsupported { why } => "unsupported: $why" } }
+}
+
+test "a key frame says its size and its colours" {
+    let all = frames(key("1"))?
+    assert all == [Frame { from: 0, to: 40, is_key: true, is_shown: true, is_again: false, size: .Some((320, 180)), colours: .Some(Colours { space: 2, full_range: false }) }]
+    assert picture(key("1"), 320, 180)? == all
+    let full = frames(bits("10 00 0 0 1 0 $SYNC 001 1 $SIZE 0", 40))?
+    assert full[0].colours == .Some(Colours { space: 1, full_range: true })
+}
+
+test "a packet may have hidden frames and one that is shown" {
+    for width in [1u64, 2, 3, 4] {
+        let all = picture(pack([inter("0"), inter("1")], width), 320, 180)?
+        assert [(f.from, f.to, f.is_shown) for f in all] == [(0, 30, false), (30, 60, true)]
+        assert all.view_of().all({ f => !f.is_key && f.size is .None && f.colours is .None })
+    }
+    // A frame from before, shown now: the marker, the profile, a 1 and the number of the frame.
+    let again = picture([0x8B], 320, 180)?
+    assert again.len() == 1 && again[0].is_shown && again[0].is_again && !again[0].is_key && again[0].size is .None
+    assert why(pack([key("0"), [0x88]], 1)) == ""
+    // Section 6.1 lets zeros follow, as many as somebody likes.
+    assert why([0x8B, 0, 0, 0]) == ""
+    assert why([0x8B, 0, 1]) == "damaged: more bytes follow after the end of a frame"
+    assert why(pack([key("1")], 2)) == ""
+}
+
+test "a packet without exactly one picture is refused" {
+    assert why(inter("0")) == "unsupported: a packet holds 0 pictures instead of one"
+    assert why(pack([inter("1"), inter("1")], 1)) == "unsupported: a packet holds 2 pictures instead of one"
+}
+
+test "a frame of another size is refused, wherever it says so" {
+    // 0x0 less one is not possible: the smallest number is one pixel, the largest 65536.
+    let huge = "1111111111111111 1111111111111111"
+    let other = "unsupported: a picture has 65536x65536 pixels, and the clip has 320x180"
+    assert why(bits("10 00 0 0 1 0 $SYNC 010 0 $huge 0", 40)) == other
+    assert why(pack([bits("10 00 0 0 0 0 $SYNC 010 0 $huge 0", 40), inter("1")], 1)) == other
+    // Hidden and without other frames, first with and then without the two bits before the sync code.
+    assert why(pack([bits("10 00 0 1 0 0 1 00 $SYNC 00000001 $huge 0", 40), inter("1")], 1)) == other
+    assert why(pack([bits("10 00 0 1 0 1 1 $SYNC 00000001 $huge 0", 40), inter("1")], 1)) == other
+    // With other frames, but as large as none of them.
+    assert why(bits("10 00 0 1 1 0 00 00000001 0000 0010 0100 000 $huge 0", 40)) == other
+    assert why(bits("10 00 0 1 1 1 00000001 0000 0010 0100 000 $huge 0", 40)) == other
+    assert why(bits("10 00 0 1 1 1 00000001 0000 0010 0100 000 $SIZE 0", 40)) == ""
+    assert why(bits("10 00 0 1 1 1 00000001 0000 0010 0100 001 0", 40)) == ""
+}
+
+test "a frame that asks to be shown in another size is refused" {
+    let other = "unsupported: it asks to be shown in another size than its pictures have"
+    assert why(bits("10 00 0 0 1 0 $SYNC 010 0 $SIZE 1 $SIZE", 40)) == ""
+    assert why(bits("10 00 0 0 1 0 $SYNC 010 0 $SIZE 1 0000000100111110 0000000010110011", 40)) == other
+    assert why(bits("10 00 0 1 1 0 00 00000001 0000 0010 0100 01 1", 40)) == other
+}
+
+test "damaged packets and other profiles are refused" {
+    assert why([]) == "damaged: a packet is empty"
+    assert why([0]) == "damaged: a packet is not a VP9 frame"
+    let start = key("1")
+    // The header has 69 bits up to the size.
+    for n in 1u64..9u64 { assert why(start.view_of()[..n].to_vec()) == "damaged: a frame ends in its header" }
+    assert why(bits("10 00 0 0 1 0 01001001 10000011 01000011", 40)) == "damaged: a VP9 frame does not have its sync code"
+    assert why(bits("10 00 0 0 1 0 $SYNC 111 0", 40)) == "damaged: VP9 profile 0 cannot hold RGB"
+    for profile in ["10", "01", "11"] {
+        assert why(bits("10 $profile 0 0 1 0 $SYNC", 40)) == "unsupported: it is not VP9 profile 0, so it has more than 8 bits or other chroma"
+    }
+}
+
+test "a list of frames must fit the packet" {
+    let list = "damaged: the list of frames in a packet is damaged"
+    let good = pack([inter("0"), inter("1")], 1)
+    assert good.len() == 64
+    // The first byte of the list, a size of nothing, one that is too long, and one that is too short.
+    for (at, value, want) in [(60u64, 0u8, true), (61, 0, true), (61, 61, true), (62, 31, true), (62, 29, false)] {
+        let bad = good.clone()
+        bad[at] = value
+        assert why(bad) == if want { list } else { "damaged: the frames of a packet do not fill it" }
+    }
+    // Only the end of a list, and a list without frames.
+    assert why([0xC0]) == list
+    assert why([0xC0, 0, 0xC0]) == list
+    // A list within a frame would hide frames from this check.
+    assert why(pack([pack([inter("0"), inter("0")], 1), inter("1")], 1)) == "damaged: a frame ends like a list of frames"
+}

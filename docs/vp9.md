@@ -21,7 +21,7 @@ Whoever passes on a program with libvpx in it has to pass on its texts too. They
 | Pictures it looks ahead | 24. The packet of a picture comes that much later | no |
 | Format | profile 0: 8 bits, chroma at half size. BT.709, limited range | no |
 
-The size must be even, and the rate from 1 to 1,000,000,000 pictures in a second. The pictures must be opaque.
+The size must be even and at most 8192x8192, and the rate from 1 to 1,000,000,000 pictures in a second. The pictures must be opaque.
 
 **The same pictures give the same bytes** on one type of processor, with any number of threads from 2. One thread would give another video, so it is refused. **arm64 and x86-64 give slightly different files.** libvpx has its own code for each. libvpx's own program `vpxenc`, with the settings above and 5 threads, turned the same 150 pictures into 11,828 kB on arm64 and 11,953 kB on x86-64.
 
@@ -65,6 +65,38 @@ A picture has 2,073,600 pixels. For picture 23 the closer frame is the one after
 | Jumping squares | 8.6 to 17.8 s | 8 to 17 | 124 to 127 ms |
 
 x264 took 52, 35 and 69 ms of processor time for a picture. The program needed at most 312 MiB of memory. It does not grow with the length of the video: at 640x360 it was 68.1 MiB for 150 pictures and 68.9 MiB for 3000.
+
+## Reading a clip
+
+`Vp9Reader` decodes the packets of a clip into I420 pictures. No render uses it yet.
+
+Before libvpx gets a packet, `pkg/vp9` reads the first bits of every frame in it, by the VP9 bitstream specification. It needs no library, so it works on a Mac too. All errors are a `MediaError`:
+
+| What the clip has | Error |
+|---|---|
+| A side of more than 8192 pixels, or a size whose pictures need more than 900,000,000 bytes, see below | `Unsupported` |
+| Profile 1, 2 or 3: more than 8 bits, or chroma that is not at half size | `Unsupported` |
+| A frame of another size than the clip, also a hidden one | `Unsupported` |
+| A frame that asks to be shown in another size than it has | `Unsupported` |
+| A packet that shows no picture, or more than one. Hidden frames beside one shown picture are fine | `Unsupported` |
+| A key frame with other colours than the first one | `Unsupported` |
+| A first packet that does not start with a key frame | `Invalid` |
+| No pixels, an empty packet, a header that is cut off or wrong, or a list of frames that does not fit its packet | `Invalid` |
+| More bytes after the end of a frame, if libvpx would read them as another frame | `Invalid` |
+| libvpx cannot decode a frame, calls it damaged, or gives another picture than the header promised | `Failed` |
+
+**Bytes after the end of a frame.** The specification allows zeros there, as many as an encoder likes, and they pass. libvpx takes other bytes for a next frame, which would have a size that nobody checked. Two things stop that:
+
+- The memory for the pictures is ours, and a frame gets one buffer. If libvpx asks for a second one, the clip is refused. A shown picture must also lie in the buffer of its own frame.
+- libvpx is built with `--size-limit=8192x8192`.
+
+libvpx does not see a few stray bytes that follow at once. It then gives the right picture, which a test compares.
+
+**Memory.** libvpx may hold up to 16 pictures: 8 for later frames and 8 that it works on. Each may take up to 1.5 bytes for a pixel, with 128 pixels more on each side length for the border that libvpx wants. So the pictures of a clip need at most 16 x 1.5 x (width + 128) x (height + 128) bytes. That is 59 MB at 1920x1080 and 895 MB at 8192x4352, the largest size of the VP9 levels. The sum is compared with the limit before libvpx is opened. A clip of a usual encoder keeps far fewer pictures.
+
+**The encoder has the same limit** of 8192 pixels for a side, because it is the same library. `Vp9Encoder.open` refuses a larger video by name, before the first picture. A Mac does not use it.
+
+After an error the reader takes no more packets. The tests compare all pictures of three small clips with those of ffmpeg's own VP9 decoder, with 1, 2 and 5 threads. They are equal in every byte.
 
 ## Checking complete videos
 

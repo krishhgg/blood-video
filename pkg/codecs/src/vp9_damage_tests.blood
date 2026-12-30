@@ -1,0 +1,52 @@
+/// Damaged clips at random, from a seed: `blood test pkg/codecs -k "damaged at random" --seeds N` tries more.
+namespace bvideo.codecs
+
+priv const CLIPS: u64 = 60
+
+priv fn next_random(mut state: u64) -> u64 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    state
+}
+
+/// Changes, cuts or fills up some bytes. The first ones hold the header, so they are hit more often.
+priv fn damage(packet: Vec<u8>, mut state: u64) -> Vec<u8> {
+    let out = packet.clone()
+    match next_random(mut state) % 4 {
+        0 => out.truncate(next_random(mut state) % packet.len()),
+        1 => for _ in 0..next_random(mut state) % 40 + 1 { out.push((next_random(mut state) & 255).to_u8()) },
+        _ => {
+            for _ in 0..next_random(mut state) % 6 + 1 {
+                let reach = if next_random(mut state) % 2 == 0 { std.num.min(30, out.len()) } else { out.len() }
+                out[next_random(mut state) % reach] = (next_random(mut state) & 255).to_u8()
+            }
+        },
+    }
+    out
+}
+
+@target(os: "linux")
+test "clips that are damaged at random give a picture or an error" (seed: u64) {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        let state = seed ^ 0x9e37_79b9_7f4a_7c15 | 1
+        let clips = [(clip("hidden")?, 129u32, 75u32), (clip("tiles")?, 520, 66)]
+        let (whole, refused) = (0u64, 0u64)
+        for n in 0..CLIPS {
+            let (packets, width, height) = clips[n % 2]
+            let d = Vp9Reader.open(width, height, (1 + n / 2 % 2).to_u32())?
+            defer d.close()
+            let picture = Vec.filled<u8>(d.picture_size(), 0)
+            let bad = next_random(mut state) % 8
+            let reason = ""
+            for i in 0..8u64 {
+                let data = if i == bad { damage(packets[i], mut state) } else { packets[i].clone() }
+                reason = read_why(mut d, data, mut picture)
+                if reason != "" { break }
+            }
+            if reason == "" { whole += 1 } else { refused += 1 }
+        }
+        // Both ways are taken, or this tests less than it says.
+        assert whole > 0 && refused > 0
+    }
+}
