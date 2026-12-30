@@ -1,0 +1,225 @@
+namespace bvideo.draw
+
+// Dashes are cut out of a path as pieces of the same curves. The line is then drawn along these pieces. The rules are those
+// of the SVG specification, and docs/drawing.md has what Chromium does in another way.
+
+/// A segment is measured in this many parts.
+priv const PARTS: u64 = 32
+
+/// The places and weights of Gauss for five points between 0 and 1.
+priv const GAUSS: [(f64, f64); 5] = [
+    (0.04691007703066800, 0.11846344252809454), (0.23076534494715845, 0.23931433524968324), (0.5, 0.28444444444444444)
+    (0.76923465505284155, 0.23931433524968324), (0.95308992296933200, 0.11846344252809454)
+]
+
+/// No dash begins this near to the end of a path with a curve in it, in pixels on the surface. A line that draws itself has one
+/// dash as long as the path, and begins with all of it in the gap. The length that a project gives is rounded, and a round cap
+/// would be a dot there. Chromium takes curves for 0.08 to 1 px shorter than they are, so it draws none that near either.
+priv const TAIL: f64 = 0.05
+
+/// The same for a path of straight lines, in parts of its length. It is what rounding to an `f32` can do.
+priv const TINY: f64 = 2.5e-7
+
+/// A segment with its start, and the length of the subpath up to the end of each of its parts. A line has only one part.
+priv struct Stretch { from: Spot, segment: bvideo.contract.Segment, ends: Vec<f64> }
+
+/// Cuts the dashes out of a path. The pieces are open, but two that meet at the start of a closed subpath become one, and a
+/// closed subpath that is all in one dash stays closed. For a thin line neither is so.
+priv struct Dasher { dashes: Vec<f64>, offset: f64, tail: f64, is_thin: bool, out: Vec<bvideo.contract.Segment>, room: u64, command: u64 }
+
+/// The dashes of the line along `path`, as a path. `scale` is the largest one of the transform, and `used` pieces are there
+/// already.
+priv fn dashes_of(path: Vec<bvideo.contract.Segment>, dashes: Vec<f32>, offset: f32, scale: f64, thin: bool, used: u64, command: u64) -> Vec<bvideo.contract.Segment> fails { Error } {
+    let d = Dasher { dashes: [v.to_f64() for v in dashes], offset: offset.to_f64(), tail: TAIL / scale, is_thin: thin, out: [], room: MAX_PIECES - used, command }
+    let from = 0u64
+    for i in 1..path.len() + 1 {
+        if i < path.len() && !(path[i] is .Move { .. }) { continue }
+        d.add_dashes(path[from..i].to_vec())?
+        from = i
+    }
+    d.out
+}
+
+priv fn Dasher.add_dashes(mut d: Dasher, subpath: Vec<bvideo.contract.Segment>) -> () fails { Error } {
+    let start = spot_of(end_of(subpath[0]))
+    let closed = subpath[subpath.len() - 1] is .Close
+    let line: Vec<Stretch> = []
+    let (at, whole) = (start, 0.0f64)
+    for s in subpath[1..subpath.len()] {
+        // Closing a path is a line back.
+        let segment: bvideo.contract.Segment = if s is .Close { .Line { to: point_of(start) } } else { s }
+        let stretch = measure(at, segment, whole)
+        at = spot_of(end_of(segment))
+        let end = stretch.ends[stretch.ends.len() - 1]
+        if end > whole {
+            whole = end
+            line.push(stretch)
+        }
+    }
+    let has_curve = line.any { s => !(s.segment is .Line { .. }) }
+    let reach = whole - (if has_curve { d.tail } else { whole * TINY })
+    // The first dash, and where it begins before the line does. If the line begins just where a dash ends, that is over, but
+    // a dash without a length is there.
+    let (i, place) = (0u64, -d.offset)
+    while place + d.dashes[i] <= 0.0 && !(place == 0.0 && d.dashes[i] == 0.0) {
+        place += d.dashes[i]
+        i = (i + 1) % d.dashes.len()
+    }
+    if whole == 0.0 {
+        // A line without a length is one dot, if it does not begin in a gap.
+        if i % 2 == 0 { d.add_all(subpath)? }
+        return
+    }
+    if i % 2 == 0 && place + d.dashes[i] >= reach {
+        if closed && !d.is_thin { return d.add_all(subpath)? }
+        return d.add_piece(line, 0.0, whole, false)?
+    }
+    let first: Option<f64> = .None
+    while place < reach {
+        let end = place + d.dashes[i]
+        if i % 2 == 0 {
+            if closed && !d.is_thin && place <= 0.0 && end > 0.0 {
+                // The last dash may go on into this one.
+                first = .Some(end)
+            } else if first is .Some(length) && end >= reach {
+                d.add_piece(line, place, whole, false)?
+                d.add_piece(line, 0.0, length, true)?
+                return
+            } else {
+                d.add_piece(line, std.f64.max(place, 0.0), std.f64.min(end, whole), false)?
+            }
+        }
+        place = end
+        i = (i + 1) % d.dashes.len()
+    }
+    if first is .Some(length) { d.add_piece(line, 0.0, length, false)? }
+}
+
+priv fn Dasher.add(mut d: Dasher, s: bvideo.contract.Segment) -> () fails { Error } {
+    if d.out.len() >= d.room { fail Error.TooManyEdges { command: d.command } }
+    d.out.push(s)
+}
+
+priv fn Dasher.add_all(mut d: Dasher, subpath: Vec<bvideo.contract.Segment>) -> () fails { Error } {
+    for s in subpath { d.add(s)? }
+}
+
+/// Adds the line between two lengths. With `goes_on` it belongs to the piece before it.
+priv fn Dasher.add_piece(mut d: Dasher, line: Vec<Stretch>, from: f64, to: f64, goes_on: bool) -> () fails { Error } {
+    // The first stretch that is not over at `from`.
+    let (low, high) = (0u64, line.len() - 1)
+    while low < high {
+        let middle = (low + high) / 2
+        if line[middle].ends[line[middle].ends.len() - 1] > from { high = middle } else { low = middle + 1 }
+    }
+    let i = low
+    let begins = !goes_on
+    while i < line.len() {
+        let s = line[i]
+        let (a, b) = (s.share_at(from), s.share_at(to))
+        let part = cut_of(s.from, s.segment, a, b)
+        if begins { d.add(.Move { to: part.0 })? }
+        d.add(part.1)?
+        begins = false
+        if s.ends[s.ends.len() - 1] >= to { break }
+        i += 1
+    }
+}
+
+/// A segment that begins at `from`, `before` along its subpath.
+priv fn measure(from: Spot, segment: bvideo.contract.Segment, before: f64) -> Stretch {
+    if segment is .Line { to } { return Stretch { from, segment, ends: [before + size_of(less(spot_of(to), from))] } }
+    let ends: Vec<f64> = []
+    let sum = before
+    for i in 0..PARTS {
+        sum += length_between(from, segment, i.to_f64() / PARTS.to_f64(), (i + 1).to_f64() / PARTS.to_f64())
+        ends.push(sum)
+    }
+    Stretch { from, segment, ends }
+}
+
+/// The length of a curve from `a` to `b`.
+priv fn length_between(from: Spot, segment: bvideo.contract.Segment, a: f64, b: f64) -> f64 {
+    let sum = 0.0f64
+    for (place, weight) in GAUSS { sum += weight * speed_at(from, segment, a + (b - a) * place) }
+    sum * (b - a)
+}
+
+/// How fast a curve goes at `t`.
+priv fn speed_at(from: Spot, segment: bvideo.contract.Segment, t: f64) -> f64 {
+    let u = 1.0 - t
+    match segment {
+        .Quad { control, to } => {
+            let (c, b) = (spot_of(control), spot_of(to))
+            2.0 * size_of(between(less(c, from), less(b, c), t))
+        },
+        .Cubic { first, second, to } => {
+            let (p, q, b) = (spot_of(first), spot_of(second), spot_of(to))
+            3.0 * size_of(velocity(less(p, from), less(q, p), less(b, q), t))
+        },
+        .Conic { control, to, weight } => {
+            let (c, b, w) = (less(spot_of(control), from), less(spot_of(to), from), weight.to_f64())
+            // From `from`, the point is (2 w t u c + t² b) / (u² + 2 w t u + t²).
+            let (k, dk) = (2.0 * w * t * u, 2.0 * w * (u - t))
+            let (bottom, change) = (u * u + k + t * t, dk + 2.0 * (t - u))
+            let (x, y) = ((dk * c.x + 2.0 * t * b.x) * bottom - (k * c.x + t * t * b.x) * change, (dk * c.y + 2.0 * t * b.y) * bottom - (k * c.y + t * t * b.y) * change)
+            size_of(Spot { x, y }) / (bottom * bottom)
+        },
+        .Line { to } => size_of(less(spot_of(to), from)),
+        .Move { .. } | .Close => 0.0,
+    }
+}
+
+/// Which share of the segment is over at a length along the subpath, from 0 to 1.
+priv fn Stretch.share_at(s: Stretch, length: f64) -> f64 {
+    let end = s.ends[s.ends.len() - 1]
+    if length >= end { return 1.0 }
+    if s.segment is .Line { to } {
+        let own = size_of(less(spot_of(to), s.from))
+        return std.f64.max(1.0 - (end - length) / own, 0.0)
+    }
+    let i = 0u64
+    while s.ends[i] <= length { i += 1 }
+    let (a, b) = (i.to_f64() / PARTS.to_f64(), (i + 1).to_f64() / PARTS.to_f64())
+    // How much is missing up to the end of this part.
+    let rest = s.ends[i] - length
+    let (low, high) = (a, b)
+    for _ in 0..40u64 {
+        let middle = (low + high) / 2.0
+        if length_between(s.from, s.segment, middle, b) > rest { low = middle } else { high = middle }
+    }
+    // The start itself, if nothing of the segment is over.
+    if i == 0 && low == 0.0 { 0.0 } else { (low + high) / 2.0 }
+}
+
+/// The part of a segment from `a` to `b`: its start, and a segment of the same kind.
+priv fn cut_of(from: Spot, segment: bvideo.contract.Segment, a: f64, b: f64) -> (bvideo.contract.Point, bvideo.contract.Segment) {
+    if a == 0.0 && b == 1.0 { return (point_of(from), segment) }
+    match segment {
+        .Quad { control, to } => {
+            let (c, e) = (spot_of(control), spot_of(to))
+            let on: fn(Spot, Spot, Spot, f64, f64) -> Spot = { p, q, r, s, t => between(between(p, q, s), between(q, r, s), t) }
+            (point_of(on(from, c, e, a, a)), .Quad { control: point_of(on(from, c, e, a, b)), to: point_of(on(from, c, e, b, b)) })
+        },
+        .Cubic { first, second, to } => {
+            let p = [from, spot_of(first), spot_of(second), spot_of(to)]
+            (point_of(on_cubic(p, a, a, a)), .Cubic { first: point_of(on_cubic(p, a, a, b)), second: point_of(on_cubic(p, a, b, b)), to: point_of(on_cubic(p, b, b, b)) })
+        },
+        .Conic { control, to, weight } => {
+            let (c, e, w) = (spot_of(control), spot_of(to), weight.to_f64())
+            // The three points times their weights, and those weights.
+            let on: fn(Spot, Spot, Spot, f64, f64, f64) -> (Spot, f64) = { p, q, r, w, s, t =>
+                let (x, y, z) = ((1.0 - s) * (1.0 - t), w * (s * (1.0 - t) + t * (1.0 - s)), s * t)
+                (Spot { x: p.x * x + q.x * y + r.x * z, y: p.y * x + q.y * y + r.y * z }, x + y + z)
+            }
+            let (first, middle, last) = (on(from, c, e, w, a, a), on(from, c, e, w, a, b), on(from, c, e, w, b, b))
+            let over: fn((Spot, f64)) -> bvideo.contract.Point = { v => point_of(Spot { x: v.0.x / v.1, y: v.0.y / v.1 }) }
+            (over(first), .Conic { control: over(middle), to: over(last), weight: (middle.1 / std.f64.sqrt(first.1 * last.1)).to_f32() })
+        },
+        .Line { to } => {
+            let e = spot_of(to)
+            (point_of(between(from, e, a)), .Line { to: point_of(between(from, e, b)) })
+        },
+        .Move { .. } | .Close => (point_of(from), segment),
+    }
+}

@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths and lines along paths. These parts are refused with `Unsupported`: a StrokePath with dashes, one that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), and paths with `smooth: false`.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), and paths with `smooth: false`.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -26,7 +26,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
-- **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made. A piece of a thin line takes 72 bytes, and counts 4 for each column if it is flat.
+- **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made. The pieces of a dashed path count in the same way, also those outside the picture. A piece of a thin line takes 72 bytes, and counts 4 for each column if it is flat.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
 - **Stops.** The time for a pixel of a gradient grows with the logarithm of the number of stops.
@@ -200,6 +200,32 @@ The lowest SSIM is 0.9733, and flat areas are equal. The rules were written befo
 
 **Where these rules come from.** Read from recordings, each against at least one other form: how the two pixels of a column share a piece, what the first and last column get, and that pieces lie on top of each other. General knowledge, source unknown, and confirmed by our recordings: the lengths of the caps, and that joins do nothing. Our own values: the width across the piece, the number of pieces of a curve, and which stretched lines are refused.
 
+### Dashes
+
+Dashes are cut out of the path as pieces of the same curves, and the line is drawn along these pieces. The places of the dashes are those of [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape), so each subpath begins again. `capture_dashes.mjs` records 216 cells on Linux x86-64, `dashes.png`, and `dash_tests.blood` compares them. We compared pairs of pictures in Chromium, one with dashes and one with the pieces drawn by hand, and found these differences to the specification, on Linux x86-64 and arm64:
+
+- **An offset that is just the end of a dash** begins with what comes next. The specification has a dash without a length there, which would be a dot with a round cap. A dash that has no length in the list is a dot.
+- **A dash without a length** lies along the axes of the path's space, like a single point, and not along the path.
+- **A closed subpath.** If one dash ends at its start and another one begins there, they are one piece with a join. If one dash is all of it, it stays closed. A line of at most 1 px on the surface has two ends there.
+
+These two are our own choice:
+
+- **The length of a curve** is exact, to less than 0.001 px. Chromium has another length for dashes, see [below](#known-differences).
+- **No dash begins in the last 0.05 px** of a subpath with a curve in it (`TAIL`). For straight lines it is what the rounding of an `f32` can do (`TINY`). In videos a line often draws itself: one dash as long as the path, and an offset that goes from that length to 0. The length is rounded, and a round cap would be a dot at the end of the path in the first frame. In 45 random curves and circles Chromium draws nothing there either: it takes them for 0.08 to 1 px shorter than they are.
+
+| Cases | | Equal | Pixels that differ | Largest difference |
+| --- | --- | --- | --- | --- |
+| A line that draws itself, 6 shapes | 126 | 25 | 9,381 | 193 |
+| Dots | 24 | 9 | 216 | 6 |
+| Ends of the path, and offsets that are just an end | 18 | 6 | 323 | 6 |
+| Two subpaths, a single point | 18 | 9 | 214 | 6 |
+| Closed paths | 24 | 11 | 71 | 9 |
+| Corners inside of a dash | 6 | 0 | 1,114 | 29 |
+
+The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest differences are at the end of a dash on a curve.
+
+**Where these rules come from.** The places are from the specification, and the four differences to it were read from recordings. The exact length and the last 0.05 px are our own choice.
+
 ### Shadows
 
 [The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.
@@ -274,6 +300,10 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Straight thin lines** mostly differ by up to 8 steps along their whole length. In one of 1,200 new random ones a pixel at the end differs by 35. Before this was measured, a bound of 1 step was set. It did not hold: 97 of 120 lines had more than 2. We draw the line where it is, and Chromium a little beside it.
 - **Ends of thin lines at exactly 45 degrees.** Three icons of Heroicons at 16 px are below an SSIM of 0.95: `chevron-double-right` with 0.9350, `chevron-double-up` with 0.9383 and `arrow-trending-up` with 0.9449. The pixels at the ends of such lines differ by up to 96 steps. Nothing tells of these.
 - **Thin lines in a turn** are weaker here than in Chromium. In 67 random lines that are turned, and stretched up to the limit, a line of 0.75 px was up to 27 steps off, and one of 0.5 px up to 18. So Chromium does not take the real width of the line. We do not know what it takes. In 600 other straight lines, stretched by up to 2/255 px, single pixels are up to 59 steps off, and the lowest SSIM is 0.9665. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
+- **Dashes on curves.** Chromium takes a curve for a little shorter than it is, so its dashes lie further along the path, and the more so the longer it is. Our dashes have their exact length. Of 1,200 random dashed curves and circles on Linux x86-64 (`MORE=1200 node pkg/draw/testdata/capture_dashes.mjs` with the seeds 6001 and 6002), 14 have an SSIM below 0.95: 10 of 400 circles, the lowest with 0.8640, 3 of 400 quadratic curves, the lowest with 0.9167, and one of 400 cubic ones with 0.9250.
+- **Corners with very short sides.** Of 1,200 random dashed paths with straight sides 2 are below 0.95. In one a triangle has sides of 1 to 3 px, and its line is 4.53 px wide (0.6411). In the other a dash goes 6.5 px along both sides of a sharp corner, with a width of 5.88 px (0.9328). Chromium has other inner sides there. We do not know the rule.
+- **A gap of 0 after a dash as long as a closed path.** Chromium draws two ends at the start of the path, and we draw a join.
+- **Thin lines whose dash begins just at a corner.** With round or square caps the pixel at the corner is up to 64 steps darker in Chromium.
 - **Lines that are almost exactly 1 px wide.** The last digit decides whether a line is thin. For 38 transforms with 9 neighbouring widths each, 14 of 342 are on the other side than in Chromium on Linux arm64, all of them within two `f32` of the limit.
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
