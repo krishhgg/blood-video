@@ -8,6 +8,7 @@ const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by =
 /** In the messages for code that moves by real time. */
 export const BY_FRAME = "interpolate(frame, [0, 30], [0, 1])";
 const OwnReferenceError = ReferenceError;
+const OwnTypeError = TypeError;
 // From before the project loads, because it can replace them.
 const { exec } = RegExp.prototype;
 const { includes } = Array.prototype;
@@ -16,8 +17,28 @@ const { apply } = Reflect;
 /** Whether a browser has a global with this name, and there is none here. Not for a misspelled variable. */
 export const isMissingPart = (name: string): boolean => !(name in globalThis) && apply(includes, BROWSER_NAMES, [name]);
 
+const absent: { feature: string; parts: readonly string[] }[] = [];
+/** The code has asked for something that a browser has only in some pages, and got undefined. `parts` is what it would have had. */
+export function noteAbsent(feature: string, parts: readonly string[]): void {
+  for (let i = 0; i < absent.length; i++) if (absent[i]!.feature === feature) return;
+  absent[absent.length] = { feature, parts };
+}
+/** If the error may come from using what noteAbsent() was told. The message says only what is certain. */
+function usesAbsentPart(error: Error): Diagnostic | null {
+  // V8 writes: Cannot read properties of undefined (reading 'x'). QuickJS: cannot read property 'x' of undefined.
+  const found = apply(exec, /^[Cc]annot read propert(?:y '([\w$]+)' of undefined|ies of undefined \(reading '([\w$]+)'\))$/, [error.message]);
+  const part = found?.[1] ?? found?.[2];
+  if (part === undefined) return null;
+  for (let i = absent.length - 1; i >= 0; i--) {
+    const { feature, parts } = absent[i]!;
+    if (apply(includes, parts, [part])) return problem("browserGlobal", feature, "this part of the browser does not exist here. The code asked for it, and then for " + part + " of something that is undefined" + whoUses(throwerOf(error)), "Look first whether it is there, as in if (" + feature + "), or remove the code that needs it.");
+  }
+  return null;
+}
+
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {
+  if (error instanceof OwnTypeError) return usesAbsentPart(error);
   if (!(error instanceof OwnReferenceError)) return null;
   // V8 writes: x is not defined. QuickJS: 'x' is not defined.
   const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];

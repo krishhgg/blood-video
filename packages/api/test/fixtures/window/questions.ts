@@ -139,6 +139,7 @@ export const CODING: [code: string, answer: unknown][] = [
 export const NAVIGATOR: [code: string, answer: unknown][] = [
   ["[typeof navigator, navigator === window.navigator, Object.prototype.toString.call(navigator), 'navigator' in window]", ["object", true, "[object Navigator]", true]],
   ["['serviceWorker', 'clipboard', 'mediaDevices', 'gpu', 'credentials', 'locks', 'storage', 'userAgentData', 'requestMediaKeySystemAccess', 'share', 'wakeLock'].filter((name) => name in navigator || navigator[name] !== undefined)", []],
+  ["[isSecureContext, typeof caches, 'isSecureContext' in window]", [false, "undefined", true]],
   // Names that other browsers have.
   ["['msMaxTouchPoints', 'brave', 'standalone', 'oscpu', 'buildID'].map((name) => typeof navigator[name])", Array(5).fill("undefined")],
   ["[navigator.languages[0] === navigator.language, Object.isFrozen(navigator.languages), navigator.languages === navigator.languages]", [true, true, true]],

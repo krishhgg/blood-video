@@ -70,6 +70,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   bare: ["location", "location"],
   navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
   navigatorCall: ["navigator.sendBeacon('/a')", "navigator.sendBeacon()"],
+  navigatorAbsent: ["navigator.clipboard.writeText('a')", "navigator.clipboard"],
   event: ["(window.addEventListener('devicemotion', () => {}), 1)", 'window.addEventListener("devicemotion")'],
 };
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
@@ -98,6 +99,7 @@ const script = await (async () => {
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
+        asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp].join()),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
@@ -204,6 +206,15 @@ test("1, 4 and 8 workers give the same frames, also the last one alone", async (
   }
 });
 
+test("asking for what navigator has only in a secure context is a warning with its name, once", async () => {
+  for (const realm of [bareRealm(), await quickJsRealm()]) {
+    const host = await load(realm, FOLLOWS + script);
+    const { status, diagnostics } = await ask(host, { kind: "frame", composition: "asksTwice", props: "{}", frame: 1 });
+    assert.equal(status, "frame");
+    assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3018", "warning", "navigator.gpu"], ["BV3018", "warning", "navigator.clipboard"]]);
+    if ("dispose" in realm) (realm as { dispose(): void }).dispose();
+  }
+});
 test("without the time of the video there is no window, as before", async () => {
   const show = await viewer(bareRealm(), "");
   assert.deepEqual(await show("inPackage"), { text: null, said: ["BV3007 window"] });

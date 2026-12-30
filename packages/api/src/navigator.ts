@@ -1,9 +1,11 @@
 // What `navigator` answers if the time follows the video: https://html.spec.whatwg.org/multipage/system-state.html#the-navigator-object
 // It is that of our reference Chromium on Linux x86-64, in a page that is no secure context. There a browser has no clipboard, no service
-// worker, no GPU and so on, and packages take the way that they have for this. Nothing here comes from the computer.
-import { only } from "./environment.ts";
+// worker, no GPU and so on, and packages take the way that they have for this. A render with Remotion has them, so asking is reported.
+// Nothing here comes from the computer.
+import { noteAbsent } from "./browser.ts";
+import { only, tellOnce } from "./environment.ts";
 import { missingFunction } from "./missing-function.ts";
-import { NAVIGATOR_FUNCTIONS, NAVIGATOR_OBJECTS, NAVIGATOR_VALUES } from "./navigator-parts.ts";
+import { NAVIGATOR_FUNCTIONS, NAVIGATOR_OBJECTS, NAVIGATOR_SECURE, NAVIGATOR_VALUES } from "./navigator-parts.ts";
 
 /** Our own choice, because a browser takes it from the computer. */
 const HARDWARE_CONCURRENCY = 4;
@@ -25,8 +27,20 @@ function parts(): Map<string, unknown> {
   return all;
 }
 
+function isSecureOnly(name: string | symbol): void {
+  if (typeof name !== "string" || !Object.hasOwn(NAVIGATOR_SECURE, name)) return;
+  const feature = `navigator.${name}`;
+  noteAbsent(feature, NAVIGATOR_SECURE[name]!.split(" "));
+  tellOnce(feature, "caughtBrowserGlobal", feature, "the code asked for this part of the browser and was told that there is none, because it does not exist here. So it may take another path than in Remotion, and the picture may differ", "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop.");
+}
+/** Hears of every name that `navigator` does not have, and gives the answer of a browser without it. */
+const REST = new Proxy(Object.prototype, {
+  get: (target, name, receiver) => (isSecureOnly(name), Reflect.get(target, name, receiver) as unknown),
+  has: (target, name) => (isSecureOnly(name), Reflect.has(target, name)),
+});
+
 export function openNavigator(): object {
-  const prototype = {};
+  const prototype = Object.create(REST) as object;
   for (const [name, value] of parts()) {
     const isFunction = typeof value === "function";
     Object.defineProperty(prototype, name, isFunction ? { value, writable: true, enumerable: true, configurable: true } : { get: () => value, enumerable: true, configurable: true });

@@ -25,6 +25,12 @@ function inPage(questions, loading) {
   for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
     for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
   }
+  // What each object of `navigator` has itself, and null for a function.
+  const inNavigator = {};
+  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(navigator))) {
+    const value = navigator[name];
+    inNavigator[name] = typeof value === "object" && value !== null ? Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter((part) => part !== "constructor").sort() : null;
+  }
   // Before the questions, because they change something. Without the names that every object has.
   const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
@@ -35,7 +41,7 @@ function inPage(questions, loading) {
   }
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
+  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -103,6 +109,10 @@ export const NAVIGATOR_OBJECTS = \`
 ${lines(of("object"))}\`;
 export const NAVIGATOR_FUNCTIONS = \`
 ${lines(of("function"))}\`;
+/** What is there only in a secure context, with the parts of each object. A function has none. */
+export const NAVIGATOR_SECURE: Readonly<Record<string, string>> = {
+${Object.keys(facts.inNavigator).filter((name) => !(name in open.parts)).sort().map((name) => `  ${name}: ${JSON.stringify((facts.inNavigator[name] ?? []).join(" "))},`).join("\n")}
+};
 `;
   if (check === "--check") {
     const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$|\./gm, "").match(/[\w$]+/g));

@@ -99,6 +99,8 @@ function openWindow(): object {
   const navigator = openNavigator();
   // Only read, as in a browser.
   Object.defineProperty(globalThis, "navigator", { get: () => navigator, enumerable: true, configurable: true });
+  // It fits what `navigator` has.
+  Object.defineProperty(globalThis, "isSecureContext", { get: () => false, enumerable: true, configurable: true });
 
   const page: object = new Proxy(globalThis, {
     get(target, name) {

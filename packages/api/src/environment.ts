@@ -364,7 +364,7 @@ export function leaveOut(): () => void {
   };
 }
 const told = new Set<string>();
-function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: string, message: string, fix: string): void {
+export function tellOnce(what: string, code: "timeFollows" | "randomRepeats" | "caughtBrowserGlobal", feature: string, message: string, fix: string): void {
   if (told.has(what)) return;
   told.add(what);
   keep([problem(code, feature, message, fix, null, "warning")]);
