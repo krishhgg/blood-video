@@ -142,12 +142,12 @@ test("a picture that changes by itself is not blamed on the listener", async () 
 test("only numbers in ids that rise by the same step each time count by themselves", () => {
   const same = (texts: readonly unknown[]) => countsByItself(["p", texts[0]], ["p", texts[1]], ["p", texts[2]], ["p", texts[3]]);
   const rising = (text: string, from = 7) => [0, 1, 2, 3].map((step) => text.replace("N", String(from + step)));
-  const ids = ["clipN", "clip-N", "maskN-2", "mask_12_N", "_N", ":rN:", "3:N", "url(#a_N)", "url(#abN)", 'url("#cN")', "#clip-N", "react-select-N-input", "translate(1px) url(#aN)", "it is aN."];
+  const ids = ["clipN", "clip-N", "maskN-2", "mask_12_N", "_N", ":rN:", "a1-N", "a1_N", "a1:N", "a-1-N", "_1-N", "url(#a_N)", "url(#abN)", 'url("#cN")', "#clip-N", "react-select-N-input", "translate(1px) url(#aN)", "it is aN."];
   for (const text of ids) assert.equal(same(rising(text)), true, text);
   for (const texts of [["a1 b10", "a2 b20", "a3 b30", "a4 b40"], ["a01", "a02", "a03", "a04"], ["a08 7", "a09 7", "a10 7", "a11 7"], ["a0", "a1", "a2", "a3"], ["a007", "a008", "a009", "a010"]]) assert.equal(same(texts), true, texts.join());
 
   // Anything that can be a value, although the digits rise evenly.
-  const values = ["N", "0.N", "a0.N", "aN.5", "-N", "a -N", "(-N", "translate(Npx)", "1eN", "1e-N", "1E-N", "it is N", "a/N", "a,N", "a#N", "a--N", "#abN", "#aaaaaN", "#aNbbbb", "1px solid #ffN"];
+  const values = ["N", "0.N", "a0.N", "aN.5", "-N", "a -N", "(-N", "translate(Npx)", "1eN", "1e-N", "1E-N", "it is N", "a/N", "a,N", "a#N", "a--N", "#abN", "#aaaaaN", "#aNbbbb", "3:N", "0:0N", "16:N", "10-N", "10_N", "1-2-N", "at 0:0N", "a 3:N", "1px solid #ffN"];
   for (const text of values) assert.equal(same(rising(text, 5)), false, text);
   assert.equal(same(["#a08", "#a09", "#a10", "#a11"]), false);
   assert.equal(same(["0.8", "0.9", "0.10", "0.11"]), false);
@@ -162,7 +162,7 @@ test("only numbers in ids that rise by the same step each time count by themselv
 });
 
 test("what changes by itself does not hide what a listener does, in every order of the frames", async () => {
-  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds", "CountsZeros", "CountsLateWithIds", "CountsTenths"]) {
+  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds", "CountsZeros", "CountsLateWithIds", "CountsTenths", "CountsSeconds"]) {
     for (const order of [[0, 1, 0], [5, 0]]) {
       const show = await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`);
       for (const at of order) assert.deepEqual((await show(scene, at)).said, ['BV3008 a listener for "resize"'], `${scene} ${order.join()}`);

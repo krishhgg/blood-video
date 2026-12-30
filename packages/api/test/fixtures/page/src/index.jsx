@@ -22,7 +22,7 @@ let fromTop = null;
 // It hides that a component's own listener is gone, so a test can leave it out.
 if (!globalThis.withoutTop) window.addEventListener("resize", () => fromTop?.());
 /** Written by listeners, and never by a state. */
-const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, zeros: 0, late: 0, tenths: 7, hundredths: 7, open: false, width: 0, list: [] };
+const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, zeros: 0, late: 0, tenths: 7, hundredths: 7, seconds: 0, open: false, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -237,6 +237,13 @@ const cases = {
     const [text, setText] = useState(() => (++module.hundredths / 100).toFixed(2));
     useEffect(() => window.addEventListener("resize", () => setText(String(++module.tenths / 10)), { once: true }), []);
     return <p>{text}</p>;
+  },
+  // "0:01" to "0:04": the first two from the listener, and the next two from what counts the builds.
+  CountsSeconds: () => {
+    const [id] = useState(() => ++module.ids);
+    const [heard, setHeard] = useState(null);
+    useEffect(() => window.addEventListener("resize", () => setHeard(++module.seconds), { once: true }), []);
+    return <p>{`0:${String(heard ?? id).padStart(2, "0")}`}</p>;
   },
   // Not a number that rises, so nobody can tell.
   ChangesByItself: () => {
