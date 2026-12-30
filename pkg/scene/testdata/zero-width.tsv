@@ -1,0 +1,104 @@
+	font: 400 1px Poppins; width: 10ch	width	6.26562px
+	font: 400 7.3px Poppins; width: 10ch	width	45.8125px
+	font: 400 12px Poppins; width: 10ch	width	75.3594px
+	font: 400 13.33px Poppins; width: 10ch	width	83.6875px
+	font: 400 16px Poppins; width: 10ch	width	100.469px
+	font: 400 20px Poppins; width: 10ch	width	125.594px
+	font: 400 33.7px Poppins; width: 10ch	width	211.547px
+	font: 400 64px Poppins; width: 10ch	width	401.906px
+	font: 400 100px Poppins; width: 10ch	width	627.984px
+	font: 400 255.5px Poppins; width: 10ch	width	1604.53px
+	font: 400 300px Poppins; width: 10ch	width	1883.98px
+	font: 400 0px Poppins; width: 10ch	width	0px
+	font: 700 1px Poppins; width: 10ch	width	6.51562px
+	font: 700 7.3px Poppins; width: 10ch	width	47.5625px
+	font: 700 12px Poppins; width: 10ch	width	78.2344px
+	font: 700 13.33px Poppins; width: 10ch	width	86.8906px
+	font: 700 16px Poppins; width: 10ch	width	104.312px
+	font: 700 20px Poppins; width: 10ch	width	130.391px
+	font: 700 33.7px Poppins; width: 10ch	width	219.641px
+	font: 700 64px Poppins; width: 10ch	width	417.266px
+	font: 700 100px Poppins; width: 10ch	width	651.984px
+	font: 700 255.5px Poppins; width: 10ch	width	1665.86px
+	font: 700 300px Poppins; width: 10ch	width	1955.98px
+	font: 700 0px Poppins; width: 10ch	width	0px
+	font: 400 1px 'PT Serif'; width: 10ch	width	5.32812px
+	font: 400 7.3px 'PT Serif'; width: 10ch	width	38.8906px
+	font: 400 12px 'PT Serif'; width: 10ch	width	63.9531px
+	font: 400 13.33px 'PT Serif'; width: 10ch	width	71.0312px
+	font: 400 16px 'PT Serif'; width: 10ch	width	85.2656px
+	font: 400 20px 'PT Serif'; width: 10ch	width	106.594px
+	font: 400 33.7px 'PT Serif'; width: 10ch	width	179.547px
+	font: 400 64px 'PT Serif'; width: 10ch	width	341.109px
+	font: 400 100px 'PT Serif'; width: 10ch	width	532.984px
+	font: 400 255.5px 'PT Serif'; width: 10ch	width	1361.81px
+	font: 400 300px 'PT Serif'; width: 10ch	width	1598.98px
+	font: 400 0px 'PT Serif'; width: 10ch	width	0px
+	font: 700 1px 'PT Serif'; width: 10ch	width	5.64062px
+	font: 700 7.3px 'PT Serif'; width: 10ch	width	41.2188px
+	font: 700 12px 'PT Serif'; width: 10ch	width	67.7969px
+	font: 700 13.33px 'PT Serif'; width: 10ch	width	75.2969px
+	font: 700 16px 'PT Serif'; width: 10ch	width	90.3906px
+	font: 700 20px 'PT Serif'; width: 10ch	width	112.984px
+	font: 700 33.7px 'PT Serif'; width: 10ch	width	190.328px
+	font: 700 64px 'PT Serif'; width: 10ch	width	361.594px
+	font: 700 100px 'PT Serif'; width: 10ch	width	564.984px
+	font: 700 255.5px 'PT Serif'; width: 10ch	width	1443.56px
+	font: 700 300px 'PT Serif'; width: 10ch	width	1694.98px
+	font: 700 0px 'PT Serif'; width: 10ch	width	0px
+	font: 20px Poppins; margin-left: 1ch	margin-left	12.56px
+	font: 20px Poppins; margin-left: -1ch	margin-left	-12.56px
+	font: 20px Poppins; margin-left: 0.5ch	margin-left	6.27999px
+	font: 20px Poppins; margin-left: 2.75ch	margin-left	34.54px
+	font: 20px Poppins; margin-left: calc(5 * -1ch)	margin-left	-62.7999px
+	font: 20px Poppins; margin-left: calc(1ch + 1px)	margin-left	13.56px
+	font: 20px Poppins; margin-left: calc(3ch - 1em)	margin-left	17.6799px
+	font: 20px Poppins; margin-left: min(4ch, 1px)	margin-left	1px
+	font: 20px Poppins; margin-left: max(4ch, 1px)	margin-left	50.2399px
+	font: 20px Poppins; margin-left: clamp(1ch, 5px, 3ch)	margin-left	12.56px
+	font: 20px Poppins; margin-left: calc(1ch / 3)	margin-left	4.18666px
+	font: 20px Poppins; margin-left: 1CH	margin-left	12.56px
+	font: 20px Poppins; letter-spacing: 3px; width: 10ch	width	125.594px
+	font: 20px Poppins; word-spacing: 3px; width: 10ch	width	125.594px
+	font: 20px Poppins; font-variant-numeric: tabular-nums; width: 10ch	width	125.594px
+	font: 20px Poppins; font-kerning: none; width: 10ch	width	125.594px
+	font: 20px Poppins; line-height: 3; width: 10ch	width	125.594px
+	font: 20px Letters, 'PT Serif'; width: 10ch	width	106.594px
+	font: 20px Digits, 'PT Serif'; width: 10ch	width	125.594px
+	font: 20px Space, 'PT Serif'; width: 10ch	width	106.594px
+	font: 20px Missing, 'PT Serif'; width: 10ch	width	106.594px
+	font: 20px 'PT Serif', Poppins; width: 10ch	width	106.594px
+	font: 20px Letters, Digits, 'PT Serif'; width: 10ch	width	125.594px
+font: 20px Poppins	font-size: 2ch	font-size	25.12px
+font: 20px Poppins	font: 2ch 'PT Serif'	font-size	25.12px
+font: 20px Poppins	font-size: calc(1ch + 4px)	font-size	16.56px
+font: 20px Poppins	font-size: 2ch; font-family: 'PT Serif'; font-weight: 700	font-size	25.12px
+font: 20px Poppins	width: 10ch; font-size: 40px	width	251.188px
+font: 20px Poppins	width: 10ch; font-family: 'PT Serif'	width	106.594px
+font: 20px Poppins	width: 10ch; font-weight: 700	width	130.391px
+font: 20px Poppins	font-size: 2ch; width: 10ch	width	157.672px
+font: 20px Poppins	width: 10ch	width	125.594px
+font: 700 30px 'PT Serif'	font-size: 2ch	font-size	33.9px
+font: 700 30px 'PT Serif'	font: 2ch 'PT Serif'	font-size	33.9px
+font: 700 30px 'PT Serif'	font-size: calc(1ch + 4px)	font-size	20.95px
+font: 700 30px 'PT Serif'	font-size: 2ch; font-family: 'PT Serif'; font-weight: 700	font-size	33.9px
+font: 700 30px 'PT Serif'	width: 10ch; font-size: 40px	width	225.984px
+font: 700 30px 'PT Serif'	width: 10ch; font-family: 'PT Serif'	width	169.484px
+font: 700 30px 'PT Serif'	width: 10ch; font-weight: 700	width	169.484px
+font: 700 30px 'PT Serif'	font-size: 2ch; width: 10ch	width	191.391px
+font: 700 30px 'PT Serif'	width: 10ch	width	169.484px
+	font: 20px Poppins; transform: translateY(calc(5 * -1ch))	transform	matrix(1, 0, 0, 1, 0, -62.7999)
+	font: 20px Poppins; transform: translate(-50%, -50%) rotate(calc(360deg / 37 * 1)) translateY(calc(5 * -1ch))	transform	matrix(0.985616, 0.169001, -0.169001, 0.985616, -489.387, -61.8966)
+	font: 20px Poppins; line-height: 3ch	line-height	37.6799px
+	font: 20px Poppins; letter-spacing: .1ch	letter-spacing	1.256px
+	font: 20px Poppins; padding: 1ch	padding-top	12.56px
+	font: 20px Poppins; border: .5ch solid red	border-top-width	6px
+	font: 20px Poppins; display: flex; gap: 2ch	row-gap	25.12px
+	font: 20px Poppins; border-radius: 1ch	border-top-left-radius	12.56px
+	font: 20px Poppins; box-shadow: 1ch 1ch 1ch red	box-shadow	rgb(255, 0, 0) 12.56px 12.56px 12.56px 0px
+	font: 20px Poppins; max-width: 65ch	max-width	816.399px
+	font: 20px Poppins; text-indent: 2ch	text-indent	25.12px
+font-family: Poppins	font-size: 0.2em; width: 10ch	width	37.6719px
+font-family: Poppins; font-size: 0.5em	font-size: 40%; width: 10ch	width	37.6719px
+font: 16px Poppins	font-size: 0.2em; width: 10ch	width	20.0156px
+font-family: Poppins; font-size: 0.2em	font-size: 2ch	font-size	7.53604px

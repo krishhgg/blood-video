@@ -50,17 +50,15 @@ priv fn cascade_from(move start: Style, units: Units) -> Cascade {
 priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, units: Units, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
     let c = cascade_from(move start, units)
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
+    // In `font-size` the unit `ch` counts from the font of the parent.
+    if !m.zeros.is_empty() { c.units.zero = zero_width(m.zeros, parent.text) ?? -1.0 }
+    let asks_zero = false
     for first in [true, false] {
         if !first && m.is_root { c.units.rem = c.style.text.size }
+        if !first && asks_zero { c.units.zero = zero_width(m.zeros, font_of(own, inline, w, m, c, parent)) ?? -1.0 }
         for win in w.wins {
-            let (name, value, sheet): (str, str, Option<u64>) = match win.from {
-                .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
-                .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
-                .Sheet(i) => {
-                    let .Some(text) = m.texts.lookup(i) else { continue }
-                    (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
-                },
-            }
+            let .Some((name, value, sheet)) = written_in(win, own, inline, m) else { continue }
+            if first && may_ask_zero(value) { asks_zero = true }
             if win.from is .Browser(_) && value == "outset" {
                 // Nobody wrote it, so the report says where it comes from.
                 found.error("BV2002", "border-style: outset", "the border that a browser gives a <button> is not supported", source, "Give it a `border`, for example `border: none`. Without one, a browser draws a look of its own.")
@@ -79,6 +77,34 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     let sides = style.sides
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
+}
+
+/// The property, the value and the sheet of a declaration that wins.
+priv fn written_in(win: bvideo.css.Win, own: Vec<(str, str)>, inline: Vec<Named>, m: Matches) -> Option<(str, str, Option<u64>)> {
+    .Some(match win.from {
+        .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
+        .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
+        .Sheet(i) => {
+            let .Some(text) = m.texts.lookup(i) else { return .None }
+            (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
+        },
+    })
+}
+
+/// The font of an element, before the rest of its style is read. `c` has the size already.
+priv fn font_of(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, c: Cascade, parent: Style) -> TextStyle {
+    let probe = cascade_from(c.style.clone(), c.units)
+    probe.size = c.size
+    probe.has_size = c.has_size
+    probe.color = c.color
+    probe.weight = c.weight
+    // What is wrong is reported when the values are read.
+    let unused = Findings { list: [] }
+    for win in w.wins {
+        let .Some((name, value, sheet)) = written_in(win, own, inline, m) else { continue }
+        if name.starts_with("font") || name == "all" { apply_declaration(mut probe, name, value, m, sheet, win.kept, false, parent, mut unused, .None) }
+    }
+    probe.style.text.clone()
 }
 
 priv fn is_first(name: str) -> bool { name == "font-size" || name == "color" }

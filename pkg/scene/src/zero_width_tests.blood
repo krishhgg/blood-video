@@ -1,0 +1,88 @@
+namespace bvideo.scene
+
+/// One value of a style, in px. For `transform` it is how far the last part moves down.
+priv fn px_in(s: Style, property: str) -> Option<f64> {
+    let length: Option<Length> = match property {
+        "width" => if s.width is .Set(l) { Option.Some(l) } else { .None },
+        "max-width" => if s.max_width is .Set(l) { Option.Some(l) } else { .None },
+        "margin-left" => if s.margin.d is .Set(l) { Option.Some(l) } else { .None },
+        "padding-top" => .Some(s.padding.a),
+        "row-gap" => .Some(s.row_gap),
+        "border-top-left-radius" => .Some(s.corners.a.x),
+        "font-size" => .Some(.Px(s.text.size)),
+        "letter-spacing" => .Some(.Px(s.text.letter_spacing)),
+        "line-height" => if s.text.line_height is .Px(n) { Option.Some(Length.Px(n)) } else { .None },
+        "border-top-width" => .Some(.Px(s.border.a.width.to_f64())),
+        "box-shadow" => if s.shadows.len() == 1 && s.shadows[0].x == s.shadows[0].blur { Option.Some(Length.Px(s.shadows[0].x)) } else { .None },
+        "transform" => if !s.transform.is_empty() && s.transform[s.transform.len() - 1] is .Translate { y, .. } { Option.Some(y) } else { .None },
+        _ => .None,
+    }
+    if length is .Some(.Px(n)) { .Some(n) } else { .None }
+}
+
+test "ch counts from the digit 0 as in Chromium" {
+    provide { std.sys.Host } {
+        let files = faces()?
+        for (family, low, high) in [("Letters", 0x41u32, 0x5Au32), ("Digits", 0x30, 0x39), ("Space", 0x20, 0x20)] {
+            files.push(Face { family: family.clone(), weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)?, ranges: [(low, high)] })
+        }
+        let zeros = zeros_of(files)
+        let bad: Vec<str> = []
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/zero-width.tsv")?.lines() {
+            let c = line.split("\t")
+            count += 1
+            let found = Findings { list: [] }
+            let outer = plain_style(Node { style: declarations(c[0]), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, zeros)
+            let own = plain_style(Node { style: declarations(c[1]), ..new_node(2, .Element, "div", .None) }, outer, false, mut found, Units {}, false, zeros)
+            let wanted = if c[2] == "transform" {
+                let inside = c[3][7..c[3].len() - 1].clone()
+                let parts: Vec<f64> = []
+                for n in inside.split(", ") { parts.push(std.num.parse_f64(n)?) }
+                parts[5] / parts[3]
+            } else {
+                let px = if c[2] == "box-shadow" { [part.clone() for part in c[3].split(" ")][3].clone() } else { c[3].clone() }
+                std.num.parse_f64(px[0..px.len() - 2])?
+            }
+            let codes = [d.code.clone() for d in found.list]
+            let .Some(px) = px_in(own, c[2]) else {
+                // Another property that is not supported, and a family that a browser would look for on the computer.
+                let is_known = (c[2] == "text-indent" && codes == ["BV2001"]) || (c[1].contains("Missing") && codes == ["BV2002"])
+                if !is_known { bad.push("$line: ${std.text.join(codes, " ")}") }
+                continue
+            }
+            // The browser writes six digits, and cuts a width to 1/64 px.
+            let is_right = if c[2] == "width" { units(px).to_f64() / 64.0 - wanted < 0.01 && wanted - units(px).to_f64() / 64.0 < 0.01 } else { (px - wanted).abs() < 0.00001 * std.f64.max(wanted.abs(), 1.0) }
+            // `word-spacing` is another property that is not supported.
+            let wanted_codes = if c[1].contains("word-spacing") { "BV2001" } else { "" }
+            if !is_right || std.text.join(codes, " ") != wanted_codes { bad.push("$line: $px ${std.text.join(codes, " ")}") }
+        }
+        assert std.text.join(bad, "\n") == "" && count == 104
+    }
+}
+
+test "ch without a font for it is refused, and in keyframes it counts from the element" {
+    provide { std.sys.Host } {
+        let files = faces()?
+        let zeros = zeros_of(files)
+        let codes: fn(str, Vec<Zero>) -> str = { css, zeros =>
+            let found = Findings { list: [] }
+            plain_style(Node { style: declarations(css), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, zeros)
+            std.text.join([d.code.clone() for d in found.list], " ")
+        }
+        for (css, wanted) in [("font-family: Poppins; width: 1ch", ""), ("width: 1ch", "BV2002"), ("font-family: serif; width: 1ch", "BV2002"), ("font-family: Inter, Poppins; width: 1ch", "BV2002"), ("font-family: Poppins; font-size: 1ch", "BV2002")] { assert "$css ${codes(css, zeros)}" == "$css $wanted" }
+        let sheet = "@keyframes a { from { transform: translateY(0ch) } to { transform: translateY(10ch) } } @keyframes b { to { font-size: 9px; width: 1ch } } .a { animation: a 1s linear }.b { animation: b 1s }"
+        // In `b` both are refused: the size, and the width that counts from it.
+        for (class, wanted) in [("a", "31.4"), ("b", "BV2006 BV2006")] {
+            let t = Tree.new()
+            t.apply(all_of([div(0, 1, "font-family: Poppins; font-size: 10px"), [.SetClass { id: 1, class: class.clone() }]]))?
+            let sheets = Sheets.read([("1.css", sheet.clone())], false, 640, 360)
+            // The animation starts with the frame that has the element first.
+            let before = lay_out(t, [], files, 640, 360, sheets, true, .Some(0.0)).styled(t)
+            let built = lay_out(t, [], files, 640, 360, sheets, true, .Some(500.0), .Some(before))
+            let moved = [px_in(b.style, "transform") for b in built.boxes if !b.style.transform.is_empty()]
+            let shown = if built.found.list.is_empty() && moved.len() == 1 && moved[0] is .Some(px) { "${(px * 10.0).round() / 10.0}" } else { std.text.join([d.code.clone() for d in built.found.list], " ") }
+            assert "$class $shown" == "$class $wanted"
+        }
+    }
+}

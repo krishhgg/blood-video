@@ -417,9 +417,9 @@ pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32
     styled_of(built.boxes, outside, built.matches.part_owners, t)
 }
 
-priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
+priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, zeros: Vec<Zero>, mut found: Findings) -> Matches {
     report_notes(styles, mut found)
-    match_all(t, styles, width, height, mut found)
+    match_all(t, styles, width, height, mut found, zeros)
 }
 
 /// The boxes of a frame before they have places, and the styles around the video. With `in_block` the element around the
@@ -427,10 +427,11 @@ priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, 
 priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>, containers: Vec<(Option<i64>, Option<i64>)>) -> (Builder, Vec<Style>) {
     let first = Findings { list: [] }
     let own = with_embedded(t, sheets, faces, width, height, mut first)
-    let matches = if own is .Some(styles) { match_with(t, styles, width, height, mut first) } else {
+    let zeros = zeros_of(faces)
+    let matches = if own is .Some(styles) { match_with(t, styles, width, height, zeros, mut first) } else {
         match sheets {
-            .Rules(styles) | .SomeRules(styles) => match_with(t, styles, width, height, mut first),
-            _ => match_all(t, bvideo.css.Styles.new(width, height), width, height, mut first),
+            .Rules(styles) | .SomeRules(styles) => match_with(t, styles, width, height, zeros, mut first),
+            _ => match_all(t, bvideo.css.Styles.new(width, height), width, height, mut first, zeros),
         }
     }
     let outside = std.mem.take(mut matches.outside)
