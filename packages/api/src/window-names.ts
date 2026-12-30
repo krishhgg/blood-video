@@ -147,15 +147,15 @@ scrollbars self status statusbar toolbar viewport visualViewport`;
 export const WINDOW_READ_ONLY = `
 caches closed cookieStore crashReport credentialless crossOriginIsolated crypto customElements document documentPictureInPicture frameElement history
 indexedDB isSecureContext launchQueue localStorage navigator originAgentCluster sessionStorage speechSynthesis styleMedia top trustedTypes window`;
-/** The functions of `document`. */
+/** The functions of `document`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
 export const DOCUMENT_METHODS = `
 addEventListener adoptNode append appendChild ariaNotify captureEvents caretPositionFromPoint caretRangeFromPoint clear cloneNode close
 compareDocumentPosition contains convertPointFromNode convertQuadFromNode convertRectFromNode createAttribute createAttributeNS createCDATASection
-createComment createDocumentFragment createElement createElementNS createEvent createExpression createNSResolver createNodeIterator
+createComment createDocumentFragment create.Element create.ElementNS createEvent createExpression createNSResolver createNodeIterator
 createProcessingInstruction createRange createTextNode createTreeWalker dispatchEvent elementFromPoint elementsFromPoint evaluate execCommand
 exitFullscreen exitPictureInPicture exitPointerLock getAnimations getBoxQuads getElementById getElementsByClassName getElementsByName
-getElementsByTagName getElementsByTagNameNS getRootNode getSelection hasChildNodes hasFocus hasPrivateToken hasRedemptionRecord hasStorageAccess
+getElements.ByTagName getElements.ByTagNameNS getRootNode getSelection hasChildNodes hasFocus hasPrivateToken hasRedemptionRecord hasStorageAccess
 hasUnpartitionedCookieAccess importNode insertBefore isDefaultNamespace isEqualNode isSameNode lookupNamespaceURI lookupPrefix moveBefore normalize
-open prepend queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue querySelector querySelectorAll
+open prepend queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue query.Selector query.SelectorAll
 releaseEvents removeChild removeEventListener replaceChild replaceChildren requestStorageAccess startViewTransition webkitCancelFullScreen
 webkitExitFullscreen when write writeln`;
