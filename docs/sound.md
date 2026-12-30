@@ -1,6 +1,6 @@
 # Mixing sound
 
-`pkg/sound` turns the [audio records](contracts/scene-ops.md#audio-record) of the frames into samples: 48,000 a second, two channels, `f32`. [audio-timeline.md](contracts/audio-timeline.md) is the contract that it follows. No command uses it yet, so every sound is still reported as BV7001.
+`pkg/sound` turns the [audio records](contracts/scene-ops.md#audio-record) of the frames into samples: 48,000 a second, two channels, `f32`. [audio-timeline.md](contracts/audio-timeline.md) is the contract that it follows. The [render command](render.md) uses it for videos.
 
 ```blood
 let m = bvideo.sound.Mixer.new(rate)

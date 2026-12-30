@@ -1,4 +1,4 @@
-/// What a render says about the sounds of a film, as long as there is no mixer.
+/// The sounds of a film: what a render says about them, and their samples.
 namespace bvideo.render
 
 /// How a sound is reported that would be heard.
@@ -17,14 +17,74 @@ priv fn sound_left_out(move source: Option<bvideo.contract.SourcePos>) -> bvideo
     bvideo.contract.Diagnostic { source, ..d }
 }
 
-/// What there is to say about a sound that is heard. A file that is missing is always an error.
-fn about_sound(p: Content, clip: bvideo.contract.AudioClip, is_left_out: bool) -> bvideo.contract.Diagnostic {
+/// What there is to say about a sound that is heard, before its file is read. A file that is missing is always an error.
+fn about_sound(p: Content, clip: bvideo.contract.AudioClip, is_left_out: bool) -> Option<bvideo.contract.Diagnostic> {
     if is_file(clip.asset) && !p.assets.any({ a => a.url == clip.asset }) {
         let missing = problem("BV7002", "<Audio src=\"${clip.asset}\">", "this sound file is not in the project", .Some("Put the file in the public folder, or correct its name."))
-        return bvideo.contract.Diagnostic { source: clip.source.clone(), ..missing }
+        return .Some(bvideo.contract.Diagnostic { source: clip.source.clone(), ..missing })
     }
-    if is_left_out { return sound_left_out(clip.source.clone()) }
-    bvideo.contract.Diagnostic { source: clip.source.clone(), ..problem(SOUND_CODE, "Audio", "sound is not supported yet", .Some("Remove it, and add the sound to the finished video with another program.")) }
+    if is_left_out { return .Some(sound_left_out(clip.source.clone())) }
+    if is_file(clip.asset) { return .None }
+    // The record does not hold a sound that is inside its address, and a render opens no connection.
+    let (code, why) = if clip.asset.lower().starts_with("data:") || clip.asset.lower().starts_with("blob:") { ("BV7005", "a sound inside its address is not supported, only one in a file of its own") } else { ("BV7002", "this sound file is on another server, and a render loads nothing from there") }
+    .Some(bvideo.contract.Diagnostic { source: clip.source.clone(), ..problem(code, "Audio", why, .Some("Put the file in the public folder, and name it with `staticFile()`.")) })
+}
+
+/// The sounds of a film whose files have been read. A frame can be mixed at any time.
+pub struct Sounds {
+    priv mixer: bvideo.sound.Mixer
+    priv first: u32
+    /// The records of each frame from `first` on, in the order of the list.
+    priv frames: Vec<Vec<bvideo.contract.AudioClip>>
+}
+
+/// Appends the samples of a frame that was checked: 48,000 a second, left and right in turn.
+pub fn Sounds.mix(s: Sounds, frame: u32, mut out: Vec<f32>) -> () fails { Stopped } {
+    s.mixer.mix(frame, s.frames[frame.to_u64() - s.first.to_u64()], mut out) catch { e => fail Stopped { list: [at_frame(frame, cannot_play("Audio", e))] } }
+}
+
+/// What the mixer has to say. `feature` is for all but a setting.
+priv fn cannot_play(feature: str, e: bvideo.sound.Error) -> bvideo.contract.Diagnostic {
+    match e {
+        .Damaged { why } => problem("BV7004", feature, why, .Some("Export the file again. If it was downloaded, check that all of it is there.")),
+        .Unsupported { why } => problem("BV7005", feature, why, .Some("Use a WAV file that is no longer than the film needs.")),
+        .Setting { feature: name, why } => problem(SOUND_SETTING, "<Audio $name>", why, .Some("Change this setting, or use another file.")),
+        .Invalid { why } => problem("BV9004", feature, why, .None),
+    }
+}
+
+/// Reads the files of these sounds, and tries each setting once, so that nothing about them can fail after the first
+/// picture. None if the film has no sound, or one that cannot be mixed. `all` can have the frames in any order.
+fn sounds_of(p: Content, video: Composition, first: u32, last: u32, all: Vec<Playing>, mut found: Vec<Found>) -> Option<Sounds> needs { std.sys.Fs } fails { Stopped } {
+    if all.is_empty() { return .None }
+    let frames: Vec<Vec<bvideo.contract.AudioClip>> = [Vec<bvideo.contract.AudioClip>.new() for _ in first.to_u64()..last.to_u64() + 1]
+    for one in all { frames[one.frame.to_u64() - first.to_u64()].push(one.clip.clone()) }
+    let mixer = bvideo.sound.Mixer.new(video.rate)
+    let (refused, tried): (Set<str>, Set<str>) = (Set.new(), Set.new())
+    let samples: Vec<f32> = []
+    for i in 0..frames.len() {
+        let n = (first.to_u64() + i).to_u32()
+        for clip in frames[i] {
+            if refused.contains(clip.asset) { continue }
+            let said: Result<(), bvideo.contract.Diagnostic> = try {
+                if mixer.lacks(clip.asset) {
+                    let .Some(a) = p.assets.find_index({ a => a.url == clip.asset }) else { fail problem("BV9004", "Audio", "its file was not looked for", .None) }
+                    let bytes = read_listed(p.folder, p.assets[a].file) catch { Stopped { list } => fail list[0].diagnostic.clone() }
+                    mixer.add_file(clip.asset, bytes) catch { e => {
+                        refused.insert(clip.asset.clone())
+                        fail cannot_play("<Audio src=\"${clip.asset}\">", e)
+                    } }
+                }
+                if tried.insert("${clip.asset} ${clip.playback_rate} ${clip.looped} ${clip.trim_start} ${clip.trim_end}") {
+                    samples.clear()
+                    mixer.mix(n, [clip.clone()], mut samples) catch { e => fail cannot_play("Audio", e) }
+                }
+            }
+            if said is .Err(d) { collect_frame(mut found, [at_frame(n, bvideo.contract.Diagnostic { source: clip.source.clone(), ..d.clone() })]) }
+        }
+    }
+    if errors_in(found) > 0 { return .None }
+    .Some(Sounds { mixer, first, frames })
 }
 
 /// A sound in one frame.

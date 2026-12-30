@@ -1,6 +1,6 @@
 # Sound
 
-What a film sounds like, from the [audio records](scene-ops.md#audio-record) of its frames. The mixer that follows this page is [`pkg/sound`](../sound.md). No command uses it yet, and until then every sound is reported as BV7001.
+What a film sounds like, from the [audio records](scene-ops.md#audio-record) of its frames. The mixer that follows this page is [`pkg/sound`](../sound.md). The [render command](../render.md) uses it for videos.
 
 **The samples of a frame depend only on the records of that frame and on the files.** Nothing is kept or added up from one frame to the next. So it makes no difference which worker evaluates a frame, or in which order.
 

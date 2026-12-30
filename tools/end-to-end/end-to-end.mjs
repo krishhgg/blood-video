@@ -14,7 +14,7 @@
 //  - The title card becomes a WebM file too, with the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
-//  - A film with sound does not become a silent video: it stops with BV7001, and an older file stays.
+//  - A film with a sound that begins late becomes a video that is silent until then, and then has the samples of the file.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
 // Exit code: 0 passed, 1 failed.
@@ -224,18 +224,34 @@ async function video() {
   return problems;
 }
 
-/** As long as a video has no sound, a film with one stops. It begins late, so the first frames alone do not show it. */
+/**
+ * The sound of a video. The film plays a file from frame 30 on: before that it has to be silent, and from there on it has to be
+ * that file. An `Audio` of `remotion` plays a file with one channel 0.7071 as loud on each side, see docs/contracts/audio-timeline.md.
+ */
 async function withSound() {
-  const at = join(folder, "sound");
-  mkdirSync(at);
-  writeFileSync(join(at, "used.webm"), "from before");
+  const video = await film(join(folder, "sound"), "refusals/late-audio/src/index.ts", "LateAudio");
+  const decoder = spawn("ffmpeg", ["-v", "error", "-i", video, "-map", "0:a", "-f", "f32le", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const parts = [];
+  for await (const part of decoder.stdout) parts.push(part);
+  const bytes = Buffer.concat(parts);
+  const heard = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  // The header of this file has 44 bytes. It has one channel with 48,000 samples a second, as many as the video.
+  const file = readFileSync(join(root, "fixtures/refusals/late-audio/public/chime.wav")).subarray(44);
   const problems = [];
-  for (const name of ["new.webm", "used.webm"]) {
-    const { status, stdout, stderr } = await render("refusals/late-audio/src/index.ts", "LateAudio", join(at, name), "--json");
-    if (status !== 1) problems.push(`${name}: the exit code is ${status}, with this text: ${stdout}${stderr}`);
-    const found = JSON.parse(stdout).diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
-    if (!isDeepStrictEqual(found, [["BV7001", "error", "Audio"]])) problems.push(`${name}: found ${JSON.stringify(found)}`);
-    if (!isDeepStrictEqual(readdirSync(at), ["used.webm"]) || readFileSync(join(at, "used.webm"), "utf8") !== "from before") problems.push(`${name}: the folder did not stay as it was: ${readdirSync(at).join(", ")}`);
+  if (heard.length !== 2 * 96000) problems.push(`it has ${heard.length / 2} samples on each side, not 96000`);
+  for (const side of [0, 1]) {
+    let [loudest, wanted, error] = [0, 0, 0];
+    // The encoder works in blocks, so what begins at 1 s can be heard a few milliseconds before.
+    for (let i = 0; i < 47000; i++) loudest = Math.max(loudest, Math.abs(heard[2 * i + side]));
+    for (let i = 0; i < 48000; i++) {
+      const want = (file.readInt16LE(2 * i) / 32768) * 0.7071;
+      wanted += want ** 2;
+      error += (heard[2 * (48000 + i) + side] - want) ** 2;
+    }
+    const below = 10 * Math.log10(wanted / error);
+    console.log(`     side ${side}: the error of the sound is ${below.toFixed(1)} dB below it, and ${loudest.toFixed(6)} is the loudest before it begins`);
+    if (loudest > 0.001) problems.push(`side ${side} is not silent before the sound begins: ${loudest}`);
+    if (!(below > 20)) problems.push(`side ${side} is another sound than the file: its error is only ${below} dB below it`);
   }
   return problems;
 }
