@@ -302,10 +302,24 @@ priv fn split_height(height: i64, ascent: i64, descent: i64) -> (i64, i64) {
 
 /// The height of a line whose `line-height` is a number. Chromium gives what these steps in 32 bits give, for each value
 /// in `testdata/line-heights.tsv`. The plain product, in 32 or in 64 bits, does not fit all of them.
-priv fn times_size(n: f64, size: f64) -> i64 {
-    let share = (n * 100.0).to_f32() * rounded(size).to_f32()
+priv fn times_size(n: f64, size: f64) -> i64 { times_whole_units(n, rounded(size)) }
+
+/// The same for a size that has whole 1/64 px.
+priv fn times_whole_units(n: f64, size: f64) -> i64 {
+    let share = (n * 100.0).to_f32() * size.to_f32()
     // Without a size, a number can still be too large for 32 bits.
     if size == 0.0 { 0 } else { units(share.to_f64() / 100.0) }
+}
+
+/// What `lh` is, in pixels: CSS Values and Units 4, section 5.1.1. Recorded in `testdata/lh.tsv`: a line height that
+/// is a number is cut to whole 1/64 px first, and a length is not. The size of the letters is cut too, where the line
+/// itself takes the nearest 1/64 px. So a line can be a little higher than `1lh`.
+fn TextStyle.line(t: TextStyle) -> Option<f64> {
+    match t.line_height {
+        .Normal => .None,
+        .Times(n) => .Some(times_whole_units(n, units(t.letter_size()).to_f64() / PX.to_f64()).to_f64() / PX.to_f64()),
+        .Px(px) => .Some(px),
+    }
 }
 
 /// Units of `font` in one of layout.

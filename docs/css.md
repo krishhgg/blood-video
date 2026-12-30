@@ -35,6 +35,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 |---|---|
 | Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px, or the `font-size` that a style sheet gives `html`. |
 | Lengths of the view | `vw`, `vh`, `vmin`, `vmax`, `vi`, `vb`, and the same with `s`, `l` or `d` before them. The view is the size of the composition. A scale does not change it. |
+| Lengths of a line | `lh`, the `line-height` of the element, and in `line-height`, `font` and `font-size` that of its parent. BV2002 with `line-height: normal`, because only the font knows that one. Not `rlh`. |
 | Lengths of a container | `cqw`, `cqh`, `cqi`, `cqb`, `cqmin`, `cqmax`. See [Containers](#containers). |
 | Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and with plain numbers for `z-index`, `opacity`, `line-height`, `flex-grow`, `flex-shrink`, `animation-iteration-count` and in `transform`. `calc()` alone also with angles and with times. |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
