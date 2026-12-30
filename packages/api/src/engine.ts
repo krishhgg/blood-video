@@ -42,7 +42,7 @@ function check(): void {
 }
 let selected: { id: string; props: Record<string, unknown> } | null = null;
 let rootElement: ReactElement | null = null;
-let thrown: { error: unknown } | null = null;
+let thrown: { error: unknown; name?: string | null } | null = null;
 const { parse } = JSON;
 let diagnostics: Diagnostic[] = [];
 let finished = true;
@@ -196,7 +196,7 @@ function begin(next: Request): void {
   if (!mounted) {
     resetHolds();
     setPageSize(null);
-    mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
+    mounted = { key: keyOf(next), mount: new Mount((error, name) => (thrown ??= { error, name })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
@@ -263,9 +263,9 @@ function poll(): Result {
   collect();
   if (!settles) return fail(problem("neverSettles", "component", "it changes its own state without end", "Check the effects that set state."));
   if (thrown) {
-    const { error } = thrown;
+    const { error, name } = thrown;
     if (refusalOf(error) !== null || wasCancelled()) return fail();
-    return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, ""));
+    return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, name ? `It happened in a component named ${name}.` : ""));
   }
   if (wasCancelled()) return fail();
 
