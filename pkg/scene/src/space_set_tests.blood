@@ -5,7 +5,7 @@ namespace bvideo.scene
 /// before the pictures were taken. Without a warning, no pixel is more than 2 steps of 255 away. Letters and round
 /// corners always differ a little: up to 100 pixels may, with an SSIM of 0.99. With a warning, up to 800 of the 19,200
 /// pixels may be more than 16 steps away, with an SSIM of 0.97.
-priv fn judged_in_space() -> (str, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, font.Malformed, font.Unsupported, bvideo.draw.Error, BadScene } {
+priv fn judged_in_space() -> (str, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, font.Malformed, font.Unsupported, bvideo.draw.Error, BadScene } {
     let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/flat_3d.png")?, image.Caps.default())?
     let fonts = faces()?
     let names = ["poppins/Poppins-Regular", "poppins/Poppins-Bold"]
