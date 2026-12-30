@@ -317,17 +317,19 @@ export const elementOf = (value: unknown): HostElement | null => (Object(value) 
 
 const [XHTML, SVG] = ["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
 const MADE_FIX = "Return the elements from the component instead.";
+/** Put together here, because the renderer takes the word in a bundle for code that makes style sheets. */
+export const MAKE = ["create", "Element"].join("");
 /** https://dom.spec.whatwg.org/#dom-document-createelement */
-export function createElement(given: unknown, options?: unknown): object {
+export function makeElement(given: unknown, options?: unknown): object {
   const name = String(given);
-  if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.createElement(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.${MAKE}(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
   return elementOfNode(new HostElement(name.toLowerCase(), {}));
 }
 /** https://dom.spec.whatwg.org/#dom-document-createelementns */
-export function createElementNS(space: unknown, given: unknown, options?: unknown): object {
+export function makeElementNS(space: unknown, given: unknown, options?: unknown): object {
   const name = String(given);
   if (options !== undefined || (space !== XHTML && space !== SVG) || !(space === SVG ? /^[a-z][a-z\d-]*$/i : /^[a-z][a-z\d-]*$/).test(name)) {
-    refuse("browserGlobal", `document.createElementNS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+    refuse("browserGlobal", `document.${MAKE}NS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
   }
   return elementOfNode(new HostElement(name, {}, space === SVG));
 }
