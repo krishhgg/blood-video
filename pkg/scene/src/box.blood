@@ -64,7 +64,7 @@ priv struct LayoutBox {
     drawing: Drawing = Drawing {}
 }
 
-priv struct Builder { boxes: Vec<LayoutBox>, found: Findings, choices: Choices }
+priv struct Builder { boxes: Vec<LayoutBox>, found: Findings, choices: Choices, links: Links = Links {} }
 
 /// The element around a composition. The outermost elements of a project are items of this column. Recorded from the
 /// output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
@@ -168,7 +168,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let drawing = if n.text == "svg" { drawing_of(t, place, style, mut b.found) } else { Drawing {} }
+    let drawing = if n.text == "svg" { drawing_of(t, place, style, mut b.links, mut b.found) } else { Drawing {} }
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if n.text == "svg" {
         let (width, height) = svg_size(n, style, drawing, mut b.found)
         Content.Drawing { width, height }

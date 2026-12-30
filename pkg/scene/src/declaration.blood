@@ -205,10 +205,16 @@ priv fn read_opacity(mut v: Values) -> f64 fails { BadValue } {
     }, 0.0, 1.0)
 }
 
-/// A paint of one colour. `url()` fails like every other name.
+/// A paint. SVG 2, 13.2: a reference can have a colour or `none` behind it.
 priv fn read_ink(mut v: Values) -> Ink fails { BadValue } {
     if v.take_word("none") { return .None }
     if v.take_word("currentcolor") { return .Current }
+    if !v.is_empty() && v.tokens[v.at] is .Link(_) {
+        let .Link(id) = v.next()? else { fail BadValue {} }
+        if v.is_empty() || v.take_word("none") { return .Link { id, is_current: false, color: .None } }
+        if v.take_word("currentcolor") { return .Link { id, is_current: true, color: .None } }
+        return .Link { id, is_current: false, color: .Some(read_color(mut v, BLACK)?) }
+    }
     .Color(read_color(mut v, BLACK)?)
 }
 
@@ -258,6 +264,7 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
                     types += 1
                 },
                 .Text(_) => types += 1,
+                .Link(_) => images += 1,
                 .Open("url") => {
                     let .Text(_) = v.next()? else { fail BadValue {} }
                     v.expect(.Close)?

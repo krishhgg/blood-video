@@ -38,8 +38,8 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
             if parts[i - 1] == "style=" {
                 for d in declarations(parts[i]) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
             }
-            // `id` and `class` are for the pages themselves.
-            if i % 2 == 1 && parts[i - 1].ends_with("=") && parts[i - 1] != "style=" && parts[i - 1] != "id=" && parts[i - 1] != "class=" {
+            // `class` is for the pages themselves.
+            if i % 2 == 1 && parts[i - 1].ends_with("=") && parts[i - 1] != "style=" && parts[i - 1] != "class=" {
                 ops.push(.SetAttribute { id, name: parts[i - 1][0..parts[i - 1].len() - 1].clone(), value: parts[i].clone() })
             }
         }
