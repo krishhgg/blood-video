@@ -1,6 +1,6 @@
 """Writes pictures_cases.json. `x` and `y` are the origin of the first glyph on the page.
 
-Group "judged" has to follow the rule. Group "open" is only measured. Turned pictures have a lower line, see pictures_rule.py.
+All of them are judged. pictures_rule.py has the line of each group.
 """
 import json
 import pathlib
@@ -51,7 +51,7 @@ for turn in (2, 8, 17, 33, 45, 70, 125, -11, -28):
         add("judged", "turned", picture, size, f"transform:rotate({turn}deg)", at=(320, 320))
 for css in ("scale(1.4,.9)", "scale(.6,1.3)", "scale(1.8,1)", "scale(1,1.6)", "skewX(8deg)", "skewX(-25deg)", "skewY(15deg)"):
     for size, picture in ((44, "face"), (90, "face"), (44, "noise")):
-        add("open", "stretched", picture, size, f"transform:{css}", at=(230, 320))
+        add("judged", "stretched", picture, size, f"transform:{css}", at=(230, 320))
 out = pathlib.Path(__file__).with_name("pictures_cases.json")
 out.write_text("[\n" + ",\n".join(json.dumps(c, ensure_ascii=True) for c in cases) + "\n]\n")
 print(len(cases), "cases")

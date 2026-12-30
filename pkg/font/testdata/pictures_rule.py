@@ -5,7 +5,17 @@
 
 Origin of the rule: the numbers of letters in docs/fonts.md (matrix, size, origin) and of images in
 docs/contracts/display-list.md, "Scaling images", and our own recordings for the rest. A first recording on
-Linux x86-64 refuted an earlier version (100 of 147 pictures met the line) and was used to correct it.
+Linux x86-64 refuted an earlier version (100 of 147 pictures met the line) and was used to correct it:
+- exact weights for turned and slanted pictures: "Scaling images", step 7, "All others", and that recording;
+- the size, cut to two decimals in 32 bits and not to 1/64 px: `page_size`, docs/fonts.md, and that recording;
+- the level from sides that are not rounded, for a stretch from the mean scale: that recording alone;
+- whole pixels for the origin of a box with a transform: that recording and one on arm64.
+
+The line, fixed before the second recording. A picture meets it with an SSIM of at least 0.99, and outside of
+the ties no pixel more than 8 of 255 off and 99% at most 1 off. Turned and stretched pictures, which would be
+drawn with a warning, only need an SSIM of at least 0.985. In each group of GROUPS 95% of the pictures have to
+meet it, and none may have an SSIM below 0.985 once the ties are left out. A group that misses becomes an error
+by name. If "upright" misses, the whole rule does.
 """
 import json
 import math
@@ -22,6 +32,10 @@ SIDE = 640
 WHITE = 255.0
 # A place this near to a sixteenth counts as on it, in sixteenths. The same for an edge, in pixels.
 ON = 0.002
+GROUPS = {
+    "upright": "upright", "scaled": "scaled", "quarter": "mirrored and quarter turns", "italic": "italic",
+    "opacity": "effects", "colour": "effects", "bold": "effects", "shadow": "effects", "turned": "turned", "stretched": "stretched",
+}
 PICTURES = {name: pictures_font.pictures(name) for name in pictures_font.FONTS}
 
 
@@ -186,6 +200,7 @@ def judge(folder):
 
     recorded = json.loads((pathlib.Path(folder) / "rows.json").read_text())
     print({k: recorded["environment"][k] for k in ("arch", "browser", "linux")})
+    listed = {int(r[0]): (int(r[1]), int(r[2])) for r in (line.split("\t") for line in (HERE / "pictures_ties.tsv").read_text().splitlines()[1:])}
     kinds = {}
     for n, case in enumerate(CASES):
         left, base, _ = recorded["rows"][n]
@@ -193,19 +208,23 @@ def judge(folder):
         real = np.asarray(Image.open(f"{folder}/{n}.png").convert("RGB")).astype(float)
         ours, ties, inside = page(case)
         off = abs(ours - real).max(2)
+        assert listed[n] == (int(ties.sum()), int(inside.sum())), n
         area = window(inside)
+        without = np.where(ties[..., None], real, ours)
         free = off[~ties & (inside | (off > 0))]
-        k = kinds.setdefault((case["group"], case["kind"]), [])
+        k = kinds.setdefault(GROUPS[case["kind"]], [])
         k.append(dict(
-            n=n, size=case["size"], css=case["css"], picture=case["picture"], font=case["font"], ssim=ssim(ours[area], real[area]),
+            n=n, size=case["size"], css=case["css"], picture=case["picture"], font=case["font"], kind=case["kind"], ssim=ssim(ours[area], real[area]), free_ssim=ssim(without[area], real[area]),
             worst=free.max(initial=0), near=float((free <= 1).mean()) if len(free) else 1.0,
             tied=float(ties.sum() / inside.sum()), tie_worst=off[ties].max(initial=0), tie_4=float((off[ties] >= 4).sum() / inside.sum()),
         ))
-    for (group, kind), rows in kinds.items():
+    for group, rows in kinds.items():
         # Turned and stretched pictures are drawn with a warning, and only have to be alike.
-        turned = kind in ("turned", "stretched")
-        good = [r for r in rows if r["ssim"] >= (0.985 if turned else 0.99) and (turned or (r["worst"] <= 8 and r["near"] >= 0.99))]
-        print(f"{group} {kind}: {len(good)} of {len(rows)} meet the line; lowest SSIM {min(r['ssim'] for r in rows):.4f}; worst pixel {max(r['worst'] for r in rows):.0f}; ties worst {max(r['tie_worst'] for r in rows):.0f}")
+        alike = group in ("turned", "stretched")
+        good = [r for r in rows if r["ssim"] >= (0.985 if alike else 0.99) and (alike or (r["worst"] <= 8 and r["near"] >= 0.99))]
+        lowest = min(r["free_ssim"] for r in rows)
+        holds = len(good) >= 0.95 * len(rows) and lowest >= 0.985
+        print(f"{group}: {'HOLDS' if holds else 'MISSES'}, {len(good)} of {len(rows)} meet the line; lowest SSIM {min(r['ssim'] for r in rows):.4f}, without ties {lowest:.4f}; worst pixel {max(r['worst'] for r in rows):.0f}; ties: share {sum(r['tied'] for r in rows) / len(rows):.3f}, worst {max(r['tie_worst'] for r in rows):.0f}")
         for r in rows:
             if r not in good or r["tie_worst"] > 8:
                 print("  ", r["n"], r["picture"], r["font"], r["size"], r["css"], f"ssim {r['ssim']:.4f} worst {r['worst']:.0f} near {r['near']:.4f} ties {r['tied']:.3f} worst {r['tie_worst']:.0f} above 4: {r['tie_4']:.4f}")
