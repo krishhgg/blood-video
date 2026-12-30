@@ -42,7 +42,7 @@ priv fn child_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: O
     }
     let frame = borders(s).across() + padding.across()
     if s.ratio.is_some() && height is .Some(h) {
-        let width = width_by_ratio(boxes, faces, at, h + borders(s).down() + padding.down(), base, base_height, mut l)?
+        let width = width_by_ratio(boxes, faces, at, h + borders(s).down() + padding.down(), .Some(h), base, base_height, mut l)?
         return (width, width)
     }
     let (least, most) = widths_of(boxes, faces, at, height, mut l)?

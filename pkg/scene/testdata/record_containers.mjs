@@ -4,7 +4,8 @@
 //   node pkg/scene/testdata/record_containers.mjs > pkg/scene/testdata/container-effects.tsv
 //
 // Each line has a type, what was looked at, and whether it is as without the container. `containers.txt`
-// has layouts. This is for what those do not show: what lies on top, `position: fixed`, and boxes in lines of text.
+// has layouts. This is for what those do not show: what lies on top, `position: fixed`, and boxes in lines of text,
+// and what `offsetLeft` counts from.
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 
 const box = (css, inner = "", more = "") => `<div style="${css}"${more}>${inner}</div>`;
@@ -19,6 +20,7 @@ const cases = {
   "contents beyond the box are seen": (c) => box(`${c}; width: 9px; height: 9px`, small("background: red")),
   "fixed children": (c) => box("padding: 30px", box(`${c}; ${fixed}`, box("position: fixed; top: 3px; left: 4px; width: 9px; height: 9px"))),
   "absolute children": (c) => box("position: relative; padding: 30px", box(`${c}; ${fixed}`, box("position: absolute; top: 3px; left: 4px; width: 50%; height: 9px"))),
+  "offsetParent of a child": (c) => box("padding: 30px", box(`${c}; ${fixed}; padding: 5px`, small("margin: 3px"))),
   "baseline of a block in a line": (c) => box("font: 20px/30px Arial", `x${box(`display: inline-block; ${c}; ${fixed}`, "y")}z<span>w</span>`),
   "baseline of a flex box in a line": (c) => box("font: 20px/30px Arial", `x${box(`display: inline-flex; ${c}; ${fixed}`, "y")}z<span>w</span>`),
   "baseline of an item in a row": (c) => box("font: 20px/30px Arial; display: flex; align-items: baseline", box(`${c}; ${fixed}; padding-top: 9px`, "y") + box("", "w")),
@@ -33,7 +35,8 @@ async function look(html) {
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode())));
   return page.evaluate(() => {
     const boxes = [...document.body.querySelectorAll("*")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
-    return [...boxes, ...[5, 25, 45].map((at) => { const top = document.elementFromPoint(at, at); return top ? getComputedStyle(top).backgroundColor : "none"; })].join(" ");
+    const parents = [...document.body.querySelectorAll("div")].map((e) => `${e.offsetLeft},${e.offsetTop},${[...document.querySelectorAll("*")].indexOf(e.offsetParent)}`);
+    return [...boxes, ...parents, ...[5, 25, 45].map((at) => { const top = document.elementFromPoint(at, at); return top ? getComputedStyle(top).backgroundColor : "none"; })].join(" ");
   });
 }
 for (const type of ["inline-size", "size"]) {

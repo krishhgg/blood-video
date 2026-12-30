@@ -177,10 +177,10 @@ test "font and the units of the view have the values that Chromium computes" {
     provide { std.sys.Host } {
         let (wrong, missed) = compare_views("pkg/scene/testdata/views.tsv")?
         assert std.text.join(wrong, "\n") == ""
-        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "cqw", "calc(300)", "650.5"]
+        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "calc(300)", "650.5"]
         let others = [text.clone() for text in missed if !known.any({ word => text.contains(word) })]
         // Each of them is reported.
-        assert std.text.join(others, "\n") == "" && missed.len() == 27
+        assert std.text.join(others, "\n") == "" && missed.len() == 22
     }
 }
 

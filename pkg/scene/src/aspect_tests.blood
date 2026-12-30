@@ -3,7 +3,7 @@ namespace bvideo.scene
 test "layouts with aspect-ratio are as in Chromium" {
     provide { std.sys.Host } {
         let (refused, inexact) = compare("ratios.txt")?
-        assert "$refused refused, $inexact not exact" == "58 refused, 6 not exact"
+        assert "$refused refused, $inexact not exact" == "61 refused, 6 not exact"
     }
 }
 
