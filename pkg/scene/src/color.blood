@@ -307,6 +307,9 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
     if letters == "rgb" {
         for i in 0..3u64 { if x[i] is .Some(n) { x[i] = .Some(std.f64.clamp(n, 0.0, 255.0)) } }
         // Recorded: `color-mix()` and relative colours see what was written, with its fractions.
+        // With commas Chromium has the alpha in 8 bits, and with a slash or in `hsl()` it does not. Seen in gradients and in
+        // `color-mix()`: `testdata/still-alphas.tsv`.
+        if commas && alpha is .Some(n) { out.alpha = .Some(channel(n * 255.0).to_f64() / 255.0) }
         return Wide { x: all_times(x, 1.0 / 255.0), is_old: !is_missing, ..out }
     }
     // Recorded: with commas a share is limited to 100%, but not if one of them has a `min()` and the like.

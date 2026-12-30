@@ -196,11 +196,21 @@ priv fn mix_corner(a: Corner, b: Corner, p: f64) -> Corner fails { BadValue } { 
 /// Our colours are multiplied already. Chromium has whole channels again after it: recorded.
 priv fn mix_color(a: bvideo.contract.Color, b: bvideo.contract.Color, p: f64) -> bvideo.contract.Color {
     if a == b { return a }
-    let alpha = std.f64.clamp(mix(a.a.to_f64(), b.a.to_f64(), p), 0.0, 1.0)
-    if alpha == 0.0 { return CLEAR }
-    let whole: fn(f32, f32, f64, f64) -> u8 = { x, y, p, alpha => channel(mix(x.to_f64(), y.to_f64(), p) / alpha * 255.0) }
-    bvideo.contract.Color.from_srgb8(whole(a.r, b.r, p, alpha), whole(a.g, b.g, p, alpha), whole(a.b, b.b, p, alpha), alpha.to_f32())
+    // In 32 bits and with channels up to 255, which decides where the exact value is in the middle of two whole ones.
+    let part = p.to_f32()
+    let between: fn(f32, f32, f32) -> f32 = { x, y, part => x * (1.0 - part) + y * part }
+    let sum = between(a.a, b.a, part)
+    let alpha = if sum > 1.0 { 1.0f32 } else { sum }
+    if !(alpha > 0.0) { return CLEAR }
+    let out: Vec<u8> = []
+    for (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)] {
+        out.push(channel((between(whole_channel(x, a.a) * a.a, whole_channel(y, b.a) * b.a, part) / alpha).to_f64()))
+    }
+    bvideo.contract.Color.from_srgb8(out[0], out[1], out[2], alpha)
 }
+
+/// A channel from 0 to 255 without its alpha.
+priv fn whole_channel(x: f32, alpha: f32) -> f32 { if alpha > 0.0 { channel((x / alpha * 255.0).to_f64()).to_f32() } else { 0.0 } }
 
 priv fn mix_side(a: Side, b: Side, current: bvideo.contract.Color, name: str, p: f64, colors_move: bool, to: Side) -> Side fails { BadValue } {
     if name.ends_with("-width") { return Side { width: std.f64.max(mix(a.width, b.width, p), 0.0), ..to } }
