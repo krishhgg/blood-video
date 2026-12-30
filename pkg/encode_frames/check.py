@@ -151,14 +151,16 @@ def check_pictures(path, pictures, folder):
     chroma alone brings these pictures to 0.93, without any encoder. The lowest of the three counts.
     The flat colours are compared in RGB.
     """
-    exact = "flags=bicubic+accurate_rnd+full_chroma_int"
+    exact = "flags=bicubic+accurate_rnd+full_chroma_inp+full_chroma_int"
+    # Where the video has its colour. docs/decisions/chroma-filter.md says why ffmpeg's default is not fair.
+    left = "out_h_chr_pos=0:out_v_chr_pos=128"
     listing, small = folder / "ssim.txt", folder / "squares.rgb"
     square, side = pictures.square, pictures.square // 2
     middle = f"crop={pictures.width}:{side}:0:{square // 4},format=rgb24"
     run("ffmpeg", "-v", "error", "-y", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{pictures.width}x{pictures.height}",
         "-r", "30", "-i", pictures.path, "-filter_complex",
         f"[0:v]settb=1/30,setpts=N,split[a][c];[c]scale=in_color_matrix=bt709:in_range=tv:{exact},{middle}[e];"
-        f"[1:v]settb=1/30,setpts=N,scale=out_color_matrix=bt709:out_range=tv:{exact},format=yuv420p[b];[a][b]ssim=stats_file={listing}[d]",
+        f"[1:v]settb=1/30,setpts=N,scale=out_color_matrix=bt709:out_range=tv:{exact}:{left},format=yuv420p[b];[a][b]ssim=stats_file={listing}[d]",
         "-map", "[d]", "-fps_mode", "passthrough", "-f", "null", "-",
         "-map", "[e]", "-fps_mode", "passthrough", "-f", "rawvideo", small)
     scores = [min(float(part.split(":")[1]) for part in line.split() if part[:2] in ("Y:", "U:", "V:")) for line in listing.read_text().splitlines()]

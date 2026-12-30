@@ -33,21 +33,21 @@ Three clips of 150 pictures, 1920x1080 at 30 fps, on a shared Linux arm64 machin
 
 | Clip | Encoder | Size | Lowest SSIM (line 0.97) | Lowest detail SSIM (line 0.98) | Flat colours off by more than 4 | Wrong order |
 |---|---|---|---|---|---|---|
-| Title card | VP9 | 1,237 kB | 0.9957 | 0.9937 | 0 pictures | **6 pictures** |
-| | x264 | 712 kB | 0.9958 | 0.9905 | 0 | **6** |
-| Moving picture | VP9 | 99 kB | 0.9981 | 0.9979 | 0 | 0 |
+| Title card | VP9 | 1,237 kB | 0.9968 | 0.9937 | 0 pictures | **6 pictures** |
+| | x264 | 712 kB | 0.9946 | 0.9905 | 0 | **6** |
+| Moving picture | VP9 | 99 kB | 0.9982 | 0.9979 | 0 | 0 |
 | | x264 | 176 kB | 0.9980 | 0.9972 | 0 | 0 |
-| Jumping squares | VP9 | 11,681 kB | 0.9766 | 0.9963 | **9, by up to 17** | 0 |
-| | x264 | 6,296 kB | 0.9968 | **0.9792** in 1 | **4, by up to 6** | 0 |
+| Jumping squares | VP9 | 11,681 kB | 0.9955 | 0.9963 | **9, by up to 17** | 0 |
+| | x264 | 6,296 kB | 0.9757 | **0.9792** in 1 | **4, by up to 6** | 0 |
 
-**Why the SSIM of the squares is lower than that of x264.** The check compares with ffmpeg's colour conversion, which here takes each colour sample from the middle of two columns. That moves colour edges half a pixel to the left. x264 got its input from the same conversion, so it does not lose anything there. Ours puts them where [media.md](contracts/media.md) says, on the left, and the file says "left" too. With ffmpeg told to use that place, the same video of the squares gets 0.9918.
+**The place of the colour.** 4:2:0 video keeps one colour sample for two by two pixels, on the left column of the two. The check compares with ffmpeg's conversion, told to use that place, as [chroma-filter.md](decisions/chroma-filter.md) explains. The x264 videos got their input from ffmpeg's default, which puts the colour half a pixel beside it. That is why the squares of x264 score lower than ours.
 
 A hard edge between two colours shows it. This is how far the edge lies from its place in the decoded colour, at an even and an odd position. `check.py` measures it for our video each time:
 
 | Conversion | Across | Down |
 |---|---|---|
 | Ours, after VP9 | 0.00 px | 0.00 px |
-| ffmpeg, as the check uses it | 0.50 px | at most 0.03 px |
+| ffmpeg's default | 0.50 px | at most 0.03 px |
 | ffmpeg, told "left" | at most 0.05 px | at most 0.03 px |
 
 **Two lines are missed:**
@@ -62,6 +62,20 @@ A hard edge between two colours shows it. This is how far the edge lies from its
   | 8 | 6 | 24 | 13,471 kB |
   | 6 | 5 | 16 | 15,711 kB |
   | 4 | 3 | 10 | 16,548 kB |
+
+  Other settings do not remove them either. We tried them with libvpx's own program `vpxenc`, 4 threads and ffmpeg's colour conversion. Its video misses more often than ours, so compare only within this table:
+
+  | Change | Pictures that miss | Largest error | Size |
+  |---|---|---|---|
+  | none | 14 | 11 | 11,828 kB |
+  | speed 2 | 9 | 8 | 10,912 kB |
+  | speed 1 | 13 | 17 | 10,201 kB |
+  | adaptive quantisation 1 (variance) | 9 | 18 | 12,060 kB |
+  | adaptive quantisation 2 (complexity) | 14 | 16 | 11,979 kB |
+  | adaptive quantisation 3 (cyclic refresh) | 14 | 22 | 11,952 kB |
+  | sharpness 7 | 10 | 11 | 12,106 kB |
+
+  Tuning for screens, no hidden pictures, no blending of pictures into hidden ones, and no temporal model gave a file of the same size and the same misses.
 
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 
