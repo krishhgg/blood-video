@@ -632,9 +632,8 @@ test("a package may look for import.meta.env, which is undefined, and for nothin
   const looks = 'export const mode = (import.meta.env ? import.meta.env.MODE : void 0) !== "production";\nexport const all = { ...import.meta?.env };\n';
   const using = (code: string) => ({ ...npmPackage("meta", { "index.js": code }, { type: "module" }), "src/index.ts": 'import * as meta from "meta";\nglobalThis.found = [meta.mode, meta.all];\n' });
   const result = succeeded(await run(installSample(tempFolder(t), using(looks))));
-  // One for each time it is read, also where the package has asked before.
-  assert.deepEqual(result.diagnostics.map((d) => [d.severity, d.feature, place(d)]), [[1, 22], [1, 40], [2, 25]].map(([line = 0, column = 0]) => ["warning", "import.meta.env", { code: "BV1010", file: "node_modules/meta/index.js", line, column }]));
-  assert.match(result.diagnostics[0]?.message ?? "", /the package "meta" reads this, and here it is undefined/);
+  assert.deepEqual(result.diagnostics.map((d) => [d.severity, d.feature, place(d)]), [["warning", "import.meta.env", { code: "BV1010", file: "node_modules/meta/index.js", line: 1, column: 22 }]]);
+  assert.match(result.diagnostics[0]?.message ?? "", /the package "meta" reads this in 3 places, and here it is undefined/);
   assert.equal(await engines.QuickJS("", text(result.files["bundle.js"]), "JSON.stringify(found)"), "[true,{}]");
 
   const [error, ...others] = await errorsFor(t, using(`${looks}export const here = new URL("a.wasm", import.meta.url);\n`));
@@ -643,7 +642,8 @@ test("a package may look for import.meta.env, which is undefined, and for nothin
   // The name may go on in the next line, and have comments in it.
   const spread = '\uFEFF/* é */ export const mode = import.meta\n  .env;\r\nexport const all = [import/*x*/.meta/* .url\n */ ?. // y\r  env,\u2028"é", import.meta/*x*/.env];\n';
   const found = succeeded(await run(installSample(tempFolder(t), using(spread))));
-  assert.deepEqual(found.diagnostics.map((d) => [d.severity, d.feature, d.source?.line, d.source?.column]), [["warning", "import.meta.env", 1, 29], ["warning", "import.meta.env", 3, 21], ["warning", "import.meta.env", 6, 6]]);
+  assert.deepEqual(found.diagnostics.map((d) => [d.severity, d.feature, d.source?.line, d.source?.column]), [["warning", "import.meta.env", 1, 29]]);
+  assert.match(found.diagnostics[0]?.message ?? "", /in 3 places/);
   for (const other of ["import.meta\n  .url", "import.meta/* .env */.url", "import.meta/*\n*/.env2", "import.meta // .env\n"]) {
     const errors = await errorsFor(t, using(`export const other = ${other};\n`));
     assert.deepEqual(errors.map((d) => d.feature), ["import.meta"], other);
@@ -660,6 +660,22 @@ test("a package may look for import.meta.env, which is undefined, and for nothin
   assert.deepEqual((await run(linked)).diagnostics.map((d) => [d.severity, place(d).file]), Array.from({ length: 3 }, () => ["error", "packages/@me/linked/index.js"]));
   const scoped = succeeded(await run(installSample(tempFolder(t), { ...npmPackage("@me/meta", { "index.js": "globalThis.MARK = import.meta.env?.MODE;\n" }, { type: "module" }), "src/index.ts": 'import "@me/meta";\n' })));
   assert.deepEqual(scoped.diagnostics.map(({ message }) => /"(.*)"/.exec(message)?.[1]), ["@me/meta"]);
+  // One for each package, at the first place by the name of the file.
+  const reads = "globalThis.MARK = import.meta.env;\n";
+  const two = { ...npmPackage("zeta", { "index.js": `import "./b.js";\nimport "./a.js";\n${reads}`, "b.js": reads, "a.js": `\n${reads}` }, { type: "module" }), ...npmPackage("alpha", { "index.js": reads }, { type: "module" }) };
+  const each = succeeded(await run(installSample(tempFolder(t), { ...two, "src/index.ts": 'import "zeta";\nimport "alpha";\n' })));
+  assert.deepEqual(each.diagnostics.map(({ message, source }) => [message.split(",")[0], source?.file, source?.line]), [
+    ['the package "alpha" reads this', "node_modules/alpha/index.js", 1],
+    ['the package "zeta" reads this in 3 places', "node_modules/zeta/a.js", 2],
+  ]);
+  // Two versions of one package are two packages.
+  const same = (folder: string, count: number) => npmPackage(folder, { "index.js": reads.repeat(count) }, { name: "same", type: "module" });
+  const twice = { ...same("same", 3), ...same("outer/node_modules/same", 2), ...npmPackage("outer", { "index.js": 'import "same";\n' }, { type: "module" }), "src/index.ts": 'import "same";\nimport "outer";\n' };
+  const versions = succeeded(await run(installSample(tempFolder(t), twice)));
+  assert.deepEqual(versions.diagnostics.map(({ message, source }) => [message.split(",")[0], source?.file, source?.line]), [
+    ['the package "same" in node_modules/outer/node_modules/same reads this in 2 places', "node_modules/outer/node_modules/same/index.js", 1],
+    ['the package "same" in node_modules/same reads this in 3 places', "node_modules/same/index.js", 1],
+  ]);
   // Also if something else is wrong.
   const both = await errorsFor(t, { ...using(looks), "src/index.ts": 'import "./gone";\nimport "meta";\nglobalThis.found = import.meta.env;\n' });
   assert.deepEqual(both.map((d) => [d.code, d.source?.line]), [["BV1004", 1], ["BV1010", 3]]);
