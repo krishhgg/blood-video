@@ -146,7 +146,7 @@ Anything else in this table's right column is reported when it is used. Other na
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **React is always version 19**, also for a project written for React 18. Two things that 19 took away change the picture without an error of React, so they get a warning here (BV3019), also in npm packages. With React 19 installed, Remotion shows the same picture as we do:
-  - `defaultProps` of a function component, also inside `memo()`, `forwardRef()` and `lazy()`. The warning is only for elements where a value was missing. `React.createElement()` still fills them in, and classes keep them. If a component throws, React says only its name. The warning is there too if every element with this name lacked the same value. If more than one component of the name was seen, the error says only the name, and no place.
+  - `defaultProps` of a function component, also inside `memo()`, `forwardRef()` and `lazy()`. The warning is only for elements where a value was missing. `React.createElement()` still fills them in, and classes keep them. A component that throws because a value was missing gets no such warning. React says only its name, which others can have too, so the error (BV3001) says that name. Then look for `defaultProps` in it.
   - The old context with `contextTypes`, if a component around it gives the value, for classes and functions.
 
   For string refs, `createFactory()` and components that return an object with `render()`, React 19 throws. `propTypes` never changed a picture.

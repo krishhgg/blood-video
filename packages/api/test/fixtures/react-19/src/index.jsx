@@ -64,6 +64,8 @@ Tag.defaultProps = { color: "red" };
 const others = { Badge: () => { throw new Error("another one"); } };
 const LazyBadge = lazy(async () => ({ default: others.Badge }));
 const Shared = ({ of: Other }) => (<Badge />, <Other />);
+const withDefaults = { Badge: ({ list }) => <p>{list.join()}</p> };
+withDefaults.Badge.defaultProps = { list: [1] };
 /** Made once, so later frames make no new element of it. */
 let once;
 class Breaks extends Component {
@@ -103,6 +105,7 @@ const cases = {
   Circle: () => <Circle />,
   // The one that throws has its colour.
   OtherThrows: () => <><Tag>fine</Tag><Tag color="blue">throws</Tag></>,
+  BadgeThrows: () => <withDefaults.Badge />,
   SharedName: () => <Shared of={others.Badge} />,
   SharedMemo: () => <Shared of={memo(others.Badge)} />,
   SharedRef: () => <Shared of={forwardRef(others.Badge)} />,

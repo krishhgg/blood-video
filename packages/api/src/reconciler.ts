@@ -5,7 +5,7 @@ import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNe
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
-import { noteThrower, removedProblems } from "./react-19.ts";
+import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
@@ -163,15 +163,12 @@ export class Mount {
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;
 
-  /** `name` is that of the component. Others can have the same one. */
+  /** `name` is that of the component, if it begins with a capital letter. React says no more about it, and others can have the same one. */
   constructor(onError: (error: unknown, name: string | null) => void) {
     // What to show after an error that the project catches is its own business. Problems of ours have been noted by then.
-    const onCaught = (_: unknown, { componentStack }: { componentStack?: string | null }) => {
-      this.caught = true;
-      noteThrower(componentStack);
-    };
+    const onCaught = () => void (this.caught = true);
     const onUncaught = (error: unknown, { componentStack }: { componentStack?: string | null }) => {
-      onError(error, noteThrower(componentStack));
+      onError(error, /^\s*at (?:new )?([A-Z]\w*)(?=[\s(]|$)/.exec(componentStack ?? "")?.[1] ?? null);
     };
     this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onUncaught, onCaught, nothing, nothing, null);
     this.container.root = this.#root as unknown as Root;
