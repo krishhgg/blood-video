@@ -506,6 +506,17 @@ test "the work of a line grows evenly with inline blocks" {
     }
 }
 
+test "the work of a line grows evenly with kept spaces" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["$ONE_IMAGE", "$ONE_IMAGE ", "$ONE_IMAGE  <br />", "${ONE_SIDE}a  </span>", "a$ONE_SIDE  b</span>", "a<br />$ONE_IMAGE "] {
+            for width in ["1px", "90px"] { assert_grows_evenly(fonts, "white-space: pre-wrap; width: $width", one)? }
+            assert_grows_evenly(fonts, "white-space: pre", one)?
+        }
+        assert_grows_evenly(fonts, "white-space: pre-wrap; width: 90px", "a  ${ONE_SIDE}b</span>$ONE_BOX")?
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]

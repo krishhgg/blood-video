@@ -429,9 +429,9 @@ priv fn hanging_width(p: Paragraph, images: Images, faces: Vec<Face>, first: (u6
     // The sides of elements among the spaces count.
     let all = whole - width_of(p, images, faces, first.0, first.1, End { seen, ..end }, mut l)? - images.between(seen, end.seen)
     // An absolute box after them works like a break.
-    if !end.is_last || (seen < end.seen && p.parts[first.0..].any({ t => t is .Box { at, .. } && at == end.seen })) { return all }
+    if !end.is_last || (seen < end.seen && p.parts[first.0..end.stop].any({ t => t is .Box { at, .. } && at == end.seen })) { return all }
     let start = seen
-    for part in p.parts[first.0..] {
+    for part in p.parts[first.0..end.stop] {
         if part is .Text { from, .. } && from < end.seen { start = std.num.max(start, from) }
     }
     let last = whole - width_of(p, images, faces, first.0, first.1, End { seen: start, ..end }, mut l)? - images.between(start, end.seen)
@@ -648,7 +648,7 @@ priv fn sides_after_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first
     let is_forced = p.text.byte(end.next - 1) == 0x0A
     let stop = if is_forced { end.next - 1 } else { end.next }
     if stop == end.seen { return (0, 0) }
-    for part in p.parts[first..] {
+    for part in p.parts[first..end.stop] {
         if part is .Text { from: a, to, .. } && a == end.seen && to <= stop {
             let sides = images.right_at(p, first, to, false)
             if sides == 0 { break }
@@ -674,7 +674,7 @@ priv fn with_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, 
     if !end.is_last { whole.is_over = is_over }
     // The node that the break is in, if the word is there too.
     let node: Option<u64> = .None
-    for i in first..p.parts.len() {
+    for i in first..end.stop {
         if p.parts[i] is .Text { from: a, to, .. } && to >= seen {
             if a < end.seen { node = .Some(i) } else if !end.is_last && to > end.next {
                 // If they have room, the first one is like a word, and the others come after it.
@@ -1131,7 +1131,7 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
 /// right before or after the box: `testdata/spaces.txt`.
 priv fn box_after_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
     let start: Option<u64> = .None
-    for part in p.parts[first.0..] {
+    for part in p.parts[first.0..end.stop] {
         if part is .Open { at, .. } { start = .Some(at) }
         let .Box { at, source, .. } = part else { continue }
         if at > end.next || (at == end.next && at < p.text.len()) { break }
