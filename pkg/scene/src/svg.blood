@@ -316,6 +316,10 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         let scale = std.f64.min(width / v[2], height / v[3])
         m = [scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale]
     }
+    if !is_in_reach(m) {
+        p.refuse(at, "viewBox", "it is so small, or its corner is so far away, that its contents would be too large or too far away to be drawn", "Use a larger viewBox.")
+        return
+    }
     let start = [1.0f64, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]
     p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
     p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })

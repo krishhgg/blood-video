@@ -234,6 +234,9 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     }
 }
 
+/// Whether the numbers of a transform are small enough. They are not if one of them is not a number.
+priv fn is_in_reach(m: [f64; 6]) -> bool { m[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && m[4].abs() <= FARTHEST && m[5].abs() <= FARTHEST }
+
 /// Opens the group of a box. Returns the clips that were open and what `base` was.
 fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     let s = p.boxes[at].style
@@ -244,8 +247,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     if !s.transform.is_empty() {
         let m = p.matrix(at)
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
-        // Also if one of them is not a number.
-        if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
+        if !is_in_reach(map) { p.refuse_size(at) }
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
     }
