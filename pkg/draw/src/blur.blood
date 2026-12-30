@@ -102,7 +102,7 @@ priv fn margin_of(functions: Vec<bvideo.contract.Filter>, scale: Spot) -> Margin
 }
 
 /// `a` moved and larger on all sides, as far as it is on a surface of this size.
-priv fn spread_out(a: Area, x: i64, y: i64, across: i64, down: i64, width: u64, height: u64) -> Area {
+priv fn spread_boxes(a: Area, x: i64, y: i64, across: i64, down: i64, width: u64, height: u64) -> Area {
     let at: fn(u64, i64, u64) -> u64 = { v, by, most => std.num.clamp(v.to_i64() + by, 0, most.to_i64()).to_u64() }
     Area { left: at(a.left, x - across, width), top: at(a.top, y - down, height), right: at(a.right, x + across + 1, width), bottom: at(a.bottom, y + down + 1, height) }
 }
@@ -117,8 +117,8 @@ priv fn working_area(contents: Area, functions: Vec<bvideo.contract.Filter>, sca
             _ => continue,
         }
         let (across, down) = (reach_of_blur(deviation.to_f64() * scale.x), reach_of_blur(deviation.to_f64() * scale.y))
-        let blurred = spread_out(all, 0, 0, across, down, width, height)
-        all = both(blurred, spread_out(all, x, y, across, down, width, height))
+        let blurred = spread_boxes(all, 0, 0, across, down, width, height)
+        all = both(blurred, spread_boxes(all, x, y, across, down, width, height))
     }
     all
 }
@@ -137,6 +137,8 @@ priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> 
             let contents = Vec.filled<u8>(area_bytes(p.contents), 0)
             copy_area(drawn, rows, mut contents, p.contents, p.contents)
             pixels = moved_by_a_part(contents, p.contents, p.working, pane.rest, cut)
+        } else if p.way is .Turned { map, centres } {
+            pixels = turned_picture(Raster { width: p.width, height: p.contents.bottom, pixels: move drawn }, map, centres, p.working)
         } else {
             pixels = Vec.filled<u8>(area_bytes(p.working), 0)
             copy_area(drawn, rows, mut pixels, p.working, p.contents)

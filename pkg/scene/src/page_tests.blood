@@ -212,7 +212,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2928
+        assert letters == 2931
     }
 }
 
@@ -364,8 +364,8 @@ test "images that are missing are reported" {
 /// have the same boxes: the recording says so.
 priv fn in_blocks(name: str, html: str) -> str { if name == "svg-foreign-more" { html.replace("<svg ", "<svg style=\"display: block\" ") } else { html.clone() } }
 
-priv const PAGES: [str; 87] = [
-    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
+priv const PAGES: [str; 88] = [
+    "absolute-insets", "absolute-nested", "blend-modes", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "filters", "backdrops", "blurs", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",

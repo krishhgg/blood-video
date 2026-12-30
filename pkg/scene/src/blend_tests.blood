@@ -1,0 +1,55 @@
+namespace bvideo.scene
+
+const BLEND_BOX: str = "position: absolute; left: 0; top: 0; width: 40px; height: 30px; background-color: #48c"
+
+priv fn blended(style: str, inside: str = "") -> str { "<div style=\"$BLEND_BOX; $style\">$inside</div>" }
+
+test "the five modes are read, and every other one is reported" {
+    for (name, wanted) in [("normal", Option<bvideo.contract.BlendMode>.None), ("screen", .Some(bvideo.contract.BlendMode.Screen)), ("multiply", .Some(.Multiply)), ("luminosity", .Some(.Luminosity)), ("overlay", .Some(.Overlay)), ("difference", .Some(.Difference))] {
+        assert styled("mix-blend-mode: $name").blend == wanted && refusals("mix-blend-mode: $name") == []
+    }
+    for name in ["darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "exclusion", "hue", "saturation", "color", "plus-lighter"] { assert "$name ${refusals("mix-blend-mode: $name")}" == "$name [BV2002]" }
+    assert refusals("background-blend-mode: screen") == ["BV2001"]
+}
+
+test "an element with a mode is one group with its opacity, inside of its transform and around the rest" {
+    for (style, wanted) in [
+        ("mix-blend-mode: screen", "mix fill unmix"), ("mix-blend-mode: normal", "fill"), ("mix-blend-mode: screen; opacity: 0.5", "mix fill unmix"), ("mix-blend-mode: screen; opacity: 0", "")
+        ("mix-blend-mode: overlay; filter: grayscale(1); mask-image: linear-gradient(#000, transparent); transform: rotate(9deg)", "mix move mask other on [ filter fill end ] end back unmix")
+        // A pure scale makes a surface, so the mode is outside of it.
+        ("mix-blend-mode: screen; opacity: 0.5; transform: scale(2)", "mix move fill back unmix"), ("mix-blend-mode: screen; transform: rotate(9deg); filter: blur(2px)", "mix move filter fill end back unmix")
+    ] { assert "$style: ${painted_words([], blended(style))?}" == "$style: $wanted" }
+    let t = Tree.new()
+    t.apply(operations(blended("mix-blend-mode: multiply; opacity: 0.25")))?
+    assert paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands[0] == .PushBlend { mode: .Multiply, opacity: 0.25 }
+}
+
+test "the stacking context around an element with a mode gets a surface, unless it has one" {
+    let one = blended("mix-blend-mode: multiply")
+    for (style, wanted) in [
+        ("", "fill mix fill unmix"), ("opacity: 1", "fill mix fill unmix"), ("z-index: 0", "group fill mix fill unmix end")
+        ("transform: translate(0)", "move group fill mix fill unmix end back")
+        ("transform: rotate(9deg)", "move group fill mix fill unmix end back"), ("opacity: 0.5", "layer fill mix fill unmix end"), ("filter: grayscale(0)", "filter fill mix fill unmix end")
+        ("mask-image: linear-gradient(#000, transparent)", "mask other on [ fill mix fill unmix ] end"), ("mix-blend-mode: screen", "mix fill mix fill unmix unmix")
+        ("overflow: hidden", "fill [ mix fill unmix ]"), ("overflow: hidden; z-index: 0", "group fill [ mix fill unmix ] end")
+        // A pure scale has a surface of its own.
+        ("transform: scale(2); transform-origin: 0 0", "move fill mix fill unmix back")
+    ] { assert "$style: ${painted_words([], blended(style, one))?}" == "$style: $wanted" }
+    // Only the nearest one, and only if something in it has a mode.
+    assert painted_words([], blended("z-index: 0", blended("z-index: 0", one)))? == "fill group fill mix fill unmix end"
+    assert painted_words([], blended("z-index: 0", "<div>$one</div>"))? == "group fill mix fill unmix end"
+    assert painted_words([], blended("z-index: 0", blended("")))? == "fill fill"
+    assert painted_words([], blended("z-index: 0", blended("mix-blend-mode: multiply; opacity: 0")))? == "fill"
+}
+
+test "a mode is refused where it cannot be drawn" {
+    let one = blended("mix-blend-mode: multiply")
+    for style in ["filter: blur(3px)", "filter: drop-shadow(0 0 3px #000)", "backdrop-filter: blur(3px)"] { assert "$style ${painted_reports([], blended(style, one))?}" == "$style [BV5010 mix-blend-mode]" }
+    assert painted_reports([], blended("filter: brightness(2)", one))? == []
+    // In a line of text the layout reports it already.
+    let t = Tree.new()
+    t.apply(operations("<div>a<span style=\"mix-blend-mode: multiply\">b</span></div>"))?
+    assert lay_out(t, [], [], 640, 360).found.list.any({ d => d.code == "BV5010" && d.feature == "mix-blend-mode" })
+    for inside in [blended("backdrop-filter: blur(3px)"), blended("", blended("backdrop-filter: blur(3px)"))] { assert painted_reports([], blended("mix-blend-mode: multiply", inside))? == ["BV5010 backdrop-filter"] }
+    assert painted_reports([], blended("mix-blend-mode: multiply; backdrop-filter: blur(3px)"))? == ["BV5010 backdrop-filter"]
+}

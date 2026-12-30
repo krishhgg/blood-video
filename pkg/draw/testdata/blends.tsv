@@ -1,0 +1,153 @@
+fill, screen	blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, screen, opacity	blend screen 0.6;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, multiply	blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, multiply, opacity	blend multiply 0.6;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, luminosity	blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, luminosity, opacity	blend luminosity 0.6;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, overlay	blend overlay 1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, overlay, opacity	blend overlay 0.6;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, difference	blend difference 1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, difference, opacity	blend difference 0.6;fill 6 6 20 30 200,40,90,0.7 0;end
+opaque fill, screen	blend screen 1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, screen, opacity	blend screen 0.6;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, multiply	blend multiply 1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, multiply, opacity	blend multiply 0.6;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, luminosity	blend luminosity 1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, luminosity, opacity	blend luminosity 0.6;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, overlay	blend overlay 1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, overlay, opacity	blend overlay 0.6;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, difference	blend difference 1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, difference, opacity	blend difference 0.6;fill 30 6 20 30 30,220,120,1 0;end
+round fill, screen	blend screen 1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, screen, opacity	blend screen 0.6;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, multiply	blend multiply 1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, multiply, opacity	blend multiply 0.6;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, luminosity	blend luminosity 1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, luminosity, opacity	blend luminosity 0.6;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, overlay	blend overlay 1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, overlay, opacity	blend overlay 0.6;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, difference	blend difference 1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, difference, opacity	blend difference 0.6;fill 6 6 40 30 200,40,90,0.7 9;end
+ring, screen	blend screen 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, screen, opacity	blend screen 0.6;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, multiply	blend multiply 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, multiply, opacity	blend multiply 0.6;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, luminosity	blend luminosity 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, luminosity, opacity	blend luminosity 0.6;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, overlay	blend overlay 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, overlay, opacity	blend overlay 0.6;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, difference	blend difference 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, difference, opacity	blend difference 0.6;ring 6 6 40 30 200,40,90,0.7 9 5;end
+run, screen	blend screen 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, screen, opacity	blend screen 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, multiply	blend multiply 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, multiply, opacity	blend multiply 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, luminosity	blend luminosity 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, luminosity, opacity	blend luminosity 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, overlay	blend overlay 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, overlay, opacity	blend overlay 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, difference	blend difference 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, difference, opacity	blend difference 0.6;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+image, screen	blend screen 1;image 8 8 37 24 alpha;end
+image, screen, opacity	blend screen 0.6;image 8 8 37 24 alpha;end
+image, multiply	blend multiply 1;image 8 8 37 24 alpha;end
+image, multiply, opacity	blend multiply 0.6;image 8 8 37 24 alpha;end
+image, luminosity	blend luminosity 1;image 8 8 37 24 alpha;end
+image, luminosity, opacity	blend luminosity 0.6;image 8 8 37 24 alpha;end
+image, overlay	blend overlay 1;image 8 8 37 24 alpha;end
+image, overlay, opacity	blend overlay 0.6;image 8 8 37 24 alpha;end
+image, difference	blend difference 1;image 8 8 37 24 alpha;end
+image, difference, opacity	blend difference 0.6;image 8 8 37 24 alpha;end
+stretched image, screen	blend screen 1;image 5 5 42 31 even;end
+stretched image, screen, opacity	blend screen 0.6;image 5 5 42 31 even;end
+stretched image, multiply	blend multiply 1;image 5 5 42 31 even;end
+stretched image, multiply, opacity	blend multiply 0.6;image 5 5 42 31 even;end
+stretched image, luminosity	blend luminosity 1;image 5 5 42 31 even;end
+stretched image, luminosity, opacity	blend luminosity 0.6;image 5 5 42 31 even;end
+stretched image, overlay	blend overlay 1;image 5 5 42 31 even;end
+stretched image, overlay, opacity	blend overlay 0.6;image 5 5 42 31 even;end
+stretched image, difference	blend difference 1;image 5 5 42 31 even;end
+stretched image, difference, opacity	blend difference 0.6;image 5 5 42 31 even;end
+text, screen	blend screen 1;text 6 28 20 200,40,90,1 Hago;end
+text, screen, opacity	blend screen 0.6;text 6 28 20 200,40,90,1 Hago;end
+text, multiply	blend multiply 1;text 6 28 20 200,40,90,1 Hago;end
+text, multiply, opacity	blend multiply 0.6;text 6 28 20 200,40,90,1 Hago;end
+text, luminosity	blend luminosity 1;text 6 28 20 200,40,90,1 Hago;end
+text, luminosity, opacity	blend luminosity 0.6;text 6 28 20 200,40,90,1 Hago;end
+text, overlay	blend overlay 1;text 6 28 20 200,40,90,1 Hago;end
+text, overlay, opacity	blend overlay 0.6;text 6 28 20 200,40,90,1 Hago;end
+text, difference	blend difference 1;text 6 28 20 200,40,90,1 Hago;end
+text, difference, opacity	blend difference 0.6;text 6 28 20 200,40,90,1 Hago;end
+two fills, screen	blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, screen, opacity	blend screen 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, multiply	blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, multiply, opacity	blend multiply 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, luminosity	blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, luminosity, opacity	blend luminosity 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, overlay	blend overlay 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, overlay, opacity	blend overlay 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, difference	blend difference 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, difference, opacity	blend difference 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+in an opacity, screen	group 0.6;fill 30 6 20 30 30,220,120,1 0;blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in an opacity, multiply	group 0.6;fill 30 6 20 30 30,220,120,1 0;blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in an opacity, luminosity	group 0.6;fill 30 6 20 30 30,220,120,1 0;blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in a group, screen	whole;fill 30 6 20 30 30,220,120,1 0;blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in a group, multiply	whole;fill 30 6 20 30 30,220,120,1 0;blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in a group, luminosity	whole;fill 30 6 20 30 30,220,120,1 0;blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+alone in a group, screen	whole;blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+alone in a group, multiply	whole;blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+alone in a group, luminosity	whole;blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+in a filter, screen	filter saturate 0.4;image 8 8 37 24 alpha;blend screen 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a filter, multiply	filter saturate 0.4;image 8 8 37 24 alpha;blend multiply 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a filter, luminosity	filter saturate 0.4;image 8 8 37 24 alpha;blend luminosity 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a mask, screen	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;blend screen 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a mask, multiply	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;blend multiply 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a mask, luminosity	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;blend luminosity 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in an element with a mode, screen	blend screen 1;image 8 8 37 24 alpha;blend screen 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in an element with a mode, multiply	blend multiply 1;image 8 8 37 24 alpha;blend multiply 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in an element with a mode, luminosity	blend luminosity 1;image 8 8 37 24 alpha;blend luminosity 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+one after another, screen	blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end;blend screen 1;fill 14 10 26 20 250,240,60,0.45 0;end
+one after another, multiply	blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end;blend multiply 1;fill 14 10 26 20 250,240,60,0.45 0;end
+one after another, luminosity	blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end;blend luminosity 1;fill 14 10 26 20 250,240,60,0.45 0;end
+under a fill, screen	blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;end;fill 14 10 26 20 250,240,60,0.45 0
+under a fill, multiply	blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;end;fill 14 10 26 20 250,240,60,0.45 0
+under a fill, luminosity	blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;end;fill 14 10 26 20 250,240,60,0.45 0
+clip around, screen	clip 10 9 30 22 0;blend screen 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, multiply	clip 10 9 30 22 0;blend multiply 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, luminosity	clip 10 9 30 22 0;blend luminosity 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, screen	clip 10 9 30 24 9;blend screen 1;image 8 8 37 24 alpha;end;end
+round clip around, multiply	clip 10 9 30 24 9;blend multiply 1;image 8 8 37 24 alpha;end;end
+round clip around, luminosity	clip 10 9 30 24 9;blend luminosity 1;image 8 8 37 24 alpha;end;end
+clip between px around, screen	move 1 0 0 1 0.3 0.4;whole;image 8 8 37 24 alpha;clip 10 9 30 22 0;blend screen 1;fill 30 6 20 30 30,220,120,1 0;end;end;end;end
+clip between px around, multiply	move 1 0 0 1 0.3 0.4;whole;image 8 8 37 24 alpha;clip 10 9 30 22 0;blend multiply 1;fill 30 6 20 30 30,220,120,1 0;end;end;end;end
+clip between px around, luminosity	move 1 0 0 1 0.3 0.4;whole;image 8 8 37 24 alpha;clip 10 9 30 22 0;blend luminosity 1;fill 30 6 20 30 30,220,120,1 0;end;end;end;end
+round clip inside, screen	blend screen 1;clip 10 9 30 24 9;image 8 8 37 24 alpha;end;end
+round clip inside, multiply	blend multiply 1;clip 10 9 30 24 9;image 8 8 37 24 alpha;end;end
+round clip inside, luminosity	blend luminosity 1;clip 10 9 30 24 9;image 8 8 37 24 alpha;end;end
+filter inside, screen	blend screen 1;filter grayscale 1;image 8 8 37 24 alpha;end;end
+filter inside, multiply	blend multiply 1;filter grayscale 1;image 8 8 37 24 alpha;end;end
+filter inside, luminosity	blend luminosity 1;filter grayscale 1;image 8 8 37 24 alpha;end;end
+blur inside, screen	blend screen 1;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+blur inside, multiply	blend multiply 1;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+blur inside, luminosity	blend luminosity 1;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+blur inside, opacity, screen	blend screen 0.6;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+blur inside, opacity, multiply	blend multiply 0.6;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+blur inside, opacity, luminosity	blend luminosity 0.6;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+mask inside, screen	blend screen 1;mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+mask inside, multiply	blend multiply 1;mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+mask inside, luminosity	blend luminosity 1;mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+path inside, screen	blend screen 1;path 8.3 7.4 33.6 27.7 0;image 8 8 37 24 alpha;end;end
+path inside, multiply	blend multiply 1;path 8.3 7.4 33.6 27.7 0;image 8 8 37 24 alpha;end;end
+path inside, luminosity	blend luminosity 1;path 8.3 7.4 33.6 27.7 0;image 8 8 37 24 alpha;end;end
+moved, screen	blend screen 1;move 1 0 0 1 0.3 0.4;image 8 8 37 24 alpha;end;end
+moved, multiply	blend multiply 1;move 1 0 0 1 0.3 0.4;image 8 8 37 24 alpha;end;end
+moved, luminosity	blend luminosity 1;move 1 0 0 1 0.3 0.4;image 8 8 37 24 alpha;end;end
+scaled, screen	blend screen 1;move 1.3 0 0 1.3 -4 -3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled, multiply	blend multiply 1;move 1.3 0 0 1.3 -4 -3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled, luminosity	blend luminosity 1;move 1.3 0 0 1.3 -4 -3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned, screen	blend screen 1;move 0.96 0.28 -0.28 0.96 6 -2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned, multiply	blend multiply 1;move 0.96 0.28 -0.28 0.96 6 -2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned, luminosity	blend luminosity 1;move 0.96 0.28 -0.28 0.96 6 -2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+in a turned group, screen	move 0.96 0.28 -0.28 0.96 6 -2;whole;image 8 8 37 24 alpha;blend screen 1;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+in a turned group, multiply	move 0.96 0.28 -0.28 0.96 6 -2;whole;image 8 8 37 24 alpha;blend multiply 1;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+in a turned group, luminosity	move 0.96 0.28 -0.28 0.96 6 -2;whole;image 8 8 37 24 alpha;blend luminosity 1;fill 14 10 26 20 250,240,60,0.45 0;end;end;end

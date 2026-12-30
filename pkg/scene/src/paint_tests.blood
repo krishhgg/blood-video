@@ -285,10 +285,13 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
             .PopLayer | .PopFilter | .PopMask | .PopBackdrop => "end",
+            .PushBlend { .. } => "mix",
+            .PopBlend => "unmix",
             .PushMask => "mask",
             .PushBackdrop { .. } => "behind",
             .UseMask => "on",
             .PushFilter { .. } => "filter",
+            .PushGroup => "group",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
@@ -324,6 +327,33 @@ test "a scaled image that is alone in a backdrop, or before it in a group, gets 
         let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
         assert "$html: ${found.len()}" == "$html: $wanted"
         assert found.all({ d => d.code == "BV5013" && d.feature == "backdrop-filter" })
+    }
+}
+
+test "a clip path around a backdrop is a group too, so a scaled image alone in it is found" {
+    let area = bvideo.contract.Rect { x: 0.0, y: 0.0, width: 60.0, height: 40.0 }
+    let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
+    let shape = bvideo.contract.RoundedRect { rect: area, radii: bvideo.contract.Radii { top_left: none, top_right: none, bottom_right: none, bottom_left: none } }
+    let image = bvideo.contract.Command.DrawImage { image: 0, from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 30.0, height: 20.0 }, to: area }
+    let own = bvideo.contract.Command.DrawImage { image: 0, from: area, to: area }
+    let layer = bvideo.contract.Command.PushLayer { opacity: 0.9 }
+    let outline = bvideo.contract.Command.PushClipOutline { path: [.Move { to: none }, .Line { to: bvideo.contract.Point { x: 60.0, y: 0.0 } }, .Line { to: bvideo.contract.Point { x: 30.0, y: 40.0 } }, .Close], rule: .EvenOdd }
+    let paths: Vec<bvideo.contract.Command> = [.PushClipPath { shape }, outline]
+    for path in paths {
+        let cases: Vec<(Vec<bvideo.contract.Command>, bool)> = [
+            ([path.clone(), image.clone()], true), ([path.clone(), own.clone()], false), ([path.clone(), image.clone(), image.clone()], false)
+            // The clip path ends the group, also inside of a layer. One that is closed does not count.
+            ([layer.clone(), own.clone(), path.clone(), image.clone()], true), ([layer.clone(), path.clone(), own.clone(), .PopClipPath, image.clone()], false)
+            ([layer.clone(), path.clone(), layer.clone(), own.clone(), .PopLayer, image.clone()], false)
+            // Without a group the backdrop sees the page.
+            ([path.clone(), own.clone(), .PopClipPath, image.clone()], false)
+            // The image is in the backdrop, and the clip path around it.
+            ([path.clone(), .PushBackdrop { shape, functions: [], opacity: 1.0 }, image.clone()], true)
+        ]
+        for (commands, wanted) in cases {
+            let found = if begin_of_group(commands) is .Some(first) { is_lone_image(commands, first) } else { false }
+            assert "$commands: $found" == "$commands: $wanted"
+        }
     }
 }
 
@@ -465,7 +495,7 @@ test "what is too large, too far away or too deep is reported" {
             let (open, deepest) = (0u64, 0u64)
             for command in list.commands {
                 match command {
-                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } => { open += 1; deepest = std.num.max(deepest, open) },
+                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } | .PushGroup => { open += 1; deepest = std.num.max(deepest, open) },
                     .PopClip | .PopTransform | .PopLayer => open -= 1,
                     _ => {},
                 }

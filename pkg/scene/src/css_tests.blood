@@ -230,7 +230,7 @@ test "elements start as in the page of a Remotion project" {
 }
 
 test "what is not supported is reported" {
-    assert refusals("mix-blend-mode: multiply; colr: red; filter: invert(1)") == ["BV2001", "BV2001", "BV2002"]
+    assert refusals("background-blend-mode: multiply; colr: red; filter: invert(1)") == ["BV2001", "BV2001", "BV2002"]
     assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without var().

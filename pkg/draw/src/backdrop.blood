@@ -15,6 +15,8 @@ priv enum Passage {
     Behind { mirror: ((i64, i64), (i64, i64)) },
     /// The contents of an element that begins between two pixels. If they are `cut`, they have no soft edges.
     Moved { pane: Pane, cut: bool },
+    /// The contents of an element that is turned as a picture. `map` leads from the surface around it to the picture. With `centres` it has no soft edges.
+    Turned { map: Matrix, centres: bool },
 }
 
 /// Where a box lies on the surface: the pixel that it begins in, what is left of that place, its columns and rows, and the end of the
@@ -79,6 +81,13 @@ priv fn mirror_of(first: u64, end: u64, start: i64, scale: f64) -> (i64, i64) {
     (from - own, std.num.max(to, from + 1) - own)
 }
 
+/// Whether the command `at` lies in a PushBackdrop.
+priv fn is_in_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
+    let open = 0u64
+    for i in 0..at { if list.commands[i] is .PushBackdrop { .. } { open += 1 } else if list.commands[i] is .PopBackdrop { open -= 1 } }
+    open > 0
+}
+
 /// Whether a backdrop is in the group that the command `at` opens.
 priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     let open = 0u64
@@ -88,8 +97,8 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
         if list.commands[i] is .PushPattern { .. } { next = end_of_pattern(list, i) + 1 }
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } => open += 1,
-            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => open += 1,
+            .PopLayer | .PopBlend | .PopClipPath | .PopPicture => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
     }
@@ -167,14 +176,14 @@ priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
     (first, if first > 0 { groups[first - 1].step + 1 } else { 0 })
 }
 
-/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
+/// Whether the only drawing in the PushBackdrop or PushPicture `at` is one box in one colour that covers it. Chromium draws that where it is.
 priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contract.Rect) -> bool {
     let only: Option<bvideo.contract.Rect> = match list.commands[at + 1] {
         .FillRect { rect, .. } => .Some(rect),
         .FillRoundedRect { shape, .. } => if is_box(shape.radii) { .Some(shape.rect) } else { .None },
         _ => .None,
     }
-    if only is .Some(rect) && list.commands[at + 2] is .PopBackdrop {
+    if only is .Some(rect) && (list.commands[at + 2] is .PopBackdrop || list.commands[at + 2] is .PopPicture) {
         let (all, least) = (bounds_of(rect), bounds_of(own))
         return all.from.x <= least.from.x && all.from.y <= least.from.y && all.to.x >= least.to.x && all.to.y >= least.to.y
     }
@@ -184,7 +193,7 @@ priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contr
 /// About where a letter lies.
 priv fn bounds_of_letter(x: f64, y: f64, size: f64) -> Bounds { Bounds { from: Spot { x, y: y - size }, to: Spot { x: x + size, y: y + size / 2.0 } } }
 
-/// Whether a text can be seen on the surface in the PushBackdrop or PushLayer `at`, but not in a backdrop inside it. Then Chromium draws the
+/// Whether a text can be seen on the surface in the PushBackdrop, PushPicture or PushLayer `at`, but not in a backdrop inside it. Then Chromium draws the
 /// contents where they are, and does not move them as a picture.
 priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, h: u32) -> bool {
     let matrices: Vec<Matrix> = [m]
@@ -196,8 +205,8 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
-            .PushLayer { .. } => open += 1,
-            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } => open += 1,
+            .PopLayer | .PopBlend | .PopPicture => if open == 0 { return false } else { open -= 1 },
             .PushBackdrop { .. } => {
                 open += 1
                 inner += 1
@@ -219,7 +228,7 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
     false
 }
 
-/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
+/// All that the contents of the PushBackdrop, PushPicture, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
 /// something sticks out of the box, it goes to a whole px.
 priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds {
     let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
@@ -237,18 +246,19 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
         let drawn: Option<Bounds> = .None
         match list.commands[i] {
             .PushTransform { matrix, .. } => states.push((combine(m, matrix) ?? m, cut)),
-            .PushClip { shape } => states.push((m, .Some(within(cut, moved(bounds_of(shape.rect), m))))),
-            .PopTransform | .PopClip => {
+            .PushClip { shape } | .PushClipPath { shape } => states.push((m, .Some(within(cut, moved(bounds_of(shape.rect), m))))),
+            .PushClipOutline { path, .. } => states.push((m, .Some(within(cut, bounds_of_path(path, m))))),
+            .PopTransform | .PopClip | .PopClipPath => {
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } => open += 1,
             .PushBackdrop { shape, .. } => {
                 open += 1
                 inner += 1
                 if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
             },
-            .PopLayer => if open == 0 { break } else { open -= 1 },
+            .PopLayer | .PopBlend | .PopPicture => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {
                 open -= 1
                 inner -= 1
@@ -306,7 +316,7 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
     for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
     for at in from..steps.len() {
         out.push(match steps[at] {
-            .PushLayer { area: lies, weight, plain, filters, masked, end } => Step.PushLayer { area: lies, weight, plain, filters: filters.clone(), masked, end: end + around - from },
+            .PushLayer { area: lies, weight, plain, filters, masked, mixed, end } => Step.PushLayer { area: lies, weight, plain, filters: filters.clone(), masked, mixed, end: end + around - from },
             step => if misses(step, area) { Step.Nothing } else { step.clone() },
         })
     }
@@ -315,7 +325,7 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
         let g = groups[groups.len() - 1 - back]
         for _ in g.fences..open { out.push(Step.PopClip) }
         open = g.fences
-        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, end: out.len() }
+        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, mixed: .None, end: out.len() }
         out.push(Step.PopLayer)
     }
     out
@@ -341,6 +351,7 @@ priv fn work_of(step: Step) -> u64 {
         .Glyphs { text } => 1 + text.stamps.len(),
         .Path { path, .. } => 1 + path.to - path.from,
         .Thin { line, .. } => 1 + line.to - line.from,
+        .PushOutline { path, .. } => 1 + path.to - path.from,
         _ => 1,
     }
 }
@@ -356,7 +367,7 @@ priv fn edge_part(v: u64, first: u64, end: u64, part: f64, cut: bool) -> f64 {
 priv fn moved_area(pane: Pane, left: i64, top: i64, width: u64, height: u64) -> (Area, Area) {
     let inside: fn(i64, u64) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
     let from = Area { left: inside(pane.left - left, width), top: inside(pane.top - top, height), right: inside(pane.left + pane.width - left, width), bottom: inside(pane.top + pane.height - top, height) }
-    let to = spread_out(from, 0, 0, 0, 0, width, height)
+    let to = spread_boxes(from, 0, 0, 0, 0, width, height)
     // The last column and row are left out if the box does not reach them.
     to.right = std.num.min(to.right, inside(pane.right - left, width))
     to.bottom = std.num.min(to.bottom, inside(pane.bottom - top, height))

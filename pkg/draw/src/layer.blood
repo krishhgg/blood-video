@@ -54,6 +54,8 @@ priv struct Group {
     root: bool
     /// Whether it is the content of a mask.
     masked: bool
+    /// How it is mixed with what is below it, if it has a blend mode.
+    mixed: Option<Mixed>
     /// Whether a backdrop is in it. Then Chromium does not draw all of its contents together.
     split: bool
     /// Its `PushLayer`, `PushFilter`, `PushMask` or `UseMask` in the list.
@@ -82,7 +84,7 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, mixed: Option<Mixed>, clips: u64 }
 
 /// Multiplies the colours of a layer by the alpha of another one, to the nearest of 255. Both have the rows from `top` on.
 priv fn apply_mask(mut bytes: Vec<u8>, mask: Vec<u8>, area: Area, width: u64, top: u64) {
@@ -196,7 +198,7 @@ priv struct Fence {
 priv enum Use { No, Alone, WithAll }
 
 /// A box in the current space.
-@derive(Copy)
+@derive(Copy, Eq)
 priv struct Bounds { from: Spot, to: Spot }
 
 priv const EMPTY: Bounds = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: 0.0, y: 0.0 } }
@@ -261,7 +263,7 @@ priv fn is_clear(command: bvideo.contract.Command) -> bool {
 priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix) -> Option<Bounds> {
     if flattens(m) { return .None }
     let bounds = match command {
-        .FillRect { rect, .. } => bounds_of(rect),
+        .FillRect { rect, .. } | .FillTiles { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } | .PushPattern { to, .. } => bounds_of(to),
         .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),

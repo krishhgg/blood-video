@@ -1,0 +1,113 @@
+namespace bvideo.draw
+
+// PushClipOutline. The recordings of Chromium are in backdrop_tests.blood.
+
+priv fn clip_along(words: [str], rule: bvideo.contract.FillRule) -> bvideo.contract.Command { bvideo.contract.Command.PushClipOutline { path: segments_of(words), rule } }
+
+priv fn turn_by(angle: f64) -> bvideo.contract.Command {
+    let (c, s) = (std.f64.cos(angle).to_f32(), std.f64.sin(angle).to_f32())
+    transform(bvideo.contract.Transform { a: c, b: s, c: -s, d: c, e: 0.0, f: 0.0 })
+}
+
+/// A white box in this clip on black, and the same path filled with white in a clip with the box around it.
+priv fn cut_and_filled(words: [str], rule: bvideo.contract.FillRule, around: Vec<bvideo.contract.Command>) -> (Vec<u8>, Vec<u8>) needs { std.tasks.Tasks } fails { Error } {
+    let black = fill(box(0.0, 0.0, 40.0, 40.0), 0x000000)
+    let cut: Vec<bvideo.contract.Command> = [black.clone()]
+    let filled: Vec<bvideo.contract.Command> = [black]
+    for c in around {
+        cut.push(c.clone())
+        filled.push(c.clone())
+    }
+    cut.push(clip_along(words, rule))
+    cut.push(fill(box(-100.0, -100.0, 300.0, 300.0), WHITE))
+    cut.push(.PopClipPath)
+    let around_it = bounds_of_path(segments_of(words), IDENTITY)
+    let (left, top) = (around_it.from.x.to_f32(), around_it.from.y.to_f32())
+    filled.push(.PushClip { shape: rounded(box(left, top, around_it.to.x.to_f32() - left, around_it.to.y.to_f32() - top), 0.0, 0.0, 0.0, 0.0) })
+    filled.push(filled_path(words, rule, WHITE, 1.0))
+    filled.push(.PopClip)
+    for c in around { if c is .PushTransform { .. } {
+        cut.push(.PopTransform)
+        filled.push(.PopTransform)
+    } }
+    (draw_once(small(40, 40, cut), [])?.bytes, draw_once(small(40, 40, filled), [])?.bytes)
+}
+
+priv fn red_at(bytes: Vec<u8>, x: u64, y: u64) -> u8 { bytes[(y * 40 + x) * 4] }
+
+test "a clip along a path leaves what a FillPath covers in the box around it" {
+    provide { std.tasks.PoolTasks } {
+        let shapes: Vec<Vec<str>> = [
+            ["M20.3,2.7", "L37.8,33.1", "L3.4,29.9", "Z"], ["M20.3,2.7", "L37.8,33.1", "L3.4,29.9"], ["M20,2", "L31,37", "L2,14", "L38,14", "L9,37", "Z"]
+            ["M5,5", "Q38,2,33,35", "Z"], ["M-900,-3", "L70,20", "L-900,60", "Z"], ["M4,4", "L20,4", "L20,20", "L4,20", "Z", "M22.5,9.5", "L36.5,30", "L22.5,30", "Z"]
+        ]
+        let transforms: Vec<Vec<bvideo.contract.Command>> = [[], [scale_by(0.7)], [turn_by(0.3)]]
+        for words in shapes {
+            for rule in [bvideo.contract.FillRule.NonZero, .EvenOdd] {
+                for around in transforms {
+                    let (cut, filled) = cut_and_filled(words, rule, around)?
+                    assert (words[0].clone(), cut == filled) == (words[0].clone(), true)
+                }
+            }
+        }
+    }
+}
+
+test "in a clip along a path both rules hold, and parts that meet on a pixel border have no seam" {
+    provide { std.tasks.PoolTasks } {
+        // A star in one line. Its middle is inside twice.
+        let star = ["M20,2", "L31,37", "L2,14", "L38,14", "L9,37", "Z"]
+        assert red_at(cut_and_filled(star, .NonZero, [])?.0, 20, 20) == 255
+        assert red_at(cut_and_filled(star, .EvenOdd, [])?.0, 20, 20) == 0
+        // A box, and one more on its other side: both have a side at 20.
+        let two = ["M6,6", "L20,6", "L20,30", "L34,30", "L34,6", "L20,6", "L20,30", "L6,30", "Z"]
+        for rule in [bvideo.contract.FillRule.NonZero, .EvenOdd] {
+            let (cut, _) = cut_and_filled(two, rule, [])?
+            assert [red_at(cut, x, 12) for x in [5u64, 6, 19, 20, 33, 34]] == [0u8, 255, 255, 255, 255, 0]
+            assert [red_at(cut, 12, y) for y in [5u64, 6, 29, 30]] == [0u8, 255, 255, 0]
+        }
+    }
+}
+
+test "a clip along a path without an area leaves nothing" {
+    provide { std.tasks.PoolTasks } {
+        let shapes: Vec<Vec<str>> = [["M6,6", "L30,30", "Z"], ["M6,6", "L30,30", "L18,18", "Z"], ["M6,6", "Z"], ["M50,2", "L90,2", "L90,30", "Z"]]
+        let transforms: Vec<Vec<bvideo.contract.Command>> = [[], [scale_by(1.3)], [scale_by(0.0)]]
+        for words in shapes {
+            for around in transforms {
+                let (cut, filled) = cut_and_filled(words, .NonZero, around)?
+                assert cut == filled
+                // The points are rounded one by one, so three on a slanted line can leave a trace under a scale, as in Chromium.
+                // Then it is the same trace that a filled path leaves.
+                if words.len() == 4 && around.len() > 0 { continue }
+                for i in 0..1600u64 { assert cut[i * 4] == 0 }
+            }
+        }
+    }
+}
+
+test "a clip along a path is one more factor, and its pop ends it" {
+    provide { std.tasks.PoolTasks } {
+        // Half of the second pixel is in the path, and half in the box around it.
+        let half = ["M0,0", "L1.5,0", "L1.5,3", "L0,1", "Z"]
+        let black = fill(box(0.0, 0.0, 2.0, 1.0), 0x000000)
+        assert two_reds([black.clone(), clip_along(half, .NonZero), white(), .PopClipPath])? == [255u8, 64]
+        assert two_reds([black.clone(), clip_along(half, .NonZero), clip_along(half, .NonZero), white(), .PopClipPath, .PopClipPath])? == [255u8, 16]
+        assert two_reds([black.clone(), clip_along(half, .NonZero), .PopClipPath, white()])? == [255u8, 255]
+    }
+}
+
+test "a clip along a path has the limits of paths and clips" {
+    provide { std.tasks.PoolTasks } {
+        assert problem(small(10, 10, [clip_along(["M0,0", "L1200000,1", "L0,9"], .NonZero), .PopClipPath])) == .Some(Error.TooFar { command: 0 })
+        let one = clip_along(["M0,0", "L9,1", "L0,9"], .NonZero)
+        assert problem(small(3840, 10, [if i < 138 { one.clone() } else { .PopClipPath } for i in 0..276])) == .Some(Error.TooManyClips { command: 68 })
+    }
+}
+
+test "a backdrop in a PushGroup is refused" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(0.0, 0.0, 5.0, 5.0), 0.0, 0.0, 0.0, 0.0)
+        assert problem(small(10, 10, [.PushGroup, .PushBackdrop { shape, functions: [.Blur { deviation: 1.0 }], opacity: 1.0 }, .PopBackdrop, .PopLayer])) == .Some(Error.Unsupported { command: 0, why: "a PushBackdrop in a PushGroup is not drawn" })
+    }
+}

@@ -89,6 +89,23 @@ priv fn golden_display() -> DisplayList {
             .PushPattern { tile: Rect { x: 352.0, y: 516.0, width: 12.0, height: 8.5 }, to: Rect { x: 352.0, y: 516.0, width: 288.0, height: 17.0 } },
             .FillRect { rect: Rect { x: 352.0, y: 516.0, width: 6.0, height: 8.5 }, color: Color.from_srgb8(56, 189, 248, 1.0) },
             .PopPattern,
+            .PushClipPath { shape: shape(700.5, 520.25, 199.5, 40.25, 20.0) },
+            .FillRect { rect: Rect { x: 700.0, y: 520.0, width: 200.0, height: 80.0 }, color: Color.from_srgb8(255, 255, 255, 0.25) },
+            .PopClipPath,
+            .PushClipOutline { path: golden_badge(), rule: .EvenOdd },
+            .FillRect { rect: Rect { x: 864.0, y: 212.0, width: 64.0, height: 64.0 }, color: Color.from_srgb8(255, 255, 255, 0.25) },
+            .PopClipPath,
+            .PushPicture { box: Rect { x: 960.0, y: 520.0, width: 120.0, height: 40.0 }, kind: .Layer },
+            .PopPicture,
+            .PushPicture { box: Rect { x: 960.0, y: 570.0, width: 120.5, height: 40.0 }, kind: .Filter },
+            .PushPicture { box: Rect { x: 960.0, y: 580.0, width: 20.0, height: 0.0 }, kind: .Still },
+            .PopPicture,
+            .PopPicture,
+            .PushBlend { mode: .Screen, opacity: 0.75 },
+            .PushBlend { mode: .Multiply, opacity: 1.0 },
+            .FillRect { rect: Rect { x: 960.0, y: 520.0, width: 120.0, height: 40.0 }, color: Color.from_srgb8(255, 255, 255, 0.25) },
+            .PopBlend,
+            .PopBlend,
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
             .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: .Linear {
                 start: Point { x: 864.0, y: 212.0 }
@@ -132,6 +149,18 @@ priv fn golden_display() -> DisplayList {
                 mix: .PlainOklab
                 stops: [PlainStop { offset: 0.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }, PlainStop { offset: 0.5, x: 1.0, y: 0.25, z: -0.5, a: 0.0 }]
             } },
+            .PushGroup,
+            .FillTiles { rect: card.rect, tile: Rect { x: 312.0, y: 176.0, width: 24.0, height: 16.0 }, repeat_x: true, repeat_y: true, paint: .Radial {
+                focus: Point { x: 324.0, y: 184.0 }
+                focus_radius: 0.0
+                centre: Point { x: 324.0, y: 184.0 }
+                radius: 2.0
+                matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+                spread: .Pad
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 0.0, a: 0.0 }]
+            } },
+            .PopLayer,
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
@@ -181,7 +210,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "fb20793bf29c30e674075d388dc41b4e6743f6339f2e65686116d15bd40b9609"
+        assert std.enc.hex_str(display_hash(want)) == "3a2e3cb7b8f083de10af0e080eacddd48c1f5de1c24fa71bab5cdefba0f149b6"
     }
 }
 
@@ -317,7 +346,7 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -358,6 +387,12 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             let across = t.bool()
             Command.TileImage { image: 0, tile, to: tile, repeat_x: across, repeat_y: !across || t.bool() }
         },
+        10 => {
+            // As for a repeated image.
+            let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
+            let across = t.bool()
+            Command.FillTiles { rect: tile, tile, repeat_x: across, repeat_y: !across || t.bool(), paint: draw_colours(mut t) }
+        },
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
@@ -375,7 +410,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
-        let scope = t.pick(7)
+        let scope = t.pick(12)
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
@@ -391,17 +426,25 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
             list.commands.push(.UseMask)
         }
         if scope == 6 { list.commands.push(.PushBackdrop { shape: draw_shape(mut t), functions: [Filter.Grayscale { amount: draw_unit(mut t) }, .Blur { deviation: draw_size(mut t) }][t.pick(2)..].to_vec(), opacity: draw_unit(mut t) }) }
+        if scope == 7 { list.commands.push(.PushClipPath { shape: draw_shape(mut t) }) }
+        if scope == 8 { list.commands.push(.PushGroup) }
+        if scope == 9 { list.commands.push(.PushClipOutline { path: draw_path(mut t), rule: if t.pick(2) == 1 { .EvenOdd } else { .NonZero } }) }
+        if scope == 10 { list.commands.push(.PushPicture { box: draw_shape(mut t).rect, kind: [PictureKind.Layer, .Filter, .Still][t.pick(3)] }) }
+        if scope == 11 { list.commands.push(.PushBlend { mode: [BlendMode.Screen, .Multiply, .Luminosity, .Overlay, .Difference][t.pick(5)], opacity: draw_unit(mut t) }) }
         let inner = draw_paint(mut t)
         // An image cannot lie in a pattern.
         if scope == 4 && (inner is .DrawImage { .. } || inner is .TileImage { .. }) { inner = .FillRect { rect: draw_rect(mut t), color: draw_color(mut t) } }
         list.commands.push(inner)
+        if scope == 11 { list.commands.push(.PopBlend) }
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
-        if scope == 2 { list.commands.push(.PopLayer) }
+        if scope == 2 || scope == 8 { list.commands.push(.PopLayer) }
         if scope == 3 { list.commands.push(.PopFilter) }
         if scope == 4 { list.commands.push(.PopPattern) }
         if scope == 5 { list.commands.push(.PopMask) }
         if scope == 6 { list.commands.push(.PopBackdrop) }
+        if scope == 7 || scope == 9 { list.commands.push(.PopClipPath) }
+        if scope == 10 { list.commands.push(.PopPicture) }
     }
     list
 }

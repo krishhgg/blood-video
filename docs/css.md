@@ -45,6 +45,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
 | `backdrop-filter` | `none`, `blur()`, `brightness()`, `grayscale()`, `saturate()`, any number of them. With `-webkit-` it has no effect, as in Chromium. |
+| `mix-blend-mode` | `normal`, `difference`, `luminosity`, `multiply`, `overlay`, `screen` |
 | `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
@@ -129,9 +130,11 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 ## Painting
 
-`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform, a `filter`, a `backdrop-filter`, a mask or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Lengths in `translate()` are added with 64 bits here and with 32 in Chromium, so `translate(0.1px) translate(0.2px) translate(-0.3px) scale(1.2)` is only a scale there and not here. At a clip between two pixels that was up to 60 of 255. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
+`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform, a `filter`, a `backdrop-filter`, a mask, a `mix-blend-mode` or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Lengths in `translate()` are added with 64 bits here and with 32 in Chromium, so `translate(0.1px) translate(0.2px) translate(-0.3px) scale(1.2)` is only a scale there and not here. At a clip between two pixels that was up to 60 of 255. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
 
 `overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
+
+An element with a `mix-blend-mode` mixes with what its stacking context has painted before it, by [Compositing 1](https://www.w3.org/TR/compositing-1/). [The display list](contracts/display-list.md#blend-modes) says what ends such a context in Chromium, and [drawing.md](drawing.md#blend-modes) how near the drawing comes.
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
@@ -166,6 +169,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | `backdrop-filter` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | `backdrop-filter` in an element with `blur()` or `drop-shadow()` | Put the element beside the one with the filter. |
 | `backdrop-filter` together with `filter` or a mask on the same element | Put one of them on an element around it or in it. |
+| `backdrop-filter` on an element with `mix-blend-mode`, or in one | Put the element beside the one with `mix-blend-mode`. |
+| `mix-blend-mode` in an element with `blur()`, `drop-shadow()` or `backdrop-filter`, and on an inline element | Put the element beside that one. Make an inline element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 

@@ -167,7 +167,7 @@ priv fn places(way: Course, x: u64, y: u64, mut out: [f64]) {
 }
 
 /// Writes the colours of the pixels `from..to` of row `y`, and multiplies them by their alpha or not.
-priv fn shade(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: Vec<u8>) {
+priv fn shade(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: [u8]) {
     let k = 0u64
     let n = g.parts.len()
     let run = [0.0f64; 32]
