@@ -222,7 +222,7 @@ priv fn shaping(f: Font, text: str) -> str {
     } catch {
         Malformed { table, problem, .. } => "$table $problem",
         Unsupported { feature, .. } => "$feature",
-        _ => "out of range",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
     }
 }
 
