@@ -105,6 +105,15 @@ test "the line around an upright <rect> with sharp corners is a ring" {
     }
 }
 
+test "nothing is drawn in a viewBox without a width or height" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect><text>a</text>"
+    for size in ["0 0 0 0", "0 0 0 9", "0, 0, 9, 0"] { assert drawn(rect, "viewBox=\"$size\"")? == drawn("")? }
+    // The box is painted, and it has no ratio.
+    let (words, reports) = drawn(rect, "viewBox=\"0 0 0 9\" style=\"height: 20px; background: #000\"")?
+    assert reports == [] && words.contains("rect(") && !words.contains("rect(0 0 3 3")
+    assert drawn("<rect><animate></animate></rect>", "viewBox=\"0 0 0 0\"")?.1 == ["BV3020 <animate> in an <svg>"]
+}
+
 test "viewBox puts the drawing into the middle" {
     let rect = "<rect width=\"20\" height=\"10\"></rect>"
     let (words, reports) = drawn(rect, "viewBox=\"0 0 20 10\" style=\"width: 40px; height: 40px\"")?
@@ -168,7 +177,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {
         let (_, reports) = drawn(inside, attributes)?

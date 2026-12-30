@@ -90,6 +90,9 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "stroke" => c.style.text.shape.stroke = read_ink(mut v)?,
         "fill-opacity" => c.style.text.shape.fill_opacity = read_opacity(mut v)?,
         "stroke-opacity" => c.style.text.shape.stroke_opacity = read_opacity(mut v)?,
+        // SVG 2, 14.2.4. They are not inherited.
+        "stop-color" => c.style.stop_color = if v.take_word("currentcolor") { .None } else { .Some(read_plain(mut v)?) },
+        "stop-opacity" => c.style.stop_opacity = read_opacity(mut v)?,
         "stroke-width" => {
             let width = read_line(mut v, em)?
             if width < 0.0 { fail BadValue {} }
