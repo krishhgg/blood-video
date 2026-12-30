@@ -139,11 +139,15 @@ priv fn different_in(a: [u8], b: [u8], width: u32, from: u64, to: u64, least: u8
     n
 }
 
-/// Every page is as in Chromium, or stops with the property that cannot be drawn. In two parts, which run at
-/// the same time.
-test "the first half of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[0..PAGES.len() / 2])? } }
+/// Every page is as in Chromium, or stops with the property that cannot be drawn. In four parts, which run at
+/// the same time, so that none of them comes near the time limit of a test.
+test "the first quarter of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[0..PAGES.len() / 4])? } }
 
-test "the second half of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() / 2..PAGES.len()])? } }
+test "the second quarter of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() / 4..PAGES.len() / 2])? } }
+
+test "the third quarter of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() / 2..PAGES.len() * 3 / 4])? } }
+
+test "the fourth quarter of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() * 3 / 4..PAGES.len()])? } }
 
 priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, bvideo.picture.Error, image.Error, std.json.Bad, BadScene } {
     let files: Vec<(str, Vec<u8>)> = []
