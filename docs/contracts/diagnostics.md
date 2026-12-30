@@ -75,7 +75,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
 | BV1014 | `url(/…)` in CSS |
 | BV1015 | React major version that we do not support |
-| BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. |
+| BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. |
 | BV1017 | Code that does not parse |
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |

@@ -1,7 +1,7 @@
 // The phase 1 development bundler. esbuild does the parsing, linking and printing.
 // This file only decides where imports go and what is reported. A Blood bundler replaces it before release.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -9,7 +9,8 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
-import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
+import { ignoredSettings } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -44,7 +45,7 @@ export interface BundleOptions {
   tsconfig?: string;
   /** Folder of the package that implements the writing API. Default: packages/api. */
   apiPackage?: string;
-  /** Accept that PostCSS settings and overrides in remotion.config.ts are not applied. */
+  /** Accept that overrides in remotion.config.ts are not applied. */
   ignoreBundlerSettings?: boolean;
 }
 
@@ -142,7 +143,7 @@ interface Context {
 const TAILWIND = {
   code: "cssNeedsCompiler",
   message: "this is not CSS until Tailwind has compiled it",
-  fix: "Compile the stylesheet with the Tailwind command line tool and import the result.",
+  fix: "Compile the stylesheet, import the result instead, and do it again after each change. Tailwind 4, with the package @tailwindcss/cli installed: npx @tailwindcss/cli -i style.css -o style.out.css. Tailwind 3: npx tailwindcss -i style.css -o style.out.css, with --postcss if the project has a postcss.config file. Put the result into the same folder, so that url() still finds its files.",
 } as const;
 
 function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, loaded }: Context): esbuild.Plugin {
@@ -263,16 +264,6 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
   };
 }
 
-/** Finds `pattern` in `text` and says where. */
-function locate(file: string, text: string, pattern: RegExp): { found: string; at: SourcePosition } | null {
-  // Without a byte order mark, which editors do not count.
-  text = text.replace(/^\uFEFF/, "");
-  const match = pattern.exec(text);
-  if (!match) return null;
-  const before = text.slice(0, match.index).split("\n");
-  return { found: match[0], at: { file, line: before.length, column: (before.at(-1) ?? "").length + 1 } };
-}
-
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
@@ -340,6 +331,20 @@ async function hasJsx(path: string, code: string): Promise<boolean> {
   return esbuild.transform(code, { loader: "js", logLevel: "silent" }).then(() => false, () => true);
 }
 
+/** The first place in a stylesheet that only Tailwind understands. */
+function tailwindSource(root: string, input: string): Diagnostic[] {
+  const css = readFileSync(resolve(root, input), "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  const directive = locate(input, css, /@(tailwind|theme|apply|source|utility|variant|custom-variant|plugin|config|reference)\b/);
+  return directive ? [problem(TAILWIND.code, directive.found, TAILWIND.message, TAILWIND.fix, directive.at)] : [];
+}
+
+/** Tailwind and its plugins accept more than CSS. So a file for Tailwind is not reported as wrong CSS: it has to be compiled first. */
+function withTailwindErrors(root: string, errors: readonly Diagnostic[]): Diagnostic[] {
+  const files = new Set(errors.flatMap(({ code, source }) => (code === CODES.invalidCode && source?.file.endsWith(".css") && isOnDisk(source.file) ? [source.file] : [])));
+  const found = new Map([...files].flatMap((file) => tailwindSource(root, file).map((one): [string, Diagnostic] => [file, one])));
+  return [...errors.filter(({ code, source }) => code !== CODES.invalidCode || !found.has(source?.file ?? "")), ...found.values()];
+}
+
 /** Things esbuild accepts in silence and that would change or break the video. */
 async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
   const problems: Diagnostic[] = [];
@@ -348,11 +353,7 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
     const file = resolve(root, input);
 
     if (input.endsWith(".css")) {
-      const css = readFileSync(file, "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
-      const directive = locate(input, css, /@(tailwind|theme|apply|source|utility|variant|custom-variant|plugin|config|reference)\b/);
-      if (directive) {
-        problems.push(problem(TAILWIND.code, directive.found, TAILWIND.message, TAILWIND.fix, directive.at));
-      }
+      problems.push(...tailwindSource(root, input));
     } else if (/\.[jt]sx?$/.test(input)) {
       const code = readFileSync(file, "utf8");
       const classic = locate(input, code, /@jsxRuntime\s+classic\b/);
@@ -376,22 +377,6 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
     ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
     severity: "warning" as const,
   }));
-}
-
-/** Settings for other bundlers. They are not applied, so the output could be wrong. */
-function ignoredSettings(root: string): Diagnostic[] {
-  const optOut = "pass --ignore-bundler-settings to bundle without them. The output may then differ.";
-  return readdirSync(root)
-    .sort(byText)
-    .flatMap((file) => {
-      if (/^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/.test(file)) {
-        return [problem("ignoredSettings", file, "PostCSS settings are not applied", `Import stylesheets that PostCSS has already processed, or ${optOut}`, { file, line: 1, column: 1 })];
-      }
-      if (!/^remotion\.config\.[cm]?[jt]s$/.test(file)) return [];
-      const override = locate(file, readFileSync(join(root, file), "utf8"), /\boverride(Webpack|Rspack|Bundler)Config\b/);
-      if (!override) return [];
-      return [problem("ignoredSettings", override.found, "this override is not applied", `Move path aliases to compilerOptions.paths in tsconfig.json. For other overrides, ${optOut}`, override.at)];
-    });
 }
 
 function installedReact(root: string): string | null {
@@ -734,7 +719,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const lock = readFontLock(root);
   const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
-  const settings = [...(options.ignoreBundlerSettings ? [] : ignoredSettings(root)), ...lock.problems];
+  const settings = [...(options.ignoreBundlerSettings ? [] : await ignoredSettings(root)), ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -821,7 +806,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       first = outputOf(second);
     }
   } catch (error) {
-    return fail(...failures(context, error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
+    return fail(...withTailwindErrors(root, failures(context, error, (message) => withoutMark(root, message))).map((found) => explainMissing(root, found)), ...settings);
   }
 
   // The parts of react-dom are made up here.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -832,20 +832,68 @@ test("a message about a setting names it, once, and JSX for another runtime is t
   assert.deepEqual(await feature(title('import "preact/jsx-dev-runtime";')), [["BV1012", "preact/jsx-dev-runtime"]]);
 });
 
-test("settings for other bundlers are errors until the user accepts that they are not applied", async (t) => {
+test("an override for another bundler is an error until the user accepts that it is not applied", async (t) => {
   const settings = {
     "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => c);\n',
-    "postcss.config.mjs": "export default {};\n",
+    // Remotion does not read these either. Only an override makes use of them.
+    "postcss.config.mjs": "throw new Error();\n",
+    ".postcssrc.json": "{}",
   };
   const errors = await errorsFor(t, settings);
-  assert.deepEqual(errors.map(place), [
-    { code: "BV1016", file: "postcss.config.mjs", line: 1, column: 1 },
-    { code: "BV1016", file: "remotion.config.ts", line: 2, column: 8 },
-  ]);
-  assert.match(errors[1]?.fix ?? "", /compilerOptions\.paths in tsconfig\.json/);
-  for (const { fix } of errors) assert.match(fix, /--ignore-bundler-settings .* output may then differ/);
+  assert.deepEqual(errors.map(place), [{ code: "BV1016", file: "remotion.config.ts", line: 2, column: 8 }]);
+  assert.match(errors[0]?.fix ?? "", /compilerOptions\.paths in tsconfig\.json.*Tailwind or PostCSS.*--ignore-bundler-settings .* output may then differ/);
   const accepted = succeeded(await run(installSample(tempFolder(t), settings), { ignoreBundlerSettings: true }));
   assert.deepEqual(accepted.diagnostics, []);
+});
+
+test("an override is also found in what the config imports, and a package with settings for PostCSS is a warning", async (t) => {
+  const config = (text: string) => ({ "remotion.config.ts": `import { Config } from "@remotion/cli/config";\nimport path from "node:path";\n${text}\nConfig.setOverwriteOutput(true);\n` });
+  const override = 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => c);\n';
+  const postcss = { "postcss.config.js": "throw new Error();\n" };
+  const found = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line]);
+  const at = (file: string) => [["error", "BV1016", "overrideWebpackConfig", file, 2]];
+  const one = { ...config('import "./tools/override";'), "tools/override.ts": override };
+  assert.deepEqual(await found(one), at("tools/override.ts"));
+  assert.deepEqual(await found({ ...one, ...postcss, "package.json": '{ "sideEffects": false }' }), at("tools/override.ts"));
+  assert.deepEqual(await found({ ...config('require("./tools/a.cjs");'), "tools/a.cjs": 'require("../b.js");\nrequire("./picture.png");\n', "tools/picture.png": "x", "b.js": override }), at("b.js"));
+  // A file without an ending, or with one that nobody knows, is JavaScript for Node.
+  for (const name of ["setup", "setup.hook"]) {
+    const files = { "remotion.config.js": `require("./${name}");\n`, [name]: 'require("./apply.js");\n', "apply.js": override };
+    assert.deepEqual(await found(files), at("apply.js"), name);
+    assert.deepEqual(await found({ ...files, ...postcss }), at("apply.js"), name);
+    assert.deepEqual(await found({ ...config(`import "./${name}";`), [name]: override }), at(name), name);
+  }
+  // For require(), that is so for every ending but .json, also if an import reads the same file.
+  for (const name of ["setup.csv", "setup.yaml", "setup.CSS", "setup.JSON", "setup.svg"]) {
+    const files = { [name]: 'require("./apply.js");\n', "apply.js": override };
+    assert.deepEqual(await found({ "remotion.config.js": `require("./${name}");\n`, ...files }), at("apply.js"), name);
+    assert.deepEqual(await found({ ...config(`import "./${name}";\nrequire("./${name}");`), ...files }), at("apply.js"), name);
+  }
+  // Neither the ending of an import nor an error in another file hides it.
+  for (const ending of ["?x", "#x", "?x#y"]) assert.deepEqual(await found({ ...config(`import "./override.ts${ending}";`), "override.ts": override }), at("override.ts"), ending);
+  assert.deepEqual(await found({ ...config('import "./notes.txt";\nimport "./b";'), "notes.txt": "not code", "b.ts": override }), at("b.ts"));
+  // A circle ends, with and without an override.
+  const circle = { ...config('import "./a";'), ...postcss, "a.ts": 'import "./b";\n' };
+  assert.deepEqual(await found({ ...circle, "b.ts": 'import "./a";\n' }), []);
+  assert.deepEqual(await found({ ...circle, "b.ts": `import "./a"; ${override}` }), at("b.ts"));
+
+  const warning = [["warning", "BV1016", "postcss.config.js", "postcss.config.js", 1]];
+  for (const text of ['import "some-tool";', "import(process.env.TOOL);", 'import "./gone";', 'import "../outside";', "let let;", 'import "./a";', 'import "./notes.txt";', 'import "data:text/javascript,1";', 'import { createRequire } from "node:module";\ncreateRequire(__filename)("./b.js");', 'require("module");', 'import "node:vm";', 'import "child_process";', 'import "node:worker_threads";', 'require("./a.css");', 'import "./a.JSON";']) {
+    const files = { ...config(text), "a.ts": "require(process.env.TOOL);\n", "notes.txt": "not code", "b.js": override, "a.css": "a {}", "a.JSON": '{ "a": 1 }' };
+    assert.deepEqual(await found(files), [], text);
+    assert.deepEqual(await found({ ...files, ...postcss }), warning, text);
+  }
+  succeeded(await run(installSample(tempFolder(t), { ...config('import "some-tool";'), ...postcss }), { ignoreBundlerSettings: true }));
+  // A file that cannot be read is not known either. The user root can read every file.
+  const locked = installSample(tempFolder(t), { ...config('import "./a";'), "a.ts": override, ...postcss });
+  chmodSync(join(locked, "a.ts"), 0);
+  if (process.getuid?.() !== 0) assert.deepEqual((await run(locked)).diagnostics.map(({ severity, code }) => [severity, code]), [["warning", "BV1016"]]);
+  // For the website only: nothing to say.
+  const noCode = { "a.json": '{ "b": 1 }', "a.css": "a {", "a.svg": "<svg/>", "a.woff2": "x", "a.yaml": "a: 1" };
+  assert.deepEqual(await found({ ...config(`import a, { b } from "./a.json";\n${Object.keys(noCode).map((name) => `import "./${name}";`).join("\n")}`), ...noCode, ...postcss }), []);
+  assert.deepEqual(await found({ ...config("path.sep;"), ...postcss }), []);
+  assert.deepEqual(await found({ ...config(["path", "url", "os", "fs", "util"].map((name) => `import "${name}"; require("node:${name}");`).join("\n") + '\nrequire("./a.json");'), "a.json": "{}", ...postcss }), []);
+  assert.deepEqual(await found(postcss), []);
 });
 
 test("a computed import in a dependency is a warning, because it may never run", async (t) => {
@@ -854,6 +902,15 @@ test("a computed import in a dependency is a warning, because it may never run",
   assert.deepEqual(result.diagnostics.map((d) => [d.severity, place(d)]), [
     ["warning", { code: "BV1009", file: "node_modules/commonjs-dep/index.js", line: 2, column: 23 }],
   ]);
+});
+
+test("the advice for Tailwind names the command of each version", async (t) => {
+  // The last two are not CSS, but Tailwind or a plugin of PostCSS takes them.
+  for (const css of ['@import "tailwindcss";', "@tailwind utilities;", ".a { @apply p-4; }", ".a { @apply p-4 }", "@tailwind base;\n.a { &__b { top: 0 } &__c { top: 0 } }"]) {
+    const [error, ...others] = await errorsFor(t, { "src/styles/reset.css": css });
+    assert.deepEqual([error?.code, others.length], ["BV1013", 0], css);
+    assert.match(error?.fix ?? "", /Tailwind 4.* npx @tailwindcss\/cli -i .* -o .*Tailwind 3: npx tailwindcss -i .* --postcss if .*same folder/, css);
+  }
 });
 
 test("the reset of Tailwind 4 is plain CSS and can be imported alone", async (t) => {
