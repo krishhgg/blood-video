@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 53] = [
+priv const WITHOUT_EFFECT: [(str, str); 52] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -34,10 +34,14 @@ priv const WITHOUT_EFFECT: [(str, str); 53] = [
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
-    ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
+    ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
+
+/// The words of `text-wrap-style` that we have. `stable` is for text that somebody edits, and in Chromium the lines are those of
+/// `auto`: recorded on Linux x86-64 with one text in 22 kinds of boxes.
+priv const WRAP_STYLES: [(str, ()); 2] = [("auto", ()), ("stable", ())]
 
 priv fn cascade_from(move start: Style, units: Units) -> Cascade {
     let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.color, start.text.weight)
@@ -176,6 +180,9 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "text-wrap-mode" => c.style.text.wraps = pick(mut v, [("wrap", true), ("nowrap", false)])?,
+        "text-wrap-style" => pick(mut v, WRAP_STYLES)?,
+        "text-wrap" => c.style.text.wraps = read_text_wrap(mut v)?,
 
         // It changes only form controls, and of those only a button is supported. Its own look has a border that is
         // refused, and that look is gone as soon as a project sets the border or the background. `none` is the same
@@ -295,6 +302,26 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
 /// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
 /// the layouts that we have.
 priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
+
+/// Both may be there, in any order. Without a word for the mode it is `wrap`: CSS Text 4, section 5.5. An empty
+/// value does not come here: `bvideo.css` makes it `unset`.
+priv fn read_text_wrap(mut v: Values) -> bool fails { BadValue } {
+    let mode: Option<bool> = .None
+    let has_style = false
+    while !v.is_empty() {
+        if mode.is_none() && v.take_word("wrap") {
+            mode = .Some(true)
+        } else if mode.is_none() && v.take_word("nowrap") {
+            mode = .Some(false)
+        } else if !has_style {
+            pick(mut v, WRAP_STYLES)?
+            has_style = true
+        } else {
+            fail BadValue {}
+        }
+    }
+    mode ?? true
+}
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second

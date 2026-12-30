@@ -88,6 +88,26 @@ test "digits of one width are asked for as in Chromium" {
     assert refusals("font-variant-numeric: ordinal") == ["BV2002"] && refusals("font-variant: small-caps") == ["BV2002"]
 }
 
+test "text-wrap and its parts are read as in Chromium" {
+    provide { std.sys.Host } {
+        let refused = compare_changes("wraps.tsv")?
+        // How these two break lines is not here yet.
+        assert [line.clone() for line in refused if !line.contains("balance") && !line.contains("pretty")] == []
+        assert refused.len() == 144
+    }
+    let found = Findings { list: [] }
+    let wraps: fn(Vec<Style>) -> str = { all => std.text.join(["${s.text.wraps}" for s in all], " ") }
+    // It changes in the middle.
+    let sheet = "@keyframes a { from { text-wrap: wrap } to { text-wrap: nowrap } }"
+    assert wraps(styles_at(sheet, "animation: a 1s linear", [0.0, 490.0, 510.0, 1100.0], mut found)?) == "true true false true"
+    assert wraps(styles_at("", "text-wrap: nowrap; all: initial", [0.0], mut found)?) == "true"
+    assert found.list == []
+    assert refusals("text-wrap: balance") == ["BV2002"] && refusals("text-wrap-style: pretty") == ["BV2002"]
+    // An empty value, which only a variable can give, is `unset`.
+    assert wraps(styles_at("div { text-wrap: nowrap } div { text-wrap: var(--none,) }", "", [0.0], mut found)?) == "true"
+    assert found.list == []
+}
+
 test "short and logical names are read as in Chromium" {
     provide { std.sys.Host } { assert compare_changes("shorthands.tsv")? == [] }
 }
