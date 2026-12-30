@@ -285,7 +285,8 @@ priv fn push_stbl(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool
 priv fn push_roll(mut b: Vec<u8>, packets: u32) {
     let sgpd = start_full(mut b, "sgpd", 1, 0)
     b.push_str("roll")
-    // One entry of 2 bytes: -1, for one packet back.
+    // One entry of 2 bytes: a roll distance of -1, for one packet back. ISO/IEC 14496-12, 8.9 and 10.1, and for AAC
+    // https://developer.apple.com/documentation/quicktime-file-format/sample_group_description_atom
     b.push_u32_be(2)
     b.push_u32_be(1)
     b.push_u16_be(0xFFFF)
