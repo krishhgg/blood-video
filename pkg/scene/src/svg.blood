@@ -433,7 +433,8 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
     ([segment_of(s) for s in bvideo.svg.rect(own.x, own.y, own.width, own.height, .None, .None).segments], .Some(own))
 }
 
-/// Paints the contents of an `<svg>`. It starts at a whole pixel, and is cut off at whole pixels.
+/// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
+/// They are cut off at whole pixels. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
 fn Painter.drawing(mut p: Painter, at: u64) {
     let d = std.mem.take(mut p.boxes[at].drawing)
     if d.marks.is_empty() { return }
@@ -456,11 +457,26 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         let scale = std.f64.min(width / v[2], height / v[3])
         m = [scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale]
     }
-    let start = [1.0f64, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]
+    let (left, top, _, _) = p.edges(at)
+    let (border, padding) = (p.placed[at].border, p.placed[at].padding)
+    let (start_x, start_y) = (left + (border.left + padding.left).to_f64() / 64.0, top + (border.top + padding.top).to_f64() / 64.0)
+    let start = [1.0f64, 0.0, 0.0, 1.0, start_x, start_y]
     p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
-    p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
+    let edge = bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(x.to_f64() - start_x), y: f(y.to_f64() - start_y), width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII }
+    // Round corners are a cut of their own, by the rounded border box less border and padding as they are.
+    let shape = p.shape(at)
+    let is_round = shape.radii != SQUARE_RADII
+    let curve = if is_round { p.under_padding(at, shape, start_x, start_y) } else { edge }
+    let is_double = is_round && curve.rect != edge.rect
+    if is_double { p.push_clip(at, "<svg>", edge) }
+    p.push_clip(at, "<svg>", curve)
     let page = times(p.map(), start)
     let before = p.layers
+    if is_double {
+        // One more than `MOST_OPEN_IN_A_BOX` counts.
+        p.layers += 1
+        p.check_depth(at, "border-radius")
+    }
     for mark in d.marks {
         match mark {
             .Open(opacity) => {
@@ -504,8 +520,18 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         }
     }
     p.layers = before
+    if is_double { p.commands.push(.PopClip) }
     p.commands.push(.PopClip)
     p.commands.push(.PopTransform)
+}
+
+/// The curve of the border box, moved inward by border and padding, as seen from the start of the drawing.
+fn Painter.under_padding(p: Painter, at: u64, shape: bvideo.contract.RoundedRect, start_x: f64, start_y: f64) -> bvideo.contract.RoundedRect {
+    let (b, c) = (p.placed[at].border, p.placed[at].padding)
+    let one: fn(i64, i64) -> f64 = { border, padding => (border + padding).to_f64() / 64.0 }
+    let inner = less(shape, one(b.top, c.top), one(b.right, c.right), one(b.bottom, c.bottom), one(b.left, c.left))
+    let moved = bvideo.contract.Rect { x: f(inner.rect.x.to_f64() - start_x), y: f(inner.rect.y.to_f64() - start_y), width: inner.rect.width, height: inner.rect.height }
+    bvideo.contract.RoundedRect { rect: moved, radii: inner.radii }
 }
 
 /// The outside and the inside of the line around a `<rect>` with sharp corners, if it is upright on the page or turned by 90 degrees.

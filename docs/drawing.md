@@ -254,6 +254,20 @@ The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest 
 
 **Where these rules come from.** The places are from the specification, and the four differences to it were read from recordings. The exact length and the last 0.05 px are our own choice.
 
+### The box of an `<svg>`
+
+An `<svg>` in a page has shadow, background, border and round corners like a `<div>`, and `pkg/scene` sends the same commands for both. For the drawing in it, with "border" and "padding" of one side:
+
+- It **starts** at the corner of the box, rounded to whole pixels, plus border and padding as they are. So with a padding of 2.25 px it starts between two pixels.
+- It is **cut off** at the inside of border and padding, rounded to whole pixels.
+- **Round corners** are a second cut: the round box, less border and padding as they are.
+
+We measured this in local Chrome (Linux arm64). The first two rules fit in 60 of 60 random places with square corners. The next best way to round fitted in 40 of them on one side, and in 4 on the other. The third one came from 60 places with round corners. It fits in 60 of 60 others, to 0.002 px.
+
+360 random boxes of 15 kinds on Linux x86-64, recorded after the rules were fixed, have an SSIM of at least 0.998. The same boxes as an empty `<div>` have that too. Kinds are, for example, a pale border, a padding on each side, `50%` corners, a shadow, a turn, a `skewY` and a `viewBox`. In the 48 square boxes without a turn or a skew, with one plain colour inside, every pixel is equal. With round corners the edge of the cut adds small differences: up to 17 steps where the `<div>` has none, and up to 12 more than the `<div>` where it has some. A skewed cut adds up to 10. `svg-borders.html` in `fixtures/layout` has 31 such boxes.
+
+**Where these rules come from.** That an `<svg>` has a CSS box: [SVG 2](https://www.w3.org/TR/SVG2/render.html#OverflowAndClipProperties) and CSS. The three rules were found by comparing all ways to round once and add once, and then two cuts together.
+
 ### Shadows
 
 [The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.

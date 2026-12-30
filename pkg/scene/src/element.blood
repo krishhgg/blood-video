@@ -89,9 +89,7 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let s = read_style(own ?? [], n.style, move start, mut found, n.source)
-    if n.text == "svg" && (!s.clips || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS || s.background.a > 0.0 || s.gradient.is_some() || s.corners != SQUARE || !s.shadows.is_empty()) {
-        found.error("BV5010", "<svg> with a box", "a padding, a border, a background, round corners, a shadow and `overflow: visible` are not supported on an <svg>", n.source, "Put them on an element around it.")
-    }
+    if n.text == "svg" && !s.clips { found.error("BV5010", "<svg> with overflow: visible", "an <svg> is always cut off at its edge here", n.source, "Remove it, and make the <svg> larger if something of it lies outside.") }
     if holds(LISTS, n.text) { s.text.in_list = true }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
     if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
