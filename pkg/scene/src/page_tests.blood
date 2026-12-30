@@ -365,6 +365,25 @@ test "deep and wide trees are laid out or refused" {
     }
 }
 
+/// Each of these boxes measures its contents once more, and so do those in it. The results are kept, see `Layout.measured`,
+/// so this never takes more than four times the steps of the same boxes without it. In flex rows the steps grow faster than
+/// the depth, but they do so without it too: 66,246 at 250 levels, and 68,987 with it.
+test "nested heights from the contents take few more steps" {
+    let steps: fn(str, u64) -> Option<u64> = { style, levels =>
+        let t = Tree.new()
+        if (try t.apply(operations("${repeated("<div style=\"$style\">", levels)}<div style=\"height: 9px\"></div>${repeated("</div>", levels)}"))).err().is_some() { return .None }
+        let laid = lay_out(t, [], [], 640, 360)
+        if laid.found.list.is_empty() { .Some(laid.work) } else { .None }
+    }
+    for style in ["", "padding: 1px; margin: 2px", "height: 5px", "display: flex; flex-direction: column", "display: flex; flex-direction: column; overflow: hidden", "display: flex", "width: fit-content", "display: flex; flex-direction: column; width: fit-content", "position: absolute"] {
+        for levels in [10u64, 20, 30, 250] {
+            let (plain, with) = (steps(style, levels) ?? 0, steps("min-height: fit-content; $style", levels) ?? 0)
+            let is_few = plain > 0 && with > plain && with <= 4 * plain
+            assert "$style, $levels: $plain $with $is_few" == "$style, $levels: $plain $with true"
+        }
+    }
+}
+
 /// Lays out and paints a page with so many levels. Returns how many boxes it has, or the error.
 priv fn deep_page(open: str, levels: u64) -> str {
     let t = Tree.new()
@@ -378,7 +397,7 @@ priv fn deep_page(open: str, levels: u64) -> str {
 test "the deepest tree fits on the stack of a thread" {
     provide { std.tasks.PoolTasks } {
         // An absolute box after white space or text takes the most stack.
-        for style in ["position: absolute", "", "display: flex", "display: inline-block", "display: inline-flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
+        for style in ["position: absolute", "", "min-height: fit-content", "min-height: fit-content; display: flex; flex-direction: column", "display: flex", "display: inline-block", "display: inline-flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
             for before in ["", " ", "a"] {
                 // Text beside a block has a box of its own.
                 if before == "a" && !style.contains("absolute") { continue }
