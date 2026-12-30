@@ -238,7 +238,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 5430
+        assert letters == 5732
     }
 }
 
@@ -511,11 +511,11 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 77] = [
+priv const PAGES: [str; 78] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
-    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
+    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
     "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",

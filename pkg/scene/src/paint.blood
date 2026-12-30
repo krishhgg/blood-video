@@ -1130,6 +1130,8 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
         match p.boxes[at].paragraph.parts[part] {
             // Clear text too, because it counts for the clips around it.
             .Text { node, .. } => {
+                // A text over several parts comes with its first one.
+                if part > 0 && p.boxes[at].paragraph.parts[part - 1] is .Text { node: before, .. } && before == node { continue }
                 let found = p.lines[at].pieces_of(node)
                 p.work += 1 + found.len()
                 for i in found {
