@@ -1,0 +1,108 @@
+namespace bvideo.scene
+
+/// What is reported for a message with `StylesNow` in it, after a frame with the operations `first`.
+priv fn in_steps(first: Vec<bvideo.contract.Op>, ops: Vec<bvideo.contract.Op>, css: str = "") -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let t = Tree.new()
+    t.apply(first)?
+    let before = lay_out(t, [], [], 640, 360, sheets, true, .Some(0.0)).styled(t)
+    let next = t.apply_from(ops, 0)?
+    while next is .Some(from) {
+        before = styles_between(t, [], [], 640, 360, sheets, 40.0, .Some(before))
+        next = t.apply_from(ops, from)?
+    }
+    let laid = lay_out(t, [], [], 640, 360, sheets, true, .Some(40.0), .Some(before.clone()))
+    let said = laid.found.list.clone()
+    said.append_move(laid.styled(t).transitions_from(before))
+    std.text.join(["${d.code} ${d.feature}: ${d.message.split(" changed")[0]}" for d in said], "; ")
+}
+
+priv const MOVES: str = "transition: opacity 1s; opacity: 0"
+priv const SAID: str = "BV2007 transition: opacity 1s: opacity"
+
+test "an element that is new fades if it changes after its styles were computed" {
+    let shown: Vec<bvideo.contract.Op> = [set(1, "opacity", "1")]
+    assert in_steps([], all_of([div(0, 1, MOVES), [.StylesNow], shown.clone()]))? == SAID
+    assert in_steps([], all_of([div(0, 1, MOVES), shown.clone()]))? == ""
+    assert in_steps([], all_of([div(0, 1, MOVES), shown.clone(), [.StylesNow]]))? == ""
+    // Not displayed then.
+    assert in_steps([], all_of([div(0, 1, "$MOVES; display: none"), [.StylesNow], shown.clone(), [set(1, "display", "block")]]))? == ""
+    // Still outside of the tree then.
+    assert in_steps([], [.Create { id: 1, tag: "div", source: .None }, set(1, "transition", "opacity 1s"), set(1, "opacity", "0"), .StylesNow, set(1, "opacity", "1"), .Insert { parent: 0, id: 1, before: 0 }])? == ""
+    // The latest one counts.
+    assert in_steps([], all_of([div(0, 1, MOVES), [.StylesNow], shown.clone(), [.StylesNow], [set(1, "opacity", "0")]]))? == ""
+    assert in_steps([], all_of([div(0, 1, MOVES), [.StylesNow], div(0, 2, ""), [.StylesNow], shown.clone()]))? == SAID
+}
+
+test "an element that was there keeps what it had if a transition starts" {
+    let one = div(0, 1, MOVES)
+    // It starts before the new styles, and is at its first value there.
+    assert in_steps(one, [set(1, "opacity", "1"), .StylesNow])? == SAID
+    assert in_steps(one, [set(1, "opacity", "1"), .StylesNow, set(1, "opacity", "0.5")])? == SAID
+    assert in_steps(one, [set(1, "opacity", "1"), .StylesNow, set(1, "opacity", "0")])? == ""
+    // Without a transition the value of that moment counts, and the change after it is another one.
+    let still = div(0, 1, "opacity: 1")
+    let turned_on: Vec<bvideo.contract.Op> = [set(1, "opacity", "0"), .StylesNow, set(1, "transition", "opacity 1s"), set(1, "opacity", "1")]
+    assert in_steps(still, turned_on)? == SAID
+    assert in_steps(still, [set(1, "opacity", "0"), set(1, "transition", "opacity 1s"), set(1, "opacity", "1")])? == ""
+    // For each property by itself.
+    assert in_steps(div(0, 1, "$MOVES; width: 1px"), [set(1, "width", "5px"), .StylesNow, set(1, "transition", "width 1s"), set(1, "width", "1px")])? == "BV2007 transition: width 1s: width"
+}
+
+test "an element that was moved starts from the styles after the move" {
+    // docs/contracts/scene-ops.md: a moved node counts as new, and so does everything inside it.
+    for inner in [1u32, 3] {
+        let two = all_of([div(0, 1, if inner == 1 { MOVES } else { "" }), if inner == 3 { div(1, 3, MOVES) } else { [] }, div(0, 2, "")])
+        let move_it: Vec<bvideo.contract.Op> = [.Insert { parent: 0, id: 1, before: 0 }]
+        let shown: Vec<bvideo.contract.Op> = [set(inner, "opacity", "1")]
+        assert in_steps(two, all_of([move_it.clone(), shown.clone(), [.StylesNow]]))? == ""
+        assert in_steps(two, all_of([move_it.clone(), [.StylesNow], shown.clone()]))? == SAID
+        assert in_steps(two, all_of([shown.clone(), [.StylesNow], move_it.clone()]))? == ""
+        // The one that others moved past keeps what it had.
+        assert in_steps(two, all_of([[.Insert { parent: 0, id: 2, before: 1 }], shown.clone(), [.StylesNow]]))? == SAID
+    }
+}
+
+test "an error in the middle of a frame is reported if a transition could start there" {
+    let wrong = "opacity: 0; width: 1cqw"
+    let ops = all_of([div(0, 1, wrong), [.StylesNow, set(1, "width", "5px")]])
+    assert in_steps([], ops)? == ""
+    let said = in_steps([], all_of([ops, [set(1, "transition", "width 1s")]]))?
+    assert if said.contains("1cqw") { "" } else { said } == ""
+}
+
+test "an animation starts once, also with styles in the middle of its first frame" {
+    let css = "@keyframes a { from { opacity: 0 } to { opacity: 1 } }"
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let shown: fn(Laid) -> f64 = { laid => laid.boxes[1].style.opacity }
+    let t = Tree.new()
+    let ops = all_of([div(0, 1, "animation: a 1s linear"), [.StylesNow], [set(1, "width", "5px")]])
+    let from = t.apply_from(ops, 0)? ?? 0
+    let between = styles_between(t, [], [], 640, 360, sheets, 100.0)
+    assert t.apply_from(ops, from)?.is_none()
+    let first = lay_out(t, [], [], 640, 360, sheets, true, .Some(100.0), .Some(between))
+    assert first.found.list == []
+    assert shown(first) == 0.0
+    let second = lay_out(t, [], [], 640, 360, sheets, true, .Some(600.0), .Some(first.styled(t)))
+    assert shown(second) == 0.5
+}
+
+test "a message with StylesNow goes on where it stopped" {
+    let ops = all_of([div(0, 1, ""), [.StylesNow, .StylesNow], div(1, 2, "")])
+    let t = Tree.new()
+    let first = t.apply_from(ops, 0)?
+    let second = t.apply_from(ops, first ?? 0)?
+    assert "${first ?? 0} ${second ?? 0}" == "3 4"
+    // Nothing else can come in between.
+    let other = Tree.new()
+    let _ = other.apply_from(ops, 0)?
+    assert (try other.apply([])) == .Err(BadScene { op: 0, problem: .Broken })
+    assert t.apply_from(ops, second ?? 0)?.is_none()
+    t.apply([.Remove { id: 1 }])?
+    assert t.len() == 1
+    // A node that stays outside is an error at the end only.
+    let left = Tree.new()
+    let open: Vec<bvideo.contract.Op> = [.Create { id: 1, tag: "div", source: .None }, .StylesNow]
+    assert left.apply_from(open, 0)? == .Some(2)
+    assert (try left.apply_from(open, 2)) == .Err(BadScene { op: 2, problem: .LeftOutside })
+}

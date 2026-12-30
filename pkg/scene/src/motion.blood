@@ -405,10 +405,30 @@ priv fn declaration_text(shorthand: str, name: str, n: Node, w: bvideo.css.Winne
 /// The computed styles of the elements of one frame, for the next one.
 ///
 /// `order` has their places in the order of the page. The places themselves depend on which frames came before.
-pub struct Styled { priv elements: Map<u64, Kept>, priv order: Vec<u64>, priv outside: Vec<Style> }
+/// `errors` are those of a moment in the middle of a frame, see [[styles_between]].
+pub struct Styled { priv elements: Map<u64, Kept>, priv order: Vec<u64>, priv outside: Vec<Style>, priv errors: Vec<bvideo.contract.Diagnostic> = [] }
 
 /// `since` is the number of the last insertion that has moved the element.
 priv struct Kept { since: u64, style: Style, source: Option<bvideo.contract.SourcePos> }
+
+/// A transition that starts between `before` and these styles is at its first value now, and so is what is shown. For
+/// every other property the value of now counts: the element is new, or nothing moves it there.
+fn Styled.keep_started(mut now: Styled, before: Styled) {
+    for i in 0..std.num.min(before.outside.len(), now.outside.len()) { put_back(before.outside[i], mut now.outside[i]) }
+    for place in now.order {
+        let .Some(old) = before.elements.lookup(place) else { continue }
+        let .Some(new) = now.elements.remove(place) else { continue }
+        if old.since == new.since { put_back(old.style, mut new.style) }
+        now.elements.insert(place, move new)
+    }
+}
+
+priv fn put_back(from: Style, mut to: Style) {
+    for name in started(from, to) { copy_value(name, from, mut to) catch { UnknownProperty {} => {} } }
+}
+
+/// Whether any later change could start a transition.
+fn Styled.can_start(s: Styled) -> bool { s.outside.any({ one => can_move(one) }) || s.order.any({ place => s.elements.lookup(place).map_or(false, { move kept => can_move(kept.style) }) }) }
 
 /// Whether an element of the frame has a transition that a change could start.
 pub fn Laid.has_transitions(l: Laid) -> bool { !l.moving().is_empty() }
@@ -496,6 +516,8 @@ pub fn Styled.transitions_from(after: Styled, before: Styled) -> Vec<bvideo.cont
         let (.Some(old), .Some(new)) = (before.elements.lookup(place), after.elements.lookup(place)) else { continue }
         if old.since == new.since { report_start(old.style, new.style, new.source, mut found) }
     }
+    // A transition could start from one of the styles with an error.
+    if after.can_start() { for d in before.errors { found.list.push(d.clone()) } }
     found.list
 }
 
