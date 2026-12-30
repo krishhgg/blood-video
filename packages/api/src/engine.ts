@@ -163,8 +163,9 @@ function collect() {
 }
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
-function start(next: Request): void {
+function start(given: Request): void {
   check();
+  const next = copyOf(given);
   // Before anything changes. Only the list may leave them out.
   if (next.kind !== "list" || next.props !== undefined) checkInputProps(next.props);
   request = next;
@@ -176,6 +177,15 @@ function start(next: Request): void {
   if (mounted && mounted.key !== keyOf(next)) unmount();
   if (stillLoading || leaving) finished = false;
   else begin(next);
+}
+/** Reads each field once. A getter could give the check one value and the frame another. */
+function copyOf(given: Request): Request {
+  if (given.kind === "list") {
+    const { props } = given;
+    return props === undefined ? { kind: "list" } : { kind: "list", props };
+  }
+  const { composition, props, frame } = given;
+  return { kind: "frame", composition, props, frame };
 }
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
