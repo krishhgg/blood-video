@@ -1,10 +1,29 @@
 # Fonts of the computer
 
-A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This folder has the rules by which Chromium does that on Linux, and the recordings that check them. The renderer does not use them yet: such a text is still an error.
+A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This package chooses one by the rules of Chromium on Linux. The renderer does not use it yet: such a text is still an error.
+
+## Use
+
+```blood
+provide { bvideo.sysfont.Library } {
+    let fonts = bvideo.sysfont.Fonts.open()?       // reads the list once
+    defer bvideo.sysfont.Fonts.close(move fonts)
+    match fonts.choose(question)? {
+        .Has { place } => ..,         // a font of the project, or `fonts.all()[font]` with its path and index
+        .Box { place } => ..,         // no font has the character
+        .Unsure { font, why } => ..,  // the rules name no font: report it
+        .NoFont => ..,
+    }
+}
+```
+
+fontconfig is the library that knows the installed fonts on Linux. `c/fonts.c` loads the computer's own one while the program runs. Nothing of it is in a build. If it is missing, `open` fails and says so. The same holds on macOS, where we have no rules yet. One lock guards all calls, so several threads may ask.
+
+The answer can name a font that our font code cannot read, such as one with CFF outlines or a variable one. That is for the caller to report.
 
 ## The rules
 
-`testdata/rules.mjs` has them as code. fontconfig is the library that knows the installed fonts on Linux. We ask it, as Chromium does, and never guess its answer.
+`src/choose.blood` has them for the renderer, and `testdata/rules.mjs` for the recorder. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
 
 1. **A name.** fontconfig is asked for the name with weight and slant. Its answer counts only if it is a font of that family, or of a twin with the same widths: Arial, Helvetica, Arimo and Liberation Sans; Times New Roman, Times, Tinos and Liberation Serif; Courier New, Courier, Cousine and Liberation Mono; Calibri and Carlito; Cambria and Caladea. Otherwise the next name is asked. For `monospace`, `sans` and `serif`, also in quotes, each answer counts.
 2. **Weights** between two that fontconfig knows lie on a straight line and are rounded down.
@@ -40,7 +59,7 @@ The first version was general knowledge, source unknown. It was wrong in several
 - fontconfig's user manual: patterns, names of the weights, sorted lists
 - fontconfig's settings file `30-metric-aliases.conf`: which families are twins
 - CSS Fonts 4: weights and generic names
-- Unicode: the two emoji properties, and what a character is made of
+- Unicode: the two emoji properties (17.0, the same characters as in Chromium 161), and what a character is made of
 
 ## The checks
 
@@ -60,7 +79,7 @@ So the last check missed its pass line by 3 rows. All three ask for a slanted `â
 
 arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was recorded on both.
 
-`testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` compares it with the rules.
+`testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
 
 ## Record again
 

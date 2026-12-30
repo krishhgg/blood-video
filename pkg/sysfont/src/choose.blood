@@ -1,0 +1,280 @@
+/// How Chromium chooses a font of the computer. README.md has the rules in words, with their origin, and the recordings
+/// that check them. `testdata/rules.mjs` has them for the recorder.
+namespace bvideo.sysfont
+
+/// One entry of a `font-family`.
+@derive(Eq, Show)
+pub enum Listed {
+    /// A family that the project has loaded: whether its font has the character, and whether it has all parts of one of
+    /// `Question.made_of`.
+    Project { has: bool, has_parts: bool }
+    /// A name, in quotes or not.
+    Name { name: str }
+    /// A generic name, without quotes.
+    Generic { name: str }
+}
+
+pub struct Question {
+    pub families: Vec<Listed>
+    /// As in CSS, from 1 to 1000.
+    pub weight: f64
+    /// `italic` or `oblique`.
+    pub is_slanted: bool
+    pub character: u32
+    /// What Unicode makes the character of: each entry has all the characters that can stand for it together. Empty for most.
+    /// U+2011 can be made of U+2010.
+    pub made_of: Vec<Vec<u32>>
+}
+
+@derive(Copy, Eq, Show)
+pub enum Place {
+    /// The project's font at this place of `Question.families`.
+    Project { listed: u64 }
+    /// A font of the computer, by its number in [[Fonts.all]].
+    Computer { font: u32 }
+}
+
+@derive(Eq, Show)
+pub enum Choice {
+    /// This font has the character.
+    Has { place: Place }
+    /// No font has it. Chromium draws the box for a missing character of this font.
+    Box { place: Place }
+    /// We do not know what Chromium does. `why` is a part of a sentence about `font`.
+    Unsure { font: Place, why: str }
+    /// There is no font at all.
+    NoFont
+}
+
+/// What the rules ask about the installed fonts. A font is its number in the list.
+service Source {
+    /// The best font for a family. A weight is on fontconfig's scale.
+    fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error }
+    /// The best one for the family `emoji` that has colours, if fontconfig can.
+    fn best_emoji() -> Option<u32> fails { Error }
+    fn has(font: u32, character: u32) -> bool
+    /// Whether a slanted font says in its file that it is one.
+    fn is_marked_slanted(font: u32) -> bool fails { Error }
+}
+
+layer Source.Live(handle: u64, fonts: [Font]): Source needs { Library, std.sys.Fs } {
+    fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error } {
+        number(Library.match_font(handle, std.bytes.of_str(family), weight, slant, 0))?
+    }
+    fn best_emoji() -> Option<u32> fails { Error } { number(Library.match_font(handle, std.bytes.of_str("emoji"), -1, 0, 1))? }
+    fn has(font: u32, character: u32) -> bool { Library.has(handle, font, character) != 0 }
+    fn is_marked_slanted(font: u32) -> bool fails { Error } {
+        let f = fonts[font.to_u64()]
+        let bytes = try { std.sys.Fs.read(f.path)? } catch { std.sys.IoError { .. } => fail Error.BadFile { path: f.path.clone() } }
+        let .Some(is_marked) = marked_slanted(bytes, f.index) else { fail Error.BadFile { path: f.path.clone() } }
+        is_marked
+    }
+}
+
+priv fn number(found: i64) -> Option<u32> fails { Error } {
+    if found == NONE { return .None }
+    if found < 0 { fail Error.BadFont { reason: "a question for a font failed" } }
+    .Some(found.to_u32())
+}
+
+/// The font for a character.
+pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library, std.sys.Fs } fails { Error } {
+    provide { Source.Live(f.handle, f.fonts.view_of()) } { choose(q, f.fonts, f.sorted, f.emoji)? }
+}
+
+/// Families with letters of the same widths, from the list in fontconfig's settings file 30-metric-aliases.conf. Chromium takes
+/// one for another.
+priv const TWINS: [[str; 4]; 5] = [
+    ["arial", "helvetica", "arimo", "liberation sans"],
+    ["times new roman", "times", "tinos", "liberation serif"],
+    ["courier new", "courier", "cousine", "liberation mono"],
+    ["calibri", "carlito", "", ""],
+    ["cambria", "caladea", "", ""]
+]
+
+/// CSS weights and what fontconfig calls them, from the names that both have (fontconfig's user manual, CSS Fonts 4).
+priv const WEIGHTS: [(f64, f64); 12] = [
+    (100.0, 0.0), (200.0, 40.0), (300.0, 50.0), (350.0, 55.0), (380.0, 75.0), (400.0, 80.0), (500.0, 100.0), (600.0, 180.0),
+    (700.0, 200.0), (800.0, 205.0), (900.0, 210.0), (1000.0, 215.0)
+]
+
+/// A CSS weight on fontconfig's scale: on straight lines between the names, and rounded down.
+fn weight_of(css: f64) -> i32 {
+    if css <= 100.0 { return 0 }
+    for i in 1..WEIGHTS.len() {
+        let ((a, x), (b, y)) = (WEIGHTS[i - 1], WEIGHTS[i])
+        if css <= b { return std.f64.floor(x + (css - a) * (y - x) / (b - a)).to_i32() }
+    }
+    215
+}
+
+/// Chromium takes no font of another format.
+priv fn is_usable(f: Font) -> bool { f.format == "TrueType" || f.format == "CFF" }
+
+priv fn is_of(f: Font, family: str) -> bool { f.families.any { name => std.text.eq_fold(name, family) } }
+
+priv fn share_family(a: Font, b: Font) -> bool { a.families.any { name => is_of(b, name) } }
+
+/// The same without regard to spaces, as fontconfig compares names.
+priv fn share_letters(a: Font, b: Font) -> bool {
+    a.families.any { x => b.families.any { y => std.text.eq_fold(x.replace(" ", ""), y.replace(" ", "")) } }
+}
+
+/// Why nothing is certain about a named font, if so. Chromium takes a family that was missing once as missing for all later text of
+/// the page. That can happen if fontconfig's best font for another weight is of a format that it does not take, or has another name.
+priv fn doubt(f: Font, all: [Font]) -> Option<str> {
+    for other in all {
+        if !share_family(f, other) {
+            if share_letters(f, other) { return .Some("another installed family has the same name apart from spaces") }
+        } else if !is_usable(other) && !all.any({ g => is_usable(g) && share_family(f, g) && g.weight == other.weight && g.slant == other.slant }) {
+            return .Some("some weights of its family are only installed in a format that browsers do not take")
+        }
+    }
+    .None
+}
+
+/// A usable font for a family.
+priv fn best(all: [Font], family: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    let .Some(n) = Source.best(family, weight, slant)? else { return .None }
+    if is_usable(all[n.to_u64()]) { .Some(n) } else { .None }
+}
+
+/// The font for a name, if fontconfig's best one is of that family or of a twin.
+priv fn named(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    if std.text.eq_fold(name, "system-ui") { return best(all, "sans", weight, slant)? }
+    let .Some(n) = best(all, name, weight, slant)? else { return .None }
+    // Names to which fontconfig itself gives a meaning. `sans-serif` is not one of them.
+    if ["monospace", "sans", "serif"].any({ known => std.text.eq_fold(known, name) }) { return .Some(n) }
+    let f = all[n.to_u64()]
+    if is_of(f, name) { return .Some(n) }
+    for twins in TWINS {
+        if twins.any({ t => std.text.eq_fold(t, name) }) && twins.any({ t => t != "" && is_of(f, t) }) { return .Some(n) }
+    }
+    .None
+}
+
+priv fn colour_font(all: [Font]) -> Option<u32> needs { Source } fails { Error } {
+    let .Some(n) = Source.best_emoji()? else { return .None }
+    let f = all[n.to_u64()]
+    if f.is_coloured && is_usable(f) { .Some(n) } else { .None }
+}
+
+priv fn generic(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    match name {
+        "sans-serif" => if named(all, "Arial", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "sans-serif", weight, slant)? },
+        "serif" => if named(all, "Times New Roman", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "serif", weight, slant)? },
+        "monospace" => best(all, "monospace", weight, slant)?,
+        "emoji" => colour_font(all)?,
+        // `system-ui`, and all others, which count as names.
+        _ => named(all, name, weight, slant)?,
+    }
+}
+
+priv fn is_known_generic(entry: Listed) -> bool {
+    match entry {
+        .Generic { name } => name == "sans-serif" || name == "serif" || name == "monospace" || name == "system-ui",
+        _ => false,
+    }
+}
+
+/// The first font of a sorted list that has the character.
+priv fn first_with(all: [Font], sorted: [u32], c: u32) -> Option<u32> needs { Source } {
+    for n in sorted {
+        if is_usable(all[n.to_u64()]) && Source.has(n, c) { return .Some(n) }
+    }
+    .None
+}
+
+/// Whether a font has all parts of one way to make the character.
+priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
+    for parts in q.made_of {
+        let has_all = true
+        for c in parts { if !Source.has(n, c) { has_all = false } }
+        if has_all { return true }
+    }
+    false
+}
+
+fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs { Source } fails { Error } {
+    let c = q.character
+    let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
+    let places = Vec.new<Place>()
+    for i in 0..q.families.len() {
+        let found = match q.families[i] {
+            .Project { .. } => { places.push(.Project { listed: i }); continue },
+            .Name { name } => named(all, name, weight, slant)?,
+            .Generic { name } => generic(all, name, weight, slant)?,
+        }
+        if found is .Some(font) { places.push(.Computer { font }) }
+    }
+    // After the list comes the browser's standard font.
+    let standard = named(all, "Times New Roman", weight, slant)?
+    if standard is .None && !q.families.any({ entry => is_known_generic(entry) }) { standard = best(all, "sans", weight, slant)? }
+    if standard is .Some(font) { places.push(.Computer { font }) }
+
+    for place in places {
+        if place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
+    }
+    for place in places {
+        let (has, makes) = match place {
+            .Project { listed } => match q.families[listed] {
+                .Project { has, has_parts } => (has, has_parts),
+                _ => (false, false),
+            },
+            .Computer { font } => (Source.has(font, c), has_parts(q, font)),
+        }
+        if has { return .Has { place } }
+        if makes { return .Unsure { font: place, why: "it lacks the character, and a browser may make it from others that it has" } }
+    }
+
+    let is_bold = q.weight >= 600.0
+    if (is_bold || q.is_slanted) && !is_emoji(c) && q.families.len() > 0 {
+        // The first name again, upright and regular. A generic one counts like a name in quotes here.
+        let again = match q.families[0] {
+            .Project { .. } => Option.None<u32>,
+            .Name { name } => named(all, name, 80, 0)?,
+            .Generic { name } => named(all, name, 80, 0)?,
+        }
+        if again is .Some(font) && Source.has(font, c) { return .Has { place: .Computer { font } } }
+    }
+    let other = if is_emoji(c) { first_with(all, emoji, c) } else { Option.None<u32> }
+    if other is .None { other = first_with(all, sorted, c) }
+    let .Some(font) = other else {
+        if places.len() == 0 { return .NoFont }
+        return .Box { place: places[0] }
+    }
+    let plain = Choice.Has { place: .Computer { font } }
+    if !is_bold && !q.is_slanted { return plain }
+    // One of the same family, if it is as bold and as slanted as the text. Other weights than bold count for nothing here.
+    let .Some(styled) = best(all, all[font.to_u64()].families[0], weight, slant)? else { return plain }
+    let f = all[styled.to_u64()]
+    let fits = share_family(f, all[font.to_u64()]) && (!is_bold || f.weight >= 180.0) && (!q.is_slanted || f.slant > 0) && Source.has(styled, c)
+    if !fits { return plain }
+    if q.is_slanted && !Source.is_marked_slanted(styled)? {
+        return .Unsure { font: .Computer { font: styled }, why: "it is installed as a slanted font, but does not say so in its file" }
+    }
+    .Has { place: .Computer { font: styled } }
+}
+
+/// Whether a font file says that the font is slanted, in `macStyle` of its table `head` or in `fsSelection` of `OS/2` (OpenType).
+/// None if the file has no such tables.
+fn marked_slanted(file: [u8], index: u32) -> Option<bool> {
+    let start = if tag(file, 0) == 0x74746366 { u32_at(file, 12 + 4 * (index & 0xFFFF).to_u64())?.to_u64() } else { 0u64 }
+    let (head, os2) = (Option.None<u64>, Option.None<u64>)
+    for i in 0..u16_at(file, start + 4)?.to_u64() {
+        let at = start + 12 + 16 * i
+        if tag(file, at) == 0x68656164 { head = .Some(u32_at(file, at + 8)?.to_u64()) }
+        if tag(file, at) == 0x4F532F32 { os2 = .Some(u32_at(file, at + 8)?.to_u64()) }
+    }
+    .Some(u16_at(file, head? + 44)? & 2 != 0 || u16_at(file, os2? + 62)? & 1 != 0)
+}
+
+priv fn u16_at(b: [u8], at: u64) -> Option<u32> {
+    if b.len() < 2 || at > b.len() - 2 { return .None }
+    .Some(b[at].to_u32() << 8 | b[at + 1].to_u32())
+}
+
+priv fn u32_at(b: [u8], at: u64) -> Option<u32> { .Some(u16_at(b, at)? << 16 | u16_at(b, at + 2)?) }
+
+/// 0 outside the file.
+priv fn tag(b: [u8], at: u64) -> u32 { u32_at(b, at) ?? 0 }

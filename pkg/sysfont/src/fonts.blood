@@ -1,0 +1,120 @@
+/// The fonts that are installed on the computer.
+namespace bvideo.sysfont
+
+/// A font as fontconfig describes it. A file can hold several.
+@derive(Eq, Show)
+pub struct Font {
+    /// The first one is its usual name.
+    pub families: Vec<str>
+    /// Its PostScript name. Empty for a variable font.
+    pub name: str
+    /// As fontconfig says it, such as `TrueType`, `CFF` or `Type 1`.
+    pub format: str
+    pub path: str
+    /// Which font of the file. Above 0xFFFF it is a named instance of a variable font.
+    pub index: u32
+    /// On fontconfig's scale: 80 is regular, 200 bold. -1 for a variable font without a weight of its own.
+    pub weight: f64
+    /// 0 is upright, 100 italic, 110 oblique.
+    pub slant: i32
+    pub is_coloured: bool
+    pub is_variable: bool
+}
+
+@derive(Eq, Show)
+pub enum Error {
+    /// We only know how a browser chooses fonts on Linux.
+    NotLinux
+    /// `libfontconfig.so.1` is not there, or cannot be loaded.
+    NoLibrary
+    /// It lacks a function that we call.
+    OldLibrary
+    /// It could not read its settings.
+    BadSettings
+    OutOfMemory
+    /// It described a font in a way that we cannot use.
+    BadFont { reason: str }
+    /// A font file could not be read.
+    BadFile { path: str }
+}
+
+/// All installed fonts, read once. End it with [[Fonts.close]].
+pub linear struct Fonts {
+    priv handle: u64
+    priv fonts: Vec<Font>
+    /// Fontconfig's sorted lists without a family, and for the family `emoji`.
+    priv sorted: Vec<u32>
+    priv emoji: Vec<u32>
+}
+
+/// Reads the list with the settings of the computer.
+pub fn Fonts.open() -> Fonts needs { Library } fails { Error } { Fonts.open_with("")? }
+
+/// The same with another settings file.
+pub fn Fonts.open_with(settings: str) -> Fonts needs { Library } fails { Error } {
+    let problem = 0i32
+    let handle = Library.open(std.bytes.of_str(settings), mut problem)
+    if handle == 0 {
+        match problem {
+            NOT_LINUX => fail Error.NotLinux,
+            NO_LIBRARY => fail Error.NoLibrary,
+            OLD_LIBRARY => fail Error.OldLibrary,
+            BAD_CONFIG => fail Error.BadSettings,
+            OUT_OF_MEMORY => fail Error.OutOfMemory,
+            _ => fail Error.BadFont { reason: "a font has no file or no family" },
+        }
+    }
+    errdefer Library.close(handle)
+    let fonts = Vec.new<Font>()
+    for i in 0..Library.count(handle) { fonts.push(read_font(handle, i)?) }
+    let sorted = sorted_for(handle, "")?
+    let emoji = sorted_for(handle, "emoji")?
+    Fonts { handle, fonts, sorted, emoji }
+}
+
+pub fn Fonts.close(move f: Fonts) needs { Library } {
+    let Fonts { handle, .. } = move f
+    Library.close(handle)
+}
+
+/// The version of fontconfig, as 21500 for 2.15.0.
+pub fn Fonts.version(f: Fonts) -> i32 needs { Library } { Library.version(f.handle) }
+
+/// Every font. A [[Place]] has a number of this list.
+pub fn Fonts.all(f: Fonts) -> [Font] { f.fonts.view_of() }
+
+priv fn read_font(handle: u64, i: u32) -> Font needs { Library } fails { Error } {
+    let raw = RawFont {}
+    if Library.font(handle, i, mut raw) == 0 || raw.index < 0 { fail Error.BadFont { reason: "a font has no number" } }
+    let bytes = Vec.filled<u8>(raw.text_len, 0)
+    if Library.text(handle, i, mut bytes) != raw.text_len { fail Error.BadFont { reason: "the text of a font changed" } }
+    let text = try { std.text.from_utf8_slice(bytes)? } catch {
+        std.Malformed { .. } => fail Error.BadFont { reason: "a name or path is not UTF-8" },
+    }
+    // Each part has a zero byte after it.
+    let parts = text.split("\0")
+    if parts.len() < 5 { fail Error.BadFont { reason: "a font has no family" } }
+    Font {
+        families: parts.slice(3, parts.len() - 1),
+        name: parts[0].clone(),
+        format: parts[1].clone(),
+        path: parts[2].clone(),
+        index: raw.index.to_u32(),
+        weight: raw.weight,
+        slant: raw.slant,
+        is_coloured: raw.color != 0,
+        is_variable: raw.variable != 0,
+    }
+}
+
+priv fn sorted_for(handle: u64, family: str) -> Vec<u32> needs { Library } fails { Error } {
+    let count = Library.sort(handle, std.bytes.of_str(family))
+    if count < 0 { fail Error.BadFont { reason: "the fonts cannot be sorted" } }
+    let out = Vec.new<u32>()
+    for i in 0..count.to_u64() {
+        let n = Library.sorted(handle, i)
+        if n < 0 { fail Error.BadFont { reason: "the sorted list changed" } }
+        out.push(n.to_u32())
+    }
+    out
+}
