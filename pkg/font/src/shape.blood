@@ -9,6 +9,8 @@ pub struct ShapeOptions {
     /// contextual alternates, as browsers do in both cases. `no-common-ligatures` leaves those on,
     /// so it needs an option that is not here yet.
     pub ligatures: bool = true
+    /// `font-variant-numeric: tabular-nums`, which turns on the feature `tnum`. A font without it keeps its digits.
+    pub tabular_numbers: bool = false
     /// The nearest `lang` attribute. Without one it counts as English, as in a Chromium that runs
     /// in English.
     pub language: Option<Language> = .None
@@ -103,15 +105,35 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
 
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0 })
     let done: Vec<u32> = []
-    for c in chars {
-        if lists(done, c.script) { continue }
-        done.push(c.script)
-        if is_foreign(c.script) { refuse_rules_for(f, c.script, chars, mut work.left)? }
-        let (line, starters) = line_of(chars, c.script)
-        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work.left)?
+    // Reading a rule can change the characters, so their scripts are listed first.
+    for script in [c.script for c in chars] {
+        if lists(done, script) { continue }
+        done.push(script)
+        if is_foreign(script) { refuse_rules_for(f, script, chars, mut work.left)? }
+        let (line, starters) = line_of(chars, script)
+        let plan = make_plan(f, if script == COMMON { DFLT } else { script }, options, mut work.left)?
         if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
-        let hit = check_substitutions(f, chars, line, mut starters, plan, mut work.left)?
-        if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
+        check_fractions(chars, line, plan)?
+        for r in plan.substitutions {
+            let .Some(t) = f.gsub else { break }
+            let hit: Option<Hit> = if r.feature == TABULAR {
+                match find_swaps(f, t, r, line, mut starters, mut work.left)? {
+                    .Err(h) => .Some(h),
+                    .Ok(swaps) => {
+                        // All lookups go in the order of the font's list, so the next ones see the new glyphs.
+                        for s in swaps { chars[s.place].glyph = s.glyph }
+                        if !swaps.is_empty() {
+                            let (new_line, new_starters) = line_of(chars, script)
+                            line = move new_line
+                            starters = move new_starters
+                            if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
+                        }
+                        .None
+                    },
+                }
+            } else { find_substitution(f.data, t, f.gdef, [r], line, mut starters, mut work.left)? }
+            if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
+        }
         let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
     }
@@ -351,6 +373,7 @@ priv fn plan_for(f: Font, script: u32, language: Language, options: ShapeOptions
     let plan = Plan { substitutions: [], positions: [], fractions: false, old_kerning: options.kerning && f.kern.is_some(), doubts: [] }
     // Features can share lookups, so switched off ones must go before the lookups are collected.
     let wanted = [w for w in DEFAULT_FEATURES if (options.ligatures || !lists(LIGATURES, w)) && (options.kerning || w != KERN_FEATURE)]
+    if options.tabular_numbers { wanted.push(TABULAR) }
     if f.gsub is .Some(t) {
         plan.fractions = sets_fractions(d, t, script, language, mut work)?
         plan.substitutions = active_rules(d, t, script, language, wanted, mut work)?
@@ -381,18 +404,18 @@ priv fn in_doubt(f: Font, line: Runs, mut starters: Starters, plan: Plan, mut wo
     .None
 }
 
-priv fn check_substitutions(f: Font, chars: [Char], line: Runs, mut starters: Starters, plan: Plan, mut work: u64) -> Option<Hit> fails { Malformed, Unsupported } {
+/// Fails if a browser would set a fraction here.
+priv fn check_fractions(chars: [Char], line: Runs, plan: Plan) fails { Unsupported } {
+    if !plan.fractions { return }
     for (start, end) in line.spans {
         let run = chars[line.places[start]..line.places[start] + end - start]
         for i in 0..run.len() {
-            if run[i].code != 0x2044 || !plan.fractions { continue }
+            if run[i].code != 0x2044 { continue }
             if (i > 0 && is_digit(run[i - 1])) || (i + 1 < run.len() && is_digit(run[i + 1])) {
                 fail refuse(run[i], .AutomaticFraction, FRACTIONS[0])
             }
         }
     }
-    let .Some(t) = f.gsub else { return .None }
-    find_substitution(f.data, t, f.gdef, plan.substitutions, line, mut starters, mut work)?
 }
 
 priv fn is_digit(c: Char) -> bool { c.code >= '0' && c.code <= '9' }
