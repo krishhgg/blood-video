@@ -15,6 +15,9 @@ import { append, type Container, HostElement, type HostNode, HostText, NO_NODES,
 let commits = 0;
 /** Grows each time React changes the tree. */
 export const commitCount = (): number => commits;
+let changing = false;
+/** While React puts a new tree in place of the last one, there is a mix of both. */
+export const isChanging = (): boolean => changing;
 
 // The parts of React's own tree that we read. React has no function for these questions. react-reconciler is pinned to one version.
 interface Root {
@@ -106,9 +109,13 @@ const reconciler = createReconciler({
     instances.set(node, known);
     return known;
   },
-  prepareForCommit: () => null,
+  prepareForCommit() {
+    changing = true;
+    return null;
+  },
   resetAfterCommit(container: MountContainer) {
     commits++;
+    changing = false;
     // The tree that React has just finished. It becomes the current one right after this.
     const finished = container.root!.current.alternate;
     if (finished === null) return;
