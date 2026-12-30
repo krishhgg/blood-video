@@ -133,7 +133,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `useDelayRender` | The three functions above |
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
-| `getInputProps` | In components, also in the root component. An error at the top of a module, where the props are not known yet. |
+| `getInputProps` | In components, also in the root component. At the top of a module only with a host that gives [`bloodVideo.inputProps`](#input-props), otherwise an error there. |
 | `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
 | `TransitionSeries` | What `Sequence` has |
@@ -312,6 +312,13 @@ Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the Sce
 It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first request: after the timers and fonts from loading, before the first component. From then on, a changed built-in object is a mistake of the project.
 
 It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one, and names the npm package or the project as the one that caused it. The text of the error stays as it was. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
+
+<a id="input-props"></a>**`bloodVideo.inputProps` gives the props of the render before the bundle loads**, so that `getInputProps()` also works at the top of a module, as in Remotion.
+
+- It is the JSON text of an object: what the user passed to the render, without any `defaultProps`. If the user passed nothing, it is `"{}"`. Anything else is a TypeError when the bundle loads.
+- It must be there before the bundle runs. The bundle reads it once and removes it with the global.
+- It holds as long as this bundle runs, because a module may keep what it has read. Every request must bring the same props, in the same order of names. With others, `start()` throws, and `compositions()` and `evaluate()` reject. The bundle could then go on with the right props, but a host may end the context after any such error, as `pkg/js` does. For other props, run the bundle in a new context.
+- Without it, everything works as before, only that `getInputProps()` at the top of a module is BV3003.
 
 **Any other host** uses the global `bloodVideo`:
 

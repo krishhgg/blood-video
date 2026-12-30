@@ -6,8 +6,10 @@ import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, frame, Replayer, shuffled } from "./engine-host.ts";
 
 const script = await bundled(join(import.meta.dirname, "fixtures/input-props/src/index.jsx"));
-async function viewer(realm = bareRealm()) {
-  const host = await load(realm, script);
+const offer = (props: unknown) => `globalThis.asksEarly = true; globalThis.bloodVideo = { inputProps: ${JSON.stringify(JSON.stringify(props))} };`;
+/** `early` are the props that the host gives before the bundle loads. */
+async function viewer(realm = bareRealm(), early?: object) {
+  const host = await load(realm, early === undefined ? script : `${offer(early)} ${script}`);
   const replayer = new Replayer();
   const show = async (composition: string, at: number, props: object) => JSON.parse(replayer.apply((await frame(host, composition, at, props)).bytes).tree()[0]!.text!) as unknown;
   const lengths = async (props?: object) => {
@@ -22,9 +24,9 @@ test("components and the root component get the props of the request", async () 
   const quickjs = await quickJsRealm();
   try {
     for (const { show, lengths } of [await viewer(), await viewer(quickjs)]) {
-      assert.deepEqual(await lengths(), [30, 30, 30]);
-      assert.deepEqual(await lengths({ seconds: 2 }), [60, 60, 60], "other props, another list");
-      assert.deepEqual(await lengths({}), [30, 30, 30]);
+      assert.deepEqual(await lengths(), [30, 30, 30, 30]);
+      assert.deepEqual(await lengths({ seconds: 2 }), [60, 60, 60, 60], "other props, another list");
+      assert.deepEqual(await lengths({}), [30, 30, 30, 30]);
       // Without the default props of the composition, which only the component gets.
       assert.deepEqual(await show("Values", 45, { seconds: 2, title: "given" }), [45, 60, "given", { seconds: 2, title: "given" }]);
       assert.deepEqual(await show("Values", 5, {}), [5, 30, "default", {}]);
@@ -51,4 +53,68 @@ test("1, 4 and 8 workers give the same frames in any order, also if a component 
       else assert.deepEqual(await show("Values", job, props), [job, 30, "given", props], `${count} workers`);
     }
   }
+});
+
+test("a host that gives the props before the bundle loads makes them known at the top of a module", async () => {
+  const quickjs = await quickJsRealm();
+  try {
+    const given = { seconds: 2, list: [1, 2] };
+    for (const { show, lengths } of [await viewer(bareRealm(), given), await viewer(quickjs, given)]) {
+      assert.deepEqual(await lengths(), [60, 60, 60, 60], "a list without props has them too");
+      assert.deepEqual(await show("Early", 3, given), [given, given]);
+      assert.deepEqual(await show("Changes", 3, given), [{ seconds: 2, list: [1, 2, 3], title: "changed" }, given]);
+      assert.deepEqual(await show("Early", 4, given), [given, given]);
+    }
+    assert.deepEqual(await (await viewer(bareRealm(), {})).show("Early", 0, {}), [{}, {}], "none were given");
+  } finally {
+    quickjs.dispose();
+  }
+});
+
+test("then a request with other props is refused, and the next one goes on", async () => {
+  const { show, lengths } = await viewer(bareRealm(), { a: 1, b: 2 });
+  const refused = /other props than bloodVideo\.inputProps/;
+  await assert.rejects(show("Early", 0, { a: 2, b: 2 }), refused);
+  await assert.rejects(show("Early", 0, {}), refused);
+  await assert.rejects(lengths({ b: 2, a: 1 }), refused, "a project can see the order of the names");
+  assert.deepEqual(await show("Early", 0, { a: 1, b: 2 }), [{ a: 1, b: 2 }, { a: 1, b: 2 }]);
+});
+
+test("the text may be written in any way, and must be an object", async () => {
+  const host = await load(bareRealm(), `globalThis.bloodVideo = { inputProps: '{ "a" : 1.0 }' }; ${script}`);
+  assert.equal((await ask(host, { kind: "list", props: '{"a":1}' })).status, "compositions");
+  assert.equal((await ask(host, { kind: "list", props: '{ "a": 1 }' })).status, "compositions");
+  for (const bad of ["{ a: 1 }", "'[1]'", "'null'", "'1'", "null"]) {
+    assert.throws(() => bareRealm().run(`globalThis.bloodVideo = { inputProps: ${bad} }; ${script}`), /must be the JSON text of an object/, bad);
+  }
+});
+
+test("1, 4 and 8 workers give the same frames in any order when a module has read the props", async () => {
+  const props = { list: [1, 2], title: "given" };
+  const jobs = Array.from({ length: 24 }, (_, index) => index);
+  for (const [count, order] of [[1, jobs], [4, shuffled(jobs, 2)], [8, shuffled(jobs, 3)]] as const) {
+    const workers = await Promise.all(Array.from({ length: count }, () => viewer(bareRealm(), props)));
+    for (const [index, job] of order.entries()) {
+      const { show } = workers[index % count]!;
+      if (job % 2 === 0) assert.deepEqual(await show("Changes", job, props), [{ list: [1, 2, 3], title: "changed" }, props], `${count} workers`);
+      else assert.deepEqual(await show("Early", job, props), [props, props], `${count} workers`);
+    }
+  }
+});
+
+test("through connect(), a call with other props rejects, and the next one goes on", async () => {
+  const realm = bareRealm();
+  const offered = `globalThis.asksEarly = true; globalThis.setTimeout = (run) => void Promise.resolve().then(run); let project; const said = [];
+    globalThis.bloodVideo = { inputProps: '{"a":1}', connect: (given) => void (project = given) };`;
+  realm.run(`${offered} ${script}`);
+  await realm.runJobs();
+  realm.run(`(async () => {
+    for (const props of [{ a: 2 }, { a: 1 }]) {
+      await project.compositions({ props }).then((list) => said.push(list.length), (error) => said.push(error.message));
+      await project.evaluate({ composition: "Early", frame: 0, props }).then(({ diagnostics }) => said.push(diagnostics.length), (error) => said.push(error.message));
+    }
+  })()`);
+  for (let i = 0; i < 20 && realm.run("said.length") !== "4"; i++) await realm.runJobs();
+  const other = "This request has other props than bloodVideo.inputProps. Load the bundle again for them.";
+  assert.deepEqual(JSON.parse(realm.run("JSON.stringify(said)")), [other, other, 4, 0]);
 });
