@@ -1,6 +1,6 @@
 // Runs the finished program on whole projects, as a user does.
 //
-//   node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update] [--only TEXT]
 //
 //  - The projects in fixtures/refusals say what is in their expected.json, each with a code and a fix. If an error is
 //    among it, they stop: no folder appears, and frames that had the name stay as they were. If there are only warnings,
@@ -21,6 +21,8 @@
 //  - A loop whose trimAfter is behind the end of its file is an error (BV7003), and no video appears.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
+// --only runs just the parts with this text in their name.
+//
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,9 +32,9 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 import { soundOf, soundProblems } from "../check-video/sound.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false }, only: { type: "string" } } });
 if (positionals.length !== 1) {
-  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update]");
+  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update] [--only TEXT]");
   process.exit(1);
 }
 const program = resolve(positionals[0]);
@@ -41,8 +43,9 @@ const FRAMES = 150;
 const UNSUPPORTED = join(root, "fixtures/title-card/unsupported.json");
 let failed = false;
 
-/** Runs one part. Its problems are printed, and fail the script at the end. */
+/** Runs one part, unless --only names others. Its problems are printed, and fail the script at the end. */
 async function part(name, work) {
+  if (options.only !== undefined && !name.includes(options.only)) return;
   const start = performance.now();
   let problems;
   try {
