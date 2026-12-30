@@ -3,6 +3,7 @@ import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { checkLanguage, compareNames, dateRules, englishDate, numberRules, numberText, sortRules } from "./english.ts";
+import { graphemes } from "./graphemes.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
@@ -500,6 +501,52 @@ function Collator(locales?: unknown, options?: unknown): object {
   return only(COLLATOR, { compare: (a?: unknown, b?: unknown) => compareNames(String(a), String(b), rules, COLLATOR) }, "only compare() is supported here", "Use compare().");
 }
 
+// ---- Intl.Segmenter, only for the characters of a text. https://tc39.es/ecma402/#segmenter-objects
+const SEGMENTER = "Intl.Segmenter()";
+interface Segment {
+  segment: string;
+  index: number;
+  input: string;
+}
+function Segmenter(locales?: unknown, options?: unknown): object {
+  if (new.target === undefined) throw new TypeError("Constructor Intl.Segmenter requires 'new'");
+  // The language decides nothing here, so none is needed, and there is no warning. In Chrome it is the same, see test/observed-graphemes.json.
+  for (const code of Array.isArray(locales) ? (locales as unknown[]) : locales === undefined ? [] : [locales]) {
+    if (typeof code !== "string" || !/^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?$/i.test(code)) refuse("browserGlobal", `${SEGMENTER} for ${typeof code === "string" ? `"${code}"` : typeof code}`, "only simple language codes are supported", 'Use a code such as "en" or "pt-BR", or none.');
+  }
+  if (options !== undefined && Object(options) !== options) throw new TypeError("Incorrect options information provided");
+  const { localeMatcher = "best fit", granularity = "grapheme" } = (options ?? {}) as Record<string, unknown>;
+  for (const [name, value, known] of [["localeMatcher", localeMatcher, ["lookup", "best fit"]], ["granularity", granularity, ["grapheme", "word", "sentence"]]] as const) {
+    if (!(known as readonly string[]).includes(String(value))) throw new RangeError(`Value ${String(value)} out of range for Intl.Segmenter options property ${name}`);
+  }
+  const segment = (text?: unknown) => {
+    // Some projects make one at the top of a file and never use it in the film, so only the use is an error.
+    if (String(granularity) !== "grapheme") refuse("browserGlobal", `${SEGMENTER}.segment() with the granularity "${String(granularity)}"`, 'only "grapheme" is supported', "Split the text yourself, or pass the parts in as a prop.");
+    return segmentsOf(String(text));
+  };
+  return only(SEGMENTER, { segment }, "only segment() is supported here", "Use segment().");
+}
+function segmentsOf(input: string): object {
+  const feature = `${SEGMENTER}.segment()`;
+  let index = 0;
+  const all = graphemes(input, feature).map((segment): Segment => {
+    const one = { segment, index, input };
+    index += segment.length;
+    return one;
+  });
+  const known = {
+    containing(at?: unknown): Segment | undefined {
+      const place = Math.trunc(Number(at)) || 0;
+      const found = all.find((one) => place >= one.index && place < one.index + one.segment.length);
+      return found && { ...found };
+    },
+    *[Symbol.iterator](): Generator<Segment> {
+      for (const one of all) yield { ...one };
+    },
+  };
+  return only(feature, known, "only a loop over it and containing() are supported", "Use Array.from() or a loop.");
+}
+
 // ---- Fonts. The engine loads the file and says whether it worked.
 
 export interface FontRequest {
@@ -789,7 +836,7 @@ export function installEnvironment(): void {
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
-    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported."), DateTimeFormat: only("Intl.DateTimeFormat", DateTimeFormat, NO_LOCALE, "Only the constructor is supported."), Collator: only("Intl.Collator", Collator, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported."), DateTimeFormat: only("Intl.DateTimeFormat", DateTimeFormat, NO_LOCALE, "Only the constructor is supported."), Collator: only("Intl.Collator", Collator, NO_LOCALE, "Only the constructor is supported."), Segmenter: only("Intl.Segmenter", Segmenter, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.

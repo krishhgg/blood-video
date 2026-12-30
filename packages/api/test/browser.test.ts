@@ -99,7 +99,7 @@ for (const [name, [part, message]] of Object.entries(loadCases)) {
 }
 test("a part that we refuse is named in the same form, with the package", async () => {
   const stopped = await entry("load-refused.js");
-  await inBoth((realm) => assert.throws(() => realm.run(stopped), (error: Error) => /^BV3007: Intl\.Segmenter: .*, and the npm package "test-page" uses it\. /.test(error.message)));
+  await inBoth((realm) => assert.throws(() => realm.run(stopped), (error: Error) => /^BV3007: Intl\.PluralRules: .*, and the npm package "test-page" uses it\. /.test(error.message)));
 });
 test("a misspelled variable stops the bundle with the error of the engine", async () => {
   const stopped = await entry("load-misspelled.js");
