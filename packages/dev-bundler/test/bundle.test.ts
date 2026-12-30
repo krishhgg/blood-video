@@ -800,8 +800,11 @@ test("no message shows a value that could be a secret from a package.json or a f
     write(root, { "package.json": "{}", "src/index.ts": `import x from "${specifier}";\nconsole.log(x);\n`, "src/x.ts": "export default 1;\n", ...files });
     const result = await run(root);
     for (const { code } of result.diagnostics) codes.add(code);
-    // The project may have such data in its video. Then the script has it too. And esbuild leaves an import from an address in it.
-    const written = result.ok && !Object.hasOwn(files, "src/data.json") && !files["src/y.tsx"]?.includes("key=") ? Object.values(result.files).map(text) : [];
+    // The project may have such data in its video. Then the script has it too.
+    const isData = Object.hasOwn(files, "src/data.json");
+    // esbuild leaves an import from an address in the script. JSX with a key after a spread needs one of the whole address.
+    const isImported = files["src/y.tsx"]?.includes("key=") && files["tsconfig.json"]?.includes('"https:');
+    const written = result.ok && !isData ? Object.entries(result.files).filter(([name]) => !(isImported && name === "bundle.js")).map(([, file]) => text(file)) : [];
     const shown = [JSON.stringify({ ...result, files: null }), ...result.diagnostics.map(formatDiagnostic), ...written].join("\n");
     assert.ok(!shown.includes("SECRET"), `${JSON.stringify(files)}\n${result.diagnostics.map(formatDiagnostic).join("\n")}`);
   };
