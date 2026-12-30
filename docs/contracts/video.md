@@ -58,7 +58,7 @@ Then `time = position / fps`, in seconds. **The full time** is the same without 
 
 - **`time`** takes four operations that round: `frame - from`, times `rate`, plus `trimBefore`, divided by `fps`. No term is negative. So it is wrong by at most 4 u of the full time.
 - **The writing API refuses a full time of more than 500,000 s** (BV3004), which is almost six days. It checks this before it takes the remainder, because nobody could see it afterwards. So `time` is wrong by at most 0.23 ns.
-- **The layout** does [the steps for a loop over the whole file](#a-clip-that-loops-over-its-whole-length), then divides the start of a picture by the time base and adds the 1 ms. With C = 500,000 s as the limit for the full time and for all rounds together, the errors are at most: 6 u C for the time since `round_from`, 2 u C for the length of a round, as often as it is taken away, 2 u C for adding `round_from` again, and 2 u C for the last two operations. Together that is 12 u C, or 0.67 ns.
+- **The layout** does [the steps for a loop over the whole file](#a-clip-that-loops-over-its-whole-length), then divides the start of a picture, in ticks, by the ticks per second and adds the 1 ms. With C = 500,000 s as the limit for the full time and for all rounds together, the errors are at most: 6 u C for the time since `round_from`, 2 u C for the length of a round, as often as it is taken away, 2 u C for adding `round_from` again, and 2 u C for the last two operations. Together that is 12 u C, or 0.67 ns.
 
 **That error is a distance around the round, before the correction at its seam.** The end of a round and its start are the same place. As a plain difference, two times that are 0.1 ns apart there can be a whole round apart.
 
@@ -150,7 +150,7 @@ Recorded with H.264 clips of flat colours, made by libx264.
 | nothing | BT.709, limited | limited, and by the height: BT.601 up to 718, BT.709 from 720 on |
 | full range, but no matrix | BT.601, full | BT.601, full |
 
-- **The height alone decides** for `OffthreadVideo`. Recorded with every combination of a width of 64, 640 or 1280 and heights from 64 to 2160, with 714 to 724 in steps of 2, and with widths from 64 to 2560 at three heights. A height of 719 was not recorded, so it is an error.
+- **The height alone decides** for `OffthreadVideo`. Recorded with every combination of a width of 64, 640 or 1280 and heights from 64 to 2160, with 714 to 724 in steps of 2, and with widths from 64 to 2560 at three heights. A height of 719 was not recorded. So the layout refuses it, but only for `OffthreadVideo` and a file that names neither matrix nor range.
 - **Every other combination is an error** in the layout until it is recorded: a matrix without a range, limited range without a matrix, and any other matrix.
 - `OffthreadVideo` is within about 3 of 255 of what the ITU matrix gives, and `Video` within 2, with one exception.
 - **The exception is blue in `Video`**, with BT.709 and limited range, whether the file says it or says nothing. Red and green are those of BT.709. Blue is up to 10 away from it, and within 2 of what the matrix of BT.601 gives for the same numbers. Recorded with twelve colours. The cause is not known. So the decoder takes blue from BT.601 there.
@@ -176,7 +176,16 @@ The element is an `img` for [`OffthreadVideo`](https://www.remotion.dev/docs/off
   | 2 whole file | the full time | `trimBefore / fps` | 0, because the writing API does not know it |
 
 - All numbers are finite, and `0 <= round_from <= time` always holds.
-- With `loop` 1 the layout does not calculate with the round. It only needs its end: whether the 1 ms of rule 1 reaches over it was not recorded, [see below](#open).
+- With `loop` 1 the layout does not calculate with the round. It only needs its end, for one case that was not recorded: **a picture behind the end of the round would be chosen**, because it starts within the 1 ms after `time`. That is an error. A picture is behind the end if it starts later than `round_from + round_length` minus 1 ns. The 1 ns is there because the sum is rounded, and it errs towards the error.
+
+  For example 30 fps, `trimBefore={3}`, `durationInFrames={6}`, speed 5.99, frame 1. `time` is 0.299667 s, so the 1 ms goes up to 0.300667 s, and the round ends at 0.3 s. In `f64` the sum is 0.30000000000000004. With a track of 90 kHz it depends on the next picture:
+
+  | It starts at tick | Chosen | |
+  |---|---|---|
+  | 26,999, or 0.299989 s | yes | It is before the end and is shown. |
+  | 27,000, or 0.3 s | yes | It is behind the end: an error. |
+  | 27,090, or 0.301 s | no | The picture before it is shown. That the 1 ms goes over the end is no error by itself. |
+
 - `fit` is 0 with rule 2: the CSS property `object-fit` decides, and without one it is `contain`. With rule 1 it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`.
 
 **Who refuses what**
@@ -187,7 +196,7 @@ The element is an `img` for [`OffthreadVideo`](https://www.remotion.dev/docs/off
 | The message reader, and the writer before it | Any field that breaks the list above | The whole message is refused, as for every operation. That is a mistake of ours and not of the project, so it has no code of its own. |
 | The scene tree | SetVideo for an id that does not exist, for a text node, for an element that is not an `img` with rule 2 or a `canvas` with rule 1, or for a node that had the other rule before | An error, as for the other operations |
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
-| The layout | With `loop` 1: a frame whose picture starts at the end of the round or after it, because the 1 ms reaches over the end | BV3004 |
+| The layout | With `loop` 1: a frame for which a picture behind the end of the round would be chosen, [as said above](#sceneops) | BV3004 |
 | The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
 | The layout | A matrix and range that are not in [the table of colours](#colours) | BV3004 |
 
@@ -205,6 +214,8 @@ No new command. Two new kinds of `Resource` are enough, and DrawImage takes them
 | 2 font | index of the face | the file |
 | **3 picture of a video. If the file names neither matrix nor range, it is BT.709.** For example in `Video`. | **number of the picture, from 0, in the order of showing** | the file |
 | **4 picture of a video. If the file names neither matrix nor range, its height decides.** For example in `OffthreadVideo`. | **the same** | the file |
+
+**Rule 1 always gives kind 3, and rule 2 always kind 4**, whatever the file names. Also with a named BT.709 and limited range the two differ, [in blue](#colours).
 
 The record keeps its size, and its second field gets a name that fits all of them. Two pictures of one file are two resources, and so are the two kinds of one picture. `Video`, `OffthreadVideo` and `Video` again with picture 41 of one file give two entries, and DrawImage refers to them as 0, 1, 0. **A cache of decoded pictures needs the kind in its key too.** The list holds a number and not a time, so the drawing has nothing to round, and two frames that show the same picture have the same list.
 
@@ -232,7 +243,7 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 These must be recorded before code depends on them:
 
 - **The length of a round** if the header of the file gives another length than its tracks. In one MKV file the sound looped by the 1.042 s of the header and not by its own 1.041667 s. Until then a loop over the whole of such a file is an error.
-- **The end of a round of whole frames** that the 1 ms of rule 1 would reach over. In a loop over the whole file it does not. Until then such a frame is an error.
+- **A picture behind the end of a round of whole frames** that rule 1 would choose with its 1 ms, [as said above](#sceneops). In a loop over the whole file it is not chosen. Until it is recorded, such a frame is an error, and only such a frame: that the 1 ms goes over the end is no error by itself.
 - **Placing** with other fittings than `contain`: how the edges are rounded. And `object-position`: until then it is an error.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip without a matrix differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. Part of that can be [the matrix](#colours). How much is left was not measured. Until it is, a `canvas` needs rules of its own.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
