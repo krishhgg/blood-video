@@ -100,7 +100,9 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
 | `backdrop-filter` | `none`, `blur()`, `brightness()`, `grayscale()`, `saturate()`, any number of them. With `-webkit-` it has no effect, as in Chromium. |
-| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, one `linear-gradient()` as for `background-image`, or two of them that cut out a [ring](#rings). `mask` also takes boxes and an operator for each layer. |
+| `mask-clip`, `mask-origin`, and both with `-webkit-` | `border-box`, `padding-box`, `content-box` |
+| `mask-composite` | `add`, `exclude`, `subtract`, `intersect`. With `-webkit-` instead `source-over`, `xor`, `destination-out`. |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
@@ -269,6 +271,7 @@ Drawn with the warning BV5013:
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
+| The round corners of a [ring](#rings) that two masks cut out | In 32 rings that are 1 to 3 px wide, on Linux x86-64: up to 37 of 255. In 96 others on Linux arm64 it was up to 40. Straight edges were at most 3 off. |
 | A `filter` whose functions together make a difference between two colours more than 10 times stronger. `brightness(b)` counts `b` times, and `saturate(s)` `1.856 s - 0.856` times. Small differences between our picture and that of Chromium grow as well. The 10 is our own limit. | One of 400 random drawings has an SSIM of 0.9848, below our line of 0.985. Its filters count 24 times, and it is 7 of 255 off at most. |
 | A scaled image that is the only thing in an element with `backdrop-filter`, or the only thing before it in the same group. A background behind the image is enough to end it. Chromium scales such an image in another way, and we did not find how. | A smooth image: up to 84 of 255 in single pixels, and up to 1.9 in the mean. An image of noise: up to 123, and up to 15 in the mean. The numbers are those of Linux x86-64, and arm64 has the same up to 1. In 106 small random cards that lie between two pixels, single pixels were up to 255 off, and the lowest SSIM was 0.781. |
 | An element with `backdrop-filter`, if a box with `overflow: hidden` that lies between two pixels cuts off a part of it or of what is in it. We found the rules for most of these cases, but not for all. | In 340 random cards of 56 by 44 px on Linux x86-64, 18 have an SSIM below 0.99, with 0.966 as the lowest, and single pixels are up to 206 of 255 off. |
@@ -276,6 +279,16 @@ Drawn with the warning BV5013:
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### Rings
+
+Two masks over each other can cut out a ring, as in `mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)`: only what lies between the border box and the content box is left. This is how a border with a moving gradient is often made.
+
+- **Each of the two needs one colour,** fully opaque or fully clear. `mask-composite` has to be `exclude`, `subtract` or `intersect`, or one of the old words in the table. Everything else is BV5010, for example `add` or a translucent colour.
+- **The operator works only in the box of the upper mask** (`mask-clip`). Outside of it the lower mask stays as it is. For `subtract` and `intersect` that is not how we read [CSS Masking 1](https://www.w3.org/TR/css-masking-1/#the-mask-composite), section 7.8. We recorded it for every pair of boxes, opaque and clear, with all three operators: `ring-masks.html`.
+- **No transform but whole pixels.** On an element that is turned, scaled or moved by a part of a pixel, a ring is BV5010. So it is on round corners whose sides have different widths, or a width that is not in whole pixels.
+- **Round corners** have the warning BV5013, because single pixels there differ from Chromium. The numbers are in the table under [Painting](#painting).
+- An element with nothing to paint gets no report.
 
 ## Tags
 

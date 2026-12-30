@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 73 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 77 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -106,6 +106,12 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `one-way-borders.html` has 60 such boxes with a border, a few scaled in both directions. Every side is at least one pixel wide after the scale. The same limit applies.
 
 `near-one-scales.html` has 60 boxes under scales next to 1 in one direction. Chromium takes a scale as 1 if it is 1 after rounding to 32 bits, so 1.00000001 counts as 1 and 1.000005 does not. **Between 0.999999 and 1.000005 Chromium has two answers.** The first time that it paints a box, only 1 in 32 bits counts as 1. In a second picture after the window has got another size, 0.9999995 to 1.000002 count too, and an edge between two pixels can move by one pixel. This was measured on arm64. On x86-64 the second picture also differs from the first, but the limits were not recorded. We always do what it does the first time. The page has only scales with one answer.
+
+### Rings that are cut out by two masks
+
+`ring-masks.html` has 108 boxes: each of three operators with an opaque or a clear mask in each of the three boxes, above and below. All corners are square, and no pixel may differ by more than 3 of 255.
+
+`ring-masks-round.html` has 32 rings with round corners, in the four forms that projects use. Some are 2 or 3 px wide, placed between two pixels, moved by whole pixels, or in a group with an opacity. Next to each one is the same ring as a border without a mask, for comparison. No pixel outside of the corners may differ by more than 3 of 255; it was at most 2. At the corners of the rings it was up to 37, and at those of the plain borders up to 95. The limits, 48 and 100, were set before the recording.
 
 ### Images in groups with an opacity
 

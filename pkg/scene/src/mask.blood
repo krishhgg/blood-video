@@ -1,0 +1,122 @@
+/// The CSS property `mask` and its parts, by CSS Masking 1, chapter 7. One gradient, or two layers of one colour each that
+/// leave a ring of the element, or another shape between two of its boxes.
+namespace bvideo.scene
+
+@derive(Copy, Eq, Show)
+pub enum MaskBox { Border, Padding, Content }
+
+/// `mask-composite`: section 7.8. `Take` is `-webkit-mask-composite: destination-out`, what is below without what is above.
+@derive(Copy, Eq, Show)
+pub enum MaskOperator { Add, Exclude, Subtract, Intersect, Take }
+
+/// What belongs to the layers of a mask, without the first image, which is `Style.mask`. An empty list is the initial value.
+/// A list that is shorter than the images starts again: section 7.10.
+@derive(Eq, Show)
+pub struct MaskLayers {
+    pub second: Option<Gradient> = .None
+    pub clips: Vec<MaskBox> = []
+    pub origins: Vec<MaskBox> = []
+    pub operators: Vec<MaskOperator> = []
+}
+
+priv const MASK_BOXES: [(str, MaskBox); 3] = [("border-box", .Border), ("padding-box", .Padding), ("content-box", .Content)]
+priv const MASK_OPERATORS: [(str, MaskOperator); 4] = [("add", .Add), ("exclude", .Exclude), ("subtract", .Subtract), ("intersect", .Intersect)]
+/// The old words that pages write beside the new ones. Recorded: `xor` is `exclude`.
+priv const OLD_OPERATORS: [(str, MaskOperator); 3] = [("source-over", .Add), ("xor", .Exclude), ("destination-out", .Take)]
+
+priv fn take_one<T: Copy>(mut v: Values, words: [(str, T)]) -> Option<T> {
+    for (word, value) in words { if v.take_word(word) { return .Some(value) } }
+    .None
+}
+
+/// Words with commas between them.
+priv fn read_words<T: Copy>(mut v: Values, words: [(str, T)]) -> Vec<T> fails { BadValue } {
+    let out: Vec<T> = []
+    while true {
+        let .Some(value) = take_one(mut v, words) else { fail BadValue {} }
+        out.push(value)
+        if !v.take(.Comma) { return out }
+    }
+    out
+}
+
+/// `mask-image`. Changes only the images.
+priv fn read_mask_images(mut s: Style, mut v: Values, em: f64, current: bvideo.contract.Color) -> () fails { BadValue } {
+    let first: Option<Gradient> = .None
+    let second: Option<Gradient> = .None
+    if !v.take_word("none") {
+        first = .Some(read_gradient(mut v, em, current)?)
+        if v.take(.Comma) { second = .Some(read_gradient(mut v, em, current)?) }
+    }
+    // The rest is not a value, but then the element must stay as it was.
+    v.finish()?
+    s.mask = first
+    s.mask_layers.second = second
+}
+
+/// `mask`: in each layer a gradient, at most two boxes and an operator, in any order. The first box is the origin, and the
+/// clip too if there is no second one: section 7.9. Sets everything else back.
+priv fn read_mask(mut s: Style, mut v: Values, em: f64, current: bvideo.contract.Color) -> () fails { BadValue } {
+    let images: Vec<Gradient> = []
+    let rest = MaskLayers {}
+    if !v.take_word("none") {
+        while true {
+            let image: Option<Gradient> = .None
+            let boxes: Vec<MaskBox> = []
+            let operator: Option<MaskOperator> = .None
+            while !v.is_empty() && v.tokens[v.at] != .Comma {
+                if image.is_none() && v.tokens[v.at] == .Open("linear-gradient") {
+                    image = .Some(read_gradient(mut v, em, current)?)
+                } else if take_one(mut v, MASK_BOXES) is .Some(box) {
+                    boxes.push(box)
+                } else {
+                    let .Some(found) = take_one(mut v, MASK_OPERATORS) else { fail BadValue {} }
+                    if operator.is_some() { fail BadValue {} }
+                    operator = .Some(found)
+                }
+            }
+            let .Some(image) = image else { fail BadValue {} }
+            if boxes.len() > 2 { fail BadValue {} }
+            images.push(image)
+            rest.origins.push(if boxes.is_empty() { .Border } else { boxes[0] })
+            rest.clips.push(if boxes.is_empty() { .Border } else { boxes[boxes.len() - 1] })
+            rest.operators.push(operator ?? .Add)
+            if !v.take(.Comma) { break }
+        }
+        if images.len() > 2 { fail BadValue {} }
+        if images.len() == 2 { rest.second = .Some(images[1].clone()) }
+    }
+    v.finish()?
+    s.mask = if images.is_empty() { .None } else { .Some(images[0].clone()) }
+    s.mask_layers = move rest
+}
+
+priv fn layer_of<T: Copy>(list: Vec<T>, layer: u64, initial: T) -> T { if list.is_empty() { initial } else { list[layer % list.len()] } }
+
+/// The alpha of a gradient that has the same one everywhere, if it is 0 or 1.
+priv fn even_alpha(g: Gradient) -> Option<bool> {
+    if g.stops.all({ stop => is_opaque(stop.color) }) { .Some(true) } else if g.stops.all({ stop => stop.color.a == 0.0 }) { .Some(false) } else { .None }
+}
+
+/// What two layers leave of the parts of a box: of its border, its padding and its contents.
+///
+/// The operator of the upper layer works only in the box that this layer is cut to. Outside of it the lower one stays as it
+/// is. For `subtract` and `intersect` this differs from what we read in section 7.8, where the upper layer is clear there,
+/// so nothing would stay. It is our own recording: every pair of boxes and alphas with the three operators in `ring-masks.html`
+/// of `fixtures/layout`.
+priv fn left_by_masks(above: bool, below: bool, layers: MaskLayers) -> [bool; 3] {
+    let depth: fn(MaskBox) -> u64 = { b => match b { .Border => 0, .Padding => 1, .Content => 2 } }
+    let (upper, lower) = (depth(layer_of(layers.clips, 0, .Border)), depth(layer_of(layers.clips, 1, .Border)))
+    let out = [false, false, false]
+    for part in 0u64..3 {
+        let under = below && part >= lower
+        out[part] = if part < upper { under } else { match layer_of(layers.operators, 0, .Add) {
+            .Add => above || under,
+            .Exclude => above != under,
+            .Subtract => above && !under,
+            .Intersect => above && under,
+            .Take => under && !above,
+        } }
+    }
+    out
+}

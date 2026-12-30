@@ -310,7 +310,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
         // Chromium does not know it with the prefix. Projects write both.
         "-webkit-backdrop-filter" => { v.at = v.tokens.len() },
-        "mask" | "mask-image" | "-webkit-mask" | "-webkit-mask-image" => c.style.mask = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
+        "mask" | "-webkit-mask" => read_mask(mut c.style, mut v, em, current)?,
+        "mask-image" | "-webkit-mask-image" => read_mask_images(mut c.style, mut v, em, current)?,
+        "mask-clip" | "-webkit-mask-clip" => c.style.mask_layers.clips = read_words(mut v, MASK_BOXES)?,
+        "mask-origin" | "-webkit-mask-origin" => c.style.mask_layers.origins = read_words(mut v, MASK_BOXES)?,
+        "mask-composite" => c.style.mask_layers.operators = read_words(mut v, MASK_OPERATORS)?,
+        "-webkit-mask-composite" => c.style.mask_layers.operators = read_words(mut v, OLD_OPERATORS)?,
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
