@@ -13,7 +13,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         x: x + p.border.left, y: y + p.border.top, width: p.width - p.border.across(), height: p.height - p.border.down()
     }
     let s = boxes[at].style
-    let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
+    let inner = if holds_absolutes(s) { own } else { area }
     for child in boxes[at].children {
         // `left` and `top` can take back what the flow has added up, so they count by themselves.
         let shift = (0i64, 0i64)
