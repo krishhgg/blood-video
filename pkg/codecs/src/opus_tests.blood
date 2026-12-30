@@ -126,6 +126,22 @@ test "the bit rate reaches libopus" {
 }
 
 @target(os: "linux")
+test "a sound that stops at once gets a larger packet" {
+    provide { OpusLib } {
+        let e = OpusEncoder.open(OpusConfig.of(2))?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.write(tone(48000, 2), mut out)?
+        // libopus needs about half a second of silence until its packets are small.
+        e.write(Vec.filled<f32>(96000, 0.0), mut out)?
+        e.finish(mut out)?
+        // 128 kbit/s are 320 bytes in 20 ms. The tone stops in packet 50. With a limit it has 321 bytes, measured.
+        assert out[50].data.len() > 480
+        assert out[out.len() - 1].data.len() < 20
+    }
+}
+
+@target(os: "linux")
 test "wrong sound and wrong settings are refused" {
     provide { OpusLib } {
         let good = [0.5f32, -0.5]
