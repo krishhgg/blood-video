@@ -27,7 +27,8 @@ priv fn short(found: Vec<Found>) -> Vec<str> { ["${f.diagnostic.code} ${f.diagno
 fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
-    p.check(video, "{}", first, last, workers, stop)?
+    let video = video.clone()
+    p.check(mut video, "{}", first, last, workers, stop)?
 }
 
 /// What one worker with little memory and time finds in 30 frames.
@@ -39,7 +40,7 @@ priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs 
     let stop = Stop.new()
     defer stop.close()
     let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
-    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0)]
+    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0).found]
 }
 
 test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
@@ -243,7 +244,7 @@ priv fn found_by_four(content: Content) -> Vec<str> needs { bvideo.js.Engine, st
     let stop = Stop.new()
     defer stop.close()
     let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4, stop }
-    short(Job.check(job) catch { Stopped { list } => list })
+    short(Job.check(mut job) catch { Stopped { list } => list })
 }
 
 test "a hundred boxes inside each other fit, whatever stack the caller has" {
@@ -304,7 +305,8 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             defer stop.close()
             let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop }
             for k in 0..workers {
-                let rt = p.content.open_runtime(job.engine)?
+                let asks_time = false
+                let rt = p.content.open_runtime(job.engine, mut asks_time)?
                 defer bvideo.js.Runtime.close(move rt)
                 let w = new_worker()
                 let at: Option<u32> = .Some(k.to_u32())
@@ -339,4 +341,57 @@ test "what the painter does not support is passed on in its own words" {
     assert said[0].code == "BV5011" && said[0].message.contains("paths are not drawn yet") && !said[0].fix.is_empty()
     // Without the number of the command, so that one cause in many frames is one problem.
     assert said[0] == said[1]
+}
+
+/// A box whose red counts the frames that this runtime has made, for a project that asks for the time in frame `at`. With
+/// the time that follows the video, frame `fails` cannot be made.
+priv fn counting(at: u32, fails: u32) -> str {
+    let body = "globalThis.made = (globalThis.made ?? 0) + 1; if (frame >= $at) { bloodVideo.usesTime(); diagnostics.push(bloodVideo.time === 'video' ? { code: 'BV3033', severity: 'warning', feature: 'Date.now()', message: 'follows', source: null, fix: '' } : { code: 'BV3008', severity: 'error', feature: 'Date.now()', message: 'stops', source: null, fix: '' }); } if (bloodVideo.time === 'video' && frame === $fails) throw new Error('no'); writer.setStyle(1, 'background-color', 'rgb(' + made + ', 0, 0)')"
+    scripted(element(1, "div", [("position", "absolute"), ("width", "64px"), ("height", "36px")], []), body)
+}
+
+test "if a frame uses the time, the check begins again and goes through every frame" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (first, last, at, fails, wanted) in [
+            (0u32, 19u32, 7u32, 99u32, ["BV3033 Date.now() 7/0"].to_vec())
+            // The frame that asks is before those that are wanted, or never comes.
+            (10, 19, 7, 99, ["BV3033 Date.now() 10/0"].to_vec()), (0, 5, 7, 99, []), (3, 5, 7, 99, [])
+            (0, 19, 7, 9, ["BV3033 Date.now() 7/0", "BV3030 JavaScript 9/1", "BV3032 render -/0"].to_vec())
+            (10, 19, 7, 9, ["BV3030 JavaScript 9/1", "BV3032 render -/0"].to_vec()), (0, 19, 7, 19, ["BV3033 Date.now() 7/0", "BV3030 JavaScript 19/1"].to_vec())
+        ] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(counting(at, fails)), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            for workers in [1u64, 2, 4, 8] { assert short(looked(p, film(20)?, first, last, workers)?) == wanted }
+        }
+    }
+}
+
+test "without permission, the time stays an error" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(counting(7, 99)), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 4] { assert short(looked(p, Composition { time: .Stops, ..film(20)? }, 0, 19, workers)?) == ["BV3008 Date.now() 7/13"] }
+    }
+}
+
+test "a composition whose numbers come from the time is read with the time of the video" {
+    // The second one asks while it loads, and cannot be loaded without an answer.
+    let list = "compositions: () => [{ id: 'A', width: bloodVideo.time === 'video' ? 8 : 9, height: 8, fps: 30, durationInFrames: 1, diagnostics: [] }]"
+    provide { std.sys.Host, bvideo.js.Engine } {
+        for (start, inside) in [("", "bloodVideo.usesTime();"), ("bloodVideo.usesTime(); if (bloodVideo.time !== 'video') throw new Error('no time');", "")] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str("$start bloodVideo.connect({ waitingFor: () => [], ${list.replace("() => [", "() => { $inside return [")} }, evaluate() {} })"), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let c = p.composition("{}", .Some("A"), .Asks)?
+            assert c.width == 8 && c.time == .FollowsVideo
+        }
+    }
 }

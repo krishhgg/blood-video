@@ -7,6 +7,8 @@ priv const SCRIPT_NAME: str = "bundle.js"
 /// What one JavaScript runtime may use. A first choice, not a measured one.
 priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
 
+priv fn engine_with(time: bvideo.js.Time) -> bvideo.js.Config { bvideo.js.Config { time, ..ENGINE } }
+
 /// An opened bundle. End it with [[Project.close]].
 pub linear struct Project {
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
@@ -45,6 +47,8 @@ pub struct Composition {
     /// As the project wrote it, for the time that its code sees.
     pub fps: f64
     pub rate: timeline.Timebase
+    /// How the time runs for the project. With `.Asks` the check finds out whether it has to follow the video.
+    pub time: bvideo.js.Time = .Asks
 }
 
 priv fn unreadable(path: str, why: str) -> Stopped { stopped(problem("BV1030", path, why, .Some("Bundle the project again."))) }
@@ -125,21 +129,29 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
     rt.compile(SCRIPT_NAME, script)?
 }
 
-/// A runtime in which the project has been loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+/// A runtime in which the project has been loaded. `asks_time` becomes true if the project has asked for the time while it
+/// loaded, also if it cannot be loaded.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
-    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+    let loaded = try rt.load_key(p.script)
+    if rt.uses_time() { asks_time = true }
+    if loaded is .Err(e) { bvideo.js.Runtime.close(move rt); fail e }
     rt
 }
 
-/// The composition with this id, or the only one that the project has. `props` is JSON.
-pub fn Project.composition(p: Project, props: str, id: Option<str>) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
-    let list = try {
-        let rt = p.content.open_runtime(ENGINE)?
+/// The composition with this id, or the only one that the project has. `props` is JSON. With `.Asks` its `time` is `.FollowsVideo` if the project has asked for
+/// the time already.
+pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
+    let asks_time = false
+    let list: Result<str, bvideo.js.Error> = try {
+        let rt = p.content.open_runtime(engine_with(time), mut asks_time)?
         defer bvideo.js.Runtime.close(move rt)
-        rt.compositions(props)?
-    } catch { e => fail Stopped { list: [explain(e)] } }
-    choose(list, id)?
+        let list = try rt.compositions(props)
+        if rt.uses_time() { asks_time = true }
+        list?
+    }
+    if time == .Asks && asks_time { return p.composition(props, id, .FollowsVideo)? }
+    match move list { .Ok(text) => Composition { time, ..choose(text, id)? }, .Err(e) => fail Stopped { list: [explain(e)] } }
 }
 
 priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { std.sys.Fs } fails { Stopped } {
