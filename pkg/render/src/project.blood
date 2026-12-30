@@ -21,13 +21,13 @@ pub linear struct Project {
 @derive(Eq, Show)
 priv struct Unreadable { url: str, why: str, fix: str }
 
-/// A composition as the project lists it. The sizes can be too large for a picture.
+/// A composition as the project lists it. A list that does not come from our writing API can have any numbers.
 @derive(Copy, std.Json)
 priv struct Listed {
     width: f64
     height: f64
     fps: f64
-    @std.Json(rename: "durationInFrames") duration: u32
+    @std.Json(rename: "durationInFrames") duration: f64
 }
 
 @derive(Eq, Show)
@@ -168,26 +168,52 @@ priv fn choose(list: str, id: str) -> Composition fails { Stopped } {
     found ?? fail stopped(problem("BV3010", id, "the project has no composition with this id", .Some(if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })))
 }
 
+/// The problems of an entry, as they are.
+priv fn problems_of(c: std.json.Cursor, stack: str) -> Vec<Found> fails { std.json.Bad } {
+    [Found { frame: .None, diagnostic: d.clone(), stack: stack.clone() } for d in c.field("diagnostics")?.decode<Vec<bvideo.contract.Diagnostic>>()?]
+}
+
+/// The field of an entry, or nothing if it has none.
+priv fn field_of(c: std.json.Cursor, name: str) -> Option<std.json.Cursor> { (try c.field(name)).ok() }
+
+/// A number of the list that has to be whole and above 0.
+priv fn whole(name: str, x: f64, most: u32, fix: str) -> u32 fails { Stopped } {
+    if !(x >= 1.0 && x == x.floor()) { fail stopped(problem("BV3010", "$name={${plain(x)}}", "this must be a whole number above 0", .Some("Correct $name."))) }
+    if x > most.to_f64() { fail stopped(problem("BV3010", "$name={${plain(x)}}", "this is too large", .Some(fix.clone()))) }
+    x.to_u32()
+}
+
+/// Reads the whole list, because the project can be wrong as a whole, and an id can be there twice.
 priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Composition> fails { Stopped, std.json.Bad } {
     let all = std.json.Cursor.new(std.bytes.of_str(list))
+    let found: Vec<Vec<u8>> = []
     while all.next_elem()? is .Some(c) {
-        let name = c.field("id")?
+        // Not a composition, but what is wrong with the project: ProjectProblems in packages/api/src/connect.ts.
+        if field_of(c, "stack") is .Some(stack) {
+            let text = if stack.kind()? == .Str { stack.as_str()? } else { "" }
+            let known = problems_of(c, text)?
+            if errors_in(known) > 0 { fail Stopped { list: known } }
+            continue
+        }
         // An id that is not text is a mistake of that composition, and nobody can ask for it.
+        let .Some(name) = field_of(c, "id") else { continue }
         if name.kind()? != .Str { continue }
         if name.as_str()? != id {
             names.push(name.as_str()?)
             continue
         }
-        // Its numbers may be anything if it has an error.
-        let known = [Found { frame: .None, diagnostic: d.clone() } for d in c.field("diagnostics")?.decode<Vec<bvideo.contract.Diagnostic>>()?]
-        if errors_in(known) > 0 { fail Stopped { list: known } }
-        let listed = c.decode<Listed>()?
-        let most = bvideo.contract.MAX_SIDE.to_f64()
-        if listed.width > most || listed.height > most {
-            fail stopped(problem("BV3010", id, "${plain(listed.width)} by ${plain(listed.height)} pixels are too many", .Some("Use at most ${bvideo.contract.MAX_SIDE} for width and height.")))
-        }
-        let .Some(rate) = rate_of(listed.fps) else { fail stopped(problem("BV3010", "fps={${plain(listed.fps)}}", "this frame rate is not a fraction that a video can hold", .Some("Use a whole number, or a rate such as 29.97."))) }
-        return .Some(Composition { id: id.clone(), width: listed.width.to_u32(), height: listed.height.to_u32(), duration: listed.duration, fps: listed.fps, rate })
+        found.push(c.raw()?.to_vec())
     }
-    .None
+    if found.is_empty() { return .None }
+    let c = std.json.Cursor.new(found[0])
+    // Its numbers may be anything if it has an error.
+    let known = problems_of(c, "")?
+    if errors_in(known) > 0 { fail Stopped { list: known } }
+    if found.len() > 1 { fail stopped(problem("BV3010", "composition \"$id\"", "more than one composition has this id", .Some("Give each one its own id."))) }
+    let listed = c.decode<Listed>()?
+    let side = "Use at most ${bvideo.contract.MAX_SIDE} pixels."
+    let (width, height) = (whole("width", listed.width, bvideo.contract.MAX_SIDE, side)?, whole("height", listed.height, bvideo.contract.MAX_SIDE, side)?)
+    let duration = whole("durationInFrames", listed.duration, std.u32.MAX, "Use fewer frames.")?
+    let .Some(rate) = rate_of(listed.fps) else { fail stopped(problem("BV3010", "fps={${plain(listed.fps)}}", "this frame rate is not a fraction that a video can hold", .Some("Use a whole number, or a rate such as 29.97."))) }
+    .Some(Composition { id: id.clone(), width, height, duration, fps: listed.fps, rate })
 }

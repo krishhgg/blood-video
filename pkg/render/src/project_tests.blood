@@ -61,13 +61,46 @@ test "a composition is found by its id, whatever is wrong with the others" {
     let fix_of: fn(str) -> str = { text => match try choose(text, "a") { .Ok(_) => "", .Err(s) => s.list[0].diagnostic.fix.clone() } }
     assert fix_of(list) == "Use one of: Bad, A." && fix_of("[]") == "Add a <Composition>."
     for (from, to, want) in [
-        ("\"width\":8", "\"width\":32768", "A 32768x6, 5 at 30000/1001"), ("\"width\":8", "\"width\":32769", "BV3010 A: 32769 by 6 pixels are too many")
-        ("\"height\":6", "\"height\":1e21", "too many"), ("29.97", "1001", "BV3010 fps={1001}: "), ("29.97", "3.14159265", "BV3010 fps={3.14159265}: this frame rate is not a fraction that a video can hold")
+        ("\"width\":8", "\"width\":32768", "A 32768x6, 5 at 30000/1001"), ("\"width\":8", "\"width\":32769", "BV3010 width={32769}: this is too large")
+        ("\"height\":6", "\"height\":1e21", "BV3010 height={"), ("29.97", "1001", "BV3010 fps={1001}: "), ("29.97", "3.14159265", "BV3010 fps={3.14159265}: this frame rate is not a fraction that a video can hold")
+        // The writing API refuses these by itself, but another list may have them.
+        ("\"width\":8", "\"width\":0", "BV3010 width={0}: this must be a whole number above 0"), ("\"height\":6", "\"height\":1.5", "BV3010 height={1.5}: ")
+        ("\"durationInFrames\":5", "\"durationInFrames\":0", "BV3010 durationInFrames={0}: this must be a whole number above 0"), ("\"durationInFrames\":5", "\"durationInFrames\":-1", "BV3010 durationInFrames={-1")
+        ("\"durationInFrames\":5", "\"durationInFrames\":4294967296", "BV3010 durationInFrames={4294967296}: this is too large")
         ("\"width\":8,", "", "BV9004 compositions"), ("[{", "{", "BV9004 compositions")
     ] {
         let said = chosen("[{\"id\":\"A\",$good}]".replace(from, to), "A")
         assert "$to: ${said.contains(want)}" == "$to: true"
     }
+}
+
+/// What packages/api/test/list.test.ts records with the real writing API, one line for each project.
+@derive(std.Json)
+priv struct ListCase { name: str, list: str }
+
+test "what is wrong with a whole project keeps its code, source, fix and stack" {
+    let told: Vec<(str, Vec<Found>)> = []
+    for line in provide { std.sys.Host } { std.sys.Fs.read_text("pkg/render/testdata/lists.jsonl")? }.lines() {
+        let c = std.json.decode<ListCase>(line)?
+        told.push((c.name.clone(), match try choose(c.list, "A") { .Ok(_) => [], .Err(s) => s.list }))
+    }
+    let said = [(name.clone(), std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message} | ${f.diagnostic.fix} | ${if f.diagnostic.source is .Some(p) { "${p.file}:${p.line}:${p.column}" } else { f.stack.clone() }}" for f in list], "\n")) for (name, list) in told]
+    assert said == [
+        ("twice", "BV3010 composition \"A\": more than one composition has this id | Give each one its own id. | ")
+        ("throws", "BV3001 component: it threw an error: Error: no |  | Error: no")
+        ("waits", "BV3009 data: the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers | Call continueRender() with the handle, also after an error. | ")
+        ("wrong", "BV3010 <Composition id=\"A\">: width must be a whole number above 0, but is 0 | Correct width. | src/Root.tsx:7:3")
+    ]
+}
+
+test "an id that is there twice is an error in any list" {
+    let one = r#"{"id":"A","width":8,"height":6,"fps":30,"durationInFrames":5,"diagnostics":[]}"#
+    assert chosen("[$one,$one]", "A") == "BV3010 composition \"A\": more than one composition has this id"
+    let other = one.replace("\"A\"", "\"B\"")
+    assert chosen("[$one,$other,$other]", "A") == "A 8x6, 5 at 30/1"
+    // Warnings about the project as a whole do not stop it, and an entry without an id is nothing to ask for.
+    let warned = r#"{"diagnostics":[{"code":"BV3008","severity":"warning","feature":"a","message":"b","source":null,"fix":""}],"stack":null}"#
+    assert chosen("[$warned,{\"diagnostics\":[]},$one]", "A") == "A 8x6, 5 at 30/1"
 }
 
 test "a project opens, and its script runs with the props" {

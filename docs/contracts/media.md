@@ -138,7 +138,7 @@ A sink that hands its frames to an encoder leaves these calls to the encoder.
 
 A time is a whole number of ticks. The timescale is the ticks per second, a whole number from 1 to 2^31 − 1, as in MP4 and `CMTime`. At 29.97 fps the timescale is 30000 and each frame lasts 1001 ticks. `FrameTime.of` computes this from a frame rate and frame number, and refuses a duration that a packet cannot have. An audio track's timescale is its sample rate. Sinks and encoders use the timescale they were opened with.
 
-A composition gives its rate as a decimal number. One that is less than 0.0005 away from n × 1000/1001 stands for it, such as 29.97, 23.976, 59.94 and 119.88. Every other rate stays as written, because the project's code computes its times with that number: 23.98 is 1199/50.
+A composition gives its rate as a decimal number. One that is less than 0.0005 away from n × 1000/1001 stands for it, such as 29.97, 23.976, 59.94 and 119.88. Every other rate stays as written, because the project's code computes its times with that number: 23.98 is 1199/50. A rate is above 0 and at most 1000, and its fraction has a denominator of at most 1000. All others are refused with BV3010, such as 24.0001, which is 240001/10000.
 
 - `pts` is when to show a picture. `dts` is when to decode its packet. Both are signed, and a `dts` may be negative.
 - An encoder whose decode times start at zero may report a `dts` later than the `pts`. The encoder, not the muxer, corrects this: it subtracts one fixed amount from every `dts`, large enough that `dts` is never later than `pts`.
