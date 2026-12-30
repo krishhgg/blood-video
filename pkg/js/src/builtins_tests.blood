@@ -175,6 +175,39 @@ test "what changes before bloodVideo.loaded() is no change, and what changes aft
     }
 }
 
+/// packages/api/src/motion.ts puts its own function there while the bundle loads. If that file changes, change this too.
+test "the function that the writing API puts in the place of Symbol.for is no change, and another one in a frame is" {
+    provide { Engine } {
+        let source = r#"
+            const symbolFor = Symbol.for;
+            let isLoaded = false;
+            Symbol.for = {
+                for(name) {
+                    const symbol = symbolFor(name);
+                    if (symbol === symbolFor("motionComponentSymbol")) isLoaded = true;
+                    return symbol;
+                },
+            }.for;
+            bloodVideo.connect({
+                compositions: () => [], waitingFor: () => [],
+                evaluate({ frame }) {
+                    Symbol.for("a" + frame);
+                    if (frame === 1) Symbol.for({ toString: () => "motionComponentSymbol" });
+                    if (frame === 3) Symbol.for = symbolFor;
+                    return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: String(isLoaded === (frame > 0)) };
+                },
+            })"#
+        let rt = open_with(source)?
+        defer Runtime.close(move rt)
+        for frame in 0u32..3u32 {
+            let result = rt.evaluate("Title", "{}", frame, 0.0)?
+            assert result.diagnostics == "[]"
+            assert result.stack == .Some("true")
+        }
+        assert rt.evaluate("Title", "{}", 3, 0.0)?.diagnostics == "[${report("Symbol.for", "it was changed")}]"
+    }
+}
+
 /// Raises the memory limit until loading `source` and frame 0 work. Returns every outcome on the way, once each.
 priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
     let seen = ""
