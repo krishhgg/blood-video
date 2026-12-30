@@ -310,6 +310,8 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
+    // Chromium fades from one picture to another, but not to or from a gradient or nothing.
+    if a.picture is .Some(x) && b.picture is .Some(y) && x != y { out.push("background-image") }
     if a.lie.x != b.lie.x { out.push("background-position-x") }
     if a.lie.y != b.lie.y { out.push("background-position-y") }
     if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
