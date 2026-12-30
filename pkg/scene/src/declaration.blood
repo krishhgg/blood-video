@@ -116,7 +116,7 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
             } else {
                 let v = Values.read(value)?
                 v.units = c.units
-                if v.asks_line() { v.units.line = if holds(OF_LINES, name) { c.line } else { c.style.text.line() } }
+                if v.asks_line() { v.line = if holds(OF_LINES, name) { c.line } else { c.style.text.line() } }
                 if v.asks_container() { found.asks_container = true }
                 if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
                 v.finish()?
@@ -385,7 +385,7 @@ priv fn read_plain_length(mut v: Values, em: f64) -> Length fails { BadValue } {
             "em" => (number * em).to_f32().to_f64(),
             "rem" => number * v.units.rem,
             // Recorded in `testdata/views.tsv`: the product is rounded once.
-            _ => in_32(v.units.in_view(number, unit)?),
+            _ => in_32(v.in_unit(number, unit)?),
         },
         _ => fail BadValue {},
     }
