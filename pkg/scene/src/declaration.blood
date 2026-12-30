@@ -100,12 +100,16 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             // Whatever they are, dashes are reported where they would show.
             while !v.is_empty() { let _ = v.next()? }
         },
-        // They change nothing of what is drawn so far.
         "stroke-dashoffset" => { let _ = read_line(mut v, em)? },
-        "stroke-miterlimit" => { let _ = read_factor(mut v)? },
-        "stroke-linecap" => { let _ = pick(mut v, [("butt", 0u8), ("round", 1), ("square", 2)])? },
-        "stroke-linejoin" => { let _ = pick(mut v, [("miter", 0u8), ("round", 1), ("bevel", 2)])? },
-        "fill-rule" => { let _ = pick(mut v, [("nonzero", 0u8), ("evenodd", 1)])? },
+        "stroke-miterlimit" => {
+            let limit = read_factor(mut v)?
+            // SVG 2, 13.5.5: less than 1 is a mistake.
+            if limit < 1.0 { fail BadValue {} }
+            c.style.text.shape.miter_limit = limit
+        },
+        "stroke-linecap" => c.style.text.shape.cap = pick(mut v, [("butt", bvideo.contract.Cap.Butt), ("round", .Round), ("square", .Square)])?,
+        "stroke-linejoin" => c.style.text.shape.join = pick(mut v, [("miter", bvideo.contract.Join.Miter), ("round", .Round), ("bevel", .Bevel)])?,
+        "fill-rule" => c.style.text.shape.rule = pick(mut v, [("nonzero", bvideo.contract.FillRule.NonZero), ("evenodd", .EvenOdd)])?,
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")

@@ -383,6 +383,11 @@ test "what is too large, too far away or too deep is reported" {
         }
     }
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
+    // Each path is within its own limit, and together they are too long.
+    let far = bvideo.contract.Point { x: 9.0, y: 9.0 }
+    let long: Vec<bvideo.contract.Segment> = Vec.filled(bvideo.contract.MAX_SEGMENTS, .Cubic { first: far, second: far, to: far })
+    let paths: fn(u64, Vec<bvideo.contract.Segment>) -> Vec<bvideo.contract.Command> = { n, path => Vec.filled(n, .FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: .Solid { color: BLACK } }) }
+    assert fits_a_message(paths(40, long), 0) && !fits_a_message(paths(41, long), 0)
 }
 
 test "a border that a scale makes thinner than a pixel is drawn with a warning" {
