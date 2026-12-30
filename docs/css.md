@@ -159,9 +159,9 @@ With `container-type: inline-size` the contents of a box count as nothing for it
 
 ### Cutting with a shape
 
-`clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box. The painter knows only one case so far: a shape that leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind. Then the element is not painted. Every other shape is BV5010, also one that cuts nothing off.
+`clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box. The painter knows only one case so far: a shape that leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind, or `polygon(0 0, 0 0, 0 0)`. Then the element is not painted. Every other shape is BV5010, also one that cuts nothing off.
 
-`polygon()`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Between `none` and a shape they are BV2006.
+`polygon()` with `round`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Two polygons need the same number of points and the same rule, `nonzero` or `evenodd`; otherwise the shape changes in the middle, as in a browser. Between `none` and a shape they are BV2006.
 
 `clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
 
