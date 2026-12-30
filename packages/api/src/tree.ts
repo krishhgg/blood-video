@@ -156,11 +156,15 @@ function onlyIdsRise(values: readonly unknown[]): boolean {
     return Number.isSafeInteger(d) && b > a && b - a === d - c && c - b === d - c;
   });
 }
-/** As in clip1, mask-12, :r3: and url(#a_7). Any other number can be a value: 12, 0.8, -1, 1e5, or the colour #a10. */
+/**
+ * As in clip1, mask-12, a1-2, :r3: and url(#a_7): after a letter, or after "_", "-" or ":" in a word that has a letter or "_" before that.
+ * Any other number can be a value: 12, 0.8, -1, 0:01, 10-20, 1e5, or the colour #a10. It is a guess from the form alone.
+ */
 function isInId({ 0: run, index, input }: RegExpExecArray): boolean {
   const before = input.slice(0, index);
   const after = input.slice(index + run.length);
-  if (!/([a-z_]|[a-z\d][-_:])$/i.test(before) || /\de-?$/i.test(before) || /^\.\d/.test(after)) return false;
+  const word = /[a-z\d_:-]*$/i.exec(before)![0];
+  if (!/([a-z]|(?<!\d)_|[a-z_]([a-z\d_:-]*[a-z\d])?[-_:])$/i.test(word) || /\de-?$/i.test(before) || /^\.\d/.test(after)) return false;
   const [, hex] = /(?<!url\(["']?)#([\da-f]*)$/i.exec(before) ?? [];
   return hex === undefined || ![3, 4, 6, 8].includes(`${hex}${run}${/^[\da-z_-]*/i.exec(after)![0]}`.length);
 }
