@@ -342,6 +342,7 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
 }
 
 /** Has esbuild say where each import of an address or a data: URL is. Its own way with them stays the same. */
+const ADDRESS = /^((https?:)?\/\/|data:)/;
 const ADDRESS_NOTES = "blood-video-address-notes";
 interface AddressNote extends Explanation {
   path: string;
@@ -350,7 +351,7 @@ interface AddressNote extends Explanation {
 const addressNotes: esbuild.Plugin = {
   name: ADDRESS_NOTES,
   setup(build) {
-    build.onResolve({ filter: /^((https?:)?\/\/|data:)/ }, ({ path, kind }) => {
+    build.onResolve({ filter: ADDRESS }, ({ path, kind }) => {
       if (kind !== "import-statement" && kind !== "require-call" && kind !== "dynamic-import") return undefined;
       // A data: URL can be very long, so only its kind is shown.
       const feature = /^data:[^,;]*/.exec(path)?.[0] ?? path;
@@ -364,9 +365,7 @@ const addressNotes: esbuild.Plugin = {
  * An `import` of an address that is still in the script, where nothing can load it. Only the finished bundle can tell: esbuild drops
  * what nobody uses. An import() or a require() may never run. That includes a data: URL of a kind that esbuild leaves alone.
  */
-function addressProblems(root: string, messages: readonly esbuild.Message[], { inputs, outputs }: esbuild.Metafile, sizes: Output["sizes"]): Diagnostic[] {
-  // In the script, an `import` has become a require().
-  const left = new Set(Object.values(outputs).flatMap(({ imports }) => imports.filter(({ external, kind }) => external && kind === "require-call").map(({ path }) => path)));
+function addressProblems(root: string, messages: readonly esbuild.Message[], inputs: esbuild.Metafile["inputs"], { sizes, addresses }: Output): Diagnostic[] {
   const notes = messages.map((message) => ({ file: message.location?.file ?? "", note: message.detail as AddressNote, found: fromEsbuild(withoutMark(root, message), "error", true) }));
   // A data: URL has no file. The place is then the import in a file that leads to it.
   const placesOf = (file: string): (SourcePosition | null)[] =>
@@ -375,11 +374,11 @@ function addressProblems(root: string, messages: readonly esbuild.Message[], { i
       return notes.filter((one) => one.file === input && urls.has(one.note.path)).flatMap(({ found }) => (isOnDisk(input) ? [found.source] : placesOf(input)));
     });
   const problems = notes
-    .filter(({ file, note }) => note.kind === "import-statement" && left.has(note.path) && (sizes.get(file) ?? 0) > 0)
+    .filter(({ file, note }) => note.kind === "import-statement" && addresses.has(note.path) && (sizes.get(file) ?? 0) > 0)
     .map(({ file, note, found }) => ({ path: note.path, found: isOnDisk(file) ? [found] : placesOf(file).map((source) => ({ ...found, source })) }));
   // One that is left is never passed over, even if nobody can say where it is. It may come from settings, so it is not shown.
   const known = new Set([...problems.filter(({ found }) => found.length > 0).map(({ path }) => path), ...notes.filter(({ note }) => note.kind === "require-call").map(({ note }) => note.path)]);
-  const unknown = [...left].some((path) => !known.has(path)) ? [problem("notFound", "an address", "an import from an address is not supported", "Look for an import from an address in the project and its packages.", null)] : [];
+  const unknown = [...addresses].some((path) => !known.has(path)) ? [problem("notFound", "an address", "an import from an address is not supported", "Look for an import from an address in the project and its packages.", null)] : [];
   const place = ({ source }: Diagnostic) => (source === null ? "" : `${source.file}\n${String(source.line).padStart(9)}${String(source.column).padStart(9)}`);
   return [...problems.flatMap(({ found }) => found).sort((a, b) => byText(place(a), place(b))), ...unknown];
 }
@@ -481,6 +480,8 @@ interface Output {
   starts: number[];
   /** By input, how many bytes of the script or the styles come from it. */
   sizes: Map<string, number>;
+  /** The addresses that the script still imports from. */
+  addresses: Set<string>;
 }
 
 function outputOf({ outputFiles, metafile }: Built): Output {
@@ -490,7 +491,10 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   const script = contents("bundle.js").toString();
   let map = contents("bundle.js.map").toString();
   if (Object.keys(metafile.inputs).some(isNodeImport)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT])));
-  return { script, map, styles: contents("bundle.css"), starts: [0], sizes };
+  // In the script, an `import` has become a require().
+  const imports = Object.values(metafile.outputs).flatMap((output) => output.imports);
+  const addresses = new Set(imports.filter(({ external, kind, path }) => external && kind === "require-call" && ADDRESS.test(path)).map(({ path }) => path));
+  return { script, map, styles: contents("bundle.css"), starts: [0], sizes, addresses };
 }
 
 const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
@@ -668,7 +672,7 @@ async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"],
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
   } catch (error) {
     return failures(context, error);
   }
@@ -917,7 +921,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const diagnostics = [
     ...messages,
     ...publicProblems,
-    ...addressProblems(root, built.warnings.filter(({ pluginName }) => pluginName === ADDRESS_NOTES), built.metafile, first.sizes),
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...envWarnings(root, readers),
     ...(await silentProblems(root, built.metafile.inputs)),
@@ -948,6 +951,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const { script: code, styles, starts, sizes } = output;
   const map = withoutForeignSources(context, output.map, built.metafile.inputs);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
+  // Each build may keep or drop other files, so only the last one can say what the script imports.
+  const addresses = addressProblems(root, built.warnings.filter(({ pluginName }) => pluginName === ADDRESS_NOTES), built.metafile.inputs, output);
+  if (addresses.length > 0) return fail(...diagnostics, ...addresses);
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);

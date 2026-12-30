@@ -66,6 +66,27 @@ globalThis.out = [make().is, size, loose, old];
   assert.deepEqual(drawn?.children.map(({ source }) => source ?? null), [{ fileName: "src/index.js", lineNumber: 5, columnNumber: 23 }, null]);
 });
 
+test("an import from an address that only a later build has is found too", async (t) => {
+  const address = "https://host.example/a.js";
+  const found = async (files: Files) => {
+    const root = project(t, { "package.json": '{ "type": "module" }', ...files });
+    const { ok, diagnostics } = await bundle({ entry: join(root, "src/index.js"), root, apiPackage: join(import.meta.dirname, "api-double") });
+    return [ok, ...diagnostics.map(({ code, feature, source }) => [code, feature, source?.file, source?.line, source?.column])];
+  };
+  // The first build drops lib/index.js. The second one keeps it, because it leads to a file that is loaded later.
+  const lib = pkg("lib", { "index.js": `import "${address}";\nexport { value } from "./value.js";\n`, "value.js": "export const value = 1;\n" });
+  const start = { "src/index.js": 'import { value } from "lib";\nglobalThis.out = [value, () => import("./later.js")];\n', "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n' };
+  assert.deepEqual(await found({ ...lib, ...start }), [false, ["BV1004", address, "node_modules/lib/index.js", 1, 8]]);
+  // The first two drop side/index.js. It comes back when the loose files get a bundle of their own.
+  const loose = "module.exports = (function () { return this !== undefined; })();\n";
+  const apart = {
+    ...pkg("side", { "index.js": `import "${address}";\nimport * as all from "loose";\nexport const later = [all, () => import("loose")];\n` }),
+    ...pkg("loose", { "index.js": loose }, { type: "commonjs" }),
+    "src/index.js": 'import "side";\nimport loose from "loose";\nglobalThis.out = loose;\n',
+  };
+  assert.deepEqual(await found(apart), [false, ["BV1019", "side", "src/index.js", 1, 8], ["BV1004", address, "node_modules/side/index.js", 1, 8]]);
+});
+
 // The file never says __esModule as one word, so nobody can find that in its text.
 const old: Files = pkg("old", { "index.js": 'exports["__es" + "Module"] = true;\nexports.default = 3;\nexports.named = 4;\n' }, { type: "commonjs" });
 
