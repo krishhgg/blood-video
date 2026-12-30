@@ -8,7 +8,9 @@ libvpx is part of the finished program, so users install nothing. Its source is 
 
 Only `pkg/codecs` links the library. If it is missing, Blood refuses the tests of that package and of `pkg/encode_frames`. The error names the command above. Everything else builds and passes its tests.
 
-Whoever passes on a program with libvpx in it has to pass on its texts too. They are in [THIRD-PARTY-NOTICES.md](../pkg/codecs/THIRD-PARTY-NOTICES.md).
+libopus, for [the sound](opus.md), comes in the same way.
+
+Whoever passes on a program with these libraries in it has to pass on its texts too. They are in [THIRD-PARTY-NOTICES.md](../pkg/codecs/THIRD-PARTY-NOTICES.md).
 
 ## Settings
 
@@ -68,7 +70,7 @@ x264 took 52, 35 and 69 ms of processor time for a picture. The program needed a
 
 ## Checking complete videos
 
-`pkg/encode_frames` is the shortest complete use: raw pictures on standard input, a WebM file out. It has no sound yet.
+`pkg/encode_frames` is the shortest complete use: raw pictures on standard input, a sound file if there is one, and a WebM file out. [opus.md](opus.md) describes the sound.
 
 ```sh
 bash pkg/codecs/build.sh
@@ -76,6 +78,6 @@ blood build bvideo.encode_frames.main --release -o encode_frames
 python3 pkg/encode_frames/check.py ./encode_frames
 ```
 
-The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. Then it makes six wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, and one missing.
+The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. [Sound](opus.md#checking-the-sound) is checked too. Then it makes seven wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, one missing, and sound that is 40 ms late.
 
 We have not tried any player yet.
