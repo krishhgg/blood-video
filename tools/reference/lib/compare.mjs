@@ -139,6 +139,10 @@ export function score(value, digits = 6) {
   return Number(cut) > value ? String(value) : cut;
 }
 
+// `Math.min(...values)` stops with an error from about 120,000 values on, and a film can have more boxes.
+export const lowest = (values) => values.reduce((a, b) => Math.min(a, b), Infinity);
+export const highest = (values) => values.reduce((a, b) => Math.max(a, b), -Infinity);
+
 /**
  * Compares two decoded pictures, as a whole and in named boxes.
  * limits: { ssim, boxSsim, worstWindow, maxDifference }. Leave out the ones you do not want. boxSsim

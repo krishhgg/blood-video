@@ -132,7 +132,25 @@ export function textLines({ characters, unplaced }, width, height) {
 function place(left, top, right, bottom, width, height) {
   const within = (value, least, most) => Math.max(least, Math.min(value, most));
   const [x, y] = [within(Math.floor(left), 0, Math.max(0, width - 2)), within(Math.floor(top), 0, Math.max(0, height - 2))];
-  return { x, y, width: within(Math.ceil(right), Math.min(2, width), width) - x, height: within(Math.ceil(bottom), Math.min(2, height), height) - y };
+  return { x, y, width: within(Math.ceil(right), Math.min(x + 2, width), width) - x, height: within(Math.ceil(bottom), Math.min(y + 2, height), height) - y };
+}
+
+/**
+ * The parts of a place at the edge that have one colour each, if something else is in it too. As in the check of flat areas,
+ * a part has at least 5 px in a row, and the 2 px next to anything else do not count.
+ */
+function plainParts({ x, y, width, height }, isPlain) {
+  const isUpright = width <= 2;
+  const length = isUpright ? height : width;
+  const part = (from, to) => (isUpright ? { x, y: y + from, width, height: to - from } : { x: x + from, y, width: to - from, height });
+  const parts = [];
+  for (let from = 0, to; from < length; from = to) {
+    to = from + 1;
+    while (to < length && isPlain(part(from, to + 1))) to++;
+    const [start, end] = [from === 0 ? 0 : from + 2, to === length ? length : to - 2];
+    if (to - from >= 5 && isPlain(part(from, to)) && end > start) parts.push(part(start, end));
+  }
+  return parts;
 }
 
 const isInside = (box, x, y) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
@@ -186,7 +204,7 @@ export function proveLines({ characters, lines, outside = [] }, picture, clear) 
     const found = isPlain(larger) ? larger : box;
     plain.set(JSON.stringify(found), found);
   }
-  for (const box of outside) if (isPlain(box)) plain.set(JSON.stringify(box), box);
+  for (const box of outside) for (const part of isPlain(box) ? [box] : plainParts(box, isPlain)) plain.set(JSON.stringify(part), part);
   return { characters: characters - gone.reduce((sum, l) => sum + l.characters, 0), ink: ink.length, loose, lines: kept, plain: [...plain.values()] };
 }
 
