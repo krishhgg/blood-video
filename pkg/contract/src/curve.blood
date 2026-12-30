@@ -1,0 +1,54 @@
+/// Powers and the curve of sRGB, with the same bits on every machine: only `+ - * /` in a fixed order, and no
+/// mathematics library of the system.
+namespace bvideo.contract
+
+priv const LN2: f64 = 0.6931471805599453
+priv const TWO_52: i64 = 4503599627370496
+
+/// `x` to the power `y`, for `x` from 1e-300 to 1e300 and results in that range. 0 for a smaller `x`. The relative
+/// error is below 1e-13 if the result is between 1e-40 and 1e40. A test compares it with a second way.
+pub fn power(x: f64, y: f64) -> f64 {
+    if !(x >= 1e-300) { return 0.0 }
+    // x = m * 2^e, with m from 0.707 to 1.415.
+    let bits = x.to_bits().to_i64()
+    let e = bits / TWO_52 - 1023
+    let m = std.f64.from_bits((bits % TWO_52 + 1023 * TWO_52).to_u64())
+    if m > 1.4142135623730951 {
+        m = m / 2.0
+        e += 1
+    }
+    // ln(m) = 2 (s + s^3/3 + s^5/5 + ...), with s below 0.1716. The first part left out is below 1e-17.
+    let s = (m - 1.0) / (m + 1.0)
+    let ss = s * s
+    let sum = 0.0f64
+    for n in [21.0f64, 19.0, 17.0, 15.0, 13.0, 11.0, 9.0, 7.0, 5.0, 3.0, 1.0] { sum = sum * ss + 1.0 / n }
+    let t = y * (e.to_f64() * LN2 + 2.0 * s * sum)
+    // e^t = 2^k e^r, with r at most 0.3466 from 0. The first part left out is below 1e-20.
+    let k = (t / LN2 + 0.5).floor()
+    let r = t - k * LN2
+    let out = 1.0f64
+    for i in 0..16u64 { out = 1.0 + out * r / (16 - i).to_f64() }
+    out * std.f64.from_bits(((k.to_i64() + 1023) * TWO_52).to_u64())
+}
+
+/// `power` of the size of `x`, with its sign.
+pub fn signed_power(x: f64, y: f64) -> f64 { if x < 0.0 { -power(-x, y) } else { power(x, y) } }
+
+pub fn cube_root(x: f64) -> f64 { signed_power(x, 1.0 / 3.0) }
+
+/// Linear light to an sRGB-encoded channel, by CSS Color 4, section 10.2. Values below 0 are mirrored. From 0 to 1
+/// the error is below 1e-13.
+pub fn srgb_encoded(x: f64) -> f64 {
+    let size = x.abs()
+    if size <= 0.0031308 { return 12.92 * x }
+    let out = 1.055 * power(size, 1.0 / 2.4) - 0.055
+    if x < 0.0 { -out } else { out }
+}
+
+/// The other way round.
+pub fn srgb_linear(x: f64) -> f64 {
+    let size = x.abs()
+    if size <= 0.04045 { return x / 12.92 }
+    let out = power((size + 0.055) / 1.055, 2.4)
+    if x < 0.0 { -out } else { out }
+}

@@ -1,0 +1,48 @@
+namespace bvideo.contract
+
+/// The exponents of the curves in CSS Color 4.
+priv const EXPONENTS: [f64; 9] = [2.4, 0.4166666666666667, 0.3333333333333333, 0.45, 2.2222222222222223, 2.19921875, 0.4547069271758437, 1.8, 0.5555555555555556]
+
+test "powers are those of the mathematics library, and have the same bits everywhere" {
+    let hash = std.bytes.Bytes.new()
+    let worst = 0.0f64
+    for y in EXPONENTS {
+        for i in 0..20001u64 {
+            // Small and large ones, and evenly between 0 and 2.
+            let x = if i % 2 == 0 { i.to_f64() / 10000.0 + 0.00001 } else { std.f64.exp2(i.to_f64() / 300.0 - 33.0) }
+            let ours = power(x, y)
+            let theirs = std.f64.pow(x, y)
+            worst = std.f64.max(worst, (ours / theirs - 1.0).abs())
+            if i % 2 == 0 { hash.push_u64_le(ours.to_bits()) }
+        }
+    }
+    assert worst < 1e-13
+    assert std.enc.hex_str(std.crypto.sha256(hash)) == "a3b0b91e65a556e68ce7556dc27ea78053d83d08ca989f95e993040dceb4d1cb"
+}
+
+test "powers without any library" {
+    for i in 1..2000u64 {
+        let x = i.to_f64() / 700.0
+        assert (power(x, 0.5) / x.sqrt() - 1.0).abs() < 1e-13
+        assert (power(x, 3.0) / (x * x * x) - 1.0).abs() < 1e-13
+        let root = cube_root(x)
+        assert (root * root * root / x - 1.0).abs() < 1e-13
+        assert cube_root(-x) == -root
+    }
+    assert power(1.0, 2.4) == 1.0 && power(0.0, 2.4) == 0.0 && power(-1.0, 2.0) == 0.0 && power(1e-310, 0.5) == 0.0
+    assert cube_root(0.0) == 0.0
+    assert (power(2.0, 100.0) / 1267650600228229401496703205376.0 - 1.0).abs() < 1e-13
+}
+
+test "the curve of sRGB goes up and back" {
+    let last = -1.0f64
+    for i in 0..100001u64 {
+        let x = i.to_f64() / 100000.0
+        let y = srgb_encoded(x)
+        assert y >= last && (srgb_linear(y) - x).abs() < 0.0000001 && srgb_encoded(-x) == -y
+        last = y
+    }
+    assert srgb_encoded(0.0) == 0.0 && (srgb_encoded(1.0) - 1.0).abs() < 1e-15 && srgb_linear(1.0) == 1.0
+    // 0.5 in sRGB is 21.4% of the light.
+    assert (srgb_linear(0.5) - 0.21404114048223255).abs() < 1e-14
+}
