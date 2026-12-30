@@ -220,3 +220,21 @@ for (const set of ["development", "heldout", "confirm", "confirm2", "confirm3", 
     });
   }
 }
+
+/** Recorded with version 4.0.550, and the same with 4.0.552. */
+const ALPHAS: [input: number, inputRange: number[], colors: string[], returned: string][] = [
+  [7, [0, 2000], ["#000f", "#0000"], "rgba(0, 0, 0, 0.997)"],
+  [1993, [0, 2000], ["#000f", "#0000"], "rgba(0, 0, 0, 0.003)"],
+  [11, [0, 2000], ["#0000", "#000f"], "rgba(0, 0, 0, 0.005)"],
+  [65, [0, 2000], ["#12345633", "#654321cc"], "rgba(21, 52, 84, 0.22)"],
+  [75, [0, 2000], ["#12345633", "#654321cc"], "rgba(21, 53, 84, 0.223)"],
+  [1235, [0, 2000], ["rgba(9, 9, 9, 0.1)", "tomato"], "rgba(161, 65, 47, 0.657)"],
+  [7, [0, 2000], ["tomato", "transparent"], "rgba(254, 99, 71, 0.997)"],
+  [9, [0, 2000], ["tomato", "transparent"], "rgba(254, 99, 71, 0.996)"],
+  [44, [25, 31.25, 51.25], ["red", "#fff", "transparent"], "rgba(92, 92, 92, 0.363)"],
+  [2100, [0, 2000], ["#0000", "#000f"], "rgba(0, 0, 0, 1)"],
+  [-5, [0, 2000], ["rgba(1, 2, 3, 0.3)", "red"], "rgba(1, 2, 3, 0.302)"],
+];
+test("alpha between two thousandths is rounded as recorded", () => {
+  for (const [input, inputRange, colors, returned] of ALPHAS) assert.equal(interpolateColors(input, inputRange, colors), returned, `${input}: ${colors}`);
+});
