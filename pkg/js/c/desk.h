@@ -27,6 +27,7 @@ int32_t bvjs_desk_next(uint64_t desk);
 #define BVJS_ABOUT_SIZES 0
 #define BVJS_ABOUT_VISIBLE_PART 1
 #define BVJS_ABOUT_COMPUTED 2
+#define BVJS_ABOUT_SOUND_LENGTH 3
 int32_t bvjs_desk_about(uint64_t desk);
 uint32_t bvjs_desk_node(uint64_t desk);
 bool bvjs_desk_has_ops(uint64_t desk);
@@ -34,7 +35,7 @@ uint64_t bvjs_desk_ops_len(uint64_t desk);
 uint64_t bvjs_desk_ops_read(uint64_t desk, uint8_t *out, size_t out_len);
 uint64_t bvjs_desk_fonts_len(uint64_t desk);
 uint64_t bvjs_desk_fonts_read(uint64_t desk, uint8_t *out, size_t out_len);
-/* The CSS name for BVJS_ABOUT_COMPUTED, else empty. */
+/* The CSS name for BVJS_ABOUT_COMPUTED, the asset for BVJS_ABOUT_SOUND_LENGTH, else empty. */
 uint64_t bvjs_desk_name_len(uint64_t desk);
 uint64_t bvjs_desk_name_read(uint64_t desk, uint8_t *out, size_t out_len);
 /* All three do nothing if no question is open, for example because the script has waited for too long. BVJS_ABOUT_COMPUTED needs a text
@@ -61,7 +62,7 @@ typedef struct BvQuestion {
     size_t ops_len;
     const uint8_t *fonts;
     size_t fonts_len;
-    const uint8_t *name; /* only for BVJS_ABOUT_COMPUTED */
+    const uint8_t *name; /* only for BVJS_ABOUT_COMPUTED and BVJS_ABOUT_SOUND_LENGTH */
     size_t name_len;
 } BvQuestion;
 typedef enum BvReply { BV_ANSWERED, BV_REFUSED, BV_NOBODY, BV_TOO_LATE, BV_NO_MEMORY } BvReply;

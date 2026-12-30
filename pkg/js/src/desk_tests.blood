@@ -175,6 +175,39 @@ test "a question for a computed value has a name and gets a text" {
     }
 }
 
+priv const ASKS_SOUND: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const { sizes, soundLength } = bloodVideo, got = [];
+    for (const asset of ["a.wav", "größe \0.mp3", "broken.wav", "text.wav", ""]) try { got.push(soundLength(asset)); } catch (error) { got.push([error.message]); }
+    got.push(sizes(new Uint8Array([1, 2]), 9, "[]"), soundLength("a.wav", 5, 6));
+    for (const args of [[], [7], [null, 1, "[]"]]) try { soundLength(...args); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a question for the length of a sound has the asset and nothing of the elements" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_SOUND) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .SoundLength} ${q.node} ${q.name.len()} ${q.ops.is_some()} ${q.fonts.len()}")
+            match q.name {
+                "a.wav" => desk.answer([1234567.0, 44100.0]),
+                "größe \u{0}.mp3" => desk.answer([0.0, 48000.0]),
+                "broken.wav" => desk.refuse("{\"code\":\"BV1\"}"),
+                "text.wav" => desk.answer_text("7"),
+                _ => desk.answer([7.0]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true 0 5 false 0, true 0 13 false 0, true 0 10 false 0, true 0 8 false 0, true 0 0 false 0, false 9 0 true 0, true 0 5 false 0"
+        let wrong = "[\"bloodVideo.soundLength needs the asset as text\"]"
+        assert std.sys.Thread.join(move script) == "[[1234567,44100],[0,48000],[\"{\\\"code\\\":\\\"BV1\\\"}\"],[\"the renderer gave an answer of the wrong kind\"],[7],[7],[1234567,44100],$wrong,$wrong,$wrong]"
+    }
+}
+
 test "1, 4 and 8 workers get the same answers" {
     provide { Engine, std.sys.Threads.Live } {
         let alone = with_workers(1, 64)?

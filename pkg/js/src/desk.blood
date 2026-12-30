@@ -5,6 +5,7 @@ const DESK_CALL_ENDED: i32 = 0
 const DESK_QUESTION: i32 = 1
 const ABOUT_VISIBLE_PART: i32 = 1
 const ABOUT_COMPUTED: i32 = 2
+const ABOUT_SOUND_LENGTH: i32 = 3
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -15,7 +16,7 @@ pub linear struct Desk { priv id: u64 }
 @derive(Copy, Eq, Show)
 pub struct DeskKey { priv id: u64 }
 
-/// What a script wants to know of an element. The host does not look at the numbers, so the renderer and the writing API agree on them.
+/// What a script wants to know. The host does not look at the numbers, so the renderer and the writing API agree on them.
 @derive(Copy, Eq, Show)
 pub enum About {
     /// `bloodVideo.sizes`
@@ -24,6 +25,9 @@ pub enum About {
     VisiblePart
     /// `bloodVideo.computed`: the text that a browser gives for a property of the computed style. The name is in [[Question.name]].
     Computed
+    /// `bloodVideo.soundLength`: how long a sound file is. The asset is in [[Question.name]]. This is not about an element, so there are no operations, the
+    /// node is 0 and there are no fonts.
+    SoundLength
 }
 
 pub struct Question {
@@ -32,7 +36,7 @@ pub struct Question {
     pub ops: Option<Vec<u8>>
     /// The id of the element in SceneOps.
     pub node: u32
-    /// The CSS name of a property, such as `background-color`, for [[About.Computed]]. Else empty.
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], or the asset for [[About.SoundLength]]. Else empty.
     pub name: str
     /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
     pub fonts: Vec<FontRequest>
@@ -91,6 +95,7 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
         let about: About = match Engine.desk_about(desk.id) {
             ABOUT_VISIBLE_PART => .VisiblePart,
             ABOUT_COMPUTED => .Computed,
+            ABOUT_SOUND_LENGTH => .SoundLength,
             _ => .Sizes,
         }
         let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)

@@ -744,17 +744,20 @@ static bool may_wait(void *opaque) {
     return on_interrupt(h->ctx, h) == 0;
 }
 
-static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed"};
+static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
+                                         [BVJS_ABOUT_SOUND_LENGTH] = "soundLength"};
 
 /* bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
- * since the last question, and `fonts` is text. None of it is looked at. Returns the numbers of the answer, or the text for `computed`. */
+ * since the last question, and `fonts` is text. bloodVideo.soundLength(asset) has nothing to do with the elements, so the operations wait for
+ * the next question or the end of the frame. None of it is looked at. Returns the numbers of the answer, or the text for `computed`. */
 static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
     (void)argc; /* QuickJS fills up to four */
     Host *h = JS_GetContextOpaque(ctx);
     const char *name = ASK_NAMES[about];
-    BvQuestion question = {.about = about};
-    if (!JS_IsNull(argv[0])) {
+    BvQuestion question = {.about = about, .fonts = (const uint8_t *)"[]", .fonts_len = 2};
+    const bool of_element = about != BVJS_ABOUT_SOUND_LENGTH;
+    if (of_element && !JS_IsNull(argv[0])) {
         if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
             return JS_ThrowTypeError(ctx, "bloodVideo.%s needs a Uint8Array or null", name);
         }
@@ -763,26 +766,32 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
             return JS_HasException(ctx) ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "bloodVideo.%s got an empty message", name);
         }
     }
-    if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
+    if (of_element && (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2]))) {
         return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
     }
     if (about == BVJS_ABOUT_COMPUTED && !JS_IsString(argv[3])) {
         return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the name of a property", name);
     }
-    JS_ToUint32(ctx, &question.node, argv[1]);
-    const char *fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
-    if (!fonts) {
-        return JS_EXCEPTION;
+    if (!of_element && !JS_IsString(argv[0])) {
+        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the asset as text", name);
     }
-    question.fonts = (const uint8_t *)fonts;
-    const char *property = NULL;
-    if (about == BVJS_ABOUT_COMPUTED) {
-        property = JS_ToCStringLen(ctx, &question.name_len, argv[3]);
-        if (!property) {
+    const char *fonts = NULL;
+    if (of_element) {
+        JS_ToUint32(ctx, &question.node, argv[1]);
+        fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
+        if (!fonts) {
+            return JS_EXCEPTION;
+        }
+        question.fonts = (const uint8_t *)fonts;
+    }
+    const char *text_of_question = NULL;
+    if (about == BVJS_ABOUT_COMPUTED || !of_element) {
+        text_of_question = JS_ToCStringLen(ctx, &question.name_len, argv[of_element ? 3 : 0]);
+        if (!text_of_question) {
             JS_FreeCString(ctx, fonts);
             return JS_EXCEPTION;
         }
-        question.name = (const uint8_t *)property;
+        question.name = (const uint8_t *)text_of_question;
     }
     double numbers[BVJS_MAX_NUMBERS];
     size_t count = 0;
@@ -790,9 +799,7 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     size_t text_len = 0;
     BvReply reply = bv_desk_ask(h->desk, &question, may_wait, h, numbers, &count, &text, &text_len);
     JS_FreeCString(ctx, fonts);
-    if (property) {
-        JS_FreeCString(ctx, property);
-    }
+    JS_FreeCString(ctx, text_of_question);
     switch (reply) {
     case BV_ANSWERED:
         if (about == BVJS_ABOUT_COMPUTED) {
