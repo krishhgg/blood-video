@@ -77,6 +77,25 @@ test "paths differ from Chromium as far as the docs say" {
     }
 }
 
+test "an edge almost between two quarters of a pixel falls to the side where Chromium has it" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (cases, upper) = (0u32, 0u32)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/path_ties.tsv")?.lines() {
+            let field = line.split("\t")
+            let row = std.num.parse_u64(field[0].clone())?
+            let y = std.num.parse_f64(field[2].clone())?
+            let path = segments_of(["M13,${y}", "L3,${y}", "L2,${y + 0.75}", "L3,${y + 1.5}", "L13,${y + 1.5}", "Z"])
+            let half = bvideo.contract.Transform { a: 0.5, b: 0.0, c: 0.0, d: 0.5, e: 4.0, f: 4.0 }
+            let ink: bvideo.contract.Command = .FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: hex(0x000000, 1.0) } }
+            let bytes = draw_once(small(32, 320, [fill(box(0.0, 0.0, 32.0, 320.0), 0xffffff), transform(half), ink, .PopTransform]), [])?.bytes
+            for i in 0..2u64 { assert (255 - bytes[((row + i) * 32 + 8) * 4]).to_u64() == std.num.parse_u64(field[3 + i].clone())? }
+            cases += 1
+            if field[3] == "128" { upper += 1 }
+        }
+        assert cases == 205 && upper == 145
+    }
+}
+
 /// A picture with every kind of path, over several bands.
 priv fn paths_of_all_kinds() -> bvideo.contract.DisplayList {
     let commands: Vec<bvideo.contract.Command> = [.PushClip { shape: rounded(box(10.5, 8.25, 170.0, 130.0), 30.0, 12.5, 0.0, 45.0) }]

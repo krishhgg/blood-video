@@ -129,7 +129,12 @@ priv fn finish(mut all: Edges, move edges: Vec<Edge>, from: u64, width: u32, rul
 /// The first whole number that is not before `v`.
 priv fn row_after(v: i64) -> u64 { ((v + ONE - 1) / ONE).to_u64() }
 
-priv fn on_surface(m: Matrix, p: bvideo.contract.Point) -> Spot { place(m, spot_of(p)) }
+/// Where a point of a path lies on the surface, as an `f32`. This decides on which side an edge falls that is almost on the
+/// limit between two quarters of a pixel. path_ties.tsv has recordings.
+priv fn on_surface(m: Matrix, p: bvideo.contract.Point) -> Spot {
+    let at = place(m, spot_of(p))
+    Spot { x: at.x.to_f32().to_f64(), y: at.y.to_f32().to_f64() }
+}
 
 priv fn spot_of(p: bvideo.contract.Point) -> Spot { Spot { x: p.x.to_f64(), y: p.y.to_f64() } }
 
