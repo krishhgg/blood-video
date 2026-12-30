@@ -484,6 +484,8 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
     ([segment_of(s) for s in bvideo.svg.rect(own.x, own.y, own.width, own.height, .None, .None).segments], .Some(own))
 }
 
+priv const TINY_VIEW: str = "it is so small, or its corner is so far away, that its contents would be too large or too far away to be drawn"
+
 /// The transform of a `viewBox` in an `<svg>` of this size, which is not rounded, and what percentages refer to. SVG 2, 8.2 for
 /// `xMidYMid meet`, and 8.9.
 priv fn placing(view: Option<[f64; 4]>, width: f64, height: f64) -> ([f64; 6], (f64, f64)) {
@@ -506,6 +508,10 @@ fn Painter.drawing(mut p: Painter, faces: Vec<Face>, at: u64) {
     if is_on_page { p.seen += 1 }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
     let (m, percent_of) = placing(d.view, raw.right - raw.left, raw.bottom - raw.top)
+    if !is_in_reach(m) {
+        p.refuse(at, "viewBox", TINY_VIEW, "Use a larger viewBox.")
+        return
+    }
     let (left, top, _, _) = p.edges(at)
     let (border, padding) = (p.placed[at].border, p.placed[at].padding)
     let (start_x, start_y) = (left + (border.left + padding.left).to_f64() / 64.0, top + (border.top + padding.top).to_f64() / 64.0)

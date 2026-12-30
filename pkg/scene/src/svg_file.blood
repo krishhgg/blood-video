@@ -73,6 +73,10 @@ priv fn artwork_of(parts: Vec<bvideo.svg.Part>, lines: Vec<u64>, mut found: Find
         let scale = 10000000.0 / std.f64.max(w, h)
         sides = .Ratio { width: units(w * scale), height: units(h * scale) }
     }
+    // A browser draws such a file in its own size if the `<img>` has another one. That is not built, and a tiny side is as odd.
+    for (name, side) in [("width", width), ("height", height)] {
+        if side is .Some(v) && v >= 0.0 && v < 1.0 / 64.0 { found.error("BV5010", "$name=\"$v\" on the outer <svg>", "a file without a size on one side is not supported", n.source, "Give the size of the drawing, or leave the attribute out.") }
+    }
     Artwork { drawing, width, height, across, down, sides }
 }
 
@@ -105,6 +109,8 @@ priv fn tree_of(parts: Vec<bvideo.svg.Part>, lines: Vec<u64>, mut found: Finding
                 for (key, value) in attributes {
                     // Without a style sheet a class names nothing. The others are no longer part of SVG, or are about text.
                     if holds(["class", "xml:space", "xml:lang", "xml:id", "lang", "baseProfile", "enable-background"], key) || (open.len() == 1 && (key == "x" || key == "y")) { continue }
+                    // What a script would do. All attributes that start like this are of that kind.
+                    if key.starts_with("on") { continue }
                     // Like no size: CSS Images 3, 5.1.
                     if open.len() == 1 && (key == "width" || key == "height") && (attribute_part(value).is_some() || value.trim() == "auto") { continue }
                     if key != "style" { ops.push(.SetAttribute { id, name: key.clone(), value: value.clone() }); continue }
@@ -177,12 +183,16 @@ fn Painter.artwork(mut p: Painter, at: u64, art: Artwork, url: str, x: i64, y: i
     if is_on_page && !lies_on_pixels(place, matrix_of(p.map())) {
         p.found.warning("BV5013", "<img src=\"$url\">", "the edge of this SVG file lies between two pixels under its transform, and a browser can cut the drawing differently there", p.boxes[at].source.clone(), "Compare this frame with a browser. It matters only if something in the file reaches its edge.")
     }
-    p.push_clip(at, "<img>", bvideo.contract.RoundedRect { rect: place, radii: SQUARE_RADII })
-    let start = [w.to_f64() / width, 0.0, 0.0, h.to_f64() / height, x.to_f64(), y.to_f64()]
-    p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
     // A side that the file does not give is as long as that of the `<img>`.
     let (across, down) = (art.width ?? width, art.height ?? height)
     let (m, whole) = if d.view.is_some() { placing(d.view, width, height) } else { ([width / across, 0.0, 0.0, height / down, 0.0, 0.0], (across, down)) }
+    if !is_in_reach(m) {
+        if is_on_page { p.found.error("BV5010", "viewBox in $url", TINY_VIEW, p.boxes[at].source.clone(), "Give the file a larger viewBox.") }
+        return
+    }
+    p.push_clip(at, "<img>", bvideo.contract.RoundedRect { rect: place, radii: SQUARE_RADII })
+    let start = [w.to_f64() / width, 0.0, 0.0, h.to_f64() / height, x.to_f64(), y.to_f64()]
+    p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
     let page = times(p.map(), start)
     // Its reports have places in the file, and have to name it.
     let outside = std.mem.replace(mut p.found, Findings { list: [] })

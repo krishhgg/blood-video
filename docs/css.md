@@ -289,12 +289,12 @@ An `<img>` can show an SVG file of the project. It is drawn as shapes at every s
 
 - **Its place.** The drawing is laid out in the size of the `<img>`, then stretched to its box in whole pixels and cut off there. If the file has a `viewBox`, the drawing keeps its ratio and lies in the middle. Without one it is stretched from the `width` and `height` in the file. A side that the file does not give is not stretched.
 - **Its size.** `width` and `height` in the file give the natural size, or one of them and the ratio of the `viewBox`. A percentage in the file counts as if it were not there. With only a `viewBox` the `<img>` is as wide as the space around it, and without anything it is 300 by 150 px. In 23,520 recorded layouts none is refused and none is more than 1/32 px off, and 2,882 are 1/64 or 1/32 px off.
-- **Nothing of the page reaches into the file.** `currentcolor` is black, and `fill` or fonts of the page do not count. Scripts in a file do not run, and a `class` does nothing.
-- **Reported by name:** `<style>`, `<text>` and `<image>` in a file (BV3020), and an SVG file in an `<image>` (BV5010). A file with a mistake in its XML or without `xmlns="http://www.w3.org/2000/svg"` cannot be read (BV5012), and a browser shows nothing for it. A file with entities of its own (`<!ENTITY`) or not in UTF-8 cannot be read either, though a browser may show it.
-- **Limits:** 16 MiB for a file, 256 elements in each other, 200,000 starts and ends of elements and pieces of text, and 128 attributes on one element. They are checked before anything is drawn (BV5012).
+- **Nothing of the page reaches into the file.** `currentcolor` is black, and `fill` or fonts of the page do not count. Scripts in a file and in attributes such as `onload` do not run, and a `class` does nothing.
+- **Reported by name:** `<style>`, `<text>` and `<image>` in a file (BV3020), and an SVG file in an `<image>` or with a side of 0 in the file (BV5010). A file with a mistake in its XML or without `xmlns="http://www.w3.org/2000/svg"` cannot be read (BV5012), and a browser shows nothing for it. A file with entities of its own (`<!ENTITY`), with the name of one that another file could define, or not in UTF-8 cannot be read either, though a browser may show it.
+- **Limits:** 16 MiB for a file, 256 elements in each other, 200,000 starts and ends of elements and pieces of text, 128 attributes on one element, and 1,024 bytes for a name or the address of a namespace. They are checked before anything is drawn (BV5012).
 - **Under a transform** its edge can lie between two pixels. A browser then cuts the drawing in a way that we do not know, so there is a warning (BV5013).
 
-The rules are recorded in `pkg/scene/testdata/svg-files.txt` and `svg-file-sizes.txt`, from Linux x86-64.
+The rules are recorded in `pkg/scene/testdata/svg-files.txt` and `svg-file-sizes.txt`, and which files a browser loads in `pkg/svg/testdata/xml-files.txt` and `xml-addresses.txt`, all from Linux x86-64.
 
 ## What elements start with
 

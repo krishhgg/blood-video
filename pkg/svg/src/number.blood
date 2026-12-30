@@ -2,7 +2,11 @@ namespace bvideo.svg
 
 /// Where reading is. The bytes are passed to each function.
 @derive(Copy)
-priv struct Reader { at: u64 }
+priv struct Reader {
+    at: u64
+    /// Only for a whole file: whether its DOCTYPE names another one.
+    names_file: bool = false
+}
 
 priv fn is_space(b: u8) -> bool { b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 12 }
 

@@ -1,0 +1,800 @@
+0 <svg xmlns="http://www.w3.org/2000/svg"><g: xmlns::x="urn:a" xmlns:y="urn:a"><!---></g:></svg>
+0 <svg xmlns="http://www.w3.org/2000/s
+1 <!-- - --><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><!-- a --> </svg>
+0 <?xml version="1.0"?><!DOCTYPE : SYSTEM 'a"b' ><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a:="1" a = "&lt;"></svg>
+0 <?xml version="1.0" encoding="utf>8"?><!-- a --><svg xmlns="http://www.w3.org/2000/svg">a</svg>
+0 <?xml version="1.0" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" d='"'><?a:b c?><![cdata[a]]></svg>
+0 <?xml version="1.x"?><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+1 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <!-- a --><svg xmlns="http://www.w3.org/2000/svg">&amp<rect xmlns:x="urn:a" xmlns:y="urn:a" d='"' z:a="1"><?a<rect xmlns:x="urn:a" xmlns:y="urn:b" c="1>2" z:a="1"><rect xmlns="urn:b" x:a="1" a="1"><-a a:="1" :a="1" a="1"/><!----></g>></rect ></rect ></svg>
+0 <?xml encoding="us-ascii" version="1.0"?><?a b?><!DOCTYPE svg PUBLIC ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><!----></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg">a<xml:g xmlns:x="urn:a" xmlns:y="urn:a" d='"' c="1>2" :="1">^</xml:g></svg>
+1 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" standalone="yes"?> <svg><xml:g xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" b="1"><?a:b c?><a.b xmlns:x="urn:a" xmlns:y="urn:a" _="1" a="1"></a.b ></xml:g><?a</svg><?a?>
+1 <!-- a --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xml:space="preserve"><!-- - --><![CDATA[<]]></svg>
+0 <?xml version="1.x"?><!DOCTYPE : PUBLIC "a""b"><!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="http://www.w3.org/2000/xmlns/" xml:space="preserve" b="1"><!-- - --></svg>
+0 <!DOCTYPEsvg PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a">&#X41;<y:g xmlns:x="urn:a" xmlns:y="urn:a" /></z:g ><g xmns:x="urn:a" xmlns:y="urn:a" xmlns="urn:a"></g></svg>
+0 <!DOCTYPEsvg
+0 <svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <!-- a --><!DOCTYPE^ SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><x:g z:a="1" />></svg><?a
+0 <!DOCTYPE a:b SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xmlns:y="http://www.w3.org/XML/1998/namespace" x:a="1" x:b="1"><?xml-stylesheet a?></svg>
+0 <!DOCTYPE ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0  <!DOCTYPE  PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg">]]><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/1999/xlink" /></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg"> </svg><!DOCTYPE svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xmlns="http://www.w3.org/1999/xlink" a="&b;" z:a="1" a = "&lt;"></svg>
+0 <svg><xml:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="http://www.w3.org/2000/svg" x:a="1" b="1" :="1"/></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="http://www.w3.org/1999/xlink" xmlns:a="urn:a" /><
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="http://www.w3.org/1999/xlink" _="1" x:b="1" xmlns:a="urn:a"></svg>
+0 <svg xmlns="http:://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" c="1>2"><y:g xmlns:x="urn:a" xmlns:y="urn:a"><?a?></y:g></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><x:g x:a="1" xml:space="preserve" d='"'/><-a xmlns:x="urn:a" xmlns:y="urn:a" c="1>2" x:a="1" :="1"></-a></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b"></xmlns:g><![CDATA[<]]></svg> 
+0 <?xml version="1.0" standalone="no"?><!-- a --><!DOCTYPEa:b "a"><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml encoding="utf-8" version="1.x" encoding="us-ascii"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE  SYSTEM"a" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><?Xml a?>&#65;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" :a="1">&#x0;</svg><!-- - -->
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg"></svg><g/>
+0 <svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns="urn:a"></svg>
+0 <?xml version="1.0"?><!-- - --><x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" b="1" y:a="1"></x:svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?><?a:b c?></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><!DOCTYPE  ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="ur>:a" xmlns:y="urn:a" xmlns:xml="" a:="1" x:b="1"><![CDATA[<]]></svg>
+1 <?a b?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><g xmlns="http://www.w3.org/2000/svg"><?a b?><x:g xmlns:x="urn:a" xmlns:y="urn:b" a:="1" _="1" a="1"><![CDATA[]]]]><xmlns:g xmlns:x="http://www.w3.org/2000/xmlns/"><rect xmlns:x="urn:a" xmlns:y="urn:a" c="1>2" :="1" z:a="1" /><![CDATA[]]]]></xmlns:g></x:g></g>
+0 <?xml version="1.0" encoding="utf-8"?><<!DOCTYPE svg SYSTEM><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a"><!----></-a><y:g xml:space="preserve" x:a="1" a="&b;"><?Xml a?></y:g></svg>
+0 <?a b?><html xmlns="http://www.w3.org/2000/svg"></html>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a"><g: xmlns:x="urn:a" xmlns:y="urn:b" :a="1" x:a="1"/> </svg>
+0 <?a?><?a<svg xmlns="http://www.w3.org/2000/svg"><?a<!-- - --></svg><?a?>
+0 <!DOCTYPE svg PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns="http://www.w3.org/1999/xlink" xml:a="1">]]><!-- - --></xmlns:g></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?><?Xml a?></svg>
+1 <?xml version="1.0" encoding = 'utf-8' ?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><xmlns:g a="1" /></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:a="urn:a"></svg>
+0 <?xml encoding="" version="1.0"?><?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" a="1"><g _="1"/><-a xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" x:a="1">&amp</-a></svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" a="1" x:b="1"><?a:b c?><g:><g xmlns:x="urn:a" xmlns:y="urn:a" x:b="1"/><?a?></g:></svg><!--->
+0 <?xml?> <!DOCTYPE svg SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><?a b?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" a:="1"/></svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;" a:="1"></xmlns:g>&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&amp;&amp</svg>
+1 <?xml version="1.0" encoding = 'utf-8'  standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><!DOCTYPEa:b ><svg xmlns="http://www.w3.org/2000/svg">&amp;<?Xml a?></svg>
+0 <!DOCTYPEsvg PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg">><rect xmlns:x="urn:a" xmlns:y="urn:a" y:a="1"></rect ></svg>
+0 <!DOCTYPE html PUBLIC "a" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg><?a:b c?>
+0 ^<x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" a = "&lt;"> </x:svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a">&#x0;</g:></svg><g/>
+0 <svg><Xml a?>&amp</svg>
+0 <?xml version="1.0" standaloe="no"?><!DOCTYPE  PUBLIC "a{}" "b" SYSTEM ><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" c="1>2" _="1" z:a="1"></svg><g/>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><?a b?><svg xmlns="http://www.w3.o
+1 <?xml version="1.0"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg">></svg><!-- a -->
+0 <!DOCTYPE^svg PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!---><?a:b c?><g xmlns="hhttp://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" :a="1" b="1" /><?a</g>
+0 <?xml version="1.0" encoding="utf-8"?><!---><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]></svg>
+0 <!---><?a?><html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a:="1" y:a="1" xml:a="1"><z:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/1999/xlink" /><g xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" a="&b;" a="1"><?a</g></html>
+0 <svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:xml="http://www.w3.org/XML/1998/namespace"><-a xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="http://www.w3.org/2000/svg" a="&b;" /></y:g> </svg>
+0 <!----><!DOCTYPE 1 public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" a="1" xmlns:a="urn:a">&#x0;</svg>
+0 <?xml encoding="utf-8"?><x:svg xmlns="http://www.w3.org/2000/svg"><!----></x:svg>
+0 <!DOCTYPE^svg SYSTEM"a" ><svg xmlns="http://www.w3.org/2000/svg"><z:g y:a="1" y:a="1" xml:space="preserve"><-a xmlns:x="urn:a" xmlns:y="urn:a" :="1"><rect xmlns:x="urn:a" xmlns:y="urn:b" x:a="1" a="1" /><?a?></g></z:g><?xml-stylesheet a?></svg>
+0 <?xml-stylesheet a?>^<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a:="1" a = "&lt;" z:a="1">&amp</svg>
+0 <?a b?><?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" z:a="1"><xml:g xmlns:x="urn:a" xmlns:y="urn:b" :="1"/>a</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a"><![cdata[a]]><-a xmlns:x="urn:a" xmlns:y="urn:a" c="1>2" z:a="1" x:a="1" /></z:g><g:/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a">]]></svg><?a?>
+0 <svg xmlns="http://www.w3.org/2000/svg"><-a xmlns="http://www.w3.org/1999/xlink" z:a="1" x:a="1" z:a="1"></-a>^</svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE a:b PUBLIC "a"><svg></svg><?xml-stylesheet a?>
+1 <?a b?><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg><!---->
+0 <!----><svg
+0 <!DOCTYPE 1 SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><!----><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding="utf-8" version="1.0"?><?a<!DOCTYPE a:b><svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="http://www.w3.org/XML/1998/namespace" x:b="1"/>]]></svg>
+0 <?xml version="1.0" foo="1"?><!DOCTYPE^svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg">a&#X41;</svg><!-- - -->
+0 <g xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><!----></g>
+1 <svg xmlns="http://www.w3.org/2000/svg">></svg>
+0 <?xml version="1.0" standalone="no"?><x:svg xmlns="http://www.w3.org/2000/svg"><!---></x:svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/2000/svg"><?a?></xmlns:g></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:a="urn:a"><?a?></svg>
+0 <!DOCTYPE a:b junk ><g xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" :="1" :a="1">  </g><x:g xmlns:x="urn:a" xmlns:y="urn:b" y:a="1" b="1" a:="1" /></g>
+1 <svg xmlns="http://www.w3.org/2000/svg">&amp;</svg>
+0 <?xml version="1.0" encoding = 'utf-8'  foo="1"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/sv"><xml:g xmlns:x="urn:a" xmlns:y="urn:a" _="1">&amp;<!-- - --></xml:g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmls:y="urn:b" xmlns:a="urn:a" :="1"></svg><?a?>
+0 <x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns="urn:b" c="1>2" d='"' a="1"></x:svg>
+1 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><g /><rect xmlns:x="urn:a" xmlns:y="urn:a" a="1"></rect></svg>
+0 <!---><svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/XML/1998/namespace" :="1" a="1" b="1"></g: ></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:b" c="1>2" a="&b;"/></svg><?a:b c?>
+0 <?xml version="1.0"?><!-- - --><!DOCTYPE 1 SYSTEM 'a"b'><?Xml a?><svg xmlns="http://www.w3.org/2000/svg">>></svg>
+0 <?a?><?a<svg xmlns="http://www.w3.org2000/svg">]]><!---></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"></svg>^
+0 <?xml?><!DOCTYPE : PUBLIC "a{}" "b" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:b" xml:a="1" xml:space="preserve" xml:a="1" />></svg>
+0 <!DOCTYPEsvg SYSTEM"a" ><?Xml a?><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><![CDATA[]]]]></svg>
+0 <!DOCTYPE^svg PUBL
+0 <!DOCTYPEsvg > <svg xmlns="http://www.w3.org/2000/svg"><?a<![cdata[a]]></svg><?a?>
+0 <?xml version="1.0" encoding="utf-8" version="2.0"?><!DOCTYPE : public "a" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" a="&b;" :="1"><![cdata[a]]></svg>
+0 ^<?xml-stylesheet a?><x:svg xmlns="http://www.w3.org/2000/svg"><?a<rect x:a"1" /></x:svg>
+1 <?xml version="1.0" encoding = 'utf-8'  standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" b="1"><![CDATA[]]]]></svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1" :="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y=""/></x:svg>
+0 <?a<?a:b c?><svg xmlns="http://www.w3.org/2000/svg">a</svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE 1><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" z:a="1" xmlns:a="urn:a" a:="1">a<?a?></svg>
+0 <!---><!DOCTYPE: SYSTEM ><?a:b c?><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?></svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg"></x-svg>
+0 <?Xml a?><!DOCTYPE^svg ><svg xmlns="http://www.w3.org/2000/svg" d='"'>&amp;^</svg>
+0 <!----><!DOCTYPE^a:b SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg">&amp;<g: xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" a = "&lt;" y:a="1"><!----></g:></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a" d='"' z:a="1"></z:g><?a:b c?></svg>
+0 <x:svg xmlns="ht
+0 <svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:xmlns="urn:a" x:a="1" x:b="1"><?xml-stylesheet a?></rect></svg>
+0 <!DOCTYPE 1>^<svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]> </svg>
+0 ^<!DOCTYPE^svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml standalone="YES" 
+0 <!DOCTYPE  SYSTEM PUBLIC "a""b" ><svg xmlns="http://www.w3.org/2000/svg"><?a&amp</svg>
+0 <?xml encoding="us-ascii"?><?Xml a?><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]>&#X41;</svg>
+0 <!DOCTYPE^ public "a" "b" public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><?a:b c?><html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1" xml:a="1">a</html>
+0 <!DOCTYPE^a:b SYSTEM><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" a="1" c="1>2"></svg>
+0 <?xml standalone="yes"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg">]]></svg>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><!--->&amp;</svg>
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" :="1" x:b="1">^^</y:g ></svg>
+0 <?xml encoding="" version="1.0" version="1&#46;0"?><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <!DOCTYPE^svg SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding='UTF-8' version="1.0"?><!-- a --><!----><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><![CDATA[]]]]></svg>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><!DOCTYPE1 SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?></svg><!--->
+0 <svg xmlns="http://www.w3.org/2000/svg" xxmlns:x="urn:a" xmlns:y="urn:a" x:b="1"><![cdata[a]]></svg>
+0 <?xml-stylesheet a?><!DOCTYPE a:b public "a" "b" PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" a="&b;" b="1"><g xmlns:x="urn:a" xmlns:y="urn:b" /></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><!-- - --></svg>
+0 <?xml version="1.0" encoding = 'utf-8' ?><svg xmlns="http://www.w3.org/2000/svg"></svg><?xml-style'heet a?>
+0 <!-- a --><!DOCTYPEsvg PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns="http://www.w3.org/2000/svg"/></svg>
+1 <?xml version="1.0" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"> </svg>
+0 <!DOCTYPE 1 junk public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE^: SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><a.b x:a="1" a = "&lt;" a="&b;" /></svg>
+0 <?xml encoding="us-ascii" standalone="YES"?><!-- - --><svg><z:g xmlns:x="urn:a" c="1>2> xmlns:a="urn:a"/><!-- a --></svg>
+0 <!DOCTYPE svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg">&#X41;<?xml-stylesheet a?></svg>
+0  <!DOCTYPE a:b><!-- a --><svg><?Xml a?></svg>
+0 <?xml version="1.0" encodin>="utf-8" encoding="utf-8"?><?a b?><svg xmlns="http://www.w3.org/2000/svg"> </svg><!DOCTYPE svg>
+0 <?xml version="1.0" standalone="yes"?><!DOCTYPE 1 SYSTEM><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" a = "&lt;" a = "&lt;"></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml?><?a:b c?><svg xmlns="http://www.w3.org/2000/svg"><?a?><z:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="urn:a" a="&b;"> <y:g xmlns:x="urn:a" xmlns:y="urn:b" :="1"/></z:g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">^<-a xlns:x="urn:a" xmlns:y="urn:a" d='"' _="1"><g: xmlns:x="urn:a" xmlns:y="urn:a" c="1>2"></g></-a></svg>
+0  <!DOCTYPE : ><!---><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <?xml encoding="us-ascii" encoding="utf-8"?><?xml-stylesheet a?><!DOCTYPE svg PUBLIC ><svg xmlns="http://www.w3.org/2000/svg" x:b="1" a="1"></svg>
+1 <!----><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urrn:a" xmlns:y="urn:a"><![CDATA[]]]]> </svg>
+0 <?xml version="1.0"?><!DOCTYPE 1 PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?Xml a?><?a b?><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" /></svg>
+0 <?xml version="1.0" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg"><?a</svg>
+0 <!DOCTYPE 1 PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><?Xml a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" b="1" :="1" y:a="1"></svg>
+0 <?xml version="1.0" encoding="utf-8"?> <svg xmln&="http://www.w3.org/2000/svg"><!----></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">]]><![CDATA[]]]]></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]></svg><?a b?>
+0 <!DOCTYPE ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="http://www.w3.org/1999/xlink" c="1>2" x:b="1" d='"'><![CDATA[<]]></svg>
+0 <!DOCTYPE  ""a"><!---><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;"><?a b?></svg>
+0 <?a b?><!DOCTYPE : SYSTEM"a" ><svg><x:g/></svg>
+0 <!DOCTYPE a:b junk><svg><xml:g xmlns:x="urn:a" xmlns:y="urn:a" _="1" x:a="1" /><-a /><
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!DOCTYPE html SYSTEM"a"  ><svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="urn:a" a:="1" _="1"><xml:g /></y:g ><?a?></svg>
+0 <!DOCTYPE  PUBLIC "-//W3C//DTD SVG 1.1//'N" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><?a b?><?a?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a" a="&b;"><x:g xmlns:x="urn:a" xmlns:y="urn:a" /></svg><!--->
+0 <!---><svg xmlns="http://www.w3.org/2000/svg" a:="1" _="1"><xml:g xmlns:x="urn:a" xmlns:y="urn:a" d='"' b="1" x:b="1" /></svg>
+0 <html xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?></html>
+0 <!DOCTYPE1><svg xmlns="http://www.w3.org/2000/svg"><!----></svg>
+0 <?Xml a?><!DOCTYPE 1><x:svg xmlns="http://www.w3.org/2000/svg">&#65;<![cdata[a]]></x:svg>
+0 <?xml version="1.0" encoding = 'utf-8'  foo="1"?><!DOCTYPE svg SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:y="urn:a" c="1>2" z:a="1"><xmlns:g xmlns:xmlns="urn:a" xml:space="preserve" z:a="1" />&amp;</svg>
+0 <!DOCTYPE 1 PUBLIC "a"><?Xml a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" x:b="1"><z:g c="1>2" _="1"><!-- - --><?Xml a?></z:g>&#x0;</svg>^
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b">&#x0;</svg>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?></svg>
+0 <?xml version="1.0"?><?a?><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" :a="1" y:a="1" _="1"></y:g></svg>
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" y:a="1" x:a="1"><?a?></svg>
+0 <?xml version="1.0"?><?a?><?a<svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" x:a="1" xml:space="preserve"><![cdata[a]]></x:g ></svg>
+0 <!DOCTYPEsvg ><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" x:a="1"><!---><y:g xmlns:x="urn:a" xmlns:y="urn:b" a="1"/></svg>
+0 <?xml?><x:svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" d='"' a="&b;"><?a</g></x:svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg><?a:b c?>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="" xmlns:a="urn:a" :a="1"><z:g xmlns:x="urn:a" xmlns:y="urn:a" a="1"><?a:b c?></z:g>&amp;</svg>
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE^svg SYSTEM 'a"b' "a" ><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?></svg>
+0 <!DOCTYPE svg PUBLIC '-//W3C'?'a>b'><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?> </svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg><?a
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg<g/>
+0 <?xml version="1.0"?><!DOCTYPE 1 PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg"></svg>^
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:b" xmlns:a="urn:a"/>></svg>
+0 <?xml?><svg xmlns="http://www.w3.org/2000/svg"><!-- - -->&#65;</svg>
+0 <?a
+0 <?xml version="1.0" standalone="no":><!----><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml?><!DOCTYPE svg PUBLIC ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a"
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg">&amp;<z:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="urn:a" a="&b;" xml:a="1" xml:space="preserve"/></svg>
+1 <!----><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <svg xmlns:x="urn:a" xmlns:y="urn:a">&#X41;&#
+0 <?xml version="1.0" encoding = 'utf-8'  foo="1"?><!-- a --><!---><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:y="urn:b" z:a="1" /><g: xmlns:x="urn:a" xmlns:y="urn:b"><![cdata[a]]><![cdata[a]]></g:></svg>
+0 <?xml?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><!----><?a:b c?></svg>
+1 ^<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" d='"' a="1" c="1>2"></svg>
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" z:a="1" :="1"></svg>
+0 <?xml-stylesheet a?><svg><y:g xmlns:x="urn:aa" xmlns:y="urn:a"> <xml:g xmlns:x="urn:a" xmlns:y="urn:a">]]></xml:g></y:g></svg>
+0 <!DOCTYPE html SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" a="&b;"/><g xmlns:x="urn:a" xmlns:y="urn:b" :="1"><x:g xmlns:x="urn:a" xmlns:y="urn:a" x:a="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" a="1" a:="1"></xmlns:g></x:g><y:g xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;"><z:g xmlns:y="http://www.w3.org/1999/xlink" b="1"></z:g><?a</y:g></g></svg><!--->
+0 <?xml version="1.0" encoding = 'utf-8' ?><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]>&#x0;</svg>
+0 <svg xmlns="htt
+0 <!DOCTYPE a:b junk SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><a.b/><!----></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg><!--->
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" :="1" y:a="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b"/><?xml-stylesheet a?></svg>
+0 <?a?><svg xmlns="http://www.w3.org/2000/:vg">&#65;&#x0;</svg>
+0 <!---><!DOCTYPEsvg PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><rect /></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?><!-- a --></svg>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg">></svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg"></svg><?a?>
+0 <g xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/1999/xlink" _="1"></g>
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1">^<x:g xmlns:x="urn:a" xmlns:y="urn:a" _="1" x:b="1"/></svg><?a:b c?>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:b"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/1999/xlink">><![CDATA[<]]></a.b><z:g xmlns:x="urn:a" xmlns:y="urn:b" b="1" :a="1" :="1"><z:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="" a="1" /><?xml-stylesheet a?></z:g></xml:g><!---></svg> 
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></sv
+0 <html xmlns="http://www.w3.org/2000/svg"></html>
+1 <?a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"><![CDATA[]]]]></svg>
+0 <?xml-stylesheet a?><html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urna"><xml:g b="1" /></html>
+1 <!DOCTYPE a:b SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:b"/>></svg>
+0 <?xml encoding=""?><!DOCTYPEsvg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve"></svg>
+0 <!-- - --><!DOCTYPE svg PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg">]]>&#65;</svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns="" b="1" d='"'>^</svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1" a = "&lt;">&#65;<![cdata[a]]></svg>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg"><?a&amp</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg?
+0 <sv:> ]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="http://www.w3.org/2000/svg" x:b="1" x:a="1" d='"'><z:g xmlns:x="urn:a" xmlns:y="urn:a" y:a="1" d='"' /></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" :a="1" a:="1"><!---></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?> <svg xmlns="http://www.w3.org/2000/svg" x:b="1" x:a="1" _="1"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" a = &lt;" :a="1" b="1"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b" a:="1" :a="1" b="1" /></svg>
+0 <?xml version="1.0" stadalone="no" encoding="utf-8"?><!DOCTYPE html ><svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg><?a?>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="http://www.w3.org/1999/xlink" a="&b;">&amp<xml:g xmlns:x="urn:a" xmlns:y="urn:b" xml:space="preserve" b="1" y:a="1"/></svg>
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?></svg>
+0 <svg xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="urn:a" x:a="1" a="1">^</svg>
+0 <?xml?><!-- a --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"><![cdata[a]]></svg>
+0 <!DOCTYPEsvg SYSTEM><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <?xml?><?a:b c?><!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"></svg>
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE 1 PUBLIC "a""b"><?a?><svg></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:a="1"><-a xmlns:xml="http://www.w3.org/2000/xmlns/" x:b="1" y:a="1"></-a ></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" c="1>2"><z:g xmlns:x="urn:a" xmlns:y="urn:a"></z:g ></svg>
+0 <!DOCTYPE : PUBLIC "a" ><svg xmlns="http:/
+1 <?xml version="1.0" encoding="utf-8"?><?ab?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><!---></svg>
+0 <!---><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:y="" c="1>2" _="1" /></svg><!--->
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" b="1" c="1>2" z:a="1"></g >&amp</svg>
+0 <?a<!DOCTYPE^html PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+0  <svg xmlns="http:///www.w3.org/2000/svg">&#x0;</svg><!-- a -->
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPEhtml PUBLIC "a" PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:a"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:xmlns="http://www.w3.org/1999/xlink"></x:g >]]></svg>
+0 <?xml version="1.0"?><?a<!DOCTYPE svg ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE1 "a" PUBLIC "a""b" ><svg xmlns="http://www.w3.org/2000/svg>></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]><!
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="" a="1" x:b="1" a = "&lt;"><rect xmlns:x="urn:a" xmlns:y="urn:a" _="1"><?a:b c?><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a" d='"' d='"'><!-- - -->&#x0;</xmlns:g></rect><?xml-stylesheet a?></svg>a
+0 <?xml?><!DOCTYPEsvg junk><?a<svg xmlns="http://www.w3.org/2:00/svg"></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><?a b?><
+0 <?xml version="1.0" encoding="us-ascii" version = '1.1'?><svg xmlns="http://www.w3.org/2000/svg"><?a b?>&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><?a]]></svg>
+0 <!DOCTYPE  SYSTEM 'a"b' PUBLIC ><svg xmlns="http://www.w3.org/20000/svg"><g: y:a="1" c="1>2" _="1"><![CDATA[<]]></g: ><![cdata[a]]></svg>
+0 <?xml version="1.0" standalone="no" foo="1"?><svg xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/2000/xmlns/"><g x:a="1" :a="1"><?a?></g></svg><?a b?>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b"></xmlns:g></svg>
+0 <
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE^svg SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:y="urn:a" d='"'/>]]></svg>
+0 <?a:b c?><!-- a --><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!----><!DOCTYPE svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?>&#X41;</svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" z:a="1"></svg>
+1 <!DOCTYPE^html><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:a="urn:a"><?a b?></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><!----><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/2000/xmlns/" d='"'><g: xmlns:x="urn:a" xmlns:y="urn:b" b="1" /></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="urn:b"><!-- a --><!---></g></svg>
+1 <!-- - --><!DOCTYPE html PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"></svg><?xml-stylesheet a?>
+0 <!DOCTYPE 1 PUBLIC><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <?xml?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/XML/1998/namespace" a = "&lt;"><![CDATA[]]]]></svg>
+0 <?xml version="1.0" encoding="utf-8" foo="1"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/XML/1998/namespace" x:b="1" y:a="1" x:b="1"><?a?></svg>
+0 <!-- - --><!DOCTYPE 1 SYSTEM 'a"b'><x:svg xmlns="http://www.w3.org/2000/svg"></x:svg>
+0 <?xml  encoding=""?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE a:b PUBLIC "a{}" "b" ><svg xmlns="http://www..w3.org/2000/svg"></svg>
+1 <?xml version="1.0" encoding = 'utf-8'  standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg"><!----></svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:b" :a="1"/><!-- a --></sg>
+1 <?xml version="1.0" standalone="yes"?><!DOCTYPE^html><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  foo="1"?><svg xmlns="http://www.w3.org/2000/svg"></sv>
+0 <svg xmlns="http://www.w3.org/200>/svg"></svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE : PUBLIC><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" y:a="1" _="1"></svg>
+0 <?xml version="1."?><?a<ssvg xmlns="http://www.w3.org/2000/svg"><?Xml a?>&#X41;</svg>
+0 <!DOCTYPE: PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:a" d='"' z:a="1" :a="1">]]><x:g xmlns:x="urn:a" xmlns:y="urn:a"><?xml-stylesheet a?></x:g></g ><xml:g b="1" :="1"/></svg>
+0 <svg xmlns="
+0 <!DOCTYPE  SYSTEM><svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+0 <!-- a --><!DOCTYPE^svg ><x:svg xmlns="http://www.w3.org/2000/svg"><?Xml a?><?Xml a?></x:svg><?xml-stylesheet a?>
+0 <!DOCTYPE svg junk ><?a<svg xmlns="http://www.w3.org/2000/svg"><?a:b c?><?a b?></svg>
+0 <?xml version="1.0"?><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" xml:a="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="http://www.w3.org/2000/xmlns/" x:a="1" :="1"><![CDATA[]]]]><xml:g xmlns:xmlns="http://www.w3.org/2000/xmlns/" a="&b;" xmlns:a="urn:a"/></xmlns:g></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  standalone="yes"?><!DOCTYPEsvg  ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/2000/xmlns/" x:a="1"><![CDATA[<]]><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/2000/xmlns/" c="1>2"/></svg>
+0 <?xml version="1.0" foo="1" version="2.0"?><!-- - --><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!----><svg xmlns=http://www.w3.org/2000/svg"></svg><?Xml a?>
+0 <svg xmlns="http://www.w3.org/2000/svg" a="1" x:b="1" a:="1"></svg>
+0 <g xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"><!----><g xmlns:x="urn:a" xmlns:y="urn:a" a="1" a = "&lt;"/></g>
+0 <!DOCTYPE svg SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xmlns="http://www.w3.org/2000/xmlns/" xml:space="preserve" x:a="1"><-a></-a><svg>
+0 <?xml version="1.0" standalone="no" encoding="utf-8"?><svg xmlns="http://www.:3.org/2000/svg"></svg>
+0 <!DOCTYPE^1 PUBLIC PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg">></svg>
+0 <xsvg xmlns="http://www.w3.org/2000/svg"><?a</x:svg>
+0 <?xml version="1.0" standalone="yes"?><!-- a --><svg xmlns="http://www.w3.org/2000/svg">a<?a</svg>
+1 <!DOCTYPE : SYSTEM "a.dtd"  ><svg xmlns="http://www.w3.org/2000/svg">></svg>
+0 <!DOCTYPE^a:b PUBLIC "a""b"><g xmlns="http://www.w3.org/2000/svg"></g>
+0 <!DOCTYPE svg public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" :a="1" a = "&lt;"><![CDATA[]]]]></svg><!-- - -->
+0 <!DOCTYPE 1 SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><g: /></svg> 
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!DOCTYPE svg SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="urn:a" xml:space="preserve" a="&b;"/></svg>
+1 <!DOCTYPE a:b SYSTEM 'a"b'><?a b?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding="utf-8"?><?a b?><svg xmlns="http://www.w3.org/2000/svg">&amp<x:g xmlns:x="urn:a" xmlns:y="urn:a" a="1" xml:a="1"/></svg><!-- a -->
+0 <?a:b c?><svg></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" xmlns:a="urn:a"> </svg>
+0  <?a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/2000/svg" _="1" _="1" :="1"></svg>
+0 <!-- - --><svg xmlns="http:&/www.w3.org/2000/svg"><!--->&amp</svg>
+0 <!DOCTYPE1 PUBLIC "a{}" "b" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml?><!DOCTYPE : "a" PUBLIC><svg xmlns="http://www.w3.org/2000/svg" xmlns:y="http://www.w3.org/2000/xmlns/"><rect xmlns:x="urn:a" xmlns:y="urn:a" b="1" x:b="1"></rect><g xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;"><![CDATA[]]]]></g ></svg>
+0 <!DOCTYPE1><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <!DOCTYPEsvg junk ><svg xmlns="http://www.w3.org/2000/svg" x:a="1" c="1>2" a = "&lt;"><rect x&lns:x="urn:a" xmlns:y="urn:b" :a="1" x:a="1"></rect><!-- - --></svg>
+0 <!DOCTYPE^1 SYSTEM"a" "a"><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?><?a b?></svg>
+0 <?a:b c?><!DOCTYPE html junk PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g c="1>2" c="1>2"/><?a:b c?></svg>
+0 <!DOCTYPE svg PUBLIC ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:a" _="1" y:a="1" c="1>2"/>></svg>
+0 <!DOCTYPE 1 SYSTEM><?Xml a?><svg xmlns="http://www.w3.og/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a:="1" a:="1" a:="1"></svg><!---->
+0 <!DOCTYPE1 SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="http://www.w3.org/1999/xlink" :="1" xmlns:a="urn:a"/></svg>
+0 <?xml?><:DOCTYPE  SYSTEM"a" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" a:="1" z:a="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns="urn:b" z:a="1" x:b="1">amp;<xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="" xml:a="1" xml:space="preserve" x:a="1" /></xmlns:g ></svg>
+0 <?xml version="1.0" standalone="no"?><?a?><svg xmln="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE 1 PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g _="1" a:="1" a:="1"/></svg>
+0 <!DOCTYPE ><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><?xml-stylesheet a?></svg>
+0  <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" a="&b;" xmlns:a="urn:a"/><xml:g xmlns:xml="http://www.w3.org/1999/xlink" xml:space="preserve" xml:space="preserve" xml:a="1"><z:g xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" y:a="1" a = "&lt;"><!--->&#X41;</z:g></xml:g></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  enncoding="utf-8"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" d='"'/><?a</svg>
+0 <?xml-stylesheet a?><!DOCTYPE><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urrn:b" x:a="1" d='"' a:="1"></svg>
+0 <!DOCTYPE 1 SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:x="urn:a" xmlns:y="u
+0 <?xml-stylesheet a?><!DOCTYPEhtml ><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" c="1>2"><g xmlns:x="urn:a" xmlns:y="urn:b" a:="1" a="&b;"></ ></svg>
+0  <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x=="urn:a" xmlns:y="urn:a" :a="1" x:b="1" /></svg>
+0 <?a?><!DOCTYPE^svg PUBLIC "a""b" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/1999/xlink">&#x0;</svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="1" b="1">&#X41;</svg>
+1 <?xml version="1.0"?>^<svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE : junk><svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="http://www.w3.org/XML/1998/namespace" d='"'><!-- - --></xml:g ></svg>
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg"><!---></svg>
+0 <?Xml a?><!DOCTYPEa:b PUBLIC "a""b" ><svg xmlns="http://www.w3.org/2000/svg"><z:g xml:a="1" xmlns:a="urn:a">&#65;</g></svg>
+0 <!DOCTYPEsvg PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg">></svg>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg" a="1" x:b="1" :a="1"><!----></svg>
+0 <html xmlns="http://www.w3.org/2000/svg"><!-- - --></html>
+0 <svg xmlns="http://www.w3.org/2000/svg" x:a="1" a:="1"><x:g xmlns:x="urn:a" xmlns:y="urn:b" x:a="1" x:b="1" b="1"></x:g ></svg>
+0 <?a?
+0 <!DOCTYPE svg PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg"><?a b?><!-- a --></svg>
+0 <!DOCTYPE svg SYSTEM 'a"b' ><svg xmlns="http://www.w3.org/200/svg">&amp;</svg>
+0 <?xml encoding="us-ascii"?><!-- - --><!DOCTYPE svg><svg xmlns="ttp://www.w3.org/2000/svg"><?a</svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE : junk><?Xml a?><svg xmlns="http://www.w3.org/2000/svg"</svg>
+0 <!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/1999/xlink" :a="1" a="1"><!---><-a xmlns:x="urn:a" xmlns:y="urn:a" x:b="1"></-a ></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><svg xmlns=http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" xmlns="urn:a" />&#65;</svg>
+0 <!DOCTYPE svg junk ><svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg><g/>
+0 <!DOCTYPE : PUBLIC "a{}" "b" "a" ><?Xml a?><svg xmlns="http://www.w3.org/2000/svg"><?a b?><![CDATA[<]]></svg>
+0 <!DOCTYPE svg public "a" "b" ><x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;"><g: xmlns:x="urn:a" xmlns:y="urn:b" :="1"></g:></x:svg>
+0  <!DOCTYPE a:b public "a" "b" ><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?><xmlns:g xmlns:x="urn:a" xmlns'y="urn:b" a:="1" a:="1"/></svg>
+0 <?xml version="1.0" standalone="no" encoding="utf-8"?> <svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0"?><!DOCTYPE svg PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg" a = "&lt;" a="1" a = "&lt;">]]><![CDATA[]]]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:a"></svg>
+0 <?xml-stylesheet a?><?a<svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE1 PUBLIC "a""b"><svg xmlns="http:///www.w3.org/2000/svg"><![cdata[a]]>&#x0;</svg>a
+0 <?xml version="1.0"?><?Xml a?><svg xmlns="http://www.w3.org/2000/svg">&#65;</svg>
+0 <?xml version="1.0"?><!DOCTYPE a:b SYSTEM "a.dtd"><svg xmlns="http://w
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/XML/1998/namespace" a="&b;" a="1">^</svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]></svg>
+0 <?xml version="1.0"?><svg></svg>
+0 <html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn::a" d='"' x:a="1"></html>
+0 </xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" z:a="1" b="1" xml:a="1"><g xmlns:x="urn:a" xmlns:y="urn:a" c="1>2" _="1" b="1"></g >a</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">]]><![cdata[a>]></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><!-- - -->a</svg> 
+0 <!DOCTYPE a:b PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="2.0" encoding="utf-8"?><html xmlns="http://www.w3.org/2000/svg">&#x0;</html>
+0 <!DOCTYPE a:b ><svg xmlns="http://www.w3.org/2000/svg">a<-a xmlns:x="urn:a" xmlns:y="urn:a" d='"' :="1" a="&b;"><?xml-stylesheet a?></-a></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><?a:b c?>1/svg>
+0 <?xml version="1&#46;0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0  <!DOCTYPE 1 PUBLIC '-//W3C' 'a>b' ><?a b?><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b"/><?a</svg>
+0 <!-- - --><svg xmlns="ht
+0 <!DOCTYPE^svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" a="&b;" x:a="1" /> </svg>
+0 <!DOCTYPE1 PUBLIC "
+0 <!DOCTYPE 1 "a" PUBLIC "a""b"><g xmlns="http://www.w3.org/2000/svg">]]></g>
+1 <?xml version="1.0" encoding="us-ascii"?><!----><svg xmlns="http://www.w3.org/2000/svg"><?a b?><?a b?></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a" :a="1" x:a="1"></x:g><![cdata[a]]></svg>
+0 <!DOCTYPE svg PUBLIC "a""b" SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg">]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xmlns="urn:b" :a="1" d='"' :a="1">&#65;<?Xml a?></svg>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="" x:b="1" c="1>2">^<?a:b c?></-a><rect xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="http://www.w3.org/2000/svg" a:="1" x:a="1" y:a="1" /></svg>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><!DOCTYPEsvg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" y:a="1" b="1"><xml:g xmlns:x="urn:a" xmlns:y="urn:b" b="1" c="1>2"><g xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" c="1>2" c="1>2"/><!----></xml:g>&#X41;</svg>
+0 <?xml version="1.0"?><?a:b c?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="1">&#x0;<g: a:="1" xml:space="preserve" b="1"><g xmlns:x="urn:a" xmlns:y="urn:b" a="&b;" a:="1" /></g:></svg>
+0 <!DOCTYPE^1 SYSTEM><svg xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:a="urn:a" y:a="1" :="1"><?a?><rect _="1" b="1">&amp;</rect></svg>
+0 <?xml?><!DOCTYPE^a:b PUBLIC "aa" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><?Xml a?><?Xml a?><svg xmlns="http://www.w3.org/2000/svg" y:a="1" xml:a="1">a&amp;</svg>
+0 <svg xmlns="http://www.w3.org/2000/sv">a</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&amp<![CDATA[]]]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" /></svg>
+0 <!DOCTYPE svg SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg" a="1">&#x0;<a.b a="1"><?a b?><!-- - --></a.b ></svg>
+0 <?xml version="1.0" standalone="no" encoding="utf-8"?>^<svg xmlns="http://www.w3.org/2000/svg"><!----><?a</svg>
+0 <!DOCTYPE  SYSTEM "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]></svg><!DOCTYPE svg>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:b" a:="1" a:="1">&#x0;<z:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:a" y:a="1" xmlns:a="urn:a" d='"'></z:g ></z:g ><![CDATA[<]]></svg><?a
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a:="1"><!----></svg><?a?>
+0 <!DOCTYPE a:b SYSTEM ><g xmlns="http://www.w3.org/2000/svg">&amp<xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://www.w3.org/1999/xlink" /></g>
+0 <!DOCTYPE  PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg">&amp;</svg>
+0 <?xml encoding="utf-8" standaloe="YES"?><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><z:g xmlns:x="urn:a" xmlns:y="urn:b" a="1" :="1" xmlns:a="urn:a"><!--->^</z:g ></svg>
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE  PUBLIC "a" PUBLIC  '-//W3C' 'a>b' ><svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg>
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" b="1" :a="1"><![CDATA[]]]]></svg>
+0 <?xml?><!-- a --><!DOCTYPE^svg "a"><svg xmlns="http://wwww.w3.org/2000/svg"><?a</svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg"><?a b?></svg>
+1 <?xml version="1.0"?><!----><svg xmlns="http://www.w3.org/2000/svg"><!-- a --></svg>
+0 <?xml encoding="" encoding="utf-8" encoding="us-ascii"?><!DOCTYPE^svg  PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="" d='"' xml:space="preserve"><?a?><z:g xmlns:x="http://www.w3.org/XML/1998/namespace" a = "&lt;" xml:a="1" c="1>2" /></svg>
+0 <?Xml a?><?a?><svg><?xml-stylesheet a?></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" d='"' _="1">&#65;</svg>
+0 <?xml version="1.0" standalone="no" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><?a?><?a</svg><!DOCTYPE svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" z:a="1"></svg>
+0 <!DOCTYPE svg PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <?xml-stylesheet a;><svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="" xmlns:a="urn:a"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" y:a="1" y:a="1"></svg>
+0 <!DOCTYPE svg PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><?a?></svg><!-- - -->
+0 <!-- -- --><svg xmlns="http://www.w3.org/2000/svg">&amp;&#X41;</svg>
+0 <?xml version="1.0" standalone="no[?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding='UTF-8' version="1&#46;0"?><?a:b c?><!DOCTYPE : PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?></
+0 <svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><-a xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="http://www.w3.org/1a99/xlink" a="1" z:a="1" a="1"></-a ></svg>
+0 <svg xmlns="http://www.w3.org/2000/
+0 <!DOCTYPE html SYSTEM"a" PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg">]]></svg>
+0 <!DOCTYPE 1 ><svg xmlns="http://www.w3.org/2000/svg" xmlns:y="urn:a" z:a="1"><?a:b c?><!---></svg><!-- a -->
+0 <?xml version="1.0" standalone="yes"?><?a:b c?><?a:b c?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:b" a:="1" x:a="1">></g><x:g xmlns:x="urn:a" xmlns:y="urn:a" b="1" a:="1" c="1>2">&amp;<xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns="urn:a" a = "&lt;" c="1>2"><z:g xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" :="1" a = "&lt;" /></xmlns:g ></x:g ></svg><!---->
+0 <svg xmlns="http://www.w3.org/2000/svg">]]><?a:b c?></svg>
+0 <svg xmlns="http://www.w3.o1g/2000/svg"><?a b?></svg>
+0 <?xml?><!DOCTYPE SYSTEM ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a b?><x:svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" c="1>2"></xmlns:g></x:svg>
+0 <!DOCTYPE a:b PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" y:a="1" c="1>2"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" d='"'><![CDATA[]]]]><!-- a --></xmlns:g><?Xml a?></svg>
+0 <svg xmlns="http://www.w3.org2000/svg"></svg>^
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><svg xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve"><!-- - --><![CDATA[<]]></svg><?xml-stylesheet a?>
+0 <!DOCTYPE svg SYSTEM"a" PUBLIC "a{}" "b"><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <!-- - --><x:svg xmlns="http://www.w3.org/2000/svg">></x:svg>
+0 <!---
+0 <?xml version="1.0" encoding="utf-8"?><!-- - --><!DOCTYPE 1 SYSTEM "a.dtd"><!----><svg xmlns="http://www.w3.org/2000/svg">a<z:g xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" a = "&lt;"><!-- a --><?a b?></z:g ></svg>
+0 <!DOCTYPE : SYSTEM "a.dtd"><x:svg xmlns="http://www.w3.org/2000/svg">></x:svg>
+0 <?xml version="1.0"?><!----><svg xmlns="http://www.w3.org/2000/svg"><?a</svg>
+0 <?xml version="2.0" encoding="utf-8" encoding='UTF-8'??><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg>
+0 <?xml version="1.0" standalone="yes"?><!----><!DOCTYPE : SYSTEM 'a"b' SYSTEM"a" ><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:a="urn:a" xml:a="1" :="1"></g></svg>
+0 <svg xml>s="http://www.w3.org/2000/svg"><?xml-stylesheet a?><![CDATA[]]]]></svg>
+0 <?xml version="1.0"  version="1.0"?><svg xmlns="http://www.w33.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" d='"' xml:a="1" /><xml:g xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" _="1" /></svg>
+0 <!DOCTYPE svg PUBLIC "a""b"><html xmlns="http://www.w3.org/2000/svg"></html>
+0 <?xml version="1.0" version="1.x"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="" a = "&lt;" x:b="1" b="1">&#X41;<![cdata[a]]></svg>
+0 <?xml version="1.0" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="urn
+1 <?xml version="1.0" encoding="utf-8"?><!-- - --><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg">&amp;</svg>
+0 <!-- a --><html xmlns="http://www.w3.org/2000/svg"><?a?></html><?Xml a?>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;"><a.b/></z:g></svg><?a b?>
+0 <?xml version = '1.1' version="2.0" ?>^<!DOCTYPEsvg><g xmlns="http://www.w3.org/2000/svg">&amp;a</g>
+0 <?Xml a?><!---><svg xmlns="http://www.w3.org/2000/svg"><!---><rect xmlnss:x="urn:a" xmlns:y="urn:b" _="1" x:a="1"></rect></svg>
+0 <?xml?><!---><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="" y:a="1" />&#x0;</svg>
+0 <!DOCTYPE a:b PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg><?a b?>
+0 <?xml version="1.0" encoding="utf-8"?><!-- - 
+0 <?xml foo="1"?><x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="" a:="1"><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b" x:a="1" y:a="1" c="1>2"/><g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x=""/></x:svg>a
+0 <!----><x:svg xmlns="http://www.w3.org/2000/svg"><x:g :="1" :="1" />&#X41;</x:svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svgg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" d='"'>^</y:g>&amp;</svg>
+0 ^<svg xmlns="http://www.w3.org/2000/svg" :a="1" a
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg">&amp;<g: xmlns:x="urn:a" xmlns:y="urn:a"/></svg>
+1 <!-- - --><svg xmlns="http://www.w3.org/2000/svg">&#65;</svg>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><svg xmlns="hhttp://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" z:a="1"><!---->&amp</svg>
+0 <!DOCTYPEsvg SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="urn:a" xmlns:a="urn:a" xml:space="preserve" _="1">^</svg>
+0 <!DOCTYPE html PUBLIC "a""b" public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:b" :="1" xml:space="preserve" d='"'><![CDATA[]]]]></y:g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" b="1" z:a="1" xml:space="preserve"><g xmlns:x="urn:a" xmlns:y="urn:a" b="1"><?Xml a?><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns="urn:a"/></g></svg>^
+0 <svg xmlns="http://www.w3.or
+0 <!DOCTYPE : PUBLIC><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml foo="1" encoding="" version="1."?> <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" :a="1" c="1>2"><![CDATA[<]]>^</svg><!DOCTYPE svg>
+0 <?xml version="1." encoding=""?>^<!DOCTYPE: PUBLIC "a""b" PUBLIC> <svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg" y:a="1" _="1" xml:a="1"></x:svg><?a:b c?>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <g xmlns="http://www.w3.org/2000/svg" a = "&lt;" b="1"><!-- - --><a.b xmlns:x="urn:a" xmlns:y="urn:a"></a.b ></g>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="http://www.w3.org/XML/1998/namespace" x:b="1"><rect xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:b"><g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:a" _="1" a = "&lt;">&amp&amp;</g>]]></rect></svg>
+0 <?xml version="1.0"?><?xml-stylesheet a?><!DOCTYPE a:b PUBLIC "a{}" "b"><g xmlns!"http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" d='"'/></g>
+1 <!DOCTYPE html  ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <!----><svg xmlns="http://www.w3.org/2000/svg"></svg><?a:b c?>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:b" xml:space="preserve"/>&amp</svg>
+0 <!---><?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve"></svg><!-- a -->
+0 <!DOCTYPE a:b public "a" "b" ><?a?><svg xmlns="http://www.w3.org/2000/svg"><!----><?a b?></svg><!-- - -->
+0 <?xml encoding="utf-8" encoding='UTF-8'?><!DOCTYPE : PUBLIC "a""b"><?xml-styleshheet a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE svg PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><?a?></svg>
+1 <!-- a --><!DOCTYPE : SYSTEM "a.dtd"><?xml-stylesheet -?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml?><svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" a:="1" :="1"></g:><a.b xmlns:x="urn:a" xmlns:y="urn:a" ></svg>
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE^svg PUBBLIC "a"><svg><?a</svg>
+0 <?a<!DOCTYPE 1 ><svg xmlns="http://www.w3.org/2000/svg" z:a="1" a = "&lt;" b="1">&amp<?a?></svg>
+0  <svg xmlns=
+0 <svg xmlns="http://www.w3.org/2000/svg"><?a:b 
+0 <?xml version="1&#46;0" encoding='UTF-8' foo="1"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" :a="1" a:="1" :a="1">^</svg>
+0 <?xml version="1.0" encoding="utf-8"?><!-- a -->:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg" x:a="1"
+0 <?xml version="1.0" standalone="yes"?><!-- a --><html xmlns="http://www.w3.org/2000/svg" xmlns:xml="http://www.w3.org/1999/x"ink" d='"' a="1"><!-- - --><?xml-stylesheet a?></html>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:b" a:="1" b="1"><?a b?></g><![cdata[a]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/XML/1998/namespace" xmlns:a="urn:a" x:b="1">&#X41;></g: >&#x0;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" /></svg>
+0 <!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" a = "&lt;"><a.b a:="1" x:b="1"><?a b?>&#65;</a.b ><![CDATA[]]]]></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><!-- a --></svg>
+1 <!DOCTYPE^svg SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&#65;</svg><!DOCTYPE svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" y:a="1"></svg>
+0 <!DOCTYPE html><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" a="1"/></svg>
+0 <!DOCTYPE svg SYSTEM><!-- a --><html xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns=""></x:g></html>
+0  <svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="" a="1"><g: xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" a="1" xml:a="1"><![cdata[a]]><![CDATA[<]]></g:></x:g></svg>
+0 <?xml version="1.0" standalone="no" foo="1"?><!DOCTYPE^ PUBLIC "a"><!---><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg"></svg><?a b?>
+0 <!---><!DOCTYPEa:b PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/XML/1998/namespace" xmlns:a="urn:a" :="1" a="&b;"><![CDATA[<]]></a.b ><g: b="1"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/XML/1998/namespace" x:b="1" b="1"><rect xmlns:xml="" _="1" :a="1" b="1"/></svg>
+0 <!DOCTYPE svg PUBLIC "a{}" "b"><html xmlns="http://www.w3.org/2000/svg"></html>
+0 <?xml encoding="us-ascii"?><html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="urn:a"></html>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg"></svg>^
+0 <?xml version="1.0" encoding = 'utf-8'  standalone"yes"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <g xmlns="http://www.w3.org/2000/svg"></g>
+0 <!DOCTYPE a:b PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b">&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><x:g xml:a="1" xml:a="1" :a="1"/></svg>
+0 <!DOCTYPE svg PUBLIC '-//W3C' 'a>b'><svg>&#65;</svg>
+0 <!DOCTYPE html junk ><!-- - --><svg xmlns="http://www-w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><z:g xml:a="1" a="1"/><?a</svg>
+0 <!DOCTYPE a:b PUBLIC "a""b"><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="http://www;w3.org/1999/xlink" z:a="1"></svg>
+0 <?a<svg xmlns="ttp://www.w3.org/2000/svg"><!-- a --></svg>
+0 <?xml version="1.0"?><?a b?><!DOCTYPE svg SYSTE: "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  standalone="yes"?><!DOCTYPE 1 SYSTEM"a">^<svg xmlns="http://www.w3.org/2000/svg"><?a?><g: xmlns:x="urn:a" xmlns:y="urn:a"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]>&#x0;</svg><!---->
+0 <?xml version="1.x"?><?Xml a?><svg xmlns="http://www.w3.org/2000/svg" xml:a="1" a:="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" b="1"><g: xmlns:x="urn:a" xmlns:y="urn:a" :="1"><!-- - --><g xmlns:x="urn:a" xmlns:y="urn:b"></g></g:></xmlns:g><[svg> 
+0 <svg xmlns="http://www.w3.org/2000/svg" :="1">><?xml-stylesheet a?></svg><g/>
+0 <!DOCTYPEsvg PUBLIC '-//W3C' 'a>b' ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="http://www.w3.org/1999/xlink"><?xml-stylesheet a?></svg>
+1 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"> ></svg><?a
+0 <?xml version="1.0"?><!DOCTYPE html PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="urn:a" :="1" />&#65;</svg>
+0 <?xml version="1.0" standalone="no"?>^<!DOCTYPE : ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a:="1" a:="1" d='"'><xml:g xmlns:x="urn:a" xmlns:y="urn:a" :="1" a="1"><x:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="urn:a" xmlns:a="urn:a" z:a="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" _="1"></xmlns:g><y:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xmlns="http://www.w3.org/2000/xmlns/" /></x:g></xml:g ><y:g xmlns:x="urn:a" xmlns:y="urn:a" a="1" xmlns:a="urn:a"/></svg>
+0 <!DOCT;PE1 PUBLIC '-//W3C' 'a>b'><svg><!---->a</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&amp<!-- a  --></svg>
+0 <?xml version="1.0"?><svg xmlns="htp://www.w3.org/2000/svg"></svg>
+0 <svg><svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><?a:b c?><x:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="http://wwww.w3.org/2000/svg" y:a="1" z:a="1"/></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><!---><svg
+0  <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" :a="1" c="1>2"></svg>
+0 <?xml version="1." standalone="yes"?><!-- - --><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><!-- - --><svg xmlns="http://www.w3.org/2000/svg" c="1>2" :a="1" c="1>2"><?Xml a?><!----></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"> ^</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" d='"'></z:g></svg>
+0 <!DOCTYPE^1><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g z:a="1" _="1"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="" x:b="1" d='"' d='"'/></xmlns:g><!----></svg> 
+0 <?xml version="1.0" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+0 <?xml foo="1"?><svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:b" a:="1" y:a="1"></a.b></svg><?Xml a?>
+0 <!DOCTYPE^svg PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><rect b="1" z:a="1" /></svg>
+0 <?xml?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" b="1" d='"'><![CDATA[]]]]><y:g xmlns:x="urn:a" xmlns:y="urn:a" y:a="1" a="&b;"></y:g></svg>
+0 <?xml version="1.0" standalone="no" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg"></svg> 
+0 <?xml version="1.0" encoding = 'utf-8' ?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" a = "&lt;">&#65;</svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" />a</svg><!-- a -->
+1 <svg xmlns="http://www.w3.org/2000/svg"><?a?></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" b="1">&amp;<y:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="urn:b" a:="1" xmlns:a="urn:a" /></xmlns:g ></svg>
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg"></svg
+1 <?a b?><svg xmlns="http://www.w3.org/2000/svg">>a</svg>
+0 <!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"><!?CDATA[]]]]><![cdata[a]]></svg>
+0 <!---><html xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?></html>
+0 <?xml encoding="utf-8" version="1.0" standalone="yes"?><!DOCTYPE  "a"><svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:a" a="&b;" d='"' :="1"><!-- a --></g: ></svg>
+0 <?xml?><svg xmlns="http://w-w.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" x:b="1"></svg>
+1 <?xml version="1.0" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPEhtml><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" a="1"><?a b?><?a</svg>
+0 <!DOCTYPE^a:b PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" /><![cdata[a]]></svg>
+0 <!DOCTYPE  PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><g: xmlns:x="urn:a" xmlns:y="urn:b" x:b="1"></g:></svg>
+0 <?xml foo="1"?><!-- - --><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]><g xm
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" d='"' xmlns:a="urn:a" a="1"><![cdata[a]]> </svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><?Xml a?></svg>
+0 <!DOCTYPE a:b ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="http://www.w3.org/2000/svg" a:="1"><a.b xmlns:x="urn:a" xmlns:y="urn:b" c="1>2" a = "&lt;"></a.b></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="urn:a" />&#x0;</svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" :a="1" x:a="1" b="1"><?a b?></svg>
+0 <?xml standalone="YES" version="1."?><!DOCTYPE svg SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]><!-- - --></svg>
+0 <?xml-stylesheet a?><?Xml a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><![cdata[a]]><a.b xmlns:x="urn:a" xmlns:y="urn:b"/></svg>
+1 <!DOCTYPE svg SYSTEM 'a"b'> <svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0"?><!-- a --><?a b?><svg>^</svg>
+0 <?xml version="1.0" standalone="o" encoding="utf-8"?><!DOCTYPE a:b SYSTEM 'a"b'><html xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b" a="1"/><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" x:b="1" /></html>
+0 <?a?><svg xmlns="http://www.w3.org/2000svg"></svg>
+0 <htmll xmlns:x="urn:a" xmlns:y="urn:a"></html>
+0 <?xml version="1.0" foo="1"?> <svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg><!-- a -->
+0 <svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:x="urn:a" xmlns:y="urn:a" _="1"><x:g xmlns:x="urn:a" xmlns:y="urn:b"></x:g ><![cdata[a]]></rect></svg>
+1 <!DOCTYPE^svg SYSTEM "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]><xml:g xmlns:x="urn:a" xmlns:y="urn:a" xml:space="preserve" d='"'></xml:g ></svg>
+0 <?xml ver
+0 <?a?><svg xmlns="http://www.w3.org/200/svg"></svg>
+0 <?xml encoding=''UTF-8'?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" encoding & 'utf-8'  foo="1"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b">a^</g ></svg>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><!-- - --><svg >mlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns="http://www.w3.org/1999/xlink"/>&#x0;</svg>
+0 <?xml version="1.0" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" z:a="1"><!-- - --><!-- a -->></svg>
+0 <!DOCTYPE^svg public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE^: PUBLIC "a""b" ><svg xmlns="http://www.w3.org/2000/svg">&#x0;</svg>
+0  <!DOCTYPE a:b SYSTEM><svg xmlns="http://www.w3.org/2000/svg">&#X41;]]></svg>
+0 <!DOCTYPE svg public "a" "b"><svg xmlns="http://www.w3.org/2000/svg"> </svg>
+1 <?a?><svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve"></svg>
+1 <?xml-stylesheet a?><!DOCTYPE SYSTEM><svg xmlns="http://www.w3.org/2000/svg"><?a b?><?xml-stylesheet a?></svg>
+1 <!-- a --><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[]]]]></svg>
+0 <!DOCTYPE a:b PUBLIC><?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" :a="1">&#65;</svg>
+0 <?xml version="1.0" s?andalone="no"?>^<!DOCTYPE: SYSTEM"a"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:b" a="&b;" d='"' /></svg>
+0 <?xml encoding="us-ascii" encoding="utf-8" version="1.0"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg">>&#X41;</svg>
+0 <?xml version="1.x"  ?><!DOCTYPE a:b ><?a b?><svg xmlns="http://www.w3.org/2000/svg" c="1>2" a:="1"><![CDATA[<]]><?a b?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&amp;<?a:b c?></svg>
+1 <!DOCTYPE^a:b SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg"><!----></svg>
+1 <!DOCTYPE : ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><g xmlns:x="urn:a" xmlns:y="urn:a" a:="1" a="1" a="&b;"/>&amp;</svg>
+0 <?xml version="1.0"?><!DOCTYPE : PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg">&#x0;<![CDATA[<]]></svg><?a b?>
+0 <!-- a --><!DOCTYPE svg PUBLIC><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&#x0;<![cdata[a]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" d='"' a = "&lt;">&#
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="1" c="1>2" :a="1"></svg><!-- - -->
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a:="1" a = "&lt;"><![CDATA[]]]]></svg>
+0 <?xml standalone="no" encoding="" standalone="YES"?><svg xmlns="http://www.w3.org/2000/svg"><g y:a="1"><?a?><rect xmlns:x="urn:a" xmlns:y="urn:b">&#65;<!-- a --></rect ></g ></svg>
+0 <?xml?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0" foo="1"?><?a<!DOCTYPEsvg PUBL
+0 <!DOCTYPE svg PUBLIC ><g xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:xml="urn:b"><!-- a --><!-- a -/></g>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!---><svg xmlns="http://www.w3.org/2000/svg">a<?xml-stylesheet a?></svg>
+0 <?xml version="1.0" foo="1"?><!DOCTYPEsvg PUBLIC><svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <?xml standalone="yes" version="22.0" version="1&#46;0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" x:b="1" b="1"></svg><!--->
+0 <?a<!DOCTYPE^svg SYSTEM 'a"b'><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b">^</svg>
+0 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE a:b><?a?><g xmlns="http://www.w3.org/2000/svg"></g><!DOCTYPE svg>
+1 <!DOCTYPE svg ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0  <!DOCTYPE svg PUBLIC "a{}" "b"><html xmlns="http://www.w3.org/2000/svg" xm>ns:x="urn:a" xmlns:y="urn:a" a = "&lt;" :="1" a = "&lt;"></html><g/>
+0 <?a b?><!DOCTYPE a:b SYSTEM"a"><g xmlns="http://www.w3.org/2
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg">&amp;</svg><!--->
+1 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" a = "&lt;">></svg>
+0 <svg xmlns="http://www.w3.org/20
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1">]]><z:g xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" a = "&lt;" x:a="1" /></svg>
+0 <?xml version = '1.1'?><!DOCTYPE : PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]><![CDATA[<]]></svg><!--->
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg">&amp<a.b a = "&lt;" z:a="1"><![CDATA[]]]]></a.b ></svg>
+0 <?xml version="1.0" foo="1"?><svg xml
+0 <!DOCTYPE svg "a"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"><![CDATA[]]]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xml="http://www.w3.org/XML/1998/namespace" /><![CDATA[<]]></svg>a
+0 <svg xmlns="http://www.w3org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"></svg>
+1 <?a b?><svg xmlns="http://www.w3.org/2000/svg"><a.b xmlns:x="urn:a" xmlns:y="urn:b" xmlns=""/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" b="1"><!---></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:x="urn:b" xml:a="1" x:b="1" a="1"><xml:g xmlns:x="urn:a" xmlns:y="urn:b"/></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"></svg>
+0 <?xml version="1.0" foo="1"?><!-- a --><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]></svg><?Xml a?>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" :="1"></svg>
+0 <!DOCTYPE html "a"><svg xmlns="http://www.w3.org/2000/svg"><?a b?></svg><?xml-stylesheet a?>
+0 <!DOCTYPE svg public "a" "b" ><?a b?><svg xmlns="http://www.w3.org/2000/svg"><?a?><?a?></svg>
+0 <?a b?><!DOCTYPE^1 public "a" "b" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" :a="1" a="1"></svg><!-- a -->
+0 <?xml version="1.0" encoding = 'utf-8'  foo="1"?><?a:b c?><svg xmlns="http://www.w3.org/2000/svg"><x:g xmlns:x="urn:a" xmlns:y="urn:b" :a="1">]]></x:g ><?a b?></svg>
+0 <?xml?><g xmlns="http://www.w3.org/2000/svg"><?a:b c?></g><?xml-stylesheet a?>
+0 <?xml standalone="yes" version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><?aa</svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xm'ns:y="urn:a" z:a="1" _="1" a="&b;"></svg>
+0 <?xml standalo
+0 <?xml version="1.0" foo="1"?><!-- - --><!DOCTYPE  SYSTEM><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:b"></y:g>&amp</svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"> </svg>
+0 <?xml version="1.0"?><!DOCTYPE hhtml PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><x:svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="1" x:a="1"><?a<![CDATA[<]]></x:svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b" c="1>2"><xmlns:g a="&b;"/>]]></svg><?a b?>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a:="1"></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><y:g><x:g xmlns:x="urn:a" xmlns:y="urn:a" :a="1" y:a="1" _="1"></x:g></y:g>&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><!---><?Xml a?></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"></svg><!---->
+1  <svg xmlns="http://www.w3.org/2000/svg"></svg>
+0  <html xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" c="1>2"><rect xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;" a="&b;" a="&b;"><![CDATA[]]]]></rect></html>
+0 <?Xl a?><!DOCTYPEhtml "a"><svg xmlns="http://www.w3.org/2000/svg"></svg><!--->
+0 <!DOCTYPE : ><svg xmlns="http://www.w3.org/2000/svg"><!---><?a</svg>
+1 <!-- a --><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xml="http://www.w3.org/XML/1998/namespace" a:="1" xml:a="1"></svg>
+0 <!DOCTYPE 1 PUBLIC SYSTEM"a">^<svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" z:a="1"></svg>
+0 <!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" c="1>2"><!---> </svg>
+0 <!DOCTYPE html public "a" "b" ><?a<svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a"><?a:b c?></xmlns:g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns="http://www.w3.org/XML/1998/namespace" xml:a="1" b="1"><a.b xmlns:x="urn:a" xmlns:y="urn:a" c="1>2" d='"' _="1"/></svg><!-- - -->
+0 <!----><?a<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a" _="1" :a="1"><?xml-stylesheet a?><?a:b c?></svg>
+1 <!DOCTYPE svg PUBLIC '-//W3C' 'a>b'><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xml:g a="&b;" a = "&lt;" xml:a="1"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" y:a="1" z:a="1" :="1"><?a b?></svg>
+0 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><
+1 <!----><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"><![CDATA[<]]></svg>
+0 <?xml encoding="us-ascii"?><!DOCTYPE : PUBLIC "a"><svg xmlns="http://www.w3.org/2000/svg"><?a:b c?></svg><!---->
+0 <!-- - --><!DOCTYPE PUBLIC "a""b PUBLIC><svg xmlns="http://www.w3.org/2000/svg">&amp;></svg>
+0 <!DOCTYPE1 ><svg xmlns="http://www.w3.org/2000/svg" a="1"><-a xmlns:x="urn:a" xmlns:y="urn:a" _="1" a = "&lt;" a="&b;"><a.b xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/XML/1998/namespace" a = "&lt;" /></-a></svg>
+0 <!---><svg xmlns="http://www.w3.org/2000/svg" :mlns:x="urn:a" xmlns:y="urn:a" _="1" :="1" z:a="1"><![cdata[a]]></svg>
+0 <!----><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:a"/></svg>
+0 <svg xmlns""http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="http://www.w3.org/2000/xmlns/" z:a="1"></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?>a</svg>
+0 <svg xmlns:x="urn:a" x:b="1" x:a="1"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">&#X41; </svg>
+0 <!DOCTYPEsvg "a" ><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" c="1>2" z:a="1" d='"'> ></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns="" :a="1"><-a xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;"/></svg>
+0 <?xml version="1.0" encoding = 'utf-8' ?><svg /mlns="http://www.w3.org/2000/svg"><![CDATA[]]]]></svg>
+0 <?xml encoding=""?><svg xmlns="http://www.w3.org/2000/svg"><?Xml a?>^</svg>
+0 <!DOCTYPE 1 PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0"?><sv xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.rg/2000/svg"><?a b?><?a?></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmln
+0 <!DOCTYPE html junk><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="2.0" standalone="YES"?><?a<!DOCTYPE : PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns<xmlns="urn:b" a="1" a="&b;" a:="1"></svg>
+0 <!DOCTYPE :<svg xmlns="http://www.w3.org/2000/svg"><-a xmlns:x="urn:a" xmlns:y="urn:a" z:a="1" _="1" /></svg>
+0 <svg xmlns="http:/
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg">&#X41;<?xml-stylesheet a?></svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg">]]>&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" z:a="1" y:a="1" a="&b;"><!----><-a xml:space="preserve" c="1>2" c="1>2"/><
+0 <?a:b c?><svg xmlns=http://www.w3.org/2000/svg"><?a?></svg>
+0 <?xml version="1.0"?><?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;" a:="1">&amp;></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:y="urn:b"> <![CDATA[<]]></sv
+0 <?xml version="1.0" standalone="no" foo="1"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" b="1">]]></svg>^
+0 <?xml version="1.0" version="1.0"?><!DOCTYPEsvg PUBLIC '-//W3C' 'a>b' ><svg xmlns="http://www.w3.org/2000//svg" xmlns:x="urn:a" xmlns:y="urn:a" a = "&lt;"></svg>
+1 <!DOCTYPE a:b SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg"><![CDATA[<]]></x:svg>
+0 <?xml standalone="yes" standalone="yes" version="1.0"?><svg></svg><g/>
+0 <x:svg xmlns="http://www.w3.org/2000/svg">&#x0
+0 <html xmlns="http://www.w3.org/2000/svg" xmlns="urn:a" x:b="1" a:="1" a:="1"></
+0 <?xml version="1.0" standalone="no"?><svg xmlns="http://www.w3.o
+0 <?xml?><svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]>&#65;</svg>
+1 <!DOCTYPE a:b><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?a<svg d='"'><a.b xmlns:x="urn:a" xmlns:y="urn:b" xmlns="" d='"'></a.b><!-- a --></svg>
+0 <?xml version="1.x"?><?a<svg></svg>
+0 <?a:b c?><svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:x="urn:a" xmlns:y="urn:a" b="1" a:="1" a="1"><g xmlns:x="urn:a" xmlns:y="urn:a" d='"' y:a="1" a:="1">&#65;</g></rect ></svg>
+1 <!-- - --><svg xmlns="http://www.w3.org/2000/svg"><?xml-stylesheet a?></svg>
+0 <!DOCTYPE svg ><svg xmlns="http://www.w3.org/2000/svg"><rect xmlns:xml="urn:a" a:="1" _="1" a:
+1 <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <?Xml a?><svg xmlns="http://www.w3.org/2000/svg" c="1>2"><rect xmlns:x="urn:a" xmlns:y="urn:a" xmlns="http://www.w3.org/1999/xlink" a="&b;" x:b="1"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a:="1"><xml:g z:a="1" x:b="1" :="1"><rect z:a="1" a="b;" a = "&lt;">a</g><xml:g xmlns:x="urn:a" xmlns:y="urn:a"><rect xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/2000/xmlns/" /><!----></xml:g ></xml:g><![cdata[a]]></svg>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><?a:b c?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;"><![CDATA[<]]><g xml:space="preserve" :="1"></g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><xml:g xmlns:x="urn:a" xmlns:y=""urn:b"/></svg>
+0 <?a b?><!DOCTYPE1><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a"></svg>
+0 <?xml version = '1.1' standalone="yes" version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE html PUBLIC "a{}" "b" ><svg xmlns="http://www.w3.orgg/2000/svg" b="1"><g: xmlns:x="http://www.w3.org/2000/xmlns/" a = "&lt;" y:a="1" d='"' /><?Xml a?></svg>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http:
+0 <?a b?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns="urn:a" x:b="1" b="1? a="1">&amp;<?a:b c?></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"><g></g><?a?></svg>
+0 <?xml-stylesheet a?><svg mlns="http://www.w3.org/2000/svg"><!---->&#x0;</svg>
+0  <html xmlns="http://www.w3.org/2000/svg"><?a?>&#65;</html><?a:b c?>
+0 <!DOCTYPE : public "a" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" b="1"> </svg>
+0 <?a?><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g xmlns:x="urn:a" xmlns:y="urn:b" a = "&lt;" d='"'>></xmlns:g><a.b xml:space="preserve" a:="1" x:b="1"/></svg>
+0 <!-- a --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" a="1" y:a="1" x:b="1">&amp&amp</svg>
+0 <?xml version="1.0" encoding="utf-8"?><!-- a --><!DOCTYPE svg PUBLIC><svg xmlns="http://www.w3.org/2000/svg"><?a?>&#X41;</svg>
+0 <?xml version="1.0" encoding="utf-8" foo="1"?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg"></svg><?a b?>
+0 <?xml version="1.0" encoding="utf-8" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="1"><xmlns:g a = "&lt;" a="1"><!-- - --></xmlns:g></svg>
+0 <?xml?><!DOCTYPE svg public "a" "b" SYSTEM "a.dtd" ><svg xmlns=="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"><![cdata[a]]><y:g xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1"/></svg>
+0  <!DOCTYPE1 PUBLIC '-//W3C' 'a>b' ><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+1 <!DOCTYPE  junk><svg xmlns="http://www.w3.org/2000/svg"><!-- - --><?xml-stylesheet a?></svg>
+0 <?xml version="2.0"?><!DOCTYPE^html PUBLIC "a""b"><svg xmlns="http://www.w3.org/2000/svg"><xmlns:g y:a="1"><?Xml a?></xmlns:g ></svg><?a
+0 <!DOCTYYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd" ><svg xmlns="http://www.w3.org/2000/svg">&#x0;&#X41;</svg>
+0 <?xml-stylesheet a?><!DOCTYPE 1 PUBLIC "a"><?a b?><x:svg xmlns="http://www.w3.org/2000/svg"></x:svg>
+0 <!DOCTYPE a:b junk><svg xmlns="http://www.w3.org/2000/svg"><?a b?>></svg>^
+0 <svg xmlns="http://www.w3.org/2000/svg"><x:g c="1>2"/><y:g xmlns:x="urn:a" xmlns:y="urn:a" a="1" a = "&lt;"><![cdata[a]]></y:g></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg"></svg><g/>
+0 <svg xmmlns="http://www.w3.org/2000/svg"> </svg>
+0 <?xml?><svg xmlns="http://www.w3.o
+1 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="1.0
+0 ^<!DOCTYPE svg  ><?Xml a?><svg xmlns="http://www.w3.org/2000/svg">^</svg>
+0 <x:svg xmlns="http://www.w3.org/2000/svg"></x:svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:y="http://www.w3.org/XML/1998/namespace"><![CDATA[<]]><?a?></svg>
+0 <!DOCTYPE svg "a" SYSTEM "a.dtd"><!---><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a:="1"><![cdata[a]]></svg>
+0 <?xml version="1.0" encoding = 'utf-8'  encoding="utf-8"?><!DOCTYPE svg junk><?a?><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" a:="1" xml:a="1"/></svg>
+0 <?a<svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <!DOCTYPE  PUBLIC '-//W3C' 'a>b'><svg xmlns="http://w
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE 1 PUBLIC ><svg xmlns="http://www.w3.org/2000/svg">&amp]]></svg>
+0 <?xml-stylesheet a?><svg xmlns="http://www.w3.org/2000/svg"><-a x:a="1"><![cdata[a]]><![CDATA[]]]]></-a><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:b" :="1" :a="1" :="1"></xmlns:g></svg>
+1 <!-- a --><!DOCTYPE  junk><?a?><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">]]><?a:b c?></svg
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" x:b="1" d='"'><xmlns:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="http://www.w3.org/1999/x
+0 <!DOCTYPE^1 PUBLIC "-//W3C//DTD SVG 1.1//EN" "a.dtd"><svg xmlns="http://www.w3.org/2000/svg"><y:g xmlns:x="urn:a" xmlns:y="urn:a" /></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">a<//svg>
+0 <?xml version="1.0" encoding="utf-8" standalone="yes"?><svg xmlns="http://www.w3.org/2000/svg">]]><!-- a --></svg>
+0 <!DOCTYPE svg PUBLIC "a"><!----><svg xmlns="http://www.w3.org/2000/svg">&amp</svg>
+1 <!----><svg xmlns="http://www.w3.org/2000/svg"><!----></svg>
+0 <svg xmlns
+0 <!----><!DOCTYPE 1 "a"><svg xmlns="http://www.w3.org/2000/svg"><!-- a --></svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPE  PUBLIC><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" _="1" :="1"></svg><?a:b c?>
+0 <!DOCTYPE 1 PUB[IC><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" :="1" xml:space="preserve" c="1>2"><![CDATA[]]]]></svg>
+0 <?xml?><!DOCTYPE^ PUBLIC "a{}" "b"><!-- - --><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xml:a="1" :="1"><g xmlns:x="urn:a" xmlns:y="urn:b" x:a="1" c="1>2" a="&b;" /><g /></svg>
+0  <!DOCTYPE : SYSTEM><svg xmlns="h[tp://www.w3.org/2000/svg">&#X41;</svg>
+0 <!DOCTYPE 1 ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <?xml version="2.0" standalone="YES" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" b="1" z:a="1" :="1"></svg>
+0 <!DOCTYPE a:b public "a" "b"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" x:a="1" :a="1">^<!-- - --></svg>
+0 <?xml version="1.0" standalone="no"?><!DOCTYPEsvg><svg xmlns="http://www.w3.org/2000/svg">&amp</svg><!-- a -->
+1 <svg xmlns="http://www.w3.org/2000/svg">a</svg>
+0 ^<svg xmlns="http://www.w3.org/2000/svg">&#X41;</svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" xmlns:xmlns="urn:b" xml:a="1"><![CDATA[<]]></svg>
+0 <!DOCTYPE 1 SYSTEM "a.dtd"><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" :a="1"><-a xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a" a="&b;" xml:a="1"><?a b?><-a xmlns:x="urn:a" xmlns:y="urn:b" xmlns="urn:b" x:a="1" x:b="1"><y:g xmlns:x="urn:a" xmlns:y="urn:a" x:a="1" a = "&lt;" x:a="1"/><x:g xmlns:x="urn:a" xmlns:y="urn:a" :a="1" :="1">&#X41;<![cdata[a]]></x:g></-a></g></svg>
+0 <?xml standalone="YES standalone="no"?><svg><rect x:a="1"></rect ></svg>
+0 <?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><z:g xmlns:x="urn:a" xmlns:y="urn:a" xmlns:x="urn:b"/></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" 
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:b" x:a="1">]]></svg>
+1 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" xmlns:a="urn:a"><!---->&#65;</svg>
+0 <!DOCTYPE svg PUBLIC "a""b" ><?a:b c?><svg xmlns="http://www.w3.org/2000/svg"><?a?></svg>
+0  <svg xmlns="http://www.w3.org/2000/svg" :a="1" :="1" d='"'>&#X41;</svg>
+0 <?xml?><!DOCTYPE a:b "a" ><svg xmlns="http://www.w3.org/2000/svg"></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg">]]></svg>
+0 <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" z:a="1"><z:g xmlns="http://www.w3.org/2000/xmlns/"></z:g >&amp;</svg>
+0 <?a b?><!DOCTYPE svg junk><svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:a" xmlns:y="urn:a" a="&b;" a="1"></svg>^
+0 <svg;xmlns="http://www.w3.org/2000/svg"></svg>

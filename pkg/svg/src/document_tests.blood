@@ -46,6 +46,10 @@ test "a file with a mistake is refused" {
         ("<svg $NS a=1/>", "NotXml"), ("<svg $NS a/>", "NotXml"), ("<svg $NS a=\"<\"/>", "NotXml"), ("<svg $NS a=\"1/>", "NotXml"), ("<svg $NS>&nbsp;</svg>", "NotXml"), ("<svg $NS>&#0;</svg>", "NotXml"), ("<svg $NS>&#xD800;</svg>", "NotXml"), ("<svg $NS>&#;</svg>", "NotXml"), ("<svg $NS>&#1114112;</svg>", "NotXml"), ("<svg $NS>&#65", "NotXml")
         ("<svg $NS>]]></svg>", "NotXml"), ("<svg $NS>\u{1}</svg>", "NotXml"), ("<svg $NS><!-- a -- b --></svg>", "NotXml"), ("<svg $NS><!-- a", "NotXml"), ("<svg $NS><![CDATA[a", "NotXml"), (" <?xml version=\"1.0\"?><svg $NS/>", "NotXml"), ("<?xml encoding=\"utf-8\"?><svg $NS/>", "NotXml")
         ("<svg $NS><a:g/></svg>", "NotXml"), ("<svg $NS a:b=\"1\"/>", "NotXml"), ("<svg $NS xmlns:a=\"\"/>", "NotXml"), ("<svg $NS xmlns:a=\"http://www.w3.org/1999/xlink\" xmlns:b=\"http://www.w3.org/1999/xlink\" a:href=\"1\" b:href=\"2\"/>", "NotXml")
+        ("<!DOCTYPE svg junk 1 2><svg $NS/>", "NotXml"), ("<!DOCTYPE svg PUBLIC><svg $NS/>", "NotXml"), ("<!DOCTYPE svg SYSTEM><svg $NS/>", "NotXml"), ("<!DOCTYPE svg PUBLIC \"a\"><svg $NS/>", "NotXml"), ("<?xml version=\"1.0\" foo=\"1\"?><svg $NS/>", "NotXml"), ("<?xml version=\"1.0\" standalone=\"no\" encoding=\"utf-8\"?><svg $NS/>", "NotXml")
+        ("<svg $NS xmlns:x=\"urn:a\" xmlns:y=\"urn:a\" x:a=\"1\" y:a=\"2\"/>", "NotXml")
+        ("<svg $NS><?a:b c?></svg>", "NotXml"), ("<!DOCTYPE a:b><svg $NS/>", "<svg></>"), ("<?xml version=\"1.\"?><svg $NS/>", "<svg></>")
+        ("<!DOCTYPE svg SYSTEM \"a\"><svg $NS a=\"&b;\"/>", "Unsupported"), ("<!DOCTYPE svg SYSTEM \"a\"><svg $NS a=\"&;\"/>", "NotXml"), ("<!DOCTYPE svg><svg $NS a=\"&b;\"/>", "NotXml")
         ("<svg/>", "NotSvg"), ("<html xmlns=\"http://www.w3.org/1999/xhtml\"/>", "NotSvg"), ("<g $NS/>", "NotSvg")
         ("<!DOCTYPE svg [<!ENTITY a \"b\">]><svg $NS/>", "Unsupported"), ("<?xml version=\"1.0\" encoding=\"latin1\"?><svg $NS/>", "Unsupported")
     ] {
@@ -60,8 +64,28 @@ test "a file with a mistake is refused" {
     let nested = "<svg $NS${many(100, " xmlns:a#='b'")}><g${many(100, " xmlns:b#='b'")}/></svg>"
     assert told(nested).starts_with("TooLarge")
     assert told("<svg $NS>${many(MAX_PARTS / 2, "<g/>")}</svg>").starts_with("TooLarge") && !told("<svg $NS>${many(MAX_PARTS / 2 - 2, "<g/>")}</svg>").starts_with("TooLarge")
+    let long: fn(u64) -> str = { n => std.text.join(["a" for _ in 0..n], "") }
+    for (n, wanted) in [(MAX_NAME, "<svg"), (MAX_NAME + 1, "TooLarge")] {
+        for file in ["<svg $NS><${long(n)}/></svg>", "<svg $NS ${long(n)}='1'/>", "<svg $NS xmlns:x='${long(n)}'/>", "<svg $NS><g xmlns='${long(n)}'/></svg>"] { assert "$n ${told(file)}".starts_with("$n $wanted") }
+    }
+    // Also of what is left out.
+    assert told("<svg $NS>${many(MAX_PARTS / 2, "<a xmlns=''/>")}</svg>").starts_with("TooLarge")
     assert (try read_document(Vec.filled<u8>(MAX_FILE + 1, 32))).err() == .Some(BadDocument { at: 0, mistake: .TooLarge })
     assert (try read_document([60, 115, 233])).err() == .Some(BadDocument { at: 0, mistake: .Unsupported })
+}
+
+test "a file with the longest names and addresses is read in less than a second" {
+    provide { std.sys.Host } {
+        // As many prefixes as there can be, all as long as each other, and each element looks through all of them.
+        let long = std.text.join(["a" for _ in 0..MAX_NAME - 3], "")
+        let bound = std.text.join([" xmlns:b${100 + i}='$long$i'" for i in 0..MAX_ATTRIBUTES - 2], "")
+        let file = "<svg $NS><b$bound>${std.text.join(["<b100:c b100:d=''/>" for _ in 0..50000], "")}</b></svg>"
+        let start = std.sys.Clock.now()
+        assert told(file) == "<svg><b></></>"
+        assert std.sys.Clock.now() - start < 1_000_000_000
+        // One address of many megabytes is refused before anything is compared with it.
+        assert told("<svg $NS xmlns:p='${std.text.join(["aaaaaaaa" for _ in 0..1000000], "")}'>${std.text.join(["<p:c/>" for _ in 0..50000], "")}</svg>").starts_with("TooLarge")
+    }
 }
 
 test "damaged files only fail" (seed: u64) {
@@ -84,6 +108,25 @@ test "damaged files only fail" (seed: u64) {
                 },
                 .Err(e) => assert e.at <= some.len(),
             }
+        }
+    }
+}
+
+test "a file is read or refused as Chromium does" {
+    provide { std.sys.Host } {
+        // Entities of its own and other encodings are refused by name, though some of these load.
+        for (name, wanted) in [("xml-files", "87 read, 711 refused, 2 unsupported"), ("xml-addresses", "1202 read, 250 refused, 0 unsupported")] {
+            let (read, refused, unsupported) = (0u64, 0u64, 0u64)
+            let wrong: Vec<str> = []
+            for line in std.sys.Fs.read_text("pkg/svg/testdata/$name.txt")?.lines() {
+                let answer = told(line[2..].clone().replace("^", "\n"))
+                if answer.starts_with("Unsupported") { unsupported += 1; continue }
+                let is_read = !answer.starts_with("Not")
+                if is_read != line.starts_with("1") { wrong.push("$answer: $line") }
+                if is_read { read += 1 } else { refused += 1 }
+            }
+            assert std.text.join(wrong, "\n") == ""
+            assert "$name $read read, $refused refused, $unsupported unsupported" == "$name $wanted"
         }
     }
 }

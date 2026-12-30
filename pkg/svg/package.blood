@@ -2,5 +2,5 @@ Package {
     name: "bvideo.svg"
     deps: [Dep { name: "bvideo.contract" }]
     caps: []
-    test_caps: [.Fs]
+    test_caps: [.Clock, .Fs]
 }

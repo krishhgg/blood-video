@@ -38,7 +38,7 @@ priv fn spliced(b: [u8], from: u64, to: u64, piece: [u8]) -> Vec<u8> {
 priv fn damaged(b: [u8], mut state: u64) -> Vec<u8> {
     let at = next_random(mut state) % b.len()
     let is_digit: fn(u8) -> bool = { x => x >= 48 && x <= 57 }
-    match next_random(mut state) % 10 {
+    match next_random(mut state) % 11 {
         0 => spliced(b, at, at + 1, [(next_random(mut state) & 255).to_u8()]),
         1 => spliced(b, at, at, std.bytes.of_str(ODD_PIECES[next_random(mut state) % ODD_PIECES.len()])),
         // A piece of it a second time, or left out.
@@ -54,6 +54,15 @@ priv fn damaged(b: [u8], mut state: u64) -> Vec<u8> {
             while from < b.len() && b[from] >= 'A' && b[from] <= 'z' { from += 1 }
             if from >= b.len() { return b.to_vec() }
             spliced(b, from, from, std.bytes.of_str(ODD_PIECES[13 + next_random(mut state) % 10]))
+        },
+        // A long name or a long address, below the limit or above it.
+        5 => {
+            let long = std.text.join(["a" for _ in 0..next_random(mut state) % 2000], "")
+            let from = at
+            while from < b.len() && b[from] != ' ' && b[from] != '<' { from += 1 }
+            if from == b.len() { return b.to_vec() }
+            let piece = match next_random(mut state) % 4 { 0 => " xmlns:a='$long'", 1 => " xmlns='$long'", 2 => " a$long='1'", _ => "<a$long/>" }
+            spliced(b, from, from, std.bytes.of_str(piece))
         },
         // A number, but not one in a colour or in the name of the namespace, which end sooner.
         _ => {

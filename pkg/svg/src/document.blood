@@ -33,15 +33,35 @@ pub const MAX_FILE: u64 = 16777216
 /// Most elements in each other.
 pub const MAX_DEPTH: u64 = 256
 
-/// Most starts and ends of elements and pieces of text.
+/// Most starts and ends of elements and pieces of text, also of elements that are left out.
 pub const MAX_PARTS: u64 = 200000
 
 /// Most attributes of one element, and most prefixes at one place. Each is compared with all the others.
 pub const MAX_ATTRIBUTES: u64 = 128
 
+/// Most bytes of a name, and of the address of a namespace. They are compared with others again and again.
+pub const MAX_NAME: u64 = 1024
+
 priv const SVG: str = "http://www.w3.org/2000/svg"
 
 priv const XLINK: str = "http://www.w3.org/1999/xlink"
+
+/// Names, 3: the first one belongs to the prefix `xml` and to no other, and the second one to nobody.
+priv const XML: str = "http://www.w3.org/XML/1998/namespace"
+
+priv const XMLNS: str = "http://www.w3.org/2000/xmlns/"
+
+/// What a prefix stands for: one of these, or the number of another address.
+priv const NONE: u64 = 0
+
+priv const OF_SVG: u64 = 1
+
+priv const OF_XLINK: u64 = 2
+
+priv const OF_XML: u64 = 3
+
+/// The prefixes that are bound here, the innermost last, and the number of each address. An address can be long, so it is looked at once.
+priv struct Prefixes { bound: Vec<(str, u64)>, numbers: Map<str, u64> }
 
 /// An element that is open. `bound` is how many prefixes were bound before it.
 priv struct Level { name: str, is_kept: bool, bound: u64 }
@@ -103,6 +123,7 @@ priv fn read_name(mut r: Reader, bytes: [u8]) -> str fails { BadDocument } {
         r.at += 1
     }
     if r.at == from { fail wrong(r) }
+    if r.at - from > MAX_NAME { fail BadDocument { at: from, mistake: .TooLarge } }
     let name = words(bytes, from, r.at)?
     let is_first = true
     for c in name.chars() {
@@ -134,7 +155,11 @@ priv fn read_reference(mut r: Reader, bytes: [u8], mut out: Vec<u8>) -> () fails
             return
         }
     }
-    if !follows(r, bytes, "#") { fail wrong(start) }
+    if !follows(r, bytes, "#") {
+        // Recorded: a browser shows a file with an unknown name if its DOCTYPE names another file, which could say what the name stands for.
+        if r.names_file && !read_name(mut r, bytes)?.is_empty() && follows(r, bytes, ";") { fail BadDocument { at: start.at, mistake: .Unsupported } }
+        fail wrong(start)
+    }
     r.at += 1
     let is_hex = follows(r, bytes, "x")
     if is_hex { r.at += 1 }
@@ -218,13 +243,164 @@ priv fn parts_of_name(name: str) -> Option<(str, str)> {
     .Some((part[0].clone(), part[1].clone()))
 }
 
-/// What a prefix stands for here, the innermost first. Names, 3 and 6.
-priv fn bound_to(bindings: Vec<(str, str)>, prefix: str) -> Option<str> {
-    for i in 0..bindings.len() {
-        let (name, space) = bindings[bindings.len() - 1 - i].clone()
-        if name == prefix { return .Some(space) }
+priv fn Prefixes.bind(mut p: Prefixes, prefix: str, address: str) {
+    let next = OF_XML + 1 + p.numbers.len()
+    let number = if address == SVG { OF_SVG } else if address == XLINK { OF_XLINK } else if address.is_empty() { NONE } else { p.numbers.get(address) ?? next }
+    if number == next { p.numbers.insert(address.clone(), next) }
+    p.bound.push((prefix.clone(), number))
+}
+
+/// What a prefix stands for here. Names, 3 and 6.
+priv fn Prefixes.find(p: Prefixes, prefix: str) -> Option<u64> {
+    let i = p.bound.len()
+    while i > 0 {
+        i -= 1
+        if p.bound[i].0 == prefix { return .Some(p.bound[i].1) }
     }
-    if prefix.is_empty() { .Some("") } else { .None }
+    if prefix.is_empty() { .Some(NONE) } else { .None }
+}
+
+/// Reads the declaration of XML at the start, behind `<?xml`. XML, 2.8 and 4.3.1: only these, in this order.
+priv fn read_declaration(mut r: Reader, bytes: [u8]) -> () fails { BadDocument } {
+    let start = r
+    let said = read_attributes(mut r, bytes)?
+    if !follows(r, bytes, "?>") { fail wrong(start) }
+    for i in start.at..r.at { if bytes[i] == '&' { fail wrong(start) } }
+    let order = ["version", "encoding", "standalone"]
+    let next = 0u64
+    let is_other = false
+    for i in 0..said.len() {
+        let (name, value) = said[i].clone()
+        while next < 3 && order[next] != name { next += 1 }
+        if next == 3 { fail wrong(start) }
+        next += 1
+        let is_right = match name {
+            // Recorded: `1.` alone is taken too.
+            "version" => value.starts_with("1.") && all_bytes(value, 2, { b => b >= '0' && b <= '9' }),
+            "standalone" => holds_word(["yes", "no"], value),
+            _ => !value.is_empty(),
+        }
+        if !is_right { fail wrong(start) }
+        if name == "encoding" && !holds_word(["utf-8", "us-ascii"], value.lower()) { is_other = true }
+    }
+    if said.is_empty() || said[0].0 != "version" { fail wrong(start) }
+    if is_other { fail BadDocument { at: start.at, mistake: .Unsupported } }
+    r.at += 2
+}
+
+priv fn all_bytes(text: str, from: u64, is_right: fn(u8) -> bool) -> bool {
+    for i in from..text.len() { if !is_right(text.byte(i)) { return false } }
+    true
+}
+
+/// Whether the address of a namespace is one that Chromium takes: an address or a part of one by RFC 3986. Recorded: a file with
+/// another one does not load, and behind a `#` there can be brackets.
+priv fn is_address(text: str) -> bool {
+    let end = text.find("#") ?? text.len()
+    if !has_only(text, 0, end, "") || (end < text.len() && !has_only(text, end + 1, text.len(), "[]")) { return false }
+    let stop = 0u64
+    while stop < end && !holds_byte(":/?", text.byte(stop)) { stop += 1 }
+    let from = 0u64
+    if stop < end && text.byte(stop) == ':' {
+        // The scheme.
+        if stop == 0 || !is_letter(text.byte(0)) { return false }
+        for i in 1..stop { if !(is_letter(text.byte(i)) || is_digit(text.byte(i)) || holds_byte("+-.", text.byte(i))) { return false } }
+        from = stop + 1
+    }
+    if !(from + 2 <= end && text.byte(from) == '/' && text.byte(from + 1) == '/') { return !has_bracket(text, from, end) }
+    // The host, behind the name of a user.
+    from += 2
+    let host_end = from
+    while host_end < end && !holds_byte("/?", text.byte(host_end)) { host_end += 1 }
+    if has_bracket(text, host_end, end) { return false }
+    for i in from..host_end {
+        if text.byte(i) == '@' {
+            if has_bracket(text, from, i) { return false }
+            from = i + 1
+            break
+        }
+    }
+    if from < host_end && text.byte(from) == '[' {
+        while from < host_end && text.byte(from) != ']' { from += 1 }
+        if from == host_end { return false }
+        from += 1
+        if from < host_end && text.byte(from) != ':' { return false }
+    }
+    while from < host_end && text.byte(from) != ':' {
+        if holds_byte("[]@", text.byte(from)) { return false }
+        from += 1
+    }
+    if from == host_end { return true }
+    // The port. Recorded: it is not empty, and one with eleven digits is too large. Where the limit is was not recorded.
+    if host_end - from < 2 || host_end - from > 10 { return false }
+    for i in from + 1..host_end { if !is_digit(text.byte(i)) { return false } }
+    true
+}
+
+priv fn is_letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') }
+
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+priv fn has_bracket(text: str, from: u64, to: u64) -> bool {
+    for i in from..to { if holds_byte("[]", text.byte(i)) { return true } }
+    false
+}
+
+/// Whether all characters can be in an address. RFC 3986, 2. Brackets are allowed only at some places before a `#`.
+priv fn has_only(text: str, from: u64, to: u64, more: str) -> bool {
+    let is_hex: fn(u8) -> bool = { b => is_digit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
+    for i in from..to {
+        let b = text.byte(i)
+        if b == '%' {
+            if i + 2 >= to || !is_hex(text.byte(i + 1)) || !is_hex(text.byte(i + 2)) { return false }
+        } else if !(is_letter(b) || is_digit(b) || holds_byte("-._~:/?@!$$&'()*+,;=", b) || (from == 0 && holds_byte("[]", b)) || holds_byte(more, b)) { return false }
+    }
+    true
+}
+
+/// Goes behind white space, which has to be there.
+priv fn need_white(mut r: Reader, bytes: [u8]) -> () fails { BadDocument } {
+    let before = r.at
+    skip_white(mut r, bytes)
+    if r.at == before { fail wrong(r) }
+}
+
+/// A text in quotes, and where it is. Nothing in it is replaced.
+priv fn skip_quoted(mut r: Reader, bytes: [u8]) -> (u64, u64) fails { BadDocument } {
+    let quote = if follows(r, bytes, "\"") { "\"" } else if follows(r, bytes, "'") { "'" } else { fail wrong(r) }
+    r.at += 1
+    let from = r.at
+    (from, skip_to(mut r, bytes, quote)?)
+}
+
+/// Reads the rest of `<!DOCTYPE`. XML, 2.8 and 4.2.2. The names of outer files are not looked at, because nothing is fetched.
+priv fn read_type(mut r: Reader, bytes: [u8]) -> () fails { BadDocument } {
+    need_white(mut r, bytes)?
+    // Recorded: Chromium takes a colon at any place of this name.
+    let _ = read_name(mut r, bytes)?
+    let before = r.at
+    skip_white(mut r, bytes)
+    let is_public = follows(r, bytes, "PUBLIC")
+    if is_public || follows(r, bytes, "SYSTEM") {
+        if r.at == before { fail wrong(r) }
+        r.names_file = true
+        r.at += 6
+        need_white(mut r, bytes)?
+        if is_public {
+            let (from, to) = skip_quoted(mut r, bytes)?
+            // XML, 2.3: PubidChar.
+            for i in from..to {
+                let b = bytes[i]
+                if !((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || holds_byte(" \r\n-'()+,./:=?;!*#@_%$$", b)) { fail wrong(r) }
+            }
+            need_white(mut r, bytes)?
+        }
+        let _ = skip_quoted(mut r, bytes)?
+        skip_white(mut r, bytes)
+    }
+    if follows(r, bytes, "[") { fail BadDocument { at: r.at, mistake: .Unsupported } }
+    if !follows(r, bytes, ">") { fail wrong(r) }
+    r.at += 1
 }
 
 /// Reads a file. The first part is the outer `<svg>`, and the last one closes it. Elements that are not of SVG are left out with all that
@@ -235,21 +411,17 @@ pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
     let r = Reader { at: 0 }
     let out: Vec<Part> = []
     let open: Vec<Level> = []
-    let bindings: Vec<(str, str)> = [("xml", "xml")]
+    let prefixes = Prefixes { bound: [("xml", OF_XML)], numbers: Map.new() }
+    let parts = 0u64
     let (has_root, has_type) = (false, false)
     let text: Vec<u8> = []
     if bytes.len() >= 3 && bytes[0] == 239 && bytes[1] == 187 && bytes[2] == 191 { r.at = 3 }
     if follows(r, bytes, "<?xml") && r.at + 5 < bytes.len() && is_white(bytes[r.at + 5]) {
         r.at += 5
-        let start = r
-        let said = read_attributes(mut r, bytes)?
-        if !follows(r, bytes, "?>") || said.is_empty() || said[0].0 != "version" || !said[0].1.starts_with("1.") { fail wrong(start) }
-        for (name, value) in said { if name == "standalone" && !holds_word(["yes", "no"], value) { fail wrong(start) } }
-        for (name, value) in said { if name == "encoding" && !holds_word(["utf-8", "us-ascii"], value.lower()) { fail BadDocument { at: start.at, mistake: .Unsupported } } }
-        r.at += 2
+        read_declaration(mut r, bytes)?
     }
     while r.at < bytes.len() {
-        if out.len() >= MAX_PARTS { fail BadDocument { at: r.at, mistake: .TooLarge } }
+        if parts >= MAX_PARTS { fail BadDocument { at: r.at, mistake: .TooLarge } }
         let start = r
         let is_kept = !open.is_empty() && open[open.len() - 1].is_kept
         if bytes[r.at] != '<' {
@@ -282,7 +454,9 @@ pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
         }
         if follows(r, bytes, "<?") {
             r.at += 2
-            if read_name(mut r, bytes)?.lower() == "xml" || (!follows(r, bytes, "?>") && (r.at == bytes.len() || !is_white(bytes[r.at]))) { fail wrong(start) }
+            let name = read_name(mut r, bytes)?
+            // Names, 7: no colon in the name of an instruction.
+            if name.lower() == "xml" || name.contains(":") || (!follows(r, bytes, "?>") && (r.at == bytes.len() || !is_white(bytes[r.at]))) { fail wrong(start) }
             let _ = skip_to(mut r, bytes, "?>")?
             continue
         }
@@ -290,22 +464,13 @@ pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
             if has_root || has_type { fail wrong(r) }
             has_type = true
             r.at += 9
-            let before = r.at
-            skip_white(mut r, bytes)
-            if r.at == before { fail wrong(r) }
-            let _ = read_name(mut r, bytes)?
-            while r.at < bytes.len() && bytes[r.at] != '>' {
-                if bytes[r.at] == '[' { fail BadDocument { at: r.at, mistake: .Unsupported } }
-                let quote = bytes[r.at]
-                r.at += 1
-                if quote == '"' || quote == '\'' { let _ = skip_to(mut r, bytes, if quote == '"' { "\"" } else { "'" })? }
-            }
-            if r.at == bytes.len() { fail wrong(start) }
-            r.at += 1
+            read_type(mut r, bytes)?
             continue
         }
         // Here an element starts or ends, so the text before it is whole.
+        parts += 1
         if !text.is_empty() {
+            parts += 1
             if is_kept { out.push(.Text(finished(text, start.at)?)) }
             text = []
         }
@@ -315,7 +480,7 @@ pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
             skip_white(mut r, bytes)
             if !follows(r, bytes, ">") || open.is_empty() || open[open.len() - 1].name != name { fail wrong(start) }
             r.at += 1
-            bindings.truncate(open[open.len() - 1].bound)
+            prefixes.bound.truncate(open[open.len() - 1].bound)
             open.truncate(open.len() - 1)
             if is_kept { out.push(.Close) }
             continue
@@ -327,37 +492,39 @@ pub fn read_document(bytes: [u8]) -> Vec<Part> fails { BadDocument } {
         let is_empty = follows(r, bytes, "/>")
         if !is_empty && !follows(r, bytes, ">") { fail wrong(r) }
         r.at += if is_empty { 2 } else { 1 }
-        let bound = bindings.len()
+        let bound = prefixes.bound.len()
         for (key, value) in written {
             let .Some((prefix, local)) = parts_of_name(key) else { fail wrong(start) }
-            if prefix.is_empty() && local == "xmlns" { bindings.push(("", value.clone())) }
-            if prefix == "xmlns" {
-                // Names, 3: only the default can be taken back.
-                if value.is_empty() || local == "xmlns" || local == "xml" { fail wrong(start) }
-                bindings.push((local, value.clone()))
-            }
+            let is_first = prefix.is_empty() && local == "xmlns"
+            if !is_first && prefix != "xmlns" { continue }
+            if value.len() > MAX_NAME { fail BadDocument { at: start.at, mistake: .TooLarge } }
+            // Names, 3: only the default can be taken back.
+            if !is_address(value) || value == XMLNS || (value == XML) != (!is_first && local == "xml") || (!is_first && (value.is_empty() || local == "xmlns")) { fail wrong(start) }
+            if value != XML { prefixes.bind(if is_first { "" } else { local }, value) }
         }
-        if bindings.len() > MAX_ATTRIBUTES { fail BadDocument { at: start.at, mistake: .TooLarge } }
+        if prefixes.bound.len() > MAX_ATTRIBUTES { fail BadDocument { at: start.at, mistake: .TooLarge } }
         let .Some((prefix, local)) = parts_of_name(name) else { fail wrong(start) }
-        let .Some(space) = bound_to(bindings, prefix) else { fail wrong(start) }
-        let is_svg = space == SVG
+        let .Some(space) = prefixes.find(prefix) else { fail wrong(start) }
+        let is_svg = space == OF_SVG
         if !has_root && !(is_svg && local == "svg") { fail BadDocument { at: start.at, mistake: .NotSvg } }
         let keeps = is_svg && (is_kept || !has_root)
         has_root = true
         let attributes: Vec<(str, str)> = []
+        // Names, 6.3: two prefixes for the same name, also in a namespace that is left out.
+        let named: Vec<(u64, str)> = []
         for (key, value) in written {
             let .Some((before, own)) = parts_of_name(key) else { fail wrong(start) }
             if before == "xmlns" || (before.is_empty() && own == "xmlns") { continue }
             if before.is_empty() { attributes.push((own, value.clone())); continue }
-            let .Some(space) = bound_to(bindings, before) else { fail wrong(start) }
-            let whole = if space == XLINK { "xlink:$own" } else if space == "xml" { "xml:$own" } else { continue }
-            // Names, 6.3: two prefixes for the same name.
-            if attributes.any({ a => a.0 == whole }) { fail wrong(start) }
-            attributes.push((whole, value.clone()))
+            let .Some(space) = prefixes.find(before) else { fail wrong(start) }
+            if named.any({ n => n.0 == space && n.1 == own }) { fail wrong(start) }
+            named.push((space, own.clone()))
+            if space == OF_XLINK || space == OF_XML { attributes.push((if space == OF_XLINK { "xlink:$own" } else { "xml:$own" }, value.clone())) }
         }
         if keeps { out.push(.Open { name: local, attributes, at: start.at }) }
         if is_empty {
-            bindings.truncate(bound)
+            prefixes.bound.truncate(bound)
+            parts += 1
             if keeps { out.push(.Close) }
         } else {
             if open.len() == MAX_DEPTH { fail BadDocument { at: start.at, mistake: .TooLarge } }

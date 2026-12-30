@@ -55,6 +55,8 @@ test "what a file cannot have is reported with its name and line" {
         (sized.clone(), "<use href=\"#a\"/>", "", "BV3020 <use> in an <svg> in a.svg, line 2"), (sized.clone(), "<rect rx=\"1em\"/>", "", "BV3021 rx=\"1em\" in a.svg, line 2"), (sized.clone(), "<g style=\"fill\"/>", "", "BV2001 style=\"fill\" in a.svg, line 2")
         (sized.clone(), "<g style=\"mix-blend-mode: screen\"/>", "", "BV2001 mix-blend-mode: screen in a.svg, line 2"), ("width=\"1em\" height=\"8\" viewBox=\"0 0 2 1\"", "", "", "BV3021 width=\"1em\" in a.svg, line 1")
         ("opacity=\".5\" $sized", "", "", "BV5010 opacity or display on the outer <svg> in a.svg, line 1")
+        ("width=\"0\" height=\"8\"", "<rect width=\"9\" height=\"9\"/>", "width: 9px", "BV5010 width=\"0.0\" on the outer <svg> in a.svg, line 1"), ("width=\"8\" height=\"1e-30\" viewBox=\"0 0 9 9\"", "", "width: 9px; height: 9px", "BV5010 height=\"1e-30\" on the outer <svg> in a.svg, line 1")
+        ("$sized viewBox=\"0 0 1e-40 1e-40\"", "<rect width=\"9\" height=\"9\"/>", "", "BV5010 viewBox in a.svg"), ("onload=\"a()\" $sized", "<g onclick=\"b()\"/>", "", "")
         (sized.clone(), "<script>x</script><g class=\"a\" enable-background=\"new\" style=\"enable-background: new 0 0 9 9\"/>", "", ""), (sized.clone(), "<defs><script/></defs>", "display: none", "")
         (sized.clone(), "<text>a</text>", "display: none", "")
     ] { assert "$attributes $inside $style: ${reports_of(shown_file(file_of(attributes, inside)?, style)?)}" == "$attributes $inside $style: $wanted" }
