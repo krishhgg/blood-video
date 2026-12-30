@@ -33,7 +33,7 @@ in samples of the file, computed in `f64` in this order. Between two samples of 
 
 The part that is heard ends before `file_sample(trim_end)` or at the end of the file, whichever comes first. After that there is silence. For the resampler, the samples outside of this part are silence, too.
 
-With `looped`, call what follows the first `+` the way `t`. The length of a round is the way from `trim_start` to `trim_end` or to the end of the file, from `bvideo.file_place`, which does not round. `t` is in round `k = bvideo.round_at(t, length)`, and the place in the file is `file_sample(trim_start) + t - round_start(k, length)`. So a length of 3203.2 samples gives rounds of 3,203 and 3,204 samples, without a gap. The longer ones go on with the next sample of the file, or with one sample of silence if the file has no more. A `trim_end` after the end of the file ends a round where the file ends. A length of less than one sample is an error (BV7003). For the resampler, the round before and the one after are the neighbours.
+With `looped`, call what follows the first `+` the way `t`. The length of a round is the way from `trim_start` to `trim_end` or to the end of the file, from `bvideo.file_place`, which does not round. `t` is in round `k = bvideo.round_at(t, length)`, and the place in the file is `file_sample(trim_start) + t - round_start(k, length)`. So a length of 3203.2 samples gives rounds of 3,203 and 3,204 samples, without a gap. The longer ones go on with the next sample of the file, or with one sample of silence if the file has no more. A `trim_end` after the last sample of the file is an error (BV7003): the round then goes on in silence, and where the next one starts was not recorded. A length of less than one sample is an error (BV7003). For the resampler, the round before and the one after are the neighbours.
 
 For an MP3 file, the file begins and ends where the sound that was encoded did, if the file says where that is. What an encoder adds before and after does not count.
 
@@ -49,6 +49,8 @@ Two records of frames `n` and `n + 1` are the same sound if source, asset, `loop
 
 `volume` is one value for a whole frame, and it changes from one frame to the next in a step. A file with one channel is heard on both sides, each `volume * mono_volume` as loud. A file with two channels is not changed by `mono_volume`.
 
+A sound past -1 or 1 is cut there before its volume, after the change of the sample rate. An MP3 file is cut when it is decoded, too.
+
 ## What is an error
 
 The mixer never leaves out a sound or plays it differently in silence. Each of these stops the film, with the file or the setting in the message:
@@ -56,6 +58,7 @@ The mixer never leaves out a sound or plays it differently in silence. Each of t
 - a `playback_rate` that takes more than 64 samples of the file for one of the film (BV7003, `playbackRate`). The message gives the largest speed for this file,
 - a volume of more than 1e200, with `mono_volume` if the file has one channel (BV7003, `volume`). Up to there, the sum of all sounds is a finite number,
 - a loop with a round shorter than one sample (BV7003, `loop`),
+- a loop whose `trim_end` is after the last sample of the file (BV7003, `trimAfter`),
 - a file that is damaged or cut off (BV7004), or of a kind that is not supported (BV7005).
 
 ## Compared with Remotion

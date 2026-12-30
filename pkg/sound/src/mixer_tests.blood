@@ -197,6 +197,10 @@ test "what cannot be mixed says why, and which file it is" {
         (bvideo.contract.AudioClip { playback_rate: 64.1, ..base.clone() }, "playbackRate: \"a\": it is played too fast: this file can be played at most 64 times as fast"),
         (bvideo.contract.AudioClip { looped: true, trim_start: 1.0, trim_end: .Some(1.0005), ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
         (bvideo.contract.AudioClip { looped: true, trim_start: 100.0, ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
+        // The file has 2,000 samples. At 29.97 fps a frame is 1601.6 of them, so these ends are at 2000.4 and 2000.6.
+        (bvideo.contract.AudioClip { looped: true, trim_end: .Some(2000.4 / 1601.6), ..base.clone() }, "mixed"),
+        (bvideo.contract.AudioClip { looped: true, trim_end: .Some(2000.6 / 1601.6), ..base.clone() }, "trimAfter: \"a\": a round of the loop ends behind the end of the sound file, which is not supported"),
+        (bvideo.contract.AudioClip { trim_end: .Some(50.0), ..base.clone() }, "mixed"),
         (bvideo.contract.AudioClip { playback_rate: 64.0, ..base.clone() }, "mixed"),
     ] {
         let (said, before) = mix_error(good, record)?
@@ -247,4 +251,34 @@ test "the mix has the same bits on every processor" {
         for v in one_frame(NTSC, [("a", floats(2, rate, steps(5002)))], [record])? { bits.push_u32_le(v.to_bits()) }
     }
     assert std.enc.hex_str(std.crypto.sha256(bits)) == "f4c5a795edb92945fcb1b82600da2f55d1c89cc633719baaf7715a3d072fd0bf"
+}
+
+test "a sound past full level is cut before its volume" {
+    // At 48,000 the samples come out one by one: 1.4 is cut to 1 and then half as loud, on each side by itself.
+    let both = floats(2, 48000, [1.4, 0.5, -1.4, -3.0, 0.9, 1.2])
+    let half = bvideo.contract.AudioClip { volume: 0.5, ..clip("a", 0) }
+    assert one_frame(slow()?, [("a", both)], [half.clone()])?[0..6] == [0.5f32, 0.25, -0.5, -0.5, 0.45, 0.5]
+    let one = floats(1, 48000, [1.4, -1.4, 0.8])
+    assert one_frame(slow()?, [("a", one.clone())], [half.clone()])?[0..6] == [0.5f32, 0.5, -0.5, -0.5, 0.4, 0.4]
+    // The cut is per sound: two of them at half volume come to 1, not to 1.4.
+    assert one_frame(slow()?, [("a", one.clone()), ("b", one)], [half.clone(), bvideo.contract.AudioClip { volume: 0.25, ..clip("b", 0) }])?[0] == 0.75
+    for rate in [44100u32, 48000] {
+        // Between two samples of a tone at 1.4 the top is flat, too, so the cut comes after the change of rate.
+        let sine: Vec<f32> = [(1.4 * (2.0 * PI * 440.0 * i.to_f64() / rate.to_f64()).sin()).to_f32() for i in 0..rate.to_u64()]
+        let wave = floats(1, rate, sine)
+        for (volume, top) in [(0.5f64, 0.5f32), (1.0, 1.0)] {
+            let out = side(one_frame(slow()?, [("a", wave.clone())], [bvideo.contract.AudioClip { volume, ..clip("a", 0) }])?, 0)
+            let flat = 0u64
+            for i in 0u64..48000 { if out[i].abs() >= top * 0.99 { flat += 1 } }
+            assert out.all({ v => v.abs() <= top })
+            // A sine is within 1% of its top for 9% of the time, and this one, cut, for about half of it.
+            assert flat * 5 > 48000 * 2
+        }
+        // A float WAV is not cut before the change of rate. Then each sample is the cut one of the exact tone.
+        let out = side(one_frame(slow()?, [("a", wave)], [half.clone()])?, 0)
+        for i in 5000u64..43000 {
+            let want = 0.5 * std.num.clamp(1.4 * (2.0 * PI * 440.0 * i.to_f64() / 48000.0).sin(), -1.0, 1.0)
+            assert (out[i].to_f64() - want).abs() < 0.0001
+        }
+    }
 }

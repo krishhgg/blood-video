@@ -29,7 +29,7 @@ All decoded files together may take 1 GiB of memory, which is about 46 minutes o
 |---|---|---|
 | `Damaged` | BV7004 | The file contradicts itself or ends too early |
 | `Unsupported` | BV7005 | The file is of a kind that cannot be read, a sound inside its address, or more than the memory limit |
-| `Setting` | BV7003 | A setting of the project that does not work with this file. `feature` is `playbackRate`, `volume` or `loop` |
+| `Setting` | BV7003 | A setting of the project that does not work with this file. `feature` is `playbackRate`, `volume`, `loop` or `trimAfter` |
 | `Invalid` | BV9004 | A record that breaks the contract, or a file that was not added: a fault of the caller |
 
 The caller adds the code and the place in the project. An error of `mix` about a record names the file. An error of `add_file`, `check` and `read_sound` does not, because the caller knows it.
@@ -49,6 +49,15 @@ A file with another sample rate, or another speed, needs values between its samp
 - The table is made with `+ - * /` only, so every processor gets the same bits. A test compares them with a recorded checksum.
 - A file with 48,000 samples a second at normal speed and full volume comes out with the same bits.
 
+## Past full level
+
+A sound past -1 or 1 is cut there **before its volume**, so 1.4 at half the volume is 0.5 and not 0.7. All sounds together are cut once more at the end.
+
+- Recorded with Remotion 4.0.550: `Html5Audio` and `Audio` of `@remotion/media` both do this for 32-bit float WAV, at 44,100 and 48,000 samples a second.
+- The cut comes after a change of the sample rate, not before it. That is the order of `Html5Audio`.
+- For `Audio` of `@remotion/media` with files at 44,100, the order could not be found out. We use the same one.
+- At a speed other than 1, we cut after rate and speed are changed, which is one step here. That was not recorded.
+
 ## How good it is
 
 Tones at half of full level, against the exact sine. The number is how far the error is below the tone, for the worst of five tones.
@@ -65,4 +74,13 @@ Tones at half of full level, against the exact sine. The number is how far the e
 
 - The line is 90 dB, and 60 dB for a tone that the film cannot hold, measured well above the limit: 30,000 to 60,000 Hz after the speed. Both hold in every case that is tested.
 - Close to the limit it is worse, because the step from what is kept to what is not has a width. From about 90 % of half the lower sample rate on, a tone gets quieter, and just above the limit some of it comes back.
-- These are tests against mathematics. The comparison with sounds from the original comes with the writing API, and nobody has listened yet.
+- These are tests against mathematics. Nobody has listened yet.
+
+Four films with a 32-bit float WAV file at 1.4 times full level, at volume 1 and 0.5, against the sound that Remotion 4.0.550 made with `Html5Audio` on Linux x86-64:
+
+| File | Difference, of 32,768 | In the first 50 samples |
+|---|---|---|
+| 48,000 | at most 1.1 | the same |
+| 44,100 | at most 1.0 | up to 48.6 |
+
+Trims, loops and speed are not compared like this yet.
