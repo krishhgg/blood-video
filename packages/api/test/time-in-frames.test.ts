@@ -336,3 +336,31 @@ test("every frame hears resize, whichever frames were asked for, and what timers
   const heard = await viewer(await open(script))("Heard", 6);
   assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
 });
+
+test("a listener for resize may put off its work with a timer", async () => {
+  const script = await scriptOf(`
+    const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const later = (change) => () => {
+      const [n, set] = useState(0);
+      const kept = useRef({ id: 0, count: 0 });
+      useResize(() => change(kept.current, () => set((n) => n + 1)));
+      return h("p", null, useCurrentFrame() + " " + n);
+    };
+    const scenes = {
+      // At 30 frames in a second it is put off before it runs, in every frame.
+      Long: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); }),
+      Short: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 10); }),
+      Frame: later((kept, run) => { cancelAnimationFrame(kept.id); kept.id = requestAnimationFrame(run); }),
+      Stacks: later((kept, run) => { kept.id = setTimeout(run, 200); }),
+      Longer: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200 + ++kept.count); }),
+      Counts: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); kept.count++; }),
+      Other: later((kept, run) => { cancelAnimationFrame(kept.id); clearTimeout(kept.id); kept.id = setTimeout(run, 200 * (kept.count = 1 - kept.count)); }),
+    };`);
+  const said: Record<string, unknown> = {};
+  for (const scene of ["Long", "Short", "Frame", "Stacks", "Longer", "Counts", "Other"]) {
+    const { text, diagnostics } = await viewer(await open(script))(scene, 6);
+    said[scene] = [text, errors(diagnostics)];
+  }
+  // After each frame before this one, the short timer has run once. An animation frame is there once more at the time of the frame itself.
+  assert.deepEqual(said, { Long: ["6 0", []], Short: ["6 6", []], Frame: ["6 7", []], ...Object.fromEntries(["Stacks", "Longer", "Counts", "Other"].map((scene) => [scene, [(said[scene] as [string])[0], ["BV3008"]]])) });
+});

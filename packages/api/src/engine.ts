@@ -102,12 +102,13 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       return true;
     }
     remembered = mount.snapshot();
+    videoTime?.watchStops();
     heardAgain = callPageListeners(false);
     for (const name of heardAgain) heard.add(name);
     return true;
   }
   // Not after everything was rendered again: a component may remember how often that was.
-  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
+  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot(), (before, now) => videoTime?.isRestarted(before, now) ?? false)) {
     const name = listenerFor(heardAgain);
     heardAgain = [];
     heard.clear(); // One report is enough.

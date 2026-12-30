@@ -84,4 +84,6 @@ export function snapshot(top: Fiber): unknown[] | null {
   return isTooLarge ? null : out;
 }
 
-export const isSameSnapshot = (one: readonly unknown[] | null, other: readonly unknown[] | null): boolean => one !== null && other !== null && one.length === other.length && one.every((value, index) => Object.is(value, other[index]));
+/** `isAlike` is asked about two values that differ. */
+export const isSameSnapshot = (one: readonly unknown[] | null, other: readonly unknown[] | null, isAlike: (before: unknown, now: unknown) => boolean = () => false): boolean =>
+  one !== null && other !== null && one.length === other.length && one.every((value, index) => Object.is(value, other[index]) || isAlike(value, other[index]));
