@@ -103,7 +103,8 @@ function paintedBySheet(css: string): string | null {
 let painted: { reason: string | null } | null = null;
 
 function reasonFor(box: HostElement): string | null {
-  const { className, style, attributes } = box.writable;
+  // What is shown, also if something else than a write has changed it.
+  const { className, style, attributes } = box.content;
   if (box.shownChildren.length > 0) return "it has a text";
   if (className !== "") return "it has a class";
   for (const name of attributes.keys()) if (!/^(?:id|role|(?:aria|data)-.*)$/.test(name)) return `it has the attribute ${name}`;
