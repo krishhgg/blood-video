@@ -1,5 +1,5 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
-import { missingBrowserPart } from "./browser.ts";
+import { loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
@@ -158,19 +158,22 @@ export function dropTimers(): Diagnostic[] {
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
 /**
- * For a host whose load has failed with this error. `explained`: refusal() made it, so it is one of the diagnostics, and then it is the last.
+ * For a host whose load has failed with this error. `explained`: refusal() made it, or it comes from a missing
+ * part of the browser. Then it is the last one of the diagnostics, and says who has called what threw it.
  * Project code has run and may have changed Array.prototype, so nothing here goes through an iterator or a setter.
  */
 export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagnostic[]; explained: boolean } {
   const noted = takeNoted();
-  const stopped = refusalOf(error);
+  takePackageLines(); // No promise job has run if the script itself has thrown.
+  const refused = refusalOf(error);
+  const stopped = loadProblem(error);
   // First here, so that the same problem from before is left out.
   const all: Diagnostic[] = [];
-  if (stopped !== null) addNew(all, stopped);
+  if (refused !== null) addNew(all, refused);
   for (let i = 0; i < loadProblems.length; i++) addNew(all, loadProblems[i]!);
   for (let i = 0; i < noted.length; i++) addNew(all, noted[i]!);
   const diagnostics: Diagnostic[] = [];
-  for (let i = stopped === null ? 0 : 1; i < all.length; i++) addNew(diagnostics, all[i]!);
+  for (let i = refused === null ? 0 : 1; i < all.length; i++) addNew(diagnostics, all[i]!);
   if (stopped !== null) addNew(diagnostics, stopped);
   return { diagnostics, explained: stopped !== null };
 }

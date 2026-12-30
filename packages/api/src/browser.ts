@@ -8,7 +8,7 @@ import { type Diagnostic, problem, refusalOf } from "./problem.ts";
  * Not every global is here. Names that are more often a forgotten variable or import are left out, such as name, event, status, Text
  * and Audio. They keep the ordinary error.
  */
-const NAMES = `
+const NAMES: readonly string[] = `
 window self document navigator location history screen localStorage sessionStorage indexedDB caches cookieStore customElements
 innerWidth innerHeight outerWidth outerHeight devicePixelRatio visualViewport scrollX scrollY screenX screenY isSecureContext crossOriginIsolated
 alert confirm prompt atob btoa fetch matchMedia getComputedStyle getSelection scrollTo scrollBy postMessage importScripts reportError createImageBitmap
@@ -44,27 +44,35 @@ HTMLTrackElement HTMLUListElement HTMLUnknownElement HTMLVideoElement
 SVGElement SVGAElement SVGAnimationElement SVGCircleElement SVGClipPathElement SVGDefsElement SVGEllipseElement SVGFilterElement SVGForeignObjectElement SVGGElement SVGGeometryElement
 SVGGradientElement SVGGraphicsElement SVGImageElement SVGLineElement SVGLinearGradientElement SVGMarkerElement SVGMaskElement SVGPathElement SVGPatternElement SVGPolygonElement
 SVGPolylineElement SVGRadialGradientElement SVGRectElement SVGSVGElement SVGStopElement SVGStyleElement SVGSymbolElement SVGTSpanElement SVGTextContentElement SVGTextElement
-SVGTextPathElement SVGTextPositioningElement SVGUseElement SVGViewElement`;
+SVGTextPathElement SVGTextPositioningElement SVGUseElement SVGViewElement`.trim().split(/\s+/);
 
-const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by === null ? ", and the project's own code uses it" : `, and the npm package "${by}" uses it`);
+// Texts are joined with + here, for the reason in caller.ts.
+const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by === null ? ", and the project's own code uses it" : ', and the npm package "' + by + '" uses it');
 const OwnReferenceError = ReferenceError;
+// From before the project loads, because it can replace them.
+const { exec } = RegExp.prototype;
+const { includes } = Array.prototype;
+const { apply } = Reflect;
 
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {
   if (!(error instanceof OwnReferenceError)) return null;
   // V8 writes: x is not defined. QuickJS: 'x' is not defined.
-  const [, name] = /^'?([\w$]+)'? is not defined$/.exec(String(error.message)) ?? [];
-  if (name === undefined || name in globalThis || !NAMES.split(/\s+/).includes(name)) return null;
+  const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];
+  if (name === undefined || name in globalThis || !apply(includes, NAMES, [name])) return null;
   const by = throwerOf(error);
-  const fix = typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : `Check typeof ${name} before using it. If this is a variable or a component of your own, declare or import it.`;
-  return problem("browserGlobal", name, `this part of the browser does not exist here${whoUses(by)}`, fix);
+  const fix = typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : "Check typeof " + name + " before using it. If this is a variable or a component of your own, declare or import it.";
+  return problem("browserGlobal", name, "this part of the browser does not exist here" + whoUses(by), fix);
 }
 
-/** For an error that stops the bundle while it loads. The host has only its message, so that gets the whole report. */
-export function explainLoadError(error: unknown): void {
-  const found = missingBrowserPart(error);
-  const text = ({ code, feature, message, fix }: Diagnostic, who = "") => `${code}: ${feature}: ${message}${who}${fix === "" ? "" : `. ${fix}`}`;
+/** What an error that stops the bundle while it loads says, with who has called what threw it. Null if it is just an error of the project. */
+export function loadProblem(error: unknown): Diagnostic | null {
   const refused = refusalOf(error);
-  if (found !== null) Reflect.set(error as Error, "message", text(found));
-  else if (refused !== null) Reflect.set(error as Error, "message", text(refused, whoUses(throwerOf(error as Error))));
+  return refused === null ? missingBrowserPart(error) : { ...refused, message: refused.message + whoUses(throwerOf(error as Error)) };
+}
+
+/** For a host that has only the message of the error, so that gets the whole report. */
+export function explainLoadError(error: unknown): void {
+  const found = loadProblem(error);
+  if (found !== null) Reflect.set(error as Error, "message", `${found.code}: ${found.feature}: ${found.message}${found.fix === "" ? "" : `. ${found.fix}`}`);
 }
