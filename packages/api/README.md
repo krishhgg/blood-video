@@ -97,6 +97,8 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `visualizeAudio` of `@remotion/media-utils` | For sound data that the project made itself, see below. Not `dataOffsetInSeconds`. |
+| `useAudioData`, `getAudioData` of `@remotion/media-utils` | Always refused (BV3003), because the samples of a sound file do not reach a project yet |
 | `Audio` | Always refused, at the place where it is written |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
@@ -118,6 +120,16 @@ Anything else in this table's right column is reported when it is used. Other na
   Hooks and functions such as `useMotionValue`, `useSpring`, `useTime` and `animate()` ask for the time, so they stop with BV3008. The packages turn `initial={{ opacity: 0 }}` into 0.001 by themselves.
 
   The tests use version 15.0.3 of both packages. Version 11.18.2, 12.43.0, 13.5.1 and 14.14.0 of `framer-motion` gave the same in a short check. We know the components by an internal mark of the packages, and a test fails if a new version no longer has it.
+
+### Bars for a sound
+
+`visualizeAudio()` follows a rule found by calling version 4.0.552 with sounds made for the purpose. The rule was fixed first. Then 500 calls with new random sounds were made once: none differed by more than 4e-15, and in 31 both throw. The test in the repository compares 250 other calls, 10 of them chosen because two readings of the rule differ there.
+
+- The bars are divided by the loudest sample of the whole first channel, so a loud place later in the sound makes all bars smaller. Other channels do not count.
+- **A sample beyond 1 or -1 wraps around to the other sign, as in Remotion.** 1.5 counts as about -0.5.
+- A sound with fewer than `2 * numberOfSamples` samples is an error, as in Remotion.
+- The loudest sample is searched once for each array. Do not change an array after the first call: make a new one.
+- `channelWaveforms` must hold lists of numbers. `JSON.parse(JSON.stringify(audioData))` turns a `Float32Array` into an object without a length, which is an error.
 
 ### Repeatable frames
 
