@@ -241,6 +241,11 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
         // Also if one of them is not a number.
         if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
+        // A layer is painted as if nothing had moved it, and its pixels are moved after that. That is the same only on whole
+        // pixels: `testdata/check_transforms.mjs`.
+        if s.transform.contains(.Layer) && (map[0..4] != [1.0, 0.0, 0.0, 1.0] || map[4] != map[4].round() || map[5] != map[5].round()) {
+            p.refuse(at, "transform", "`translateZ(0)` and `translate3d()` are supported only where the element is moved by whole pixels", "Use `translate()` instead.")
+        }
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
     }
@@ -321,17 +326,37 @@ fn Painter.edges(p: Painter, at: u64) -> (f64, f64, f64, f64) {
     (snap(left).to_f64(), snap(top).to_f64(), extent(left, p.placed[at].width).to_f64(), extent(top, p.placed[at].height).to_f64())
 }
 
-priv fn radius(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(part_of(c.x, width)), y: f(part_of(c.y, height)) } }
+/// The radius in px that stands for an infinite one. It is a number of our own, and [[Painter.check_corners]] reports the boxes where it matters.
+priv const ENDLESS: f64 = 10_000_000.0
+
+priv fn radius(l: Length, size: f64) -> f32 { f(std.f64.min(part_of(l, size), ENDLESS)) }
+priv fn radii(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: radius(c.x, width), y: radius(c.y, height) } }
+
+/// The size of the border box in px before it is rounded to pixels. Percentages of a radius are of this size.
+fn Painter.exact_size(p: Painter, at: u64) -> (f64, f64) { (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0) }
+
+/// Reports a box whose corners depend on the size that an infinite radius has here. All radii of a box shrink by the
+/// same factor (CSS Backgrounds 3, section 4.5). With only infinite ones and 0 every large size gives the same shape.
+/// Next to another radius the size shows in Chromium too: `testdata/check_transforms.mjs` had pixels that differ by 8 of 255.
+fn Painter.check_corners(mut p: Painter, at: u64) {
+    let c = p.boxes[at].style.corners
+    let (w, h) = p.exact_size(at)
+    let all = [(c.a.x, w), (c.a.y, h), (c.b.x, w), (c.b.y, h), (c.c.x, w), (c.c.y, h), (c.d.x, w), (c.d.y, h)]
+    let (has_endless, has_other) = (false, false)
+    for (l, size) in all { if l == .Px(std.f64.INFINITY) { has_endless = true } else if radius(l, size) != 0.0 { has_other = true } }
+    if has_endless && has_other && p.is_box_on_page(at) {
+        p.refuse(at, "border-radius", "an infinite radius is not supported if another corner of the box has a radius that is not infinite", "Write a radius in px instead of infinity, such as 9999px.")
+    }
+}
 
 /// The border box with its round corners.
 fn Painter.shape(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
     let (x, y, w, h) = p.edges(at)
     let c = p.boxes[at].style.corners
-    // Percentages are of the size before it is rounded to pixels.
-    let (width, height) = (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0)
+    let (width, height) = p.exact_size(at)
     bvideo.contract.RoundedRect.reduced(
         bvideo.contract.Rect { x: f(x), y: f(y), width: f(w), height: f(h) },
-        bvideo.contract.Radii { top_left: radius(c.a, width, height), top_right: radius(c.b, width, height), bottom_right: radius(c.c, width, height), bottom_left: radius(c.d, width, height) }
+        bvideo.contract.Radii { top_left: radii(c.a, width, height), top_right: radii(c.b, width, height), bottom_right: radii(c.c, width, height), bottom_left: radii(c.d, width, height) }
     )
 }
 
@@ -366,6 +391,7 @@ priv fn product(start: [f64; 6], transform: Vec<Transform>, w: f64, h: f64) -> [
                 let (s, c) = sin_cos(degrees)
                 times(m, [c, s, -s, c, 0.0, 0.0])
             },
+            .Layer => m,
             .Skew { x, y } => times(m, [1.0, tangent(y), tangent(x), 1.0, 0.0, 0.0]),
             .Matrix(n) => times(m, [n.a.to_f64(), n.b.to_f64(), n.c.to_f64(), n.d.to_f64(), n.e.to_f64(), n.f.to_f64()]),
         }
@@ -429,6 +455,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let has_background = s.background.a > 0.0 && !p.is_covered(images, at)
     if !p.is_decoration_seen(at, has_background) { return }
     if p.is_on_page(p.reach(at)) { p.seen += 1 }
+    p.check_corners(at)
     let shape = p.shape(at)
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
@@ -669,6 +696,7 @@ fn Painter.is_cut_thin(p: Painter, at: u64) -> bool {
 
 /// What `overflow: hidden` shows of a box. A thin one shows a whole pixel, which can lie on its border.
 fn Painter.cut_shape(mut p: Painter, at: u64) -> bvideo.contract.RoundedRect {
+    p.check_corners(at)
     let shape = p.inside(at)
     if p.boxes[at].style.border == NO_BORDERS || !p.is_cut_thin(at) { return shape }
     if p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "overflow", "a box with a border and round corners is thinner than half a pixel inside", "Round its size to whole pixels.") }
@@ -744,6 +772,7 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (width, height) = (images[image].width, images[image].height)
     if w == 0 || h == 0 || width == 0 || height == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
+    p.check_corners(at)
     let shape = p.shape(at)
     let is_round = shape.radii != SQUARE_RADII
     let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }

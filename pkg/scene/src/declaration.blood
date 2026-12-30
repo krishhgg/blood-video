@@ -20,12 +20,12 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 26] = [
+priv const WITHOUT_EFFECT: [(str, str); 23] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
     ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
-    ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
-    ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
+    ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"),
+    ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
 /// The style of an element from its declarations. `start` is what it has without any, and `own` are those
@@ -45,6 +45,7 @@ priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: S
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
+    style.transform = style.moves.in_order()
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
 }
@@ -183,7 +184,10 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
-        "transform" => c.style.transform = read_transforms(mut v, em)?,
+        "transform" => c.style.moves.list = read_transforms(mut v, em)?,
+        "translate" => c.style.moves.translate = if v.take_word("none") { .None } else { .Some(read_translate(mut v, em)?) },
+        "rotate" => c.style.moves.rotate = if v.take_word("none") { .None } else { .Some(read_rotate(mut v)?) },
+        "scale" => c.style.moves.scale = if v.take_word("none") { .None } else { .Some(read_single_scale(mut v)?) },
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
             c.style.origin_x = x
@@ -350,14 +354,25 @@ priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) 
 priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
-    let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?
-    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_extent(mut v, em)? })? } else { x }
+    let x = read_sides(mut v, { mut v => read_radius(mut v, em)? })?
+    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_radius(mut v, em)? })? } else { x }
     Four { a: Corner { x: x.a, y: y.a }, b: Corner { x: x.b, y: y.b }, c: Corner { x: x.c, y: y.c }, d: Corner { x: x.d, y: y.d } }
 }
 
 priv fn read_corner(mut v: Values, em: f64) -> Corner fails { BadValue } {
-    let x = read_extent(mut v, em)?
-    Corner { x, y: if v.is_empty() { x } else { read_extent(mut v, em)? } }
+    let x = read_radius(mut v, em)?
+    Corner { x, y: if v.is_empty() { x } else { read_radius(mut v, em)? } }
+}
+
+/// The only length that can be infinite. It stays infinite in the style, so no radius in px is taken for one.
+priv fn read_radius(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.is_at_sum() {
+        let start = v.at
+        let sum = read_sum(mut v, em)?
+        if !sum.has_share && sum.amount == std.f64.INFINITY { return .Px(std.f64.INFINITY) }
+        v.at = start
+    }
+    read_extent(mut v, em)?
 }
 
 /// The width, style and colour of one side, in any order. The style has to be there to have a line.
@@ -667,6 +682,20 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
             },
             "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
             "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
+            // Without a perspective a depth of 0 moves nothing, but the element gets a layer.
+            "translatez" => {
+                read_no_depth(mut v, em)?
+                .Layer
+            },
+            "translate3d" => {
+                let x = read_length(mut v, em)?
+                v.expect(.Comma)?
+                let y = read_length(mut v, em)?
+                v.expect(.Comma)?
+                read_no_depth(mut v, em)?
+                out.push(.Layer)
+                Transform.Translate { x, y }
+            },
             "scale" => {
                 let x = read_scale(mut v)?
                 Transform.Scale { x, y: if v.take(.Comma) { read_scale(mut v)? } else { x } }
@@ -686,6 +715,44 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
         v.expect(.Close)?
     }
     out
+}
+
+/// A length of 0. Others are refused, because Chromium then paints also the elements inside in another way.
+priv fn read_no_depth(mut v: Values, em: f64) -> () fails { BadValue } {
+    if read_px(mut v, em)? != 0.0 { fail BadValue {} }
+}
+
+// The three properties of CSS Transforms 2, section 5. `testdata/check_transforms.mjs` shows that they are the same as
+// a list, also with a third value that does nothing.
+priv fn read_translate(mut v: Values, em: f64) -> Transform fails { BadValue } {
+    let x = read_length(mut v, em)?
+    let y = if v.is_empty() { ZERO } else { read_length(mut v, em)? }
+    if !v.is_empty() { read_no_depth(mut v, em)? }
+    .Translate { x, y }
+}
+
+/// Around the axis that points out of the screen, which is the only one that leaves the element flat.
+priv fn read_rotate(mut v: Values) -> Transform fails { BadValue } {
+    let has_axis = v.take_word("z")
+    if !has_axis && v.tokens.len() - v.at == 4 {
+        for wanted in [0.0f64, 0.0, 1.0] {
+            let .Number { value, .. } = v.next()? else { fail BadValue {} }
+            if value != wanted { fail BadValue {} }
+        }
+        has_axis = true
+    }
+    // Here 0 needs a unit, other than in `rotate()`.
+    if v.is_empty() || !(v.tokens[v.at] is .Dimension { .. }) { fail BadValue {} }
+    let angle = read_angle(mut v)?
+    if !has_axis { let _ = v.take_word("z") }
+    .Rotate(angle)
+}
+
+priv fn read_single_scale(mut v: Values) -> Transform fails { BadValue } {
+    let x = read_scale(mut v)?
+    let y = if v.is_empty() { x } else { read_scale(mut v)? }
+    if !v.is_empty() && read_scale(mut v)? != 1.0 { fail BadValue {} }
+    .Scale { x, y }
 }
 
 priv fn read_scale(mut v: Values) -> f64 fails { BadValue } {
