@@ -268,6 +268,13 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - `clientLeft`, `clientTop`, `clientWidth` and `clientHeight` are for the box inside the border, and 0 for inline elements. So are the `contentRect` and the `borderBoxSize` of a `ResizeObserver`, which are not rounded.
 - An element with `display: none`, or inside of one, has zeros.
 
+`Sizes.visible` answers which part of an element the boxes around it leave over, as in the `intersectionRect` of an `IntersectionObserver` (`pkg/scene/testdata/visible.txt`). The edge of the page does not cut, because `rootMargin` can move it. Each box with `overflow: hidden` cuts with the inside of its border, without its round corners. Chromium differs from the specification in two points, and we follow Chromium:
+
+- The specification cuts before each transform. Chromium puts the element and each clip on the page first, takes the upright rectangle around each, and cuts these. So more can be left than what one sees.
+- Two clips that do not even touch leave the point at 0,0 of the page. An element that covers this point counts as touching it.
+
+A transformed box starts at a whole pixel here, as it does when it is painted. If an element or a clip only just touches a clip after a transform, the 32-bit numbers of Chromium decide, and there is no answer.
+
 There is no answer, but a reason, for a `<br>`, for an inline element with a block in it, and for what counts from such an element. If the layout reports an error, no element has an answer.
 
 ## What elements start with
@@ -295,6 +302,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
 `sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.
+
+`visible.txt` has 151 more, where many boxes clip and some clips lie apart. 11 of them have something that we report, and 36 of the other elements have no answer. The remaining 1,471 match, and 392 of these have nothing left. In 3,000 others with another seed, 32,290 elements matched and none differed.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 
