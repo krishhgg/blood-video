@@ -56,10 +56,28 @@ function inOpenPage(questions) {
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   document.body.textContent = btoa(JSON.stringify({ isSecure: isSecureContext, parts, answers }));
 }
+/** In a third page. Each question has 100 ms, one after the other, ten times. */
+async function inMessagePage(questions) {
+  const ask = (code) =>
+    new Promise((answer) => {
+      const logged = [];
+      const channel = new MessageChannel();
+      const run = (0, eval)(`"use strict"; (a, b, channel, log) => { ${code} }`);
+      requestAnimationFrame(() => {
+        run(channel.port1, channel.port2, channel, (...values) => void logged.push(...values));
+        setTimeout(() => answer(logged), 100);
+      });
+    });
+  const all = [];
+  for (const [code] of questions) all.push([]);
+  for (let round = 0; round < 10; round++) for (const [at, [code]] of questions.entries()) all[at].push(await ask(code));
+  document.body.textContent = btoa(JSON.stringify(all));
+}
+const messageHtml = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inMessagePage})(${JSON.stringify(asked.MESSAGES)})</script>`;
 const html = `<!doctype html><meta charset="utf-8"><style>body { margin: 0; height: 100vh; overflow: hidden }</style><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
 const openHtml = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inOpenPage})(${JSON.stringify(asked.NAVIGATOR)})</script>`;
-const server = createServer(({ url }, response) => response.setHeader("content-type", "text/html").end(url === "/open" ? openHtml : html)).listen(0, "127.0.0.1");
+const server = createServer(({ url }, response) => response.setHeader("content-type", "text/html").end(url === "/open" ? openHtml : url === "/messages" ? messageHtml : html)).listen(0, "127.0.0.1");
 await new Promise((resolve) => server.on("listening", resolve));
 const profile = mkdtempSync(join(tmpdir(), "blood-video-window-"));
 /** `more` are flags of the browser. */
@@ -71,13 +89,18 @@ try {
   const { port } = server.address();
   const facts = await look(`http://127.0.0.1:${port}/`);
   const open = await look(`http://page.test:${port}/open`, "--host-resolver-rules=MAP page.test 127.0.0.1");
+  const messages = await look(`http://127.0.0.1:${port}/messages`, "--timeout=40000");
   if (!facts.isSecure || open.isSecure) throw new Error("The first page is not a secure context, or the second one is");
   const wrong = QUESTIONS.flatMap(([code, expected], at) => (JSON.stringify(facts.answers[at]) === JSON.stringify(expected) ? [] : [`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(facts.answers[at])}`]));
   asked.NAVIGATOR.forEach(([code, expected], at) => {
     if (JSON.stringify(open.answers[at]) !== JSON.stringify(expected)) wrong.push(`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(open.answers[at])}`);
   });
+  asked.MESSAGES.forEach(([code, expected], at) => {
+    const others = messages[at].map((answer) => JSON.stringify(answer)).filter((answer) => answer !== JSON.stringify(expected));
+    if (others.length > 0) wrong.push(`${code}: expected ${JSON.stringify(expected)}, got ${others.length} of 10 times something else: ${[...new Set(others)].join(" or ")}`);
+  });
   if (JSON.stringify(facts.heard) !== JSON.stringify(HEARD)) wrong.push(`while the page loads: expected ${JSON.stringify(HEARD)}, got ${JSON.stringify(facts.heard)}`);
-  console.log(`${QUESTIONS.length + asked.NAVIGATOR.length + 1 - wrong.length} of ${QUESTIONS.length + asked.NAVIGATOR.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
+  console.log(`${asked.MESSAGES.length + QUESTIONS.length + asked.NAVIGATOR.length + 1 - wrong.length} of ${asked.MESSAGES.length + QUESTIONS.length + asked.NAVIGATOR.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
   const version = execFileSync(chrome, ["--version"], { encoding: "utf8" }).trim();
   const lines = (names) => names.join(" ").replace(/(.{1,150})(?: |$)/g, "$1\n").trimEnd();
   const text = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
