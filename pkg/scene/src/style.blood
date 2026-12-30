@@ -97,6 +97,8 @@ pub struct TextStyle {
     /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
     /// `fixtures/title-card/reference/linux-x64/values/page.json`.
     pub language: Option<str> = .Some("en")
+    /// What the shapes of an `<svg>` take over, also from the elements around it.
+    pub shape: ShapeStyle = ShapeStyle {}
 }
 
 pub struct Style {

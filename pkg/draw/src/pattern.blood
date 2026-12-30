@@ -11,12 +11,9 @@ priv fn prepare_pattern(mut d: Drawer, list: bvideo.contract.DisplayList, mut pl
     let m = outer.matrix
     let end = end_of_pattern(list, command)
     if flattens(m) { return (end, .None) }
-    let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, m, outer.width, outer.height)
+    let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, m, outer.width, outer.height, .None)
     if shape.top >= shape.bottom { return (end, .None) }
-    // The length of a side of the tile on the surface, in whole pixels. The numbers of a list are `f32`, so 50 px at a scale of 1.1 are a
-    // little more than 55 px in `f64`. Rounded to `f32` they are 55, as in Chromium.
-    let long: fn(f32, f64, f64) -> f64 = { side, x, y => std.f64.max((side * (x * x + y * y).sqrt().to_f32()).ceil().to_f64(), 1.0) }
-    let (across, down) = (long(tile.width, m.a, m.b), long(tile.height, m.c, m.d))
+    let (across, down) = sides_of_picture(tile, m)
     let most = bvideo.contract.MAX_SIDE.to_f64()
     if !(across <= most && down <= most) { fail Error.TooLargePattern { command } }
     let (width, height) = (across.to_u64(), down.to_u64())
@@ -41,6 +38,67 @@ priv fn prepare_pattern(mut d: Drawer, list: bvideo.contract.DisplayList, mut pl
     plan.parts.push(Inner { steps: found.steps.clone(), width, contents: found.area, functions: [], scale: Spot { x: 1.0, y: 1.0 }, working: whole, kept: whole, way: .Filter })
     let view = View { picture: 0, copy: .None, map, part: Cut { x: 0, y: 0, width, height }, across: true, down: true, exact: true }
     (found.end, .Some(Step.Pattern { shape, part: plan.parts.len() - 1, view }))
+}
+
+/// The width and height of the picture of one copy, in whole pixels.
+priv fn sides_of_picture(tile: bvideo.contract.Rect, m: Matrix) -> (f64, f64) {
+    // The numbers of a list are `f32`, so 50 px at a scale of 1.1 are a little more than 55 px in `f64`. Rounded to `f32` they are 55, as in
+    // Chromium.
+    let long: fn(f32, f64, f64) -> f64 = { side, x, y => std.f64.max((side * (x * x + y * y).sqrt().to_f32()).ceil().to_f64(), 1.0) }
+    (long(tile.width, m.a, m.b), long(tile.height, m.c, m.d))
+}
+
+/// How the contents of a pattern lie on the picture of one copy, if `outside` is the transform of the pattern. The picture is upright, so
+/// lines in it are not turned or skewed.
+pub fn transform_in_pattern(tile: bvideo.contract.Rect, outside: bvideo.contract.Transform) -> bvideo.contract.Transform {
+    let .Some(m) = combine(IDENTITY, outside) else { return outside }
+    let (across, down) = sides_of_picture(tile, m)
+    let (x, y) = (across / tile.width.to_f64(), down / tile.height.to_f64())
+    bvideo.contract.Transform { a: x.to_f32(), b: 0.0, c: 0.0, d: y.to_f32(), e: (-tile.x.to_f64() * x).to_f32(), f: (-tile.y.to_f64() * y).to_f32() }
+}
+
+/// Whether a column or a row of the page lies exactly on one of the picture of an upright pattern that is not as large as the picture. Chromium
+/// then sometimes takes the pixels beside it, all along the column. "Patterns" in docs/drawing.md has the numbers. The page has `width` by
+/// `height` pixels.
+pub fn has_unsure_lines(tile: bvideo.contract.Rect, to: bvideo.contract.Rect, outside: bvideo.contract.Transform, width: u32, height: u32) -> bool {
+    let .Some(m) = combine(IDENTITY, outside) else { return false }
+    let is_upright = m.b == 0.0 && m.c == 0.0
+    if flattens(m) || !(is_upright || (m.a == 0.0 && m.d == 0.0)) { return false }
+    let (across, down) = sides_of_picture(tile, m)
+    let (back, seen) = (inverse(m), moved(bounds_of(to), m))
+    let (columns, rows) = ((seen.from.x, std.f64.min(seen.to.x, width.to_f64())), (seen.from.y, std.f64.min(seen.to.y, height.to_f64())))
+    // Turned by 90 degrees, the columns of the picture are rows of the page.
+    let (x, y) = (across / tile.width.to_f64(), down / tile.height.to_f64())
+    let (left, top) = ((back.e - tile.x.to_f64()) * x, (back.f - tile.y.to_f64()) * y)
+    if is_upright { meets_a_line(back.a * x, left, columns) || meets_a_line(back.d * y, top, rows) } else { meets_a_line(back.c * x, left, rows) || meets_a_line(back.b * y, top, columns) }
+}
+
+/// Whether a side of the tile is a whole number of pixels on the surface but for the last digit of an `f32`, as 30 px at a scale of 0.9.
+/// Chromium's picture is sometimes one pixel larger there: docs/drawing.md, "Patterns". An upright one at a scale of 1 or 2 has no such digit, but a turned one has.
+pub fn has_unsure_size(tile: bvideo.contract.Rect, outside: bvideo.contract.Transform) -> bool {
+    let .Some(m) = combine(IDENTITY, outside) else { return false }
+    for (side, x, y) in [(tile.width.to_f64(), m.a, m.b), (tile.height.to_f64(), m.c, m.d)] {
+        let long = side * (x * x + y * y).sqrt()
+        let gap = (long - long.round()).abs()
+        if gap > 0.0 && gap < long * LAST_DIGIT { return true }
+    }
+    false
+}
+
+/// The distance between two neighbouring `f32` numbers near 1.
+priv const LAST_DIGIT: f64 = 0.00000011920928955078125
+
+/// Whether the centre of a pixel from `seen.0` to `seen.1` lies on the centre of one of a picture. `step` pixels of the picture are one of the page.
+priv fn meets_a_line(step: f64, origin: f64, seen: (f64, f64)) -> bool {
+    // As large as the picture: Chromium is right there, in all recordings.
+    if (step.abs() - 1.0).abs() < 0.000001 { return false }
+    let at = std.f64.max(seen.0.floor(), 0.0) + 0.5
+    while at < seen.1 {
+        let place = at * step + origin - 0.5
+        if (place - place.round()).abs() < 0.0001 { return true }
+        at += 1.0
+    }
+    false
 }
 
 /// The PopPattern of the PushPattern `at`.

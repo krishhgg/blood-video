@@ -90,6 +90,9 @@ priv fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
         .OutsidePicture { .. } => ("display list", "it shows a part that lies outside of a picture", "")
         .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
         .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity, a filter, a mask or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
+        .TooFar { .. } => ("path", "a shape has a point too far outside of the video", "Use smaller scales, or points that are closer to the video.")
+        .TooManyEdges { .. } => ("path", "one frame has too many curves and lines in its shapes", "Draw fewer or simpler shapes.")
+        .TooManyRows { .. } => ("path", "the outlines of the shapes in one frame are too long together", "Draw fewer, smaller or simpler shapes.")
         .TooLargePattern { .. } => ("<pattern>", "one copy of it is too large, or one frame has too many patterns and blurred elements", "Use a smaller pattern, or fewer of them."),
         .TooManyFilters { .. } => ("filter", "one frame has too many or too large elements with a blur or a drop shadow", "Use fewer or smaller ones.")
         .Filter { why, .. } => (if why.contains("backdrop-filter") { "backdrop-filter" } else { "filter" }, why.clone(), "Remove the filter, or draw the element without it.")

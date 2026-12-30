@@ -8,7 +8,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
     spend(mut l, 1)?
     let (least, most) = match boxes[at].content {
         .Lines => line_widths(boxes, faces, at, mut l)?,
-        .Blocks | .Image { .. } => {
+        .Blocks | .Image { .. } | .Drawing { .. } => {
             let least = 0i64
             let most = 0i64
             for child in boxes[at].children {
@@ -33,7 +33,7 @@ priv fn child_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: O
     let s = boxes[at].style
     // Without a base, percentages count as 0 in a padding or margin.
     let padding = paddings(s, base ?? 0)
-    if boxes[at].content is .Image { width: w, height: h, .. } {
+    if natural_size(boxes[at].content) is .Some((w, h)) {
         let down = borders(s).down() + padding.down()
         let space = Space { height: height.map({ move x => x + down }), base: 0, base_height }
         let (width, _) = image_size(s, false, w, h, space, base, borders(s), padding)
@@ -53,7 +53,7 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let low = outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)
     // An image that takes a share of the width can become as narrow as needed.
-    let gives = boxes[at].content is .Image { .. } && (s.width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)))
+    let gives = natural_size(boxes[at].content).is_some() && (s.width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)))
     let margin = margins(s, 0).across()
     if boxes[parent].content == .Flex && !boxes[parent].style.direction.column {
         let (a, b) = as_item(s, boxes[parent].style.wrap, least, most, set, high, gives, frame)

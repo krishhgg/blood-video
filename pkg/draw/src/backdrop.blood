@@ -300,7 +300,7 @@ priv fn is_cut(pane: Pane, room: Area) -> bool {
 priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Area, w: u32, h: u32) -> Vec<Step> {
     let (first, from) = root_of(groups)
     let around = if first > 0 { groups[first - 1].fences } else { 0 }
-    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h)
+    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h, .None)
     let out: Vec<Step> = []
     // Clips are counted from the page. Those around the group do not cut what is in it.
     for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
@@ -328,6 +328,8 @@ priv fn misses(step: Step, area: Area) -> bool {
         .Ring { outer, .. } => outer.bottom <= area.top || outer.top >= area.bottom,
         .Glyphs { text } => is_empty(common(area_of_text(text), area)),
         .Shadow { area: lies, .. } | .Part { area: lies, .. } => is_empty(common(lies, area)),
+        .Path { path, .. } => is_empty(common(path.area, area)),
+        .Thin { line, .. } => is_empty(common(line.area, area)),
         _ => false,
     }
 }
@@ -337,6 +339,8 @@ priv fn work_of(step: Step) -> u64 {
         .Fill { shape, .. } | .Image { shape, .. } | .Pattern { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
         .Ring { outer, inner, .. } => 1 + outer.edges.len() + inner.edges.len(),
         .Glyphs { text } => 1 + text.stamps.len(),
+        .Path { path, .. } => 1 + path.to - path.from,
+        .Thin { line, .. } => 1 + line.to - line.from,
         _ => 1,
     }
 }

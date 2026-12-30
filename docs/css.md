@@ -179,7 +179,10 @@ Drawn with the warning BV5013:
 | A scaled image that is the only thing in an element with `backdrop-filter`, or the only thing before it in the same group. A background behind the image is enough to end it. Chromium scales such an image in another way, and we did not find how. | A smooth image: up to 84 of 255 in single pixels, and up to 1.9 in the mean. An image of noise: up to 123, and up to 15 in the mean. The numbers are those of Linux x86-64, and arm64 has the same up to 1. In 106 small random cards that lie between two pixels, single pixels were up to 255 off, and the lowest SSIM was 0.781. |
 | An element with `backdrop-filter`, if a box with `overflow: hidden` that lies between two pixels cuts off a part of it or of what is in it. We found the rules for most of these cases, but not for all. | In 340 random cards of 56 by 44 px on Linux x86-64, 18 have an SSIM below 0.99, with 0.966 as the lowest, and single pixels are up to 206 of 255 off. |
 | An element with `backdrop-filter` that is scaled, with all transforms around it, if one of its edges lies between two pixels. **Most of them look right.** | In 540 random cards on Linux x86-64, 29 have an SSIM below 0.99, with 0.917 as the lowest, and single pixels are up to 255 of 255 off. Without a scale none of 548 such cards is below 0.994. |
-| An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| An upright clip whose edge rounding may move: `overflow: hidden`, the box of an `<svg>`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| An upright `<pattern>` that is not as large on the page as its small picture, if a column or a row of pixels lies exactly on one of that picture | A browser can take the pixels beside it, all along the line. Of 160 random patterns 9 had such a line. In 8 it was right, and in one 125 of its 240 pixels were up to 74 of 255 steps off. See [patterns](drawing.md#patterns). |
+| A `<pattern>` with a side that is a whole number of pixels under a scale or a turn, but only after rounding, as 30 px at a scale of 0.9, or 30 px turned by 6 degrees. Not if it is upright at a scale of 1, 1.5 or 2, which has no rounding | A browser can repeat a picture that is one pixel larger. Of 80 recorded patterns 40 were of this kind. In 3 of them that was so, and up to a fifth of their pixels were up to 44 of 255 steps off. |
+| A line with dashes in an `<svg>`, if a dash begins or ends somewhere along a curve or an arc | Most of these dashes are fine, some are not, and the warning does not mean that this one is wrong. A dash can sit a little further along the line than in a browser. See [the numbers](#dashes-on-curves). There is no warning if all of the curve is one dash, so also not for the last frame of a line that draws itself, and none for straight lines. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -217,6 +220,43 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
+## Inline SVG
+
+An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an absolute box. In a line of text it is reported, as images are. Rules and defaults come from [SVG 2](https://www.w3.org/TR/SVG2/).
+
+| | Supported |
+|---|---|
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). With `position: absolute` a size can also be a percentage. Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
+| Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour. `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` count. |
+| Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, if a transform makes it wider in one direction than in the other. See [thin lines](drawing.md#thin-lines). A `<pattern>` as the `fill` of anything but a `<rect>` with square corners. |
+| `<pattern>` | `fill="url(#id)"` on a `<rect>`, with `patternUnits="userSpaceOnUse"` and a size on the `<pattern>`. See [patterns](drawing.md#patterns). |
+| `transform` as attribute | On `<g>` and all shapes: `translate`, `scale`, `rotate` (also around a point), `skewX`, `skewY` and `matrix`, with numbers without units, and several in a row. A shape that a transform makes flat is not drawn. Written wrong it is reported (BV3021), and a browser would leave it out. |
+| Percentages on a `<rect>` | `x`, `y`, `width` and `height`, without `rx` and `ry`. They are parts of the `<svg>`, or of what its `viewBox` shows. On other shapes they are reported (BV3021). |
+| Around shapes | `<g>`, and an `<svg>` with `overflow: visible` and at most `x` and `y`, which moves what is in it. Without `overflow: visible` it is reported (BV3020), since it would be cut off. With a `width`, `height` or `viewBox` it is reported too (BV3021). What is in `<defs>`, `<pattern>`, `<linearGradient>`, `<radialGradient>`, `<title>`, `<desc>` and `<metadata>` draws nothing by itself. |
+| As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
+
+- An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
+- Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. Compositions get their movement from the frame number.
+- Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` in `style` is one of them, except on the `<svg>` itself, and so is `transform-origin`.
+- A `fill` with `url(#id)` takes the first element with this id. If there is none, or if it is not a `<pattern>`, the colour behind the reference counts, as in `url(#id) red`. Without one the shape stays empty, as in a browser, and that gives a warning (BV3021). In Chromium the same happens with a `<pattern>` that has no size, no elements or `display: none`. The 35 recorded cases are in `pkg/scene/testdata/pattern-links.txt`, from Linux x86-64.
+- A `<pattern>` without `patternUnits="userSpaceOnUse"`, or with a `patternTransform`, a `viewBox`, a `href` or percentages, is reported when a shape uses it (BV3021). So is a gradient, a pattern in a pattern, one in another `<svg>`, and any of them as a `stroke` (BV5010).
+- After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
+- The `<svg>` itself can have a padding, a border, a background, round corners and a shadow, like a `<div>`. The drawing is cut off inside of border and padding, also at round corners. `overflow: visible` on it is reported (BV5010). See [the box of an `<svg>`](drawing.md#the-box-of-an-svg).
+
+### Dashes on curves
+
+A browser takes a curve for a little shorter than it is, and we take its exact length. So the ends of our dashes can be at another place. Each row has random dashed curves and circles on Linux x86-64, compared with Chromium. The limit is an SSIM of 0.95.
+
+| Dashes (seed) | Below the limit | Lowest SSIM |
+|---|---|---|
+| One dash from the start of the curve (6101) | 2 of 600 | 0.9005 |
+| One dash that begins along the curve (6101) | 9 of 600 | 0.7468 |
+| One dash along the curve, at least 8 px long (6103) | 7 of 1,000 | 0.9298 |
+| Curves of 200 to 800 px, mostly with long dashes: 1 of 180 is shorter than 20 px (6102) | 0 of 180 | 0.9630 |
+| Curves of 200 to 800 px, 147 of 300 dashes shorter than 20 px (6104) | 4 of 300 | 0.9066 |
+
+So the size of the curve alone does not make it safe: the four in the last row are three circles and a quadratic curve with dashes of 10 to 17 px. We tried a border at a length of 8 px, and it did not hold. That is why the warning has no such border.
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -225,7 +265,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 70 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
