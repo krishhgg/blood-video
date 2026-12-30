@@ -16,15 +16,13 @@ priv const BAD_ANSWER: i32 = 17
 priv const STOPPED: i32 = 18
 
 @repr(C) @derive(Copy)
-priv struct RawRequest { connect_ms: i64, answer_ms: i64, most_bytes: u64, may_be_private: i32, unused: i32 = 0 }
-
-@repr(C) @derive(Copy)
 priv struct RawAnswer { problem: i32 = 0, status: i32 = 0, headers_len: u64 = 0, body_len: u64 = 0 }
 
 pub shareable extern service Curl {
     fn open(ca_file: [u8], mut problem: i32) -> u64 = "bvnet_open"
     fn close(handle: u64) = "bvnet_close"
-    fn add(handle: u64, url: [u8], headers: [u8], request: RawRequest) -> i32 = "bvnet_add"
+    fn limit(handle: u64, connect_ms: i64, answer_ms: i64, most_bytes: u64, may_be_private: i32) = "bvnet_limit"
+    fn add(handle: u64, url: [u8], headers: [u8]) -> i32 = "bvnet_add"
     fn start(handle: u64, most_bytes: u64) = "bvnet_start"
     fn step(handle: u64) -> i32 = "bvnet_step"
     fn stop(handle: u64) = "bvnet_stop"

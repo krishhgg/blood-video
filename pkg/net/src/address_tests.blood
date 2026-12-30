@@ -28,6 +28,25 @@ test "people do not see what follows a question mark" {
     assert shown_address("https://example.com:8443/a?key=secret") == "https://example.com:8443/a?…"
     assert shown_address("https://example.com/a") == "https://example.com/a"
     assert shown_address("wrong?key=secret") == "wrong?…"
+    assert shown_address("https://bad host/a#access_token=secret") == "https://bad host/a#…"
+}
+
+test "people never see a password, a control character or a very long address" {
+    // Each of these is refused, so nothing took it apart.
+    let cases = [
+        ("https://user:secret@example.com/a", "https://…example.com/a"), ("HTTP://user:secret@example.com/a?b", "HTTP://…example.com/a?…"),
+        ("https://user:sec/ret@example.com", "https://…example.com"), ("https://user:secret@x@example.com", "https://…example.com"),
+        ("https://user:sec?ret@example.com/a", "https://…"), ("https://user:sec#ret@example.com/a", "https://…"),
+        ("user:secret@example.com/a", "…example.com/a"), ("https://bad host/a?mail=secret@secret.org", "https://…"),
+        ("ftp://user:secret@example.com", "…example.com"), ("a\u{1b}[2J\nb\u{7f}\u{9b}\u{202e}c", "a\u{fffd}[2J\u{fffd}b\u{fffd}\u{fffd}\u{fffd}c"), ("", ""),
+    ]
+    for (text, shown) in cases {
+        assert parse_address(text) is .Err(_)
+        assert shown_address(text) == shown
+    }
+    let long = shown_address("data:image/png;base64,${"ä".repeat(5000)}")
+    assert long.starts_with("data:image/png;base64,ä") && long.ends_with("ä…") && long.len() < 210
+    assert shown_address("https://example.com/${"a".repeat(5000)}").len() < 210
 }
 
 /// RFC 3986, 5.4, without the examples that have a ";", another scheme or no scheme of the web.

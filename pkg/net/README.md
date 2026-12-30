@@ -33,6 +33,8 @@ The code of a film decides what is loaded, so the loader does not trust it.
 - **Redirects:** at most 10, and each one follows the same rules. `Authorization` and `Cookie` do not go on to another scheme, host or port.
 - **Limits:** 10 seconds to connect, 30 for an answer, 16 MiB for a body unless the request says something else, 500 MiB for all bodies, 1,000 addresses, 256 KiB of headers. A body counts after it was unpacked, and too much of it stops at the limit.
 - **Messages never have** what follows a `?`, a header or a body. A key in the path of an address would be shown.
+- **`shown_address()`** makes an address safe to print: also without a user name, a password and control characters, and cut after about 200 bytes.
+- **A server that closes a connection cannot end the program.** The system sends the signal SIGPIPE for a write to such a connection, and libcurl [leaves it to its caller](https://curl.se/libcurl/c/threadsafe.html) in a program with threads. The C code keeps it away from the thread that loads. On macOS it switches it off for each connection.
 - Cookies are not kept, and no `.netrc` file is read.
 
 What is left: a film can send what it knows to any public host. For a film of a stranger there is `is_off`.
@@ -46,4 +48,4 @@ What is left: a film can send what it knows to any public host. For a film of a 
 
 ## Tests
 
-`blood test pkg/net` starts a small server on the own computer and never asks the web. It covers everything above but certificates. Those need a server with one, so we checked them by hand, with the same C code: on Ubuntu 24.04 arm64 with libcurl 8.5.0 in its OpenSSL and GnuTLS forms, with an own certificate authority, and with public servers whose certificate has expired, is for another host or signed by nobody. All three were refused. macOS is not tested yet.
+`blood test pkg/net` starts a small server on the own computer and never asks the web. It covers everything above but certificates. Those need a server with one, so we checked them by hand, with the same C code: on Ubuntu 24.04 arm64 with libcurl 8.5.0 in its OpenSSL and GnuTLS forms, with an own certificate authority, and with public servers whose certificate has expired, is for another host or signed by nobody. All three were refused. The guard against SIGPIPE was checked by hand too, with a `send()` that raises it at every call: 10 came through without the guard, and none with it. Its Blood test has a server that closes connections, but no signal came there without the guard either. macOS is not tested yet.

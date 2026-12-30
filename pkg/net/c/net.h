@@ -24,14 +24,6 @@
 #define BVNET_STOPPED 18
 #define BVNET_BROKEN 19        /* Anything else. bvnet_reason says what. */
 
-typedef struct BvnetRequest {
-    int64_t connect_ms;
-    int64_t answer_ms;
-    uint64_t most_bytes;
-    int32_t may_be_private;
-    int32_t unused;
-} BvnetRequest;
-
 typedef struct BvnetAnswer {
     int32_t problem;
     int32_t status;
@@ -44,8 +36,10 @@ typedef struct BvnetAnswer {
 uint64_t bvnet_open(const uint8_t *ca_file, size_t ca_file_len, int32_t *problem);
 void bvnet_close(uint64_t handle);
 
+/* Limits for the requests that are added after this. `may_be_private`: also from hosts in a private network. */
+void bvnet_limit(uint64_t handle, int64_t connect_ms, int64_t answer_ms, uint64_t most_bytes, int32_t may_be_private);
 /* Adds a request for the next bvnet_start. `headers` has one "name: value" for each line. Returns 0 if memory is out. */
-int32_t bvnet_add(uint64_t handle, const uint8_t *url, size_t url_len, const uint8_t *headers, size_t headers_len, BvnetRequest request);
+int32_t bvnet_add(uint64_t handle, const uint8_t *url, size_t url_len, const uint8_t *headers, size_t headers_len);
 /* Begins to load all that was added. All their bodies together may have `most_bytes`. No redirect is followed. */
 void bvnet_start(uint64_t handle, uint64_t most_bytes);
 /* Goes on for a tenth of a second at most. Returns 1 until all requests are done. */
@@ -54,7 +48,7 @@ int32_t bvnet_step(uint64_t handle);
 void bvnet_stop(uint64_t handle);
 /* Requests have the numbers from 0, in the order of bvnet_add. */
 void bvnet_answer(uint64_t handle, uint64_t request, BvnetAnswer *out);
-/* The header lines of the answer, without the line of the status. */
+/* The lines before the body of the answer. The first one is that of the status. */
 uint64_t bvnet_headers(uint64_t handle, uint64_t request, uint8_t *out, size_t out_len);
 uint64_t bvnet_body(uint64_t handle, uint64_t request, uint8_t *out, size_t out_len);
 /* libcurl's own short text for the problem. It has no address in it. */

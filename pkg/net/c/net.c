@@ -1,9 +1,11 @@
 #include "net.h"
 
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -137,6 +139,44 @@ static int32_t load_library(void) {
     return problem;
 }
 
+/* The system sends SIGPIPE to a thread that writes to a connection which the other end has closed, and that ends the whole program.
+ * NOSIGNAL has to be 1 in a program with threads, and then libcurl leaves this signal to us (manual, CURLOPT_NOSIGNAL and "Signals" in
+ * threadsafe). So every function that can write or close a connection keeps it away from its own thread. The write fails all the same. */
+typedef struct Quiet {
+    sigset_t before;
+    bool was_pending;
+} Quiet;
+
+#if defined(__APPLE__)
+/* open_socket switches the signal off for each connection. */
+static void begin_quiet(Quiet *quiet) { (void)quiet; }
+static void end_quiet(const Quiet *quiet) { (void)quiet; }
+#else
+static void begin_quiet(Quiet *quiet) {
+    sigset_t pipe;
+    sigset_t pending;
+    sigemptyset(&pipe);
+    sigaddset(&pipe, SIGPIPE);
+    sigemptyset(&pending);
+    (void)sigpending(&pending);
+    quiet->was_pending = sigismember(&pending, SIGPIPE) == 1;
+    pthread_sigmask(SIG_BLOCK, &pipe, &quiet->before);
+}
+
+static void end_quiet(const Quiet *quiet) {
+    /* One that waited before is not ours. */
+    if (!quiet->was_pending) {
+        sigset_t pipe;
+        const struct timespec now = {0};
+        sigemptyset(&pipe);
+        sigaddset(&pipe, SIGPIPE);
+        while (sigtimedwait(&pipe, NULL, &now) == -1 && errno == EINTR) {
+        }
+    }
+    pthread_sigmask(SIG_SETMASK, &quiet->before, NULL);
+}
+#endif
+
 typedef struct Text {
     uint8_t *bytes;
     size_t len;
@@ -167,11 +207,18 @@ static bool add_bytes(Text *text, const void *bytes, size_t len) {
 }
 
 typedef struct Net Net;
+/* What bvnet_limit says. */
+typedef struct Asked {
+    int64_t connect_ms;
+    int64_t answer_ms;
+    uint64_t most_bytes;
+    bool may_be_private;
+} Asked;
 typedef struct Request {
     Net *net;
     CURL *easy;
     struct curl_slist *lines;
-    BvnetRequest asked;
+    Asked asked;
     bool runs;
     bool has_private;
     bool has_body;
@@ -191,6 +238,8 @@ struct Net {
     Request **requests;
     size_t count;
     size_t room;
+    /* For the requests that are added next. */
+    Asked asked;
     /* Bytes that all bodies of this run may still have. */
     uint64_t left;
     /* The first request that has not begun, and how many are running. */
@@ -248,10 +297,13 @@ static void free_request(Request *r) {
 
 void bvnet_clear(uint64_t handle) {
     Net *net = (Net *)(uintptr_t)handle;
+    Quiet quiet;
+    begin_quiet(&quiet);
     for (size_t i = 0; i < net->count; i++) {
         free_request(net->requests[i]);
     }
     net->count = 0;
+    end_quiet(&quiet);
 }
 
 void bvnet_close(uint64_t handle) {
@@ -261,7 +313,10 @@ void bvnet_close(uint64_t handle) {
     }
     bvnet_clear(handle);
     if (net->multi != NULL) {
+        Quiet quiet;
+        begin_quiet(&quiet);
         curl.multi_cleanup(net->multi);
+        end_quiet(&quiet);
     }
     free(net->requests);
     free(net->ca_file);
@@ -345,6 +400,13 @@ static int open_socket(void *user, int purpose, struct curl_sockaddr *to) {
     int fd = socket(to->family, to->socktype, to->protocol);
     if (fd >= 0) {
         (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+#if defined(__APPLE__)
+        const int on = 1;
+        if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on) != 0) {
+            close(fd);
+            return -1;
+        }
+#endif
     }
     return fd;
 }
@@ -352,19 +414,19 @@ static int open_socket(void *user, int purpose, struct curl_sockaddr *to) {
 static size_t take_header(char *line, size_t size, size_t count, void *user) {
     Request *r = user;
     size_t len = size * count;
+    /* Lines after the body are of no use here. */
+    if (r->has_body) {
+        return len;
+    }
     if (len >= 5 && memcmp(line, "HTTP/", 5) == 0) {
-        /* The line of the status. There can be more than one answer, such as "100 Continue" before the real one. */
+        /* The line of the status, which stays as the first one. There can be more than one answer, such as "100 Continue" before the
+         * real one. */
         r->headers.len = 0;
         r->status = 0;
         const char *space = memchr(line, ' ', len);
         for (size_t i = 1; space != NULL && i <= 3 && space + i < line + len && space[i] >= '0' && space[i] <= '9'; i++) {
             r->status = r->status * 10 + (space[i] - '0');
         }
-        return len;
-    }
-    /* Lines after the body are of no use here. */
-    if (r->has_body) {
-        return len;
     }
     if (len > MOST_HEADER_BYTES - r->headers.len) {
         r->own = BVNET_BAD_ANSWER;
@@ -423,7 +485,12 @@ static bool set_up(Request *r, const char *url, char *headers) {
 #undef SET
 }
 
-int32_t bvnet_add(uint64_t handle, const uint8_t *url, size_t url_len, const uint8_t *headers, size_t headers_len, BvnetRequest request) {
+void bvnet_limit(uint64_t handle, int64_t connect_ms, int64_t answer_ms, uint64_t most_bytes, int32_t may_be_private) {
+    Net *net = (Net *)(uintptr_t)handle;
+    net->asked = (Asked){connect_ms, answer_ms, most_bytes, may_be_private != 0};
+}
+
+int32_t bvnet_add(uint64_t handle, const uint8_t *url, size_t url_len, const uint8_t *headers, size_t headers_len) {
     Net *net = (Net *)(uintptr_t)handle;
     if (net->count == net->room) {
         size_t room = net->room == 0 ? 16 : net->room * 2;
@@ -439,7 +506,7 @@ int32_t bvnet_add(uint64_t handle, const uint8_t *url, size_t url_len, const uin
         return 0;
     }
     r->net = net;
-    r->asked = request;
+    r->asked = net->asked;
     r->easy = curl.easy_init();
     char *address = copy_text(url, url_len);
     char *lines = copy_text(headers, headers_len);
@@ -505,8 +572,7 @@ void bvnet_start(uint64_t handle, uint64_t most_bytes) {
     net->active = 0;
 }
 
-int32_t bvnet_step(uint64_t handle) {
-    Net *net = (Net *)(uintptr_t)handle;
+static int32_t step(Net *net) {
     for (; net->next < net->count && net->active < MOST_AT_ONCE; net->next++) {
         Request *r = net->requests[net->next];
         if (curl.multi_add_handle(net->multi, r->easy) == CURLM_OK) {
@@ -542,8 +608,19 @@ int32_t bvnet_step(uint64_t handle) {
     return net->next < net->count || net->active > 0;
 }
 
+int32_t bvnet_step(uint64_t handle) {
+    Quiet quiet;
+    begin_quiet(&quiet);
+    int32_t goes_on = step((Net *)(uintptr_t)handle);
+    end_quiet(&quiet);
+    return goes_on;
+}
+
 void bvnet_stop(uint64_t handle) {
+    Quiet quiet;
+    begin_quiet(&quiet);
     end_all((Net *)(uintptr_t)handle, BVNET_STOPPED);
+    end_quiet(&quiet);
 }
 
 static Request *request_of(uint64_t handle, uint64_t request) {

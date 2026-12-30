@@ -16,8 +16,12 @@ pub struct Request {
 pub struct Answer {
     /// Also 404 and 500: only the caller knows whether that is a problem.
     pub status: u32
+    /// The words after it, such as "Not Found". HTTP/2 has none.
+    pub status_text: str
     /// Where the answer came from, after all redirects.
     pub url: str
+    /// Whether there was a redirect. `url` can differ from the request without one, because it is written in one form.
+    pub redirected: bool
     /// Names in small letters, in the order of the server. Without `set-cookie`, which a page never sees.
     pub headers: Vec<Header>
     /// Unpacked, so `content-encoding` and `content-length` do not describe it.
@@ -221,9 +225,18 @@ priv fn latin(bytes: [u8]) -> str {
     out
 }
 
-priv fn parse_headers(bytes: [u8]) -> Vec<Header> {
+/// "HTTP/1.1 404 Not Found" has "Not Found".
+priv fn status_text_of(line: str) -> str {
+    let words = line.trim().split(" ")
+    if words.len() < 3 { return "" }
+    std.text.join([words[i].clone() for i in 2..words.len()], " ").trim()
+}
+
+priv fn parse_headers(lines: Vec<str>) -> Vec<Header> {
     let headers: Vec<Header> = []
-    for line in latin(bytes).split("\n") {
+    // The first line is the one of the status.
+    for i in 1..lines.len() {
+        let line = lines[i].clone()
         let Some(at) = position(line, ':') else { continue }
         let name = line[0..at].clone().trim().ascii_lower_str()
         if name.is_empty() || name == "set-cookie" || name == "set-cookie2" { continue }
@@ -256,14 +269,10 @@ priv fn send(mut loader: Loader, mut jobs: Vec<Job>, stopped: () -> bool) -> u32
     for job in jobs {
         loader.hosts.insert(job.to.host.clone())
         loader.requests += 1
-        let raw = RawRequest {
-            connect_ms: loader.config.connect_ms.to_i64(),
-            answer_ms: loader.config.answer_ms.to_i64(),
-            most_bytes: job.request.most_bytes,
-            may_be_private: if allows(loader.config, job.to) { 1 } else { 0 },
-        }
+        let is_allowed = if allows(loader.config, job.to) { 1 } else { 0 }
+        Curl.limit(handle, loader.config.connect_ms.to_i64(), loader.config.answer_ms.to_i64(), job.request.most_bytes, is_allowed)
         // Without memory for it, its number is missing below, and that is an error too.
-        if Curl.add(handle, address_text(job.to), header_lines(job.request.headers), raw) == 0 { break }
+        if Curl.add(handle, address_text(job.to), header_lines(job.request.headers)) == 0 { break }
     }
     Curl.start(handle, left)
     while Curl.step(handle) != 0 { if stopped() { Curl.stop(handle) } }
@@ -286,7 +295,8 @@ priv fn send(mut loader: Loader, mut jobs: Vec<Job>, stopped: () -> bool) -> u32
         }
         let head = Vec.filled<u8>(raw.headers_len, 0)
         let _ = Curl.headers(handle, i, mut head)
-        let headers = parse_headers(head)
+        let lines = latin(head).split("\n")
+        let headers = parse_headers(lines)
         let status = raw.status.to_u32()
         loader.bytes += raw.body_len
         match redirect(loader.config, job, status, headers) {
@@ -302,7 +312,7 @@ priv fn send(mut loader: Loader, mut jobs: Vec<Job>, stopped: () -> bool) -> u32
         let body = Vec.filled<u8>(raw.body_len, 0)
         let _ = Curl.body(handle, i, mut body)
         let sha256 = std.enc.hex_32(std.crypto.sha256(body))
-        loader.stored[job.place] = .Loaded(Answer { status, url: address_text(job.to), headers, body, sha256 })
+        loader.stored[job.place] = .Loaded(Answer { status, status_text: status_text_of(lines[0]), url: address_text(job.to), redirected: job.redirects > 0, headers, body, sha256 })
     }
     Curl.clear(handle)
     jobs = on
@@ -374,7 +384,7 @@ pub fn Loader.load(mut loader: Loader, requests: Vec<Request>, stopped: () -> bo
 pub fn shown_address(url: str) -> str {
     match parse_address(url) {
         .Ok(a) => address_shown(a),
-        .Err(_) => if position(url, '?') is .Some(at) { "${url[0..at]}?…" } else { url.clone() },
+        .Err(_) => text_shown(url),
     }
 }
 

@@ -106,11 +106,13 @@ test "an answer has its status, headers, bytes and hash, and every request comes
                     assert a.header("x-one") == .Some("a")
                     assert a.header("set-cookie").is_none()
                     assert a.url == "http://127.0.0.1:$port/ok"
+                    assert a.status_text == "OK" && !a.redirected
                     assert a.sha256 == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
                 }
                 .Failed(_) => assert false
             }
-            match loader.get(2) { .Loaded(a) => assert a.header("x-early").is_none() && a.header("x-late") == .Some("2"), .Failed(_) => assert false }
+            match loader.get(2) { .Loaded(a) => assert a.status_text == "OK" && a.header("x-early").is_none() && a.header("x-late") == .Some("2"), .Failed(_) => assert false }
+            match loader.get(1) { .Loaded(a) => assert a.status_text == "Not Found", .Failed(_) => assert false }
             assert loader.load(asked(port, ["/missing", "/new"]), go_on) == [1, 4]
             let s = loader.summary()
             assert s.requests == 5
@@ -142,7 +144,7 @@ test "a redirect is followed, and a key does not go to another place" {
         let heads = with_server(Config {}, { mut loader, port =>
             let all: Vec<Request> = [Request { url: "http://127.0.0.1:$port$p", headers: keys.clone() } for p in ["/redirect", "/away"]]
             for p in loader.load(all, go_on) { assert brief(loader, p) == "200 hello" }
-            match loader.get(0) { .Loaded(a) => assert a.url == "http://127.0.0.1:$port/ok?key=1", .Failed(_) => assert false }
+            match loader.get(0) { .Loaded(a) => assert a.redirected && a.url == "http://127.0.0.1:$port/ok?key=1", .Failed(_) => assert false }
             match loader.get(1) { .Loaded(a) => assert a.url == "http://localhost:$port/ok", .Failed(_) => assert false }
             assert loader.summary().hosts == ["127.0.0.1", "localhost"]
             assert loader.summary().requests == 4
@@ -237,6 +239,19 @@ test "a server that never answers ends in time, and a stop ends everything at on
         for p in places { assert brief(loader, p).starts_with("Stopped") }
         // Something that is never sent.
         assert brief(loader, loader.load(asked(port, ["/9"]), { => true })[0]) == "Stopped 0"
+    }
+}
+
+test "a server that closes a connection does not end the program" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            // "/empty" says how long it is, so its connection is kept. But the server has closed it when the next request comes.
+            for p in loader.load(asked(port, ["/empty?1"]), go_on) { assert brief(loader, p) == "200 " }
+            for p in loader.load(asked(port, ["/empty?2"]), go_on) { assert brief(loader, p) == "200 " }
+            for p in loader.load(asked(port, ["/empty?3", "/closed", "/empty?4"]), go_on) { assert brief(loader, p) == "200 " || brief(loader, p) == "Other 3" }
+            for p in loader.load(asked(port, ["/empty?5"]), go_on) { assert brief(loader, p) == "200 " }
+        })?
+        assert heads.len() >= 5 + 3
     }
 }
 

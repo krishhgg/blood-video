@@ -23,10 +23,44 @@ priv fn address_text(a: Address) -> str { "${address_origin(a)}${a.path}" }
 
 priv fn position(s: str, byte: u8) -> Option<u64> { std.text.find_byte_from(s, 0, { b => b == byte }) }
 
+/// More of an address does not help anybody.
+priv const MOST_SHOWN_BYTES: u64 = 200
+
+/// Characters that move the cursor of a terminal or turn the direction of the text around.
+priv fn is_control(c: u32) -> bool {
+    c < 0x20 || c >= 0x7f && c <= 0x9f || c == 0x061c || c >= 0x200b && c <= 0x200f || c >= 0x2028 && c <= 0x202e || c >= 0x2066 && c <= 0x2069 || c == 0xfeff
+}
+
+/// Safe to print, and at most about 200 bytes long.
+priv fn printable(text: str) -> str {
+    let out = std.text.with_capacity(MOST_SHOWN_BYTES + 8)
+    for c in text.chars() {
+        if out.len() >= MOST_SHOWN_BYTES { out.push("…"); break }
+        let _ = out.push_scalar(if is_control(c) { 0xfffd } else { c })
+    }
+    out
+}
+
 /// For people. What follows a "?" can hold a key, so it is left out.
 priv fn address_shown(a: Address) -> str {
     let path = if position(a.path, '?') is .Some(at) { "${a.path[0..at]}?…" } else { a.path.clone() }
-    "${address_origin(a)}$path"
+    printable("${address_origin(a)}$path")
+}
+
+/// The same for a text that is no address of ours, so nobody knows for sure where its parts begin. A user name and a password end with "@",
+/// and can have any other sign in them. So with an "@" after the first "?" or "#", only the scheme is left.
+priv fn text_shown(text: str) -> str {
+    let end = std.text.find_byte_from(text, 0, { b => b == '?' || b == '#' }) ?? text.len()
+    let head = text[0..end].clone()
+    let start = 0u64
+    for scheme in ["https://", "http://"] { if head.ascii_lower_str().starts_with(scheme) { start = scheme.len() } }
+    let after = Option<u64>.None
+    for i in 0..text.len() { if text.byte(i) == '@' { after = .Some(i + 1) } }
+    let cut = if end == text.len() { "" } else if text.byte(end) == '#' { "#…" } else { "?…" }
+    match after {
+        .None => printable("$head$cut"),
+        .Some(at) => if at > end { printable("${head[0..start]}…") } else { printable("${head[0..start]}…${head[at..end]}$cut") },
+    }
 }
 
 /// The URL Standard, "path percent-encode set" and "special-query percent-encode set", without the bytes that end the part.
