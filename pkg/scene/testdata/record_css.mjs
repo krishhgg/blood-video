@@ -128,6 +128,13 @@ for (let i = 0; i < 40; i++) {
   const value = some(1, 3, () => `${pick(["brightness", "grayscale", "saturate", "GrayScale"])}(${amounts()})`, pick([" ", " ", "", ", "]));
   cases.set(`filter\t${value}`, ["filter", value]);
 }
+for (let i = 0; i < 60; i++) {
+  const lengths = () => some(1, 4, () => pick([length(), length(), number()]), " ");
+  const blur = () => `blur(${some(0, 1, length, " ")})`;
+  const shadow = () => `drop-shadow(${pick([() => lengths(), () => `${lengths()} ${color()}`, () => `${color()} ${lengths()}`])()})`;
+  const value = some(1, 3, () => pick([blur, shadow, shadow])(), pick([" ", " ", ", "]));
+  cases.set(`filter\t${value}`, ["filter", value]);
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });

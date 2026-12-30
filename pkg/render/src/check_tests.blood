@@ -82,7 +82,7 @@ test "every part of a frame is checked, in every frame, with any number of worke
     let at = damaged.len() - 22
     damaged[at] = damaged[at] ^ 0xff
     let build = std.text.join([
-        element(1, "div", [("position", "absolute"), ("width", "10px"), ("height", "10px"), ("filter", "blur(2px)")], [])
+        element(1, "div", [("position", "absolute"), ("width", "10px"), ("height", "10px"), ("filter", "invert(1)")], [])
         element(2, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "good.png")])
         element(3, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "damaged.png")])
         element(4, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "moving.png")])
@@ -98,12 +98,12 @@ test "every part of a frame is checked, in every frame, with any number of worke
         let video = film(20)?
         let one = p.check(video, "{}", 0, 19, 1)?
         assert short(one) == [
-            "BV2002 filter: blur(2px) 0/19", "BV5012 <img src=\"damaged.png\"> 0/19", "BV5012 <img src=\"moving.png\"> 0/19", "BV5003 <img src=\"none.png\"> 0/19"
+            "BV2002 filter: invert(1) 0/19", "BV5012 <img src=\"damaged.png\"> 0/19", "BV5012 <img src=\"moving.png\"> 0/19", "BV5003 <img src=\"none.png\"> 0/19"
             "BV4002 font Own 5/1", "BV3030 JavaScript 7/1", "BV3003 late 12/8"
         ]
         for workers in [0u64, 2, 3, 7, 20, 500] { assert p.check(video, "{}", 0, 19, workers)? == one }
         // Only the frames that were asked for.
-        assert short(p.check(video, "{}", 8, 11, 3)?) == ["BV2002 filter: blur(2px) 8/4", "BV5012 <img src=\"damaged.png\"> 8/4", "BV5012 <img src=\"moving.png\"> 8/4", "BV5003 <img src=\"none.png\"> 8/4"]
+        assert short(p.check(video, "{}", 8, 11, 3)?) == ["BV2002 filter: invert(1) 8/4", "BV5012 <img src=\"damaged.png\"> 8/4", "BV5012 <img src=\"moving.png\"> 8/4", "BV5003 <img src=\"none.png\"> 8/4"]
         assert short(p.check(video, "{}", 5, 5, 4)?).contains("BV4002 font Own 5/1")
     }
 }
@@ -285,7 +285,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             // The picture is in the 12 frames that were made. Frame 13 has an error, and is looked at all the same.
             assert short(found) == [
                 "BV5012 <img src=\"damaged.png\"> 0/12", "BV3001 component 1/1", "BV3001 component 4/1", "BV3013 component 7/1", "BV3009 data 10/1"
-                "BV7001 Audio 13/1", "BV2002 filter: blur(2px) 13/1"
+                "BV7001 Audio 13/1", "BV2002 filter: invert(1) 13/1"
             ]
             let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers }
             for k in 0..workers {

@@ -1,0 +1,263 @@
+namespace bvideo.draw
+
+// The functions of the CSS property `filter` that read pixels around their own: `blur()` and `drop-shadow()`. Their contents
+// become a picture before the bands are drawn. docs/contracts/display-list.md has the steps, "Filters".
+
+/// Most memory for the pictures that filters blur or give a shadow, with what is needed while they are made. A full one
+/// of 1920 by 1080 takes 8 MB, and three times that for a moment.
+pub const MAX_FILTER_BYTES: u64 = 536870912
+
+/// Most of these filters inside each other.
+priv const MAX_FILTERS_INSIDE: u64 = 16
+
+/// The largest standard deviation on the surface that was compared with Chromium.
+priv const MAX_FILTER_BLUR: f64 = 200.0
+
+/// The part of a list that such a filter changes, drawn on a surface of its own.
+priv struct Inner {
+    steps: Vec<Step>
+    /// Columns of that surface, and what its contents can touch.
+    width: u64
+    contents: Area
+    functions: Vec<bvideo.contract.Filter>
+    /// Pixels of the surface for each px of the page, across and down.
+    scale: Spot
+    /// What is needed while it is made, and what is kept.
+    working: Area
+    kept: Area
+}
+
+/// Colours of the pixels in `area`, row by row.
+priv struct Made { area: Area, bytes: Vec<u8> }
+
+priv fn wide(a: Area) -> u64 { a.right - a.left }
+priv fn size_of(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4 }
+
+/// Whether a filter needs a picture. One that only changes colours is a layer.
+priv fn reaches_out(functions: Vec<bvideo.contract.Filter>) -> bool {
+    functions.any({ f => match f { .Blur { deviation } => deviation > 0.0, .DropShadow { .. } => true, _ => false } })
+}
+
+/// Three averages in a row, which are nearly a Gaussian blur: https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement.
+/// If their size is even, two lie half a pixel to different sides and the third is one larger. So the middle stays.
+@derive(Copy, Eq, Show)
+priv struct Boxes { sizes: [u64; 3], reach: u64 }
+
+/// None if nothing is blurred.
+priv fn boxes_of(deviation: f64) -> Option<Boxes> {
+    // The square root of 2 pi.
+    let d = (deviation * 3.0 * 2.5066282746310002 / 4.0 + 0.5).floor().to_u64()
+    if d <= 1 { return .None }
+    .Some(if d % 2 == 1 { Boxes { sizes: [d, d, d], reach: 3 * (d - 1) / 2 } } else { Boxes { sizes: [d, d, d + 1], reach: 3 * d / 2 - 1 } })
+}
+
+priv fn reach_of_blur(deviation: f64) -> i64 { if boxes_of(deviation) is .Some(b) { b.reach.to_i64() } else { 0 } }
+
+/// How far a shadow moves in one direction: whole pixels, and a part of one more.
+priv fn way_of(offset: f32, scale: f64) -> (i64, f64) {
+    // Chromium takes away the part of a px before it scales.
+    let v = offset.to_f64().floor() * scale
+    let whole = (v + NEAR).floor()
+    (to_whole(whole), if v - whole < NEAR { 0.0 } else { v - whole })
+}
+
+/// Why a filter cannot be drawn like Chromium under this transform. None if it can.
+priv fn reason_against(functions: Vec<bvideo.contract.Filter>, m: Matrix) -> Option<str> {
+    if m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0 { return .Some("`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored") }
+    for f in functions {
+        let deviation = match f { .Blur { deviation } => deviation.to_f64(), .DropShadow { deviation, .. } => deviation.to_f64(), _ => 0.0 }
+        if deviation * std.f64.max(m.a, m.d) > MAX_FILTER_BLUR { return .Some("a blur of more than 200 pixels is not supported") }
+        if f is .DropShadow { offset, .. } {
+            if boxes_of(deviation * m.a).is_none() && way_of(offset.x, m.a).1 > 0.0 || boxes_of(deviation * m.d).is_none() && way_of(offset.y, m.d).1 > 0.0 {
+                return .Some("a `drop-shadow()` without a blur, in an element that is scaled so that the shadow moves by a part of a pixel, is not supported")
+            }
+        }
+    }
+    .None
+}
+
+/// How far pixels before and after a pixel count for it, in columns and in rows.
+@derive(Copy, Eq, Show)
+priv struct Margin { left: i64, top: i64, right: i64, bottom: i64 }
+
+priv fn margin_of(functions: Vec<bvideo.contract.Filter>, scale: Spot) -> Margin {
+    let all = Margin { left: 0, top: 0, right: 0, bottom: 0 }
+    for f in functions {
+        let (deviation, x, y) = match f {
+            .Blur { deviation } => (deviation, 0i64, 0i64),
+            .DropShadow { offset, deviation, .. } => (deviation, way_of(offset.x, scale.x).0, way_of(offset.y, scale.y).0),
+            _ => continue,
+        }
+        let (across, down) = (reach_of_blur(deviation.to_f64() * scale.x), reach_of_blur(deviation.to_f64() * scale.y))
+        // One more for a move by parts of a pixel.
+        all = Margin {
+            left: all.left + std.num.max(x + across + 1, 0)
+            top: all.top + std.num.max(y + down + 1, 0)
+            right: all.right + std.num.max(across - x, 0)
+            bottom: all.bottom + std.num.max(down - y, 0)
+        }
+    }
+    all
+}
+
+/// `a` moved and larger on all sides, as far as it is on a surface of this size.
+priv fn spread_out(a: Area, x: i64, y: i64, across: i64, down: i64, width: u64, height: u64) -> Area {
+    let at: fn(u64, i64, u64) -> u64 = { v, by, most => std.num.clamp(v.to_i64() + by, 0, most.to_i64()).to_u64() }
+    Area { left: at(a.left, x - across, width), top: at(a.top, y - down, height), right: at(a.right, x + across + 1, width), bottom: at(a.bottom, y + down + 1, height) }
+}
+
+/// What `contents` needs while the functions change it: every pixel that has a colour in between.
+priv fn working_area(contents: Area, functions: Vec<bvideo.contract.Filter>, scale: Spot, width: u64, height: u64) -> Area {
+    let all = contents
+    for f in functions {
+        let (deviation, x, y) = match f {
+            .Blur { deviation } => (deviation, 0i64, 0i64),
+            .DropShadow { offset, deviation, .. } => (deviation, way_of(offset.x, scale.x).0, way_of(offset.y, scale.y).0),
+            _ => continue,
+        }
+        let (across, down) = (reach_of_blur(deviation.to_f64() * scale.x), reach_of_blur(deviation.to_f64() * scale.y))
+        let blurred = spread_out(all, 0, 0, across, down, width, height)
+        all = both(blurred, spread_out(all, x, y, across, down, width, height))
+    }
+    all
+}
+
+/// Draws the parts, each after those inside it, and changes them.
+priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> needs { std.tasks.Tasks } {
+    let made: Vec<Made> = []
+    for p in plan.parts {
+        let stride = p.width * 4
+        let top = p.contents.top
+        let drawn = Vec.filled<u8>(stride * (p.contents.bottom - top), 0)
+        std.tasks.par_for_chunks_mut(mut drawn, stride * BAND) { band, mut rows => draw_band(plan, p.steps, album, shadows, made, p.width, top + band * BAND, mut rows) }
+        let pixels = Vec.filled<u8>(size_of(p.working), 0)
+        copy_area(drawn, Area { left: 0, right: p.width, ..p.contents }, mut pixels, p.working, p.contents)
+        change(mut pixels, wide(p.working), p.functions, p.scale)
+        let kept = Vec.filled<u8>(size_of(p.kept), 0)
+        copy_area(pixels, p.working, mut kept, p.kept, common(p.working, p.kept))
+        made.push(Made { area: p.kept, bytes: move kept })
+    }
+    made
+}
+
+/// Copies the pixels of `part` from one picture to another. Each has the pixels of its area.
+priv fn copy_area(from: Vec<u8>, from_area: Area, mut to: Vec<u8>, to_area: Area, part: Area) {
+    if is_empty(part) { return }
+    for y in part.top..part.bottom {
+        let a = ((y - from_area.top) * wide(from_area) + part.left - from_area.left) * 4
+        let b = ((y - to_area.top) * wide(to_area) + part.left - to_area.left) * 4
+        for k in 0..wide(part) * 4 { to[b + k] = from[a + k] }
+    }
+}
+
+/// One function after the other. Colour functions that follow each other are rounded together.
+priv fn change(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.Filter>, scale: Spot) needs { std.tasks.Tasks } {
+    let colors: Vec<bvideo.contract.Filter> = []
+    for f in functions {
+        if !(f is .Blur { .. } | .DropShadow { .. }) {
+            colors.push(f)
+            continue
+        }
+        change_rows(mut pixels, width, colors)
+        colors.clear()
+        match f {
+            .Blur { deviation } => blur_pixels(mut pixels, width, 4, boxes_of(deviation.to_f64() * scale.x), boxes_of(deviation.to_f64() * scale.y)),
+            .DropShadow { offset, deviation, color } => {
+                let alpha = Vec.filled<u8>(pixels.len() / 4, 0)
+                for i in 0..alpha.len() { alpha[i] = pixels[i * 4 + 3] }
+                blur_pixels(mut alpha, width, 1, boxes_of(deviation.to_f64() * scale.x), boxes_of(deviation.to_f64() * scale.y))
+                put_shadow(mut pixels, alpha, width, way_of(offset.x, scale.x), way_of(offset.y, scale.y), color)
+            },
+            _ => {},
+        }
+    }
+    change_rows(mut pixels, width, colors)
+}
+
+priv fn change_rows(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.Filter>) needs { std.tasks.Tasks } {
+    if functions.is_empty() { return }
+    std.tasks.par_for_chunks_mut(mut pixels, width * 4 * BAND) { _, mut rows => change_colors(mut rows, functions, Span { from: 0, to: rows.len() / 4, ..NOTHING }) }
+}
+
+/// Blurs along the rows and then along the columns. Outside everything is clear. Each pixel has `channels` bytes.
+priv fn blur_pixels(mut pixels: Vec<u8>, width: u64, channels: u64, across: Option<Boxes>, down: Option<Boxes>) needs { std.tasks.Tasks } {
+    let stride = width * channels
+    if across is .Some(b) {
+        std.tasks.par_for_chunks_mut(mut pixels, stride * BAND) { _, mut rows => {
+            let line = Vec.filled<u64>(width + b.reach, 0)
+            for y in 0..rows.len() / stride {
+                for c in 0..channels { soften(mut rows, y * stride + c, channels, width, b, mut line) }
+            }
+        } }
+    }
+    if down is .Some(b) {
+        // The columns become rows, which are faster to read, and then rows again.
+        let height = pixels.len() / stride
+        let turned = Vec.filled<u8>(pixels.len(), 0)
+        std.tasks.par_for_chunks_mut(mut turned, height * channels * BAND) { chunk, mut columns => {
+            turn_over(pixels, width, height, channels, chunk * BAND, mut columns)
+            let line = Vec.filled<u64>(height + b.reach, 0)
+            for x in 0..columns.len() / (height * channels) {
+                for c in 0..channels { soften(mut columns, x * height * channels + c, channels, height, b, mut line) }
+            }
+        } }
+        std.tasks.par_for_chunks_mut(mut pixels, stride * BAND) { chunk, mut rows => turn_over(turned, height, width, channels, chunk * BAND, mut rows) }
+    }
+}
+
+/// Fills `out` with the columns of a picture from `first` on, one after the other.
+priv fn turn_over(pixels: Vec<u8>, width: u64, height: u64, channels: u64, first: u64, mut out: [u8]) {
+    let count = out.len() / (height * channels)
+    for y in 0..height {
+        for x in 0..count {
+            let (from, to) = ((y * width + first + x) * channels, (x * height + y) * channels)
+            for c in 0..channels { out[to + c] = pixels[from + c] }
+        }
+    }
+}
+
+/// Blurs `count` bytes that lie `step` apart. `line` has room for them and the reach.
+priv fn soften(mut bytes: [u8], start: u64, step: u64, count: u64, b: Boxes, mut line: Vec<u64>) {
+    let some = 0u64
+    for i in 0..count {
+        line[i] = bytes[start + i * step].to_u64()
+        some = some | line[i]
+    }
+    if some == 0 { return }
+    for i in count..line.len() { line[i] = 0 }
+    let total = 1u64
+    for size in b.sizes {
+        total *= size
+        // Sums from the start, and then the difference of two of them. Each box ends at its own pixel, so all three together
+        // move the line by the reach.
+        for i in 1..line.len() { line[i] += line[i - 1] }
+        for back in 0..(if line.len() > size { line.len() - size } else { 0 }) {
+            let i = line.len() - 1 - back
+            line[i] -= line[i - size]
+        }
+    }
+    for i in 0..count { bytes[start + i * step] = ((line[i + b.reach] + total / 2) / total).to_u8() }
+}
+
+/// Puts `alpha`, moved and in one colour, under the pixels.
+priv fn put_shadow(mut pixels: Vec<u8>, alpha: Vec<u8>, width: u64, across: (i64, f64), down: (i64, f64), color: bvideo.contract.Color) needs { std.tasks.Tasks } {
+    let height = alpha.len() / width
+    let ((dx, fx), (dy, fy)) = (across, down)
+    let parts = [color.r.to_f64(), color.g.to_f64(), color.b.to_f64(), color.a.to_f64()]
+    let weights = [(0i64, 0i64, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)]
+    std.tasks.par_for_chunks_mut(mut pixels, width * 4 * BAND) { chunk, mut rows => {
+        for i in 0..rows.len() / 4 {
+            let k = i * 4
+            let above = rows[k + 3]
+            if above == 255 { continue }
+            let (x, y) = ((i % width).to_i64() - dx, (chunk * BAND + i / width).to_i64() - dy)
+            let v = 0.0
+            for (left, up, weight) in weights {
+                let (px, py) = (x - left, y - up)
+                if weight > 0.0 && px >= 0 && py >= 0 && px < width.to_i64() && py < height.to_i64() { v += weight * alpha[py.to_u64() * width + px.to_u64()].to_f64() }
+            }
+            if v == 0.0 { continue }
+            for c in 0..4u64 { rows[k + c] = (rows[k + c].to_u32() + mul255(to_byte(v * parts[c]).to_u32(), 255 - above.to_u32())).to_u8() }
+        }
+    } }
+}

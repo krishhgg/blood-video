@@ -7,8 +7,10 @@
 // pixel has another colour. The parts of a drawing are written as in capture_layers.mjs, with one more:
 //
 //   filter saturate 0.6 brightness 1.1    end
+//   filter blur 3 drop-shadow 0,4,3,0,0,0,0.5    end    (x, y, deviation, and the colour)
 //
-// `node capture_filters.mjs SEED` records 400 random cases in place of the list. With CONTROL=1 each
+// `node capture_filters.mjs blurs` records blurs.png and blurs.tsv, with the functions that read other pixels too.
+// `node capture_filters.mjs SEED` records 400 random cases in place of the list. With BLUR=1 they have blurs and shadows too. With CONTROL=1 each
 // function is `brightness 1`, which changes nothing: what differs then does not come from the filter. The stored files are from Linux x86-64.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -52,13 +54,37 @@ const list = () => [
   }).flatMap(([name, make]) => both(name, make)),
 ];
 
+const BLURS = ["blur 0", "blur 0.6", "blur 1", "blur 2.4", "blur 7", "blur 40", "drop-shadow 0,0,0,0,0,0,1", "drop-shadow 5,5,0,0,0,0,1", "drop-shadow -3,2,0,255,61,46,0.8", "drop-shadow 0.6,3.3,0,0,0,0,1", "drop-shadow -0.4,-2.5,1,0,0,0,1",
+  "drop-shadow 0,8,6,0,0,0,0.4", "drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06", "drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1", "drop-shadow 60,0,2,0,0,0,1", "grayscale 1 blur 2", "drop-shadow 0,3,2,0,170,255,1 saturate 0.3", "brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1"];
+const SMALL = "fill 16 12 20 14 200,40,90,1 0";
+const blurred = ["blur 2.4", "drop-shadow 4,3,1.5,0,0,0,0.6"];
+const blurs = () => [
+  ...BLURS.flatMap((f) => [[`fill, ${f}`, `filter ${f};${SMALL};end`], [`image, ${f}`, `filter ${f};${NOISE};end`], [`two fills, ${f}`, `filter ${f};${A};${OVER};end`]]),
+  ...Object.entries({
+    "alone in an opacity": (f) => `group 0.6;${f};${SMALL};end;end`, "opacity around, two": (f) => `group 0.6;${f};${A};end;${f};${OVER};end;end`, "opacity inside": (f) => `${f};group 0.6;${A};${OVER};end;end`,
+    "clip around": (f) => `clip 18 14 30 22 0;${f};${A};${OVER};end;end`, "clip inside": (f) => `${f};clip 18 14 16 12 0;${A};${OVER};end;end`, "round clip around": (f) => `clip 10 9 30 24 9;${f};${NOISE};end;end`, "clip between pixels inside": (f) => `move 1 0 0 1 0.3 0.4;${f};clip 18 14 16 12 0;${A};${OVER};end;end;end`,
+    "blur in a blur": (f) => `${f};${A};filter blur 1.5;${OVER};end;end`, "filter in a blur": (f) => `${f};${A};filter grayscale 1;${OVER};end;end`, "blur in a filter": (f) => `filter grayscale 1;${f};${A};end;${OVER};end`,
+    "outside on the left": (f) => `${f};fill -22 10 20 20 200,40,90,1 0;fill -5 25 7 9 0,90,200,1 0;end`, "outside on the right and below": (f) => `${f};fill 53 10 20 20 200,40,90,1 0;fill 20 45 9 9 0,90,200,1 0;end`, "outside of a clip": (f) => `clip 20 10 30 25 0;${f};fill 2 12 16 20 200,40,90,1 0;end;end`,
+    "turned inside": (f) => `${f};move ${TURNED};${SMALL};end;end`, "moved": (f) => `move 1 0 0 1 0.3 0.4;${f};${NOISE};end;end`, "moved, two": (f) => `move 1 0 0 1 -0.7 0.5;${f};${A};${OVER};end;end`,
+    "scaled": (f) => `move 1.3 0 0 1.3 -4 -3;${f};${SMALL};end;end`, "scaled, image": (f) => `move 1.3 0 0 1.3 -4 -3;${f};${NOISE};end;end`, "smaller": (f) => `move 0.7 0 0 0.7 4 3;${f};${NOISE};end;end`, "stretched": (f) => `move 0.7 0 0 1.2 3 -3;${f};${A};${OVER};end;end`, "without a size": (f) => `move 0 0 0 0 20 20;${f};${SMALL};end;end`,
+    "text": (f) => `${f};text 6 28 20 200,40,90,1 Hago;end`, "round fill": (f) => `${f};fill 12 10 28 20 200,40,90,1 7;end`,
+  }).flatMap(([name, make]) => blurred.map((f) => [`${name}, ${f}`, make(`filter ${f}`)])),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
   const below = (n) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return Math.floor((s / 4294967296) * n); };
   const pick = (a) => a[below(a.length)];
   const color = () => `${below(256)},${below(256)},${below(256)},${pick([1, 1, 0.75, 0.4, 0.1])}`;
-  const value = () => { const kind = pick(["brightness", "grayscale", "saturate"]); return `${kind} ${(below(101) / (kind === "grayscale" ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`; };
+  const part = (from, to) => +(from + below(1001) / 1000 * (to - from)).toFixed(1);
+  const value = () => {
+    const kind = pick(process.env.BLUR ? ["brightness", "grayscale", "saturate", "blur", "drop-shadow", "drop-shadow"] : ["brightness", "grayscale", "saturate"]);
+    if (kind === "blur") return `blur ${part(0, 6)}`;
+    // Always with a blur, because a scale could else move it by a part of a pixel.
+    if (kind === "drop-shadow") return `drop-shadow ${part(-8, 8)},${part(-8, 8)},${part(1, 6)},${color()}`;
+    return `${kind} ${(below(101) / (kind === "grayscale" ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`;
+  };
   const thing = () => { const [x, y, w, h] = [below(30), below(24), 6 + below(30), 6 + below(24)]; return pick([`fill ${x} ${y} ${w} ${h} ${color()} 0`, `run ${x} ${y} ${w} ${h} ${color()} ${color()}`, `image ${x} ${y} 37 24 alpha`, `image ${x - 9} ${y - 9} ${w + 12} ${h + 12} even`, `fill ${x} ${y} ${w} ${h} ${color()} ${below(6)}`, `text ${x} ${y + 14} 20 ${color()} Hago`]); };
   const around = () => pick([null, null, () => `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} 0`, () => `group 0.${1 + below(9)}`, () => `move 1 0 0 1 ${below(12)} ${below(8)}`, () => `move 1.${below(6)} 0 0 1.${below(6)} -4 -3`]);
   return Array.from({ length: 400 }, (_, i) => {
@@ -68,11 +94,18 @@ const random = (seed) => {
     return [`random ${seed} ${i}`, parts.filter(Boolean).join(";")];
   });
 };
-const cases = process.argv[2] ? random(Number(process.argv[2])) : list();
+const wanted = process.argv[2];
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : random(Number(wanted));
 
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
+const values = (name, value) => {
+  if (name === "blur") return `${value}px`;
+  if (name !== "drop-shadow") return value;
+  const v = value.split(",");
+  return `${v[0]}px ${v[1]}px ${v[2]}px rgba(${v.slice(3)})`;
+};
 const html = (drawing) => drawing.split(";").map((part) => {
   const [kind, ...v] = part.split(" ");
   switch (kind) {
@@ -83,7 +116,7 @@ const html = (drawing) => drawing.split(";").map((part) => {
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
-    case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${v[i + 1]})`)).join(" ")}`);
+    case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
     case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
     // Inside, everything still counts from the corner of the page. A clip is two boxes, so its end closes two.
     case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
@@ -110,6 +143,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = process.argv[2] ? `filters-${process.argv[2]}` : "filters";
+const name = !wanted ? "filters" : wanted === "blurs" ? "blurs" : `filters-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

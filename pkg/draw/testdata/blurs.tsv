@@ -1,0 +1,100 @@
+fill, blur 0	filter blur 0;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 0	filter blur 0;image 8 8 37 24 alpha;end
+two fills, blur 0	filter blur 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, blur 0.6	filter blur 0.6;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 0.6	filter blur 0.6;image 8 8 37 24 alpha;end
+two fills, blur 0.6	filter blur 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, blur 1	filter blur 1;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 1	filter blur 1;image 8 8 37 24 alpha;end
+two fills, blur 1	filter blur 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, blur 2.4	filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 2.4	filter blur 2.4;image 8 8 37 24 alpha;end
+two fills, blur 2.4	filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, blur 7	filter blur 7;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 7	filter blur 7;image 8 8 37 24 alpha;end
+two fills, blur 7	filter blur 7;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, blur 40	filter blur 40;fill 16 12 20 14 200,40,90,1 0;end
+image, blur 40	filter blur 40;image 8 8 37 24 alpha;end
+two fills, blur 40	filter blur 40;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 0,0,0,0,0,0,1	filter drop-shadow 0,0,0,0,0,0,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 0,0,0,0,0,0,1	filter drop-shadow 0,0,0,0,0,0,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow 0,0,0,0,0,0,1	filter drop-shadow 0,0,0,0,0,0,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 5,5,0,0,0,0,1	filter drop-shadow 5,5,0,0,0,0,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 5,5,0,0,0,0,1	filter drop-shadow 5,5,0,0,0,0,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow 5,5,0,0,0,0,1	filter drop-shadow 5,5,0,0,0,0,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow -3,2,0,255,61,46,0.8	filter drop-shadow -3,2,0,255,61,46,0.8;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow -3,2,0,255,61,46,0.8	filter drop-shadow -3,2,0,255,61,46,0.8;image 8 8 37 24 alpha;end
+two fills, drop-shadow -3,2,0,255,61,46,0.8	filter drop-shadow -3,2,0,255,61,46,0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 0.6,3.3,0,0,0,0,1	filter drop-shadow 0.6,3.3,0,0,0,0,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 0.6,3.3,0,0,0,0,1	filter drop-shadow 0.6,3.3,0,0,0,0,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow 0.6,3.3,0,0,0,0,1	filter drop-shadow 0.6,3.3,0,0,0,0,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow -0.4,-2.5,1,0,0,0,1	filter drop-shadow -0.4,-2.5,1,0,0,0,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow -0.4,-2.5,1,0,0,0,1	filter drop-shadow -0.4,-2.5,1,0,0,0,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow -0.4,-2.5,1,0,0,0,1	filter drop-shadow -0.4,-2.5,1,0,0,0,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 0,8,6,0,0,0,0.4	filter drop-shadow 0,8,6,0,0,0,0.4;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 0,8,6,0,0,0,0.4	filter drop-shadow 0,8,6,0,0,0,0.4;image 8 8 37 24 alpha;end
+two fills, drop-shadow 0,8,6,0,0,0,0.4	filter drop-shadow 0,8,6,0,0,0,0.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06	filter drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06	filter drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06;image 8 8 37 24 alpha;end
+two fills, drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06	filter drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1	filter drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1	filter drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1	filter drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 60,0,2,0,0,0,1	filter drop-shadow 60,0,2,0,0,0,1;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 60,0,2,0,0,0,1	filter drop-shadow 60,0,2,0,0,0,1;image 8 8 37 24 alpha;end
+two fills, drop-shadow 60,0,2,0,0,0,1	filter drop-shadow 60,0,2,0,0,0,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, grayscale 1 blur 2	filter grayscale 1 blur 2;fill 16 12 20 14 200,40,90,1 0;end
+image, grayscale 1 blur 2	filter grayscale 1 blur 2;image 8 8 37 24 alpha;end
+two fills, grayscale 1 blur 2	filter grayscale 1 blur 2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, drop-shadow 0,3,2,0,170,255,1 saturate 0.3	filter drop-shadow 0,3,2,0,170,255,1 saturate 0.3;fill 16 12 20 14 200,40,90,1 0;end
+image, drop-shadow 0,3,2,0,170,255,1 saturate 0.3	filter drop-shadow 0,3,2,0,170,255,1 saturate 0.3;image 8 8 37 24 alpha;end
+two fills, drop-shadow 0,3,2,0,170,255,1 saturate 0.3	filter drop-shadow 0,3,2,0,170,255,1 saturate 0.3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1	filter brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1;fill 16 12 20 14 200,40,90,1 0;end
+image, brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1	filter brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1;image 8 8 37 24 alpha;end
+two fills, brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1	filter brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+alone in an opacity, blur 2.4	group 0.6;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+alone in an opacity, drop-shadow 4,3,1.5,0,0,0,0.6	group 0.6;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 16 12 20 14 200,40,90,1 0;end;end
+opacity around, two, blur 2.4	group 0.6;filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;end;filter blur 2.4;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity around, two, drop-shadow 4,3,1.5,0,0,0,0.6	group 0.6;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;end;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, blur 2.4	filter blur 2.4;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, blur 2.4	clip 18 14 30 22 0;filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, drop-shadow 4,3,1.5,0,0,0,0.6	clip 18 14 30 22 0;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, blur 2.4	filter blur 2.4;clip 18 14 16 12 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;clip 18 14 16 12 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, blur 2.4	clip 10 9 30 24 9;filter blur 2.4;image 8 8 37 24 alpha;end;end
+round clip around, drop-shadow 4,3,1.5,0,0,0,0.6	clip 10 9 30 24 9;filter drop-shadow 4,3,1.5,0,0,0,0.6;image 8 8 37 24 alpha;end;end
+clip between pixels inside, blur 2.4	move 1 0 0 1 0.3 0.4;filter blur 2.4;clip 18 14 16 12 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+clip between pixels inside, drop-shadow 4,3,1.5,0,0,0,0.6	move 1 0 0 1 0.3 0.4;filter drop-shadow 4,3,1.5,0,0,0,0.6;clip 18 14 16 12 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end;end
+blur in a blur, blur 2.4	filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;filter blur 1.5;fill 14 10 26 20 250,240,60,0.45 0;end;end
+blur in a blur, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;filter blur 1.5;fill 14 10 26 20 250,240,60,0.45 0;end;end
+filter in a blur, blur 2.4	filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;filter grayscale 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+filter in a blur, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;filter grayscale 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+blur in a filter, blur 2.4	filter grayscale 1;filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;end;fill 14 10 26 20 250,240,60,0.45 0;end
+blur in a filter, drop-shadow 4,3,1.5,0,0,0,0.6	filter grayscale 1;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;end;fill 14 10 26 20 250,240,60,0.45 0;end
+outside on the left, blur 2.4	filter blur 2.4;fill -22 10 20 20 200,40,90,1 0;fill -5 25 7 9 0,90,200,1 0;end
+outside on the left, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;fill -22 10 20 20 200,40,90,1 0;fill -5 25 7 9 0,90,200,1 0;end
+outside on the right and below, blur 2.4	filter blur 2.4;fill 53 10 20 20 200,40,90,1 0;fill 20 45 9 9 0,90,200,1 0;end
+outside on the right and below, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 53 10 20 20 200,40,90,1 0;fill 20 45 9 9 0,90,200,1 0;end
+outside of a clip, blur 2.4	clip 20 10 30 25 0;filter blur 2.4;fill 2 12 16 20 200,40,90,1 0;end;end
+outside of a clip, drop-shadow 4,3,1.5,0,0,0,0.6	clip 20 10 30 25 0;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 2 12 16 20 200,40,90,1 0;end;end
+turned inside, blur 2.4	filter blur 2.4;move 0.96 0.28 -0.28 0.96 6 -2;fill 16 12 20 14 200,40,90,1 0;end;end
+turned inside, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;move 0.96 0.28 -0.28 0.96 6 -2;fill 16 12 20 14 200,40,90,1 0;end;end
+moved, blur 2.4	move 1 0 0 1 0.3 0.4;filter blur 2.4;image 8 8 37 24 alpha;end;end
+moved, drop-shadow 4,3,1.5,0,0,0,0.6	move 1 0 0 1 0.3 0.4;filter drop-shadow 4,3,1.5,0,0,0,0.6;image 8 8 37 24 alpha;end;end
+moved, two, blur 2.4	move 1 0 0 1 -0.7 0.5;filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+moved, two, drop-shadow 4,3,1.5,0,0,0,0.6	move 1 0 0 1 -0.7 0.5;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled, blur 2.4	move 1.3 0 0 1.3 -4 -3;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+scaled, drop-shadow 4,3,1.5,0,0,0,0.6	move 1.3 0 0 1.3 -4 -3;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 16 12 20 14 200,40,90,1 0;end;end
+scaled, image, blur 2.4	move 1.3 0 0 1.3 -4 -3;filter blur 2.4;image 8 8 37 24 alpha;end;end
+scaled, image, drop-shadow 4,3,1.5,0,0,0,0.6	move 1.3 0 0 1.3 -4 -3;filter drop-shadow 4,3,1.5,0,0,0,0.6;image 8 8 37 24 alpha;end;end
+smaller, blur 2.4	move 0.7 0 0 0.7 4 3;filter blur 2.4;image 8 8 37 24 alpha;end;end
+smaller, drop-shadow 4,3,1.5,0,0,0,0.6	move 0.7 0 0 0.7 4 3;filter drop-shadow 4,3,1.5,0,0,0,0.6;image 8 8 37 24 alpha;end;end
+stretched, blur 2.4	move 0.7 0 0 1.2 3 -3;filter blur 2.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+stretched, drop-shadow 4,3,1.5,0,0,0,0.6	move 0.7 0 0 1.2 3 -3;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+without a size, blur 2.4	move 0 0 0 0 20 20;filter blur 2.4;fill 16 12 20 14 200,40,90,1 0;end;end
+without a size, drop-shadow 4,3,1.5,0,0,0,0.6	move 0 0 0 0 20 20;filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 16 12 20 14 200,40,90,1 0;end;end
+text, blur 2.4	filter blur 2.4;text 6 28 20 200,40,90,1 Hago;end
+text, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;text 6 28 20 200,40,90,1 Hago;end
+round fill, blur 2.4	filter blur 2.4;fill 12 10 28 20 200,40,90,1 7;end
+round fill, drop-shadow 4,3,1.5,0,0,0,0.6	filter drop-shadow 4,3,1.5,0,0,0,0.6;fill 12 10 28 20 200,40,90,1 7;end

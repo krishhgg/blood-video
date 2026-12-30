@@ -71,6 +71,10 @@ pub enum Filter {
     Grayscale { amount: f32 },
     /// From 0 for grey over 1 for no change to more. At least 0.
     Saturate { amount: f32 },
+    /// A blur with this standard deviation, which is at least 0.
+    Blur { deviation: f32 },
+    /// The alpha of the contents, blurred, moved and in one colour, under the contents.
+    DropShadow { offset: Point, deviation: f32, color: Color },
 }
 
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
@@ -492,7 +496,9 @@ priv fn check_filter(f: Filter, at: u64) -> () fails { Error } {
     let valid = match f {
         .Brightness { amount } | .Saturate { amount } => amount >= 0.0,
         .Grayscale { amount } => amount >= 0.0 && amount <= 1.0,
+        .Blur { deviation } | .DropShadow { deviation, .. } => deviation >= 0.0,
     }
+    if f is .DropShadow { color, .. } { check_color(color, at)? }
     if !valid { fail invalid(at, "the amount of a filter is out of range") }
 }
 
@@ -610,6 +616,13 @@ priv fn put_filter(mut out: std.bytes.Bytes, f: Filter) -> () fails { Error } {
         .Brightness { amount } => (1u8, amount),
         .Grayscale { amount } => (2u8, amount),
         .Saturate { amount } => (3u8, amount),
+        .Blur { deviation } => (4u8, deviation),
+        .DropShadow { offset, deviation, color } => {
+            out.push_byte(5)
+            put_point(mut out, offset)?
+            put_f32(mut out, deviation)?
+            return put_color(mut out, color)?
+        },
     }
     out.push_byte(kind)
     put_f32(mut out, amount)?
@@ -621,6 +634,12 @@ priv fn get_filter(mut r: std.bytes.Reader) -> Filter fails { Error } {
         1 => Filter.Brightness { amount: get_f32(mut r)? },
         2 => Filter.Grayscale { amount: get_f32(mut r)? },
         3 => Filter.Saturate { amount: get_f32(mut r)? },
+        4 => Filter.Blur { deviation: get_f32(mut r)? },
+        5 => {
+            let offset = get_point(mut r)?
+            let deviation = get_f32(mut r)?
+            Filter.DropShadow { offset, deviation, color: get_color(mut r)? }
+        },
         _ => fail invalid(at, "unknown filter function"),
     }
 }

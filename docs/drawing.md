@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, and groups with the colour functions of `filter`.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images and opacity layers.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -24,6 +24,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
+- **Filters.** The pictures of the groups with a blur or a drop shadow may take 512 MiB in one list (`MAX_FILTER_BYTES`), with the memory that is needed while they are made. A full one of 1920 by 1080 px takes 8 MB, and three times that for a moment. At most 16 may be inside each other. More fails with `TooManyFilters`.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -90,7 +91,9 @@ What counts as a drawing or a group inside:
 
 ### Filters
 
-[The contract](contracts/display-list.md#filters) has the formulas and the rounding. A filter is always a layer, also around one drawing, and it counts in the limit for [layers](#limits). The layer holds 32 rows at a time, like any other, because each pixel depends only on itself.
+[The contract](contracts/display-list.md#filters) has the formulas and the rounding. A filter that only changes colours is always a layer, also around one drawing, and it counts in the limit for [layers](#limits). The layer holds 32 rows at a time, like any other, because each pixel depends only on itself.
+
+A blur and a drop shadow read other pixels too. So their contents become a picture before the bands are drawn, as far as something of it can be seen. That picture is made by all workers, and has the same bytes with any number of them.
 
 `capture_filters.mjs` records 119 drawings over noise on Linux x86-64: each function alone and with others, around one thing or several, and with an opacity, a clip, a transform or another filter around it or in it. 89 of them are within 2 steps of 255 in every pixel. The other 30 have a text, a round corner, a turned edge, a gradient or a stretched image. These differ a little also without a filter, and a function that makes colours stronger makes that difference larger. The largest is 39 steps, at the edge of a letter, and the lowest SSIM is 0.9993.
 
@@ -100,7 +103,15 @@ What counts as a drawing or a group inside:
 - **The SSIM is at least 0.99,** or that without the filter is lower too. This holds for all 400. The lowest is 0.9986.
 - The largest difference is 64 steps with the filters, in a stretched image that they make much stronger, and 51 without, at letters.
 
-**Where these rules come from.** The formulas are those of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents). Read from recordings, each against other forms: that alpha is divided out of colours that are rounded already, that each function is limited to 0 to 1 and not rounded, that a filter always makes a layer, and that this layer is blended to the nearest step and not down.
+`node pkg/draw/testdata/capture_filters.mjs blurs` records 100 more on Linux x86-64: `blur()` and `drop-shadow()` with several sizes, around fills, images and texts, at the edge of the picture, in clips, groups and scales, and in each other. 95 are within 2 steps in every pixel. A text is up to 48 steps off, two round clips 5 and 11 and a turned box 3, all at edges that differ also without a filter. One image with two shadows in a row is 3 steps off.
+
+400 random drawings with blurs, drop shadows and colour functions (`BLUR=1`, seed 4713) were recorded in the same two ways as those above, and with the same bounds, also written down before. **They miss both bounds:**
+
+- 276 are within 2 steps without the filters. With them, **40 are beyond the bound,** 37 of these with a drop shadow. 30 are 3 steps off and seven 4 or 5, in single pixels anywhere in the group. We found no rule that is better.
+- **Three are 12, 14 and 34 steps off,** in single rows or columns of an image that is scaled inside of the group. A place in the image lies there exactly between two weights, as in [Known differences](#known-differences), and the last digit decides. 53 other drawings with a scaled image do not have this.
+- The SSIM is at least 0.997, but for one with 0.9848. That one has no blur or shadow: `saturate()` three times makes differences between its colours up to 24 times stronger, and it is 7 steps off at most. Above 10 times there is a [warning](css.md#painting).
+
+**Where these rules come from.** The formulas are those of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), also the three averages of a blur and their sizes. Read from recordings, each against other forms: that alpha is divided out of colours that are rounded already, that each function is limited to 0 to 1 and not rounded, that a filter always makes a layer, that a layer whose colours are changed is blended to the nearest step, how often a blur is rounded, and that the move of a shadow goes down to a whole px before the scale. The limits, and which blurs are refused, are our own choice.
 
 ### Clips
 
