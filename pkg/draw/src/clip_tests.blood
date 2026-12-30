@@ -428,6 +428,48 @@ test "a warning for a clip covers any number of transforms, and moves that cance
     assert unsure_clip_steps(clip, outside, 100, 100) == 0
 }
 
+test "a warning for a clip does not trust sizes that an f32 cannot hold" {
+    // 50 pairs of transforms, each exactly the identity, inside of a scale by 1 - 1/2^24. The top is exactly at a little
+    // less than 10.125, but the sizes on the way overflow even an `f64`.
+    let k = 1048576.0f32
+    let matrix: fn(f32, f32, f32, f32) -> bvideo.contract.Transform = { a, b, c, d => bvideo.contract.Transform { a, b, c, d, e: 0.0, f: 0.0 } }
+    let open: Vec<bvideo.contract.Transform> = [matrix(1.0 - 1.0 / 16777216.0, 0.0, 0.0, 1.0 - 1.0 / 16777216.0)]
+    for _ in 0..50u64 {
+        open.push(matrix(1.0, 1.0, 1.0, 1.0 + 1.0 / k))
+        open.push(matrix(k + 1.0, -k, -k, k))
+    }
+    let clip = rounded(box(1.0, 10.125, 40.0, 10.0), 0.0, 0.0, 0.0, 0.0)
+    assert unsure_clip_steps(clip, open, 100, 100) == 255
+    // With fewer pairs the sizes are finite, and first too large for an `f32` only. With none the place is all that counts.
+    for pairs in 1..50u64 { assert unsure_clip_steps(clip, open[0..1 + pairs * 2].to_vec(), 100, 100) == 255 }
+    // A quarter of a row, and 1/256 px of the column at the right end, which goes to a whole pixel if all sides can.
+    assert unsure_clip_steps(clip, [open[0]], 100, 100) == 65
+    // The same if only one or two transforms are open.
+    let huge = rounded(box(0.0, 0.0, 1e30, 1e30), 0.0, 0.0, 0.0, 0.0)
+    let grow = matrix(1e10, 0.0, 0.0, 1e10)
+    assert unsure_clip_steps(huge, [grow], 100, 100) == 255
+    assert unsure_clip_steps(huge, [grow, matrix(1.0, 0.0, 0.0, 1.0)], 100, 100) == 255
+}
+
+priv fn round_clip(r: bvideo.contract.Rect, radius: f32) -> bvideo.contract.Command { .PushClip { shape: rounded(r, radius, radius, radius, radius) } }
+
+test "a clip whose sides an f32 cannot hold is refused if they are rounded as one" {
+    provide { std.tasks.PoolTasks } {
+        let grow = transform(bvideo.contract.Transform { a: 1e10, b: 0.0, c: 0.0, d: 1e10, e: 0.0, f: 0.0 })
+        let same = transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        for (x, y, w, h) in [(0.0f32, 0.0f32, 1e30f32, 1.0f32), (0.0, 0.0, 1.0, 1e30), (-1e30, 0.0, 1.0, 1.0), (0.0, -1e30, 1.0, 1.0)] {
+            let r = box(x, y, w, h)
+            assert problem(small(4, 4, [grow.clone(), same.clone(), round_clip(r, 0.0), .PopClip, .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 2 })
+            // One transform by itself and round corners do not need the `f32`.
+            assert problem(small(4, 4, [grow.clone(), round_clip(r, 0.0), .PopClip, .PopTransform])) == .None
+            assert problem(small(4, 4, [grow.clone(), same.clone(), round_clip(r, 0.25), .PopClip, .PopTransform, .PopTransform])) == .None
+        }
+        // Up to there it is drawn, and covers the picture.
+        let seen = draw_once(small(4, 4, [grow, same, round_clip(box(-1e28, -1e28, 2e28, 2e28), 0.0), fill(box(0.0, 0.0, 1.0, 1.0), 0xffffff), .PopClip, .PopTransform, .PopTransform]), [])?
+        assert seen.bytes.all { v => v == 255 }
+    }
+}
+
 test "a warning for a clip tells what can change" {
     let steps: fn(bvideo.contract.Rect, [f64; 6], bool) -> u32 = { r, m, nested => unsure_clip_steps(rounded(r, 0.0, 0.0, 0.0, 0.0), opened(m, nested), 100, 100) }
     let moved: fn(f64, f64) -> [f64; 6] = { x, y => [1.0, 0.0, 0.0, 1.0, x, y] }

@@ -154,7 +154,17 @@ priv fn sides_of_clip(sides: [f64; 4], quarters: [f64; 4]) -> [f64; 4] {
     [(sides[0] * 256.0).floor() / 256.0, quarters[1], (sides[2] * 256.0).floor() / 256.0, quarters[3]]
 }
 
-/// From the size of `v` to the next `f32`.
+/// Whether an `f32` can hold `v` and has a next one after it. False if `v` is not a number.
+priv fn fits_f32(v: f64) -> bool { v.to_f32().abs() < std.f32.from_bits(0x7f7f_ffff) }
+
+/// Whether `outline_of_clip` can round the places of a clip on the surface. Under nested transforms it needs the next `f32`.
+priv fn is_in_reach(r: Frame, m: Matrix, nested: bool) -> bool {
+    if !(nested && is_axial(m) && is_box(r.radii)) { return true }
+    let (p, q) = (place(m, r.from), place(m, r.to))
+    fits_f32(p.x) && fits_f32(p.y) && fits_f32(q.x) && fits_f32(q.y)
+}
+
+/// From the size of `v` to the next `f32`. Not a number if `v` does not fit.
 priv fn step_of_clip(v: f64) -> f64 {
     let size = v.to_f32().abs()
     std.f32.from_bits(size.to_bits() + 1).to_f64() - size.to_f64()
@@ -169,7 +179,8 @@ priv fn step_of_clip(v: f64) -> f64 {
 /// corners counts with its straight sides. For one that is turned this is 0.
 ///
 /// `open` has all open transforms, the outermost first. How near a side has to be depends on their number and on how large
-/// the places are on the way: also moves that cancel each other out count with their size. The picture has `width` by
+/// the places are on the way: also moves that cancel each other out count with their size. If one of them is too large for an
+/// `f32`, the answer is 255. The picture has `width` by
 /// `height` pixels. This does not know what the clip cuts off, or which other clips hide its edge.
 pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>, width: u32, height: u32) -> u32 {
     match doubt_of(shape, open) {
@@ -220,17 +231,22 @@ priv fn largest_on_the_way(open: Vec<bvideo.contract.Transform>, p: Spot) -> Spo
     at
 }
 
-/// How far the rounding to `f32` after each step can move a place, if no number on the way is above `largest`.
+/// How far the rounding to `f32` after each step can move a place, if no number on the way is above `largest`. No limit is
+/// known if `largest` does not fit in an `f32`: then the result is above everything, or not a number.
 priv fn rounding_of(largest: f64, transforms: u64) -> f64 {
     if transforms <= 1 { return UNSURE_ONE * step_of_clip(largest) }
     if transforms <= 3 { return UNSURE_MORE * step_of_clip(largest) }
-    // One rounding moves it by at most 1/2^24 of that. We allow eight for each transform: an element goes to its place and to
-    // its origin, is scaled, and goes back, each with a product and a sum.
-    largest * transforms.to_f64() * 8.0 / 16777216.0
+    // One rounding changes a number by at most 1/2^24 of it, and `n` of them by at most `n u / (1 - n u)`. We allow eight for
+    // each transform: three moves with a sum each, to the place, to the origin and back, a matrix with a product and two
+    // sums, and one for a number of the matrix and one for a number of a move, as they come from the page.
+    let share = transforms.to_f64() * 8.0 / 16777216.0
+    largest * share / (1.0 - share)
 }
 
 /// The most that one of these pixels can differ.
 priv fn most_change(d: Doubt, columns: Vec<f64>, rows: Vec<f64>) -> u32 {
+    // Before anything is compared.
+    if (d.away.any { v => !(v < std.f64.INFINITY) }) { return 255 }
     if columns.is_empty() || rows.is_empty() { return 0 }
     let most = 0.0f64
     for i in 0..4u64 {
