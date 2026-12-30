@@ -367,7 +367,7 @@ export function settleFont(id: number, error: string | null): boolean {
 /** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
 let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
 
-class FontFace {
+export class FontFace {
   static {
     readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
   }
@@ -446,7 +446,7 @@ function changeFaces(change: () => void): void {
 /** Fonts that text may use, in the order in which the project added them. */
 export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
-const fontSet = {
+export const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
   add(face: FontFace) {
     const isNew = !faces.has(face);

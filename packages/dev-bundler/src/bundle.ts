@@ -10,6 +10,8 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { type LockedFamily, readFontLock } from "./font-lock.ts";
+import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { loaderOf, readable } from "./loader.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
@@ -126,6 +128,8 @@ interface Context {
   assets: Map<string, Asset>;
   /** Assets that stylesheets use. esbuild does not list them as inputs. */
   styleAssets: Import[];
+  /** From the font lock file of the project. */
+  fonts: LockedFamily[];
 }
 
 const TAILWIND = {
@@ -134,7 +138,7 @@ const TAILWIND = {
   fix: "Compile the stylesheet with the Tailwind command line tool and import the result.",
 } as const;
 
-function redirects({ root, publicFolder, api, own, assets, styleAssets }: Context): esbuild.Plugin {
+function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
     const file = realPath(path);
@@ -151,11 +155,13 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       build.onResolve({ filter: /^(remotion|@remotion)(\/|$)/ }, ({ path }) => {
         const file = Object.hasOwn(api.provides, path) ? api.provides[path] : undefined;
         if (file !== undefined) return useOwn(file);
+        const font = api.googleFont === undefined ? null : googleFontPath(path, fonts);
+        if (font !== null) return { path: font, namespace: OWN };
         return failure({
           code: "remotionImport",
           feature: path,
           message: "this import is not supported",
-          fix: `Remove this import or replace what it does. Supported imports: ${Object.keys(api.provides).sort(byText).join(", ")}.`,
+          fix: `Remove this import or replace what it does. Supported imports: ${[...Object.keys(api.provides), ...(api.googleFont === undefined ? [] : ["@remotion/google-fonts/ and a family, such as Inter"])].sort(byText).join(", ")}.`,
         });
       });
 
@@ -192,13 +198,14 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       // Everything our own files import stays in our namespace.
       build.onResolve({ filter: /.*/, namespace: OWN }, async ({ path, kind, resolveDir, pluginData }) => {
         if (pluginData === RESOLVING) return undefined;
-        if (path === api.reactDom) return useOwn(path);
+        if (path === api.reactDom || path === api.googleFont) return useOwn(path);
         const found = await build.resolve(path, { kind, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
       build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
       build.onLoad({ filter: /^react-dom$/, namespace: OWN }, () => ({ contents: reactDomFile(api.reactDom), resolveDir: api.folder }));
+      build.onLoad({ filter: /^google-font\//, namespace: OWN }, ({ path }) => ({ contents: googleFontModule(path, fonts, api.googleFont!, (file) => useAsset(join(root, file))), resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
@@ -261,7 +268,7 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:(entry|keyed-jsx|react-dom)$)/.test(input);
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx|react-dom)$|google-font\/))/.test(input);
 
 const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
@@ -608,8 +615,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
-  const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
+  const lock = readFontLock(root);
+  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families };
+  const settings = [...(options.ignoreBundlerSettings ? [] : ignoredSettings(root)), ...lock.problems];
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
     try {
