@@ -126,3 +126,34 @@ test "a side of exactly half a pixel rounds up" {
         assert d.album.copies.len() == 0
     }
 }
+
+/// 2 by 1 px: red on the left, blue on the right.
+priv fn red_and_blue() -> bvideo.picture.Picture fails { bvideo.picture.Error, image.Error } {
+    bvideo.picture.decode(image.png.encode(image.Image { w: 2, h: 1, pixels: [255, 0, 0, 255, 0, 0, 255, 255] }))?
+}
+
+/// Draws one command that uses it on 4 by 1 px, `scale` times as wide.
+priv fn widened(scale: f32, move command: bvideo.contract.Command) -> Vec<u8> needs { std.tasks.Tasks } fails { Error, bvideo.contract.Error, bvideo.picture.Error, image.Error } {
+    let drawer = Drawer.new(0, 0)
+    drawer.add_picture(hash(0), red_and_blue()?)
+    let list = small(4, 1, [transform(bvideo.contract.Transform { a: scale, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command, .PopTransform])
+    list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+    let _ = list.encode()?
+    drawer.draw(list, [])?.bytes
+}
+
+test "a tiny copy under a large scale is the picture as DrawImage has it" {
+    provide { std.tasks.PoolTasks } {
+        // 1/4096 px wide, and 2 px on the surface. An allowance of 0.001 px would be four copies.
+        let tiny = 1.0f32 / 4096.0
+        let one = box(0.0, 0.0, tiny, 1.0)
+        let single = widened(8192.0, .DrawImage { image: 0, from: box(0.0, 0.0, 2.0, 1.0), to: one })?
+        assert single[0] == 255 && single[2] == 0 && single[4] == 0 && single[6] == 255
+        for (x, y) in [(true, true), (true, false), (false, true)] {
+            assert widened(8192.0, .TileImage { image: 0, tile: one, to: one, repeat_x: x, repeat_y: y })? == single
+        }
+        // Two copies: there is a seam in the middle, and both show the whole picture.
+        let two = widened(8192.0, .TileImage { image: 0, tile: one, to: box(0.0, 0.0, 2.0 * tiny, 1.0), repeat_x: true, repeat_y: true })?
+        assert two[0..8] == single[0..8] && two[8..16] == single[0..8]
+    }
+}

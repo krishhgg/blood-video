@@ -37,7 +37,7 @@ pub const MAX_COPY_BYTES: u64 = 268435456
 priv struct View { picture: u64, copy: Option<u64>, map: Matrix, part: Cut, across: bool, down: bool, exact: bool }
 
 /// A seam between two copies counts if it lies further inside of the box than this, in the space of the box. Its place
-/// comes from `f32`.
+/// comes from `f32`. For copies of less than 1 px it is this part of a copy, so that a large scale does not show it.
 priv const SEAM: f64 = 0.001
 
 /// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
@@ -102,9 +102,10 @@ priv fn corner_in_view(m: Matrix, w: f64, h: f64) -> (f64, f64) {
 priv fn first_tile(tile: f32, whole_size: f32, to: f32, length: f32, seen: f64, repeats: bool) -> (f64, bool) {
     if !repeats { return (tile.to_f64(), false) }
     let (start, size, from, end) = (tile.to_f64(), whole_size.to_f64(), to.to_f64(), to.to_f64() + length.to_f64())
-    let seam = start + (((from + SEAM - start) / size).floor() + 1.0) * size
+    let slack = SEAM * std.f64.min(size, 1.0)
+    let seam = start + (((from + slack - start) / size).floor() + 1.0) * size
     let near = if seen > from && seen < end { seen } else { from }
-    (start + ((near + SEAM - start) / size).floor() * size, seam < end - SEAM)
+    (start + ((near + slack - start) / size).floor() * size, seam < end - slack)
 }
 
 /// `x`, `y`, `e` and `f` lead from the picture to the space of `m`. `size` is its size there, if it is known better than
