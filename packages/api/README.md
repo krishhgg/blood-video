@@ -279,7 +279,6 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 - **A component shows the time at which it was last rendered**, as in a browser. `<p>{new Date().toISOString()}</p>` alone stays at the time of frame 0. A component whose clock has to be right in every frame calls `useCurrentFrame()`, or sets its state with a timer or an animation frame.
 - **Waiting takes no time of the video.** While `delayRender()` holds a frame, the timers of the next 30 seconds run early. They, and the promises that they settle, see a clock that goes on with them, so a chain of timers or a `debounce()` comes to its end. Components still see the time of the frame. After the wait, timers that were started or repeated in it go on as if it had taken no time.
 - Timers that the project sets while it loads also belong to the video. They run early only if a `delayRender()` at the top of a module is still open, or if `registerRoot()` has not been called.
-- [Listeners for `resize`](#resize) are called in every frame, also in those that nobody asked for, and before its last timers run. The second call must change nothing here too, but the frame is not rendered once more. So a listener that writes to a variable at the top of a module is not reported. It does the same in every render, but in Remotion the picture can differ.
 - Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
 
 The start date, the number of animation frames, the seed and the limits below are our own choices.
@@ -288,7 +287,23 @@ The start date, the number of animation frames, the seed and the limits below ar
 
 These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
 
-**Components of `motion` and `framer-motion` can do less here than above.** An element does not take yet what these packages write into it. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
+**A ref gives an element that takes writes**, and keeps them from frame to frame. Without the switch, every use of one is BV3006. A write is in the picture also if React does not render:
+
+| Supported | How |
+| --- | --- |
+| `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
+| `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
+| `textContent` | The text goes in place of the children |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+
+- **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
+- **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
+- **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
+- **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
+- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
+
+**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
 
 ### Google Fonts
 

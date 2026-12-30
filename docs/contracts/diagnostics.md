@@ -106,7 +106,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3003 | Part of an API function not supported |
 | BV3004 | Prop of a component not supported |
 | BV3005 | Event that never happens |
-| BV3006 | Use of a DOM element through a ref |
+| BV3006 | Use of a DOM element through a ref. If the time follows the video, only of a part that is not supported or whose result is not certain |
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time, a random number, or what a listener for `resize` has counted. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
