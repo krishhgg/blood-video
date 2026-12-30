@@ -1,0 +1,180 @@
+/// VP9 from CPU frames, with libvpx. The functions follow `docs/contracts/media.md`, and `docs/vp9.md`
+/// describes the video. Linux only: on a Mac the package `encode_mac` makes H.264.
+namespace bvideo.codecs
+
+/// An encoder in the library's memory.
+@derive(Copy)
+@repr(transparent)
+priv struct Handle { priv raw: u64 }
+
+@derive(Copy)
+@repr(C)
+priv struct Settings {
+    width: u32
+    height: u32
+    rate_num: u32
+    rate_den: u32
+    quality: u32
+    speed: u32
+    key_interval: u32
+    threads: u32
+}
+
+@derive(Copy)
+@repr(C)
+priv struct PlaneAt { offset: u64, stride: u64 }
+
+/// `data` is an address in the library's memory, which `copy` reads.
+@derive(Copy)
+@repr(C)
+priv struct Found { data: u64, size: u64, number: i64, key: u32, unused: u32 }
+
+/// The functions of `c/vp9.c`.
+pub extern service Vpx {
+    priv fn version() -> std.ffi.CStr = "bvvp9_version"
+    priv fn reason(status: i32) -> std.ffi.CStr = "bvvp9_reason"
+    priv fn open(settings: Settings, mut status: i32) -> Option<Handle> = "bvvp9_open"
+    priv fn close(e: Handle) = "bvvp9_close"
+    priv fn encode(e: Handle, @ptr bytes: Option<[u8]>, @ptr planes: Option<[PlaneAt]>, number: i64) -> i32 = "bvvp9_encode"
+    priv fn next(e: Handle, mut out: Found) -> u32 = "bvvp9_next"
+    priv fn copy(@ptr mut to: [u8], from: Found) = "bvvp9_copy"
+}
+
+/// Profile 0, 8 bits, chroma between two rows. The level depends on the size of every packet, so it
+/// is not known when the track is made.
+priv const FEATURES: [u8; 9] = [1, 1, 0, 3, 1, 8, 4, 1, 0]
+/// The rate that libvpx can take.
+priv const MAX_RATE: u64 = 1000000000
+
+@derive(Copy)
+pub struct Vp9Config {
+    pub width: u32
+    pub height: u32
+    pub rate: timeline.Timebase
+    /// How much detail to drop, from 0 (almost none, and large files) to 63.
+    pub quality: u32 = 12
+    /// From 0 to 5. Higher is faster and makes larger files or worse pictures.
+    pub speed: u32 = 4
+    /// A key picture at least every so many pictures. Seeking lands on key pictures.
+    pub key_interval: u32 = 150
+    /// At least 2. From there on the bytes of the video do not depend on this number, but one thread
+    /// gives another video. So never take 1 because a machine has only one processor.
+    pub threads: u32 = 4
+}
+
+/// Needs `defer e.close()` right after `open`.
+pub linear struct Vp9Encoder {
+    priv config: Vp9Config
+    priv handle: Handle
+    priv rules: bvideo.contract.FrameRules
+    /// Show time and duration of the pictures that have no packet yet. libvpx looks 24 ahead.
+    priv waiting: Vec<(i64, u64)>
+    /// RGB frames are converted into this buffer, and the library reads them there.
+    priv converted: Vec<u8>
+    priv uploaded: u64
+    priv frames: u64
+    priv packets: u64
+    priv ended: bool
+}
+
+pub fn Vp9Encoder.open(config: Vp9Config) -> Vp9Encoder needs { Vpx } fails { bvideo.contract.MediaError } {
+    let Vp9Config { width, height, rate, quality, speed, key_interval, threads } = config
+    bvideo.contract.Picture { format: .I420, color: .Bt709Limited, alpha: .Opaque, width, height }.check()?
+    if quality > 63 || speed > 5 || key_interval == 0 || threads < 2 || threads > 64 { fail invalid("the VP9 settings are out of range") }
+    if rate.num() > MAX_RATE || rate.den() > rate.num() { fail unsupported("libvpx takes from 1 to $MAX_RATE pictures in a second") }
+    let status = 0i32
+    let settings = Settings { width, height, rate_num: rate.num().to_u32(), rate_den: rate.den().to_u32(), quality, speed, key_interval, threads }
+    let .Some(handle) = Vpx.open(settings, mut status) else { fail failed(status) }
+    Vp9Encoder { config, handle, rules: bvideo.contract.FrameRules.new(), waiting: [], converted: [], uploaded: 0, frames: 0, packets: 0, ended: false }
+}
+
+pub fn Vp9Encoder.close(move e: Vp9Encoder) needs { Vpx } {
+    let Vp9Encoder { handle, .. } = move e
+    Vpx.close(handle)
+}
+
+pub fn Vp9Encoder.acquire(mut _e: Vp9Encoder, _timeout_ms: u32) -> bvideo.contract.Target { bvideo.contract.Target.CpuBuffer }
+
+/// This encoder hands out no surfaces, so there is none to give back.
+pub fn Vp9Encoder.release(mut e: Vp9Encoder, surface: bvideo.contract.GpuFrame) -> () fails { bvideo.contract.MediaError } { e.rules.take_back(surface)? }
+
+/// Takes opaque RGBA or BGRA, or I420. The packet of a picture comes 24 pictures later.
+pub fn Vp9Encoder.encode(mut e: Vp9Encoder, frame: bvideo.contract.Frame, pts: i64, duration: u64, mut out: Vec<bvideo.contract.Packet>) -> () needs { Vpx } fails { bvideo.contract.MediaError } {
+    if e.ended { fail invalid("the encoder has finished") }
+    let cpu: bvideo.contract.CpuFrame = match frame {
+        .Cpu { frame: planes } => planes,
+        .Gpu { .. } => fail invalid("this encoder takes CPU frames only"),
+    }
+    if cpu.picture.width != e.config.width || cpu.picture.height != e.config.height { fail invalid("the picture does not have the size that the encoder was opened with") }
+    if cpu.picture.format is .Nv12 { fail unsupported("this encoder does not take NV12") }
+    if cpu.picture.alpha is .Premultiplied { fail unsupported("this encoder keeps no alpha, so the picture must be opaque") }
+    e.rules.push(frame, pts, duration)?
+    e.waiting.push((pts, duration))
+    if cpu.picture.format is .I420 {
+        e.send(cpu.bytes, cpu.planes)?
+    } else {
+        let made = bvideo.yuv.to_i420(cpu, std.mem.take(mut e.converted))?
+        e.uploaded += made.bytes.len()
+        e.send(made.bytes, made.planes)?
+        // The next picture uses this memory again.
+        e.converted = made.bytes
+    }
+    let _ = e.collect(mut out)?
+}
+
+/// Appends the packets that libvpx still holds.
+pub fn Vp9Encoder.finish(mut e: Vp9Encoder, mut out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport needs { Vpx } fails { bvideo.contract.MediaError } {
+    if e.ended { fail invalid("the encoder has finished") }
+    e.ended = true
+    while true {
+        let status = Vpx.encode(e.handle, .None, .None, 0)
+        if status != 0 { fail failed(status) }
+        if e.collect(mut out)? == 0 { break }
+    }
+    e.rules.finish()?
+    let version = Vpx.version().to_str() ?? "of an unknown version"
+    bvideo.contract.EncodeReport { encoder: "libvpx $version (VP9)", hardware: false, frames: e.frames, packets: e.packets, readback_bytes: 0, uploaded_bytes: e.uploaded }
+}
+
+pub fn Vp9Encoder.track(e: Vp9Encoder) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
+    if e.packets == 0 { fail invalid("the encoder has made no packet yet") }
+    bvideo.contract.Track { timescale: e.config.rate.num().to_u32(), format: .Vp9 { width: e.config.width, height: e.config.height, color: .Bt709Limited, config: std.slice.to_vec(FEATURES) } }
+}
+
+/// Gives an I420 picture to libvpx, which copies it.
+priv fn Vp9Encoder.send(mut e: Vp9Encoder, bytes: [u8], planes: Vec<bvideo.contract.Plane>) -> () needs { Vpx } fails { bvideo.contract.MediaError } {
+    let at = [PlaneAt { offset: p.offset, stride: p.stride } for p in planes]
+    let status = Vpx.encode(e.handle, .Some(bytes), .Some(at.view_of()), e.frames.to_i64())
+    if status != 0 { fail failed(status) }
+    e.frames += 1
+}
+
+/// Takes the packets that are ready, and returns how many. They come in the order of the pictures.
+priv fn Vp9Encoder.collect(mut e: Vp9Encoder, mut out: Vec<bvideo.contract.Packet>) -> u64 needs { Vpx } fails { bvideo.contract.MediaError } {
+    let count: u64 = 0
+    let found = Found { data: 0, size: 0, number: 0, key: 0, unused: 0 }
+    while Vpx.next(e.handle, mut found) != 0 {
+        if found.number != e.packets.to_i64() || count == e.waiting.len() || found.size == 0 {
+            fail bvideo.contract.MediaError.Failed { why: "libvpx gave a packet for picture ${found.number} instead of ${e.packets}" }
+        }
+        let (pts, duration) = e.waiting[count]
+        let data = Vec.filled<u8>(found.size, 0)
+        Vpx.copy(mut data, found)
+        let packet = bvideo.contract.Packet { pts, dts: pts, duration, key: found.key != 0, data }
+        e.rules.packet(packet)?
+        out.push(move packet)
+        e.packets += 1
+        count += 1
+    }
+    e.waiting = e.waiting.view_of()[count..].to_vec()
+    count
+}
+
+priv fn invalid(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
+
+priv fn unsupported(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Unsupported { why: why.clone() } }
+
+priv fn failed(status: i32) -> bvideo.contract.MediaError needs { Vpx } {
+    let reason = Vpx.reason(status).to_str() ?? "no readable reason"
+    bvideo.contract.MediaError.Failed { why: "libvpx failed: $reason" }
+}

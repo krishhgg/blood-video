@@ -1,0 +1,136 @@
+/// `testdata/make.sh` made the clip and the SHA-256 of its pictures with ffmpeg, whose VP9 decoder is not libvpx.
+namespace bvideo.codecs
+
+priv const HIDDEN: str = "67a5e52240590488c02a01cd4939201b53f8707d5055117f9597d0aeea1dcd60"
+priv const TILES: str = "24ba12fec3bbcb126bd70ed76dd4e633d0beb7a47e5089167603414886bd58e6"
+
+/// The packets of an IVF file: a header of 32 bytes, then before each packet its size and time, in 12 bytes.
+priv fn clip(name: str) -> Vec<Vec<u8>> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.read("pkg/codecs/testdata/$name.ivf")?
+    let out: Vec<Vec<u8>> = []
+    let at = 32u64
+    while at < file.len() {
+        let size = file[at].to_u64() | file[at + 1].to_u64() << 8 | file[at + 2].to_u64() << 16
+        out.push(file.view_of()[at + 12..at + 12 + size].to_vec())
+        at += 12 + size
+    }
+    out
+}
+
+priv fn read_why(mut d: Vp9Reader, packet: [u8], mut out: [u8]) -> str needs { VpxRead } {
+    try {
+        d.read(packet, mut out)?
+        ""
+    } catch { e => why(e) }
+}
+
+/// Reads the packets with a new decoder and says why it stopped.
+priv fn stops(width: u32, height: u32, packets: Vec<Vec<u8>>) -> str needs { VpxRead } fails { bvideo.contract.MediaError } {
+    let d = Vp9Reader.open(width, height, 2)?
+    defer d.close()
+    let picture = Vec.filled<u8>(d.picture_size(), 0)
+    for p in packets {
+        let reason = read_why(mut d, p, mut picture)
+        if reason != "" {
+            assert read_why(mut d, packets[0], mut picture) == "invalid: the decoder has failed before"
+            return reason
+        }
+    }
+    ""
+}
+
+@target(os: "linux")
+test "the pictures are those of another decoder, with any number of threads" {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        let packets = clip("hidden")?
+        assert packets.len() == 42
+        assert [p.clone() for p in packets if bvideo.vp9.frames(p)?.len() == 2].len() >= 2
+        let tiles = clip("tiles")?
+        for (threads, is_tiles) in [(1u32, false), (2, false), (5, false), (1, true), (2, true), (5, true)] {
+            let d = Vp9Reader.open(if is_tiles { 520 } else { 129 }, if is_tiles { 66 } else { 75 }, threads)?
+            defer d.close()
+            let all: Vec<u8> = []
+            let picture = Vec.filled<u8>(d.picture_size(), 0)
+            for p in if is_tiles { tiles } else { packets } {
+                d.read(p, mut picture)?
+                all.push_bytes(picture)
+            }
+            assert std.enc.hex_str(std.crypto.sha256(all)) == if is_tiles { TILES } else { HIDDEN }
+        }
+    }
+}
+
+@target(os: "linux")
+test "skipped pictures and jumps to a key packet change nothing" {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        let packets = clip("hidden")?
+        let d = Vp9Reader.open(129, 75, 1)?
+        defer d.close()
+        let last = Vec.filled<u8>(d.picture_size(), 0)
+        for p in packets { d.read(p, mut last)? }
+        let first = Vec.filled<u8>(d.picture_size(), 0)
+        d.read(packets[0], mut first)?
+        assert first != last
+        let none: Vec<u8> = []
+        for p in packets.view_of()[1..41] { d.read(p, mut none)? }
+        let again = Vec.filled<u8>(d.picture_size(), 0)
+        d.read(packets[41], mut again)?
+        assert again == last
+        // After a key picture, all frames that can be shown again are that picture.
+        d.read(packets[0], mut none)?
+        d.read([0x8B], mut again)?
+        assert again == first
+    }
+}
+
+@target(os: "linux")
+test "a clip that changes its size, or is larger than its file says, is refused before libvpx sees it" {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        let packets = clip("hidden")?
+        let (larger, _, _) = encode_all(Vp9Config { width: 4096, height: 2176, ..SMALL }, 1)?
+        let other = "unsupported: a picture has 4096x2176 pixels, and the clip has 129x75"
+        assert stops(129, 75, [larger[0].data.clone()])? == other
+        assert stops(129, 75, [packets[0].clone(), packets[1].clone(), larger[0].data.clone()])? == other
+        assert stops(131, 75, [packets[0].clone()])? == "unsupported: a picture has 129x75 pixels, and the clip has 131x75"
+    }
+}
+
+@target(os: "linux")
+test "packets without a picture, with two, or out of place are refused" {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        let packets = clip("hidden")?
+        let key = packets[0].clone()
+        assert stops(129, 75, [packets[1].clone()])? == "invalid: the first packet of a clip is not a key packet"
+        // The clip's first packet with a hidden frame, without the frame that is shown.
+        let two = [p.clone() for p in packets if bvideo.vp9.frames(p)?.len() == 2][0].clone()
+        let parts = bvideo.vp9.frames(two)?
+        let hidden = if parts[0].is_shown { parts[1] } else { parts[0] }
+        assert stops(129, 75, [key.clone(), two.view_of()[hidden.from..hidden.to].to_vec()])? == "unsupported: a packet holds 0 pictures instead of one"
+        // Two frames that are shown again.
+        assert stops(129, 75, [key.clone(), [0x88, 0x88, 0xC1, 1, 1, 0xC1]])? == "unsupported: a packet holds 2 pictures instead of one"
+        assert stops(129, 75, [key.clone(), []])? == "invalid: a packet is empty"
+        let blue = key.clone()
+        // The three bits after the sync code are the colours: from "unknown" to BT.709.
+        assert blue[4] >> 5 == 0
+        blue[4] |= 0x40
+        assert stops(129, 75, [key.clone(), blue])? == "unsupported: the colours change within the clip"
+    }
+}
+
+@target(os: "linux")
+test "a size or a buffer that does not fit is refused" {
+    provide { Vpx, VpxRead, std.sys.Host } {
+        for (width, height) in [(0u32, 75u32), (129, 0), (65537, 1), (8193, 4352)] {
+            assert (try { Vp9Reader.open(width, height, 1)?.close() }).is_err()
+        }
+        for threads in [0u32, 65] { assert (try { Vp9Reader.open(129, 75, threads)?.close() }).is_err() }
+        let d = Vp9Reader.open(129, 75, 1)?
+        defer d.close()
+        let small = Vec.filled<u8>(d.picture_size() - 1, 0)
+        let packets = clip("hidden")?
+        assert d.picture_size() == 129 * 75 + 2 * 65 * 38
+        assert read_why(mut d, packets[0], mut small) == "invalid: the buffer does not have the size of a picture"
+        let none: Vec<u8> = []
+        assert read_why(mut d, packets[0], mut none) == ""
+    }
+}
