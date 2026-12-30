@@ -51,3 +51,4 @@ These npm packages build, check and test the TypeScript code. They are not part 
 | `dayjs` | 1.11.23 | MIT | https://github.com/iamkun/dayjs |
 | `roughjs` | 4.6.6 | MIT | https://github.com/pshihn/rough |
 | `hachure-fill`, `path-data-parser`, `points-on-curve`, `points-on-path` | 0.5.2, 0.1.0, 0.2.0, 0.2.1 | MIT | https://github.com/pshihn |
+| `zod` | 4.6.7 | MIT | https://github.com/colinhacks/zod |

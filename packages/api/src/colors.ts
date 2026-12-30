@@ -29,7 +29,8 @@ const NAMES =
   "seagreen 2e8b57 seashell fff5ee sienna a0522d silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 slategrey 708090 " +
   "snow fffafa springgreen 00ff7f steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 " +
   "violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32";
-const named = new Map<string, string>();
+/** The names of CSS, in small letters, each with its hex colour. "transparent" is not one of them. */
+export const named = new Map<string, string>();
 {
   const words = NAMES.split(" ");
   for (let i = 0; i < words.length; i += 2) named.set(words[i]!, `#${words[i + 1]!}`);

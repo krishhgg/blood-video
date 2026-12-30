@@ -1,4 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": { "zod": ["./src/zod.d.ts"] }
+  },
   "include": ["src"]
 }
