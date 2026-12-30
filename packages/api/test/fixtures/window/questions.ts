@@ -76,6 +76,24 @@ export const DETACHED: [code: string, answer: unknown][] = [
   ["((e) => [e.ownerDocument === document, e.getRootNode() === e, e.getRootNode({ composed: true }) === e])(document.createElement('div'))", [true, true, true]],
   ["['', 'a b', '1a', '<p>'].map((name) => { try { document.createElement(name); } catch (error) { return error.name; } })", ["InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError"]],
 ];
+/**
+ * An element that a script puts into <body>. Each answer takes it out again. https://dom.spec.whatwg.org/#dom-node-appendchild,
+ * #concept-node-append (one that is there already moves to the end), #dom-childnode-remove and #dom-node-removechild
+ */
+export const IN_BODY: [code: string, answer: unknown][] = [
+  ["((e) => { const given = document.body.appendChild(e) === e; e.remove(); return given; })(document.createElement('div'))", true],
+  ["((e) => { e.setAttribute('id', 'box'); const before = document.getElementById('box'); document.body.appendChild(e); const found = document.getElementById('box') === e; e.remove(); return [before, found, document.getElementById('box')]; })(document.createElement('div'))", [null, true, null]],
+  // The id can come later, and the element can come back.
+  ["((e) => { document.body.appendChild(e); e.setAttribute('id', 'box'); const found = document.getElementById('box') === e; e.remove(); document.body.appendChild(e); const again = document.getElementById('box') === e; e.remove(); return [found, again]; })(document.createElement('div'))", [true, true]],
+  // The first one with an id counts, and a second appendChild() moves an element behind the others.
+  ["((a, b) => { for (const e of [a, b]) { e.setAttribute('id', 'box'); document.body.appendChild(e); } const first = document.getElementById('box') === a; document.body.appendChild(a); const then = document.getElementById('box') === b; a.remove(); b.remove(); return [first, then]; })(document.createElement('div'), document.createElement('div'))", [true, true]],
+  ["((e) => { document.body.appendChild(e); const given = document.body.removeChild(e) === e; return [given, e.getRootNode() === e]; })(document.createElement('div'))", [true, true]],
+  ["((e) => { const before = e.getRootNode() === e; document.body.appendChild(e); const inside = e.getRootNode() === document; e.remove(); return [before, inside, e.getRootNode() === e]; })(document.createElement('div'))", [true, true, true]],
+  // An element that is nowhere: nothing happens.
+  ["(document.createElement('div').remove(), 1)", 1],
+  ["[null, undefined, 'a', {}].map((value) => { try { document.body.appendChild(value); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
+  ["((e) => { try { document.body.removeChild(e); } catch (error) { return error.name; } })(document.createElement('div'))", "NotFoundError"],
+];
 
 /**
  * A script of the page adds a listener for each of these three events to the window and to the document. What they hear, in order, as

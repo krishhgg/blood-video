@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, DETACHED, HEARD, LOADING } from "./fixtures/window/questions.ts";
+import { ABORTING, DETACHED, HEARD, IN_BODY, LOADING } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -29,6 +29,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   ...Object.fromEntries(ABORTING.map((one, at) => [`aborting${at}`, one])),
   // The last one is about names that are not allowed, which are BV3007 here.
   ...Object.fromEntries(DETACHED.slice(0, -1).map((one, at) => [`detached${at}`, one])),
+  ...Object.fromEntries(IN_BODY.map((one, at) => [`inBody${at}`, one])),
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],

@@ -68,6 +68,10 @@ export class HostElement {
   parent: HostElement | null = null;
   /** At the top of what React renders. False once React has taken it away. */
   isAtTop = false;
+  /** Whether a script has made it, and React has not. */
+  isMade = false;
+  /** Whether a script has put it into <body>. See body.ts. */
+  isInBody = false;
   /** Whether it may have had another transform or opacity before, from which a transition would come. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
@@ -90,7 +94,7 @@ export class HostElement {
   get isInPage(): boolean {
     let top: HostElement = this;
     while (top.parent !== null) top = top.parent;
-    return top.isAtTop;
+    return top.isAtTop || top.isInBody;
   }
   update(props: Props) {
     const before = this.props;

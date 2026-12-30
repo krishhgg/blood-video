@@ -5,6 +5,7 @@ import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
+import { boxesInBody, takeFromBody } from "./body.ts";
 import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
@@ -331,6 +332,10 @@ function build(node: HostElement): object {
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
   };
+  if (node.isMade) {
+    const remove = () => takeFromBody(node);
+    parts["remove"] = () => remove;
+  }
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
   return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
@@ -369,21 +374,25 @@ export function elementById(given: unknown): object | null {
     }
     return null;
   };
-  const found = id === "" ? null : search(inPage());
+  const found = id === "" ? null : (search(inPage()) ?? search(boxesInBody()));
   return found === null ? null : elementOfNode(found);
 }
 
-// ---- Elements that the project makes itself. They are in no page, and nothing here puts them there, so nobody sees them.
+// ---- Elements that the project makes itself. They are in no page, and only an empty one can be put there, so nobody sees them. See body.ts.
 
 const [XHTML, SVG] = ["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
 const MADE_FIX = "Return the elements from the component instead.";
 /** Put together here, because the renderer takes the word in a bundle for code that makes style sheets. */
 export const MAKE = ["create", "Element"].join("");
+function made(node: HostElement): object {
+  node.isMade = true;
+  return elementOfNode(node);
+}
 /** https://dom.spec.whatwg.org/#dom-document-createelement */
 export function makeElement(given: unknown, options?: unknown): object {
   const name = String(given);
   if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.${MAKE}(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
-  return elementOfNode(new HostElement(name.toLowerCase(), {}));
+  return made(new HostElement(name.toLowerCase(), {}));
 }
 /** https://dom.spec.whatwg.org/#dom-document-createelementns */
 export function makeElementNS(space: unknown, given: unknown, options?: unknown): object {
@@ -391,5 +400,5 @@ export function makeElementNS(space: unknown, given: unknown, options?: unknown)
   if (options !== undefined || (space !== XHTML && space !== SVG) || !(space === SVG ? /^[a-z][a-z\d-]*$/i : /^[a-z][a-z\d-]*$/).test(name)) {
     refuse("browserGlobal", `document.${MAKE}NS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
   }
-  return elementOfNode(new HostElement(name, {}, space === SVG));
+  return made(new HostElement(name, {}, space === SVG));
 }

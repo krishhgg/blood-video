@@ -736,7 +736,8 @@ const classList = only("document.documentElement.classList", { contains: () => f
 const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
 const html = only("document.documentElement", { className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
 /** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
-const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", {}, NO_BROWSER, USE_ELEMENTS) } : {};
+const bodyParts = {};
+const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", bodyParts, NO_BROWSER, USE_ELEMENTS) } : {};
 const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
@@ -794,6 +795,7 @@ function ownConsole(): object {
 const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
 /** For what needs the elements, whose file needs this one. */
 export const addToDocument = (more: object): void => void Object.assign(documentParts, more);
+export const addToBody = (more: object): void => void Object.assign(bodyParts, more);
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
