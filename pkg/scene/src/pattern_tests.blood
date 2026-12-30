@@ -33,7 +33,7 @@ test "what a pattern cannot have yet is reported" {
     for (attributes, inside, wanted) in [
         ("width=\"4\" height=\"4\"", inner.clone(), "BV3021 <pattern> without patternUnits"), ("$PLAIN x=\"10%\"", inner.clone(), "BV3021 x=\"10%\""), ("$PLAIN viewBox=\"0 0 1 1\"", inner.clone(), "BV3021 viewBox=\"0 0 1 1\"")
         ("$PLAIN patternTransform=\"rotate(9)\"", inner.clone(), "BV3021 patternTransform=\"rotate(9)\""), ("$PLAIN href=\"#q\"", inner.clone(), "BV3021 href=\"#q\""), ("$PLAIN patternContentUnits=\"objectBoundingBox\"", inner.clone(), "BV3021 patternContentUnits=\"objectBoundingBox\"")
-        ("patternUnits=\"userSpaceOnUse\" width=\"-4\" height=\"4\"", inner.clone(), "BV3021 <pattern> of -4.0 by 4.0"), (PLAIN, "<text>a</text>", "BV3020 <text> in an <svg>")
+        ("patternUnits=\"userSpaceOnUse\" width=\"-4\" height=\"4\"", inner.clone(), "BV3021 <pattern> of -4.0 by 4.0"), (PLAIN, "<text>a</text>", "BV5010 <text> in a <pattern>")
         // In itself, or in another one.
         (PLAIN, "<rect width=\"2\" height=\"2\" fill=\"url(#p)\"></rect>", "BV5010 url(#p)")
     ] {

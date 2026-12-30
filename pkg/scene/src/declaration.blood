@@ -98,6 +98,8 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             if width < 0.0 { fail BadValue {} }
             c.style.text.shape.stroke_width = width
         },
+        "text-anchor" => c.style.text.shape.anchor = pick(mut v, [("start", 0.0f64), ("middle", 0.5), ("end", 1.0)])?,
+        "dominant-baseline" => c.style.text.shape.baseline = pick(mut v, [("auto", Baseline.Alphabetic), ("alphabetic", .Alphabetic), ("middle", .Middle), ("central", .Central), ("hanging", .Hanging), ("mathematical", .Mathematical), ("text-before-edge", .Top), ("text-after-edge", .Bottom), ("ideographic", .Bottom)])?,
         "stroke-dasharray" => c.style.text.shape.dashes = read_dashes(mut v, em)?,
         "stroke-dashoffset" => c.style.text.shape.dash_offset = read_line(mut v, em)?,
         "stroke-miterlimit" => {

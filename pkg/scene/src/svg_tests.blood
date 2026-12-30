@@ -176,7 +176,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<path d=\"M0 0h9\" stroke=\"red\"></path>", "style=\"transform: scale(1, 0.5)\"", "BV5010 <path>"), ("<circle r=\"9\" stroke=\"red\" stroke-dasharray=\"4 2\"></circle>", "", "BV5013 stroke-dasharray")
         ("<path stroke-dasharray=\"3 -1\"></path>", "", "BV2002 stroke-dasharray: 3 -1")
         ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
-        ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
+        ("<textPath>a</textPath>", "", "BV3020 <textPath> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
         ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
@@ -232,10 +232,15 @@ test "an element that could change a drawing is reported wherever it is" {
     // In each kind of shape, in a group, and in the <svg> itself.
     for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
         for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
-            if around == "g" && inner == "rect" { continue }
+            // These are drawn.
+            if around == "g" && (inner == "rect" || inner == "text") { continue }
             assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
         }
         assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
+    }
+    for (from, to) in [("<text>", "</text>"), ("<text><tspan>", "</tspan></text>"), ("<text display=\"none\">", "</text>"), ("<text><tspan display=\"none\">", "</tspan></text>")] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set"] { assert drawn("$from<$inner></$inner>$to")?.1 == ["BV3020 <$inner> in an <svg>"] }
+        if !from.contains("none") { assert drawn("$from<rect></rect>$to")?.1 == ["BV3020 <rect> in an <svg>"] }
     }
     let wanted = ["BV3020 <animate> in an <svg>"]
     assert drawn(animation)?.1 == wanted && drawn("<svg style=\"overflow: visible\">$animation</svg>")?.1 == wanted

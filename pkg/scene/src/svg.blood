@@ -27,6 +27,9 @@ pub struct ShapeStyle {
     /// Dashes and gaps in turn, an even number of them. Empty if the line is whole.
     pub dashes: Vec<f64> = []
     pub dash_offset: f64 = 0.0
+    /// `text-anchor`: the part of a text that is before its place.
+    pub anchor: f64 = 0.0
+    pub baseline: Baseline = .Alphabetic
 }
 
 /// One step in painting an `<svg>`, in the order of the document.
@@ -38,6 +41,7 @@ priv enum Mark {
     Cut(Opening),
     Uncut,
     Image(Picture),
+    Text(Words),
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
     /// `matrix` has all transforms between the `<svg>` and the shape.
@@ -75,7 +79,8 @@ priv const SILENT: [str; 9] = ["clipPath", "filter", "defs", "title", "desc", "m
 priv const ANIMATIONS: [str; 4] = ["animate", "animateMotion", "animateTransform", "set"]
 
 /// The attributes that count as declarations with the lowest rank, in this list for an `<svg>` and all shapes. SVG 2, 6.6.
-priv const PRESENTATION: [str; 14] = [
+priv const PRESENTATION: [str; 21] = [
+    "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "text-anchor", "dominant-baseline",
     "color", "display", "fill", "fill-opacity", "fill-rule", "opacity", "stroke", "stroke-dasharray", "stroke-dashoffset",
     "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width",
 ]
@@ -92,6 +97,8 @@ priv fn places_of(tag: str) -> Option<Vec<str>> {
         "line" => ["x1", "y1", "x2", "y2"],
         "polyline" | "polygon" => ["points"],
         "image" => ["x", "y", "width", "height"],
+        // They are read with the text.
+        "text" => [],
         _ => return .None,
     })
 }
@@ -110,7 +117,8 @@ priv fn presentation(n: Node) -> Vec<(str, str)> {
     // The only style that a browser has for it itself: SVG 2, "User Agent Style Sheet".
     let out: Vec<(str, str)> = if n.text == "svg" { [("overflow", "hidden")] } else { [] }
     for a in n.attributes {
-        if holds(PRESENTATION, a.name) || (n.text == "stop" && is_of_stop(a.name)) { out.push((a.name.clone(), a.value.clone())) }
+        // SVG 2, 6.6: a number alone is in pixels in these attributes, but not in a style.
+        if (a.name == "font-size" || a.name == "letter-spacing") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) } else if holds(PRESENTATION, a.name) || (n.text == "stop" && is_of_stop(a.name)) { out.push((a.name.clone(), a.value.clone())) }
         // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
         if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
     }
@@ -246,7 +254,8 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let declarations: Vec<Named> = []
     for s in n.style {
         // The other properties can mean something in an `<svg>`, but not the same as on a box. Those of a `<stop>` do nothing on another element.
-        if holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+        let is_of_text = (n.text == "text" || n.text == "tspan") && holds(["font-kerning", "line-height", "text-align"], s.name)
+        if is_of_text || holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
@@ -266,14 +275,15 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         refuse_element(n, mut found)
         return
     }
-    let (filter, n) = take_property(n, if n.text == "g" || n.text == "svg" || n.text == "image" { "" } else { "filter" })
+    let is_text = n.text == "text"
+    let (filter, n) = take_property(n, if n.text == "g" || n.text == "svg" || n.text == "image" || is_text { "" } else { "filter" })
     let (clip, n) = take_property(n, if n.text == "svg" { "" } else { "clip-path" })
     let is_image = n.text == "image"
     let matrix = around
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
         let is_place = holds(places, a.name)
-        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (is_image && is_of_image(a.name)) }
+        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (is_image && is_of_image(a.name)) || (is_text && holds(["x", "y", "dx", "dy"], a.name)) }
         if a.name == "transform" && transform_in(a.value) is .Some(own) {
             matrix = times(around, own)
             // Many large scales inside each other do not fit into an `f32`.
@@ -295,7 +305,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     if clip is .Some(value) {
         // Mistakes in the shape are reported below.
         let unused = Findings { list: [] }
-        let box: Option<bvideo.contract.Rect> = if n.text == "g" { .None } else if is_image { box_of_image(n, links.images) } else if box_of(n) is .Some(b) { .Some(b) } else { bvideo.draw.box_of_path(path_of(n, mut unused)) }
+        let box: Option<bvideo.contract.Rect> = if n.text == "g" || is_text { .None } else if is_image { box_of_image(n, links.images) } else if box_of(n) is .Some(b) { .Some(b) } else { bvideo.draw.box_of_path(path_of(n, mut unused)) }
         clipping = clipping_of(t, value, n, matrix, box, d, mut links, mut found)
     }
     // Nothing of it is painted then, but what is in it is still read, for its reports.
@@ -308,7 +318,13 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     if n.text == "g" || n.text == "svg" {
         for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut links, mut found) }
     } else {
+        if is_text {
+            let words = words_of(t, place, s, matrix, mut found)
+            if d.is_tile { found.error("BV5010", "<text> in a <pattern>", "text in a pattern is not supported", n.source, "Draw the letters as a <path>.") } else if words is .Some(w) { d.marks.push(.Text(w.clone())) }
+        }
         for child in t.children(place) {
+            // They are read with the text.
+            if is_text { break }
             let inner = t.node(child)
             if inner.kind == .Text { continue }
             if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found) } else { refuse_element(inner, mut found) }
@@ -318,8 +334,8 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             if picture is .Some(p) && !(clipping is .Hidden) { d.marks.push(.Image(p.clone())) }
         }
         let shape = s.text.shape.clone()
-        let fill = if is_image { Filling.Color(CLEAR) } else { filling_of(t, shape.fill, shape.fill_opacity, s.text.color, false, n, mut d, mut links, mut found) }
-        let stroke = if shape.stroke_width > 0.0 && !is_image { filling_of(t, shape.stroke, shape.stroke_opacity, s.text.color, true, n, mut d, mut links, mut found) } else { Filling.Color(CLEAR) }
+        let fill = if is_image || is_text { Filling.Color(CLEAR) } else { filling_of(t, shape.fill, shape.fill_opacity, s.text.color, false, n, mut d, mut links, mut found) }
+        let stroke = if shape.stroke_width > 0.0 && !is_image && !is_text { filling_of(t, shape.stroke, shape.stroke_opacity, s.text.color, true, n, mut d, mut links, mut found) } else { Filling.Color(CLEAR) }
         // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
         let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
         let softening = if filter is .Some(value) { softening_of(t, value, n, d.is_tile, mut links, mut found) } else { Softening.None }
@@ -470,7 +486,7 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
 
 /// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
 /// They are cut off at whole pixels. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
-fn Painter.drawing(mut p: Painter, at: u64) {
+fn Painter.drawing(mut p: Painter, faces: Vec<Face>, at: u64) {
     let d = std.mem.take(mut p.boxes[at].drawing)
     if d.marks.is_empty() { return }
     let (x, y, w, h) = p.content_box(at)
@@ -512,7 +528,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         p.layers += 1
         p.check_depth(at, "border-radius")
     }
-    p.marks(at, d.marks, d.tiles, d.fades, m, page, (whole_width, whole_height), is_on_page)
+    p.marks(faces, at, d.marks, d.tiles, d.fades, m, page, (whole_width, whole_height), is_on_page)
     p.layers = before
     if is_double { p.commands.push(.PopClip) }
     p.commands.push(.PopClip)
@@ -521,7 +537,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
 
 /// Paints these marks. `m` is the transform between them and what is around them, and `page` the one from there to the surface that they
 /// are drawn on. Percentages refer to `whole`. Reports only what can be seen, which is what `is_on_page` says.
-fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fades: Vec<Fade>, m: [f64; 6], page: [f64; 6], whole: (f64, f64), is_on_page: bool) {
+fn Painter.marks(mut p: Painter, faces: Vec<Face>, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fades: Vec<Fade>, m: [f64; 6], page: [f64; 6], whole: (f64, f64), is_on_page: bool) {
     for mark in marks {
         match mark {
             .Open(opacity) => {
@@ -545,6 +561,7 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                 p.commands.push(.PopClip)
                 p.layers -= 1
             },
+            .Text(w) => p.words(faces, w, times(m, w.matrix)),
             .Image(i) => {
                 p.commands.push(.PushTransform { matrix: matrix_of(times(m, i.matrix)), pure_scale: false })
                 let number = p.resource(.Image, i.sha256)
@@ -575,7 +592,7 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                 p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
                 if blur is .Some(b) { p.commands.push(.PushFilter { functions: [.Blur { deviation: f(b.deviation) }] }) }
                 let map = matrix_of(times(page, own))
-                if filled is .Tile(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
+                if filled is .Tile(i) { p.pattern(faces, at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
                 if p.paint_of(filled, fades, box, whole, s.fill_opacity, is_on_page, tag, source) is .Some(paint) {
                     p.commands.push(if rect is .Some(rect) {
                         if paint is .Solid { color } { .FillRect { rect, color } } else { .FillPaint { shape: bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }, paint } }
@@ -643,7 +660,7 @@ priv fn lies_on_pixels(r: bvideo.contract.Rect, m: bvideo.contract.Transform) ->
 }
 
 /// Fills a shape with copies of the pattern `i`. The space of the shape is open, and `map` leads from it to the surface.
-fn Painter.pattern(mut p: Painter, at: u64, tiles: Vec<Tile>, i: u64, rect: Option<bvideo.contract.Rect>, opacity: f64, map: bvideo.contract.Transform, whole: (f64, f64), is_on_page: bool, tag: str, source: Option<bvideo.contract.SourcePos>) {
+fn Painter.pattern(mut p: Painter, faces: Vec<Face>, at: u64, tiles: Vec<Tile>, i: u64, rect: Option<bvideo.contract.Rect>, opacity: f64, map: bvideo.contract.Transform, whole: (f64, f64), is_on_page: bool, tag: str, source: Option<bvideo.contract.SourcePos>) {
     let t = tiles[i]
     if opacity <= 0.0 { return }
     let .Some(to) = rect else {
@@ -670,7 +687,7 @@ fn Painter.pattern(mut p: Painter, at: u64, tiles: Vec<Tile>, i: u64, rect: Opti
     let inner = bvideo.draw.transform_in_pattern(tile, map)
     let picture = [inner.a.to_f64(), 0.0, 0.0, inner.d.to_f64(), inner.e.to_f64(), inner.f.to_f64()]
     // The contents begin at the corner of the copy. No pattern is in another one, so they need no list of them.
-    p.marks(at, t.marks, [], t.fades, [1.0f64, 0.0, 0.0, 1.0, t.x, t.y], picture, whole, is_on_page)
+    p.marks(faces, at, t.marks, [], t.fades, [1.0f64, 0.0, 0.0, 1.0, t.x, t.y], picture, whole, is_on_page)
     p.commands.push(.PopPattern)
     if is_faint {
         p.commands.push(.PopLayer)

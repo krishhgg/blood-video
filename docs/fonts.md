@@ -11,6 +11,7 @@ let f = font.parse(std.sys.Fs.read("Poppins-Regular.ttf")?)?
 let size = font.page_size(48.0)         // from `font-size`, cut as in Chromium
 
 let line = f.line_metrics(size)?       // ascent, descent, line_gap; line.normal_height() is their sum
+let small = f.x_height(size)            // height of the small letters from OS/2, None if the font has none
 let lang = font.Language.of("en")      // from the nearest `lang` attribute
 let run = f.shape("Hello", size, font.ShapeOptions { language: .Some(lang) })?
 // run.width, and for each of run.glyphs: id, at (byte in the text), x, y, advance
