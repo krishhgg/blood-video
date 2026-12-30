@@ -615,6 +615,9 @@ test "sound says that each packet needs the one before it, and pictures do not" 
     assert [be(file, sbgp + i * 4, 4) for i in 0u64..5] == [0, roll, 1, 3, 1]
     assert sbgp_end == sbgp + 20
     assert table(file, 0, "sgpd").is_none() && table(file, 0, "sbgp").is_none()
+    // Each track of sound has its own.
+    let two = mux([sound(48000), sound(44100)], [(0, packet(0, 0, 1024, true, 4, 7)), (1, packet(0, 0, 1024, true, 4, 7))])?
+    for track in 0u64..2 { assert table(two, track, "sgpd").is_some() && table(two, track, "sbgp").is_some() }
 }
 
 test "tracks are on, use this file and have square pixels" {
