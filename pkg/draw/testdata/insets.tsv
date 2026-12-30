@@ -1,0 +1,276 @@
+blur 0.3	inset 20 20 120 80 18,40,46,1 0 3 5 0.3 0
+blur 0.6	inset 20 20 120 80 18,40,46,1 0 3 5 0.6 0
+blur 0.7	inset 20 20 120 80 18,40,46,1 0 3 5 0.7 0
+blur 1	inset 20 20 120 80 18,40,46,1 0 3 5 1 0
+blur 1.1	inset 20 20 120 80 18,40,46,1 0 3 5 1.1 0
+blur 1.3	inset 20 20 120 80 18,40,46,1 0 3 5 1.3 0
+blur 1.5	inset 20 20 120 80 18,40,46,1 0 3 5 1.5 0
+blur 1.7	inset 20 20 120 80 18,40,46,1 0 3 5 1.7 0
+blur 2.3	inset 20 20 120 80 18,40,46,1 0 3 5 2.3 0
+blur 3.4	inset 20 20 120 80 18,40,46,1 0 3 5 3.4 0
+blur 3.9	inset 20 20 120 80 18,40,46,1 0 3 5 3.9 0
+blur 4	inset 20 20 120 80 18,40,46,1 0 3 5 4 0
+blur 5.3	inset 20 20 120 80 18,40,46,1 0 3 5 5.3 0
+blur 8	inset 20 20 120 80 18,40,46,1 0 3 5 8 0
+blur 13	inset 20 20 120 80 18,40,46,1 0 3 5 13 0
+blur 30	inset 20 20 120 80 18,40,46,1 0 3 5 30 0
+blur 80	inset 20 20 120 80 18,40,46,1 0 3 5 80 0
+blur 200	inset 20 20 120 80 18,40,46,1 0 3 5 200 0
+blur 300	inset 20 20 120 80 18,40,46,1 0 3 5 300 0
+moved by 0.3 0, blur 0, radius 0	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 0 2 4 0 1;end
+moved by 0.3 0, blur 0, radius 14	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 14 2 4 0 1;end
+moved by 0.3 0, blur 1.3, radius 0	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 0 2 4 1.3 1;end
+moved by 0.3 0, blur 1.3, radius 14	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 14 2 4 1.3 1;end
+moved by 0.3 0, blur 7, radius 0	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 0 2 4 7 1;end
+moved by 0.3 0, blur 7, radius 14	move 1 0 0 1 0.3 0;inset 20 20 120 80 18,40,46,1 14 2 4 7 1;end
+moved by 0 0.3, blur 0, radius 0	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 0 2 4 0 1;end
+moved by 0 0.3, blur 0, radius 14	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 14 2 4 0 1;end
+moved by 0 0.3, blur 1.3, radius 0	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 0 2 4 1.3 1;end
+moved by 0 0.3, blur 1.3, radius 14	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 14 2 4 1.3 1;end
+moved by 0 0.3, blur 7, radius 0	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 0 2 4 7 1;end
+moved by 0 0.3, blur 7, radius 14	move 1 0 0 1 0 0.3;inset 20 20 120 80 18,40,46,1 14 2 4 7 1;end
+moved by 0.5 0.5, blur 0, radius 0	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 0 2 4 0 1;end
+moved by 0.5 0.5, blur 0, radius 14	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 14 2 4 0 1;end
+moved by 0.5 0.5, blur 1.3, radius 0	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 0 2 4 1.3 1;end
+moved by 0.5 0.5, blur 1.3, radius 14	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 14 2 4 1.3 1;end
+moved by 0.5 0.5, blur 7, radius 0	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 0 2 4 7 1;end
+moved by 0.5 0.5, blur 7, radius 14	move 1 0 0 1 0.5 0.5;inset 20 20 120 80 18,40,46,1 14 2 4 7 1;end
+moved by 0.3 0.7, blur 0, radius 0	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 0 2 4 0 1;end
+moved by 0.3 0.7, blur 0, radius 14	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 14 2 4 0 1;end
+moved by 0.3 0.7, blur 1.3, radius 0	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 0 2 4 1.3 1;end
+moved by 0.3 0.7, blur 1.3, radius 14	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 14 2 4 1.3 1;end
+moved by 0.3 0.7, blur 7, radius 0	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 0 2 4 7 1;end
+moved by 0.3 0.7, blur 7, radius 14	move 1 0 0 1 0.3 0.7;inset 20 20 120 80 18,40,46,1 14 2 4 7 1;end
+spread -12, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 -12
+spread -12, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 -12
+spread -12, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 -12
+spread -12, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 -12
+spread -3.5, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 -3.5
+spread -3.5, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 -3.5
+spread -3.5, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 -3.5
+spread -3.5, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 -3.5
+spread 0, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 0
+spread 0, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 0
+spread 0, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 0
+spread 0, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 0
+spread 3.5, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 3.5
+spread 3.5, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 3.5
+spread 3.5, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 3.5
+spread 3.5, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 3.5
+spread 12, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 12
+spread 12, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 12
+spread 12, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 12
+spread 12, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 12
+spread 39, radius 0, blur 0	inset 20 20 120 80 18,40,46,1 0 0 2 0 39
+spread 39, radius 0, blur 7	inset 20 20 120 80 18,40,46,1 0 0 2 7 39
+spread 39, radius 9, blur 0	inset 20 20 120 80 18,40,46,1 9 0 2 0 39
+spread 39, radius 9, blur 7	inset 20 20 120 80 18,40,46,1 9 0 2 7 39
+wide blur, scaled up	move 2 0 0 2 80 60;inset -30 -20 60 40 18,40,46,1 0 0 0 200 0;end
+wide blur, scaled down	move 0.5 0 0 0.5 80 60;inset -120 -80 240 160 18,40,46,1 0 0 0 300 0;end
+no hole	inset 20 20 120 80 18,40,46,1 9 5 5 12 40
+no hole, between pixels	move 1 0 0 1 0.3 0.3;inset 20 20 120 80 18,40,46,1 0 5 5 12 60;end
+hole beside the box, 122 0	inset 20 20 120 80 18,40,46,1 0 122 0 20 0
+hole beside the box, 118 0	inset 20 20 120 80 18,40,46,1 0 118 0 20 0
+hole beside the box, 0 -90	inset 20 20 120 80 18,40,46,1 0 0 -90 0 0
+hole beside the box, 0 85	inset 20 20 120 80 18,40,46,1 0 0 85 12 0
+hole beside the box, 400 0	inset 20 20 120 80 18,40,46,1 0 400 0 40 0
+radius 2, blur 0	inset 20 20 120 80 18,40,46,1 2 0 3 0 0
+radius 2, blur 6	inset 20 20 120 80 18,40,46,1 2 0 3 6 0
+radius 4,16,3,8, blur 0	inset 20 20 120 80 18,40,46,1 4,16,3,8 0 3 0 0
+radius 4,16,3,8, blur 6	inset 20 20 120 80 18,40,46,1 4,16,3,8 0 3 6 0
+radius 40, blur 0	inset 20 20 120 80 18,40,46,1 40 0 3 0 0
+radius 40, blur 6	inset 20 20 120 80 18,40,46,1 40 0 3 6 0
+radius 30/12, blur 0	inset 20 20 120 80 18,40,46,1 30/12 0 3 0 0
+radius 30/12, blur 6	inset 20 20 120 80 18,40,46,1 30/12 0 3 6 0
+radius 0,30,0,0, blur 0	inset 20 20 120 80 18,40,46,1 0,30,0,0 0 3 0 0
+radius 0,30,0,0, blur 6	inset 20 20 120 80 18,40,46,1 0,30,0,0 0 3 6 0
+scaled up, radius 0, blur 0, spread 0	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+scaled up, radius 0, blur 9, spread 4	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+scaled up, radius 0, blur 9, spread -4	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+scaled down, radius 0, blur 0, spread 0	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+scaled down, radius 0, blur 9, spread 4	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+scaled down, radius 0, blur 9, spread -4	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+turned by 90, radius 0, blur 0, spread 0	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+turned by 90, radius 0, blur 9, spread 4	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+turned by 90, radius 0, blur 9, spread -4	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+turned by 10, radius 0, blur 0, spread 0	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+turned by 10, radius 0, blur 9, spread 4	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+turned by 10, radius 0, blur 9, spread -4	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+turned by 37, radius 0, blur 0, spread 0	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+turned by 37, radius 0, blur 9, spread 4	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+turned by 37, radius 0, blur 9, spread -4	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+stretched 2 to 1, radius 0, blur 0, spread 0	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+stretched 2 to 1, radius 0, blur 9, spread 4	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+stretched 2 to 1, radius 0, blur 9, spread -4	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+stretched 4 to 1, radius 0, blur 0, spread 0	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+stretched 4 to 1, radius 0, blur 9, spread 4	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+stretched 4 to 1, radius 0, blur 9, spread -4	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+stretched and turned, radius 0, blur 0, spread 0	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 0 0;end
+stretched and turned, radius 0, blur 9, spread 4	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 4;end
+stretched and turned, radius 0, blur 9, spread -4	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 0 2 3 9 -4;end
+scaled up, radius 12, blur 0, spread 0	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+scaled up, radius 12, blur 9, spread 4	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+scaled up, radius 12, blur 9, spread -4	move 1.3 0 0 1.3 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+scaled down, radius 12, blur 0, spread 0	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+scaled down, radius 12, blur 9, spread 4	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+scaled down, radius 12, blur 9, spread -4	move 0.6 0 0 0.6 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+turned by 90, radius 12, blur 0, spread 0	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+turned by 90, radius 12, blur 9, spread 4	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+turned by 90, radius 12, blur 9, spread -4	move 0 1 -1 0 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+turned by 10, radius 12, blur 0, spread 0	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+turned by 10, radius 12, blur 9, spread 4	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+turned by 10, radius 12, blur 9, spread -4	move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+turned by 37, radius 12, blur 0, spread 0	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+turned by 37, radius 12, blur 9, spread 4	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+turned by 37, radius 12, blur 9, spread -4	move 0.638908 0.481452 -0.481452 0.638908 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+stretched 2 to 1, radius 12, blur 0, spread 0	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+stretched 2 to 1, radius 12, blur 9, spread 4	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+stretched 2 to 1, radius 12, blur 9, spread -4	move 1.4 0 0 0.7 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+stretched 4 to 1, radius 12, blur 0, spread 0	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+stretched 4 to 1, radius 12, blur 9, spread 4	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+stretched 4 to 1, radius 12, blur 9, spread -4	move 1.6 0 0 0.4 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+stretched and turned, radius 12, blur 0, spread 0	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 0 0;end
+stretched and turned, radius 12, blur 9, spread 4	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 4;end
+stretched and turned, radius 12, blur 9, spread -4	move 1.2216 0.444626 -0.205212 0.563816 80 60;inset -40 -30 80 60 18,40,46,1 12 2 3 9 -4;end
+background, radius 0	inset 20 20 120 80 200,40,90,0.55 0 0 3 9 1 90,160,220,1
+two, radius 0	inset 20 20 120 80 200,40,90,0.55 0 0 -8 10 0;inset 20 20 120 80 30,120,60,0.7 0 4 4 6 0
+outer and inset, radius 0	shadow 20 20 120 80 18,40,46,1 0 0 4 9 0;inset 20 20 120 80 200,40,90,0.55 0 0 3 9 1
+clip, radius 0	clip 40 10 50 60 0;inset 20 20 120 80 200,40,90,0.55 0 0 3 9 1;end
+background, radius 12	inset 20 20 120 80 200,40,90,0.55 12 0 3 9 1 90,160,220,1
+two, radius 12	inset 20 20 120 80 200,40,90,0.55 12 0 -8 10 0;inset 20 20 120 80 30,120,60,0.7 12 4 4 6 0
+outer and inset, radius 12	shadow 20 20 120 80 18,40,46,1 12 0 4 9 0;inset 20 20 120 80 200,40,90,0.55 12 0 3 9 1
+clip, radius 12	clip 40 10 50 60 0;inset 20 20 120 80 200,40,90,0.55 12 0 3 9 1;end
+alone, 0.35	group 0.35;inset 20 20 120 80 200,40,90,0.55 0 5 7 12 0;end
+alone, round, 0.35	group 0.35;inset 20 20 120 80 200,40,90,0.55 14 5 7 12 0;end
+alone, turned, 0.35	group 0.35;move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 200,40,90,0.55 0 2 3 9 2;end;end
+fill and clear one, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 9,9,9,0 0 5 7 12 0;end
+fill and hidden one, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 18,40,46,1 0 0 0 0 0;end
+alone, no hole, 0.35	group 0.35;inset 20 20 120 80 200,40,90,0.55 0 0 0 5 50;end
+fill and clear one without a hole, 0.35	group 0.35;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 9,9,9,0 0 0 0 5 50;end
+alone, 0.8	group 0.8;inset 20 20 120 80 200,40,90,0.55 0 5 7 12 0;end
+alone, round, 0.8	group 0.8;inset 20 20 120 80 200,40,90,0.55 14 5 7 12 0;end
+alone, turned, 0.8	group 0.8;move 0.984808 0.173648 -0.173648 0.984808 80 60;inset -40 -30 80 60 200,40,90,0.55 0 2 3 9 2;end;end
+fill and clear one, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 9,9,9,0 0 5 7 12 0;end
+fill and hidden one, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 18,40,46,1 0 0 0 0 0;end
+alone, no hole, 0.8	group 0.8;inset 20 20 120 80 200,40,90,0.55 0 0 0 5 50;end
+fill and clear one without a hole, 0.8	group 0.8;fill 6 6 20 30 200,40,90,0.7 0;inset 40 30 70 50 9,9,9,0 0 0 0 5 50;end
+random card 1	move 1 0 0 1 0 0.5;inset 31 11 122 73 255,255,255,0.4 16 0 1 1 0 241,140,235,1;end
+random card 2	move 1 0 0 1 0 0.5;inset 8 25 137 36 0,0,0,0.25 18 0 0 23 5 117,164,254,1;end
+random card 3	inset 18 13 92 91 110,8,27,0.51 6 0 -7 15 0 58,3,105,1
+random card 4	move 1 0 0 1 0 0.25;inset 4 30 103 52 255,255,255,0.4 24 0 0 16 0 147,60,36,1;end
+random card 5	inset 30 45 123 65 0,0,0,0.25 32.5 0 0 9 0 133,42,180,1
+random card 6	move 1 0 0 1 0 0.25;inset 13 5 127 51 255,255,255,0.4 12 0 -7 10 0 157,106,208,1;end
+random card 7	move 1 0 0 1 0 0.25;inset 6 43 147 65 111,192,128,1 16 0 0 27 2 228,75,240,1;end
+random card 8	move 1 0 0 1 0 0.25;inset 17 34 61 41 0,0,0,0.25 20.5 0 1 0 0 171,239,159,1;end
+random card 9	move 1 0 0 1 0 0.5;inset 59 20 93 25 0,0,0,0.25 6 0 2 4 0 245,180,205,1;end
+random card 10	inset 10 25 147 88 38,239,122,1 44 0 -7 16 0 22,196,89,1
+random card 11	move 1 0 0 1 0 0.5;inset 65 66 75 42 0,0,0,0.25 0 0 0 0 1 208,233,2,1;end
+random card 12	move 1 0 0 1 0 0.25;inset 50 19 96 91 255,255,255,0.4 20 0 -4 23 0 7,145,46,1;end
+random card 13	move 1 0 0 1 0 0.5;inset 31 40 76 42 0,0,0,0.25 21 0 0 0 1 35,112,96,1;end
+random card 14	move 1 0 0 1 0 0.25;inset 13 58 119 48 0,0,0,0.25 0 0 2 4 0 117,228,209,1;end
+random card 15	inset 48 4 107 103 214,109,182,0.5 51.5 0 0 18 3 8,170,44,1
+random card 16	move 1 0 0 1 0 0.25;inset 55 74 101 30 255,255,255,0.4 16 0 1 1 0 139,82,215,1;end
+random card 17	move 1 0 0 1 0 0.5;inset 45 10 104 104 255,255,255,0.4 4 0 1 1 0 251,125,82,1;end
+random card 18	move 1 0 0 1 0 0.25;inset 36 41 117 72 0,0,0,0.25 12 0 1 2 0 136,153,127,1;end
+random card 19	inset 13 23 130 91 0,0,0,0.25 6 0 0 21 3 140,118,208,1
+random card 20	inset 63 9 89 25 255,255,255,0.4 4 0 1 1 0 80,235,195,1
+random card 21	move 1 0 0 1 0 0.25;inset 13 21 97 32 39,161,158,1 4 0 2 4 0 197,192,57,1;end
+random card 22	move 1 0 0 1 0 0.25;inset 11 17 124 96 255,255,255,0.4 8 0 1 1 0 129,143,249,1;end
+random card 23	move 1 0 0 1 0 0.5;inset 3 51 108 54 101,31,241,1 24 0 0 0 1 76,1,66,1;end
+random card 24	move 1 0 0 1 0 0.25;inset 51 63 100 38 255,255,255,0.4 19 0 0 10 0 91,234,156,1;end
+random card 25	move 1 0 0 1 0 0.25;inset 28 9 92 69 0,0,0,0.25 4 0 1 0 0 112,86,75,1;end
+random card 26	move 1 0 0 1 0 0.5;inset 32 3 123 106 255,255,255,0.4 8 0 1 1 0 182,32,40,1;end
+random card 27	inset 59 25 82 26 0,0,0,0.25 8 0 0 0 1 221,214,183,1
+random card 28	inset 13 27 133 43 255,255,255,0.4 4 0 0 27 0 6,183,30,1
+random card 29	move 1 0 0 1 0 0.25;inset 15 18 127 97 0,0,0,0.25 12 0 2 4 0 124,186,161,1;end
+random card 30	move 1 0 0 1 0 0.5;inset 62 25 82 35 0,0,0,0.25 24 0 1 0 0 152,74,23,1;end
+random card 31	move 1 0 0 1 0 0.5;inset 15 32 137 67 0,0,0,0.25 8 0 0 30 6 185,76,144,1;end
+random card 32	inset 15 19 114 70 97,196,75,0.5 12 0 0 10 0 59,27,250,1
+random card 33	inset 2 9 120 36 0,0,0,0.25 8 0 1 1 0 225,99,32,1
+random card 34	move 1 0 0 1 0 0.5;inset 49 4 72 37 221,220,93,0.53 18.5 0 1 2 0 114,87,177,1;end
+random card 35	move 1 0 0 1 0 0.5;inset 36 75 107 40 0,0,0,0.25 20 0 0 11 2 220,151,108,1;end
+random card 36	move 1 0 0 1 0 0.25;inset 22 45 64 32 84,123,114,0.32 24 0 -8 23 0 118,17,60,1;end
+random card 37	inset 12 24 131 83 255,255,255,0.4 4 0 0 0 1 27,193,103,1
+random card 38	inset 22 61 77 26 255,255,255,0.4 12 0 0 0 1 127,117,103,1
+random card 39	move 1 0 0 1 0 0.5;inset 19 46 132 49 255,255,255,0.4 12 0 -1 0 0 217,29,66,1;end
+random card 40	move 1 0 0 1 0 0.25;inset 13 54 109 55 255,255,255,0.4 24 0 1 1 0 212,227,217,1;end
+random card 41	move 1 0 0 1 0 0.5;inset 9 12 140 34 255,255,255,0.4 16 0 0 0 1 8,67,14,1;end
+random card 42	move 1 0 0 1 0 0.5;inset 44 51 104 50 0,0,0,0.25 6 0 1 0 0 190,221,215,1;end
+random card 43	inset 42 7 100 103 51,24,210,1 20 0 1 0 0 97,128,7,1
+random card 44	move 1 0 0 1 0 0.25;inset 12 10 144 103 255,255,255,0.4 6 0 -1 0 0 149,77,89,1;end
+random card 45	move 1 0 0 1 0 0.25;inset 16 11 122 45 255,255,255,0.4 8 0 2 4 0 61,170,203,1;end
+random card 46	move 1 0 0 1 0 0.5;inset 19 19 132 94 255,255,255,0.4 4 0 2 4 0 114,235,98,1;end
+random card 47	inset 47 22 84 30 66,150,64,1 15 0 1 1 0 161,83,162,1
+random card 48	move 1 0 0 1 0 0.25;inset 4 57 64 31 255,255,255,0.4 12 0 0 7 0 4,245,55,1;end
+random card 49	move 1 0 0 1 0 0.5;inset 4 54 149 46 71,163,129,1 24 0 2 4 0 210,185,151,1;end
+random card 50	move 1 0 0 1 0 0.25;inset 43 18 108 97 0,0,0,0.25 0 0 -9 20 0 131,130,61,1;end
+random card 51	inset 7 23 148 63 69,69,181,1 16 0 2 4 0 11,207,2,1
+random card 52	move 1 0 0 1 0 0.25;inset 10 44 144 39 255,255,255,0.4 0 0 0 0 1 9,198,239,1;end
+random card 53	inset 7 5 144 88 255,255,255,0.4 8 0 1 0 0 144,107,37,1
+random card 54	move 1 0 0 1 0 0.25;inset 34 4 96 100 0,0,0,0.25 4 0 1 0 0 214,192,246,1;end
+random card 55	move 1 0 0 1 0 0.5;inset 32 18 96 51 0,0,0,0.25 25.5 0 1 0 0 147,153,122,1;end
+random card 56	move 1 0 0 1 0 0.25;inset 54 26 70 27 0,0,0,0.25 12 0 2 4 0 210,101,250,1;end
+random card 57	move 1 0 0 1 0 0.25;inset 18 12 92 89 255,255,255,0.4 8 0 0 37 0 239,39,7,1;end
+random card 58	move 1 0 0 1 0 0.5;inset 29 21 101 95 0,0,0,0.25 8 0 -1 0 0 197,98,195,1;end
+random card 59	inset 24 68 89 44 0,0,0,0.25 8 0 1 2 0 236,67,31,1
+random card 60	inset 86 8 60 24 85,161,210,0.5 12 0 1 2 0 223,153,63,1
+random 1, scaled	move 1.31 0 0 1.31 80 60;inset -45 -20 90 40 101,20,193,0.17 0 -3.6 9.7 33.6 -4.5;end
+random 2, moved	move 1 0 0 1 79.84 62.29;inset -31 -26 62 52 211,37,16,0.32 0 12.4 4.8 1 -1.1;end
+random 3, stretched	move 0.61 0 0 0.87 80 60;inset -33 -34 66 68 39,35,55,0.31 15 0.6 1.1 1 -6.3;end
+random 4, turned	move 0.788011 -0.615661 0.615661 0.788011 80 60;inset -33 -24 66 48 129,227,246,1 0 2.4 11.2 3.9 -5.6;end
+random 5, turned	move -0.829038 0.559193 -0.559193 -0.829038 80 60;inset -24 -23 48 46 191,202,135,1 0 -3.5 -1 27.6 -7.7;end
+random 6, scaled	move 0.77 0 0 0.77 80 60;inset -30 -36 60 72 214,8,234,1 25 -11.7 -11.8 34.1 4.3;end
+random 7, moved	move 1 0 0 1 76.59 55.04;inset -46 -38 92 76 128,2,136,1 16,11,5,10 -4.2 9.7 1 5;end
+random 8, turned	move -0.927184 0.374607 -0.374607 -0.927184 80 60;inset -12 -23 24 46 223,89,134,0.8 0 -0.1 -9.6 0 5.9;end
+random 9, turned	move 0.838671 -0.544639 0.544639 0.838671 80 60;inset -36 -11 72 22 99,209,187,0.27 0 -14.4 -12.6 0 10.3;end
+random 10, turned	move -0.956305 -0.292372 0.292372 -0.956305 80 60;inset -33 -37 66 74 14,1,111,0.18 0 0.8 2.9 3 4.6;end
+random 11, turned	move 0.996195 0.087156 -0.087156 0.996195 80 60;inset -11 -16 22 32 15,17,133,0.25 0 -13.9 -14.1 1 -0.3;end
+random 12, stretched	move 0.68 0 0 1.34 80 60;inset -45 -40 90 80 215,113,177,1 7 2.9 0.9 1 7;end
+random 13, scaled	move 1.07 0 0 1.07 80 60;inset -35 -32 70 64 72,91,248,0.69 0 9.9 6.3 31 5.2;end
+random 14, moved	move 1 0 0 1 84.43 57.47;inset -53 -12 106 24 57,222,173,0.18 16,18,13,12 11 -8.5 0 10.2;end
+random 15, turned	move -0.987688 -0.156434 0.156434 -0.987688 80 60;inset -19 -21 38 42 80,109,188,1 19 -10.7 -5.1 1 7.2;end
+random 16, moved	move 1 0 0 1 78.33 56.62;inset -10 -25 20 50 233,154,133,0.81 17,9,13,13 -12.1 -9.5 1 -3.6;end
+random 17, stretched	move 1.27 0 0 0.85 80 60;inset -33 -30 66 60 106,238,202,1 0 -12.8 0.6 4 0.3;end
+random 18, scaled	move 1.24 0 0 1.24 80 60;inset -23 -23 46 46 184,47,238,0.82 0 -7 -3.3 0.5 11.8;end
+random 19, scaled	move 0.96 0 0 0.96 80 60;inset -31 -38 62 76 221,137,249,0.12 21 -1.2 9.1 0 -3.9;end
+random 20, stretched	move 1.12 0 0 0.7 80 60;inset -14 -28 28 56 14,183,42,0.84 19,10,6,15 -1.3 4.9 3.4 -3.8;end
+random 21, stretched	move 1 0 0 1.13 80 60;inset -14 -27 28 54 230,61,13,0.11 22 -8.9 -3.7 17 6.9;end
+random 22, scaled	move 0.52 0 0 0.52 80 60;inset -50 -32 100 64 46,25,255,1 0 -3.3 4.1 35.9 2.4;end
+random 23, stretched	move 1.06 0 0 0.57 80 60;inset -48 -39 96 78 154,143,253,0.43 0 14.8 2.7 1 -6.8;end
+random 24, turned	move 0.766044 0.642788 -0.642788 0.766044 80 60;inset -52 -34 104 68 157,21,167,1 14,15,0,5 -6.4 2.1 0 -2;end
+random 25, moved	move 1 0 0 1 84.24 59.74;inset -19 -36 38 72 132,211,157,0.88 13 -14.3 5.9 0.8 2.4;end
+random 26, scaled	move 0.54 0 0 0.54 80 60;inset -20 -40 40 80 131,123,226,1 3 4.6 8.2 20.7 5.8;end
+random 27, turned	move -0.965926 -0.258819 0.258819 -0.965926 80 60;inset -34 -22 68 44 212,23,249,1 0 0.5 6.3 1.2 3.3;end
+random 28, moved	move 1 0 0 1 77.03 63.9;inset -22 -25 44 50 29,43,52,0.17 6,15,6,7 1.8 3 3.7 -1.4;end
+random 29, scaled	move 1.26 0 0 1.26 80 60;inset -53 -38 106 76 34,155,159,1 0 10.9 3.3 1.3 0.8;end
+random 30, moved	move 1 0 0 1 75.03 56.73;inset -22 -14 44 28 67,215,218,1 0 -1.9 -11.7 2.8 -1.7;end
+random 31, moved	move 1 0 0 1 82.3 62.16;inset -53 -23 106 46 81,99,120,0.5 0 12.2 -1.8 0 9.2;end
+random 32, stretched	move 0.52 0 0 1.25 80 60;inset -47 -16 94 32 126,122,102,1 16,10,12,15 -12.1 -1.1 0 7.9;end
+random 33, moved	move 1 0 0 1 77.43 55.44;inset -33 -10 66 20 158,28,174,1 19,15,10,1 10.6 -7 23.6 -2;end
+random 34, turned	move -0.544639 -0.838671 0.838671 -0.544639 80 60;inset -13 -34 26 68 223,116,128,0.2 0,2,9,10 -7.2 13.7 18.5 6.1;end
+random 35, turned	move 0.829038 0.559193 -0.559193 0.829038 80 60;inset -32 -15 64 30 15,12,173,0.76 0 13.3 -13 34.8 -0.8;end
+random 36, stretched	move 0.91 0 0 0.82 80 60;inset -48 -33 96 66 188,195,98,1 0 1.3 7.9 0.6 8.5;end
+random 37, stretched	move 1.17 0 0 0.64 80 60;inset -10 -33 20 66 231,3,246,1 0 -12.7 -14.5 17.2 -5.7;end
+random 38, moved	move 1 0 0 1 75.6 56.08;inset -34 -32 68 64 40,193,184,0.74 2 -2.6 -8.7 1 -5.9;end
+random 39, moved	move 1 0 0 1 76.94 61.12;inset -34 -22 68 44 89,118,200,0.57 29 -12.6 12.3 0 -5.8;end
+random 40, turned	move -0.325568 0.945519 -0.945519 -0.325568 80 60;inset -12 -13 24 26 51,85,29,1 19 13.7 4.4 26.7 -5.3;end
+random 41, turned	move -0.587785 0.809017 -0.809017 -0.587785 80 60;inset -24 -18 48 36 224,133,244,1 21 7 -5.7 0.1 1.3;end
+random 42, turned	move 0.309017 0.951057 -0.951057 0.309017 80 60;inset -42 -25 84 50 163,242,187,0.87 26 7.3 -10 0 -4.5;end
+random 43, moved	move 1 0 0 1 80.24 60.12;inset -10 -34 20 68 76,25,106,1 0 14.7 -10.4 4.9 8.8;end
+random 44, stretched	move 0.92 0 0 1.28 80 60;inset -46 -37 92 74 240,7,179,1 0 -6 5.8 5.5 2.2;end
+random 45, turned	move -0.87462 -0.48481 0.48481 -0.87462 80 60;inset -55 -27 110 54 137,115,94,1 8 -6.2 -3.9 0.8 -3.1;end
+random 46, stretched	move 0.54 0 0 1.34 80 60;inset -51 -30 102 60 197,217,20,0.57 0 10.6 -12.2 1 4.3;end
+random 47, scaled	move 0.89 0 0 0.89 80 60;inset -14 -10 28 20 50,94,21,0.89 0 -0.1 -9.3 34 -6.2;end
+random 48, turned	move 0.838671 0.544639 -0.544639 0.838671 80 60;inset -18 -21 36 42 77,91,202,1 2,7,13,16 8.4 -12.3 2.7 -3.6;end
+random 49, moved	move 1 0 0 1 81.75 62.46;inset -51 -26 102 52 120,177,108,1 2,3,17,12 -14.6 3.7 31.2 2.8;end
+random 50, moved	move 1 0 0 1 82.73 60.58;inset -24 -14 48 28 217,11,58,0.23 5 11.9 -9.8 3.4 4.8;end
+random 51, scaled	move 0.8 0 0 0.8 80 60;inset -41 -38 82 76 97,196,226,1 15 1 -6.2 17.4 -0.9;end
+random 52, turned	move 0.173648 0.984808 -0.984808 0.173648 80 60;inset -50 -34 100 68 134,43,101,0.3 0 11.1 -2.7 19.9 -1.1;end
+random 53, moved	move 1 0 0 1 81.67 64.17;inset -25 -12 50 24 79,21,175,0.38 0 -12.8 1.5 1 10.2;end
+random 54, turned	move 0.898794 0.438371 -0.438371 0.898794 80 60;inset -23 -17 46 34 155,203,65,0.16 0 11 -13.3 0 -1.8;end
+random 55, scaled	move 0.82 0 0 0.82 80 60;inset -25 -10 50 20 151,126,200,0.55 0 -4.4 0.3 0 -5;end
+random 56, moved	move 1 0 0 1 81.15 63.98;inset -20 -37 40 74 182,104,11,1 0 14.7 8.5 0 2.1;end
+random 57, moved	move 1 0 0 1 78.23 63.88;inset -50 -32 100 64 133,250,239,0.44 0 -9.6 -9.6 0 4.8;end
+random 58, turned	move -0.766044 -0.642788 0.642788 -0.766044 80 60;inset -18 -37 36 74 224,106,249,0.13 20,9,14,5 -12.2 -7.2 1 -0.3;end
+random 59, scaled	move 0.96 0 0 0.96 80 60;inset -47 -37 94 74 101,198,213,0.79 0 -3.2 -6.2 3.4 3.4;end
+random 60, scaled	move 1.2 0 0 1.2 80 60;inset -33 -17 66 34 24,123,148,1 4,11,19,7 -7.7 9.8 0 -5.7;end

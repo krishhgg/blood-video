@@ -13,16 +13,7 @@
 // `text` for a white one that is cut off to a text that is not there: then the shadow under the box can be seen.
 // The random cases were recorded after the rules in docs/contracts/display-list.md were written down. No case
 // has a text. The stored files are from Linux x86-64.
-import { writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-
-const require = createRequire(resolve("tools/reference/package.json"));
-const { chromium } = require("playwright");
-const { PNG } = require("pngjs");
-const FLAGS = ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"];
-const FOLDER = "pkg/draw/testdata";
-const [WIDE, HIGH, COLUMNS] = [160, 120, 12];
+import { numbers, record } from "./shadow_cells.mjs";
 
 const INK = "18,40,46,1";
 const RED = "200,40,90,0.55";
@@ -78,15 +69,7 @@ const cases = [
   ...["250,250,250,1", "250,250,250,0.999", "250,250,250,0.998", "250,250,250,0"].flatMap((c) => [0, 9].map((r) => [`box ${c}, radius ${r}`, moved(0.3, 0.4, `shadow 40 30 70 50 ${INK} ${r} 0 4 12 0 ${c}`)])),
 ];
 
-let state = 3;
-const random = () => {
-  state = (state + 0x6d2b79f5) | 0;
-  let t = Math.imul(state ^ (state >>> 15), 1 | state);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-const between = (low, high, digits = 0) => +(low + random() * (high - low)).toFixed(digits);
-const one = (...list) => list[Math.floor(random() * list.length)];
+const { between, one } = numbers(3);
 for (let i = 0; i < 100; i += 1) {
   const [w, h] = [between(8, 90), between(8, 70)];
   const r = one(0, 0, between(1, 12), between(1, 40), between(1, 20, 1), [1, 2, 3, 4].map(() => between(0, 20)).join(","));
@@ -108,42 +91,4 @@ for (let i = 0; i < 50; i += 1) {
   cases.push([`random card ${i}`, one(() => moved(between(79, 81, 2), between(59, 61, 2), shadow), () => turned(0, shadow, between(0.5, 1.4, 2)), () => turned(between(-60, 60, 1), shadow))()]);
 }
 
-const lengths = (r) => String(r).split(",").map((v) => `${v}px`).join(" ");
-const radius = (r) => String(r).split("/").map(lengths).join(" / ");
-const ground = (color) => (color === undefined ? "" : color === "text" ? ";background:#fff;background-clip:text" : `;background:rgba(${color})`);
-const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
-const html = (drawing) => drawing.split(";").map((part) => {
-  const [kind, ...v] = part.split(" ");
-  switch (kind) {
-    case "shadow": return box(...v.slice(0, 4), `border-radius:${radius(v[5])};box-shadow:${v[6]}px ${v[7]}px ${v[8]}px ${v[9]}px rgba(${v[4]})${ground(v[10])}`, "</div>");
-    case "fill": return box(...v.slice(0, 4), `background:rgba(${v[4]});border-radius:${radius(v[5])}`, "</div>");
-    case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
-    case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
-    // The second box moves what is inside back to where it was.
-    case "clip": return `${box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`)}${box(-v[0], -v[1], 0, 0, "")}`;
-    default: return "</div>";
-  }
-}).join("");
-
-// A clip is two boxes, so its end closes two.
-const close = (drawing) => {
-  const open = [];
-  return drawing.split(";").flatMap((part) => {
-    const kind = part.split(" ")[0];
-    if (["group", "move", "clip"].includes(kind)) open.push(kind);
-    return kind === "end" && open.pop() === "clip" ? ["end", "end"] : [part];
-  }).join(";");
-};
-
-const sheet = new PNG({ width: WIDE * COLUMNS, height: HIGH * Math.ceil(cases.length / COLUMNS) });
-sheet.data.fill(255);
-const browser = await chromium.launch({ headless: true, args: FLAGS });
-for (const [i, [, drawing]] of cases.entries()) {
-  const page = await browser.newPage({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: 1 });
-  await page.setContent(`<style>body{margin:0;background:#f6f1e7;overflow:hidden}div{position:absolute}</style>${html(close(drawing))}`);
-  PNG.bitblt(PNG.sync.read(await page.screenshot()), sheet, 0, 0, WIDE, HIGH, (i % COLUMNS) * WIDE, Math.floor(i / COLUMNS) * HIGH);
-  await page.close();
-}
-writeFileSync(`${FOLDER}/shadows.png`, PNG.sync.write(sheet, { colorType: 2 }));
-writeFileSync(`${FOLDER}/shadows.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));
-process.exit();
+await record("shadows", cases);

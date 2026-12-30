@@ -62,6 +62,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 36 | FillRing | `outer: RoundedRect`, `inner: RoundedRect`, `color: Color` |
 | 37 | FillPath | `path: Path`, `rule: u8`, `smooth: bool`, `paint: Paint` |
 | 38 | StrokePath | `path: Path`, `width: f32`, `cap: u8`, `join: u8`, `miter_limit: f32`, `dashes: f32[]`, `dash_offset: f32`, `smooth: bool`, `paint: Paint` |
+| 41 | InsetShadow | `shape: RoundedRect`, `offset: Point`, `blur: f32`, `spread: f32`, `color: Color` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
@@ -74,6 +75,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
+- **InsetShadow** is a CSS inset shadow of the box `shape`, which is the padding box of the element. Nothing is drawn outside of it. [Inset shadows](#inset-shadows) says how it looks. It belongs over the background of the element and under its border and its children, with the first shadow of the element on top. Outer shadows do not change that.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
 - **FillPath** fills a path, and **StrokePath** draws a line along it. Each colours a pixel at most once, also where the path crosses itself. [Paths](#paths) says what they mean.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
@@ -137,6 +139,8 @@ An element with `left`, `top` or another origin, or in another transform, has th
 
 **How far shadows reach in a group.** This holds for a pure scale and for a PushLayer with an opacity below 1. The surface of the group is the box around the drawings in it, and what lies outside is cut off. A BoxShadow counts there with the box of its shape, moved by the offset and made larger by `spread + 1.5 * blur` on each side. The sides of this box go outwards to whole numbers in the space of the shadow, and once more to whole pixels after the transform. This second time a side that reaches less than 0.001 px into a pixel does not count for that pixel: it often lies exactly between two, and the numbers of the list are only `f32`. The [deviation](#shadows) is the same in all directions, so after a transform that stretches, a shadow can reach further than this. Then it ends there with a hard edge, unless something else makes the surface larger. Without a group nothing is cut off.
 
+An InsetShadow counts in a group with the box of its `shape`. It never reaches further, so nothing of it is cut off, also under a transform that stretches.
+
 ## Clips inside each other
 
 Two clips that both cover half of the same pixel can leave half or a quarter of it. Every backend follows these rules, which come from captures of Chromium (`pkg/draw/testdata/clips.tsv`).
@@ -156,7 +160,7 @@ The two shapes are intersected in their own space, before any transform and any 
 
 - Here a group is a layer with an opacity below 1 or a [pure scale](#pure-scales).
 - A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients, images and paths always count.
-- A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs.
+- A BoxShadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. An InsetShadow has the box of its shape. Text has the box around its glyphs.
 - FillPath has the smallest upright box around its curves, not around their control points. The ends and the turning points of **every** part count, also those of a subpath that is only a `Move` and a `Close`. Only a path whose whole box has no width or no height shares no area with a clip.
 - StrokePath has the box that FillPath would have, larger on every side by `width / 2 * f`. `f` is the largest of 1, `sqrt(2)` if the caps are square, and `miter_limit` if the joins are miters. The caps count also if every subpath is closed, and the miter limit also if there is no corner. Only for a path of one `Move` and one `Line` the miter limit does not count.
 - Inside a group a PushClip counts like a drawing, also if nothing is drawn in it, but it only uses the clips around that group.
@@ -234,6 +238,21 @@ With `blur: 0`, `offset` 0 and `spread` 0 there is nothing to see, and nothing i
 - All outer shadows of an element have the same value.
 
 It matters where the box covers a pixel only partly. With the shadow under it, that pixel is a mix of the box and its shadow. Without, the ground shines through as a light line.
+
+### Inset shadows
+
+An InsetShadow blurs what lies between a hole and a frame around it, and shows it only inside `shape`. `min` and `max` take one direction at a time, and the steps are those above.
+
+1. **The hole.** Move `shape` by `offset`, and move each side in by `spread`, or out if that is negative. This is step 1 with `-spread`, also for the radii: `RoundedRect.outside(-spread, offset)`. If no width or no height is left, the shadow covers all of `shape`, without a blur: the coverage is that of a FillRoundedRect of `shape`, and the rest does not apply. A hole that lies beside `shape` is no such case.
+2. **The frame** is a box with square corners: the rectangle of `shape` with each side moved out by `min(blur, 256 / s) + max(-spread, 0)`, then left and top by `min(offset, 0)` and right and bottom by `max(offset, 0)`. `s` is the second factor of `σ` in step 2, so the frame stops growing where the deviation does. No side goes to whole pixels.
+3. **The coverage** of what is inside the frame and outside the hole is that of one outline with both edges: the areas under both add up for each pixel, and the sum becomes a byte once. The upper and lower ends of both edges go to 1/4 px as in a turned shape, also if the box is upright or small. Neither exception of step 5 holds.
+4. **The blur** is that of steps 2 and 6. Step 4 never applies, however large the box is.
+5. **The cut.** If all corners of `shape` are square, the coverage stays in the pixels whose centre lies inside `shape`, chosen as in step 7, and is 0 in all others. Else it is `near(k h / 255)`, where `h` is the coverage of a fill of `shape`.
+6. **The colour** is blended as in step 8.
+
+With `blur: 0`, `offset` 0 and `spread` 0 nothing is drawn. All others count like a BoxShadow as a drawing in a group, also if their colour is clear. So a [layer](#commands) with an opacity below 1 is needed also around one alone.
+
+The rules come from the CSS standard and from captures of Chromium (`pkg/draw/testdata/insets.tsv`). [drawing.md](../drawing.md#inset-shadows) has the numbers.
 
 ## Not decided
 

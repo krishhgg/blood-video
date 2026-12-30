@@ -72,6 +72,7 @@ priv fn golden_display() -> DisplayList {
                 end: Point { x: 320.0, y: 540.0 }
                 stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
             },
+            .InsetShadow { shape: card, offset: Point { x: 0.0, y: -8.0 }, blur: 10.0, spread: 2.0, color: Color.from_srgb8(255, 255, 255, 0.25) },
             .PushClip { shape: card },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
@@ -139,7 +140,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "44c5615b54f56db0637d056cc6122f8ff9a98dca3914fc56c53526fbd6de4cdd"
+        assert std.enc.hex_str(display_hash(want)) == "b239456b76391989d3838f32d93e528d8fec6ec8de5729947398586f49800add"
     }
 }
 
@@ -253,7 +254,7 @@ priv fn draw_path(mut t: std.Tape) -> Vec<Segment> {
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(10) {
+    match t.pick(11) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -287,6 +288,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             }
         },
         7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        9 => Command.InsetShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t) },
         8 => {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }

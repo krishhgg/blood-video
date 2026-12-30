@@ -82,8 +82,9 @@ priv enum Step {
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
     /// `plain` says whether the picture itself allows that.
     Image { shape: Shape, view: View, weight: u32, plain: bool },
-    /// `shadow` is its number in the list, and `hole` the box that it belongs to.
-    Shadow { shadow: u64, area: Area, hole: Hole, color: Rgba },
+    /// `shadow` is its number in the list, and `box` the one that it belongs to. An inset shadow is only inside of it,
+    /// all others only outside.
+    Shadow { shadow: u64, area: Area, box: Hole, inset: bool, color: Rgba },
     /// The first `outside` open clips hold too. Those between them and this one are part of `shape`.
     PushClip { shape: Shape, outside: u64 },
     PopClip,
@@ -215,15 +216,21 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let .Ok(cast) = (try shape.outside(spread, offset)) else { fail Error.TooLarge { command: i } }
                 let .Ok(found) = (try sketch(cast, blur, matrix, w, h)) else { fail Error.TooLarge { command: i } }
                 let .Some(next) = found else { continue }
-                let number = shadows.find_index { s => s.key == next.key }
-                let (seen, count) = (next.seen, shadows.len())
-                if number is .None {
-                    shadow_bytes += bytes_for(next)
-                    if shadow_bytes > MAX_SHADOW_BYTES { fail Error.TooManyShadows { command: i } }
-                    shadows.push(move next)
+                let (shadow, area) = add_shadow(mut shadows, mut shadow_bytes, move next, i)?
+                steps.push(Step.Shadow { shadow, area, box: hole_of(shape, opaque_box, matrix, w, h), inset: false, color: rgba(color, 1.0) })
+            },
+            .InsetShadow { shape, offset, blur, spread, color } => {
+                if blur == 0.0 && spread == 0.0 && offset.x == 0.0 && offset.y == 0.0 { continue }
+                let .Ok(hole) = (try shape.outside(-spread, offset)) else { fail Error.TooLarge { command: i } }
+                if hole.rect.width <= 0.0 || hole.rect.height <= 0.0 {
+                    // All of the box, without a blur. A shadow always needs the layer of its group.
+                    if groups.len() > 0 { groups[groups.len() - 1].real = true }
+                    steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color, 1.0) } })
+                } else {
+                    let .Some(next) = sketch_inset(shape, hole, offset, blur, spread, matrix, w, h) else { continue }
+                    let (shadow, area) = add_shadow(mut shadows, mut shadow_bytes, move next, i)?
+                    steps.push(Step.Shadow { shadow, area, box: hole_of(shape, false, matrix, w, h), inset: true, color: rgba(color, 1.0) })
                 }
-                let area = Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() }
-                steps.push(Step.Shadow { shadow: number ?? count, area, hole: hole_of(shape, opaque_box, matrix, w, h), color: rgba(color, 1.0) })
             },
             .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
             .DrawImage { image, from, to } => {
@@ -264,6 +271,18 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
     }
     Plan { steps, ink, shadows }
+}
+
+/// The number of this shadow and its part of the surface. Equal ones have one number, and count once for the limit.
+priv fn add_shadow(mut shadows: Vec<Sketch>, mut bytes: u64, move next: Sketch, command: u64) -> (u64, Area) fails { Error } {
+    let number = shadows.find_index { s => s.key == next.key } ?? shadows.len()
+    let seen = next.seen
+    if number == shadows.len() {
+        bytes += bytes_for(next)
+        if bytes > MAX_SHADOW_BYTES { fail Error.TooManyShadows { command } }
+        shadows.push(move next)
+    }
+    (number, Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() })
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
@@ -444,17 +463,22 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
                 }
             }
         },
-        .Shadow { shadow, area, hole, color } => {
+        .Shadow { shadow, area, box, inset, color } => {
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
                 shadow_row(shadows[shadow], y, mut s.coverage)
-                if hole.corners is .Some(corners) {
-                    let (from, to) = centres(corners, y, width)
-                    for x in std.num.max(from, area.left)..std.num.min(to, area.right) { s.coverage[x] = 0 }
-                } else {
-                    let box = cover(hole.shape, y, mut s.cells, mut s.hole)
-                    for x in std.num.max(box.from, area.left)..std.num.min(box.to, area.right) { s.coverage[x] = mul255(s.coverage[x].to_u32(), 255 - s.hole[x].to_u32()).to_u8() }
+                // The columns of the box in this row.
+                let (from, to) = if box.corners is .Some(corners) { centres(corners, y, width) } else {
+                    let span = cover(box.shape, y, mut s.cells, mut s.hole)
+                    (span.from, span.to)
                 }
-                let span = clipped(Span { from: area.left, to: area.right, full_from: area.right, full_to: area.right }, clips, base, y - top, width, mut s.coverage)
+                let (from, to) = (std.num.clamp(from, area.left, area.right), std.num.clamp(to, area.left, area.right))
+                let square = box.corners is .Some(_)
+                for x in from..to {
+                    if inset && square { continue }
+                    s.coverage[x] = if square { 0 } else { mul255(s.coverage[x].to_u32(), if inset { s.hole[x].to_u32() } else { 255 - s.hole[x].to_u32() }).to_u8() }
+                }
+                let (from, to) = if inset { (from, to) } else { (area.left, area.right) }
+                let span = clipped(Span { from, to, full_from: to, full_to: to }, clips, base, y - top, width, mut s.coverage)
                 blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
             }
         },

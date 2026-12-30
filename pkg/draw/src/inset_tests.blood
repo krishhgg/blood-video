@@ -1,0 +1,153 @@
+namespace bvideo.draw
+
+/// What a set of cases adds up to.
+@derive(Eq)
+priv struct Sums {
+    cases: u64
+    equal: u64
+    /// Away from sides and corners, by a side, and by a corner: the pixels that either picture has changed, those that
+    /// differ, those that differ by more than 1 step, and the largest difference.
+    parts: [[u64; 4]; 3]
+    /// Next to a round corner with a blur of 12 px or more: all, and those that differ by more than 4 steps although no
+    /// edge of a box covers them partly.
+    wide: [u64; 2]
+    /// Pixels that differ by more than 1 step where all boxes are square and upright.
+    square: u64
+}
+
+test "inset shadows look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/insets.png")?, image.Caps.default())?
+        // The picked cases, the random cards, the other random ones, and those with a blur of more than 125 px. There
+        // Chromium's shadow depends on where the box lies on the page.
+        let sums = [Sums { cases: 0, equal: 0, parts: [[0; 4]; 3], wide: [0; 2], square: 0 } for _ in 0..4]
+        let (cases, low, all) = (0u64, 0u64, Vec.new<u8>())
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/insets.tsv")?.lines() {
+            let field = line.split("\t")
+            let s = sheet()
+            s.list = small(160, 120, [fill(box(0.0, 0.0, 160.0, 120.0), PAPER)])
+            let open: Vec<bvideo.contract.Command> = []
+            for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+            let got = s.drawer.draw(s.list, [])?.bytes
+            let cell = crop(want.pixels, want.w.to_u64(), [cases % 12 * 160, cases / 12 * 120, 160, 120])
+            let d = compare(got, cell, 160, 120)
+            let shadows = placed(s.list)
+            let edges = own_edges(s.list)?
+            let blur = std.f64.INFINITY
+            for one in shadows { blur = std.f64.min(blur, one.blur * one.scale) }
+            let plain = shadows.all { one => all_square(one.box) && is_axial(one.back) }
+            let set = if blur > 125.0 { 3u64 } else if field[0].starts_with("random card") { 1 } else if field[0].starts_with("random") { 2 } else { 0 }
+            sums[set].cases += 1
+            if d.pixels == 0 { sums[set].equal += 1 }
+            for i in 0..160 * 120u64 {
+                let gap = channel_gap(got, cell, i * 4).to_u64()
+                if gap == 0 && !differs_from_paper(cell, i * 4) { continue }
+                let where = part_of(shadows, i % 160, i / 160)
+                let place = match where { .Away => 0u64, .Side => 1, .Corner => 2 }
+                if where == .Corner && blur >= 12.0 {
+                    sums[set].wide[0] += 1
+                    if gap > 4 && !edges[i] { sums[set].wide[1] += 1 }
+                }
+                sums[set].parts[place][0] += 1
+                if gap > 0 { sums[set].parts[place][1] += 1 }
+                if gap > 1 { sums[set].parts[place][2] += 1 }
+                if gap > 1 && plain { sums[set].square += 1 }
+                sums[set].parts[place][3] = std.num.max(sums[set].parts[place][3], gap)
+            }
+            if d.ssim < 0.9995 || d.flat > 1 {
+                low += 1
+                // The four with a wide blur, and two pixels along the cut of a small box that is stretched and turned.
+                assert set == 3 || (field[0] == "stretched and turned, radius 0, blur 9, spread 4" && d.ssim >= 0.9992 && d.flat == 0)
+            }
+            all.push_bytes(got)
+            cases += 1
+        }
+        assert cases == 276 && low == 5
+        assert sums[0] == Sums { cases: 152, equal: 68, parts: [[315330, 9779, 0, 1], [74975, 2983, 875, 215], [40259, 6209, 2309, 44]], wide: [3221, 0], square: 0 }
+        assert sums[1] == Sums { cases: 60, equal: 4, parts: [[288486, 50, 0, 1], [31360, 8, 0, 1], [74886, 6236, 2658, 42]], wide: [26815, 17], square: 0 }
+        assert sums[2] == Sums { cases: 60, equal: 9, parts: [[59485, 933, 25, 4], [18215, 1179, 318, 125], [16828, 2288, 755, 23]], wide: [7269, 0], square: 1 }
+        assert sums[3] == Sums { cases: 4, equal: 0, parts: [[35264, 35264, 35264, 68], [3136, 3136, 3136, 69], [0, 0, 0, 0]], wide: [0, 0], square: 38400 }
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "3bb6f1233299c642e168466862401189426565ed583b20502ece812517af50b7"
+    }
+}
+
+/// An inset shadow of a box with round corners.
+priv fn inset_of(rect: bvideo.contract.Rect, radius: f32, y: f32, blur: f32, spread: f32) -> bvideo.contract.Command {
+    .InsetShadow { shape: rounded(rect, radius, radius, radius, radius), offset: at(0.0, y), blur, spread, color: hex(0x12282e, 0.5) }
+}
+
+test "inset shadows count for the limit of all shadows" {
+    // Each takes 2048 * 2048 bytes for the ring, for the first pass and for the result.
+    let many: fn(u64, f32) -> bvideo.contract.DisplayList = { count, step => small(2048, 2048, [inset_of(box(0.0, 0.0, 2048.0, 2048.0), 0.0, 0.0625 + step * i.to_f32(), 0.0, 0.0) for i in 0..count]) }
+    assert refusal(many(10, 0.03125)) == .None
+    assert refusal(many(11, 0.03125)) == .Some(Error.TooManyShadows { command: 10 })
+    // Equal ones count once.
+    assert refusal(many(1000, 0.0)) == .None
+    // Outer ones count together with them: one inset and ten outer ones are too many.
+    let mixed = many(1, 0.0)
+    for i in 0..10u64 { mixed.commands.push(.BoxShadow { shape: rounded(box(0.0, 0.0, 2048.0, 2048.0), 9.0, 9.0, 9.0, 9.0), offset: at(0.0, 0.0625 + 0.03125 * i.to_f32()), blur: 0.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }) }
+    assert refusal(mixed) == .Some(Error.TooManyShadows { command: 10 })
+}
+
+test "an inset shadow that stays is kept for the next frame" {
+    provide { std.tasks.PoolTasks } {
+        let make: fn(f32, f32) -> bvideo.contract.Command = { y, spread => inset_of(box(10.0, 10.0, 30.0, 20.0), 5.0, y, 8.0, spread) }
+        let d = Drawer.new(0, 0)
+        let first = d.draw(small(60, 50, [make(3.0, 1.0)]), [])?.bytes
+        assert d.shadows.len() == 1 && d.draw(small(60, 50, [make(3.0, 1.0)]), [])?.bytes == first
+        // A mark in the kept bytes shows whether they are used, also with another colour.
+        d.shadows[0].cover = .Columns { bytes: Vec.filled<u8>(60 * 50, 0) }
+        assert d.draw(small(60, 50, [.InsetShadow { shape: rounded(box(10.0, 10.0, 30.0, 20.0), 5.0, 5.0, 5.0, 5.0), offset: at(0.0, 3.0), blur: 8.0, spread: 1.0, color: hex(0xffffff, 1.0) }]), [])?.bytes.all { v => v == 0 }
+        // One with another hole is another shadow.
+        for (y, spread) in [(3.0f32, 2.0f32), (4.0, 1.0)] {
+            let drawer = Drawer.new(0, 0)
+            assert prepare(mut drawer, small(60, 50, [make(3.0, 1.0), make(y, spread), make(3.0, 1.0)]), 0)?.shadows.len() == 2
+        }
+    }
+}
+
+test "an inset shadow that nobody can see costs nothing, and one without a hole is a fill" {
+    let count: fn(bvideo.contract.Rect, f32, f32) -> (u64, u64) = { rect, blur, spread =>
+        let drawer = Drawer.new(0, 0)
+        match try prepare(mut drawer, small(60, 50, [inset_of(rect, 4.0, 0.0, blur, spread)]), 0) { .Ok(plan) => (plan.steps.len(), plan.shadows.len()), .Err(_) => (9, 9) }
+    }
+    let shape = box(10.0, 10.0, 30.0, 20.0)
+    assert count(shape, 0.0, 0.0) == (0, 0) && count(shape, 0.0, 1.0) == (1, 1)
+    assert count(box(70.0, 10.0, 30.0, 20.0), 90.0, 1.0) == (0, 0)
+    // The hole has a height of 1 px, and then of none.
+    assert count(shape, 6.0, 9.5) == (1, 1) && count(shape, 6.0, 10.0) == (1, 0)
+    provide { std.tasks.PoolTasks } {
+        let whole = rounded(shape, 4.0, 4.0, 4.0, 4.0)
+        assert draw_once(small(60, 50, [inset_of(shape, 4.0, 0.0, 6.0, 10.0)]), [])?.bytes == draw_once(small(60, 50, [.FillRoundedRect { shape: whole, color: hex(0x12282e, 0.5) }]), [])?.bytes
+        // In a group it needs a layer as all shadows do, and has the opacity of the group.
+        let grouped = draw_once(small(60, 50, [.PushLayer { opacity: 0.5 }, inset_of(shape, 4.0, 0.0, 6.0, 10.0), .PopLayer]), [])?.bytes
+        assert grouped[(20 * 60 + 25) * 4 + 3] == 64
+    }
+}
+
+test "wild inset shadows neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let r = std.rand.seeded(seed)
+        for _ in 0..200 {
+            let m: [f32; 6] = [0.0; 6]
+            for v in mut m { v = plain((r.below(4001).to_f64() - 2000.0) / 1000.0 * [1.0f64, 1.0, 0.0, 0.00001, 10000.0][r.below(5)]) }
+            let radius = [0.0f32, 3.0, 1000.0][r.below(3)]
+            let list = small(23, 17, [
+                transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
+                .InsetShadow { shape: rounded(box(wild(mut r), wild(mut r), wild(mut r).abs(), wild(mut r).abs()), radius, radius, 0.0, radius), offset: at(wild(mut r), wild(mut r)), blur: wild(mut r).abs(), spread: wild(mut r), color: hex(0xc0566a, 0.7) },
+                .PopTransform,
+            ])
+            match try draw_once(list, []) {
+                .Ok(f) => {
+                    for i in 0..23 * 17u64 {
+                        let alpha = f.bytes[i * 4 + 3]
+                        assert f.bytes[i * 4] <= alpha && f.bytes[i * 4 + 1] <= alpha && f.bytes[i * 4 + 2] <= alpha
+                    }
+                },
+                // Where `f32` cannot hold the shape.
+                .Err(e) => { assert e == Error.TooLarge { command: 1 } },
+            }
+        }
+    }
+}
