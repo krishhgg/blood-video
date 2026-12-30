@@ -60,6 +60,6 @@ blood build bvideo.remux.main --release -o remux
 python3 pkg/remux/check_webm.py ./remux
 ```
 
-ffmpeg 8.0.1 prints "Error parsing Opus packet header" for our files. It says the same about its own WebM file of the same packets, so this is not a fault in ours.
+ffmpeg 8.0.1 prints "Error parsing Opus packet header" for our files. It says the same about its own WebM file of the same packets, so this is not a fault in ours. The check of complete videos accepts a warning only if ffmpeg says exactly the same about a file that it encoded itself.
 
 This shows that ffmpeg reads the files. [vp9.md](vp9.md) has the check of complete videos and says where VP9 misses our lines, such as single pixels in flat areas that are off by up to 17 of 255, and [opus.md](opus.md) is about their sound. We have not tested other players yet.

@@ -19,6 +19,7 @@ fails if the long one needs more memory.
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -119,6 +120,21 @@ def make(program, pictures, output, rate, numbers=None, change=None, sound=None)
     return said, usage.ru_maxrss
 
 
+def warnings(path):
+    """What ffmpeg says while it reads the file, without the addresses in its memory, which differ each time."""
+    said = run("ffmpeg", "-v", "warning", "-i", path, "-f", "null", "-").stderr.decode()
+    return re.sub(r" @ 0x[0-9a-f]+", "", said)
+
+
+def own_warnings(path):
+    """What ffmpeg says about a file with Opus that it encoded itself. ffmpeg 8 warns about each one.
+
+    A copy of our packets would not do, because it would excuse a damaged packet."""
+    own = path.with_name("own.webm")
+    run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=5", "-c:a", "libopus", own)
+    return warnings(own)
+
+
 def check_stream(path, rate, pictures, extra=0):
     done = run("ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-show_frames", "-select_streams", "v:0",
                "-show_entries", "stream:format=duration,start_time:frame=pts", "-of", "json", path)
@@ -136,9 +152,9 @@ def check_stream(path, rate, pictures, extra=0):
     if abs(float(found["format"]["duration"]) - float(COUNT / fps) - extra) > 0.0011:
         raise Wrong(f"the video lasts {found['format']['duration']} seconds")
     tick = Fraction(stream["time_base"])
-    warnings = run("ffmpeg", "-v", "warning", "-i", path, "-f", "null", "-").stderr.decode()
-    if warnings:
-        raise Wrong(f"ffmpeg warns: {warnings}")
+    said = warnings(path)
+    if said and said != own_warnings(path):
+        raise Wrong(f"ffmpeg warns: {said}")
     # A WebM file has whole milliseconds.
     if tick != Fraction(1, 1000) or [f["pts"] for f in found["frames"]] != [int(i / fps * 1000 + Fraction(1, 2)) for i in range(COUNT)]:
         raise Wrong("a picture has the wrong time")
