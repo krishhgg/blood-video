@@ -78,7 +78,7 @@ fn Worker.go_over(mut w: Worker, mut js: Script, job: Job, n: u32) -> () needs {
 }
 
 /// The frames of worker `k`. After an error in any frame, only those before it still matter.
-priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -> Option<(u32, Stopped)> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } {
+priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -> Option<(u32, Stopped)> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } {
     let w = new_worker(job.pictures)
     let first = if job.builds_up() { 0 } else { (job.first.to_u64() + k).to_u32() }
     w.sheets = job.project.sheets_for(job.video)
@@ -106,7 +106,7 @@ priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -
 }
 
 /// Stores all frames in `folder`. If several fail, the first one counts, whichever worker is faster.
-fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     std.sys.Fs.make_dir_all(folder) catch { e => fail disk(folder, e) }
     let parts = job.on_threads(folder, { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
         let failure = s.failed.with({ failed => save_part(s.job(), s.k, s.folder, failed) })
@@ -125,9 +125,9 @@ fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, std.sys.Fs, s
 /// Checks the frames from `first` to `last`, then stores each as a PNG file in the new folder `output`. With
 /// `overwrite` it takes the place of an older folder of frames. Returns the warnings. After an error or a stop the name has
 /// what it had before, and what was stored is deleted. `props` is JSON.
-pub fn Project.save_pngs(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop, output: str, overwrite: bool) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+pub fn Project.save_pngs(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop, output: str, overwrite: bool) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let _ = look_at_place(output, overwrite)?
-    let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop, engine: engine_with(video.time), moves: video.moves }
+    let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop, sounds: p.sounds, engine: engine_with(video.time), moves: video.moves }
     let found = job.check()?
     if errors_in(found) > 0 { fail Stopped { list: move found } }
     let folder = beside(output, "part")

@@ -1,0 +1,144 @@
+/// Scripts that ask about sound files.
+namespace bvideo.render
+
+/// A WAV file of 32-bit float samples.
+priv fn wave(channels: u16, rate: u32, samples: [f32]) -> Vec<u8> {
+    let size = samples.len().to_u32() * 4
+    let b: Vec<u8> = []
+    b.push_str("RIFF")
+    b.push_u32_le(size + 36)
+    b.push_str("WAVEfmt ")
+    b.push_u32_le(16)
+    b.push_u16_le(3)
+    b.push_u16_le(channels)
+    b.push_u32_le(rate)
+    b.push_u32_le(rate * channels.to_u32() * 4)
+    b.push_u16_le(channels * 4)
+    b.push_u16_le(32)
+    b.push_str("data")
+    b.push_u32_le(size)
+    for v in samples { b.push_u32_le(v.to_bits()) }
+    b
+}
+
+/// The files of [[heard]], in the order of a bundle. The names of the last ones say what is wrong with them.
+priv fn some_sounds() -> Vec<(str, Vec<u8>)> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let song = std.sys.Fs.read("pkg/mp3/testdata/stereo-44100-cbr.mp3")?
+    [
+        ("a.wav", wave(2, 48000, [0.25, -1.5, 0.5, 0.125, -0.75, 1.0]))
+        ("cut.wav", wave(1, 48000, [0.5, 0.5])[0..30].to_vec())
+        ("slow.wav", wave(1, 24000, Vec.filled<f32>(6000, 0.5)))
+        ("song.mp3", song.clone())
+        ("text.mp3", std.bytes.of_str("not a sound"))
+    ].to_vec()
+}
+
+/// What `said` gives in each frame, as in [[told]]. The first `gone` files are deleted after the project was opened.
+priv fn heard(before: str, said: str, workers: u64, gone: u64 = 0) -> str needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let dir = std.test.TempDir.new()?
+    defer dir.close_quiet()
+    let bundle = dir.join("bundle")?
+    let ask = "const reason = (run) => { try { return JSON.stringify(run()) } catch (error) { return error.message } };\n"
+    write_bundle(bundle, std.bytes.of_str("$ask$before${asking("", "say($said)")}"), some_sounds()?)?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    for i in 0..gone { std.sys.Fs.remove("$bundle/assets/$i")? }
+    let out = ""
+    for f in looked(p, moving_film(8)?, 0, 7, workers)? { out = "$out${f.diagnostic.message}\n" }
+    out
+}
+
+test "a script gets the length, the range and samples of a sound file" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let samples = "Array.from(new Float32Array(bloodVideo.soundSamples('a.wav', 1, 1, 2)))"
+        for workers in [1u64, 4] {
+            // All frames say the same, so there is one line.
+            assert heard("", "JSON.stringify([bloodVideo.soundLength('a.wav'), bloodVideo.soundRange('a.wav', 0), bloodVideo.soundRange('a.wav', 1), $samples, bloodVideo.soundSamples('a.wav', 0, 3, 0).byteLength])", workers)? == "[[3,48000,2],[-0.75,0.5],[-1.5,1],[0.125,1],0]\n"
+            // The length is that of the file, and the samples are those at 48,000 a second.
+            assert heard("", "JSON.stringify([bloodVideo.soundLength('slow.wav'), bloodVideo.soundSamples('slow.wav', 0, 0, 12000).byteLength]) + reason(() => bloodVideo.soundSamples('slow.wav', 0, 0, 12001))", workers)? == "[[6000,24000,1],48000]{\"code\":\"BV9004\",\"feature\":\"<Audio src=\\\"slow.wav\\\">\",\"message\":\"the file has 1 channels with 12000 samples\",\"fix\":\"\"}\n"
+        }
+    }
+}
+
+test "every worker gets the same numbers for an MP3 file, also while the project loads" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let mixer = bvideo.sound.Mixer.new(timeline.Timebase.NTSC_29_97)
+        mixer.add_file("a", std.sys.Fs.read("pkg/mp3/testdata/stereo-44100-cbr.mp3")?) catch { _ => { assert false; return } }
+        let (length, count) = match (try mixer.length("a"), try mixer.count("a")) { (.Ok(l), .Ok(c)) => (l, c), _ => { assert false; return } }
+        assert length.rate == 44100 && length.channels == 2 && length.samples > 0
+        // The sum is of whole numbers, so it does not depend on the order, and each bit counts.
+        let early = "const sum = (channel) => new Uint32Array(bloodVideo.soundSamples('song.mp3', channel, 0, $count)).reduce((a, b) => (a * 31 + b) % 4294967296, 7), first = bloodVideo.soundLength ? sum(1) : 0;\n"
+        let sum = 7u64
+        let samples: Vec<f32> = []
+        match try mixer.samples("a", 1, 0, count, mut samples) { .Ok(_) => (), .Err(_) => assert false }
+        for v in samples { sum = (sum * 31 + v.to_bits().to_u64()) % 4294967296 }
+        for workers in [1u64, 4, 8] {
+            assert heard(early, "JSON.stringify([bloodVideo.soundLength('song.mp3'), first, sum(1), sum(0) !== first])", workers)? == "[[${length.samples},44100,2],$sum,$sum,true]\n"
+        }
+    }
+}
+
+test "a sound file that cannot be used is a report in the answer, the same one each time" {
+    let no: fn(str, str, str, str) -> str = { code, feature, message, fix => "{\"code\":\"$code\",\"feature\":\"$feature\",\"message\":\"$message\",\"fix\":\"$fix\"}" }
+    let name_it = "Put the file in the public folder, and name it with `staticFile()`."
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (asset, wanted) in [
+            ("gone.mp3", no("BV7002", "<Audio src=\\\"gone.mp3\\\">", "this sound file is not in the project", "Put the file in the public folder, or correct its name."))
+            ("https://example.com/a.mp3", no("BV7002", "Audio", "this sound file is on another server, and a render loads nothing from there", name_it))
+            ("data:audio/wav;base64,AAAA", no("BV7005", "Audio", "a sound inside its address is not supported, only one in a file of its own", name_it))
+            ("song.mp3", no("BV1030", "assets/3", "this file of the bundle cannot be read: No such file or directory", "Bundle the project again."))
+        ] {
+            for workers in [1u64, 4] {
+                for ask in ["bloodVideo.soundLength('$asset')", "bloodVideo.soundRange('$asset', 0)", "bloodVideo.soundSamples('$asset', 0, 0, 1)"] {
+                    assert "$asset ${heard("", "reason(() => $ask)", workers, 4)?}" == "$asset $wanted\n"
+                }
+            }
+        }
+        for (asset, code) in [("cut.wav", "BV7004"), ("text.mp3", "BV7005")] { assert "$asset ${heard("", "JSON.parse(reason(() => bloodVideo.soundLength('$asset'))).code", 4)?}" == "$asset $code\n" }
+        // A channel that is not there. The file itself stays usable.
+        assert heard("", "JSON.parse(reason(() => bloodVideo.soundRange('a.wav', 2))).message + bloodVideo.soundRange('a.wav', 0)", 4)? == "the file has 2 channels-0.75,0.5\n"
+    }
+}
+
+/// A script that asks for the length of a sound.
+priv fn length_of(asset: str) -> bvideo.js.Question { bvideo.js.Question { about: .SoundLength, ops: .None, node: 0, name: asset.clone(), start: 0, count: 0, fonts: [] } }
+
+test "a render reads a sound file once, and also remembers that one is missing" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(asking("", "")), some_sounds()?)?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        let song = std.sys.Fs.read("$bundle/assets/3")?
+        std.sys.Fs.remove("$bundle/assets/3")?
+        assert (try p.sounds.answer(p.content, length_of("song.mp3"))).is_err() && (try p.sounds.answer(p.content, length_of("a.wav"))).is_ok()
+        std.sys.Fs.write("$bundle/assets/3", song)?
+        std.sys.Fs.remove("$bundle/assets/0")?
+        let other = p.sounds.share()
+        defer other.close()
+        assert (try other.answer(p.content, length_of("song.mp3"))).is_err() && (try other.answer(p.content, length_of("a.wav"))).is_ok()
+    }
+}
+
+test "sound files over the limit of memory are an error that names the file" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(asking("", "")), some_sounds()?)?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        // Room for the 6 samples of the first file, and for nothing more.
+        let sounds = SoundFiles.new(bvideo.sound.MAX_BYTES - 24)
+        defer sounds.close()
+        assert (try sounds.answer(p.content, length_of("a.wav"))).is_ok()
+        match try sounds.answer(p.content, length_of("slow.wav")) {
+            .Ok(_) => assert false
+            .Err(no) => assert no.reason.starts_with("{\"code\":\"BV7005\",\"feature\":\"<Audio src=\\\"slow.wav\\\">\",\"message\":\"all sounds together would need more than 1024 MiB of memory\"")
+        }
+        // The first one is still there.
+        assert (try sounds.answer(p.content, length_of("a.wav"))).is_ok()
+    }
+}

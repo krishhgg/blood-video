@@ -4,6 +4,22 @@ namespace bvideo.sound
 /// Samples that one call of `samples` gives, at most.
 pub const MAX_PIECE: u64 = 1048576
 
+/// A file as it is, before it is brought to the rate of the film.
+@derive(Copy, Eq, Show)
+pub struct Length {
+    /// Of each channel.
+    pub samples: u64
+    /// Samples a second.
+    pub rate: u32
+    /// 1 or 2.
+    pub channels: u64
+}
+
+pub fn Mixer.length(m: Mixer, asset: str) -> Length fails { Error } {
+    let file = m.file(asset)?
+    Length { samples: file.len(), rate: file.rate, channels: file.channels }
+}
+
 /// How many samples each channel of a file has at 48,000 a second, rounded down. Recorded in Chromium 161 on Linux
 /// x86-64, for WAV and MP3 files.
 pub fn Mixer.count(m: Mixer, asset: str) -> u64 fails { Error } { count_of(m.file(asset)?) }

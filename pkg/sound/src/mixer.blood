@@ -17,7 +17,13 @@ pub struct Mixer {
     priv limit: u64
 }
 
-pub fn Mixer.new(rate: timeline.Timebase) -> Mixer { Mixer { rate, filter: new_kernel(), files: Map.new(), bytes: 0, limit: MAX_BYTES } }
+pub fn Mixer.new(rate: timeline.Timebase) -> Mixer { Mixer.new_beside(rate, 0) }
+
+/// A mixer for which `held` bytes of the limit are gone already, because other mixers hold them.
+pub fn Mixer.new_beside(rate: timeline.Timebase, held: u64) -> Mixer { Mixer { rate, filter: new_kernel(), files: Map.new(), bytes: std.num.min(held, MAX_BYTES), limit: MAX_BYTES } }
+
+/// The bytes that its files need, and those of [[Mixer.new_beside]].
+pub fn Mixer.held(m: Mixer) -> u64 { m.bytes }
 
 /// The asset of a sound whose address has the whole file in it. The record does not hold that file.
 priv const INSIDE: str = "data:"

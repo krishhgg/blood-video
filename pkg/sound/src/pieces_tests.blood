@@ -13,6 +13,17 @@ priv fn whole(m: Mixer, channel: u64) -> Vec<f32> fails { Error } {
     out
 }
 
+test "a file keeps its own length, and mixers side by side share one limit" {
+    provide { bvideo.mp3.Decoder } {
+        let m = holding(floats(2, 44100, Vec.filled<f32>(2002, 0.5)))?
+        assert m.length("a")? == Length { samples: 1001, rate: 44100, channels: 2 } && m.held() == 8008
+        let next = Mixer.new_beside(NTSC, MAX_BYTES - 40)
+        assert (try next.add_file("b", floats(1, 48000, Vec.filled<f32>(11, 0.5)))).err() == .Some(Error.Unsupported { why: "all sounds together would need more than 1024 MiB of memory" })
+        next.add_file("b", floats(1, 48000, Vec.filled<f32>(10, 0.5)))?
+        assert next.held() == MAX_BYTES
+    }
+}
+
 test "a length at 48,000 is rounded down" {
     provide { bvideo.mp3.Decoder } {
         // Recorded in Chromium 161 on Linux x86-64. 32,000 with 1,001 samples would be 1501.5.

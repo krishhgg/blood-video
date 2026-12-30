@@ -49,6 +49,18 @@ All decoded files together may take 1 GiB of memory, which is about 46 minutes o
 
 The caller adds the code and the place in the project. An error of `mix` about a record names the file. An error of `add_file`, `check` and `read_sound` does not, because the caller knows it.
 
+## What a script asks about a sound
+
+While a script makes a frame, it can ask for the length of a sound file, for the lowest and highest sample of a channel, and for samples. `SoundFiles` in `pkg/render/src/sound_files.blood` answers with the numbers of this decoder.
+
+- The length is that of the file: samples of each channel, samples a second, channels. The range and the samples are those at 48,000 a second, before volume and speed, so they can be past -1 and 1.
+- A render reads and decodes a file when a script first asks about it, and only once. All workers get their answers from that one. They wait for each other while a file is read, and not while they take samples.
+- Several workers can look for a range at the same time. They find the same one, and later it is known.
+- If there is no answer, the script gets a report as JSON with `code`, `feature`, `message` and `fix`. It is the same one each time and for every worker, also if the file has come back meanwhile.
+- The limit of 1 GiB counts for all files that scripts asked about together. A file that is also heard is decoded a second time for the mixer of the film and counts there once more, against that one's own 1 GiB. So a render can hold up to 2 GiB of sound.
+
+So far a script can ask only in a render whose time follows the video.
+
 ## Between two samples
 
 A file with another sample rate, or another speed, needs values between its samples. They come from a windowed sinc, `sin(pi x) / (pi x)` under a Kaiser window. Both are textbook formulas.

@@ -1,0 +1,140 @@
+/// The sound files that scripts ask about. A render reads each of them once, whichever worker asks first, so all get the same answer.
+namespace bvideo.render
+
+/// End it with [[SoundFiles.close]].
+linear struct SoundFiles { priv kept: std.sync.Shared<std.sync.Mutex<Kept>> }
+
+/// A file that was read. Nothing in its mixer changes any more, so several workers can read it at the same time.
+priv linear struct Heard { asset: str, mixer: std.sync.Shared<bvideo.sound.Mixer> }
+
+priv linear struct Kept {
+    files: Vec<Heard> = []
+    /// Bytes of all files together.
+    held: u64 = 0
+    /// What is wrong with the other files.
+    refused: Map<str, NoAnswer>
+    /// By [[place_of]]. A range needs the whole file.
+    ranges: Map<str, (f32, f32)>
+}
+
+enum Answer { Numbers(Vec<f64>), Bytes(Vec<u8>) }
+
+/// How the writing API reads why there is no answer about a sound.
+@derive(std.Json)
+priv struct Told { code: str, feature: str, message: str, fix: str }
+
+/// `held` is what counts for the limit from the start: more than 0 only in a test.
+fn SoundFiles.new(held: u64 = 0) -> SoundFiles { SoundFiles { kept: std.sync.Shared.new_mutex(Kept { held, refused: Map.new(), ranges: Map.new() }) } }
+
+/// The same ones for another thread. End each of them.
+fn SoundFiles.share(s: SoundFiles) -> SoundFiles { SoundFiles { kept: s.kept.share() } }
+
+fn SoundFiles.close(move s: SoundFiles) {
+    let SoundFiles { kept } = move s
+    std.sync.Shared.release_mutex_with(move kept, { move k => {
+        let Kept { files, .. } = move k
+        for f in move files {
+            let Heard { mixer, .. } = move f
+            std.sync.Shared.release(move mixer)
+        }
+    } })
+}
+
+/// The answer to one of the three questions about sounds. Samples are numbers of 4 bytes, the lowest byte first.
+fn SoundFiles.answer(s: SoundFiles, p: Content, q: bvideo.js.Question) -> Answer needs { bvideo.mp3.Decoder, std.sys.Fs } fails { NoAnswer } {
+    let mixer = std.sync.Shared.with_mutex(s.kept, { mut k => k.file(p, q.name)? })
+    defer std.sync.Shared.release(move mixer)
+    let channel = q.node.to_u64()
+    let place = place_of(q.name, channel)
+    if q.about == .SoundRange {
+        // Two workers can both look for it, and find the same.
+        let known = std.sync.Shared.with_mutex(s.kept, { mut k => (try k.ranges.get(place)).ok() })
+        if known is .Some((low, high)) { return .Numbers([low.to_f64(), high.to_f64()]) }
+    }
+    let answer: Result<Answer, bvideo.sound.Error> = mixer.with({ m => try answer_from(m, q) })
+    let given = match move answer {
+        .Ok(a) => a
+        .Err(e) => fail no_sound(cannot_play("<Audio src=\"${q.name}\">", e))
+    }
+    if q.about == .SoundRange && given is .Numbers(n) { std.sync.Shared.with_mutex(s.kept, { mut k => k.ranges.insert(place.clone(), (n[0].to_f32(), n[1].to_f32())) }) }
+    given
+}
+
+priv fn place_of(asset: str, channel: u64) -> str { "$channel $asset" }
+
+priv fn answer_from(m: bvideo.sound.Mixer, q: bvideo.js.Question) -> Answer fails { bvideo.sound.Error } {
+    match q.about {
+        .SoundRange => {
+            let (low, high) = m.range(q.name, q.node.to_u64())?
+            .Numbers([low.to_f64(), high.to_f64()])
+        }
+        .SoundSamples => {
+            let samples: Vec<f32> = []
+            m.samples(q.name, q.node.to_u64(), q.start, q.count.to_u64(), mut samples)?
+            let bytes: Vec<u8> = Vec.with_capacity(samples.len() * 4)
+            for v in samples {
+                let bits = v.to_bits()
+                for i in 0u32..4 { bytes.push(((bits >> (i * 8)) & 255).to_u8()) }
+            }
+            .Bytes(bytes)
+        }
+        _ => {
+            let l = m.length(q.name)?
+            .Numbers([l.samples.to_f64(), l.rate.to_f64(), l.channels.to_f64()])
+        }
+    }
+}
+
+/// The mixer with this file, for the one who asks. Release it. The others wait while a file is read.
+priv fn Kept.file(mut k: Kept, p: Content, asset: str) -> std.sync.Shared<bvideo.sound.Mixer> needs { bvideo.mp3.Decoder, std.sys.Fs } fails { NoAnswer } {
+    for i in 0..k.files.len() { if k.files[i].asset == asset { return k.files[i].mixer.share() } }
+    if (try k.refused.get(asset)) is .Ok(no) { fail no }
+    match try read_sound_file(p, asset, k.held) {
+        .Ok(mixer) => {
+            k.held = mixer.held()
+            let shared = std.sync.Shared.new(mixer)
+            let own = shared.share()
+            k.files.push(Heard { asset: asset.clone(), mixer: move shared })
+            own
+        }
+        .Err(no) => {
+            k.refused.insert(asset.clone(), no.clone())
+            fail no
+        }
+    }
+}
+
+/// `held` is what the files before it need in memory.
+priv fn read_sound_file(p: Content, asset: str, held: u64) -> bvideo.sound.Mixer needs { bvideo.mp3.Decoder, std.sys.Fs } fails { NoAnswer } {
+    let feature = "<Audio src=\"$asset\">"
+    let .Some(i) = p.assets.find_index({ a => a.url == asset }) else { fail no_sound(not_listed(asset)) }
+    let bytes = read_listed(p.folder, p.assets[i].file) catch { Stopped { list } => fail no_sound(list[0].diagnostic.clone()) }
+    // Lengths, ranges and samples do not depend on the frames of a film.
+    let mixer = bvideo.sound.Mixer.new_beside(timeline.Timebase.NTSC_29_97, held)
+    mixer.add_file(asset, bytes) catch { e => fail no_sound(cannot_play(feature, e)) }
+    mixer
+}
+
+/// Why the bundle does not have this file.
+priv fn not_listed(asset: str) -> bvideo.contract.Diagnostic {
+    let start = asset.lower()
+    if start.starts_with("data:") || start.starts_with("blob:") {
+        return problem("BV7005", "Audio", "a sound inside its address is not supported, only one in a file of its own", .Some("Put the file in the public folder, and name it with `staticFile()`."))
+    }
+    if start.starts_with("http://") || start.starts_with("https://") || start.starts_with("//") {
+        return problem("BV7002", "Audio", "this sound file is on another server, and a render loads nothing from there", .Some("Put the file in the public folder, and name it with `staticFile()`."))
+    }
+    problem("BV7002", "<Audio src=\"$asset\">", "this sound file is not in the project", .Some("Put the file in the public folder, or correct its name."))
+}
+
+/// What the mixer has to say. `feature` is for all but a setting.
+fn cannot_play(feature: str, e: bvideo.sound.Error) -> bvideo.contract.Diagnostic {
+    match e {
+        .Damaged { why } => problem("BV7004", feature, why, .Some("Export the file again. If it was downloaded, check that all of it is there.")),
+        .Unsupported { why } => problem("BV7005", feature, why, .Some("Use a WAV or MP3 file that is no longer than the film needs.")),
+        .Setting { feature: name, why } => problem("BV7003", "<Audio $name>", why, .Some("Change this setting, or use another file.")),
+        .Invalid { why } => problem("BV9004", feature, why, .None),
+    }
+}
+
+priv fn no_sound(d: bvideo.contract.Diagnostic) -> NoAnswer { NoAnswer { reason: std.json.encode(Told { code: d.code.clone(), feature: d.feature.clone(), message: d.message.clone(), fix: d.fix.clone() }) } }

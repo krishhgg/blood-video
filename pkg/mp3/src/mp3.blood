@@ -10,8 +10,8 @@ pub enum Error {
     Unsupported { why: str },
 }
 
-/// The function of `c/mp3.c`.
-pub extern service Decoder {
+/// The function of `c/mp3.c`. It changes only what it is given, so any number of threads can call it at once.
+pub shareable extern service Decoder {
     priv fn frame(@ptr mut state: [u64], words: u64, @ptr data: [u8], length: u64, @ptr mut out: [f32], room: u64) -> i32 = "bvmp3_frame"
 }
 
