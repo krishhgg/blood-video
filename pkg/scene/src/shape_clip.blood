@@ -1,0 +1,135 @@
+/// `clip-path: url(#id)` on a shape or a `<g>` in an `<svg>`, for a `<clipPath>` with one box: a `<rect>`, a `<circle>` or an `<ellipse>`.
+///
+/// "CSS Masking" is https://www.w3.org/TR/css-masking-1/. What it leaves open is recorded in Chromium, see `testdata/capture_shape_clips.mjs`.
+namespace bvideo.scene
+
+/// What a clip leaves open, in units of the drawing. `matrix` has all transforms between the `<svg>` and the box.
+priv struct Opening {
+    x: f64, y: f64, width: f64, height: f64
+    /// Half axes of the corners.
+    rx: f64, ry: f64
+    /// The percentages in `x`, `y`, `width` and `height`, as in `Mark.Shape`.
+    parts: [f64; 4]
+    matrix: [f64; 6]
+    /// `<g>` or the like, and where it is written.
+    tag: str, source: Option<bvideo.contract.SourcePos>
+}
+
+/// What a clip does to an element.
+priv enum Clipping {
+    None,
+    /// Nothing is left of it, or it is reported already.
+    Hidden,
+    Open(Opening),
+}
+
+/// Reads the clip `value` of the element `user`. `matrix` has all transforms between the `<svg>` and what is in it. `box` is that of the
+/// shape without its line, and none for a `<g>`.
+priv fn clipping_of(t: Tree, value: str, user: Node, matrix: [f64; 6], box: Option<bvideo.contract.Rect>, d: Drawing, mut links: Links, mut found: Findings) -> Clipping {
+    let feature = "clip-path: $value"
+    let hint = "Use a <clipPath> in the same <svg> with one <rect>, <circle> or <ellipse>."
+    let id = match reference_in(value) {
+        .None => return .None,
+        .Id(id) => id.clone(),
+        .Other => {
+            found.error("BV5010", feature, "on a <${user.text}> in an <svg> only a reference to a <clipPath> is supported", user.source, hint)
+            return .Hidden
+        },
+    }
+    // A reference to nothing, or to another element, cuts nothing. Recorded.
+    let .Some(at) = place_of_id(t, id, mut links) else { return .None }
+    let n = t.node(at)
+    if n.text != "clipPath" { return .None }
+    let up = t.parent(at)
+    while up != ROOT && up != d.root { up = t.parent(up) }
+    if up == ROOT || d.is_tile {
+        found.error("BV5010", feature, if d.is_tile { "a clip in a pattern is not supported" } else { "this <clipPath> is in another <svg>" }, user.source, hint)
+        return .Hidden
+    }
+    let before = found.list.len()
+    let (in_box, own) = (false, SAME_PLACE)
+    for a in n.attributes {
+        match a.name {
+            // Another word counts as the default. Recorded.
+            "clipPathUnits" => in_box = a.value == "objectBoundingBox",
+            "transform" => if transform_in(a.value) is .Some(m) { own = m } else { refuse_attribute(a, n, mut found) },
+            name => if !holds(PRESENTATION, name) && !is_silent_in_svg(name) { refuse_attribute(a, n, mut found) },
+        }
+    }
+    // Then the reference counts as one to nothing. `display: none` around the `<clipPath>` does not matter. Both are recorded.
+    let style = shape_style(n, TextStyle {}, mut found)
+    if style.display == .None { return if found.list.len() > before { Clipping.Hidden } else { .None } }
+    let shapes: Vec<(Node, Style)> = []
+    for child in t.children(at) {
+        let inner = t.node(child)
+        if inner.kind == .Text { continue }
+        // A `<g>` has no effect in a `<clipPath>`. CSS Masking, 6.1, and recorded.
+        if holds(SILENT, inner.text) || inner.text == "g" { refuse_effects(t, child, true, mut found); continue }
+        if places_of(inner.text).is_none() { refuse_element(inner, mut found); continue }
+        refuse_effects(t, child, true, mut found)
+        let s = shape_style(inner, TextStyle {}, mut found)
+        if s.display != .None { shapes.push((inner.to_owned(), s)) }
+    }
+    if found.list.len() > before { return .Hidden }
+    // Without a shape everything is cut away. CSS Masking, 6.1, and recorded.
+    if shapes.is_empty() { return .Hidden }
+    let shape: Node = shapes[0].0.clone()
+    if shapes.len() > 1 || !holds(["rect", "circle", "ellipse"], shape.text) {
+        found.error("BV5010", feature, if shapes.len() > 1 { "its <clipPath> has more than one shape" } else { "its <clipPath> has a <${shape.text}>" }, user.source, hint)
+        return .Hidden
+    }
+    let parts: Option<[f64; 4]> = if shape.text == "rect" { parts_of_rect(shape) } else { .Some(NO_PARTS) }
+    let inside = SAME_PLACE
+    for a in shape.attributes {
+        if a.name == "transform" && transform_in(a.value) is .Some(m) { inside = m; continue }
+        let is_known = if holds(places_of(shape.text) ?? [], a.name) { attribute_length(a.value).is_some() || (shape.text == "rect" && !in_box && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) }
+        if !is_known { refuse_attribute(a, shape, mut found) }
+    }
+    let _ = path_of(shape, mut found)
+    if in_box && (own != SAME_PLACE || inside != SAME_PLACE) { found.error("BV5010", feature, "a transform together with clipPathUnits=\"objectBoundingBox\" is not supported", n.source, "Write the numbers without a transform.") }
+    if in_box && user.text == "g" { found.error("BV5010", feature, "clipPathUnits=\"objectBoundingBox\" is not supported on a <g>", user.source, "Use clipPathUnits=\"userSpaceOnUse\", with the size in units of the drawing.") }
+    if in_box && parts_of_rect(user) != .Some(NO_PARTS) { found.error("BV5010", feature, "clipPathUnits=\"objectBoundingBox\" is not supported on a shape with percentages", user.source, "Write the size of the shape in units of the drawing.") }
+    if found.list.len() > before { return .Hidden }
+    if in_box {
+        // Without a width or a height there is nothing that it could be a part of. Recorded: nothing is left.
+        let .Some(b) = box else { return .Hidden }
+        if b.width <= 0.0 || b.height <= 0.0 { return .Hidden }
+        inside = [b.width.to_f64(), 0.0, 0.0, b.height.to_f64(), b.x.to_f64(), b.y.to_f64()]
+    }
+    let get: fn(Node, str) -> Option<f64> = { n, name => number_in(n, name) }
+    let out = Opening { x: 0.0, y: 0.0, width: 0.0, height: 0.0, rx: 0.0, ry: 0.0, parts: parts ?? NO_PARTS, matrix: times(times(matrix, own), inside), tag: user.text.clone(), source: user.source.clone() }
+    if shape.text == "rect" {
+        out.x = get(shape, "x") ?? 0.0
+        out.y = get(shape, "y") ?? 0.0
+        out.width = get(shape, "width") ?? 0.0
+        out.height = get(shape, "height") ?? 0.0
+        // SVG 2, 10.2: a radius is at most half of the side.
+        out.rx = std.f64.min(get(shape, "rx") ?? (get(shape, "ry") ?? 0.0), out.width / 2.0)
+        out.ry = std.f64.min(get(shape, "ry") ?? (get(shape, "rx") ?? 0.0), out.height / 2.0)
+    } else {
+        let (cx, cy) = (get(shape, "cx") ?? 0.0, get(shape, "cy") ?? 0.0)
+        out.rx = if shape.text == "circle" { get(shape, "r") ?? 0.0 } else { get(shape, "rx") ?? (get(shape, "ry") ?? 0.0) }
+        out.ry = if shape.text == "circle" { out.rx } else { get(shape, "ry") ?? (get(shape, "rx") ?? 0.0) }
+        out.x = cx - out.rx
+        out.y = cy - out.ry
+        out.width = 2.0 * out.rx
+        out.height = 2.0 * out.ry
+    }
+    if out.parts == NO_PARTS && (out.width <= 0.0 || out.height <= 0.0) { return .Hidden }
+    .Open(out)
+}
+
+/// The clip around the `<svg>`'s drawing space, given the transform `m` from the drawing to there and the size that percentages refer to.
+/// None if it does not stay upright.
+priv fn opening_on(o: Opening, m: [f64; 6], whole: (f64, f64)) -> Option<bvideo.contract.RoundedRect> {
+    let on = times(m, o.matrix)
+    if !is_upright(on) { return .None }
+    let (width, height) = (o.width + o.parts[2] * whole.0, o.height + o.parts[3] * whole.1)
+    let rect = bvideo.contract.Rect { x: f(on[0] * (o.x + o.parts[0] * whole.0) + on[4]), y: f(on[3] * (o.y + o.parts[1] * whole.1) + on[5]), width: f(on[0] * width), height: f(on[3] * height) }
+    if o.rx <= 0.0 || o.ry <= 0.0 { return .Some(bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }) }
+    let corner = bvideo.contract.Point { x: f(on[0] * o.rx), y: f(on[3] * o.ry) }
+    .Some(bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii { top_left: corner, top_right: corner, bottom_right: corner, bottom_left: corner }))
+}
+
+/// Neither turned nor skewed nor mirrored.
+priv fn is_upright(m: [f64; 6]) -> bool { m[1] == 0.0 && m[2] == 0.0 && m[0] > 0.0 && m[3] > 0.0 }

@@ -1,0 +1,57 @@
+namespace bvideo.scene
+
+/// A square of 10 by 10 at 10, 10 in a `<g>` with a clip, and a `<clipPath>` with these attributes and contents.
+priv fn clipped(clip: str, inside: str, more: str = "") -> str {
+    "<clipPath id=\"c\" $clip>$inside</clipPath><g clip-path=\"url(#c)\" $more><rect x=\"10\" y=\"10\" width=\"10\" height=\"10\"></rect></g>"
+}
+
+test "a <clipPath> with one box cuts what is in the group" {
+    let square = "rect(10 10 10 10 a1)"
+    for (clip, inside, wanted) in [
+        ("", "<rect x=\"12\" y=\"12.5\" width=\"5\" height=\"6\"></rect>", "clip(5 6)"), ("", "<rect width=\"5\" height=\"6\" rx=\"9\" ry=\"1\"></rect>", "clip(5 6)")
+        ("", "<circle cx=\"12\" cy=\"12\" r=\"4\"></circle>", "clip(8 8)"), ("", "<ellipse rx=\"4\" ry=\"7\"></ellipse>", "clip(8 14)")
+        // Its paint does not count, and percentages are parts of the <svg>.
+        ("", "<rect width=\"50%\" height=\"10%\" fill=\"none\" opacity=\"0\" stroke=\"#000\" stroke-width=\"9\"></rect>", "clip(20 4)")
+        ("transform=\"scale(2)\"", "<title>a</title><rect width=\"5\" height=\"6\" transform=\"scale(1.5)\"></rect>", "clip(15 18)")
+        // A reference to nothing cuts nothing, and so does a <clipPath> with display: none.
+        ("display=\"none\"", "<rect width=\"5\" height=\"6\"></rect>", "")
+    ] { assert "$inside ${shapes(clipped(clip, inside))?}" == "$inside ${"$wanted $square".trim()}" }
+    assert shapes("<g style=\"clip-path: url(#c)\"><rect width=\"3\" height=\"3\"></rect></g>")? == "rect(0 0 3 3 a1)"
+    let clip = "<clipPath id=\"c\"><rect width=\"5\" height=\"6\"></rect></clipPath>"
+    assert shapes("$clip<g clip-path=\"url(#c)\" style=\"clip-path: none\"><rect width=\"3\" height=\"3\"></rect></g>")? == "rect(0 0 3 3 a1)"
+    // The transform of the group moves the clip too. Each clip is closed where its group ends.
+    let (words, reports) = drawn("$clip<g clip-path=\"url(#c)\" transform=\"translate(4 3)\" opacity=\"0.5\"><rect width=\"3\" height=\"3\"></rect></g><rect width=\"1\" height=\"1\"></rect>")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) layer(0.5) clip(5 6) move(1 4 3) rect(0 0 3 3 a1) back end flat move(1 0 0) rect(0 0 1 1 a1) back end back"
+    // In parts of the box of the shape, without its line.
+    assert shapes("<clipPath id=\"b\" clipPathUnits=\"objectBoundingBox\"><rect x=\"0.1\" width=\"0.5\" height=\"2\"></rect></clipPath><rect x=\"10\" width=\"10\" height=\"8\" clip-path=\"url(#b)\"></rect>")? == "clip(5 16) rect(10 0 10 8 a1)"
+}
+
+test "the box of a clip is where its shape is" {
+    let o = Opening { x: 1.0, y: 2.0, width: 10.0, height: 20.0, rx: 5.0, ry: 4.0, parts: [0.0, 0.5, 0.0, 0.0], matrix: [2.0, 0.0, 0.0, 3.0, 7.0, 8.0], tag: "g", source: .None }
+    assert opening_on(o, [0.5, 0.0, 0.0, 0.5, 1.0, 0.0], (100.0, 100.0)) is .Some(s) && s.rect == bvideo.contract.Rect { x: 5.5, y: 82.0, width: 10.0, height: 30.0 } && s.radii.top_left == bvideo.contract.Point { x: 5.0, y: 6.0 } && s.radii.bottom_right == s.radii.top_left
+    for turned in [[0.0f64, 1.0, -1.0, 0.0, 0.0, 0.0], [-1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0], [1.0f64, 0.0, 0.5, 1.0, 0.0, 0.0]] { assert opening_on(o, turned, (1.0, 1.0)).is_none() }
+}
+
+test "a clip can leave nothing of an element" {
+    let square = "<rect width=\"5\" height=\"6\"></rect>"
+    for inside in ["", "<title>a</title>", "<g>$square</g>", "<rect width=\"5\" height=\"6\" display=\"none\"></rect>", "<rect height=\"6\"></rect>", "<circle></circle>"] {
+        assert "$inside ${shapes(clipped("", inside, "opacity=\"0.5\""))?}" == "$inside "
+    }
+    // A line without a height has no box that the clip could be a part of.
+    assert shapes("<clipPath id=\"b\" clipPathUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"1\"></rect></clipPath><path d=\"M1 1h9\" stroke=\"#000\" clip-path=\"url(#b)\"></path>")? == ""
+    // An empty group needs no clip, and an <svg> without anything in it no commands.
+    assert drawn("<clipPath id=\"c\">$square</clipPath><g clip-path=\"url(#c)\" opacity=\"0.5\"></g>")? == ("", [])
+}
+
+test "every other clip is reported" {
+    let square = "<rect width=\"5\" height=\"6\"></rect>"
+    let by_link = "BV5010 clip-path: url(#c)"
+    for (picture, wanted) in [
+        (clipped("", "$square$square"), by_link.clone()), (clipped("", "<path d=\"M0 0h9v9z\"></path>"), by_link.clone())
+        (clipped("", "<text>a</text>"), "BV3020 <text> in an <svg>"), (clipped("", "<rect width=\"5\" height=\"6\"><animate></animate></rect>"), "BV3020 <animate> in an <svg>")
+        (clipped("clip-path=\"url(#d)\"", square), "BV3021 clip-path=\"url(#d)\""), (clipped("", "<rect width=\"1em\" height=\"6\"></rect>"), "BV3021 width=\"1em\"")
+        (clipped("clipPathUnits=\"objectBoundingBox\"", square), by_link.clone()), (clipped("transform=\"rotate(9)\"", square), "BV5010 clip-path on a <g>")
+        (clipped("", square, "transform=\"rotate(9)\""), "BV5010 clip-path on a <g>"), ("<g style=\"clip-path: inset(5px)\">$square</g>", "BV5010 clip-path: inset(5px)")
+        ("<clipPath id=\"b\" clipPathUnits=\"objectBoundingBox\"><rect width=\"50%\" height=\"1\"></rect></clipPath><rect width=\"9\" height=\"9\" clip-path=\"url(#b)\"></rect>", "BV3021 width=\"50%\"")
+    ] { assert "$picture ${std.text.join(drawn(picture)?.1, "; ")}" == "$picture $wanted" }
+}

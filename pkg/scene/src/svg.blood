@@ -34,6 +34,9 @@ priv enum Mark {
     /// Opens a group with this opacity.
     Open(f64),
     Close,
+    /// Opens a clip.
+    Cut(Opening),
+    Uncut,
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
     /// `matrix` has all transforms between the `<svg>` and the shape.
@@ -64,7 +67,7 @@ priv const NO_PARTS: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
 priv const SAME_PLACE: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
 /// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
-priv const SILENT: [str; 8] = ["filter", "defs", "title", "desc", "metadata", "pattern", "linearGradient", "radialGradient"]
+priv const SILENT: [str; 9] = ["clipPath", "filter", "defs", "title", "desc", "metadata", "pattern", "linearGradient", "radialGradient"]
 
 /// They change another element while time goes on. SVG Animations 2, https://svgwg.org/specs/animations/, 2.5: the one that `href`
 /// names, or else the one around them.
@@ -262,6 +265,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         return
     }
     let (filter, n) = take_property(n, if n.text == "g" || n.text == "svg" { "" } else { "filter" })
+    let (clip, n) = take_property(n, if n.text == "svg" { "" } else { "clip-path" })
     let matrix = around
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
@@ -284,8 +288,20 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         matrix = times(matrix, [1.0f64, 0.0, 0.0, 1.0, number_in(n, "x") ?? 0.0, number_in(n, "y") ?? 0.0])
         if s.clips { found.error("BV3020", "<svg> in an <svg>", "it is cut off at its edge, which is not supported", n.source, "Set `overflow: visible`, if nothing of it lies outside. Or use a <g> with a `transform`.") }
     }
+    let clipping: Clipping = .None
+    if clip is .Some(value) {
+        // Mistakes in the shape are reported below.
+        let unused = Findings { list: [] }
+        let box: Option<bvideo.contract.Rect> = if n.text == "g" { .None } else if box_of(n) is .Some(b) { .Some(b) } else { bvideo.draw.box_of_path(path_of(n, mut unused)) }
+        clipping = clipping_of(t, value, n, matrix, box, d, mut links, mut found)
+    }
+    // Nothing of it is painted then, but what is in it is still read, for its reports.
+    let start = d.marks.len()
     let is_group = s.opacity < 1.0
+    // Filter Effects, 3: first the filter, then the clip, then the opacity.
     if is_group { d.marks.push(.Open(s.opacity)) }
+    let is_cut = clipping is .Open(_)
+    if clipping is .Open(o) { d.marks.push(.Cut(o.clone())) }
     if n.text == "g" || n.text == "svg" {
         for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut links, mut found) }
     } else {
@@ -306,6 +322,8 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, blur: if softening is .Blurred(b) { .Some(b) } else { .None }, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
+    if clipping is .Hidden { d.marks.truncate(start); return }
+    if is_cut { if d.marks[d.marks.len() - 1] is .Cut(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Uncut) } }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
 }
 
@@ -508,6 +526,18 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
+            .Cut(o) => {
+                let shape: Option<bvideo.contract.RoundedRect> = if is_upright(page) { opening_on(o, m, whole) } else { .None }
+                if shape.is_none() && is_on_page { p.found.error("BV5010", "clip-path on a <${o.tag}>", "a clip is not supported if it is turned, skewed or mirrored", o.source, "Put the turn on an element inside of the clip.") }
+                // Without a shape it leaves nothing open.
+                p.push_clip(at, "clip-path", shape ?? bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, radii: SQUARE_RADII })
+                p.layers += 1
+                p.check_depth(at, "clip-path")
+            },
+            .Uncut => {
+                p.commands.push(.PopClip)
+                p.layers -= 1
+            },
             .Shape { path: written, rect: fixed, parts, matrix, fill: filled, stroke: lined, style: s, blur, tag, source } => {
                 let (path, rect) = placed(written, fixed, parts, whole.0, whole.1)
                 if path.is_empty() { continue }
@@ -516,10 +546,10 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                 let box = if rect is .Some(_) { rect } else { bvideo.draw.box_of_path(path) }
                 if blur is .Some(b) {
                     let on = times(page, own)
-                    let is_upright = page[1] == 0.0 && page[2] == 0.0 && page[0] > 0.0 && page[3] > 0.0 && on[1] == 0.0 && on[2] == 0.0 && on[0] > 0.0 && on[3] > 0.0
-                    let area: Option<Extent> = if is_upright { region_on(b, box, whole, on) } else { .None }
+                    let stays = is_upright(page) && is_upright(on)
+                    let area: Option<Extent> = if stays { region_on(b, box, whole, on) } else { .None }
                     let .Some(r) = area else {
-                        if is_on_page { p.found.error("BV5010", "filter on a <$tag>", if is_upright { "its region is a part of the box of the shape, and this one has no width or no height" } else { "a blur is not supported on a shape that is turned, skewed or mirrored" }, source, "Remove the filter, or blur the whole <svg> with CSS.") }
+                        if is_on_page { p.found.error("BV5010", "filter on a <$tag>", if stays { "its region is a part of the box of the shape, and this one has no width or no height" } else { "a blur is not supported on a shape that is turned, skewed or mirrored" }, source, "Remove the filter, or blur the whole <svg> with CSS.") }
                         continue
                     }
                     if r.left >= r.right || r.top >= r.bottom { continue }

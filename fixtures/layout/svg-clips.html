@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>svg-clips</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 20px; top: 40px; width: 600px; display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 60px">
+        <svg width="120" height="100"><defs><clipPath id="plot"><rect x="20" y="10" width="80" height="70"></rect></clipPath></defs><g clip-path="url(#plot)"><path d="M0 90L30 40L60 70L90 5L120 60" fill="none" stroke="#1b4d5c" stroke-width="8"></path><circle cx="100" cy="80" r="26" fill="#a63d40"></circle></g><rect x="20" y="10" width="80" height="70" fill="none" stroke="#1b4d5c" stroke-width="2"></rect></svg>
+        <svg width="120" height="100"><clipPath id="card"><rect x="10.4" y="8.7" width="99.3" height="80.5" rx="18"></rect></clipPath><g clip-path="url(#card)"><rect width="120" height="50" fill="#1b4d5c"></rect><rect y="50" width="120" height="50" fill="#d9a441"></rect></g></svg>
+        <svg width="120" height="100" viewBox="0 0 24 20"><clipPath id="disc"><circle cx="12" cy="10" r="8"></circle></clipPath><g clip-path="url(#disc)" opacity="0.8"><rect width="24" height="20" fill="#a63d40"></rect><path d="M0 20L12 6l12 14z" fill="#1b4d5c"></path></g></svg>
+        <svg width="120" height="100"><clipPath id="part" clipPathUnits="objectBoundingBox"><rect width="0.6" height="1"></rect></clipPath><circle cx="60" cy="50" r="40" fill="#d9a441" stroke="#1b4d5c" stroke-width="10" clip-path="url(#part)"></circle></svg>
+        <svg width="120" height="100"><clipPath id="outer"><rect x="10" y="10" width="70" height="70"></rect></clipPath><clipPath id="inner" transform="translate(30 25)"><ellipse cx="25" cy="25" rx="40" ry="25"></ellipse></clipPath><g clip-path="url(#outer)"><g transform="translate(4 2)" style="clip-path: url(#inner)"><rect width="120" height="100" fill="#1b4d5c"></rect></g></g></svg>
+        <svg width="120" height="100"><clipPath id="bars"><rect x="25%" y="12.5%" width="50%" height="60%"></rect></clipPath><g clip-path="url(#bars)"><rect x="12" y="30" width="24" height="70" fill="#a63d40"></rect><rect x="42" y="10" width="24" height="90" fill="#1b4d5c"></rect><rect x="72" y="45" width="30" height="55" fill="#d9a441"></rect></g></svg>
+      </div>
+    </div>
+  </body>
+</html>
