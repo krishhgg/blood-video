@@ -12,7 +12,7 @@ import { HostElement, HostText, NO_NODES, wrote } from "./tree.ts";
 
 const FIX = "Return the elements from the component instead.";
 const NOT_HERE = "only what is needed to put a <style> there is supported";
-/** Put together here, because the renderer takes these words in a bundle for code that makes style sheets. */
+/** In pieces, because the renderer looks for these words in the whole bundle and then warns that a package makes style sheets (BV2014). Our own code must not set that off. */
 const [SHEET, RULES, INSERT, DELETE] = [["sh", "eet"], ["css", "Rules"], ["insert", "Rule"], ["delete", "Rule"]].map((parts) => parts.join("")) as [string, string, string, string];
 /** The longest rule that is asked about. */
 const LONGEST = 65_536;
@@ -272,6 +272,7 @@ function cssImported(): void {
   note(found);
 }
 // A browser has these, so `in` says yes, as there. Otherwise a package would take another way without a word.
+// In pieces for the same reason as the names at the top: our own code must not set off BV2014.
 const lists = [["style", "Sheets"], ["adoptedStyle", "Sheets"]].map((parts) => parts.join(""));
 if (timeFollowsVideo) addToDocument(Object.defineProperties({}, Object.fromEntries(lists.map((name) => [name, { get: () => refuse("browserGlobal", `document.${name}`, NOT_HERE, FIX), enumerable: true, configurable: true }]))));
 if (timeFollowsVideo) Object.defineProperty(globalThis, "bloodVideoCssImported", { value: cssImported });
