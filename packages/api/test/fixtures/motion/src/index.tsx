@@ -1,7 +1,7 @@
 import { AnimatePresence as OlderPresence, motion as older } from "framer-motion";
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, motion, motionValue, useAnimation } from "motion/react";
 import * as m from "motion/react-m";
-import { type CSSProperties, createElement, Fragment, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, createContext, createElement, Fragment, type ReactNode, useEffect, useState } from "react";
 import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
 
 const Box = motion.create((props: { style?: CSSProperties; children?: ReactNode }) => <b style={props.style}>{props.children}</b>);
@@ -27,6 +27,9 @@ function Again() {
   return <motion.p onClick={() => {}} onUpdate={() => {}} style={{ opacity: 0.5, flexDirection: mounted ? "row" : "column" }} />;
 }
 const V = { hidden: { opacity: 0 }, shown: { opacity: 1 } };
+/** Not of the packages, but with the same names. */
+const Other = createContext<object | null>(null);
+const NOT_LEAVING = { isPresent: false, onExitComplete: null };
 const BY_CUSTOM = { now: (value: number) => ({ opacity: value / 4 }) };
 const loop = () => {
   const variants: Record<string, unknown> = { now: { opacity: 0.5 } };
@@ -59,6 +62,7 @@ const uses: Record<string, (f: number) => ReactNode> = {
   "initial alone": (f) => <motion.p initial={{ opacity: f / 30, x: f }} />,
   "whileHover and whileTap": (f) => <motion.p whileHover={{ opacity: 0.1 }} whileTap={{ scale: 2 }} style={{ opacity: f / 30, x: f }} />,
   "exit without AnimatePresence": (f) => <motion.p exit={{ opacity: 0 }} style={{ opacity: f / 30, x: f }} />,
+  "exit in another context": (f) => <Other.Provider value={NOT_LEAVING}><motion.p exit={{ opacity: 0 }} style={{ opacity: f / 30, x: f }} /></Other.Provider>,
   "exit beside AnimatePresence": (f) => <><AnimatePresence><i key="a" /></AnimatePresence><motion.p initial={false} animate="now" exit="hidden" variants={{ ...V, now: { opacity: f / 30, x: f } }} /></>,
   "a component that comes later": (f) => <><i />{f >= 15 && <motion.p style={{ opacity: f / 30, x: f }} />}</>,
   "late opacity": () => <Late show={(value) => <motion.p style={{ opacity: value / 4 }} />} />,
@@ -103,6 +107,7 @@ const uses: Record<string, (f: number) => ReactNode> = {
   whileInView: () => <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} />,
   exit: () => <AnimatePresence><motion.p key="a" exit={{ opacity: 0 }} /></AnimatePresence>,
   "exit in framer-motion": () => <OlderPresence><older.p key="a" exit={{ opacity: 0 }} /></OlderPresence>,
+  "exit in both": () => <AnimatePresence><Other.Provider key="a" value={NOT_LEAVING}><motion.p exit={{ opacity: 0 }} /></Other.Provider></AnimatePresence>,
   "exit deep inside": () => <AnimatePresence><div key="a"><motion.div><motion.p exit={{ opacity: 0 }} /></motion.div></div></AnimatePresence>,
   // In a browser, frame 20 may still show the first one. This frame alone has only the second, and nothing in it leaves.
   "exit when the key changes": (f) => <AnimatePresence><motion.p key={f < 10 ? "a" : "b"} exit={{ opacity: 0 }} /></AnimatePresence>,

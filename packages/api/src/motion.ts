@@ -130,18 +130,18 @@ function movesWithParent(fiber: Fiber): boolean {
   }
   return false;
 }
-/** Whether something above gives its children a context value with these names. */
-function valueAbove(fiber: Fiber, ...names: string[]): Values | null {
+/** The nearest context value above that is of this kind. A project may have contexts of its own with the same names. */
+function valueAbove(fiber: Fiber, isKind: (value: Values) => boolean): Values | null {
   for (let above = fiber.return; above !== null; above = above.return) {
     const value = above.tag === PROVIDER ? above.memoizedProps["value"] : null;
-    if (isPlain(value) && names.every((name) => name in value)) return value;
+    if (isPlain(value) && isKind(value)) return value;
   }
   return null;
 }
 /** Only <AnimatePresence> keeps a child that has left, and lets it move. Without one, `exit` does nothing. */
-const canLeaveSlowly = (fiber: Fiber): boolean => valueAbove(fiber, "isPresent", "onExitComplete") !== null;
+const canLeaveSlowly = (fiber: Fiber): boolean => valueAbove(fiber, ({ isPresent, onExitComplete }) => typeof isPresent === "boolean" && typeof onExitComplete === "function") !== null;
 /** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
-const isStatic = (fiber: Fiber): boolean => valueAbove(fiber, "isStatic", "reducedMotion")?.["isStatic"] === true;
+const isStatic = (fiber: Fiber): boolean => valueAbove(fiber, (value) => "isStatic" in value && "reducedMotion" in value)?.["isStatic"] === true;
 
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
