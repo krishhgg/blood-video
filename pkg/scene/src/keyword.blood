@@ -18,7 +18,7 @@ priv fn keyword_of(value: str) -> Option<Keyword> {
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "-webkit-text-fill-color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "-webkit-text-fill-color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "text-wrap" | "text-wrap-mode" | "list-style" | "list-style-type" | "list-style-image"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
@@ -87,7 +87,7 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "line-height" => to.text.line_height = from.text.line_height,
         "letter-spacing" => to.text.letter_spacing = from.text.letter_spacing,
         "text-align" => to.text.align = from.text.align,
-        "white-space" => to.text.wraps = from.text.wraps,
+        "white-space" | "text-wrap" | "text-wrap-mode" => to.text.wraps = from.text.wraps,
         "display" => {
             to.display = from.display
             to.is_list_item = from.is_list_item
@@ -213,7 +213,7 @@ priv const EVERY: [str; 95] = [
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "font-variant" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "container"
+    name is "font-variant" | "text-wrap" | "text-wrap-mode" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "container"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.

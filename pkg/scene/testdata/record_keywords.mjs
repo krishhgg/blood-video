@@ -4,8 +4,9 @@
 //   node pkg/scene/testdata/record_keywords.mjs > pkg/scene/testdata/keywords.tsv
 //   node pkg/scene/testdata/record_keywords.mjs shorthands > pkg/scene/testdata/shorthands.tsv
 //   node pkg/scene/testdata/record_keywords.mjs digits > pkg/scene/testdata/digits.tsv
+//   node pkg/scene/testdata/record_keywords.mjs wraps > pkg/scene/testdata/wraps.tsv
 //
-// The last one is for digits of one width. The second one is for properties such as `margin-inline` and `flex-flow`, with values and with these words.
+// The last one is for `text-wrap` and its parts. The third one is for digits of one width. The second one is for properties such as `margin-inline` and `flex-flow`, with values and with these words.
 //
 // Each line has a tag, the style of its parent, its own style, and the computed values of the element that the
 // last declaration of its own style changed, or `-` if the browser does not take that one. The page has `box-sizing: border-box` for everything, as the page
@@ -85,17 +86,33 @@ if (process.argv[2] === "digits") {
   }
 }
 
+const wraps = process.argv[2] === "wraps";
+if (wraps) {
+  cases.length = 0;
+  const modes = ["wrap", "nowrap"], ways = ["auto", "stable", "balance", "pretty"], wrong = ["normal", "none", "0", "avoid-short-last-line", "pre", "wrap, nowrap"];
+  const both = [...modes, ...ways].flatMap((a) => [...modes, ...ways].map((b) => `${a} ${b}`));
+  const list = [
+    ["text-wrap", [...modes, ...ways, ...both, ...wrong, "NoWrap", "Wrap STABLE", "nowrap auto wrap", "auto nowrap auto"]],
+    ["text-wrap-mode", [...modes, ...ways, ...wrong, "NOWRAP", "wrap nowrap"]],
+    ["text-wrap-style", [...modes, ...ways, ...wrong, "Stable", "auto auto"]],
+    ["white-space", ["normal", "nowrap"]],
+  ];
+  for (const parent of ["", "text-wrap: nowrap", "white-space: nowrap"]) for (const own of ["", "text-wrap: nowrap stable", "white-space: nowrap", "text-wrap-mode: wrap"]) {
+    for (const [name, words] of list) for (const word of [...words, "inherit", "initial", "unset"]) cases.push(["div", parent, own, `${name}: ${word}`]);
+  }
+}
+
 const browser = await launch();
 const page = await browser.newPage();
 await page.setContent('<!doctype html><html lang="en"><style>* { box-sizing: border-box }</style><body><div style="display: none"><div id="parent"></div></div></body></html>');
-const lines = await page.evaluate((cases) => {
+const lines = await page.evaluate(([cases, more]) => {
   const parent = document.getElementById("parent");
   const sides = ["top", "right", "bottom", "left"];
   const all = [
     "color", "font-size", "font-weight", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
     "min-width", "min-height", "max-width", "max-height", ...sides.flatMap((s) => [s, `margin-${s}`, `padding-${s}`, `border-${s}-width`, `border-${s}-style`, `border-${s}-color`]),
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap",
-    "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
+    ...more, "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
   ];
   const values = (tag, own) => {
     const e = parent.appendChild(document.createElement(tag));
@@ -114,7 +131,7 @@ const lines = await page.evaluate((cases) => {
     const changed = all.map((name, i) => (after[i] === before[i] ? "" : `${name}: ${after[i]}`)).filter(Boolean).join("; ");
     return [tag, outside, own, last, changed].join("\t");
   });
-}, cases);
+}, [cases, wraps ? ["text-wrap-mode", "text-wrap-style"] : []]);
 await browser.close();
 // The long styles once at the top, and then by number.
 const styles = [...new Set(lines.flatMap((line) => line.split("\t").slice(1, 3)))];

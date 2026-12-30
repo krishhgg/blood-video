@@ -110,6 +110,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `letter-spacing` | `normal`, length (a `%` is reported) |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
+| `text-wrap` | `wrap`, `nowrap`, also with `auto` or `stable`. `text-wrap-mode` and `text-wrap-style` set one of the two. Not `balance` and `pretty`. |
 
 ## Layout
 
@@ -198,7 +199,7 @@ These are refused with BV5001:
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
 | An absolute box between two pieces of text or inside an inline element, if the text needs more than one line | Put the box before or after the text, and not into an inline element. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
-| `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
+| `white-space` or `text-wrap` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
 
 One difference from Chromium is known, and it comes without a report:
