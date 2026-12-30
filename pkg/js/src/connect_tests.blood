@@ -308,7 +308,7 @@ test "setters of a project do not see the request of a frame, nor its result" {
     provide { Engine } {
         let rt = open_with(r#"
             const seen = [];
-            for (const name of ["frame", "composition", "props", "fonts", "stack", "diagnostics", "ops", "made"]) {
+            for (const name of ["frame", "composition", "overrides", "props", "fonts", "stack", "diagnostics", "ops", "made"]) {
                 Object.defineProperty(Object.prototype, name, { configurable: true, get() { seen.push("get " + name); return 9 }, set() { seen.push("set " + name) } });
             }
             bloodVideo.connect({
@@ -320,6 +320,33 @@ test "setters of a project do not see the request of a frame, nor its result" {
         let result = rt.evaluate("Title", r#"{"size":4}"#, 3, 0.0)?
         assert result == Evaluation { made: true, ops: [3u8, 5u8, 4u8].to_vec(), diagnostics: "[\"\"]", fonts: Vec.new<FontRequest>(), stack: .Some("x") }
         assert rt.compositions(r#"{"size":4}"#)? == "[4]"
+        assert rt.compositions(r#"{"size":4}"#, .Some("Title"), .Some("{}"))? == "[4]"
+    }
+}
+
+test "a request for the list can name one composition" {
+    provide { Engine } {
+        // As calculateMetadata does it: a function that waits, and a long text in the answer.
+        let rt = open_with(r#"
+            const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+            bloodVideo.connect({ waitingFor: () => [], evaluate() {}, async compositions(request) {
+                const { props, composition, overrides } = request;
+                if (!("composition" in request)) return [{ id: "all", overrides: "overrides" in request }];
+                if ("overrides" in request) return [{ id: composition, width: overrides.width, keys: Object.keys(overrides) }];
+                await wait(29000);
+                return [{ id: composition, metadata: JSON.stringify({ text: "中".repeat(props.count) }) }];
+            } })"#)?
+        defer Runtime.close(move rt)
+        assert rt.compositions(r#"{"count":2}"#)? == r#"[{"id":"all","overrides":false}]"#
+        assert rt.compositions("{}", .Some("Title"), .Some(r#"{ "width": 1080, "__proto__": 1 }"#))? == r#"[{"id":"Title","width":1080,"keys":["width","__proto__"]}]"#
+        assert rt.compositions(r#"{"count":2}"#, .Some("Größe \u{0} 1"))? == r#"[{"id":"Größe \u0000 1","metadata":"{\"text\":\"中中\"}"}]"#
+        assert rt.compositions(r#"{"count":1000000}"#, .Some("Title"))?.len() > 3_000_000
+        assert try { rt.compositions("{}", .Some(""))?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == "the composition needs a name"
+        for (composition, overrides, why) in [(Option<str>.None, "{}", "overrides need a composition"), (.Some("Title"), "", "the overrides are empty, which is no JSON")] {
+            assert try { rt.compositions("{}", composition, .Some(overrides.clone()))?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == why
+        }
+        assert rt.compositions("{}")? == r#"[{"id":"all","overrides":false}]"#
+        assert try { rt.compositions("{}", .Some("Title"), .Some("{ width: 1 }"))?; false } catch { Error.Exception { .. } => true, e => fail e }
     }
 }
 
@@ -362,6 +389,21 @@ test "input props that come too late are an error, and the runtime goes on" {
         defer Runtime.close(move failed)
         assert try { failed.load_source("test.js", "throw 1")?; false } catch { Error.Exception { .. } => true, e => fail e }
         assert try { failed.set_input_props("{}")?; false } catch { Error.Failed => true, e => fail e }
+    }
+}
+
+test "a bundle finds the metadata while it loads, next to the input props" {
+    provide { Engine } {
+        let source = "const { metadata = 'none', inputProps = 'none' } = bloodVideo; bloodVideo.connect({ compositions: () => [metadata, inputProps, 'metadata' in bloodVideo], evaluate() {}, waitingFor: () => [] })"
+        for (metadata, props, found) in [(Option.Some("{\"width\":7}"), Option.Some("{}"), r#"["{\"width\":7}","{}",true]"#), (.Some(""), .None, r#"["","none",true]"#), (.None, .Some("{}"), r#"["none","{}",false]"#)] {
+            let rt = Runtime.open(Config {})?
+            defer Runtime.close(move rt)
+            if metadata is .Some(text) { rt.set_metadata(text)? }
+            if props is .Some(text) { rt.set_input_props(text)? }
+            rt.load_source("test.js", source)?
+            assert rt.compositions("{}")? == found
+            assert try { rt.set_metadata("{}")?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == "the metadata must be given before the bundle is loaded"
+        }
     }
 }
 

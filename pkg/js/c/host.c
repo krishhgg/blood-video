@@ -95,7 +95,7 @@ typedef struct Host {
     bool failed; /* a turn failed, so the project's state is unknown */
     uint64_t time; /* BVJS_TIME_* */
     bool uses_time;
-    bool load_began; /* so it is too late for bvjs_set_input_props */
+    bool load_began; /* so it is too late for bvjs_set_input_props and bvjs_set_metadata */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
     uint64_t seed;
@@ -1268,22 +1268,31 @@ static int32_t end_load(Host *h, JSValue result) {
     return end_turn(h, rc);
 }
 
-int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+/* A text for the bundle to read while it loads. */
+static int32_t give_text(uint64_t handle, const char *name, const uint8_t *text, size_t len, const char *too_late) {
     Host *h = host_of(handle);
     int32_t rc = begin_call(h);
     if (rc != BVJS_OK) {
         return rc;
     }
     if (h->load_began) {
-        return set_error(h, BVJS_BAD_INPUT, "the input props must be given before the bundle is loaded");
+        return set_error(h, BVJS_BAD_INPUT, too_late);
     }
     JSContext *ctx = h->ctx;
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue api = JS_GetPropertyStr(ctx, global, "bloodVideo"); /* No bundle has run yet, so it is ours. */
     JS_FreeValue(ctx, global);
-    int done = set_property(ctx, api, "inputProps", JS_NewStringLen(ctx, props_len > 0 ? (const char *)props : "", props_len));
+    int done = set_property(ctx, api, name, JS_NewStringLen(ctx, len > 0 ? (const char *)text : "", len));
     JS_FreeValue(ctx, api);
     return finish(h, done);
+}
+
+int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+    return give_text(handle, "inputProps", props, props_len, "the input props must be given before the bundle is loaded");
+}
+
+int32_t bvjs_set_metadata(uint64_t handle, const uint8_t *metadata, size_t metadata_len) {
+    return give_text(handle, "metadata", metadata, metadata_len, "the metadata must be given before the bundle is loaded");
 }
 
 int32_t bvjs_load(uint64_t handle, uint64_t id) {
@@ -1742,18 +1751,23 @@ static JSValue call_project(Host *h, const char *method, JSValue argument) {
     return result;
 }
 
-/* { props }, from JSON text. */
-static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
-    JSContext *ctx = h->ctx;
+static JSValue parse_json(JSContext *ctx, const uint8_t *json, size_t len, const char *name) {
     /* JS_ParseJSON needs a NUL after the text. */
-    char *text = js_malloc(ctx, props_len + 1);
+    char *text = js_malloc(ctx, len + 1);
     if (!text) {
         return JS_EXCEPTION;
     }
-    copy_bytes(text, props, props_len);
-    text[props_len] = '\0';
-    JSValue parsed = JS_ParseJSON(ctx, text, props_len, "<props>");
+    copy_bytes(text, json, len);
+    text[len] = '\0';
+    JSValue parsed = JS_ParseJSON(ctx, text, len, name);
     js_free(ctx, text);
+    return parsed;
+}
+
+/* { props }, from JSON text. */
+static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
+    JSContext *ctx = h->ctx;
+    JSValue parsed = parse_json(ctx, props, props_len, "<props>");
     JSValue request = JS_IsException(parsed) ? JS_EXCEPTION : JS_NewObject(ctx);
     if (set_property(ctx, request, "props", parsed) < 0) {
         JS_FreeValue(ctx, request);
@@ -1762,8 +1776,31 @@ static JSValue new_request(Host *h, const uint8_t *props, size_t props_len) {
     return request;
 }
 
-static int32_t compositions(Host *h, const uint8_t *props, size_t props_len) {
-    JSValue result = call_project(h, "compositions", new_request(h, props, props_len));
+/* What a request for the list has besides the props. A length of 0 means that it is not there. */
+typedef struct Asked {
+    const uint8_t *composition;
+    size_t composition_len;
+    const uint8_t *overrides; /* JSON */
+    size_t overrides_len;
+} Asked;
+
+/* { props }, with `composition` and `overrides` if they are there. */
+static JSValue new_list_request(Host *h, const Asked *asked, const uint8_t *props, size_t props_len) {
+    JSContext *ctx = h->ctx;
+    JSValue request = new_request(h, props, props_len);
+    if (!JS_IsException(request)
+        && ((asked->composition_len > 0
+             && set_property(ctx, request, "composition", JS_NewStringLen(ctx, (const char *)asked->composition, asked->composition_len)) < 0)
+            || (asked->overrides_len > 0
+                && set_property(ctx, request, "overrides", parse_json(ctx, asked->overrides, asked->overrides_len, "<overrides>")) < 0))) {
+        JS_FreeValue(ctx, request);
+        return JS_EXCEPTION;
+    }
+    return request;
+}
+
+static int32_t compositions(Host *h, const Asked *asked, const uint8_t *props, size_t props_len) {
+    JSValue result = call_project(h, "compositions", new_list_request(h, asked, props, props_len));
     int32_t rc = settle(h, &result);
     if (rc != BVJS_OK) {
         return rc;
@@ -1823,7 +1860,9 @@ int32_t bvjs_load_problems(uint64_t handle) {
     return rc;
 }
 
-int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_len) {
+int32_t bvjs_compositions(uint64_t handle, const uint8_t *composition, size_t composition_len, const uint8_t *overrides, size_t overrides_len,
+                          const uint8_t *props, size_t props_len) {
+    const Asked asked = {composition, composition_len, overrides, overrides_len};
     Host *h = host_of(handle);
     int32_t rc = begin_call(h);
     if (rc != BVJS_OK) {
@@ -1833,7 +1872,7 @@ int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_le
         return set_error(h, BVJS_NOT_CONNECTED, "the bundle never called bloodVideo.connect");
     }
     begin_turn(h, COMPOSITIONS_TURN, 0);
-    return end_turn(h, compositions(h, props, props_len));
+    return end_turn(h, compositions(h, &asked, props, props_len));
 }
 
 /* { composition, frame, props } */
