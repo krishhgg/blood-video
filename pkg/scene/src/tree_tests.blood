@@ -68,6 +68,32 @@ test "names keep their place and values change" {
     assert t.node(place).source == .Some(at)
 }
 
+priv fn play(id: u32, rule: bvideo.contract.VideoRule, time: f64) -> bvideo.contract.Op {
+    .SetVideo { id, video: bvideo.contract.VideoTime { time, rule, looped: .None, round_from: 0.0, round_length: 0.0, fit: if rule == .Media { .Contain } else { .Style }, fps: if rule == .Html5 { 30.0 } else { 0.0 } } }
+}
+
+test "a video belongs to the element of its rule, until that is removed" {
+    let tags: [(str, bvideo.contract.VideoRule); 3] = [("canvas", .Media), ("img", .Offthread), ("video", .Html5)]
+    for (tag, own) in tags {
+        for (_, rule) in tags {
+            let t = small()?
+            let done = try t.apply([.Create { id: 5, tag: tag.clone(), source: .None }, play(5, rule, 0.5), put(0, 5, 0)])
+            if rule != own {
+                assert (move done).err() == .Some(BadScene { op: 1, problem: .WrongKind })
+                continue
+            }
+            assert (move done).err() == .None
+            t.apply([play(5, rule, 0.75)])?
+            t.apply([set(5, "top", "1px")])?
+            let .Some(video) = t.node(t.children(ROOT)[2]).video else { fail BadScene { op: 0, problem: .NoSuchNode } }
+            assert video.time == 0.75
+            // The next element gets the place of the removed one, and nothing else.
+            t.apply([.Remove { id: 5 }, .Create { id: 6, tag: tag.clone(), source: .None }, put(0, 6, 0)])?
+            assert t.node(t.children(ROOT)[2]).video == .None
+        }
+    }
+}
+
 test "the tree does not depend on the way to it" {
     let direct = Tree.new()
     direct.apply([make(7), make(5), make(6), put(0, 7, 0), put(7, 5, 0), put(7, 6, 0)])?
@@ -96,6 +122,9 @@ test "messages that do not fit the tree are refused" {
         ([.CreateText { id: 5, text: "" }, .SetStyle { id: 5, name: "top", value: "0" }], 1, .WrongKind),
         ([.CreateText { id: 5, text: "" }, .SetAttribute { id: 5, name: "src", value: "0" }], 1, .WrongKind),
         ([.CreateText { id: 5, text: "" }, .SetSource { id: 5, source: .None }], 1, .WrongKind),
+        ([.CreateText { id: 5, text: "" }, play(5, .Offthread, 0.0)], 1, .WrongKind),
+        ([play(2, .Offthread, 0.0)], 0, .WrongKind),
+        ([play(8, .Offthread, 0.0)], 0, .NoSuchNode),
         ([put(0, 4, 2)], 0, .NotAChild),
         ([make(5), put(0, 4, 5)], 1, .NotAChild),
         ([put(1, 2, 2)], 0, .NotAChild),

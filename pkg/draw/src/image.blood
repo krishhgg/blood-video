@@ -11,7 +11,8 @@ priv struct Cut { x: u64, y: u64, width: u64, height: u64 }
 /// RGBA pixels, multiplied by alpha, without padding.
 priv struct Raster { width: u64, height: u64, pixels: Vec<u8> }
 
-priv struct Loaded { sha256: [u8; 32], raster: Raster }
+/// `used` is the last frame that named it. Its pixels can be dropped, but its size and its number stay.
+priv struct Loaded { sha256: [u8; 32], raster: Raster, used: u64 = 0 }
 
 /// `cut` of a picture, with sides `level` times halved.
 @derive(Copy, Eq, Hash)
@@ -20,9 +21,9 @@ priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 /// `used` is the last frame that needed it. The raster has its size, but no pixels before `make_copies`.
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
-/// The pictures of a drawer, and smaller copies of them. `limit` is for what is kept between frames,
+/// The pictures of a drawer, and smaller copies of them. `numbers` finds a picture by its digest. `limit` is for what is kept between frames,
 /// and `most` for the copies of one frame, which have `in_use` bytes so far.
-priv struct Album { pictures: Vec<Loaded>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+priv struct Album { pictures: Vec<Loaded>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
 
 /// The copies for one frame take more than `most`.
 @derive(Copy)
@@ -30,6 +31,10 @@ priv struct AlbumFull {}
 
 /// Most memory for the smaller copies that one list needs. That of a picture of 8192 by 8192 has 64 MiB.
 pub const MAX_COPY_BYTES: u64 = 268435456
+
+/// Most memory for the pictures that one list names, before they are made smaller: 129 of 1920 by 1080, or 4 of 8192 by
+/// 8192. It does not depend on the number of workers, so that a project does not pass on one computer and fail on another.
+pub const MAX_PICTURE_BYTES: u64 = 1073741824
 
 /// Where the pixels of a drawn picture come from. `map` leads from the surface to the raster, of which
 /// only `part` may be read. If it repeats across or down, the pixel after the last one is the first one. With `exact`
@@ -43,7 +48,7 @@ priv const SEAM: f64 = 0.001
 /// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
 priv const STEP_SLACK: f64 = 0.0001
 
-priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+priv fn new_album(limit: u64) -> Album { Album { pictures: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
@@ -52,10 +57,15 @@ priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture
 
 /// In the place of the same picture, if it was there before.
 priv fn put(mut a: Album, sha256: [u8; 32], move raster: Raster) {
-    if find_picture(a, sha256) is .Some(i) { a.pictures[i].raster = move raster } else { a.pictures.push(Loaded { sha256, raster }) }
+    if find_picture(a, sha256) is .Some(i) { a.pictures[i].raster = move raster; return }
+    a.numbers.insert(bvideo.contract.DigestKey.of(sha256), a.pictures.len())
+    a.pictures.push(Loaded { sha256, raster })
 }
 
-priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.pictures.find_index { p => p.sha256 == sha256 } }
+/// Whether only the size is known.
+priv fn is_dropped(p: Loaded) -> bool { p.raster.pixels.is_empty() }
+
+priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.numbers.lookup(bvideo.contract.DigestKey.of(sha256)) }
 
 priv fn bytes_of(a: Album) -> u64 {
     let bytes = 0u64
@@ -64,15 +74,50 @@ priv fn bytes_of(a: Album) -> u64 {
     bytes
 }
 
-/// Starts a frame, and forgets the copies that are over the limit, those used last at the end.
-priv fn trim(mut a: Album) {
+/// Starts a frame with these resources, and returns how many bytes their pictures have.
+priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
     a.frame += 1
     a.in_use = 0
+    let bytes = 0u64
+    for r in resources {
+        if r.kind != .Image { continue }
+        let .Some(i) = find_picture(a, r.sha256) else { continue }
+        // The same picture can be there twice.
+        if a.pictures[i].used == a.frame { continue }
+        a.pictures[i].used = a.frame
+        bytes += a.pictures[i].raster.width * a.pictures[i].raster.height * 4
+    }
+    trim(mut a)
+    bytes
+}
+
+/// Drops pixels until the limit is met, but never those of a picture that this frame names. What was not used for the
+/// longest time goes first. Then come copies before pictures, because a copy needs no file, and then the smaller number.
+priv fn trim(mut a: Album) {
     let bytes = bytes_of(a)
-    if bytes <= a.limit { return }
-    let frame = a.frame
-    a.copies.sort_by_key { c => frame - c.used }
-    while bytes > a.limit && (try a.copies.pop()) is .Ok(c) { bytes -= c.raster.pixels.len() }
+    let old: Vec<(u64, bool, u64)> = []
+    if bytes > a.limit {
+        for i in 0..a.copies.len() { old.push((a.copies[i].used, false, i)) }
+        for i in 0..a.pictures.len() { if a.pictures[i].used != a.frame && !is_dropped(a.pictures[i]) { old.push((a.pictures[i].used, true, i)) } }
+        old.sort()
+    }
+    for (_, is_picture, i) in old {
+        if bytes <= a.limit { break }
+        if is_picture {
+            bytes -= a.pictures[i].raster.pixels.len()
+            a.pictures[i].raster.pixels = []
+        } else {
+            bytes -= a.copies[i].raster.pixels.len()
+            a.copies[i].raster.pixels = []
+        }
+    }
+    // Those without pixels are of no use to a later frame. `check` makes only such ones.
+    let at = 0u64
+    let had = a.copies.len()
+    while at < a.copies.len() {
+        if a.copies[at].raster.pixels.is_empty() { let _ = a.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
+    }
+    if a.copies.len() == had { return }
     a.places = Map.new()
     for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
 }

@@ -48,10 +48,12 @@ priv fn by_stack(a: Found, b: Found) -> std.Ordering {
 
 /// Warnings about the whole video. JavaScript gives them from the first frame that has the cause, and then in every
 /// frame of the same runtime. The text can name that first cause, which is another one in each worker.
-priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017") }
+priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017" || (d.code == "BV5013" && d.feature == "<Html5Video>")) }
 
 /// Two reports with the same key become one.
 priv fn key_of(d: bvideo.contract.Diagnostic) -> str {
+    // Every sound of the film together, with the place of the first one.
+    if d.code == SOUND_CODE && d.severity == .Warning { return SOUND_CODE }
     if is_for_the_video(d) { return "${d.code} ${d.feature}" }
     let place = if d.source is .Some(p) { "${p.line}:${p.column} ${p.file.len()} ${p.file}" } else { "-" }
     // With lengths, so that no text can look like the end of another one.
@@ -156,13 +158,24 @@ priv fn left_out(errors: bool) -> Found {
 
 priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem(CUT, "render", "some frames were not checked, because $why", .Some("Correct the other problems, and start again.")) } }
 
-/// In which frames a problem is, as a line. `is_complete` says whether every frame was checked for it.
-priv fn frames_of(f: Found, is_complete: bool) -> str {
-    let .Some(first) = f.frame else { return "" }
-    if !is_complete || f.frames == 0 { return "  first in frame $first\n" }
-    if f.frames == 1 { return "  in frame $first\n" }
-    "  in ${f.frames} frames, first in frame $first\n"
+/// The first frame with a problem, and in how many it is if that is known. `is_complete` says whether every frame was
+/// checked for it.
+priv fn frames_of(f: Found, is_complete: bool) -> (Option<u32>, Option<u32>) {
+    if f.frame.is_none() || !is_complete || f.frames == 0 || is_for_the_video(f.diagnostic) { return (f.frame, .None) }
+    (f.frame, .Some(f.frames))
 }
+
+/// The same as a line.
+priv fn frames_line(f: Found, is_complete: bool) -> str {
+    match frames_of(f, is_complete) {
+        (.None, _) => "",
+        (.Some(first), .None) => "  first in frame $first\n",
+        (.Some(first), .Some(n)) => if n == 1 { "  in frame $first\n" } else { "  in $n frames, first in frame $first\n" },
+    }
+}
+
+/// Whether every frame was checked.
+priv fn is_whole(all: Vec<Found>) -> bool { !all.any({ f => f.diagnostic.code == CUT }) }
 
 /// The stack as lines that nobody can take for a report: without control characters, and further to the right.
 priv fn stack_of(f: Found) -> str {
@@ -182,7 +195,7 @@ priv fn to_text(all: Vec<Found>) -> str {
     let errors = std.num.min(errors_in([f.clone() for f in all if f.diagnostic.code != CUT]), MOST_SHOWN)
     let warnings = MOST_SHOWN - errors
     let left = 0u64
-    let is_complete = !all.any({ f => f.diagnostic.code == CUT })
+    let is_complete = is_whole(all)
     for f in all {
         if f.diagnostic.code == CUT { continue }
         if is_error(f) {
@@ -193,7 +206,7 @@ priv fn to_text(all: Vec<Found>) -> str {
             warnings -= 1
         }
         out.push("${f.diagnostic.to_text().trim()}\n")
-        out.push(frames_of(f, is_complete))
+        out.push(frames_line(f, is_complete))
         out.push(stack_of(f))
     }
     if left > 0 { out.push("and $left more. --json shows them too.\n") }
@@ -334,4 +347,83 @@ test "an error is printed even if many warnings come before it" {
     let text = to_text(all)
     assert text.contains("warning 18\n") && !text.contains("warning 19\n")
     assert text.contains("the reason\n  in frame 30\nand 11 more.")
+}
+
+/// The problems as one report. If the contract does not allow it, for example because it is too large, the report
+/// says that instead, so that a program can always read it.
+priv fn to_json(all: Vec<Found>) -> str {
+    let is_complete = is_whole(all)
+    let list: Vec<bvideo.contract.Diagnostic> = []
+    for f in all {
+        let (first_frame, frames) = frames_of(f, is_complete)
+        list.push(bvideo.contract.Diagnostic { first_frame, frames, ..f.diagnostic.clone() })
+    }
+    try { bvideo.contract.Report.new(move list).to_json()? } catch { e => {
+        let (code, why) = match e {
+            .TooLarge => ("BV9001", "it is too large"),
+            other => ("BV9004", "one of them is not valid: $other"),
+        }
+        let d = problem(code, "--json", "the report with ${all.len()} problems cannot be written, because $why", .Some("Start again without --json."))
+        if errors_in(all) == 0 { d.severity = .Warning }
+        std.json.encode(bvideo.contract.Report.new([move d]))
+    } }
+}
+
+/// A report goes to standard output, as from the bundler. Text goes to standard error.
+priv fn print(all: Vec<Found>, as_json: bool) needs { std.sys.Stdio } {
+    if as_json {
+        std.sys.Stdio.write_out("${to_json(all)}\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("the report cannot be written: ${kind.message()}") }
+        return
+    }
+    let text = to_text(all)
+    if !text.is_empty() { std.sys.Stdio.eprintln(text.trim()) }
+}
+
+/// The lines about frames in a report, as the text has them.
+priv fn lines_of(json: str) -> Vec<str> fails { bvideo.contract.Error } {
+    let out: Vec<str> = []
+    for d in bvideo.contract.Report.from_json(json)?.diagnostics {
+        if d.first_frame is .Some(first) { out.push(if d.frames is .Some(n) { if n == 1 { "  in frame $first" } else { "  in $n frames, first in frame $first" } } else { "  first in frame $first" }) }
+    }
+    out
+}
+
+test "the text and the JSON name the same frames, with any number of workers" {
+    let some: fn(u32) -> Vec<Found> = { n =>
+        let out = [warning(n, "BV3001", "in all")].to_vec()
+        if n >= 12 { out.push(warning(n, "BV3003", "in some")) }
+        if n == 7 { out.push(warning(n, "BV3003", "in one")) }
+        if n >= 5 { out.push(warning(n, "BV3008", "stays")) }
+        if n % 3 == 1 { out.push(warning(n, "BV5013", "element")) }
+        out
+    }
+    for workers in [1u32, 4, 8] {
+        let all = shared_out(50, workers, some)
+        all.push(Found { frame: .None, diagnostic: problem("BV6005", "a.mp4", "no", .None) })
+        let cut_off = [cut("of a test")].to_vec()
+        for f in all { cut_off.push(f.clone()) }
+        for (list, wanted) in [(all.clone(), "  in 50 frames, first in frame 0|  in 17 frames, first in frame 1|  first in frame 5|  in frame 7|  in 38 frames, first in frame 12"), (cut_off, "  first in frame 0|  first in frame 1|  first in frame 5|  first in frame 7|  first in frame 12")] {
+            let text = [l.clone() for l in to_text(list).split("\n") if l.starts_with("  in ") || l.starts_with("  first in ")]
+            assert std.text.join(text, "|") == wanted
+            assert lines_of(to_json(list))? == text
+        }
+    }
+    let plain = to_json([Found { frame: .None, diagnostic: problem("BV6005", "a.mp4", "no", .None) }])
+    assert !plain.contains("frame")
+}
+
+test "a report is always valid JSON" {
+    let small = Found { frame: .None, diagnostic: problem("BV3001", "Title", "no", .None) }
+    assert bvideo.contract.Report.from_json(to_json([]))?.diagnostics.is_empty()
+    assert bvideo.contract.Report.from_json(to_json([small.clone()]))?.diagnostics == [small.diagnostic.clone()]
+    let large = small.clone()
+    large.diagnostic.message = Vec.filled<u8>(bvideo.contract.MAX_JSON, 'a').to_str()?
+    let bad = small.clone()
+    bad.diagnostic.message = ""
+    for (f, code, why) in [(large, "BV9001", "it is too large"), (bad, "BV9004", "one of them is not valid")] { for severity in [bvideo.contract.Severity.Error, .Warning] {
+        let one = f.clone()
+        one.diagnostic.severity = severity
+        let list = bvideo.contract.Report.from_json(to_json([one]))?.diagnostics
+        assert list.len() == 1 && list[0].code == code && list[0].severity == severity && list[0].message.contains(why)
+    } }
 }

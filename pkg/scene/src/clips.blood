@@ -1,0 +1,212 @@
+/// Which picture of a video a frame shows. The rules, their limits and where they come from are in
+/// `docs/contracts/video.md`.
+namespace bvideo.scene
+
+/// Why no picture can be chosen.
+@derive(Eq, Show)
+priv struct NoPicture { why: str, fix: str }
+
+/// Two times that are closer than this are the same, in seconds. Our choice, above every rounding error.
+priv const SAME_TIME: f64 = 1e-9
+/// Recorded: `Video` of `@remotion/media` already shows a picture that starts this much later, in seconds.
+priv const EARLY: f64 = 0.001
+
+/// The number of the picture, in the order of showing. The clip has at least one.
+priv fn picture_at(info: bvideo.clip.Info, v: bvideo.contract.VideoTime) -> u64 fails { NoPicture } {
+    let time = if v.looped == .File { time_in_file(info, v)? } else { v.time }
+    let scale = info.timescale.to_f64()
+    // The end of a round of whole frames. A picture that starts there belongs to no round.
+    let end = if v.looped == .Frames { v.round_from + v.round_length - SAME_TIME } else { std.f64.INFINITY }
+    match v.rule {
+        .Media => {
+            let limit = time + EARLY + SAME_TIME
+            let at = last_picture(info.pictures, { start => start.to_f64() / scale <= limit })
+            if info.pictures[at].start.to_f64() / scale > end {
+                fail NoPicture { why: "the next picture of the file starts within 1 ms after this frame, but behind the end of the loop. What is shown then is not known", fix: "Change durationInFrames or playbackRate a little." }
+            }
+            at
+        },
+        .Offthread => {
+            let tick = ((time + SAME_TIME) * scale + 0.5).floor()
+            last_picture(info.pictures, { start => start.to_f64() <= tick })
+        },
+        .Html5 => {
+            let limit = (1e6 * (time + 0.5 / v.fps) + 1e-3).floor()
+            last_picture(info.pictures, { start => microseconds(start, info.timescale).to_f64() <= limit && start.to_f64() / scale <= end })
+        },
+    }
+}
+
+/// The last picture for which `is_there` holds, or the first one. It holds for all pictures up to some place.
+priv fn last_picture(pictures: Vec<bvideo.clip.Shown>, is_there: i64 -> bool) -> u64 {
+    let low = 0u64
+    let high = pictures.len()
+    while high - low > 1 {
+        let middle = low + (high - low) / 2
+        if is_there(pictures[middle].start) { low = middle } else { high = middle }
+    }
+    low
+}
+
+/// A start to the nearest microsecond, half up. The seconds apart, because the product could be too large.
+priv fn microseconds(start: i64, timescale: u32) -> i64 {
+    let scale = timescale.to_i64()
+    let whole = std.i64.div_floor(start, scale)
+    let rest = start - whole * scale
+    whole * 1_000_000 + (rest * 2_000_000 + scale) / (2 * scale)
+}
+
+/// The place in a clip that starts again after its whole length. The steps and their order are those of the contract.
+priv fn time_in_file(info: bvideo.clip.Info, v: bvideo.contract.VideoTime) -> f64 fails { NoPicture } {
+    let whole = longer(info.length, info.sound)
+    let length = seconds(whole)
+    let round = length - v.round_from
+    if !(round >= SAME_TIME) { fail NoPicture { why: "a clip with loop has nothing left after trimBefore", fix: "Use a smaller trimBefore." } }
+    let since = v.time - v.round_from
+    let rest = since % round
+    let rounds = ((since - rest) / round).round()
+    if round - rest < SAME_TIME {
+        rest = 0.0
+        rounds += 1.0
+    }
+    // rounds * ticks <= 500000 * timescale, in whole numbers.
+    if rounds > (bvideo.contract.MAX_VIDEO_TIME.to_u64() * whole.timescale.to_u64() / whole.ticks).to_f64() {
+        fail NoPicture { why: "the rounds of this clip are more than 500,000 seconds long together", fix: "Use a smaller playbackRate or a shorter composition." }
+    }
+    v.round_from + rest
+}
+
+/// Recorded: the longer of picture and sound decides when a clip starts again. For `Html5Video` on arm64 only, with two files.
+priv fn longer(picture: bvideo.clip.Length, sound: Option<bvideo.clip.Length>) -> bvideo.clip.Length {
+    let .Some(s) = sound else { return picture }
+    if seconds(s) > seconds(picture) { s } else { picture }
+}
+
+priv fn seconds(l: bvideo.clip.Length) -> f64 { l.ticks.to_f64() / l.timescale.to_f64() }
+
+/// What makes every frame of a clip an error, whatever it shows.
+priv fn check_clip(info: bvideo.clip.Info, rule: bvideo.contract.VideoRule) -> () fails { NoPicture } {
+    let convert = "Convert the clip, so that it starts at its first picture and ends with its last one."
+    if info.pictures[0].start < 0 { fail NoPicture { why: "the file hides its beginning (an edit list), and the components of Remotion disagree about such a file", fix: convert } }
+    if info.edit_end is .Some(end) && info.pictures[info.pictures.len() - 1].start >= end {
+        fail NoPicture { why: "the file hides its end (an edit list), and the components of Remotion disagree about such a file", fix: convert }
+    }
+    if info.pixel.0 != info.pixel.1 { fail NoPicture { why: "its pixels are not square", fix: "Convert the clip to square pixels." } }
+    if rule == .Html5 {
+        let fix = "Use OffthreadVideo, or convert the clip to a constant frame rate."
+        match info.rate() {
+            .Even => {},
+            .Uneven => fail NoPicture { why: "the frame rate of the file changes, and then it is not known which picture <Html5Video> shows", fix },
+            .Unknown => fail NoPicture { why: "the times in the file do not say whether its frame rate is constant, and only then it is known which picture <Html5Video> shows", fix },
+        }
+    }
+}
+
+/// Which picture of its file an element shows, and how it lies in its box.
+@derive(Copy, Eq, Show)
+priv struct ClipPicture { kind: bvideo.contract.ResourceKind, number: u32, fit: bvideo.contract.VideoFit }
+
+/// One text for every clip, so that a film has it once however many workers there are.
+priv const HTML5_WARNING: str = "drawn, but the picture may differ. In some frames the original shows an older picture, one or two pictures late, and here it is always the one that belongs to the frame. If the box starts between whole pixels, the right and the lower edge can be one pixel further out in the original"
+
+/// What a clip is for the layout: an image of its natural size. `clip` becomes the picture, if there is one.
+priv fn clip_content(n: Node, v: bvideo.contract.VideoTime, images: Vec<ImageFacts>, mut clip: Option<ClipPicture>, mut found: Findings) -> Content {
+    let .Some(k) = n.attributes.find_index({ a => a.name == "src" }) else {
+        found.error("BV5003", "<video>", "the video has no src", n.source, "Add a src.")
+        return NO_IMAGE
+    }
+    let url = n.attributes[k].value.clone()
+    let feature = "<video src=\"$url\">"
+    let .Some(place) = images.find_index({ i => i.url == url && i.clip.is_some() }) else {
+        found.error("BV5003", feature, "the video is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
+        return NO_IMAGE
+    }
+    let .Some(info) = images[place].clip else { return NO_IMAGE }
+    let (kind, element) = match v.rule {
+        .Media => (bvideo.contract.ResourceKind.MediaPicture, bvideo.clip.Element.Media),
+        .Offthread => (bvideo.contract.ResourceKind.OffthreadPicture, bvideo.clip.Element.Offthread),
+        .Html5 => (bvideo.contract.ResourceKind.Html5Picture, bvideo.clip.Element.Html5),
+    }
+    try {
+        check_clip(info, v.rule)?
+        let _ = info.look(element)?
+        let number = picture_at(info, v)?.to_u32()
+        clip = .Some(ClipPicture { kind, number, fit: if v.fit == .Style { css_fit(n, mut found) } else { v.fit } })
+        if v.rule == .Html5 { found.warning("BV5013", "<Html5Video>", HTML5_WARNING, n.source, "Use OffthreadVideo, which is exact in both.") }
+    } catch {
+        NoPicture { why, fix } => found.error("BV3004", feature, why, n.source, fix),
+        bvideo.clip.Error.Unsupported { feature: what, fix } => found.error("BV3004", feature, "$what are not supported", n.source, fix),
+        bvideo.clip.Error.Damaged { what } => found.error("BV3004", feature, "the file is damaged: $what", n.source, "Replace the file."),
+    }
+    natural(images[place], place)
+}
+
+priv fn fit_named(value: str) -> Option<bvideo.contract.VideoFit> {
+    match value.trim().lower() {
+        "contain" => .Some(.Contain),
+        "cover" => .Some(.Cover),
+        "fill" => .Some(.Fill),
+        "none" => .Some(.None),
+        "scale-down" => .Some(.ScaleDown),
+        _ => .None,
+    }
+}
+
+/// Recorded: without a word `OffthreadVideo` and `Html5Video` show the whole picture, although CSS says `fill`.
+priv fn css_fit(n: Node, mut found: Findings) -> bvideo.contract.VideoFit {
+    let fit = bvideo.contract.VideoFit.Contain
+    for d in n.style {
+        if d.name != "object-fit" { continue }
+        match fit_named(d.value) {
+            .Some(named) => { fit = named },
+            .None => found.error("BV2002", "object-fit: ${d.value}", "this CSS value is not supported", n.source, "Use one of the values that docs/css.md lists for object-fit."),
+        }
+    }
+    fit
+}
+
+/// The declarations without `object-fit`, which `css_fit` reads. Recorded: `Video` ignores it with every value.
+priv fn without_fit(style: Vec<Named>) -> Vec<Named> { [d.clone() for d in style if d.name != "object-fit"] }
+
+/// To the nearest whole pixel, half goes right or down, also if the half is missed by a rounding error.
+priv fn nearest(x: f64) -> f64 { (x + 0.5 + 1e-9).floor() }
+
+/// The visible part of a picture, in its own pixels, and where it goes. `area` is the content box before any rounding.
+/// None if less than half a pixel is left. `docs/contracts/video.md`, "Size and place", has the rules.
+priv fn picture_place(area: Extent, width: u32, height: u32, c: ClipPicture) -> Option<(bvideo.contract.Rect, bvideo.contract.Rect)> {
+    let (sx, sy) = scales((area.right - area.left) / width.to_f64(), (area.bottom - area.top) / height.to_f64(), c.fit)
+    let is_html5 = c.kind == .Html5Picture
+    let .Some((from_x, across, x, w)) = along(area.left, area.right, width.to_f64(), sx, is_html5) else { return .None }
+    let .Some((from_y, down, y, h)) = along(area.top, area.bottom, height.to_f64(), sy, is_html5) else { return .None }
+    .Some((bvideo.contract.Rect { x: f(from_x), y: f(from_y), width: f(across), height: f(down) }, bvideo.contract.Rect { x: f(x), y: f(y), width: f(w), height: f(h) }))
+}
+
+/// `x` and `y` are the scales that fill the box.
+priv fn scales(x: f64, y: f64, fit: bvideo.contract.VideoFit) -> (f64, f64) {
+    let whole = std.f64.min(x, y)
+    match fit {
+        .Style | .Contain => (whole, whole),
+        .Cover => (std.f64.max(x, y), std.f64.max(x, y)),
+        .Fill => (x, y),
+        .None => (1.0, 1.0),
+        .ScaleDown => (std.f64.min(whole, 1.0), std.f64.min(whole, 1.0)),
+    }
+}
+
+/// One direction: the start and the length of the visible part in the picture, and the same on the page.
+priv fn along(start: f64, end: f64, size: f64, scale: f64, is_html5: bool) -> Option<(f64, f64, f64, f64)> {
+    let length = size * scale
+    let first = start + (end - start - length) / 2.0
+    // Recorded, but not confirmed for all boxes: Html5Video rounds the length by itself.
+    let last = if is_html5 { nearest(first) + nearest(length) } else { nearest(first + length) }
+    let to = std.f64.max(nearest(first), nearest(start))
+    let until = std.f64.min(last, nearest(end))
+    if !(until > to) { return .None }
+    let cut = std.f64.max(start - first, 0.0) / scale
+    let left = whole_if_close(cut)
+    let rest = whole_if_close(size - 2.0 * cut)
+    .Some((left, rest, to, until - to))
+}
+
+/// A rounding error must not cut a sliver off a picture that is shown as a whole.
+priv fn whole_if_close(x: f64) -> f64 { if (x - x.round()).abs() < 1e-6 { x.round() } else { x } }

@@ -1,6 +1,6 @@
 # Reading clips
 
-`pkg/clip` reads what a video file says about itself, and where its pictures are. It decodes nothing, and nothing in the render command uses it yet. [The contract](contracts/video.md) says which picture a frame shows.
+`pkg/clip` reads what a video file says about itself, and where its pictures are. It decodes nothing. The layout uses it to choose the picture and to know the size of a clip. The render command still stops at every clip (BV3020), because there is no decoder yet. [The contract](contracts/video.md) says which picture a frame shows.
 
 ```blood
 let info = bvideo.clip.read_mp4(bytes)?
@@ -55,6 +55,8 @@ No element takes colours from a WebM file yet: those of VP9 clips were not recor
 **Even rate.** `rate` says whether all pictures come in equal steps. A file can only say whole ticks, so 33, 33 and 34 ms count as even: every picture must start less than one tick beside its place on an even line from the first start to the last. If the steps differ and a tick is longer than a millisecond, or if there is only one picture, the answer is "unknown".
 
 **Sources.** RFC 8794 and RFC 9559 for WebM, and the VP9 bitstream specification for the first bits of its pictures. For MP4, ISO/IEC 14496-12 for the boxes, 14496-15 for `avc1` and `avcC`, ITU-T H.264 sections 7.3 and 9.1 and annex E for the parameter set, ITU-T H.273 for the colour numbers. Two habits of real writers are in none of them and are general knowledge, source unknown: a list of boxes may end with four zeros, and `ctts` of version 0 may hold negative numbers.
+
+**Colours of an element.** `Info.look(element)` says which matrix and range `Video`, `OffthreadVideo` or `Html5Video` reads for this file. [The table](contracts/video.md#colours) is recorded, and everything that it does not have is refused. So are 719 lines in a file that names no matrix, and a clip that is turned by a quarter if its two sides would give different matrices.
 
 ## What is refused
 

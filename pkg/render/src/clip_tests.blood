@@ -1,0 +1,49 @@
+/// What the render command says about videos inside a video.
+namespace bvideo.render
+
+/// An element that shows a video. `rule` is that of `docs/contracts/video.md`.
+priv fn clip_element(id: u64, rule: u64, src: str) -> str {
+    let tag = match rule { 1 => "canvas", 2 => "img", _ => "video" }
+    let made = element(id, tag, [("position", "absolute"), ("width", "16px"), ("height", "9px")], [("src", src.clone())])
+    "$made writer.setVideo($id, 0.1, $rule, 0, 0, 0, ${if rule == 1 { 1u64 } else { 0 }}, ${if rule == 3 { 30u64 } else { 0 }}); "
+}
+
+priv fn sample(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/clip/testdata/files/$name")? }
+
+/// What a film of 6 frames has to say that shows these clips. `sounds` is JavaScript that adds sounds.
+priv fn said_of_clips(folder: str, clips: [(u64, str)], sounds: str, workers: u64) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let build = ""
+    for i in 0..clips.len() { build.push(clip_element(i + 1, clips[i].0, clips[i].1)) }
+    let picture = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) }) catch { _ => fail std.NotFound {} }
+    let files: Vec<(str, Vec<u8>)> = [("cut.mp4", sample("plain.mp4")?[0..900].to_vec()), ("heard.mp4", sample("sound.mp4")?), ("late.webm", sample("vp9.webm")?), ("picture.png", picture), ("silent.mp4", sample("plain.mp4")?), ("turned.mp4", sample("turned-90.mp4")?)]
+    write_bundle(folder, std.bytes.of_str(scripted(build, "${playing()} $sounds")), files)?
+    let p = open_project(folder)?
+    defer Project.close(move p)
+    let sizes = ["${i.url} ${i.width}x${i.height}" for i in p.content.images if i.url == "silent.mp4" || i.url == "turned.mp4"]
+    assert sizes.len() == 2 && sizes[0] != sizes[1]
+    short(looked(p, film(6)?, 0, 5, workers)?)
+}
+
+test "a video stops the render where it would be drawn, and a file that is none says why" {
+    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        for workers in [1u64, 3] {
+            for rule in [1u64, 2] { assert said_of_clips(dir.path(), [(rule, "silent.mp4")], "", workers)? == ["BV3020 <video src=\"silent.mp4\"> 0/6"] }
+            // The warning about Html5Video comes once, for the whole film and at its first place, although two elements have it.
+            assert said_of_clips(dir.path(), [(3, "silent.mp4"), (3, "turned.mp4")], "", workers)? == ["BV3020 <video src=\"silent.mp4\"> 0/6", "BV5013 <Html5Video> 0/0", "BV3020 <video src=\"turned.mp4\"> 0/6"]
+            assert said_of_clips(dir.path(), [(2, "cut.mp4"), (2, "late.webm"), (2, "none.mp4"), (2, "picture.png")], "", workers)? == [
+                "BV5012 <video src=\"cut.mp4\"> 0/6", "BV5012 <video src=\"late.webm\"> 0/6", "BV5003 <video src=\"none.mp4\"> 0/6", "BV5012 <video src=\"picture.png\"> 0/6"
+            ]
+        }
+    }
+}
+
+test "only a clip that has sound is reported for it" {
+    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        assert said_of_clips(dir.path(), [], "play('silent.mp4', 4)", 2)? == []
+        assert said_of_clips(dir.path(), [], "play('heard.mp4', 4)", 2)? == ["BV7001 Audio 0/6"]
+    }
+}
