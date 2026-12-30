@@ -63,11 +63,15 @@ test("promise jobs, effects and renders come in the order of Chrome", async () =
   }
 });
 
-test("a promise that an effect starts can let the frame go", async () => {
-  for (const scene of ["HeldByPromise", "HeldByAsync"]) {
-    const result = await ask(await load(bareRealm(), script), { kind: "frame", composition: scene, props: "{}", frame: 0 });
-    assert.equal(result.status, "frame", JSON.stringify(result.diagnostics));
-    assert.equal(new Replayer().apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join(""), "done");
+test("whatever an effect waits for can let the frame go, whether the time follows the video or not", async () => {
+  const scenes = ["Promise", "Async", "Timer", "Effect", "LayoutPromise", "LayoutTimer"].map((name) => `HeldBy${name}`);
+  for (const source of [script, script.slice(script.indexOf("\n"))]) {
+    for (const scene of [...scenes, "HeldWithoutElement"]) {
+      const result = await ask(await load(bareRealm(), source), { kind: "frame", composition: scene, props: "{}", frame: 0 });
+      assert.equal(result.status, "frame", `${scene}: ${JSON.stringify(result.diagnostics)}`);
+      const shown = new Replayer().apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join("");
+      assert.equal(shown, scene === "HeldWithoutElement" ? "" : "done", scene);
+    }
   }
 });
 

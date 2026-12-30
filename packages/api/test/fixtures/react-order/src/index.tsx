@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Composition, continueRender, delayRender, registerRoot } from "remotion";
 import { scenes } from "./scenes";
 
@@ -8,13 +8,22 @@ const Endless = () => {
   useEffect(() => set(n + 1), [n]);
   return n;
 };
-/** Only a promise that useEffect() starts lets the frame go. */
-const held = (wait: (end: () => void) => void) => () => {
+/** A frame that waits until the project lets it go, in seven ways. */
+const held = (wait: (end: () => void) => void, use = useEffect, shows = true) => () => {
   const [hold] = useState(() => delayRender());
   const [text, set] = useState("waits");
-  useEffect(() => wait(() => (set("done"), continueRender(hold))), [hold]);
-  return text;
+  use(() => wait(() => (set("done"), continueRender(hold))), [hold]);
+  return shows ? text : null;
 };
-const HeldByPromise = held((end) => void Promise.resolve().then(end));
-const HeldByAsync = held((end) => void (async () => (await null, await null, end()))());
-registerRoot(() => Object.entries({ ...scenes, Endless, HeldByPromise, HeldByAsync }).map(([id, component]) => <Composition key={id} id={id} component={component} width={64} height={40} fps={30} durationInFrames={9} />));
+const promise = (end: () => void) => void Promise.resolve().then(end);
+const timer = (end: () => void) => void setTimeout(end, 5);
+const holds = {
+  HeldByPromise: held(promise),
+  HeldByAsync: held((end) => void (async () => (await null, await null, end()))()),
+  HeldByTimer: held(timer),
+  HeldByEffect: held((end) => end()),
+  HeldByLayoutPromise: held(promise, useLayoutEffect),
+  HeldByLayoutTimer: held(timer, useLayoutEffect),
+  HeldWithoutElement: held(promise, useEffect, false),
+};
+registerRoot(() => Object.entries({ ...scenes, Endless, ...holds }).map(([id, component]) => <Composition key={id} id={id} component={component} width={64} height={40} fps={30} durationInFrames={9} />));
