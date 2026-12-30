@@ -177,7 +177,7 @@ The known miss has an SSIM of 0.9417, see [below](#known-differences). For all o
 
 A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells with such lines from Linux x86-64, from the same script.
 
-- **A straight piece** is 1 px high, or 1 px wide if it is steeper than 45 degrees. In each column its middle is the height of the line at the middle of the column. The two pixels there share it by how far it reaches into them, so together they always get the same. For a steep piece rows and columns change places.
+- **A straight piece** is 1 px high, or 1 px wide if it goes down at least as far as it goes across. So a line at exactly 45 degrees is 1 px wide. In each column its middle is the height of the line at the middle of the column. The two pixels there share it by how far it reaches into them, so together they always get the same. For a steep piece rows and columns change places.
 - **The ends of a piece** first go to the next 1/64 px up and to the left, after the caps are added. The straight pieces of a curve go there too, but curves were not recorded alone for this.
 - **At the end** of a line, a column gets as much as the line covers of it.
 - **The width** is how strong the piece is: 0.5 px gives half. We take the real width on the surface, across the piece. This is our own choice, and Chromium has something else in a turn, see [below](#known-differences).
@@ -189,19 +189,23 @@ A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells w
 | Cases | | Equal | Pixels that differ | Largest difference |
 | --- | --- | --- | --- | --- |
 | Straight lines | 38 | 5 | 811 | 2 |
-| Curves by chance, steep ones, circles | 71 | 0 | 2,965 | 74 |
+| Curves by chance, steep ones, circles | 71 | 0 | 2,960 | 74 |
 | Caps and dots | 33 | 3 | 1,029 | 2 |
 | Corners and crossings | 24 | 0 | 2,056 | 121 |
-| Under transforms | 16 | 2 | 1,243 | 78 |
+| Under transforms | 16 | 2 | 1,242 | 78 |
 | Cut by the picture or a clip | 23 | 2 | 927 | 40 |
 | Colours and groups | 4 | 1 | 183 | 3 |
 | Between two clips | 8 | 8 | 0 | 0 |
 
-The lowest SSIM is 0.9733, and flat areas are equal. The rules were written before these cells were recorded, except for the limit of stretching and the 1/64 px.
+The lowest SSIM is 0.9733, and flat areas are equal. The rules were written before these cells were recorded, except for the limit of stretching, the 1/64 px and 45 degrees.
 
 `capture_thin_ends.mjs` records 2,000 single straight lines for that rule, none of them near 45 degrees. 1,999 are within 2 steps in every pixel, and one is 3 steps off. One end of that line lies exactly on a 1/64 px, so the last digit decides where it goes. The rule, the forms to compare it with and the bound of 2 steps were written down first. In a small model of the drawing, 622 lines are within 2 steps without the rule, and 345 with the nearest 1/64 px.
 
-**Where these rules come from.** Read from recordings, each against at least one other form: how the two pixels of a column share a piece, what the first and last column get, and that pieces lie on top of each other. General knowledge, source unknown, and confirmed by our recordings: the lengths of the caps, that joins do nothing, and that the ends go to 1/64 px. Our own values: the width across the piece, the number of pieces of a curve, and which stretched lines are refused.
+With `DIAGONAL=1` it records 400 lines at exactly 45 degrees. All of them are within 2 steps. If such a line went by columns, 256 would be more than 3 steps off. This rule was also written down before the recording.
+
+1,200 random straight lines (`MORE=1600` with the seeds 5011 to 5013) were recorded before and again after these two rules. Now 1,199 are within 2 steps, and one is 5 steps off.
+
+**Where these rules come from.** Read from recordings, each against at least one other form: how the two pixels of a column share a piece, what the first and last column get, and that pieces lie on top of each other. General knowledge, source unknown, and confirmed by our recordings: the lengths of the caps, that joins do nothing, that the ends go to 1/64 px, and which way a line at 45 degrees goes. Our own values: the width across the piece, the number of pieces of a curve, and which stretched lines are refused.
 
 ### Shadows
 
@@ -233,16 +237,16 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 
 ### Icons
 
-2,720 pictures of icons on Linux x86-64, read with `pkg/svg` and drawn with `pkg/draw`: 60 icons by chance of each set at 12, 16, 24 and 48 px, and all 324 outline icons of Heroicons at 16 px. Each is compared in the box around it and 2 px more. Three are below an SSIM of 0.95, all in Heroicons at 16 px, see [Ends of thin lines](#known-differences). Flat areas are equal within 2 steps. The icons are not in this repository. Four pictures of one icon of Bootstrap Icons with a `transform` were left out.
+2,720 pictures of icons on Linux x86-64, read with `pkg/svg` and drawn with `pkg/draw`: 60 icons by chance of each set at 12, 16, 24 and 48 px, and all 324 outline icons of Heroicons at 16 px. Each is compared in the box around it and 2 px more. None is below an SSIM of 0.95. Flat areas are equal within 2 steps. The icons are not in this repository. Four pictures of one icon of Bootstrap Icons with a `transform` were left out.
 
 | Set | Version | Licence | Pictures | Lowest SSIM |
 | --- | --- | --- | --- | --- |
-| Lucide | 1.96.0 | ISC | 240 | 0.9842 |
-| Tabler, outline | 3.64.0 | MIT | 240 | 0.9773 |
+| Lucide | 1.96.0 | ISC | 240 | 0.9901 |
+| Tabler, outline | 3.64.0 | MIT | 240 | 0.9919 |
 | Tabler, filled | 3.64.0 | MIT | 240 | 0.9922 |
-| Feather | 4.29.2 | MIT | 240 | 0.9604 |
-| Heroicons, outline | 2.2.0 | MIT | 240 | 0.9786 |
-| Heroicons, outline, all at 16 px | 2.2.0 | MIT | 324 | 0.9350 |
+| Feather | 4.29.2 | MIT | 240 | 0.9787 |
+| Heroicons, outline | 2.2.0 | MIT | 240 | 0.9864 |
+| Heroicons, outline, all at 16 px | 2.2.0 | MIT | 324 | 0.9787 |
 | Heroicons, solid | 2.2.0 | MIT | 240 | 0.9926 |
 | Bootstrap Icons | 1.13.2 | MIT | 236 | 0.9767 |
 | Material Design Icons, filled | 0.14.15 | Apache-2.0 | 240 | 0.9937 |
@@ -272,10 +276,9 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Small stars with a wide line.** Where many sides of a line lie over each other, Chromium leaves small holes and notches. We draw the shape that [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) describes. Of 2,400 random lines whose sides are mostly shorter than the line is wide (`capture_short_sides.mjs`, and with `TINY=1 SEED=9103`, Linux x86-64), 12 have an SSIM below 0.95: 11 of 800 with bevels, the lowest with 0.8146, one of 800 with miters with 0.9429, and none of 800 with round joins. All 12 are closed stars with ten corners. In them we are at most 34 steps away from the exact shape, and Chromium 112 to 221. Nothing tells of them: of the lines that are most like them, 9 of 42 are below 0.95.
 - **Square caps on a turned line of about 1 px.** One straight line with square caps differs by up to 37 steps in a turn, with an SSIM of 0.984. The same lines with butt or round caps differ by at most 10 steps. We do not know the reason. Linux x86-64.
 - **A curve that turns back at its own end.** If all points of a cubic curve lie on one line and it turns back exactly where it ends, Chromium leaves out the round dot at that turn. We draw it. In 60 random curves on one line every dot that can be seen is there.
-- **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 30 have an SSIM below 0.95: 15 of 1,200 quadratic ones, the lowest with 0.8919, and 15 of 1,200 arcs, the lowest with 0.8930. No cubic one is below. The differences reach 129 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
-- **Thin lines that are stretched a little.** Of 2,400 random lines and curves that are turned and stretched up to the limit of 8/255 px (`STRETCH=8 MORE=1200` with the seeds 5008 and 5009), 11 are below 0.95, the lowest with 0.9131. Of 2,400 with up to 2/255 px (`STRETCH=2`, seeds 5016 and 5017) 10 are, the lowest with 0.8726. No straight one is below. Nothing tells of these either, because nearly all are fine.
-- **Ends of thin lines at exactly 45 degrees.** Three icons of Heroicons at 16 px are below an SSIM of 0.95: `chevron-double-right` with 0.9350, `chevron-double-up` with 0.9383 and `arrow-trending-up` with 0.9449. The pixels at the ends of such lines differ by up to 96 steps. Nothing tells of these.
-- **Thin lines in a turn** are weaker here than in Chromium. In 67 random lines that are turned, and stretched up to the limit, a line of 0.75 px was up to 27 steps off, and one of 0.5 px up to 18. So Chromium does not take the real width of the line. We do not know what it takes. In 600 other straight lines, stretched by up to 2/255 px, single pixels are up to 59 steps off, and the lowest SSIM is 0.9665. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
+- **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 27 have an SSIM below 0.95: 14 of 1,200 quadratic ones, the lowest with 0.8960, and 13 of 1,200 arcs, the lowest with 0.8888. No cubic one is below. The differences reach 126 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
+- **Thin lines that are stretched a little.** Of 2,400 random lines and curves that are turned and stretched up to the limit of 8/255 px (`STRETCH=8 MORE=1200` with the seeds 5008 and 5009), 13 are below 0.95, the lowest with 0.9149. Of 2,400 with up to 2/255 px (`STRETCH=2`, seeds 5016 and 5017) 10 are, the lowest with 0.8754. No straight one is below. Nothing tells of these either, because nearly all are fine.
+- **Thin lines in a turn** are weaker here than in Chromium. In the 600 straight ones of these lines with up to 8/255 px, single pixels are up to 60 steps off, and the lowest SSIM is 0.9598. In the 600 with up to 2/255 px it is 59 steps and 0.9665. So Chromium does not take the real width of the line. We do not know what it takes. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
 - **Lines that are almost exactly 1 px wide.** The last digit decides whether a line is thin. For 38 transforms with 9 neighbouring widths each, 14 of 342 are on the other side than in Chromium on Linux arm64, all of them within two `f32` of the limit.
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.

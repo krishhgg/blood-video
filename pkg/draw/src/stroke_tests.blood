@@ -20,10 +20,10 @@ test "thin lines differ from Chromium as far as the docs say" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (totals, count, hash) = compare_recording("thin")?
         for (kind, cases, equal, pixels, largest) in [
-            ("line", 38u64, 5u64, 811u64, 2u32), ("curve", 71, 0, 2965, 74), ("cap", 33, 3, 1029, 2), ("join", 24, 0, 2056, 121), ("transform", 16, 2, 1243, 78), ("cut", 23, 2, 927, 40), ("color", 2, 1, 78, 1), ("group", 2, 0, 105, 3), ("reach", 8, 8, 0, 0)
+            ("line", 38u64, 5u64, 811u64, 2u32), ("curve", 71, 0, 2960, 74), ("cap", 33, 3, 1029, 2), ("join", 24, 0, 2056, 121), ("transform", 16, 2, 1242, 78), ("cut", 23, 2, 927, 40), ("color", 2, 1, 78, 1), ("group", 2, 0, 105, 3), ("reach", 8, 8, 0, 0)
         ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
         assert count == 217
-        assert hash == "3a3f64fc1fc8407b0c7c32c0c97d579711eae9c3b8d1bfbf56c67b9b94949667"
+        assert hash == "ffb85662d1b08060e736de969f9c591568ee513872ea786df16eac447cd3bcd9"
     }
 }
 
@@ -56,6 +56,14 @@ test "thin lines end where they do in Chromium" {
         // One is 3 steps off, the others at most 2.
         assert [d for d in all if d > 2] == [3]
         assert hash == "128dce08dfbeee715c54ff934eefc495d4f397e8e5ea9ef69e7418a3f03f17a2"
+    }
+}
+
+test "a thin line at exactly 45 degrees goes by rows" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (all, hash) = differences_of_ends("thin_diagonals")?
+        assert all.len() == 400 && all.all({ d => d <= 2 })
+        assert hash == "d1e729e33d45133361804ea092cff0a250d3e2727d1aa163873904eae27e6d7f"
     }
 }
 
