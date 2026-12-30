@@ -326,20 +326,40 @@ static const uint8_t *array_bytes(JSContext *ctx, JSValueConst value, int type, 
     return bytes ? bytes + offset : NULL;
 }
 
-#define SHAPE 40 /* two u32, the place of the colour and the kind, then four f64 */
+#define SHAPE 40 /* two u32, the place of the colour and the kind, then four f64. An ellipse and a quadrilateral are two of these. */
 _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "colours and shapes are copied as they are");
 
-static bool is_shape(const uint8_t *at, size_t colors) {
-    uint32_t start[2];
-    double n[4];
-    memcpy(start, at, sizeof start);
-    memcpy(n, at + sizeof start, sizeof n);
+static bool is_entry(const uint8_t *at, size_t colors, uint32_t start[2], double n[4]) {
+    memcpy(start, at, 8);
+    memcpy(n, at + 8, 32);
     for (int i = 0; i < 4; i++) {
         if (!isfinite(n[i]) || (n[i] == 0 && signbit(n[i]))) {
             return false;
         }
     }
-    return start[0] < colors && n[2] > 0 && (start[1] == 0 ? n[3] > 0 : start[1] == 1 && n[3] == 0);
+    return start[0] < colors;
+}
+
+/* How many entries the shape has that begins here, or 0 if it breaks a rule. `left` is what is left of the array. */
+static size_t shape_entries(const uint8_t *at, size_t left, size_t colors) {
+    uint32_t start[2], rest[2];
+    double n[4], m[4];
+    if (!is_entry(at, colors, start, n)) {
+        return 0;
+    }
+    switch (start[1]) {
+    case 0:
+        return n[2] > 0 && n[3] > 0;
+    case 1:
+        return n[2] > 0 && n[3] == 0;
+    case 2:
+    case 4:
+        if (left < 2 * SHAPE || !is_entry(at + SHAPE, colors, rest, m) || rest[0] != start[0] || rest[1] != start[1] + 1) {
+            return 0;
+        }
+        return start[1] == 4 || (n[2] > 0 && n[3] > 0 && m[1] == 0 && m[2] == 0 && m[3] == 0) ? 2 : 0;
+    }
+    return 0;
 }
 
 /* setDrawing(id, width, height, colors, shapes) */
@@ -363,10 +383,12 @@ static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, J
     if (shapes_len % SHAPE != 0) {
         return JS_ThrowTypeError(ctx, "SceneWriter: shapes must have five numbers for each shape");
     }
-    for (size_t at = 0; at < shapes_len; at += SHAPE) {
-        if (!is_shape(shapes + at, colors_len / 4)) {
+    for (size_t at = 0; at < shapes_len;) {
+        size_t entries = shape_entries(shapes + at, shapes_len - at, colors_len / 4);
+        if (entries == 0) {
             return JS_ThrowTypeError(ctx, "SceneWriter: shape %zu breaks the rules of SceneOps", at / SHAPE);
         }
+        at += entries * SHAPE;
     }
     JSValue result;
     /* Too long for an operation is also too long for a u32. begin_op refuses it before anything is written. */

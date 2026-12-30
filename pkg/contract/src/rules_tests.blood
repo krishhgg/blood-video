@@ -89,11 +89,23 @@ test "the shapes on a canvas have a size and a colour of the list" {
         assert shape_verdict(.Rectangle { color, x: -5.0, y: 0.0, width: size, height: 1.0 })? == want
         assert shape_verdict(.Rectangle { color, x: -5.0, y: 0.0, width: 1.0, height: size })? == want
         assert shape_verdict(.Circle { color, x: -5.0, y: 0.0, radius: size })? == want
+        assert shape_verdict(.Ellipse { color, x: -5.0, y: 0.0, radius_x: size, radius_y: 1.0, turn: -9.0 })? == want
+        assert shape_verdict(.Ellipse { color, x: -5.0, y: 0.0, radius_x: 1.0, radius_y: size, turn: 0.0 })? == want
+        // Its corners can be anywhere.
+        assert shape_verdict(.Quadrilateral { color, corners: [size, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, size] })? == (if color < 2 { "ok" } else { want })
     }
     // The first shape is at 46, after one colour: its kind is at 50, and its last number at 78.
     let circle = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Circle { color: 0, x: 1.0, y: 1.0, radius: 1.0 }] } }], [])?
     assert scene_reason(circle) == "ok"
-    assert scene_reason(patched(circle, 50, 2)) == "unknown kind of shape"
+    for (kind, reason) in [(2u8, "a shape has no second entry"), (3, "unknown kind of shape"), (4, "a shape has no second entry"), (5, "unknown kind of shape"), (6, "unknown kind of shape")] {
+        assert scene_reason(patched(circle, 50, kind)) == reason
+    }
+    // The second entry begins at 86, its kind is at 90 and its numbers at 94, 102, 110 and 118.
+    let ellipse = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Ellipse { color: 0, x: 1.0, y: 1.0, radius_x: 1.0, radius_y: 2.0, turn: 3.0 }] } }], [])?
+    assert scene_reason(ellipse) == "ok"
+    for (at, reason) in [(86u64, "a shape has no second entry"), (90, "a shape has no second entry"), (109, "an ellipse has more than six numbers"), (125, "an ellipse has more than six numbers")] {
+        assert scene_reason(patched(ellipse, at, 0x40)) == reason
+    }
     assert scene_reason(patched(circle, 85, 0x40)) == "a circle has a fourth number"
     // `x` ends at 61, `y` at 69 and the radius at 77. The last byte of 1.0 makes it infinite, and one more no number.
     for end in [61u64, 69, 77] {
