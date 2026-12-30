@@ -69,6 +69,8 @@ A sound that is heard in a frame has one record in that frame's message. [Sound]
 | `trim_start` | `f64` | Frames cut from the start of the file at normal speed, from 0 to 4,294,967,295. They need not be whole |
 | `trim_end` | `f64?` | Frame of the file to stop before, at normal speed. More than `trim_start`, and at most 4,294,967,295 |
 
+**`asset` can be a video.** `OffthreadVideo`, `Html5Video` and `Video` of `@remotion/media` list their sound like an `Audio`. Only the file says whether a clip has sound at all. How loud a clip with one channel is was not recorded, so a mixer must stop with BV7001 at a clip with sound until that is known.
+
 ## Example
 
 `Remove` of node 4 in frame 30, 30 bytes:

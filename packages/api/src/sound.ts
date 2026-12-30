@@ -14,7 +14,8 @@ const isFrame = (value: unknown): value is number => typeof value === "number" &
 
 type Given = Record<string, unknown>;
 
-function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNode {
+/** `name` is the component that the project wrote. A clip with sound comes here too. */
+export function Sound({ given, isHtml5, name = "Audio" }: { given: Given; isHtml5: boolean; name?: string }): ReactNode {
   const { at, start, frozen, end } = useContext(Clock) ?? outside();
   const { durationInFrames: shownFor } = useVideoConfig();
   const source = sourceOf(given);
@@ -24,7 +25,7 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
   if (muted || frozen) return null;
 
   const problems: ReactNode[] = [];
-  const stop = (prop: string, message: string, fix: string) => void problems.push(report(problem("soundSetting", `<Audio ${prop}>`, message, fix, source), prop));
+  const stop = (prop: string, message: string, fix: string) => void problems.push(report(problem("soundSetting", `<${name} ${prop}>`, message, fix, source), prop));
 
   // Docs, trimming and html5-audio: all of these count frames of the file at normal speed, in the composition's frame rate.
   const [before, after] = [given["trimBefore"] ?? given["startFrom"] ?? 0, given["trimAfter"] ?? given["endAt"]];

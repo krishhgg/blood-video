@@ -7,6 +7,9 @@ import { connect } from "./host.ts";
 // Docs, html5-audio: `Html5Audio` was called `Audio` before.
 export { AbsoluteFill, Img, Sequence } from "./components.ts";
 export { Html5Audio as Audio, Html5Audio } from "./sound.ts";
+// Docs, html5-video: the same for `Html5Video` and `Video`.
+export { Html5Video as Video, Html5Video, OffthreadVideo } from "./video.ts";
+export type { VideoProps } from "./video.ts";
 export type { AbsoluteFillProps, ImgProps, SequenceProps } from "./components.ts";
 export { Composition, registerRoot } from "./composition.ts";
 export type { CompositionProps } from "./composition.ts";

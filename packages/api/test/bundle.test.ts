@@ -230,7 +230,7 @@ test("an import that we do not have is named, not undefined", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   writeFileSync(join(folder, "package.json"), "{}");
-  const names = ["Series", "Loop", "OffthreadVideo", "random", "Html5Video"];
+  const names = ["Series", "Loop", "IFrame", "random", "Freeze"];
   const codes = async (code: string) => {
     writeFileSync(join(folder, "index.ts"), code);
     const { ok, diagnostics } = await bundle({ entry: join(folder, "index.ts") });
@@ -238,7 +238,7 @@ test("an import that we do not have is named, not undefined", async (t) => {
     return diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
   };
   assert.deepEqual(await codes('import "@remotion/three";\n'), [["BV1001", "error", "@remotion/three"]]);
-  assert.deepEqual((await codes('import { Audio, Video } from "@remotion/media";\nconsole.log(Audio, Video);\n')).map(([code, severity]) => [code, severity]), [["BV1002", "error"]]);
+  assert.deepEqual((await codes('import { Audio, Picture } from "@remotion/media";\nconsole.log(Audio, Picture);\n')).map(([code, severity]) => [code, severity]), [["BV1002", "error"]]);
   const found = await codes(names.map((name) => `import { ${name} } from "remotion";\nconsole.log(${name});\n`).join(""));
   assert.deepEqual(found.map(([code, severity]) => [code, severity]), names.map(() => ["BV1002", "error"]));
   for (const [index, name] of names.entries()) assert.match(found[index]![2]!, new RegExp(`\\b${name}\\b`));

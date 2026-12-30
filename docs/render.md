@@ -28,7 +28,7 @@ The packages of the project have to be installed too, in its own folder.
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
-| Images, and films with sound as pictures without it (BV7001, a warning) | Elements such as `<video>` and `<svg>` (BV3020 for elements) |
+| Images, and films with sound as pictures without it (BV7001, a warning) | Elements such as `<svg>`, and videos inside a video, also with `OffthreadVideo` and the other components (BV3020) |
 | The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
 
 This is not all of it. Before it writes a frame, the command checks the project and names what it does not support, with the place in the source. After 20 different errors it stops looking for more.

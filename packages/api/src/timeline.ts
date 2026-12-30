@@ -65,7 +65,7 @@ const LATER: Record<string, readonly unknown[]> = {
 };
 const TIMING = ["from", "durationInFrames", "trimBefore", "freeze", "hidden"];
 /** For the Studio, or for loading ahead in a player. The documentation says that premounting has no effect in a render. */
-const NO_EFFECT = ["name", "showInTimeline", "premountFor", "postmountFor", "styleWhilePremounted", "styleWhilePostmounted", "documentationLink", "outlineRef", "refForOutline"];
+export const NO_EFFECT = ["name", "showInTimeline", "premountFor", "postmountFor", "styleWhilePremounted", "styleWhilePostmounted", "documentationLink", "outlineRef", "refForOutline"];
 
 export function report(found: ReturnType<typeof problem>, key?: string): ReactNode {
   return createElement(PROBLEM, { problem: found, ...(key === undefined ? {} : { key }) });

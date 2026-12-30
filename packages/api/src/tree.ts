@@ -6,6 +6,7 @@ import { type Diagnostic, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { type Heard, soundsHeard } from "./heard.ts";
+import { sameVideo, type VideoTime, videoOf } from "./video-time.ts";
 import { SceneWriter, withSounds } from "./wire.ts";
 
 export type Props = Record<string, unknown>;
@@ -20,6 +21,7 @@ export const LISTED = "blood-video:composition";
 interface Sent {
   content: Content;
   source: SourcePosition | null;
+  video: VideoTime | null;
   children: readonly HostNode[];
 }
 
@@ -36,17 +38,20 @@ export class HostElement {
   props: Props;
   content: Content;
   source: SourcePosition | null;
+  video: VideoTime | null;
 
   constructor(tag: string, props: Props) {
     this.tag = tag;
     this.props = props;
     this.source = sourceOf(props);
+    this.video = videoOf(props);
     this.content = contentOf(tag, props, this.source);
     this.#readText();
   }
   update(props: Props) {
     this.props = props;
     this.source = sourceOf(props);
+    this.video = videoOf(props);
     this.content = this.#read();
     this.#readText();
   }
@@ -233,21 +238,29 @@ export class Scene {
   }
 
   #element(node: HostElement) {
-    const { source, sent } = node;
+    const { source, video, sent } = node;
     const content = node.content.mayHaveId ? this.#stableContent(node.content) : node.content;
     if (content.problems.length > 0) this.#problems.push(...content.problems);
     if (sent === null) {
       node.id = ++this.#lastId;
       this.#writer.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
-      node.sent = { content, source, children: this.#children(node.id, node.children, NO_NODES) };
+      if (video !== null) this.#video(node.id, video);
+      node.sent = { content, source, video, children: this.#children(node.id, node.children, NO_NODES) };
       return;
     }
     if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
     if (sent.content !== content) this.#content(node.id, content, sent.content);
+    // Only our own components give an element a video, and always do so, so it never loses it.
+    if (video !== null && (sent.video === null || !sameVideo(video, sent.video))) this.#video(node.id, video);
+    sent.video = video;
     sent.source = source;
     sent.content = content;
     sent.children = this.#children(node.id, node.children, sent.children);
+  }
+
+  #video(id: number, { time, rule, loop, roundFrom, roundLength, fit, fps }: VideoTime) {
+    this.#writer.setVideo(id, time, rule, loop, roundFrom, roundLength, fit, fps);
   }
 
   #content(id: number, content: Content, sent: Content) {
