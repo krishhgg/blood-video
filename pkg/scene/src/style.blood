@@ -112,6 +112,8 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    /// `text-wrap-style: balance`
+    pub balances: bool = false
     pub spaces: KeptSpaces = .Collapse
     /// `text-transform`
     pub letter_case: LetterCase = .AsWritten

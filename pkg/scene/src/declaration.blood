@@ -28,6 +28,10 @@ priv const WITHOUT_EFFECT: [(str, str); 25] = [
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
+/// The words of `text-wrap-style` that we have, and whether each is `balance`. `stable` is for text that somebody edits, and in Chromium the lines are those of
+/// `auto`: recorded on Linux x86-64 with one text in 22 kinds of boxes.
+priv const WRAP_STYLES: [(str, bool); 3] = [("auto", false), ("stable", false), ("balance", true)]
+
 /// The style of an element from its declarations. `start` is what it has without any, and `own` are those
 /// that the browser has for its tag. Reports each declaration that a browser might apply and this package
 /// does not.
@@ -89,6 +93,9 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.text.wraps = wraps
             c.style.text.spaces = spaces
         },
+        "text-wrap-mode" => c.style.text.wraps = pick(mut v, [("wrap", true), ("nowrap", false)])?,
+        "text-wrap-style" => c.style.text.balances = pick(mut v, WRAP_STYLES)?,
+        "text-wrap" => read_text_wrap(mut v, mut c.style.text)?,
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
@@ -223,6 +230,26 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             fail UnknownProperty {}
         },
     }
+}
+
+/// Both may be there, in any order. One that is missing has its first value: CSS Text 4, section 5.5.
+priv fn read_text_wrap(mut v: Values, mut s: TextStyle) -> () fails { BadValue } {
+    let mode: Option<bool> = .None
+    let balances: Option<bool> = .None
+    while !v.is_empty() {
+        if mode.is_none() && v.take_word("wrap") {
+            mode = .Some(true)
+        } else if mode.is_none() && v.take_word("nowrap") {
+            mode = .Some(false)
+        } else if balances.is_none() {
+            balances = .Some(pick(mut v, WRAP_STYLES)?)
+        } else {
+            fail BadValue {}
+        }
+    }
+    if mode.is_none() && balances.is_none() { fail BadValue {} }
+    s.wraps = mode ?? true
+    s.balances = balances ?? false
 }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image

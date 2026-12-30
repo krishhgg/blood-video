@@ -65,6 +65,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` |
+| `text-wrap` | `wrap`, `nowrap`, also with `auto`, `stable` or `balance`. `text-wrap-mode` and `text-wrap-style` set one of the two. Not `pretty`. |
 | `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images in a line of text. On a `<br>` it changes nothing. |
 
 ## Layout
@@ -140,6 +141,13 @@ An inline element can have a margin, a padding, a border, and `position: relativ
 
 With `white-space: pre` and `pre-wrap` all spaces stay, and a line feed ends the line. `pre-line` keeps only the line feeds. Text with `pre` breaks nowhere else. With `pre-wrap`, spaces that end a line hang over the edge of the box if they have no room there: they do not move centred text, but a background of an inline element goes on under them. An element that has only spaces in it makes a line, except in a flex box.
 
+`text-wrap: balance` moves the line breaks so that the lines are about equally wide. The standard leaves the breaks to the browser. We found those of Chromium from recordings:
+
+- Only the lines up to the first `<br>` or kept line feed are balanced, and they stay as many as they are. More than six stay as they are, and so do lines with a word that is wider than the box. The box keeps its size.
+- Of all ways to break the text, Chromium takes the one with the smallest sum of the squares of the space left in the lines. If there are four places or more where a line can end, counting the end of the text, a last line with a single piece is avoided.
+- The padding, border or margin of an element that ends with a line does not count, and may hang over the edge of the box.
+- An absolute box between two words goes to the next line if `balance` put the break there.
+
 An absolute box among text never changes the lines. Without `left` and `right`, or without `top` and `bottom`, it goes where it would be without `position`:
 
 - What was `inline`, `inline-block` or `inline-flex` goes to the place that the text has reached, at the top of its line.
@@ -171,7 +179,11 @@ These are refused with BV5001:
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `text-transform` in Turkish, Azerbaijani, Greek, Lithuanian and Dutch, which have rules of their own. `lang` says what language a text is in. | Write the text with the letters that it should have. |
 | `text-transform` with letters other than those of European languages in Latin, Greek and Cyrillic script, such as phonetic signs, old Greek accents and `ℓ` | Write the text with the letters that it should have. |
-| `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
+| `white-space` or `text-wrap` on an inline element that differs from the text around it | Set it on the element around the whole text. |
+| `text-wrap: balance` with a negative margin of an inline element in the lines. Chromium then breaks them as in a box that is about as narrow as possible, and we do not know how close it gets. | Use a margin of 0 or more, or remove `balance`. |
+| `text-wrap: balance` if two ways to break the text are exactly equal, as with the same word five times. Which one Chromium takes follows no order that we found. | Set the breaks with `<br>`, or change the width a little. |
+| `text-wrap: balance` if the text has a line more only because a padding, border or margin on the right of an inline element has no room. Chromium then breaks it as with a negative margin. | Change the width or the padding a little, or remove `balance`. |
+| `text-wrap: balance` with `white-space: pre-wrap`, if an absolute box, or a padding, border or margin on the right of an element, comes right before or after a kept space | Move the space out of the element, or the box behind the space. |
 | A tab or a carriage return in text with `white-space: pre` or `pre-wrap` | Write spaces instead. |
 | With `white-space: pre-wrap`, spaces at the end of a line that go on in another element, if the last letter has kerning with a space and they have no room. Chromium leaves that kerning out in some of these lines. Of 2,400 layouts made for this, 910 are refused: 247 would be wrong, and 663 would be right. | Put the spaces into one element, remove them, or set `font-kerning: none`. |
 | With `white-space: pre-wrap`, an absolute box between spaces that have no room on the line, or between them and a line feed or the end of an element | Put the box before the word, or remove the spaces. |
@@ -328,6 +340,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+
+`balance.txt`, `balance-boxes.txt` and `balance-ends.txt` have 400 texts each with `text-wrap: balance`, by `record_text.mjs`. They were recorded on Linux x86-64, and arm64 gave the same files. Of these, 1, 29 and 5 are refused, 4 are up to 1/32 px off, and all others are exact. With other seeds we recorded 3,000 more and ran them once at the end: 2,886 were exact, 16 up to 1/32 px off, 96 refused, one had a kept space that was 50/64 px too wide, and one had other breaks. A few texts with inline elements in them break in another place than in Chromium, and we do not report it, because we do not know when it happens. Of 6,900 texts with elements at the ends of lines that we made to find the rules, 6 were so, and of 600 whose sides do not fit at a break, 1. A warning for texts whose second best way is nearly as even as the best does not help: to have 5 of these 7, it would also have to name 517 of 5,913 texts that are right (8.7 %).
 
 `sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.
 
