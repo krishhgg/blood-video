@@ -198,6 +198,7 @@ const MORE = await scriptOf(`
     Gone: () => { const frame = useCurrentFrame(); const ref = useRef(null); const old = useRef(null); useLayoutEffect(() => { old.current ??= ref.current; if (frame === 2) old.current.textContent = "x"; }, [frame]); return h("main", null, frame < 2 ? h("i", { ref }) : null); },
     /** React's text comes back after the project's. */
     Turns: () => { const frame = useCurrentFrame(); const ref = useRef(null); useLayoutEffect(() => { if (frame % 2) ref.current.textContent = "own" + frame; }, [frame]); return h("div", { ref, children: "react" + (frame >> 1) }); },
+    StyleTurns: () => { const frame = useCurrentFrame(); const ref = useRef(null); useLayoutEffect(() => { if (frame === 1) ref.current.textContent = "own"; }, [frame]); return h("style", { ref, dangerouslySetInnerHTML: { __html: "react" + Math.floor(frame / 3) } }); },
     EmptyFirst: () => { const frame = useCurrentFrame(); const ref = useRef(null); useLayoutEffect(() => { if (frame === 0) ref.current.textContent = ""; }, [frame]); return h("div", { ref }, frame > 0 ? h("b", null, "x") : null); },
     /** Hidden while something beside it loads, in frames 2 and 3. */
     Hides: () => {
@@ -313,6 +314,13 @@ test("texts of React and of the project take turns in one tree", async () => {
   const empty = await more();
   await empty("EmptyFirst", 0);
   assert.deepEqual([textOf((await empty("EmptyFirst", 1)).top!), (await empty("EmptyFirst", 2)).errors], ["x", []]);
+});
+
+test("another __html of a <style> replaces what the project wrote, and the same one does not", async () => {
+  const show = await more();
+  const texts = [];
+  for (const frame of [0, 1, 2, 3]) texts.push(textOf((await show("StyleTurns", frame)).top!));
+  assert.deepEqual(texts, ["react0", "own", "own", "react1"]);
 });
 
 test("after React has hidden an element, its own display is back and other writes are still there", async () => {
