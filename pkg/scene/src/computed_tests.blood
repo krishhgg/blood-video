@@ -9,6 +9,8 @@ priv fn asked(css: str, outer: str, style: str, time: f64 = 0.0) -> Asked fails 
     let t = Tree.new()
     t.apply(div(0, 2, outer))?
     t.apply(div(2, 1, style))?
+    // So that a rule can be for this one only, and not for the page around it.
+    t.apply([.SetAttribute { id: 1, name: "title", value: "i" }])?
     let (first, _) = styles_now(t, [], [], 640, 360, sheets, 0.0)
     let (now, found) = styles_now(t, [], [], 640, 360, sheets, time, .Some(first))
     Asked { t, now, found }
@@ -109,6 +111,22 @@ test "a value that is not known is an error and not a guess" {
     let a = asked("", "", "background-color: red")?
     assert a.value(1, "color").contains("no computed value for `color`")
     assert a.value(9, "background-color").contains("not in the page")
+}
+
+test "the names of the animations are written as Chromium does" {
+    provide { std.sys.Host } {
+        let (refused, wrong): (u64, Vec<str>) = (0, [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/animation-names.tsv")?.lines() {
+            let p = line.split("\t")
+            // What it is, a style sheet, the styles of the element around it and of the element, and the text.
+            let a = asked(p[1], p[2], p[3])?
+            let got = a.value(1, "animation-name")
+            if got.starts_with("no: ") { refused += 1 }
+            if (if p[0] == "refused" { !got.starts_with("no: ") } else { got != p[4] }) { wrong.push("$line $got") }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert refused == 5
+    }
 }
 
 test "between two keyframes only a colour that stays has a text" {

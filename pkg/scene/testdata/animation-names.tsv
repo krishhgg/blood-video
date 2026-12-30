@@ -1,0 +1,33 @@
+known				none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 1s	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 0.2s ease-out 0s 1 normal none	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 0.01s	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 1s paused	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 0s	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: k	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: none	none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: 1s	none
+known			animation: unknown 1s	unknown
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation: k 1s, other 2s	k, other
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: k,other	k, other
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: k, none	k, none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: k, k	k, k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: Fade-In_2	Fade-In_2
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: NONE	none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: --k	--k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: "k"	k
+refused	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: "a b"	a\ b
+refused	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: "none"	"none"
+refused	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: a\:b	a\:b
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		animation-name: größer	größer
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: k 1s }			k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: k 1s }		animation: other 1s	other
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: k 1s !important }		animation: other 1s	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: k 1s } [title] { animation: none }			none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { --n: k; animation: var(--n) 1s }			k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: var(--none) 1s }			none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } } [title] { animation: k 1s }		animation-name: initial	none
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }	animation: k 1s	animation-name: inherit	k
+known	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }	animation: k 1s		none
+refused	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }		display: none; animation: k 1s	k
+refused	@keyframes k { from { opacity: 0 } } @keyframes other { from { opacity: 0 } }	display: none	animation: k 1s	k

@@ -1,6 +1,6 @@
 /// The computed values that a script gets from `getComputedStyle`: CSSOM, https://www.w3.org/TR/cssom-1/#resolved-values.
-/// Only `background-color`, `display` and `animation-name` so far. The texts are those of `testdata/color-texts.tsv` and
-/// `testdata/computed-names.tsv`, recorded in Chromium.
+/// Only `background-color`, `display` and `animation-name` so far. The texts are those of `testdata/color-texts.tsv`,
+/// `testdata/computed-names.tsv` and `testdata/animation-names.tsv`, recorded in Chromium.
 namespace bvideo.scene
 
 /// We cannot tell the value. The reason is a sentence for the user.
@@ -48,7 +48,8 @@ priv fn display_text(s: Style, tag: str) -> str fails { NoValue } {
     match s.told_display ?? s.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" }
 }
 
-/// A name that needs an escape or quotes has no recorded rule.
+/// CSS Animations Level 1, section 3.1, https://www.w3.org/TR/css-animations-1/#animation-name. Also of one that has ended, or that has
+/// no `@keyframes`. A name that needs an escape or quotes has no recorded rule.
 priv fn animation_text(s: Style) -> str fails { NoValue } {
     let names = motion_of(s).animations.clone()
     for name in mut names {
@@ -57,13 +58,12 @@ priv fn animation_text(s: Style) -> str fails { NoValue } {
     std.text.join(names, ", ")
 }
 
+/// Whether a browser writes the name as it is, without quotes and without a backslash.
 priv fn is_plain_name(name: str) -> bool {
-    let first = if name.starts_with("-") && !name.starts_with("--") { name[1..].clone() } else { name.clone() }
-    if first.is_empty() || (first.byte(0) >= '0' && first.byte(0) <= '9') { return false }
-    for i in 0..name.len() {
-        let c = name.byte(i)
-        if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') { return false }
-    }
+    let b = std.bytes.of_str(name)
+    let first = if b[0] == '-' && b.len() > 1 { b[1] } else { b[0] }
+    if !(is_name_start(first) || (first == '-' && b.len() > 1)) { return false }
+    for c in b { if !is_name(c) { return false } }
     !(name.lower() is "inherit" | "initial" | "unset" | "revert" | "revert-layer" | "revert-rule" | "default" | "none")
 }
 
