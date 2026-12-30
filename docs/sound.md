@@ -19,7 +19,20 @@ m.mix(scene.frame, scene.audio, mut samples)?
 
 ## Files
 
-WAV, by Microsoft's public description: PCM with 8, 16, 24 or 32 bits and 32-bit float, with one or two channels and up to 192,000 samples a second, also with the longer header. Everything else is refused with its reason. A file that ends before its last sample is damaged and is refused too. If a program that wrote into a pipe left the largest number as the length, the samples go to the end of the file.
+WAV, by Microsoft's public description: PCM with 8, 16, 24 or 32 bits and 32-bit float, with one or two channels and up to 192,000 samples a second, also with the longer header. Everything else is refused with its reason. A WAV file that ends before its last sample is damaged and is refused too. If a program that wrote into a pipe left the largest number as the length, the samples go to the end of the file.
+
+MP3, by `pkg/mp3`: MPEG 1, 2 and 2.5, layer III, all nine sample rates, one or two channels, constant and variable bit rate. The file has to start with an ID3 tag, or with a frame that another one follows.
+
+- **Start and end.** An encoder puts silence before and after the sound. If the file says how much (the note of LAME, which ffmpeg writes as well), that is taken away, and the first and last sample are those that went into the encoder. If the file says nothing, all of it is played.
+- **Damage.** Bytes between two frames that are no frame are passed over. A frame that cannot be decoded is silent for as long as it lasts, for example the first one of a file that was cut at its start. A frame that is cut off at the end is left out. If no frame can be decoded, the file is refused.
+- **Refused:** a sample rate or a number of channels that changes in the middle, and the free format, in which frames do not say how long they are.
+
+[minimp3](https://github.com/lieff/minimp3) decodes the single frames. Tags, notes and the search for frames are our own code. **minimp3 has an open report of a heap overflow without any details** ([issue 144](https://github.com/lieff/minimp3/issues/144)), so nobody can check whether it still exists. This is what we did:
+
+- We use a version with the fixes of December 2026, only its layer III decoder, and none of its code for special processor instructions.
+- Our C code hands it one whole frame at a time. It checks the header, the length and the room for the samples before the decoder runs. The length of the whole sound is checked before the first frame is decoded.
+- `pkg/mp3/fuzz.c` is a guided search for faults, with every frame in a block of memory of exactly its own size.
+- CI decodes a fixed set of damaged files with a check of every memory access.
 
 All decoded files together may take 1 GiB of memory, which is about 46 minutes of stereo at 48,000 samples a second.
 
