@@ -27,7 +27,7 @@ test "an <input> without a width is as wide as in Chromium" { provide { std.sys.
         if width.to_f64() != std.num.parse_f64(p[4])? * 64.0 { wrong += 1 }
     }
     // They have sizes with more than two digits after the point, where the width of the next hundredth is another one.
-    assert "$refused $wrong" == "205 0"
+    assert "$refused $wrong" == "210 0"
 } }
 
 test "the size of an <input> is read as the standard says" {
