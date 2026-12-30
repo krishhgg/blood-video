@@ -1,0 +1,141 @@
+namespace bvideo.css
+
+@derive(std.Json)
+priv struct HasElement { name: str, parent: Option<str>, tag: str, attributes: Vec<Attribute> }
+@derive(std.Json)
+priv struct HasPage { page: Vec<HasElement>, watched: Vec<str> }
+/// `on` has the names of the elements that match, or none if Chromium drops the rule.
+@derive(std.Json)
+priv struct HasCase { text: str, on: Option<str>, weight: Option<str> }
+@derive(std.Json)
+priv struct HasChange { what: str, steps: Vec<Vec<Option<str>>>, on: Vec<str> }
+
+/// Puts the elements into a page, those of each parent in the order of the list.
+priv fn has_page_of(list: Vec<HasElement>) -> (Page, Vec<str>) {
+    let page = Page.new()
+    let names: Vec<str> = []
+    let open: Vec<(u64, Option<u64>)> = [(0, .None)]
+    while open.try_pop() is .Some((i, up)) {
+        let e = list[i]
+        let at = page.add(up, e.tag, e.tag != "svg", e.attributes.clone())
+        names.push(e.name.clone())
+        let inside: Vec<(u64, Option<u64>)> = [(k, .Some(at)) for k in 0..list.len() if list[k].parent is .Some(p) && p == e.name]
+        while inside.try_pop() is .Some(next) { open.push(next) }
+    }
+    (page, names)
+}
+
+/// The names of the elements that a rule matches in the order of the names, and its weight. None if the rule is dropped.
+/// Those that are not known have a `?`.
+priv fn has_matched(list: Vec<HasElement>, text: str) -> Option<(Vec<str>, str)> fails { SelectorError, TooMuchWork } {
+    let (page, names) = has_page_of(list)
+    let s = Selectors.new()
+    let l = s.add(text, .None)? ?? return .None
+    let m = Matcher.new()
+    let out: Vec<str> = []
+    for at in 0..names.len() {
+        match m.look(s, l, 0, page, at)? { .Yes => out.push(names[at].clone()), .NotKnown => out.push("${names[at]}?"), .No => {} }
+    }
+    out.sort()
+    let w = s.get(l, 0).specificity
+    .Some((out, "${w.ids},${w.classes},${w.tags}"))
+}
+
+/// The text at `k` of a step of a change.
+priv fn step_word(step: Vec<Option<str>>, k: u64) -> str { if k < step.len() { step[k].clone() ?? "" } else { "" } }
+
+priv fn names_in(names: str) -> Vec<str> {
+    let out: Vec<str> = [name.clone() for name in names.split(" ") if !name.is_empty()]
+    out.sort()
+    out
+}
+
+// See record_has.mjs, which has the same cases with what was expected of Chromium.
+test ":has() matches what it matches in Chromium" { provide { std.sys.Host } {
+    let lines: Vec<str> = [line.clone() for line in std.sys.Fs.read_text("pkg/css/testdata/has.jsonl")?.lines()]
+    let HasPage { page, watched } = std.json.decode<HasPage>(lines[0])?
+    // What we do not decide, and for which elements.
+    let open: Vec<(str, str)> = [
+        (".btn:has(+ .wrap)", "b1? b2? b3?"), (".btn:has(~ .wrap)", "b1? b2? b3?"),
+        (":has(> span > svg)", "a1? b1? b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2?"),
+        (":has(span svg)", "a1? b1? b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2?"),
+        (":has(> svg, + .wrap)", "a1? b1 b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2"),
+    ]
+    let cases = 0u64
+    let changes = 0u64
+    let left_open = 0u64
+    for line in lines[1..] {
+        if line.starts_with("{\"text\"") {
+            let case = std.json.decode<HasCase>(line)?
+            cases += 1
+            match (has_matched(page, case.text)?, case.on) {
+                (.None, .None) => {},
+                (.Some((found, weight)), .Some(on)) => {
+                    if open.find_index({ o => o.0 == case.text }) is .Some(i) {
+                        left_open += 1
+                        assert "${case.text} ${found}" == "${case.text} ${names_in(open[i].1)}"
+                    } else {
+                        assert "${case.text} ${found}" == "${case.text} ${names_in(on)}"
+                    }
+                    if !on.is_empty() { assert "${case.text} $weight" == "${case.text} ${case.weight ?? ""}" }
+                },
+                _ => { assert "${case.text} is dropped by only one of them" == "" },
+            }
+            continue
+        }
+        let change = std.json.decode<HasChange>(line)?
+        changes += 1
+        for step in change.steps {
+            let i = page.find_index({ e => e.name == step_word(step, 1) }) ?? 0
+            match step_word(step, 0) {
+                "remove" => page[i].parent = .Some("nowhere"),
+                "append" => {
+                    let k = page.find_index({ e => e.name == step_word(step, 2) }) ?? 0
+                    let e = page[k].clone()
+                    e.parent = .Some(step_word(step, 1))
+                    let left = [other.clone() for other in page if other.name != e.name]
+                    left.push(e)
+                    page = left
+                },
+                _ => {
+                    page[i].attributes.retain({ a => a.name != step_word(step, 2) })
+                    if step[3] is .Some(value) { page[i].attributes.push(Attribute { name: step_word(step, 2), value: value.clone() }) }
+                },
+            }
+        }
+        for i in 0..watched.len() {
+            let (found, _) = has_matched(page, watched[i])? ?? ([], "")
+            assert "${change.what}: ${watched[i]} $found" == "${change.what}: ${watched[i]} ${names_in(change.on[i])}"
+        }
+    }
+    assert (cases, changes, left_open) == (63, 11, 5)
+} }
+
+test "what is beside a known element in :has() makes it not known, unless another one matches" {
+    let page = Page.new()
+    let top = page.add(.None, "html", true, [])
+    let body = page.add(.Some(top), "body", true, [])
+    let _ = page.add_among_others(.Some(body), "script", [])
+    let video = page.add_among_others(.Some(body), "div", [])
+    let _ = page.add(.Some(video), "p", true, [])
+    for (text, wanted) in [
+        (":has(> p)", "n?nyn"), (":has(p)", "yynyn"), (":has(b)", "??nnn"), (":has(> div)", "nynnn"), (":not(:has(b))", "??yyy"), (":has(*)", "yynyn"), (":has(:zed)", "??n?n"),
+        // `:scope` is the element itself in here, and what is around a part of `:is()` may be outside of it.
+        (":has(:scope > p)", "?????"), (":has(&)", "??n?n"), (":has(:is(body p))", "?????"), (":has(:not(body p))", "?????"), (":has(:is(body, p))", "yynyn"),
+    ] { assert "$text ${letters(page, [text.clone()])?}" == "$text $wanted" }
+    assert letters(page, ["div, body", ":has(> &)"])? == "yynnn"
+    assert letters(page, ["div", "&:has(> p)"])? == "nnnyn"
+    // The rule around it has a `:has()` too.
+    assert letters(page, ["div:has(p)", ":has(> &)"])? == "?????"
+}
+
+test "all answers of a :has() take one look at each element" {
+    let page = row(2_000, true)
+    let s = Selectors.new()
+    let list = s.add("div:has(p) span, :has(p, > b)", .None)? ?? 0
+    let m = Matcher.new()
+    for at in 0..2_000 { assert m.look(s, list, 1, page, at)? == .No }
+    assert m.steps < 8_000
+    let _ = m.look(s, list, 0, page, 1_999)?
+    assert m.steps < 8_002
+}

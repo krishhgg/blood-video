@@ -278,6 +278,17 @@ test "every rule that could change something is reported" {
     assert sheet_reports("$above #video-container { padding: inherit; margin: initial }")? == ""
 }
 
+test ":has() is known in the video, and on the page around it only if something in the video matches" {
+    for css in [
+        "body:has(.a) { color: red }", "body:not(:has(.a)) { color: red }", "html:has(p) { color: red }", "#video-container:has(.b) { color: red }", "#video-container:not(:has(.b)) { color: red }",
+        ".a:has(> b) { filter: blur(3px) }", ".a:not(:has(p)) { filter: blur(3px) }", "p:has(*) { filter: blur(3px) }",
+    ] { assert "$css ${sheet_reports(css)?}" == "$css " }
+    // `html` has only `head` and `body`, and what is in `head` is never seen.
+    for css in ["html:has(> .b) { color: red }", "head:has(> style) { color: red }"] { assert "$css ${sheet_reports(css)?}" == "$css " }
+    for css in ["body:has(.b) { color: red }", "body:not(:has(.b)) { color: red }", ".a:has(p + p) { color: red }", ".a:has(> p > b) { color: red }"] { assert "$css ${sheet_reports(css)?}" == "$css BV2011 $css (1.css:1)" }
+    assert sheet_reports(".a:has(> p) { filter: blur(3px) }")? == "BV2001 .a:has(> p) { filter: blur(3px) } (1.css:1)"
+}
+
 /// The `display` of the element around the video.
 priv fn display_around(css: str) -> Display {
     let found = Findings { list: [] }

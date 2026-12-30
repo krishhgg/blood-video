@@ -95,9 +95,11 @@ pub struct Matcher {
     priv walks: u64
     /// For [[Matcher.all]], so that not every element needs new memory.
     priv places: Vec<u64>
+    /// For each list of a `:has()` that was asked for: the answer for every element.
+    priv has: Map<u64, Vec<Answer>>
 }
 
-pub fn Matcher.new() -> Matcher { Matcher { steps: 0, seen: [], walks: 0, places: [] } }
+pub fn Matcher.new() -> Matcher { Matcher { steps: 0, seen: [], walks: 0, places: [], has: Map.new() } }
 
 /// Whether the selector at `i` of a list matches the element. If the selector has a pseudo-element, this
 /// is about the element that it belongs to.
@@ -226,6 +228,32 @@ priv fn Matcher.any(mut m: Matcher, s: Selectors, list: u64, page: Page, at: u64
     out
 }
 
+/// For every element, whether one of the selectors in a `:has()` matches one of its children, or something inside of it:
+/// Selectors Level 4, section 4.5. All answers together take one look at each element.
+priv fn Matcher.look_below(mut m: Matcher, s: Selectors, list: u64, page: Page) -> Vec<Answer> fails { TooMuchWork } {
+    let out: Vec<Answer> = Vec.filled(page.elements.len(), Answer.No)
+    // Only for those that can be anywhere inside.
+    let inside: Vec<Answer> = Vec.filled(page.elements.len(), Answer.No)
+    let looks_inside = s.lists[list].selectors.any({ one => one.parts[0].joint == .Inside })
+    // Everything inside of an element comes after it. The first one is in no other.
+    let at = page.elements.len()
+    while at > 1 {
+        at -= 1
+        let e = page.elements[at]
+        // There are others beside it, which may match.
+        let child: Answer = if e.is_vague { .NotKnown } else { .No }
+        let deep = inside[at]
+        if e.is_vague && looks_inside { deep = std.num.max(deep, Answer.NotKnown) }
+        for one in s.lists[list].selectors {
+            let answer = m.part(s, one.parts[0], page, at)?
+            if one.parts[0].joint == .Inside { deep = std.num.max(deep, answer) } else { child = std.num.max(child, answer) }
+        }
+        inside[e.parent] = std.num.max(inside[e.parent], deep)
+        out[e.parent] = std.num.max(out[e.parent], std.num.max(child, deep))
+    }
+    out
+}
+
 priv fn yes_if(b: bool) -> Answer { if b { .Yes } else { .No } }
 priv fn maybe_if(b: bool) -> Answer { if b { .NotKnown } else { .No } }
 
@@ -304,6 +332,14 @@ priv fn Matcher.simple(mut m: Matcher, s: Selectors, one: Simple, page: Page, at
         },
         .Is(list) => m.any(s, list, page, at)?,
         .Not(list) => match m.any(s, list, page, at)? { .No => .Yes, .NotKnown => .NotKnown, .Yes => .No },
+        .Has { list, has_more } => {
+            if !m.has.contains(list) {
+                let all = m.look_below(s, list, page)?
+                m.has.insert(list, all)
+            }
+            let answer = if m.has.lookup(list) is .Some(all) { all[at] } else { Answer.NotKnown }
+            if has_more { std.num.max(answer, Answer.NotKnown) } else { answer }
+        },
         .Direction(name) => if name == "ltr" || name == "rtl" { m.direction(page, at)?.map_or(.NotKnown, { move is => yes_if(is == name) }) } else { .No },
         .Never => .No,
         // A name with a `-` can be an element of the project's own.

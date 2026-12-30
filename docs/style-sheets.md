@@ -32,11 +32,12 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 | `:disabled`, `:enabled`, `:checked`, `:required`, `:optional`, `:indeterminate`, `:placeholder-shown`, `:in-range` and `:out-of-range` on a `<button>` | yes or no, but `:disabled` and `:enabled` are not known for one in a `<fieldset>` |
 | `:any-link`, `:link` and `:visited` on an `<a>` | `:any-link` is yes with `href`. The other two are known if it starts with `https://`, `mailto:` or `tel:`. A link to the page itself counts as visited. |
 | Other states of form controls, and those of media | no for other elements, otherwise not known |
-| `:has()`, `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:defined`, `:read-only`, and every other name | not known |
+| `:has()` | yes or no in most cases, see [What is inside](#what-is-inside) |
+| `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:defined`, `:read-only`, and every other name | not known |
 | `:dir()` | yes or no, see [Direction](#direction) |
 | `[style]`, and attributes with a namespace such as `xlink:href` | not known |
 
-- **The rest of a selector still counts.** `.a:has(b)` is a clear no for an element without the class.
+- **The rest of a selector still counts.** `.a:lang(en)` is a clear no for an element without the class.
 - **Names that we never asked Chromium about** make the whole rule *not known*, because Chromium may drop it. So do `ns|a`, a pseudo-class after a pseudo-element, functions such as `::part()` and `:lang()`, and numbers from 1,000,000,000 on in `:nth-child()`.
 - **Pseudo-elements:** `Selector.pseudo_element` has the name, and the answer is about the element that it belongs to.
 - **`@namespace`** can change what a tag means. `read` gives it as `Unread`, and the caller has to report it.
@@ -52,6 +53,18 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 - **Other names**, such as `:dir(auto)`, match nothing. Without exactly one name, Chromium drops the rule.
 
 This is only about selectors. In a video, `dir="ltr"` is the only value that an element can have, and every other one is BV3021.
+
+### What is inside
+
+`:has()` looks at what is inside of an element, by Selectors Level 4, section 4.5. `:has(> svg)` asks the children, and `:has(svg)` everything inside. Elements around the one that is asked and beside it do not count.
+
+- **Known:** one compound in each place of the list, such as `:has(> svg)`, `:has([data-slot=action], .icon)` or `:has(button:not(:hover))`. States such as `:focus-visible` are the same inside as outside.
+- **Not known:** `:has(+ p)`, `:has(~ p)`, a longer chain such as `:has(> span > svg)`, also in an `:is()` inside, and `:scope` or `&` for the element itself. If another place of the same list matches, the answer is still yes.
+- **`html`, `body` and `head`** have children that we do not know, so a no is *not known* there.
+- **The weight** is that of the heaviest selector in the list, also if another one matches.
+- **A wrong selector in the list**, another `:has()` or a pseudo-element drops the rule, or its place in a list of `:is()`.
+
+Each frame asks again, so a child that comes, goes or changes counts from that frame on.
 
 `Index` saves asking every selector for every element. It files each one under an id, a class, a tag or an attribute that its last part needs, and leaves out those that need a mouse and the like. `Matcher.all` gives the selectors that match an element or are not known for it, in the order in which they were added. The answers are the same as those of `Matcher.look`, but take fewer steps of the limit below.
 
@@ -177,9 +190,11 @@ The work for one selector grows with its length and the number of elements that 
 
 `sheets.jsonl` has the answers for 923 texts, and the tests compare all of them. In longer runs about 130,000 texts had no difference, among them parts of the style sheets of Tailwind CSS, Bootstrap, Bulma and other public packages.
 
-`selectors.mjs` makes random trees with text, comments and SVG, and random selectors with few names, some of them inside each other and some of them damaged. Every rule sets a custom property, and the computed styles of all elements say where Chromium applied it. A second rule with exactly the specificity that we give has to win if it comes later and to lose if it comes first. `selectors.jsonl` has 100 trees with 2,400 rules. Longer runs with about 260,000 rules, among them those of Bootstrap, Bulma, Pico, KaTeX and Tailwind CSS, had no difference.
+`selectors.mjs` makes random trees with text, comments and SVG, and random selectors with few names, some of them inside each other and some of them damaged. Every rule sets a custom property, and the computed styles of all elements say where Chromium applied it. A second rule with exactly the specificity that we give has to win if it comes later and to lose if it comes first. `selectors.jsonl` has 160 trees with 3,840 rules, 60 of the trees with many `:has()`. Longer runs with about 260,000 rules, among them those of Bootstrap, Bulma, Pico, KaTeX and Tailwind CSS, had no difference. One with 72,000 rules and many `:has()`, recorded on arm64, had one, in a weight and not about `:has()`: Chromium counts one class more for `:is(:scope .a::first-line)`, where the inside is wrong and has a `:scope`.
 
 `directions.jsonl` has 300 random trees with `dir` attributes, right and wrong ones, and 35 ways to write `:dir()`, recorded in Chromium. The tests compare 2,005 of the 2,648 elements, and the other 643 depend on their text.
+
+`has.jsonl` has 63 ways to write `:has()` with the matched elements and the weight, and 11 changes of a page with what matches after each of them. `record_has.mjs` has what we expected from the standard, written down before the first run, and nothing was different.
 
 For every tree the tests also compare the answers of the index with those without it.
 

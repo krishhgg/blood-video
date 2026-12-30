@@ -28,7 +28,11 @@ priv fn add_page(mut page: bvideo.css.Page) -> Outside {
     for i in 0..PAGE.len() {
         let (tag, id) = PAGE[i]
         let attributes: Vec<bvideo.css.Attribute> = if i == 0 { [bvideo.css.Attribute { name: "lang", value: "en" }] } else if id.is_empty() { [] } else { [bvideo.css.Attribute { name: "id", value: id.clone() }] }
-        if i == 1 { o.head = page.add(up, "head", true, []) }
+        if i == 1 {
+            o.head = page.add(up, "head", true, [])
+            // It has more than this one.
+            let _ = page.add_among_others(.Some(o.head), "title", [])
+        }
         // `body` has scripts and other elements beside its first `div`.
         if i == 2 { o.script = page.add_among_others(up, "script", []) }
         let at = if i == 2 { page.add_among_others(up, tag, attributes) } else { page.add(up, tag, true, attributes) }

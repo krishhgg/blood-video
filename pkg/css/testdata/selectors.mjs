@@ -1,6 +1,7 @@
 // Compares which elements a selector matches here and in Chromium.
 //
-//   cd <a folder with playwright> && node <this file> cases <file> [count] [seed]    writes random trees with random selectors, one JSON text on a line
+//   cd <a folder with playwright> && node <this file> cases <file> [count] [seed] [has]    writes random trees with random selectors, one JSON text on a line,
+//                                                               and with `has` many of them with a `:has()`
 //   ... node <this file> compare <cases> <answers>        lists every difference
 //   ... node <this file> record <cases> <answers>         the same, and writes selectors.jsonl if there is none
 //
@@ -15,7 +16,7 @@ import { join } from "node:path";
 
 const lines = (file) => readFileSync(file, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line));
 
-function* cases(count, seed) {
+function* cases(count, seed, isAboutHas) {
   const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
   const one = (list) => list[pick(list.length)];
   const some = (max, make) => Array.from({ length: pick(max + 1) }, make);
@@ -63,6 +64,7 @@ function* cases(count, seed) {
       if (kind < 12) return pseudo(depth, isNested);
       return "&";
     });
+    if (isAboutHas && depth < 3 && pick(3) === 0) parts.push(`:has(${Array.from({ length: one([1, 1, 2, 3]) }, () => one(["", "> ", ">", "> ", pick(4) ? "" : "+ "]) + compound(3, isNested)).join(one([",", ", "]))})`);
     return type + parts.join(pick(15) ? "" : "/**/");
   };
   const complex = (depth, isNested) => {
@@ -171,7 +173,7 @@ function compare(pairs) {
 
 const [command, texts, answers] = process.argv.slice(2);
 if (command === "cases") {
-  writeFileSync(texts, `${[...cases(Number(process.argv[4] ?? 200), Number(process.argv[5] ?? 1))].map((one) => JSON.stringify(one)).join("\n")}\n`);
+  writeFileSync(texts, `${[...cases(Number(process.argv[4] ?? 200), Number(process.argv[5] ?? 1), process.argv[6] === "has")].map((one) => JSON.stringify(one)).join("\n")}\n`);
 } else {
   const all = lines(texts);
   const found = lines(answers);

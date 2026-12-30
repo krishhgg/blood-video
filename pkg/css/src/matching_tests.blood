@@ -128,9 +128,11 @@ test "what is not known says so" {
     let top = page.add(.None, "svg", false, [])
     let _ = page.add(.Some(top), "a", false, [named("xlink:href", "#b"), named("class", "a")])
     let _ = page.add(.Some(top), "input", true, [named("class", "a")])
-    assert letters(page, [".a:has(b)"])? == "n??"
+    assert letters(page, [".a:has(+ b)"])? == "n??"
+    assert letters(page, [".a:has(b)"])? == "nnn"
     assert letters(page, [".a, :zed"])? == "???"
-    assert letters(page, [":not(.a:has(b))"])? == "y??"
+    assert letters(page, [":not(.a:has(+ b))"])? == "y??"
+    assert letters(page, [":not(.a:has(b))"])? == "yyy"
     assert letters(page, ["[*|href]"])? == "n?n"
     assert letters(page, ["[style]"])? == "???"
     assert letters(page, [":link"])? == "n?n"
