@@ -13,6 +13,8 @@ The tree lasts from one message to the next. The first message builds it, and la
 
 **The tree after a message depends only on what is rendered at that frame, never on how it got there.** A worker that starts at frame 100 must reach the same tree as one that came from frame 0. Only node ids may differ, so nothing may depend on their values.
 
+If a project asks for the size of an element in the middle of a frame, the layout gets a message too. It has the changes up to then and the number of the frame, and the last message of the frame has only the rest. **Never draw the tree in between.** If [the time follows the video](../../packages/api/README.md#time-that-follows-the-video), a frame builds on all frames before it, so a worker makes them all.
+
 ## Operations
 
 An operation is a `u16` number, the `u32` id of the node it changes, then its fields in this order.

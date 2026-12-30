@@ -2,10 +2,11 @@
 //
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
-import { type Diagnostic, type SourcePosition } from "./problem.ts";
+import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
+import { shownAgain, withChanges } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -27,6 +28,20 @@ interface Sent {
 /** One for all elements without children, because an empty list for each takes memory. Frozen, so that a write by mistake is an error. */
 export const NO_NODES: readonly HostNode[] = Object.freeze([]);
 
+/** What the project has written to an element through a ref. */
+interface Written {
+  /** What React's props say. */
+  own: Content;
+  /** What is shown, also while React hides the element. */
+  shown: Content;
+  /** Shown in place of the children, if the project has set `textContent`. */
+  text: readonly HostText[] | null;
+}
+
+let writes = 0;
+/** Grows each time a project writes to an element through a ref. */
+export const writeCount = (): number => writes;
+
 export class HostElement {
   /** 0 until the node has been sent. */
   id = 0;
@@ -34,22 +49,45 @@ export class HostElement {
   children: readonly HostNode[] = NO_NODES;
   sent: Sent | null = null;
   readonly tag: string;
+  readonly isSvg: boolean;
   props: Props;
+  /** What is shown. */
   content: Content;
   source: SourcePosition | null;
+  written: Written | null = null;
+  /** Null at the top, and once React has taken it away. */
+  parent: HostElement | null = null;
+  /** What a ref gets, once one has asked. */
+  instance: object | null = null;
 
-  constructor(tag: string, props: Props) {
+  constructor(tag: string, props: Props, isSvg = false) {
     this.tag = tag;
+    this.isSvg = isSvg;
     this.props = props;
     this.source = sourceOf(props);
     this.content = contentOf(tag, props, this.source);
     this.#readText();
   }
   update(props: Props) {
+    const before = this.props;
     this.props = props;
     this.source = sourceOf(props);
-    this.content = this.#read();
+    const { written } = this;
+    if (written !== null) {
+      written.own = contentOf(this.tag, props, this.source, written.own);
+      written.shown = withChanges(written.shown, before, props, written.own, (name) => this.#unclear(`React takes away ${name}`, "the project has written a short form that covers it, and what is left of that has no text here"));
+      if (written.text !== null) {
+        // React writes its text only if it has changed. The node that was replaced is gone on the other side, so this needs a new one.
+        if (before["children"] === props["children"] || onlyText(props) === null) return this.#show();
+        written.text = null;
+        this.children = NO_NODES;
+      }
+    }
+    this.#show();
     this.#readText();
+  }
+  #unclear(what: string, why: string) {
+    note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));
   }
   #readText() {
     const text = onlyText(this.tag, this.props);
@@ -62,11 +100,49 @@ export class HostElement {
   /** React hides what it has already built while something beside it is still loading. */
   setHidden(hidden: boolean) {
     this.hidden = hidden;
-    this.content = this.#read();
+    if (!hidden && this.written !== null) this.written.shown = shownAgain(this.written.shown, this.written.own);
+    this.#show();
   }
-  #read(): Content {
-    const content = contentOf(this.tag, this.props, this.source, this.content);
-    return this.hidden ? hiddenContent(content) : content;
+  #show() {
+    const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
+    this.content = this.hidden ? hiddenContent(content) : content;
+  }
+
+  /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
+  get writable(): Content {
+    return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+  }
+  /** Writes what the project gives through a ref. It is in `content` at once. */
+  write(shown: Content) {
+    writes++;
+    this.#beWritten().shown = shown;
+    this.#show();
+  }
+  /** Puts a text in place of the children. */
+  writeText(text: string) {
+    writes++;
+    const written = this.#beWritten();
+    const known = written.text?.[0];
+    if (text === "") written.text = this.children.length === 0 ? null : (NO_NODES as readonly HostText[]);
+    else if (known) known.text = text;
+    else written.text = [new HostText(text)];
+  }
+  #beWritten(): Written {
+    const own = this.writable;
+    return (this.written ??= { own, shown: own, text: null });
+  }
+  /** React is about to add, move or take away a child. In a browser this gives a mix with the written text, or an exception. */
+  childrenChange() {
+    if (this.written?.text) this.#unclear("React changes the children", "the project has set textContent on this element, so a browser would show a mix of both or throw an error");
+  }
+  /** React takes away all text, before it adds elements. */
+  clear() {
+    this.children = NO_NODES;
+    if (this.written !== null) this.written.text = null;
+  }
+  /** What is in the picture. `children` is what React has built. */
+  get shownChildren(): readonly HostNode[] {
+    return this.written?.text ?? this.children;
   }
 }
 
@@ -106,7 +182,13 @@ function ownChildren(parent: Container): HostNode[] {
   return parent.children as HostNode[];
 }
 
+function setParent(child: HostNode, parent: Container | null): void {
+  if (child instanceof HostElement) child.parent = parent instanceof HostElement ? parent : null;
+}
+
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
+  if (parent instanceof HostElement) parent.childrenChange();
+  setParent(child, parent);
   const children = ownChildren(parent);
   const at = children.indexOf(child);
   if (at !== -1) children.splice(at, 1);
@@ -115,9 +197,12 @@ export function place(parent: Container, child: HostNode, before: HostNode | nul
 }
 /** Puts a new child last. */
 export function append(parent: Container, child: HostNode): void {
+  setParent(child, parent);
   ownChildren(parent).push(child);
 }
 export function take(parent: Container, child: HostNode): void {
+  if (parent instanceof HostElement) parent.childrenChange();
+  setParent(child, null);
   const children = ownChildren(parent);
   children.splice(children.indexOf(child), 1);
 }
@@ -132,7 +217,7 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
     else if (node.tag !== PROBLEM) {
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
-      pictureOf(node.children, out, idNames);
+      pictureOf(node.shownChildren, out, idNames);
       out.push(END);
     }
   }
@@ -212,7 +297,7 @@ export function couldUse(parent: Container, families: readonly string[]): boolea
     /\\|\/\*/.test(value) || value.split(",").map(plain).some((one) => names.some((name) => one === name || (property !== "font-family" && one.endsWith(` ${name}`))));
   const isFont = (name: string) => name === "font-family" || name === "font" || name.startsWith("--");
   const inside = (node: HostElement, setsFont: boolean): boolean =>
-    node.children.some((child) => {
+    (node instanceof HostElement ? node.shownChildren : (node as Container).children).some((child) => {
       if (child instanceof HostText) return !setsFont && child.text.trim() !== "";
       if (child.tag === PROBLEM) return false;
       const { className, style, attributes } = child.content;
@@ -327,14 +412,14 @@ export class Scene {
       node.id = ++this.#lastId;
       this.#writer.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
-      node.sent = { content, source, children: this.#children(node.id, node.children, NO_NODES) };
+      node.sent = { content, source, children: this.#children(node.id, node.shownChildren, NO_NODES) };
       return;
     }
     if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
     if (sent.content !== content) this.#content(node.id, content, sent.content);
     sent.source = source;
     sent.content = content;
-    sent.children = this.#children(node.id, node.children, sent.children);
+    sent.children = this.#children(node.id, node.shownChildren, sent.children);
   }
 
   #content(id: number, content: Content, sent: Content) {

@@ -20,6 +20,11 @@ interface Offered {
   usesTime?: () => void;
   /** What calculateMetadata() gave for this render: the `metadata` of a composition in the list. */
   metadata?: string;
+  /**
+   * Asks the layout how large an element is, and waits. `changes` is a message with everything since the last one, or null. The numbers are
+   * those of Size in sizes.ts. Throws an error with the reason if they are not certain. Only there if the host has a layout at hand.
+   */
+  sizes?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -33,6 +38,7 @@ export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offere
 export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
+export const sizes = typeof offered?.sizes === "function" ? offered.sizes.bind(offered) : null;
 // Read once, because a getter could give another value the second time.
 const offeredProps: unknown = offered?.inputProps;
 /** Null for a host that gives the props only with a request. */
