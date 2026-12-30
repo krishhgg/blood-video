@@ -263,7 +263,7 @@ registerRoot(() => <Composition id="Video" component={Video} width={64} height={
 `);
   const result = await ask(await load(bareRealm(), await bundled(entry)), { kind: "frame", composition: "Video", props: "{}", frame: 7 });
   assert.ok(result.status === "frame", JSON.stringify(result.diagnostics));
-  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3003", "warning", "slide()"]]);
   const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
   assert.equal(textOf(new Replayer().apply(result.bytes).tree()), 'a{"entering":0.25,"exiting":0,"isInTransitionSeries":true}');
   for (const name of ["wipe", "flip", "clock-wipe", "iris"]) {

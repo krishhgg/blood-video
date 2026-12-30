@@ -99,6 +99,11 @@ const fill = (key: string) => h(AbsoluteFill, { key }, key);
 for (const direction of ["from-left", "from-top"] as const) shows[`Fill-${direction}`] = () => series(scene({}, fill("a")), change(linear, { presentation: slide({ direction }) }), scene({}, fill("b")));
 shows["LeavesAt"] = () => series(scene({}, at("p", { children: "x" }, 11)), change(linear, { presentation: slide() }), scene({}, fill("b")));
 shows["LeavesCentered"] = () => series(scene({}, "a"), change(linear, { presentation: slide({ exitStyle: { justifyContent: "center", alignItems: "center" } }) }), scene({}, fill("b")));
+const leavesEmpty = (exitStyle: object) => () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide({ exitStyle }) }), scene({}, fill("b")));
+shows["LeavesPainted"] = leavesEmpty({ backgroundColor: "red", width: 32 });
+shows["LeavesWithShadow"] = leavesEmpty({ boxShadow: "0 0 4px red" });
+shows["LeavesEmpty"] = leavesEmpty({ justifyContent: "center", alignItems: "center" });
+shows["LeavesPaintedPlaced"] = leavesEmpty({ backgroundColor: "red", transform: "none" });
 shows["LeavesPlaced"] = () => series(scene({}, fill("a")), change(linear, { presentation: slide({ exitStyle: { transform: "none" } }) }), scene({}, fill("b")));
 shows["InAt"] = () => series(h(TransitionSeries.Sequence, { durationInFrames: 10 }), change(linear, { presentation: slide() }), scene({}, at("p", { children: "x" }, 9)));
 registerRoot(() => Object.entries(shows).map(([id, component]) => h(Composition, { key: id, id, component, width: 64, height: 48, fps: 30, durationInFrames: 40 })));
@@ -155,7 +160,7 @@ for (const [id, [warns]] of Object.entries(contents)) {
 }
 test("while the scene that leaves is shown, one warning says how far it can be off", async () => {
   const said = async (id: string, frame: number) => (await show(id, frame)).diagnostics.map(({ code, severity, feature, message, fix, source }) => [code, severity, feature, `${message}. ${fix}`, source?.line] as const);
-  for (const [id, distance] of [["Fill-from-left", "0.0064 px for a scene that is 64 px wide"], ["Fill-from-top", "0.0048 px for a scene that is 48 px high"], ["LeavesCentered", "0.0064 px"]] as const) {
+  for (const [id, distance] of [["Fill-from-left", "0.0064 px for a scene that is 64 px wide"], ["Fill-from-top", "0.0048 px for a scene that is 48 px high"], ["LeavesCentered", "0.0064 px"], ["LeavesPainted", "0.0032 px for a scene that is 32 px wide"], ["LeavesWithShadow", "0.0064 px for a scene that is 64 px wide"]] as const) {
     // In any order. Also before the slide, which begins at frame 5, and not after it.
     for (const frame of [7, 12, 0, 9, 10, 5]) {
       const found = await said(id, frame);
@@ -168,7 +173,8 @@ test("while the scene that leaves is shown, one warning says how far it can be o
       }
     }
   }
-  assert.deepEqual(await said("LeavesPlaced", 7), [], "the project's own transform");
+  for (const id of ["LeavesPlaced", "LeavesPaintedPlaced"]) assert.deepEqual(await said(id, 7), [], "the project's own transform");
+  assert.deepEqual(await said("LeavesEmpty", 7), [], "nothing to see");
   const [both, ...more] = await said("LeavesAt", 7);
   assert.deepEqual([more, both![4]], [[], 11]);
   assert.match(both![3], /0\.01% of its size away.*in its middle.*fade\(\).*<AbsoluteFill>/);

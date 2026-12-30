@@ -60,11 +60,12 @@ function offCenter(nodes: readonly HostNode[]): HostNode | null {
 const CENTER = 'Put it into an <AbsoluteFill>, or give slide() an enterStyle and an exitStyle with { justifyContent: "center", alignItems: "center" }.';
 /**
  * Recorded, slides: Remotion centers what is in the element that slides, and we do not. And the scene that leaves is 0.01% of its size away
- * from ours, in the frames before the slide too. `away` says how far that is. It is null for the scene that enters, which is at the same place.
+ * from ours, in the frames before the slide too. `away` says how far that is. It is null for the scene that enters, which is at the same place. `paints` is
+ * true if the element that slides may show something itself, such as a background, also without a scene in it.
  */
-const checkFor = (centered: boolean, away: string | null) => (nodes: readonly HostNode[]): Diagnostic | null => {
+const checkFor = (centered: boolean, away: string | null, paints: boolean) => (nodes: readonly HostNode[]): Diagnostic | null => {
   const moved = centered ? null : offCenter(nodes);
-  if (moved === null && (away === null || nodes.every((node) => placeOf(node) === "nothing"))) return null;
+  if (moved === null && (away === null || (!paints && nodes.every((node) => placeOf(node) === "nothing")))) return null;
   const messages = [
     away !== null && `the scene that leaves can be 0.01% of its size away from its place in Remotion, which is ${away}. A hard edge can look a little different in every frame of the slide. The scene that enters is where it is in Remotion`,
     moved !== null && "Remotion shows what is in a sliding scene in its middle, but we do not, so the picture may differ",
@@ -73,6 +74,11 @@ const checkFor = (centered: boolean, away: string | null) => (nodes: readonly Ho
   const texts = (list: (string | false)[], between: string) => list.filter((text) => text !== false).join(between);
   return problem("apiPart", "slide()", texts(messages, ". And "), texts(fixes, " "), moved === null || moved instanceof HostText ? null : moved.source, "warning");
 };
+
+/** These alone never show anything. Any other style may, and nobody looks closer. */
+const NEVER_PAINT = ["justifyContent", "alignItems"];
+/** Of the element that slides, in pixels: what its own style says, or as large as the composition. */
+const sizeOf = (own: unknown, whole: number): number => (typeof own === "number" && own > 0 ? own : whole);
 
 /**
  * Docs, transitions/presentations/slide: "the entering slide pushes out the exiting slide", and `direction` is where it comes from. The
@@ -89,9 +95,10 @@ function Slide(props: TransitionPresentationComponentProps<SlideProps>): ReactNo
   const centered = style?.justifyContent === "center" && style.alignItems === "center";
   const { width, height } = useVideoConfig();
   // An own transform replaces ours, so then the place is that of the project.
-  const [size, side] = move === "translateX" ? [width, "wide"] : [height, "high"];
+  const [size, side] = move === "translateX" ? [sizeOf(style?.width, width), "wide"] : [sizeOf(style?.height, height), "high"];
   const away = presentationDirection === "entering" || style?.transform !== undefined ? null : `${Number((size / 10_000).toPrecision(2))} px for a scene that is ${size} px ${side}`;
-  const check = useMemo(() => checkFor(centered, away), [centered, away]);
+  const paints = Object.keys(style ?? {}).some((name) => !NEVER_PAINT.includes(name));
+  const check = useMemo(() => checkFor(centered, away, paints), [centered, away, paints]);
   const content = createElement(Fragment, null, children, createElement(PROBLEM, { check }));
   return around({ ...props, children: content }, { transform: `${move}(${sign * (presentationDirection === "entering" ? pushed - 100 : pushed)}%)` });
 }
