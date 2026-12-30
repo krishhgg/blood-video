@@ -5,8 +5,12 @@
 namespace bvideo.scene
 
 /// `fill` or `stroke`. `currentcolor` is inherited as the word, so it means the colour of the shape itself.
-@derive(Copy, Eq, Show)
-pub enum Ink { None, Current, Color(bvideo.contract.Color) }
+@derive(Eq, Show)
+pub enum Ink {
+    None, Current, Color(bvideo.contract.Color),
+    /// `url(#id)`. Behind it can be a colour or `currentcolor`, for the case that nothing has this id.
+    Link { id: str, is_current: bool, color: Option<bvideo.contract.Color> },
+}
 
 /// What shapes take over from the elements around them, those of HTML included. SVG 2, chapter 13.
 @derive(Eq, Show)
@@ -32,8 +36,9 @@ priv enum Mark {
     Close,
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
-    /// `matrix` has all transforms between the `<svg>` and the shape.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+    /// `matrix` has all transforms between the `<svg>` and the shape. `tile` is the place of the pattern in `Drawing.tiles`,
+    /// and `fill` is clear then.
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -41,14 +46,25 @@ priv struct Drawing {
     /// x, y, width and height of `viewBox`.
     view: Option<[f64; 4]> = .None
     marks: Vec<Mark> = []
+    tiles: Vec<Tile> = []
+    /// What each reference in it stands for.
+    targets: Vec<(str, Target)> = []
+    /// The place of the `<svg>` in the tree, and the style that it gives to what is in it.
+    root: u64 = 0
+    text: TextStyle = TextStyle {}
+    /// This is the inside of a pattern.
+    is_tile: bool = false
 }
+
+/// The ids of a page. They are only collected if a shape has a reference.
+priv struct Links { ids: Option<Map<str, u64>> = .None }
 
 priv const NO_PARTS: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
 
 priv const SAME_PLACE: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
 /// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
-priv const SILENT: [str; 4] = ["defs", "title", "desc", "metadata"]
+priv const SILENT: [str; 7] = ["defs", "title", "desc", "metadata", "pattern", "linearGradient", "radialGradient"]
 
 /// They change another element while time goes on. SVG Animations 2, https://svgwg.org/specs/animations/, 2.5: the one that `href`
 /// names, or else the one around them.
@@ -203,15 +219,30 @@ priv fn is_known_on_svg(a: Named) -> bool {
 }
 
 /// The contents of an `<svg>`. `style` is its own.
-priv fn drawing_of(t: Tree, place: u64, style: Style, mut found: Findings) -> Drawing {
-    let d = Drawing {}
+priv fn drawing_of(t: Tree, place: u64, style: Style, mut links: Links, mut found: Findings) -> Drawing {
+    let d = Drawing { root: place, text: style.text.clone() }
     for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
-    for child in t.children(place) { add_marks(t, child, style.text, SAME_PLACE, mut d, mut found) }
+    for child in t.children(place) { add_marks(t, child, style.text, SAME_PLACE, mut d, mut links, mut found) }
     d
 }
 
+/// The style of an element in an `<svg>`, given the text style of its parent.
+priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
+    if !n.class.trim_view().is_empty() {
+        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
+    }
+    let declarations: Vec<Named> = []
+    for s in n.style {
+        // The other properties can mean something in an `<svg>`, but not the same as on a box.
+        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+            found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
+        }
+    }
+    read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
+}
+
 /// `around` is the product of the transforms between the `<svg>` and this element.
-priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut d: Drawing, mut found: Findings) {
+priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut d: Drawing, mut links: Links, mut found: Findings) {
     let n = t.node(place)
     // Text that is not in a `<text>` is not drawn.
     if n.kind == .Text { return }
@@ -222,9 +253,6 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     let .Some(places) = places_of(n.text) else {
         refuse_element(n, mut found)
         return
-    }
-    if !n.class.trim_view().is_empty() {
-        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let matrix = around
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
@@ -237,14 +265,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             for v in matrix { if !(v.abs() <= MAX_LENGTH) { refuse_attribute(a, n, mut found); return } }
         } else if !is_known { refuse_attribute(a, n, mut found) }
     }
-    let declarations: Vec<Named> = []
-    for s in n.style {
-        // The other properties can mean something in an `<svg>`, but not the same as on a box.
-        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
-            found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
-        }
-    }
-    let s = read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
+    let s = shape_style(n, parent, mut found)
     if s.display == .None {
         // An animation in it could show it again.
         refuse_effects(t, place, true, mut found)
@@ -258,7 +279,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     let is_group = s.opacity < 1.0
     if is_group { d.marks.push(.Open(s.opacity)) }
     if n.text == "g" || n.text == "svg" {
-        for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut found) }
+        for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut links, mut found) }
     } else {
         for child in t.children(place) {
             let inner = t.node(child)
@@ -266,14 +287,20 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found) } else { refuse_element(inner, mut found) }
         }
         let shape = s.text.shape.clone()
-        let (fill, line) = (ink_color(shape.fill, shape.fill_opacity, s.text.color), ink_color(shape.stroke, shape.stroke_opacity, s.text.color))
+        let (tile, is_filled) = tile_for(t, shape.fill, n, mut d, mut links, mut found)
+        let fill = if tile.is_some() || !is_filled { CLEAR } else { ink_color(shape.fill, shape.fill_opacity, s.text.color) }
+        let line = ink_color(shape.stroke, shape.stroke_opacity, s.text.color)
+        if shape.stroke is .Link { id, .. } && shape.stroke_width > 0.0 {
+            // A stroke with the id of nothing is one in the colour behind it, or none.
+            if !(target_of(t, id, n, mut d, mut links, mut found) is .Missing) { found.error("BV5010", "stroke: url(#$id)", "only a fill can be a pattern", n.source, "Use one colour for the stroke.") }
+        }
         let stroke = if shape.stroke_width > 0.0 { line } else { CLEAR }
         // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
         let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
-        if !has_no_area && (fill.a > 0.0 || stroke.a > 0.0) {
+        if !has_no_area && (fill.a > 0.0 || tile.is_some() || stroke.a > 0.0) {
             let path = path_of(n, mut found)
             let own = parts ?? NO_PARTS
-            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, tile, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -295,9 +322,27 @@ priv fn refuse_effects(t: Tree, place: u64, all: bool, mut found: Findings) {
     }
 }
 
+/// The pattern that fills a shape. The second value is whether the colour of the paint counts if there is none.
+priv fn tile_for(t: Tree, ink: Ink, n: Node, mut d: Drawing, mut links: Links, mut found: Findings) -> (Option<u64>, bool) {
+    let .Link { id, is_current, color } = ink else { return (.None, true) }
+    match target_of(t, id, n, mut d, mut links, mut found) {
+        .Tile(i) => (.Some(i), false),
+        .Missing => {
+            if !is_current && color.is_none() { found.warning("BV3021", "fill: url(#$id)", "nothing with this id can fill a shape. A browser leaves the shape empty, and so does this picture", n.source, "Correct the id, or write a colour behind it.") }
+            (.None, true)
+        },
+        .Refused => (.None, false),
+    }
+}
+
 /// The colour of a paint. Its alpha is multiplied with `fill-opacity` or `stroke-opacity`.
 priv fn ink_color(ink: Ink, opacity: f64, current: bvideo.contract.Color) -> bvideo.contract.Color {
-    let c = match ink { .None => return CLEAR, .Current => current, .Color(c) => c }
+    let c = match ink {
+        .None => return CLEAR,
+        .Current => current,
+        .Color(c) => c,
+        .Link { is_current, color, .. } => if is_current { current } else { color ?? CLEAR },
+    }
     let part = opacity.to_f32()
     bvideo.contract.Color { r: c.r * part, g: c.g * part, b: c.b * part, a: c.a * part }
 }
@@ -427,12 +472,13 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path: written, rect: fixed, parts, matrix, fill, stroke, style: s, tag, source } => {
+            .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, tag, source } => {
                 let (path, rect) = placed(written, fixed, parts, whole_width, whole_height)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
                 p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
                 let map = matrix_of(times(page, own))
+                if tile.is_some() && is_on_page { p.found.error("BV5010", "<$tag> with a pattern", "patterns are not drawn yet", source, "Repeat the shapes yourself, or use an image.") }
                 if fill.a > 0.0 {
                     p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
                 }
