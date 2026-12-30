@@ -20,7 +20,6 @@ export const isMissingPart = (name: string): boolean => !(name in globalThis) &&
 const absent: { feature: string; parts: readonly string[] }[] = [];
 /** The code has asked for something that a browser has only in some pages, and got undefined. `parts` is what it would have had. */
 export function noteAbsent(feature: string, parts: readonly string[]): void {
-  for (let i = 0; i < absent.length; i++) if (absent[i]!.feature === feature) return;
   absent[absent.length] = { feature, parts };
 }
 /** If the error may come from using what noteAbsent() was told. The message says only what is certain. */

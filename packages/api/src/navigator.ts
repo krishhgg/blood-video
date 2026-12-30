@@ -3,7 +3,7 @@
 // worker, no GPU and so on, and packages take the way that they have for this. A render with Remotion has them, so asking is reported.
 // Nothing here comes from the computer.
 import { noteAbsent } from "./browser.ts";
-import { only, tellOnce } from "./environment.ts";
+import { only, tellAsked } from "./environment.ts";
 import { missingFunction } from "./missing-function.ts";
 import { NAVIGATOR_FUNCTIONS, NAVIGATOR_OBJECTS, NAVIGATOR_SECURE, NAVIGATOR_VALUES } from "./navigator-parts.ts";
 
@@ -27,16 +27,17 @@ function parts(): Map<string, unknown> {
   return all;
 }
 
-function isSecureOnly(name: string | symbol): void {
-  if (typeof name !== "string" || !Object.hasOwn(NAVIGATOR_SECURE, name)) return;
-  const feature = `navigator.${name}`;
-  noteAbsent(feature, NAVIGATOR_SECURE[name]!.split(" "));
-  tellOnce(feature, "caughtBrowserGlobal", feature, "the code asked for this part of the browser and was told that there is none, because it does not exist here. So it may take another path than in Remotion, and the picture may differ", "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop.");
+const asked = new Set<string>();
+function noteSecureOnly(name: string | symbol): void {
+  if (typeof name !== "string" || asked.has(name) || !Object.hasOwn(NAVIGATOR_SECURE, name)) return;
+  asked.add(name);
+  noteAbsent(`navigator.${name}`, NAVIGATOR_SECURE[name]!.split(" "));
+  tellAsked(name);
 }
 /** Hears of every name that `navigator` does not have, and gives the answer of a browser without it. */
 const REST = new Proxy(Object.prototype, {
-  get: (target, name, receiver) => (isSecureOnly(name), Reflect.get(target, name, receiver) as unknown),
-  has: (target, name) => (isSecureOnly(name), Reflect.has(target, name)),
+  get: (target, name, receiver) => (noteSecureOnly(name), Reflect.get(target, name, receiver) as unknown),
+  has: (target, name) => (noteSecureOnly(name), Reflect.has(target, name)),
 });
 
 export function openNavigator(): object {

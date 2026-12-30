@@ -99,7 +99,7 @@ const script = await (async () => {
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
-        asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp].join()),
+        asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp, useCurrentFrame() > 3 && navigator.usb].join()),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
@@ -206,12 +206,14 @@ test("1, 4 and 8 workers give the same frames, also the last one alone", async (
   }
 });
 
-test("asking for what navigator has only in a secure context is a warning with its name, once", async () => {
+test("asking for what navigator has only in a secure context is one warning with all names", async () => {
   for (const realm of [bareRealm(), await quickJsRealm()]) {
     const host = await load(realm, FOLLOWS + script);
-    const { status, diagnostics } = await ask(host, { kind: "frame", composition: "asksTwice", props: "{}", frame: 1 });
-    assert.equal(status, "frame");
-    assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3018", "warning", "navigator.gpu"], ["BV3018", "warning", "navigator.clipboard"]]);
+    for (const [frame, names] of [[1, "gpu, clipboard"], [2, "gpu, clipboard"], [5, "gpu, clipboard, usb"], [6, "gpu, clipboard, usb"]] as const) {
+      const { status, diagnostics } = await ask(host, { kind: "frame", composition: "asksTwice", props: "{}", frame });
+      assert.equal(status, "frame");
+      assert.deepEqual(diagnostics.map(({ code, severity, feature, message }) => [code, severity, feature, /asked for (.*), which/.exec(message)?.[1]]), [["BV3018", "warning", "navigator", names]]);
+    }
     if ("dispose" in realm) (realm as { dispose(): void }).dispose();
   }
 });
