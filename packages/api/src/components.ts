@@ -109,6 +109,6 @@ export function Audio(props: object): ReactNode {
   if (typeof src !== "string" || src === "") return report(problem("audio", "Audio", 'it needs a "src"', "Give it the address of a sound file.", sourceOf(props)));
   if (muted === true) return null;
   // The whole file can be in such an address.
-  const address = src.startsWith("data:") ? "data:" : src;
+  const address = /^data:/i.test(src) ? "data:" : src;
   return report(problem("audio", `<Audio src="${address}">`, "sound is not supported yet", "Remove it, and add the sound to the finished video with another program.", sourceOf(props)));
 }

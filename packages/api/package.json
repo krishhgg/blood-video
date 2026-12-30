@@ -21,7 +21,7 @@
     "googleFont": "./src/google-fonts.ts",
     "provides": {
       "remotion": "./src/index.ts",
-      "@remotion/media": "./src/media.ts"
+      "@remotion/media": "./src/remotion-media.ts"
     }
   },
   "dependencies": {
