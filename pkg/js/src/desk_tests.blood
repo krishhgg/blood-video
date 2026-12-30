@@ -113,11 +113,11 @@ priv const ASKS_BOTH: str = r#"bloodVideo.connect({ waitingFor: () => [], compos
     return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
 } })"#
 
-priv fn ask_both(desk: DeskKey) -> str needs { Engine } {
+priv fn ask_once(desk: DeskKey, source: str) -> str needs { Engine } {
     try {
         let rt = Runtime.open_at(Config {}, desk)?
         defer Runtime.close(move rt)
-        rt.load_source("test.js", ASKS_BOTH)?
+        rt.load_source("test.js", source)?
         decode_text(rt.evaluate("A", "{}", 0, 0.0)?.ops)
     } catch { e => "$e" }
 }
@@ -126,7 +126,7 @@ test "a question for the visible part says so, and shares the operations with th
     provide { Engine, std.sys.Threads.Live } {
         let desk = Desk.open()?
         defer Desk.close(move desk)
-        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_both(key) }) {
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_BOTH) }) {
             .Ok(t) => t,
             .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
         }
@@ -137,6 +137,41 @@ test "a question for the visible part says so, and shares the operations with th
         }
         assert std.text.join(asked, ", ") == "sizes 4 1, part 4 1, sizes 5 -, part 5 -, sizes 6 0, part 6 0"
         assert std.sys.Thread.join(move script) == "[[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],\"bloodVideo.visiblePart needs a Uint8Array or null\",\"bloodVideo.visiblePart needs the number of a node and the fonts as text\"]"
+    }
+}
+
+priv const ASKS_COMPUTED: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const { sizes, computed } = bloodVideo, got = [];
+    for (const [ops, node, name] of [[new Uint8Array([1]), 1, "background-color"], [null, 2, "größe"], [null, 3, "display"], [null, 4, "color"], [null, 5, ""]]) try { got.push(computed(ops, node, "[]", name)); } catch (error) { got.push([error.message]); }
+    for (const node of [6, 7]) try { got.push(sizes(null, node, "[]")); } catch (error) { got.push([error.message]); }
+    for (const args of [[null, 8, "[]"], [null, 8, "[]", 8], [[1], 8, "[]", "color"]]) try { computed(...args); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a question for a computed value has a name and gets a text" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_COMPUTED) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .Computed} ${q.node} ${q.name} ${q.ops.is_some()}")
+            match q.node {
+                1 => desk.answer_text("rgb(1, 2, 3)"),
+                2 => desk.answer_text("ä€"),
+                3 => desk.refuse("it is not known"),
+                4 => desk.answer([1.0]),
+                5 => desk.answer_text(""),
+                6 => desk.answer_text("7"),
+                _ => desk.answer([7.0]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true 1 background-color true, true 2 größe false, true 3 display false, true 4 color false, true 5  false, false 6  false, false 7  false"
+        let wrong = "[\"the renderer gave an answer of the wrong kind\"]"
+        assert std.sys.Thread.join(move script) == "[\"rgb(1, 2, 3)\",\"ä€\",[\"it is not known\"],$wrong,\"\",$wrong,[7],[\"bloodVideo.computed needs the name of a property\"],[\"bloodVideo.computed needs the name of a property\"],[\"bloodVideo.computed needs a Uint8Array or null\"]]"
     }
 }
 
@@ -169,7 +204,7 @@ test "if the thread that answers is gone, a script that waits stops with an erro
                 Desk.close(move desk)
                 let out = std.sys.Thread.join(move script)
                 assert out.len() == 1
-                assert out[0].contains("Exception") && out[0].contains("the renderer has stopped answering questions about sizes")
+                assert out[0].contains("Exception") && out[0].contains("the renderer has stopped answering questions")
             }
         }
     }

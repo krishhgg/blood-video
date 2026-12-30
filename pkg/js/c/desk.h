@@ -26,6 +26,7 @@ int32_t bvjs_desk_next(uint64_t desk);
 /* Of the last question. They stay until the next one. */
 #define BVJS_ABOUT_SIZES 0
 #define BVJS_ABOUT_VISIBLE_PART 1
+#define BVJS_ABOUT_COMPUTED 2
 int32_t bvjs_desk_about(uint64_t desk);
 uint32_t bvjs_desk_node(uint64_t desk);
 bool bvjs_desk_has_ops(uint64_t desk);
@@ -33,8 +34,13 @@ uint64_t bvjs_desk_ops_len(uint64_t desk);
 uint64_t bvjs_desk_ops_read(uint64_t desk, uint8_t *out, size_t out_len);
 uint64_t bvjs_desk_fonts_len(uint64_t desk);
 uint64_t bvjs_desk_fonts_read(uint64_t desk, uint8_t *out, size_t out_len);
-/* Both do nothing if no question is open, for example because the script has waited for too long. */
+/* The CSS name for BVJS_ABOUT_COMPUTED, else empty. */
+uint64_t bvjs_desk_name_len(uint64_t desk);
+uint64_t bvjs_desk_name_read(uint64_t desk, uint8_t *out, size_t out_len);
+/* All three do nothing if no question is open, for example because the script has waited for too long. BVJS_ABOUT_COMPUTED needs a text
+ * and the others numbers, and an answer of the wrong kind refuses the question. */
 void bvjs_desk_answer(uint64_t desk, const double *numbers, size_t count);
+void bvjs_desk_answer_text(uint64_t desk, const uint8_t *text, size_t text_len);
 void bvjs_desk_refuse(uint64_t desk, const uint8_t *text, size_t text_len);
 
 /* ---- for the thread that asks ---- */
@@ -55,9 +61,12 @@ typedef struct BvQuestion {
     size_t ops_len;
     const uint8_t *fonts;
     size_t fonts_len;
+    const uint8_t *name; /* only for BVJS_ABOUT_COMPUTED */
+    size_t name_len;
 } BvQuestion;
 typedef enum BvReply { BV_ANSWERED, BV_REFUSED, BV_NOBODY, BV_TOO_LATE, BV_NO_MEMORY } BvReply;
-/* `go_on` is asked from time to time, and false ends the waiting. After BV_REFUSED, `text` has the reason, which the caller must free. */
+/* `go_on` is asked from time to time, and false ends the waiting. After BV_REFUSED, `text` has the reason, or NULL if memory ran out. After
+ * BV_ANSWERED it has the answer to BVJS_ABOUT_COMPUTED, and `numbers` has the others. The caller must free it. */
 BvReply bv_desk_ask(BvDesk *desk, const BvQuestion *question, bool (*go_on)(void *), void *opaque, double *numbers, size_t *count,
                     char **text, size_t *text_len);
 
