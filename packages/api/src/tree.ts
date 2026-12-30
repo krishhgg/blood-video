@@ -111,14 +111,17 @@ export function take(parent: Container, child: HostNode): void {
   children.splice(children.indexOf(child), 1);
 }
 
-/** What is shown, as a flat list and without ids. Two lists are the same if the pictures are. */
-export function pictureOf(nodes: readonly HostNode[], out: unknown[] = []): unknown[] {
+/**
+ * What is shown, as a flat list. Two lists are the same if the pictures are, also from two trees: nodes have no ids here, and those of useId()
+ * are numbered as in a message.
+ */
+export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNames = new Map<string, string>()): unknown[] {
   for (const node of nodes) {
-    if (node instanceof HostText) out.push(TEXT_NODE, node.hidden ? "" : node.text);
+    if (node instanceof HostText) out.push(TEXT_NODE, node.hidden ? "" : stableText(node.text, idNames));
     else if (node.tag !== PROBLEM) {
-      const { className, style, attributes } = node.content;
+      const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
-      pictureOf(node.children, out);
+      pictureOf(node.children, out, idNames);
       out.push(END);
     }
   }
@@ -171,6 +174,24 @@ export function couldUse(parent: Container, families: readonly string[]): boolea
 // React numbers useId() in the order in which components first appeared, which depends on the frames seen before.
 // In a message they are numbered from the top of the tree instead.
 const USE_ID = /_bv-(r|t)_[0-9a-v]+_/g;
+/** `names` has the ids that were met before in the same picture. */
+function stableText(text: string, names: Map<string, string>): string {
+  if (!hasId(text)) return text;
+  return text.replace(USE_ID, (id) => {
+    const name = names.get(id) ?? `_${ID_PREFIX}${names.size}_`;
+    names.set(id, name);
+    return name;
+  });
+}
+function stableContent(content: Content, names: Map<string, string>): Content {
+  if (!content.mayHaveId) return content;
+  return {
+    ...content,
+    className: stableText(content.className, names),
+    style: { names: content.style.names, values: content.style.values.map((text) => stableText(text, names)) },
+    attributes: new Map([...content.attributes].map(([name, text]) => [name, stableText(text, names)])),
+  };
+}
 
 /** Turns what is in the stage into messages, one after the other. */
 export class Scene {
@@ -238,7 +259,7 @@ export class Scene {
   }
 
   #text(node: HostText) {
-    const text = node.hidden ? "" : this.#stable(node.text);
+    const text = node.hidden ? "" : stableText(node.text, this.#idNames);
     if (node.id === 0) {
       node.id = ++this.#lastId;
       this.#writer.createText(node.id, text);
@@ -248,7 +269,7 @@ export class Scene {
 
   #element(node: HostElement) {
     const { source, sent } = node;
-    const content = node.content.mayHaveId ? this.#stableContent(node.content) : node.content;
+    const content = stableContent(node.content, this.#idNames);
     if (content.problems.length > 0) this.#problems.push(...content.problems);
     if (sent === null) {
       node.id = ++this.#lastId;
@@ -290,24 +311,6 @@ export class Scene {
   #attributes(id: number, attributes: ReadonlyMap<string, string>, sent: ReadonlyMap<string, string>) {
     for (const name of sent.keys()) if (!attributes.has(name)) this.#writer.removeAttribute(id, name);
     for (const [name, value] of attributes) if (sent.get(name) !== value) this.#writer.setAttribute(id, name, value);
-  }
-
-  #stable(text: string): string {
-    if (!hasId(text)) return text;
-    return text.replace(USE_ID, (id) => {
-      const name = this.#idNames.get(id) ?? `_${ID_PREFIX}${this.#idNames.size}_`;
-      this.#idNames.set(id, name);
-      return name;
-    });
-  }
-
-  #stableContent(content: Content): Content {
-    return {
-      ...content,
-      className: this.#stable(content.className),
-      style: { names: content.style.names, values: content.style.values.map((text) => this.#stable(text)) },
-      attributes: new Map([...content.attributes].map(([name, text]) => [name, this.#stable(text)])),
-    };
   }
 }
 

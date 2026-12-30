@@ -60,6 +60,7 @@ const SAME = {
   QuietQuery: () => "quiet",
   Previous: () => "nothing",
   WaitsForData: () => "data",
+  Ids: () => "_bv-0_,_bv-1_",
 };
 test("a listener for resize is called, and calling it again with the same values changes nothing", () =>
   inBoth(async (show) => {
@@ -96,6 +97,26 @@ test("a listener that writes to a module is an error, in every order of the fram
   quickjs.dispose();
   assert.equal(text, "0");
   assert.match(messages[0]!, /the same frame gave another picture.*top of a module.*useVideoConfig\(\)/);
+});
+
+test("a listener that is gone after its first call is checked too", async () => {
+  for (const scene of ["CountsOnce", "CountsAndLeaves"]) {
+    for (const order of [[0, 1, 0], [5, 0]]) {
+      const show = await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`);
+      for (const at of order) assert.deepEqual((await show(scene, at)).said, ['BV3008 a listener for "resize"'], `${scene} ${order.join()}`);
+    }
+  }
+  assert.deepEqual(await (await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`))("Once", 3), right("1"));
+});
+
+test("a picture that changes by itself is not blamed on the listener", async () => {
+  const host = await load(bareRealm(), script);
+  for (const frame of [0, 1, 0]) {
+    const result = await ask(host, { kind: "frame", composition: "CountsIds", props: "{}", frame });
+    const found = result.diagnostics.filter(({ code }) => code === "BV3008").map(({ severity, feature, message }) => [severity, feature, /also without the listener/.test(message)]);
+    assert.deepEqual(found.filter(([, feature]) => String(feature).startsWith("a listener")), [["warning", 'a listener for "resize"', true]], `frame ${frame}`);
+  }
+  assert.deepEqual((await (await viewer())("CountsIds")).said, []);
 });
 
 test("everything else about the page is an error that names it", () =>
