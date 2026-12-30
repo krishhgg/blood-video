@@ -1,0 +1,49 @@
+# Font lock file, version 0
+
+`blood-video.fonts.json` lies in the project root, beside `package.json`. It lists font files that the project keeps, each with its SHA-256. So a render needs no network and uses the same fonts tomorrow. Commit it together with the files.
+
+```json
+{
+  "version": 0,
+  "families": [
+    {
+      "family": "Poppins",
+      "license": { "path": "fonts/poppins/OFL.txt", "bytes": 4378, "sha256": "…" },
+      "files": [
+        {
+          "style": "normal",
+          "weight": 400,
+          "subset": "latin",
+          "unicode_range": "U+0000-00FF, U+0131, U+20AC",
+          "path": "fonts/poppins/400-latin.woff2",
+          "bytes": 7884,
+          "sha256": "…",
+          "source": "https://example.com/poppins/400-latin.woff2"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **family** is the name for `font-family`: words of ASCII letters and digits, with one space between them. Two families must differ in more than spaces and upper or lower case.
+- **license** is the text that came with the font. Font licences ask for it wherever the files are, so it is checked like a font.
+- **files** has at least one entry. The order counts: if two files fit a character equally well, the later one wins, as with `@font-face` rules. Keep the order of the style sheet that the files came from.
+- **style** is `normal` or `italic`.
+- **weight** is a whole number from 1 to 1000. A file holds one weight. Variable fonts need a later version of this format.
+- **subset** is the name of a set of characters, such as `latin`: lowercase letters, digits and hyphens. Several files can have the same one if their `unicode_range` differs.
+- **unicode_range** says which characters the file is for, as in CSS: `U+` and hexadecimal digits, one character or a range, separated by commas. The form with `?` is not supported. Whether two ranges are the same is decided by how they are written: `U+41` and `U+0041` count as different.
+- **path** is relative to the lock file and follows the rules for [paths in a bundle](bundle.md). The file must really lie inside the project, also if the path is a link.
+- **bytes** and **sha256** are as in a bundle.
+- **source** is the `https:` address that the file came from, or `null`. It is only for people. Nothing is loaded from it.
+
+Unlike the other JSON formats here, this one is a file that people read, review and merge. So spaces, line breaks and the order of the keys are free. If a key is there twice, only the last one counts, as in JavaScript's `JSON.parse`. All keys must be present, and the reader refuses unknown ones, other versions, and text that is not UTF-8.
+
+## Checks
+
+The reader is `readFontLock` in `packages/dev-bundler`. It reports everything it finds, not only the first problem:
+
+- **BV4009:** the lock file breaks one of the rules above, cannot be read, or is a link that leads nowhere. The files are then not checked.
+- **BV4010:** a listed file is missing, cannot be read, lies outside the project, or has other contents than the lock file says.
+
+It does not look into the fonts. A file that is no font, or has another weight than the lock file says, is found later or not at all.
