@@ -112,19 +112,22 @@ priv fn spots_of(t: Tree, laid: Laid) -> Vec<Vec<Spot>> {
     found
 }
 
-priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32) -> (Tree, Laid) fails { BadScene } {
+/// The recorded pages stand in a `<body>` or a block of the size of the frame, not in the page of a video.
+priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, Style { display: .Block, position: .Relative }) }
+
+priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32, in_video: bool = false) -> (Tree, Laid) fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html))?
     let river = ImageFacts { url: "../title-card/public/river.png", width: 960, height: 1200 }
     let lantern = ImageFacts { url: "lantern.png", width: 160, height: 120 }
-    let laid = lay_out(t, [move river, move lantern], faces, width, height)
+    let laid = if in_video { lay_out(t, [move river, move lantern], faces, width, height) } else { lay_out_in_block(t, [move river, move lantern], faces, width, height) }
     (t, laid)
 }
 
 priv fn codes_of(laid: Laid) -> Vec<str> { [d.code.clone() for d in laid.found.list] }
 
-priv fn page(html: str, width: u32, height: u32) -> (Vec<Option<(i64, i64, i64, i64)>>, Vec<str>) fails { BadScene } {
-    let (t, laid) = lay_out_page([], html, width, height)?
+priv fn page(html: str, width: u32, height: u32, faces: Vec<Face> = [], in_video: bool = false) -> (Vec<Option<(i64, i64, i64, i64)>>, Vec<str>) fails { BadScene } {
+    let (t, laid) = lay_out_page(faces, html, width, height, in_video)?
     (boxes_of(t, laid), codes_of(laid))
 }
 
@@ -208,12 +211,12 @@ test "the layout pages are as in Chromium" {
 }
 
 /// Compares recorded layouts, and returns how many of them are refused, and how many are not exact.
-priv fn compare(file: str) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
+priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
     let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
     let refused = 0u64
     let inexact = 0u64
     for i in 0..lines.len() / 2 {
-        let (got, codes) = page(lines[2 * i], 640, 360)?
+        let (got, codes) = page(lines[2 * i], 640, 360, faces, in_video)?
         if !codes.is_empty() {
             refused += 1
             continue
@@ -240,6 +243,44 @@ priv fn compare(file: str) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.Io
 test "random blocks are as in Chromium" {
     // The 51 have `align-content` on a block, or `align-self` on an absolute box that is too long.
     provide { std.sys.Host } { assert compare("blocks.txt")? == (51, 0) }
+}
+
+test "what is outermost in a composition is in a column as in Chromium" {
+    // Refused are `align-content` 13 times, `align-self` 6, `flex-wrap` in a column 5, a margin in % and an image next
+    // to text, all as docs/css.md lists them. In 10 layouts a box is 1/64 px off.
+    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 10) }
+    // A component can also return nothing. Text needs a font, which nothing around it gives.
+    assert page("", 640, 360, [], true)? == ([], []) && page("The river", 640, 360, [], true)? == ([], ["BV4004"])
+}
+
+// Recorded from the output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158, at 640x360. With
+// text, the font was set around the composition.
+test "what is outermost in a composition is as on the page of a video" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let poppins = "font-family: Poppins"
+        for (html, boxes) in [
+            ("<div style=\"$poppins; margin: 20px 0\">First line</div><div style=\"$poppins; margin: 20px 0\">Second line</div>", "0,20,640,25 0,85,640,25"),
+            ("<div style=\"$poppins; margin: 0 auto\">Some text</div>", "280.219,0,79.547,25"), ("<div style=\"height: 300px\"></div><div style=\"height: 300px\"></div>", "0,0,640,180 0,180,640,180"),
+            ("<div style=\"$poppins\">One</div><div style=\"$poppins\">Two</div><div style=\"$poppins\">Three</div>", "0,0,640,25 0,25,640,25 0,50,640,25"),
+            ("<img src=\"small\" style=\"display: block\"/>", "0,0,640,320"), ("<img src=\"small\"/>", "0,0,640,320"), ("<img src=\"small\" style=\"display: block; width: 200px\"/>", "0,0,200,100"), ("<img src=\"small\" style=\"width: 200px\"/>", "0,0,200,100"),
+            ("<img src=\"large\"/>", "0,0,640,512"), ("<div style=\"height: 100px\"></div><div style=\"flex: 1\"></div>", "0,0,640,100 0,100,640,260"), ("<div style=\"height: 100%\"></div>", "0,0,640,360"),
+            ("<div style=\"width: 200px; height: 100px; margin: auto\"></div>", "220,130,200,100"),
+        ] {
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let laid = lay_out(t, [ImageFacts { url: "small", width: 100, height: 50 }, ImageFacts { url: "large", width: 1000, height: 800 }], fonts, 640, 360)
+            assert codes_of(laid) == []
+            let got = boxes_of(t, laid)
+            let wanted = boxes.split(" ")
+            assert got.len() == wanted.len()
+            for i in 0..got.len() {
+                let n = [std.num.parse_f64(v)? * 64.0 for v in wanted[i].split(",")]
+                // It is written with three digits.
+                assert (miss(got[i], .Some((n[0], n[1], n[2], n[3]))) ?? 9.0) < 0.1
+            }
+        }
+    }
 }
 
 test "random flex boxes are as in Chromium" {
@@ -295,7 +336,7 @@ priv const PAGES: [str; 63] = [
 test "the largest images and margins stay within the limits" {
     let t = Tree.new()
     t.apply(operations("<img src=\"big\" style=\"display: block\"/><div style=\"margin: -9e6px\"><div style=\"margin: -9e6px\"><div style=\"margin: -9e6px\"></div></div></div>"))?
-    let laid = lay_out(t, [ImageFacts { url: "big", width: 0xFFFF_FFFF, height: 0xFFFF_FFFF }], [], 640, 360)
+    let laid = lay_out_in_block(t, [ImageFacts { url: "big", width: 0xFFFF_FFFF, height: 0xFFFF_FFFF }], [], 640, 360)
     for i in 1..laid.placed.len() { assert laid.placed[i].width <= MAX_UNITS && laid.placed[i].height <= MAX_UNITS }
     assert laid.placed[1].width == MAX_UNITS && laid.placed[4].width == MAX_UNITS
 }
