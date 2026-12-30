@@ -78,7 +78,7 @@ export class HostElement {
       written.shown = withChanges(written.shown, before, props, written.own, (name) => this.#unclear(`React takes away ${name}`, "the project has written a short form that covers it, and what is left of that has no text here"));
       if (written.text !== null) {
         // React writes its text only if it has changed. The node that was replaced is gone on the other side, so this needs a new one.
-        if (before["children"] === props["children"] || onlyText(props) === null) return this.#show();
+        if (before["children"] === props["children"] || onlyText(this.tag, props) === null) return this.#show();
         written.text = null;
         this.children = NO_NODES;
       }
