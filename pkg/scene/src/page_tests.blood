@@ -543,6 +543,13 @@ test "the work of a line grows evenly with kept spaces" {
     }
 }
 
+test "the work grows evenly with blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["<span><div>a</div></span>", "<span>a<div>b</div>c</span><div>d</div>"] { assert_grows_evenly(fonts, "width: 90px", one)? }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
