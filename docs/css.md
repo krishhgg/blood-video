@@ -212,11 +212,12 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 | | Supported |
 |---|---|
-| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). With `position: absolute` a size can also be a percentage. Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
 | Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour. `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` count. |
 | Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, if a transform makes it wider in one direction than in the other. See [thin lines](drawing.md#thin-lines). |
 | `transform` as attribute | On `<g>` and all shapes: `translate`, `scale`, `rotate` (also around a point), `skewX`, `skewY` and `matrix`, with numbers without units, and several in a row. A shape that a transform makes flat is not drawn. Written wrong it is reported (BV3021), and a browser would leave it out. |
-| Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
+| Percentages on a `<rect>` | `x`, `y`, `width` and `height`, without `rx` and `ry`. They are parts of the `<svg>`, or of what its `viewBox` shows. On other shapes they are reported (BV3021). |
+| Around shapes | `<g>`, and an `<svg>` with `overflow: visible` and at most `x` and `y`, which moves what is in it. Without `overflow: visible` it is reported (BV3020), since it would be cut off. With a `width`, `height` or `viewBox` it is reported too (BV3021). What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
