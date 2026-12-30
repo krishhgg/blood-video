@@ -1,4 +1,4 @@
-// Writes ../../../src/window-names.ts, the names that Chrome has in `window`, after it has checked questions.mjs there.
+// Writes ../../../src/window-names.ts, the names that Chrome has in `window`, after it has checked questions.ts there.
 //   node packages/api/test/fixtures/window/record.mjs path/to/chrome [--check]
 // The page has nothing in it but this script. No package is loaded, and nothing of ours is measured. --check only compares.
 import { execFile, execFileSync } from "node:child_process";
@@ -7,13 +7,16 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { QUESTIONS } from "./questions.mjs";
+import { HEARD, LOADING, QUESTIONS } from "./questions.ts";
 
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
 const target = join(import.meta.dirname, "../../../src/window-names.ts");
 
-function inPage(questions) {
+function inPage(questions, loading) {
+  const heard = [];
+  const nameOf = (target) => (target === window ? "window" : target === document ? "document" : "other");
+  for (const type of loading) for (const target of [window, document]) target.addEventListener(type, (event) => heard.push(`${event.type} ${nameOf(event.target)} ${nameOf(event.currentTarget)}`));
   const documentMethods = [];
   for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
     for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
@@ -29,9 +32,9 @@ function inPage(questions) {
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
   const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
-  document.body.textContent = btoa(JSON.stringify(facts));
+  window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }))));
 }
-const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)})</script>`;
+const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
 const server = createServer((_, response) => response.setHeader("content-type", "text/html").end(html)).listen(0, "127.0.0.1");
 await new Promise((resolve) => server.on("listening", resolve));
@@ -41,7 +44,8 @@ try {
   const facts = JSON.parse(Buffer.from(/<body>([\w+/=]+)<\/body>/.exec(stdout)[1], "base64").toString());
   if (!facts.isSecure) throw new Error("The page is not a secure context");
   const wrong = QUESTIONS.flatMap(([code, expected], at) => (JSON.stringify(facts.answers[at]) === JSON.stringify(expected) ? [] : [`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(facts.answers[at])}`]));
-  console.log(`${QUESTIONS.length - wrong.length} of ${QUESTIONS.length} as expected`, ...wrong.map((line) => `\n${line}`));
+  if (JSON.stringify(facts.heard) !== JSON.stringify(HEARD)) wrong.push(`while the page loads: expected ${JSON.stringify(HEARD)}, got ${JSON.stringify(facts.heard)}`);
+  console.log(`${QUESTIONS.length + 1 - wrong.length} of ${QUESTIONS.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
   const version = execFileSync(chrome, ["--version"], { encoding: "utf8" }).trim();
   const lines = (names) => names.join(" ").replace(/(.{1,150})(?: |$)/g, "$1\n").trimEnd();
   const text = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
