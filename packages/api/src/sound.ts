@@ -82,7 +82,9 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
     } else gain = (gain as (frame: number) => unknown)(Math.max(0, at - shownFrom));
   }
   if (!(typeof gain === "number" && gain >= 0 && gain < Infinity)) {
-    stop("volume", `it must be a number from 0, but it is ${String(gain)}`, "Check the value.");
+    // A fade without a clamp has another number in each frame, and only problems with the same text are joined.
+    if (typeof gain === "number" && gain < 0) stop("volume", "it must be a number from 0, but it is below 0", 'If interpolate() makes it, give that extrapolateLeft: "clamp" and extrapolateRight: "clamp".');
+    else stop("volume", `it must be a number from 0, but it is ${String(gain)}`, "Check the value.");
     gain = 1;
   }
 
