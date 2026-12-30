@@ -7,6 +7,7 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
+//  - A project that asks for the time or for a random number stops, with exactly the error that it always had.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
@@ -319,6 +320,19 @@ async function inUse() {
   return problems;
 }
 
+/** The error of a project that asks for something that differs between runs. The text is the one from before a video could have a time of its own. */
+async function time() {
+  const at = join(folder, "time");
+  mkdirSync(at);
+  const fix = "Calculate the value from useCurrentFrame(), or pass it in as a prop.";
+  const problems = await Promise.all([["Now", "Date.now()", "the time"], ["Random", "Math.random()", "the value"]].map(async ([film, feature, what]) => {
+    const { status, stdout } = await render(join(root, "tools/end-to-end/clock/index.ts"), film, `${join(at, film)}/`, "--json");
+    const wanted = [{ code: "BV3008", severity: "error", feature, message: `${what} differs between runs, so this frame cannot be repeated`, source: null, fix, first_frame: 0, frames: 12 }];
+    return status === 1 && isDeepStrictEqual(JSON.parse(stdout).diagnostics, wanted) ? [] : [`${film}: the exit code is ${status}, with ${stdout}`];
+  }));
+  return [...problems.flat(), ...readdirSync(at).map((name) => `it left ${name}`)];
+}
+
 /** Arguments that stop the command before any work. */
 async function early() {
   const at = join(folder, "early");
@@ -338,7 +352,7 @@ async function early() {
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("arguments", early), part("a project that asks for the time", time), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);

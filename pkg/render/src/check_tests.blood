@@ -388,7 +388,7 @@ test "if a frame uses the time, the check begins again and goes through every fr
     }
 }
 
-test "without permission, the time stays an error" {
+test "if nobody asks for another way, the time stays an error" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
@@ -396,6 +396,12 @@ test "without permission, the time stays an error" {
         let p = open_project(dir.path())?
         defer Project.close(move p)
         for workers in [1u64, 4] { assert short(looked(p, Composition { time: .Stops, ..film(20)? }, 0, 19, workers)?) == ["BV3008 Date.now() 7/13"] }
+        // What the command gets if it says nothing about the time.
+        let list = "compositions: () => [{ id: 'A', width: 8, height: 8, fps: 30, durationInFrames: 1, diagnostics: [] }]"
+        write_bundle(dir.path(), std.bytes.of_str("bloodVideo.connect({ waitingFor: () => [], $list, evaluate() {} })"), [])?
+        let other = open_project(dir.path())?
+        defer Project.close(move other)
+        assert other.composition("{}", .Some("A"))?.time == .Stops
     }
 }
 
