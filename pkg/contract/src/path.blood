@@ -118,9 +118,22 @@ priv fn put_path(mut out: std.bytes.Bytes, path: Vec<Segment>) -> () fails { Err
 }
 
 priv fn get_path(mut r: std.bytes.Reader) -> Vec<Segment> fails { Error } {
+    let at = r.pos()
+    let count = get_count(mut r, 1)?
+    // Before the list grows, so that a long one costs nothing.
+    if count > MAX_SEGMENTS { fail invalid(at, "path does not have 2 to 65536 segments") }
     let path: Vec<Segment> = []
-    for _ in 0..get_count(mut r, 1)? { path.push(get_segment(mut r)?) }
+    for _ in 0..count { path.push(get_segment(mut r)?) }
     path
+}
+
+priv fn get_dashes(mut r: std.bytes.Reader) -> Vec<f32> fails { Error } {
+    let at = r.pos()
+    let count = get_count(mut r, 4)?
+    if count > MAX_DASHES { fail invalid(at, "dashes are odd in number, or more than 1024") }
+    let dashes: Vec<f32> = []
+    for _ in 0..count { dashes.push(get_f32(mut r)?) }
+    dashes
 }
 
 priv fn get_segment(mut r: std.bytes.Reader) -> Segment fails { Error } {

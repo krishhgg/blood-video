@@ -911,11 +911,37 @@ test "dashes come in pairs with a length, and begin inside of it" {
     assert dash_verdict([3.0, 1.0], 4.0)? == outside
     // In `f32` this sum would be 16777216.
     assert dash_verdict([16777216.0, 1.0], 16777216.0)? == "ok"
+    // An offset of -2^-27 is just below the sum, but its `f32` lies above. So the writer sends 0.
+    let tiny = 3.0f32 / 33554432.0
+    let sum = 1.0 + tiny.to_f64()
+    let wrapped = (sum - 1.0 / 134217728.0).to_f32()
+    assert wrapped.to_f64() > sum
+    assert dash_verdict([1.0, tiny], wrapped)? == outside
+    assert dash_verdict([1.0, tiny], 1.0)? == "ok" && dash_verdict([1.0, tiny], 0.0)? == "ok"
     let many = Vec.filled<f32>(MAX_DASHES, 1.0)
     assert dash_verdict(many, 0.0)? == "ok"
     many.push(1.0)
     many.push(1.0)
     assert dash_verdict(many, 0.0)? == number
+}
+
+priv fn a_stroke(move path: Vec<Segment>, move dashes: Vec<f32>) -> Command {
+    .StrokePath { path, width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes, dash_offset: 0.0, smooth: true, paint: Paint.Solid { color: black() } }
+}
+
+test "a path or dashes that are too long are refused before they are read" {
+    let line = Segment.Line { to: Point { x: 1.0, y: 1.0 } }
+    let first = 32u64 + 2 + 4
+    // One more than allowed, and the first one cannot be read.
+    let path = Vec.filled<Segment>(MAX_SEGMENTS + 1, line)
+    path[0] = Segment.Move { to: Point { x: 0.0, y: 0.0 } }
+    let long = finish_message(raw_display([], [a_stroke(move path, [])])?)?
+    assert display_error(patched(long, first, 255)) == .Some(.Invalid { at: first - 4, why: "path does not have 2 to 65536 segments" })
+    let dashed = finish_message(raw_display([], [a_stroke(a_line(), Vec.filled<f32>(MAX_DASHES + 2, 1.0))])?)?
+    // After two segments come the width, the cap, the join and the miter limit. The bytes 255, 255 make a number that is not finite.
+    let count = first + 18 + 10
+    let broken = patched(patched(dashed, count + 6, 255), count + 7, 255)
+    assert display_error(broken) == .Some(.Invalid { at: count, why: "dashes are odd in number, or more than 1024" })
 }
 
 test "a path command with an unknown number in it is refused" {

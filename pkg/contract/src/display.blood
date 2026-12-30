@@ -607,8 +607,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let cap = get_cap(mut r)?
             let join = get_join(mut r)?
             let miter_limit = get_f32(mut r)?
-            let dashes: Vec<f32> = []
-            for _ in 0..get_count(mut r, 4)? { dashes.push(get_f32(mut r)?) }
+            let dashes = get_dashes(mut r)?
             let dash_offset = get_f32(mut r)?
             let smooth = get_bool(mut r)?
             let paint = get_paint(mut r)?

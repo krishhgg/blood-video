@@ -85,7 +85,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
 - **Close** joins the end of the subpath to its start, with a join and no caps. A `Line` back to the start leaves two caps and no join.
-- **Conic** is `((1-t)² P0 + 2wt(1-t) P1 + t² P2) / ((1-t)² + 2wt(1-t) + t²)`, where `w` is `weight`. With `w = cos(angle / 2)` it is an exact arc of an ellipse, and it stays one under every transform. `weight` is at least 0.5 and below 1. The writer cuts an arc into `ceil(angle / 120°)` equal parts. With a weight of 1 it would be a `Quad`, and the writer sends that. An arc must not be sent as cubic curves: in Chromium a circle of two arcs and the same circle of four cubics differ by up to 78 steps of 255.
+- **Conic** is `((1-t)² P0 + 2wt(1-t) P1 + t² P2) / ((1-t)² + 2wt(1-t) + t²)`, where `w` is `weight`. With `w = cos(angle / 2)` it is an exact arc of an ellipse, and it stays one under every transform. `weight` is at least 0.5 and below 1. The writer cuts an arc into `ceil(angle / 120°)` equal parts. With a weight of 1 it would be a `Quad`, and the writer sends that. An arc must not be sent as cubic curves: in Chromium 161 on Linux arm64 a filled circle with a radius of 40 px, as a path of two arcs and as one of four cubics (control points at 0.5522847498 of the radius), differs in 308 pixels by up to 78 steps of 255. With radii of 3, 8 and 20 px it is up to 44, 40 and 67.
 - **A subpath without a length** is allowed: `Move` and `Close`, or segments whose points are all the same. FillPath draws nothing for it. StrokePath draws its two caps: a circle if they are round, a square along the axes of the path's own space if they are square, and nothing if they are butt.
 
 **FillPath.** `rule` is 1 for nonzero and 2 for even-odd. A subpath that is not closed is closed for the fill.
@@ -97,7 +97,22 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - `join` is 1 miter, 2 round or 3 bevel. `theta` is the angle between the two sides of a corner, before the transforms. A miter is drawn if `1 / sin(theta / 2) <= miter_limit`. Else the join is a bevel, and also where the path goes straight back.
 - `miter_limit` is at least 1. It is 4 if `join` is not miter, so that equal strokes get equal bytes.
 - `dashes` has the lengths of a dash, a gap, the next dash and so on, and then begins again. It is empty for a line without gaps. Else it has an even number of lengths, at most 1,024, none is negative, and their sum is above 0. The writer sends a list with an odd number twice.
-- `dash_offset` is how far into the dashes the line begins. It is 0 if there are none. Else `0 <= dash_offset < sum`, where `sum` is taken in `f64` from the first to the last. The writer brings other values into that range, also negative ones. If the `f32` of the result is the sum itself, it sends 0.
+- `dash_offset` is how far into the dashes the line begins. It is 0 if there are none. Else `0 <= dash_offset < sum`, where `sum` is taken in `f64` from the first to the last. The writer brings other values into that range, also negative ones. If the `f32` of the result is not below the sum any more, it sends 0. It can even lie above: for the dashes `1, 3 · 2^-25` and an offset of `-2^-27` it is 1.0000001192, and the sum is 1.0000000894.
+
+**Where the dashes lie** is defined by [SVG 2, "Computing the shape of the stroke"](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) (13.5.7), with the four differences below.
+
+- Lengths are measured along the path, before the transforms.
+- The pattern begins again at every `Move`, `dash_offset` into it. What was left of a dash or gap at the end of a subpath is lost. For example, two open lines, each 3 units long, with the dashes `2, 2` and no offset are both drawn from 0 to 2. With an offset of 1 both are drawn from 0 to 1. If the pattern went on, the second line would be drawn from 1 to 3 without an offset.
+- The side that `Close` draws is a part of the subpath. A dash goes on over the corner where that side begins, and ends at the start of the subpath at the latest.
+- Every dash has a cap at both ends, and a join at each corner that it goes over.
+- A dash with a length of 0 in `dashes` is only its two caps: a circle if they are round, a square if they are square, and nothing if they are butt.
+
+Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`, which come with the pull request that draws dashes (#143).
+
+- **An offset that is just the end of a dash.** The line begins with the gap after it. In the specification it begins with a dash of length 0, which would be a dot with round caps. Cells "ends, an offset of a gap" and "dots, at the offset".
+- **The square of a dash of length 0** lies along the axes of the path's own space, like that of a subpath without a length. In the specification it is turned with the path. Cells "dots, slanted".
+- **Dashes that meet at the start of a closed subpath.** If one ends there and another one begins there, they are one piece with a join. In the specification they are two dashes with caps. Cells "closed, over the start".
+- **One dash over all of a path that is only one box**, with its sides along the axes of its space, stays closed. In the specification it has two ends at the start, and every other closed path has them in Chromium too. Cells "closed, all in one dash" for the box, and "whole, …" for the others.
 
 **`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
 
