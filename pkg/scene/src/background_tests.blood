@@ -50,10 +50,11 @@ test "a picture as a background that cannot be drawn is reported" {
     provide { std.sys.Host } {
         let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: true, sha256: [7; 32] }]
         for (style, wanted) in [
-            ("", ""), ("background-repeat: no-repeat; background-position: 10% 40%", ""), ("background-position: 3px 0", "BV5010 background-position"), ("background-repeat: no-repeat; background-position: 0 -3px", "BV5010 background-position"), ("border: 3px solid #000; border-radius: 9px", ""), ("transform: scale(1.5)", ""), ("left: 0.4px", "")
+            ("", ""), ("background-repeat: no-repeat; background-position: 10% 40%", ""), ("background-position: 3px 0", "BV5010 background-position"), ("background-repeat: no-repeat; background-position: 0 -3px", "BV5010 background-position"), ("border: 3px solid #000", ""), ("border-radius: 0", ""), ("border-radius: 0%; border: 3px solid #000", ""), ("transform: scale(1.5)", ""), ("left: 0.4px", "")
             ("background-size: auto", "BV5010 background-image"), ("background-size: contain", "BV5010 background-image"), ("background-size: 100% 100%", "BV5010 background-image"), ("background-repeat: round", "BV5010 background-image")
             ("border: 3px solid rgba(0, 0, 0, 0.5)", "BV5010 background-image"), ("width: 90.5px", "BV5010 background-image"), ("height: 60.25px", "BV5010 background-image"), ("transform: rotate(3deg)", "BV5010 background-image"), ("transform: scaleX(-1)", "BV5010 background-image")
             ("background-image: url(b.png)", "BV5003 background-image: url(b.png)"), ("background-image: url(a.png?v=2#x)", ""), ("background-image: url('a.png')", ""), ("background-clip: text", "BV5010 background-clip"), ("left: 700px; background-size: auto", "")
+            ("border-radius: 9px", "BV5010 border-radius"), ("border-radius: 0 0 1px 0", "BV5010 border-radius"), ("border-radius: 9px; border: 3px solid #000", "BV5010 border-radius"), ("border-radius: 50%; background-color: #fff", "BV5010 border-radius"), ("clip-path: inset(5px)", "BV5010 clip-path, BV5010 border-radius"), ("left: 700px; border-radius: 9px", "")
         ] {
             let t = Tree.new()
             t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: url(a.png) center / cover; $style\"></div>"))?
@@ -61,9 +62,21 @@ test "a picture as a background that cannot be drawn is reported" {
             assert laid.found.list.is_empty()
             let Painted { list, found, shown, .. } = paint(move laid, images, [], 640, 360)
             let reports = ["${d.code} ${d.feature}" for d in found.list]
-            let expected: Vec<str> = if wanted == "" { [] } else { [wanted.clone()] }
+            let expected: Vec<str> = if wanted == "" { [] } else { wanted.split(", ") }
             assert "$style $reports" == "$style $expected"
-            if wanted == "" { assert "$style ${shown.len()} ${list.resources.len()}" == "$style 1 1" }
+            if wanted == "" {
+                // With round corners outside of the page there is nothing to refuse, but it is not drawn either.
+                let drawn = if style.contains("border-radius: 9px") { "0 0" } else { "1 1" }
+                assert "$style ${shown.len()} ${list.resources.len()}" == "$style $drawn"
+             }
+        }
+        // The box around it cuts it off, or does not.
+        for (outside, wanted) in [("border-radius: 9px; overflow: hidden", "BV5010 border-radius"), ("border-radius: 9px", ""), ("overflow: hidden", ""), ("border-radius: 0; overflow: hidden", ""), ("clip-path: inset(0 round 5px)", "BV5010 clip-path, BV5010 border-radius")] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; $outside\"><div><div style=\"width: 90px; height: 60px; background: url(a.png) center / cover\"></div></div></div>"))?
+            let Painted { found, .. } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+            let expected: Vec<str> = if wanted == "" { [] } else { wanted.split(", ") }
+            assert "$outside ${["${d.code} ${d.feature}" for d in found.list]}" == "$outside $expected"
         }
     }
 }
@@ -126,8 +139,11 @@ priv fn borders_of(c: Cell) -> Borders {
 /// What is wrong in a cell. `most` is the largest difference outside of the squares around round corners, `over` how many
 /// pixels differ by more than 2 there, and `strange` how many of those lie in no row and no column whose place in the picture
 /// falls on a border between two weights, to 1/1000. There the last digit decides, as in an `<img>`.
-@derive(Show)
+@derive(Copy, Show)
 priv struct Verdict { most: u8, over: u64, strange: u64, alike: f64 }
+
+/// Whether a cell breaks the second half of the line.
+priv fn Verdict.is_wrong(v: Verdict) -> bool { v.alike < 0.985 || v.most > 24 || v.strange > 0 }
 
 priv const ON_BORDER: f64 = 0.001
 
@@ -151,65 +167,53 @@ priv fn judge(c: Cell, got: [u8], wanted: [u8]) -> Verdict {
     out
 }
 
-/// What the lines are about. A cell with square corners, an opaque picture and no scale is judged by its kind. A translucent picture
-/// in such a cell is one group of its own, and so is each other kind.
-priv const COUNTED: [str; 7] = ["square", "padding", "border", "place", "norepeat", "between", "colour"]
+/// Boxes with round corners, or in a box with some that cuts them off. They are refused.
+priv fn is_round(kind: str) -> bool { kind == "round" || kind == "roundborder" || kind == "colourround" || kind == "inside" }
 
-priv fn is_counted(kind: str) -> bool { COUNTED.any({ k => k == kind }) }
-
-priv fn Cell.group(c: Cell) -> str {
-    let is_translucent = c.picture.0 == 160.0 && c.picture.1 == 120.0
-    if is_translucent && is_counted(c.kind) { "translucent" } else { c.kind.clone() }
-}
-
-/// How many cells of the other groups were right in the open sets on arm64, of how many. `near`, `past` and `one` are the cells for
-/// the limit of 1/64 px in [[on_pixels]].
-priv const OPEN: [(str, u64, u64); 9] = [("translucent", 128, 158), ("scaled", 71, 80), ("round", 49, 80), ("roundborder", 68, 80), ("colourround", 47, 80), ("inside", 59, 80), ("near", 54, 60), ("past", 55, 60), ("one", 57, 60)]
-
-/// The cells of a set. `right` is for a cell in which no pixel differs by more than 2 steps. `failed` names each cell that differs
-/// by more than 24 steps, in a place where the last digit does not decide, or whose SSIM, with its corners, is below 0.985.
-priv struct Tally { kinds: Vec<(str, u64, u64)>, groups: Vec<(str, u64, u64)>, failed: Vec<str>, off: Vec<str> }
-
-priv fn count_in(mut list: Vec<(str, u64, u64)>, name: str, is_right: bool) {
-    let at = list.find_index({ k => k.0 == name }) ?? list.len()
-    if at == list.len() { list.push((name.clone(), 0, 0)) }
-    if is_right { list[at].1 += 1 }
-    list[at].2 += 1
-}
+/// The line was set before the set on Linux x86-64 was recorded: 90 of 100 cells with square corners and an opaque picture differ by
+/// at most 2 steps, 85 of 100 of each kind, and no cell of any kind differs by more than 24 steps, in a place where the last digit
+/// does not decide, or has an SSIM below 0.985. That set missed it: four round boxes did, by up to 62 steps. So round boxes are
+/// refused. docs/pictures.md has all numbers, and the four are in `testdata/backgrounds`.
+///
+/// `groups` has how many cells are right and how many there are, by kind, with translucent pictures in a group of their own. `failed`
+/// names each cell that breaks the second half of the line, or that is round and not refused.
+priv struct Tally { groups: Vec<(str, u64, u64)>, refused: u64, failed: Vec<str> }
 
 priv fn Tally.add(mut t: Tally, c: Cell, v: Verdict) {
-    if c.kind != "near" && c.kind != "past" && c.kind != "one" { count_in(mut t.kinds, c.kind, v.over == 0) }
-    count_in(mut t.groups, c.group(), v.over == 0)
-    if v.over > 0 { t.off.push("${c.page} ${c.kind} $v") }
-    if v.alike < 0.985 || v.most > 24 || v.strange > 0 { t.failed.push("${c.page} ${c.kind} $v") }
+    let is_translucent = c.picture.0 == 160.0 && c.picture.1 == 120.0
+    let name = if is_translucent && c.kind != "scaled" && c.kind != "near" && c.kind != "past" && c.kind != "one" { "translucent" } else { c.kind.clone() }
+    let at = t.groups.find_index({ k => k.0 == name }) ?? t.groups.len()
+    if at == t.groups.len() { t.groups.push((name, 0, 0)) }
+    if v.over == 0 { t.groups[at].1 += 1 }
+    t.groups[at].2 += 1
+    if v.is_wrong() { t.failed.push("${c.page} ${c.kind} $v") }
 }
 
-/// Whether `all` of 100 cells are right together, and `each` of 100 in every entry.
-priv fn has_share(list: Vec<(str, u64, u64)>, all: u64, each: u64) -> bool {
-    let (right, count) = (0u64, 0u64)
-    for (_, good, of) in list {
-        right += good
-        count += of
-        if good * 100 < of * each { return false }
-    }
-    right * 100 >= count * all
-}
-
-/// The three lines for a set of cells, all of them older than the set on x86-64.
-///
-/// 1. 95 of 100 cells of each kind are right. Given up before that recording, because the open sets missed it.
-/// 2. 90 of 100 together and 85 of 100 of each kind, and no cell failed. The open sets with all kinds missed it too.
-/// 3. The same shares for [[COUNTED]] with an opaque picture only, and no cell of any group failed. It was set after seeing the open
-///    sets. For the other groups the share is only reported. One that falls more than 15 points below [[OPEN]] is named.
 priv fn Tally.report(t: Tally) -> str {
-    let (counted, others) = ([k.clone() for k in t.groups if is_counted(k.0)], [k.clone() for k in t.groups if !is_counted(k.0)])
-    let out = "first line: ${has_share(t.kinds, 0, 95)}\nsecond line: ${has_share(t.kinds, 90, 85) && t.failed.is_empty()}\nthird line: ${has_share(counted, 90, 85) && t.failed.is_empty()}\n"
-    for (name, good, of) in counted { out.push("$name $good of $of\n") }
-    for (name, good, of) in others {
-        let fell = OPEN.any({ o => o.0 == name && good * 100 * o.2 + 15 * of * o.2 < o.1 * 100 * of })
-        out.push("($name $good of $of${if fell { ", far below the open sets" } else { "" }})\n")
-    }
+    let out = ""
+    for (name, good, of) in t.groups { out.push("$name $good of $of\n") }
+    out.push("refused ${t.refused}\n")
     for line in t.failed { out.push("failed: $line\n") }
+    out
+}
+
+/// A page without its round cells, or with only one of its cells. Each cell is one line.
+priv fn without_round(html: str) -> str {
+    let out = ""
+    for line in html.lines() { if !line.contains("border-radius:") { out.push("$line\n") } }
+    out
+}
+
+priv fn only_cell(html: str, wanted: u64) -> str {
+    let out = ""
+    let k = 0u64
+    for line in html.lines() {
+        if line.starts_with("<div style") {
+            k += 1
+            if k != wanted + 1 { continue }
+        }
+        out.push("$line\n")
+    }
     out
 }
 
@@ -224,19 +228,29 @@ priv fn pictures_in(folder: str) -> (Vec<(str, Vec<u8>)>, Vec<ImageFacts>) needs
     (files, images)
 }
 
-/// Draws the pages of a folder of `testdata/record_backgrounds.mjs` and judges each cell.
+/// Draws the pages of a folder of `testdata/record_backgrounds.mjs` and judges each cell that is not round. A round one has to be
+/// refused, on a page of its own.
 priv fn compare_backgrounds(folder: str) -> Tally needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, bvideo.picture.Error, image.Error, BadScene } {
     let (files, images) = pictures_in(folder)?
-    let out = Tally { kinds: [], groups: [], failed: [], off: [] }
-    let (last, got, wanted): (str, Vec<u8>, Vec<u8>) = ("", [], [])
-    for line in std.sys.Fs.read_text("$folder/cells.tsv")?.lines() {
-        let c = read_cell(line)
-        if c.page != last {
-            last = c.page.clone()
-            got = match draw_page([], images, files, std.sys.Fs.read_text("$folder/$last.html")?, 480, 360, 0)? { .Ok(bytes) => bytes, .Err(why) => { out.failed.push("$last $why"); [] } }
-            wanted = image.decode(std.sys.Fs.read("$folder/page$last.png")?, image.Caps.default())?.pixels
+    let out = Tally { groups: [], refused: 0, failed: [] }
+    let all = [read_cell(line) for line in std.sys.Fs.read_text("$folder/cells.tsv")?.lines()]
+    let at = 0u64
+    while at < all.len() {
+        let page = all[at].page.clone()
+        let end = at
+        while end < all.len() && all[end].page == page { end += 1 }
+        let html = std.sys.Fs.read_text("$folder/$page.html")?
+        let wanted = image.decode(std.sys.Fs.read("$folder/page$page.png")?, image.Caps.default())?.pixels
+        let got: Vec<u8> = match draw_page([], images, files, without_round(html), 480, 360, 0)? { .Ok(bytes) => bytes, .Err(why) => { out.failed.push("$page $why"); [] } }
+        for i in at..end {
+            let c = all[i]
+            if !is_round(c.kind) {
+                if !got.is_empty() { out.add(c, judge(c, got, wanted)) }
+                continue
+            }
+            if draw_page([], images, files, only_cell(html, i - at), 480, 360, 0)? is .Err("border-radius") { out.refused += 1 } else { out.failed.push("$page ${c.kind} is not refused") }
         }
-        if !got.is_empty() { out.add(c, judge(c, got, wanted)) }
+        at = end
     }
     out
 }
@@ -256,7 +270,8 @@ test "a picture that is moved, or has a wrong row, is not taken for one where th
     let folder = "pkg/scene/testdata/backgrounds"
     let lines = std.sys.Fs.read_text("$folder/cells.tsv")?
     let (files, images) = pictures_in(folder)?
-    let (count, taken) = (0u64, 0u64)
+    let (count, on_border) = (0u64, 0u64)
+    let out: Vec<str> = []
     for line in lines.lines() {
         let c = read_cell(line)
         if c.kind != "square" && c.kind != "padding" { continue }
@@ -274,21 +289,22 @@ test "a picture that is moved, or has a wrong row, is not taken for one where th
             let v = judge(c, got, wanted)
             assert v.over == c.size.0 && v.most == 9 && (v.strange == 0) == (borders.down[row] <= ON_BORDER || borders.across.all({ b => b <= ON_BORDER }))
         }
-        let html = moved(std.sys.Fs.read_text("$folder/${c.page}.html")?, c)
+        let html = moved(without_round(std.sys.Fs.read_text("$folder/${c.page}.html")?), c)
         let got = match draw_page([], images, files, html, 480, 360, 0)? { .Ok(bytes) => bytes, .Err(why) => { assert "${c.page} $why" == ""; [] } }
         count += 1
-        if judge(c, got, wanted).strange == 0 { taken += 1 }
+        let v = judge(c, got, wanted)
+        // In two of the boxes each row lies on a border, because a step is 1.5 or 4 pixels of the picture. The place of a wrong pixel
+        // says nothing there. One of the two moved pictures even stays below 24 steps and above an SSIM of 0.985. It still does not
+        // count as right.
+        let is_all_border = borders.down.all({ b => b <= ON_BORDER }) || borders.across.all({ b => b <= ON_BORDER })
+        if is_all_border { on_border += 1 }
+        if v.over == 0 || (v.strange == 0 && !is_all_border) { out.push("$line $v") }
     }
-    assert "$taken of $count" == "0 of 8"
+    assert "$count $on_border $out" == "16 2 []"
 } }
 
-/// Judges the set that was recorded on x86-64 and writes the report beside it. Only its first pages stay in the repository.
-test "the judged set of backgrounds" { provide { std.sys.Host, std.tasks.PoolTasks } {
-    let t = compare_backgrounds("pkg/scene/testdata/closed")?
-    let text = t.report()
-    for line in t.off { text.push("$line\n") }
-    let bytes: [u8] = text
-    let all: Vec<u8> = []
-    for i in 0..bytes.len() { all.push(bytes[i]) }
-    std.sys.Fs.write("pkg/scene/testdata/closed/report.txt", all)?
+/// `testdata/backgrounds` are the first pages of the set on x86-64, and the four that missed the line.
+test "a picture as a background is drawn as Chromium draws it, or refused" { provide { std.sys.Host, std.tasks.PoolTasks } {
+    let report = compare_backgrounds("pkg/scene/testdata/backgrounds")?.report()
+    assert report == "square 7 of 7\npadding 7 of 8\nborder 4 of 4\ntranslucent 4 of 7\nplace 4 of 4\nnorepeat 4 of 4\nbetween 4 of 4\nscaled 2 of 4\ncolour 2 of 2\nnear 4 of 4\npast 4 of 4\none 4 of 4\nrefused 20\n"
 } }
