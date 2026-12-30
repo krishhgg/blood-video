@@ -2512,6 +2512,100 @@ animation-iteration-count	calc(1)	1
 animation-iteration-count	calc(0 + -0.75)	1	
 animation-iteration-count	calc(7e1 * 100)	1	
 animation-iteration-count	calc(-1)	1	
+background	text linear-gradient(red, blue)	1	
+background	text darkslategrey	1	
+background	text linear-gradient(red, blue) tan	1	
+background	text content-box grayish	0	
+background	text round repeat-y	0	
+background	none text	1	
+background	text tan linear-gradient(red, blue)	1	
+background	text	1	
+background	text padding-box	1	
+background	no-repeat text	1	
+background	repeat-y repeat-x content-box linear-gradient(red, blue) text	0	
+background	padding-box darkslategrey text	1	
+background	text padding-box round	1	
+background	rebeccapurple linear-gradient(red, blue) text round	1	
+background	transparent text text linear-gradient(red, blue) repeat-y space	0	
+background	padding-box space text	1	
+background	text currentcolor linear-gradient(red, blue)	1	
+background	text repeat-x repeat-y	0	
+background	repeat text rebeccapurple	1	
+background	text grayish border-box linear-gradient(red, blue)	0	
+background	text text	0	
+background	red text padding-box round round	1	
+background	border-box no-repeat no-repeat text linear-gradient(red, blue)	1	
+background	content-box text	1	
+background	padding-box repeat-y repeat-x text tan	0	
+background	linear-gradient(red, blue) text tan	1	
+background	text round border-box	1	
+background	content-box text linear-gradient(red, blue)	1	
+background	rebeccapurple text	1	
+background	padding-box repeat repeat-x text	0	
+background	repeat-y rebeccapurple text	1	
+background-clip	nonsense	0	
+background-clip	TEXT text	0	
+background-clip	padding-box, border	0	
+background-clip	border	0	
+background-clip	TEXT border	0	
+background-clip	TEXT	1	
+background-clip	TEXT, border-box	1	
+background-clip	text padding-box	0	
+background-clip	text	1	
+background-clip	text, border-box	1	
+background-clip	text text	0	
+background-clip	TEXT, padding-box	1	
+background-clip	text, text	1	
+background-clip	border-box	1	
+background-clip	padding-box	1	
+background-clip	padding-box, nonsense	0	
+background-clip	padding-box, TEXT	1	
+background-clip	TEXT, text	1	
+background-clip	border-box nonsense	0	
+background-clip	border-box border-box	0	
+background-clip	TEXT, nonsense	0	
+background-clip	border-box border	0	
+background-clip	text TEXT	0	
+background-clip	border-box, border	0	
+background-clip	nonsense, nonsense	0	
+background-clip	TEXT TEXT	0	
+background-clip	padding-box, padding-box	1	
+-webkit-text-fill-color	tan	1	
+-webkit-text-fill-color	hsla(2rad -5% 33.3%)	1	
+-webkit-text-fill-color	hsl(400 1 50% / 1.5)	1	
+-webkit-text-fill-color	rgb(87.5%, 10%, 0%)	1	
+-webkit-text-fill-color	rgb(33.3% 87.5% 255)	1	
+-webkit-text-fill-color	hsl(200.5, 10%, 33.3%, 1)	1	
+-webkit-text-fill-color	Tomato	1	
+-webkit-text-fill-color	red	1	
+-webkit-text-fill-color	#67a	1	
+-webkit-text-fill-color	hsl(90 -5% 87.5%)	1	
+-webkit-text-fill-color	rgb(0% 87.5% 50% / 0)	1	
+-webkit-text-fill-color	hsl(400 0% 100% / 0.25)	1	
+-webkit-text-fill-color	hsl(90 12.5 87.5% / 0)	1	
+-webkit-text-fill-color	hsl(120deg 50% 0% / .5)	1	
+-webkit-text-fill-color	rgb(33.3%, -5%, 100%)	1	
+-webkit-text-fill-color	rgb(87.5%, 87.5%, 50%)	1	
+-webkit-text-fill-color	hsl(400 50% 87.5%)	1	
+-webkit-text-fill-color	hsl(400, 77, 10%, 55%)	0	
+-webkit-text-fill-color	hsla(359, 120%, 50%, 1)	1	
+-webkit-text-fill-color	#18d9baFb	1	
+-webkit-text-fill-color	currentcolor	1	
+-webkit-text-fill-color	rgba(255, 0, 12.5, 1)	1	
+-webkit-text-fill-color	#Add97bd	0	
+-webkit-text-fill-color	#Ff4dee	1	
+-webkit-text-fill-color	darkslategrey	1	
+-webkit-text-fill-color	rgb(255, 255, 128)	1	
+-webkit-text-fill-color	grayish	0	
+-webkit-text-fill-color	hsla(200.5, 10%, -5%, 0.25)	1	
+-webkit-text-fill-color	#e5ecAd2	0	
+-webkit-text-fill-color	#876b17be	1	
+-webkit-text-fill-color	rgba(0 254.5 300)	1	
+-webkit-text-fill-color	#ed8b4	0	
+-webkit-text-fill-color	rgb(50% 33.3% 100%)	1	
+-webkit-text-fill-color	rgb(10% 87.5% -5%)	1	
+-webkit-text-fill-color	hsl(120deg, 254.5, 50%)	0	
+-webkit-text-fill-color	RGB(127.49 127.49 255)	1	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)
