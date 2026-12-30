@@ -21,10 +21,10 @@ OWN = ['dotless', 'acute_flat', 'macron_flat', 'gtilde', 'join', 'triple', *[f'n
 ORDER = ['.notdef', 'space', *LETTERS, *MARKS, *OWN]
 
 
-def build(name, features, axis=False, ORDER=ORDER):
+def build(name, features, axis=False, ORDER=ORDER, more={}):
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(ORDER)
-    fb.setupCharacterMap({0x20: 'space', **{ord(c): c for c in LETTERS}, **{c: n for n, c in MARKS.items()}})
+    fb.setupCharacterMap({0x20: 'space', **{ord(c): c for c in LETTERS}, **{c: n for n, c in MARKS.items()}, **more})
     pen = TTGlyphPen(None)
     for i, p in enumerate([(40, 0), (40, 500), (300, 500), (300, 0)]):
         (pen.lineTo if i else pen.moveTo)(p)
@@ -206,3 +206,52 @@ for kind, form in [(5, 1), (5, 2), (5, 3), (6, 1), (6, 2), (6, 3)]:
     features = shorts(1) + b'ccmp' + shorts(8, 0, 1, 0)
     lists = packed(shorts(len(lookups)), lookups)
     build(f'format_{kind}{form}', shorts(1, 0, 10, 10 + len(scripts), 10 + len(scripts) + len(features)) + scripts + features + lists)
+
+
+# Rules that take a glyph apart. The font has "é", "ê" and "ị" in one piece, and "ı".
+OWNED = {0x2D: 'hyphen', 0xE9: 'eacute', 0xEA: 'ecirc', 0x1ECB: 'idot', 0x131: 'dotless', 0x302: 'circ'}
+WIDE = [*ORDER, 'hyphen', 'eacute', 'ecirc', 'idot', 'circ', 'pair', 'twin']
+OVER = {**TOP, 'circ': (-140, 517), 'pair': (-145, 523), 'twin': (-150, 529)}
+HOLD = {**BASES, 'b': (203, 551), 'c': (207, 557), 'e': (211, 563), 'x': (223, 571), 'y': (227, 577), 'eacute': (229, 583), 'ecirc': (233, 587), 'idot': (239, 593), 'n0': (241, 599), 'n1': (251, 601), 'n2': (257, 607), 'join': (263, 613)}
+
+
+def spots(moving=False):
+    v = (lambda x, y, k: f'<anchor (wght=144:{x - 13 - k} wght=400:{x} wght=912:{x + 37 + k}) (wght=144:{y + 7} wght=400:{y} wght=912:{y + 25 - k})>') if moving else (lambda x, y, k: at(x, y))
+    out = ''.join(f'markClass {m} {v(*p, i)} @TOP;\n' for i, (m, p) in enumerate(OVER.items())) + f'markClass dot {at(-90, -20)} @LOW;\n'
+    out += 'feature mark { ' + ''.join(f'pos base {g} {v(*p, i)} mark @TOP {at(p[0] - 10, -30 - i)} mark @LOW;' for i, (g, p) in enumerate(HOLD.items())) + ' } mark;\n'
+    out += 'feature mkmk { ' + ''.join(f'pos mark {m} {v(p[0] + 5, p[1] + 141 + i, i)} mark @TOP;' for i, (m, p) in enumerate(OVER.items())) + ' } mkmk;\n'
+    # Pairs of letters across their marks, and one of a mark with a letter.
+    out += 'feature kern { lookup K { lookupflag IgnoreMarks; pos b e -50; pos e b -37; pos b eacute -90; pos eacute b -97; pos b i -21; pos b dotless -23; pos dotless b -17; pos c b -29; pos b a -31; pos c e -41; } K; lookup L { pos acute b -11; } L; } kern;\n'
+    marks = [*OVER, 'dot']
+    return f'table GDEF {{ GlyphClassDef [{" ".join(g for g in WIDE[1:] if g not in marks)}],,[{" ".join(marks)}],; }} GDEF;\n' + out
+
+
+D = one('D', 'eacute by e acute', 'ecirc by e circ', 'idot by i dot', 'q by a b c', 'w by a', 'x by x y')
+AGAIN = one('E', 'a by b c', 'y by y y', 'e by e circ', 'circ by circ acute')
+JOIN = one('J', 'e acute by n0', 'circ acute by pair', 'b c by n1', 'c e by n2')
+FLAT = one('F', 'acute by acute_flat', 'b by n2', 'c by n3') + one('I', 'i by dotless')
+LATER = FLAT + rule('N', "sub e acute' lookup F;", "sub a b' lookup F;", "sub i' lookup I dot;", "sub c' lookup F [a e];")
+ABOVES = '[acute macron tilde dieresis circ]'
+split = lambda name, rules, *used, axis=False: build(f'split_{name}', spots(axis) + rules + use('ccmp', *used), axis=axis, ORDER=WIDE, more=OWNED)
+split('plain', D, 'D')
+split('weight', D, 'D', axis=True)
+split('again', D + AGAIN, 'D', 'E')
+split('before', AGAIN + D, 'E', 'D')
+split('join_low', D + JOIN, 'D', 'J')
+split('join_high', JOIN + D, 'J', 'D')
+split('rule_low', D + LATER, 'D', 'N')
+split('rule_high', LATER + D, 'N', 'D')
+split('called', D + rule('C', "sub ecirc' lookup D acute;", "sub b eacute' lookup D;", "sub q' lookup D q;", "sub eacute' eacute' lookup D;", "sub x' lookup D y';"), 'C')
+# Joined, and taken apart again.
+split('undo', one('G', 'g tilde by gtilde', 'a b by join') + one('U', 'gtilde by g tilde', 'join by a b'), 'G', 'U')
+# "i" before an accent, once with a filter for the marks above.
+split('dotted', one('S', 'i by dotless circ').replace('{ sub', f'{{ lookupflag UseMarkFilteringSet {ABOVES}; sub') + f"lookup C {{ lookupflag UseMarkFilteringSet {ABOVES}; sub i' lookup S {ABOVES}; }} C;\n", 'C')
+split('gone', 'lookup Z { sub z by NULL; sub q by a b; } Z;\n', 'Z')
+# Lookups that make glyphs which they pass over themselves. Which ones do rules see behind them?
+for name, flag in [('some', 'UseMarkFilteringSet [acute tilde]'), ('letters', 'IgnoreMarks')]:
+    mine = lambda text: text.replace(' { sub', f' {{ lookupflag {flag}; sub').replace(' { pos', f' {{ lookupflag {flag}; pos')
+    parts = mine(one('S', 'eacute by e dot', 'ecirc by e acute', 'idot by i circ acute', 'q by a dot b', 'x by x circ', 'acute by acute_flat', 'tilde by acute'))
+    parts += mine(one('V', 'b by n2')) + mine(one('W', 'b by n3')) + mine(one('X', 'b by n4')) + mine(one('Y', 'b by n5'))
+    calls = [f"sub {g}' lookup S;" for g in ['eacute', 'ecirc', 'idot', 'q', 'x', *(['acute', 'tilde'] if name == 'some' else [])]]
+    behind = [f"sub {g} b' lookup {v};" for g, v in [('i circ acute', 'Y'), ('e e', 'W'), ('a b', 'X'), ('e', 'V'), ('dot', 'Y'), ('acute_flat', 'Y'), ('acute', 'W'), ('a', 'X'), ('x', 'V'), ('i', 'W')] if name == 'some' or g[-1] in 'eabxi' and ' c' not in g]
+    split(f'hidden_{name}', parts + mine(rule('C', *calls, *behind)), 'C')

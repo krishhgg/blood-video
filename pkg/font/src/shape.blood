@@ -122,11 +122,16 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
             for c in mut chars {
                 if c.script == script { c.is_joined = true }
             }
+            // Not measured: the old table together with marks that a rule made.
+            if add_parts(mut chars, mut shifts, mut line) && line.has_marks && plan.old_kerning {
+                fail refuse(chars[line.places[0]], .Substitution, CCMP)
+            }
             for i in 0..line.ids.len() {
                 if line.ids[i] >= f.glyphs { fail malformed(t, 0, .BadValue) }
                 // Chromium then takes the character from another font.
                 if line.ids[i] == 0 { fail refuse(chars[line.places[i]], .MissingGlyph, 0) }
                 chars[line.places[i]].glyph = line.ids[i]
+                chars[line.places[i]].is_mark = line.marks[i]
                 chars[line.places[i]].is_joined = false
             }
             // Not measured: a mark in or after a ligature of several letters. A letter joined with its own marks is one letter.
@@ -228,6 +233,40 @@ priv struct Char {
     is_combining: bool = false
     /// The text has marks after the character. They can be part of this glyph.
     has_marks: bool = false
+}
+
+/// Gives each glyph of the line a place of its own where rules took characters apart. Returns whether there
+/// are such characters.
+priv fn add_parts(mut chars: Vec<Char>, mut shifts: Vec<Shift>, mut line: Runs) -> bool {
+    let is_split = false
+    for i in 1..line.places.len() {
+        if line.places[i] == line.places[i - 1] { is_split = true }
+    }
+    if !is_split { return false }
+    let (old_chars, old_shifts) = (move chars, move shifts)
+    chars = []
+    shifts = []
+    // Where each character went.
+    let moved = Vec.with_capacity<u64>(old_chars.len())
+    let next = 0u64
+    for i in 0..old_chars.len() {
+        moved.push(chars.len())
+        chars.push(old_chars[i])
+        shifts.push(old_shifts[i])
+        let first = next
+        while next < line.places.len() && line.places[next] == i {
+            if next > first {
+                chars.push(Char { is_combining: false, ..old_chars[i] })
+                shifts.push(old_shifts[i])
+            }
+            line.places[next] = chars.len() - 1
+            next += 1
+        }
+    }
+    for s in mut shifts {
+        if s.on != NO_PLACE { s.on = moved[s.on] }
+    }
+    true
 }
 
 priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
