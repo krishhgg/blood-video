@@ -128,6 +128,6 @@ export const CODING: [code: string, answer: unknown][] = [
   // Every byte in windows-1252.
   ["new TextDecoder('ascii').decode(Uint8Array.from({ length: 128 }, (_, i) => i + 128))", `\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178${String.fromCharCode(...Array.from({ length: 96 }, (_, i) => i + 160))}`],
   ["new TextDecoder('latin1', { fatal: true }).decode(Uint8Array.from({ length: 128 }, (_, i) => i)) === String.fromCharCode(...Array.from({ length: 128 }, (_, i) => i))", true],
-  // What comes after an error in a part.
-  ["((d) => { const out = []; for (const bytes of [[97, 255, 98], [99]]) try { out.push(d.decode(new Uint8Array(bytes), { stream: true })); } catch (error) { out.push(error.name); } return out; })(new TextDecoder('utf-8', { fatal: true }))", ["TypeError", "bc"]],
+  // What comes after an error in a part. We had expected "bc", because the standard keeps the bytes that were not read. Chrome drops them.
+  ["((d) => { const out = []; for (const bytes of [[97, 255, 98], [99]]) try { out.push(d.decode(new Uint8Array(bytes), { stream: true })); } catch (error) { out.push(error.name); } return out; })(new TextDecoder('utf-8', { fatal: true }))", ["TypeError", "c"]],
 ];

@@ -35,7 +35,7 @@ function inPage(questions, loading) {
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
   const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
-  window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }))));
+  window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 const html = `<!doctype html><meta charset="utf-8"><style>body { margin: 0; height: 100vh; overflow: hidden }</style><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
