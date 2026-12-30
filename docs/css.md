@@ -44,6 +44,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
+| `isolation` | `auto`, `isolate` |
+| `will-change` | `auto`, and names of properties but `filter`, `backdrop-filter` and `position` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
@@ -204,8 +206,25 @@ Drawn with the warning BV5013:
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| An element with `will-change: opacity` or `transform` (or one of the group of `transform`) that is turned, scaled or moved by a part of a pixel, also by an element around it. With `transform`, also one that starts or ends between two pixels, or has a box in it that does. | An edge can be up to a pixel elsewhere, so up to 255. For a text that is only moved by a part of a pixel it was 24, in up to 8 pixels. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### `will-change`
+
+It has an effect before anything changes. `pkg/scene/testdata/will-change.tsv` has what each property of Chromium 161.0.8219.4 does there on Linux x86-64, and the tests compare all of them:
+
+- With `transform`, `translate`, `rotate`, `scale`, `perspective`, `transform-style`, `contain` or `offset` and its parts, a box is a stacking context, absolute boxes inside refer to it, and it is an `offsetParent`.
+- With `clip-path`, `mask`, `isolation`, `mix-blend-mode`, `view-transition-name` and some with `-webkit-`, a box is a stacking context.
+- With `opacity`, a box or an inline element is one.
+- `filter`, `backdrop-filter` and `position` also change inline elements, and are refused with BV2002.
+- All others do nothing.
+
+The two properties are read, and then drawn like any other element. That is right for `isolation`: it changed no picture. With `will-change`, Chromium draws some elements in another way. `will-change-pictures.tsv` has 600 boxes with and without it:
+
+- `opacity`, on an element that is not turned or scaled and moved by whole pixels at most: 1 step of 255, and up to 13 in 3 pixels at round corners.
+- `transform` and the others of its group: the same, as long as the element and all that is in it start and end on whole pixels.
+- Everything else is drawn with a warning, see above.
 
 ## Tags
 

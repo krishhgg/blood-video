@@ -1,0 +1,121 @@
+move	place	content	will-change	same of 10	largest step	most pixels over 2 steps	most pixels over 16 steps
+no own transform	whole	box	transform	10	0	0	0
+no own transform	whole	box	opacity	10	0	0	0
+no own transform	whole	round	transform	3	12	2	0
+no own transform	whole	round	opacity	3	12	2	0
+no own transform	whole	shadow	transform	10	0	0	0
+no own transform	whole	shadow	opacity	10	0	0	0
+no own transform	whole	text	transform	7	1	0	0
+no own transform	whole	text	opacity	7	1	0	0
+no own transform	whole	half clear	transform	10	0	0	0
+no own transform	whole	half clear	opacity	10	0	0	0
+no own transform	whole	opacity 0.5	transform	10	0	0	0
+no own transform	whole	opacity 0.5	opacity	10	0	0	0
+no own transform	parts	box	transform	4	255	50	50
+no own transform	parts	box	opacity	10	0	0	0
+no own transform	parts	round	transform	2	255	103	87
+no own transform	parts	round	opacity	4	13	3	0
+no own transform	parts	shadow	transform	7	219	548	282
+no own transform	parts	shadow	opacity	10	0	0	0
+no own transform	parts	text	transform	0	128	821	622
+no own transform	parts	text	opacity	6	1	0	0
+no own transform	parts	half clear	transform	6	128	31	31
+no own transform	parts	half clear	opacity	10	0	0	0
+no own transform	parts	opacity 0.5	transform	3	128	78	78
+no own transform	parts	opacity 0.5	opacity	10	0	0	0
+own translate, whole	whole	box	transform	10	0	0	0
+own translate, whole	whole	box	opacity	10	0	0	0
+own translate, whole	whole	round	transform	3	12	2	0
+own translate, whole	whole	round	opacity	3	12	2	0
+own translate, whole	whole	shadow	transform	10	0	0	0
+own translate, whole	whole	shadow	opacity	10	0	0	0
+own translate, whole	whole	text	transform	6	1	0	0
+own translate, whole	whole	text	opacity	6	1	0	0
+own translate, whole	whole	half clear	transform	10	0	0	0
+own translate, whole	whole	half clear	opacity	10	0	0	0
+own translate, whole	whole	opacity 0.5	transform	10	0	0	0
+own translate, whole	whole	opacity 0.5	opacity	10	0	0	0
+own translate, whole	parts	box	transform	5	255	76	76
+own translate, whole	parts	box	opacity	10	0	0	0
+own translate, whole	parts	round	transform	2	255	87	74
+own translate, whole	parts	round	opacity	3	13	3	0
+own translate, whole	parts	shadow	transform	7	220	700	364
+own translate, whole	parts	shadow	opacity	10	0	0	0
+own translate, whole	parts	text	transform	0	130	803	669
+own translate, whole	parts	text	opacity	3	1	0	0
+own translate, whole	parts	half clear	transform	7	128	79	79
+own translate, whole	parts	half clear	opacity	10	0	0	0
+own translate, whole	parts	opacity 0.5	transform	6	128	76	76
+own translate, whole	parts	opacity 0.5	opacity	10	0	0	0
+own translate, parts	whole	box	transform	1	11	42	0
+own translate, parts	whole	box	opacity	1	11	42	0
+own translate, parts	whole	round	transform	0	67	109	52
+own translate, parts	whole	round	opacity	0	67	109	52
+own translate, parts	whole	shadow	transform	0	15	553	0
+own translate, parts	whole	shadow	opacity	0	15	553	0
+own translate, parts	whole	text	transform	2	21	8	2
+own translate, parts	whole	text	opacity	2	21	8	2
+own translate, parts	whole	half clear	transform	1	7	44	0
+own translate, parts	whole	half clear	opacity	1	7	44	0
+own translate, parts	whole	opacity 0.5	transform	0	7	44	0
+own translate, parts	whole	opacity 0.5	opacity	0	7	44	0
+own translate, parts	parts	box	transform	0	255	102	87
+own translate, parts	parts	box	opacity	0	14	47	0
+own translate, parts	parts	round	transform	0	246	134	102
+own translate, parts	parts	round	opacity	0	67	112	51
+own translate, parts	parts	shadow	transform	0	219	1167	618
+own translate, parts	parts	shadow	opacity	1	19	557	33
+own translate, parts	parts	text	transform	0	255	825	678
+own translate, parts	parts	text	opacity	6	24	8	4
+own translate, parts	parts	half clear	transform	0	128	82	59
+own translate, parts	parts	half clear	opacity	0	6	33	0
+own translate, parts	parts	opacity 0.5	transform	1	128	100	100
+own translate, parts	parts	opacity 0.5	opacity	2	5	36	0
+own scale	whole	box	transform	1	55	234	177
+own scale	whole	box	opacity	1	55	234	177
+own scale	whole	round	transform	0	128	208	130
+own scale	whole	round	opacity	0	128	208	160
+own scale	whole	shadow	transform	0	50	1342	445
+own scale	whole	shadow	opacity	0	68	1342	445
+own scale	whole	text	transform	3	186	790	530
+own scale	whole	text	opacity	4	35	6	2
+own scale	whole	half clear	transform	0	28	355	70
+own scale	whole	half clear	opacity	0	28	355	70
+own scale	whole	opacity 0.5	transform	0	46	259	215
+own scale	whole	opacity 0.5	opacity	0	46	259	215
+own scale	parts	box	transform	1	94	137	127
+own scale	parts	box	opacity	1	94	185	127
+own scale	parts	round	transform	0	128	264	200
+own scale	parts	round	opacity	0	128	277	200
+own scale	parts	shadow	transform	0	75	1756	749
+own scale	parts	shadow	opacity	0	75	1756	749
+own scale	parts	text	transform	5	129	795	505
+own scale	parts	text	opacity	6	32	6	2
+own scale	parts	half clear	transform	0	42	270	169
+own scale	parts	half clear	opacity	0	42	270	169
+own scale	parts	opacity 0.5	transform	0	51	190	93
+own scale	parts	opacity 0.5	opacity	0	51	190	93
+own rotate	whole	box	transform	0	52	175	61
+own rotate	whole	box	opacity	0	52	175	61
+own rotate	whole	round	transform	1	96	251	116
+own rotate	whole	round	opacity	1	96	251	116
+own rotate	whole	shadow	transform	0	31	685	25
+own rotate	whole	shadow	opacity	0	31	685	25
+own rotate	whole	text	transform	0	138	1252	810
+own rotate	whole	text	opacity	0	138	1252	810
+own rotate	whole	half clear	transform	0	22	136	6
+own rotate	whole	half clear	opacity	0	22	136	6
+own rotate	whole	opacity 0.5	transform	0	22	136	3
+own rotate	whole	opacity 0.5	opacity	0	22	136	3
+own rotate	parts	box	transform	0	34	151	49
+own rotate	parts	box	opacity	0	34	151	49
+own rotate	parts	round	transform	0	92	241	102
+own rotate	parts	round	opacity	0	92	241	102
+own rotate	parts	shadow	transform	0	33	389	36
+own rotate	parts	shadow	opacity	0	33	389	36
+own rotate	parts	text	transform	0	138	1225	821
+own rotate	parts	text	opacity	0	138	1225	821
+own rotate	parts	half clear	transform	0	15	143	0
+own rotate	parts	half clear	opacity	0	15	143	0
+own rotate	parts	opacity 0.5	transform	1	17	129	1
+own rotate	parts	opacity 0.5	opacity	1	17	129	1

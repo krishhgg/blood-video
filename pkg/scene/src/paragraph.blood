@@ -463,7 +463,7 @@ priv fn open_look(n: Node, place: u64, parent: u64, move style: Style, mut p: Pa
     let is_decorated = is_decorated(style)
     let is_moved = style.position == .Relative
     let is_framed = style.margin != ZERO_SIZES || style.padding != ZERO_LENGTHS || style.border != NO_BORDERS
-    let has_box = is_decorated || is_framed || style.opacity < 1.0 || is_moved
+    let has_box = is_decorated || is_framed || style.opacity < 1.0 || is_isolated(style) || is_moved
     p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box, is_framed, is_moved })
     p.looks.len() - 1
 }
