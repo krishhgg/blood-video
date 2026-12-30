@@ -1,0 +1,129 @@
+/// `offset-path` and `offset-distance`: Motion Path 1, sections 2.1 to 2.7 and 3. Only a rectangle whose corners have one
+/// radius in px. The rest is what a circle and a rectangle are.
+namespace bvideo.scene
+
+/// `rect()`: CSS Shapes 1, section 3.1. The edges count from the top and the left. None for `auto`, that edge of the holder.
+@derive(Eq, Show)
+pub struct Track { top: Option<Length>, right: Option<Length>, bottom: Option<Length>, left: Option<Length>, radius: f64 }
+
+@derive(Eq, Show)
+pub struct Offset { track: Option<Track>, distance: Length }
+
+/// Nothing for the initial values, because most elements have those.
+priv fn offset_with(track: Option<Track>, distance: Length) -> Vec<Offset> { if track.is_none() && distance == ZERO { [] } else { [Offset { track: track.clone(), distance }] } }
+
+fn Style.track(s: Style) -> Option<Track> { if s.offset.is_empty() { .None } else { s.offset[0].track.clone() } }
+fn Style.distance(s: Style) -> Length { if s.offset.is_empty() { ZERO } else { s.offset[0].distance } }
+
+/// Whether an element has a transform, or the one that comes from its path. An `offset-distance` alone does nothing.
+priv fn is_transformed(s: Style) -> bool { !s.transform.is_empty() || (!s.offset.is_empty() && s.offset[0].track.is_some()) }
+
+/// Boxes such as `content-box`, radii in % and several radii are not read.
+priv fn read_track(mut v: Values, em: f64) -> Option<Track> fails { BadValue } {
+    if v.take_word("none") { return .None }
+    let .Open(name) = v.next()? else { fail BadValue {} }
+    if name != "rect" { fail BadValue {} }
+    let (top, right) = (read_track_edge(mut v, em)?, read_track_edge(mut v, em)?)
+    let (bottom, left) = (read_track_edge(mut v, em)?, read_track_edge(mut v, em)?)
+    let radius = if v.take_word("round") { read_px(mut v, em)? } else { 0.0 }
+    if radius < 0.0 { fail BadValue {} }
+    v.expect(.Close)?
+    .Some(Track { top, right, bottom, left, radius })
+}
+
+priv fn read_track_edge(mut v: Values, em: f64) -> Option<Length> fails { BadValue } { if v.take_word("auto") { .None } else { .Some(read_length(mut v, em)?) } }
+
+/// The smallest radius that is drawn, in px. The exact length of a round corner is not what Chromium has there, and we do
+/// not know why. So the angle is off by more the smaller the corner is: 1.15 degrees at 21.9 px, 0.27 from 50 px on. This
+/// limit was chosen after those numbers, and then tested with new ones: `testdata/offsets.tsv`.
+priv const SMALLEST_RADIUS: f64 = 25.0
+
+/// The left, top, right and bottom edge of a path in a box of this size, and its radius there.
+///
+/// Radii that are too large get smaller together: CSS Backgrounds 3, section 4.5.
+fn Track.edges(t: Track, width: f64, height: f64) -> (f64, f64, f64, f64, f64) {
+    let side: fn(Option<Length>, f64, f64) -> f64 = { l, whole, auto => if l is .Some(length) { length.of(whole) } else { auto } }
+    let (left, top) = (side(t.left, width, 0.0), side(t.top, height, 0.0))
+    let (right, bottom) = (std.f64.max(side(t.right, width, width), left), std.f64.max(side(t.bottom, height, height), top))
+    (left, top, right, bottom, std.f64.min(t.radius, std.f64.min(right - left, bottom - top) / 2.0))
+}
+
+/// A point of a path in a box of this size, and the direction there in degrees.
+///
+/// A path starts at the left end of the upper line and goes on to the right: section 3. It is closed, so a distance goes
+/// around as often as it says: section 2.2.1.
+///
+/// Where two lines meet without a radius, SVG 2, section 9.4, has the direction of the line that begins there. This has
+/// that of the line that ends there, as Chromium does at each of these corners but the first: our own recording,
+/// `testdata/offset-corners.tsv`.
+fn Track.point(t: Track, distance: Length, width: f64, height: f64) -> (f64, f64, f64) {
+    let (left, top, right, bottom, r) = t.edges(width, height)
+    let (across, down, bend) = (right - left - 2.0 * r, bottom - top - 2.0 * r, r * 1.5707963267948966)
+    let whole = 2.0 * (across + down) + 4.0 * bend
+    let rest = if whole > 0.0 { distance.of(whole) % whole } else { 0.0 }
+    if rest < 0.0 { rest += whole }
+    if rest == 0.0 { return (left + r, top, 0.0) }
+    // Each line, the corner behind it, and the middle of the circle of that corner.
+    let turn = 0.0f64
+    for (length, x, y, mx, my) in [(across, left + r, top, right - r, top + r), (down, right, top + r, right - r, bottom - r), (across, right - r, bottom, left + r, bottom - r), (down, left, bottom - r, left + r, top + r)] {
+        if rest <= length {
+            let (s, c) = sin_cos(turn)
+            return (x + rest * c, y + rest * s, turn)
+        }
+        rest -= length
+        if rest <= bend && bend > 0.0 {
+            let at = turn + 90.0 * rest / bend
+            let (s, c) = sin_cos(at)
+            return (mx + r * s, my - r * c, at)
+        }
+        rest -= bend
+        turn += 90.0
+    }
+    (left + r, top, 0.0)
+}
+
+/// Puts what a path does to an element in front of its `transform`: section 2.7, and CSS Transforms 2, section 6. The point
+/// that it turns around, which is that of `transform-origin`, comes to the point of the path. The path lies in the border
+/// box of the element that establishes the containing block: section 2.1.
+priv fn follow_tracks(mut boxes: Vec<LayoutBox>, placed: Vec<Placed>, mut found: Findings) {
+    if !boxes.any({ b => b.style.track().is_some() }) { return }
+    let starts = [(0i64, 0i64) for _ in boxes]
+    // A box, and the one that absolute boxes in it refer to.
+    let next = [(0u64, 0u64)].to_vec()
+    while next.try_pop() is .Some((at, around)) {
+        let around = if holds_absolutes(boxes[at].style) { at } else { around }
+        for child in boxes[at].children.clone() {
+            starts[child] = (starts[at].0 + placed[child].x, starts[at].1 + placed[child].y)
+            next.push((child, around))
+            let s = boxes[child].style.clone()
+            let .Some(track) = s.track() else { continue }
+            let distance = s.distance()
+            let source = boxes[child].source.clone()
+            let holder = if s.position == .Absolute { around } else { at }
+            let px: fn(i64) -> f64 = { n => n.to_f64() / 64.0 }
+            let radius = track.edges(px(placed[holder].width), px(placed[holder].height)).4
+            if radius > 0.0 && radius < SMALLEST_RADIUS {
+                found.error("BV5010", "offset-path", "round corners are supported only from a radius of 25px on, after it is made small enough for the box, because in smaller ones the angle is too far from what Chromium has", source, "Use a larger radius or a larger box, or no radius.")
+                continue
+            }
+            if radius > 0.0 && !(distance is .Percent(_)) && distance != ZERO {
+                found.error("BV5010", "offset-distance", "it is supported only in % on a path with round corners, because a length ends too far away from where Chromium has it", source, "Write it in %.")
+                continue
+            }
+            // The numbers are the largest ones seen in our recordings, not a proven bound.
+            let first = "Chromium shows a new element at the corner of its holder until its style changes once"
+            if radius > 0.0 {
+                found.warning("BV5013", "offset-path", "in a round corner the place may differ by about 0.3 px and the angle by 0.8 degrees, the most that we have seen. $first", source, "Look at the first frame and at the corners.")
+            } else {
+                found.warning("BV5013", "offset-path", first, source, "Look at the first frame.")
+            }
+            let (x, y, degrees) = track.point(distance, px(placed[holder].width), px(placed[holder].height))
+            let (dx, dy) = (px(starts[holder].0 - starts[child].0) + x, px(starts[holder].1 - starts[child].1) + y)
+            let (ox, oy) = (s.origin_x.of(px(placed[child].width)), s.origin_y.of(px(placed[child].height)))
+            let list = [Transform.Translate { x: .Px(dx - ox), y: .Px(dy - oy) }].to_vec()
+            if degrees != 0.0 { list.push(.Rotate(degrees)) }
+            list.append_cloned(s.transform)
+            boxes[child].style.transform = list
+        }
+    }
+}

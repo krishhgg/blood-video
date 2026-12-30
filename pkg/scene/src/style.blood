@@ -239,6 +239,8 @@ pub struct Style {
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF
+    /// `offset-path` and `offset-distance`, at most one.
+    priv offset: Vec<Offset> = []
     /// About transitions and animations. At most one, and none for the initial values, because most elements have those.
     priv motion: Vec<Motion> = []
     /// Whether an animation moves its opacity or its transform, and whether it is the transform. A browser then treats it as

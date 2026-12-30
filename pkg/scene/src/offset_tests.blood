@@ -1,0 +1,116 @@
+namespace bvideo.scene
+
+/// How far elements on a path are from where Chromium has them: how many there are with a radius and without, the
+/// largest distance of the middle, the largest angle, the largest distance of a corner without a radius, and what that was.
+priv fn compare_offsets(file: str) -> (u64, u64, f64, f64, f64, str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
+    let (round, sharp, place, angle, corner) = (0u64, 0u64, 0.0f64, 0.0f64, 0.0f64)
+    let shown = ""
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines() {
+        let part = line.split("\t")
+        let (holder, element) = (part[0].clone(), part[1].clone())
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; left: 0; top: 0; box-sizing: border-box; ${holder.replace("solid", "solid black")}\"><div style=\"position: absolute; box-sizing: border-box; $element\"></div></div>"))?
+        let laid = lay_out(t, [], [], 1280, 720)
+        let size = laid.placed[laid.placed.len() - 1].clone()
+        let painted = paint(move laid, [], [], 1280, 720)
+        assert "$line: ${std.text.join([d.code.clone() for d in painted.found.list], " ")}" == "$line: BV5013"
+        let found: Vec<bvideo.contract.Transform> = []
+        for command in painted.list.commands { if command is .PushTransform { matrix, .. } { found.push(matrix) } }
+        assert found.len() == 1
+        let m = found[0]
+        let (w, h) = (size.width.to_f64() / 64.0, size.height.to_f64() / 64.0)
+        let at: fn(bvideo.contract.Transform, f64, f64) -> (f64, f64) = { m, x, y => (m.a.to_f64() * x + m.c.to_f64() * y + m.e.to_f64(), m.b.to_f64() * x + m.d.to_f64() * y + m.f.to_f64()) }
+        // A box that is turned or scaled is painted from a whole pixel on, as with every transform. The browser is asked
+        // for the place in the layout here, so what was rounded off comes back.
+        let (dx, dy) = (size.x.to_f64() / 64.0 - snap(size.x).to_f64(), size.y.to_f64() / 64.0 - snap(size.y).to_f64())
+        let ours = [(p.0 + dx, p.1 + dy) for p in [at(m, 0.0, 0.0), at(m, w, 0.0), at(m, 0.0, h)]]
+        let theirs: Vec<(f64, f64)> = []
+        for point in part[2].split(" ") {
+            let n = [std.num.parse_f64(v)? for v in point.split(",")]
+            theirs.push((n[0], n[1]))
+        }
+        let far: fn((f64, f64), (f64, f64)) -> f64 = { a, b => ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).sqrt() }
+        if element.contains("round") {
+            round += 1
+            let middle: fn((f64, f64), (f64, f64)) -> (f64, f64) = { a, b => ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0) }
+            place = std.f64.max(place, far(middle(ours[1], ours[2]), middle(theirs[1], theirs[2])))
+            // The angle between the two upper edges, from their cross product and their dot product.
+            let (a, b, c, d) = (ours[1].0 - ours[0].0, ours[1].1 - ours[0].1, theirs[1].0 - theirs[0].0, theirs[1].1 - theirs[0].1)
+            angle = std.f64.max(angle, std.f64.atan2(a * d - b * c, a * c + b * d).abs() * 57.29577951308232)
+        } else {
+            sharp += 1
+            for i in 0..3 {
+                let off = far(ours[i], theirs[i])
+                if off > 0.01 && off > corner { shown = "$off at $i: $line, ours ${ours[i].0} ${ours[i].1}" }
+                corner = std.f64.max(corner, off)
+            }
+        }
+    }
+    (round, sharp, place, angle, corner, shown)
+}
+
+/// These limits were written down before the recording was made. They are for the radii that are drawn, from 25 px on. The exact lengths of the round corners do not fit what
+/// Chromium has there, and we do not know why. A path without a radius fits.
+test "elements on a path are as in Chromium" {
+    provide { std.sys.Host } {
+        let (round, sharp, place, angle, corner, shown) = compare_offsets("offsets.tsv")?
+        assert "$round $sharp" == "400 200"
+        let is_within = place <= 0.5 && angle <= 1.0 && corner <= 0.01
+        assert "place $place angle $angle corner $corner $shown $is_within" == "place $place angle $angle corner $corner  true"
+    }
+}
+
+test "at a corner without a radius an element has the direction of the line that ends there" {
+    provide { std.sys.Host } {
+        let (round, sharp, _, _, corner, _) = compare_offsets("offset-corners.tsv")?
+        assert "$round $sharp ${corner <= 0.01}" == "0 144 true"
+    }
+}
+
+test "offset-path and offset-distance" {
+    let first = styled("offset-path: rect(0 auto auto 0 round 50px); offset-distance: 13%")
+    assert first.track() == .Some(Track { top: .Some(ZERO), right: .None, bottom: .None, left: .Some(ZERO), radius: 50.0 }) && first.distance() == .Percent(13.0)
+    assert styled("offset-path: none; offset-distance: 0").offset == [] && styled("offset-distance: 5px; offset-distance: initial").offset == []
+    assert refusals("offset-anchor: auto; offset-rotate: auto; offset-position: normal; offset-distance: -5px") == []
+    for wrong in ["path(\"M0 0h9\")", "circle()", "inset(0)", "ray(45deg)", "border-box", "rect(0 auto auto 0) content-box", "rect(0 auto auto)", "rect(0 auto auto 0 round 10%)", "rect(0 auto auto 0 round 5px 9px)", "rect(0 auto auto 0 round -1px)", "url(#a)"] { assert "$wrong ${std.text.join(refusals("offset-path: $wrong"), " ")}" == "$wrong BV2002" }
+    // It is an error by itself, with every value.
+    for wrong in ["offset-rotate: 0deg", "offset-rotate: reverse", "offset-anchor: 0 0", "offset-position: auto", "offset: none"] { assert "$wrong ${refusals(wrong) != []}" == "$wrong true" }
+}
+
+test "an element on a path is reported where it can be wrong" {
+    let on: fn(str) -> str = { style => "<div style=\"position: relative; width: 200px; height: 100px\"><div style=\"position: absolute; width: 9px; height: 9px; $style\"></div></div>" }
+    let path = "offset-path: rect(0 auto auto 0 round 40px)"
+    assert painted_reports([], on("$path; offset-distance: 5%"))? == ["BV5013 offset-path"]
+    assert painted_reports([], on(path))? == ["BV5013 offset-path"]
+    // Without a path a distance does nothing.
+    assert painted_reports([], on("offset-distance: 5px"))? == []
+    for wrong in ["5px", "calc(5% + 1px)", "-5px"] { assert painted_reports([], on("$path; offset-distance: $wrong"))? == ["BV5010 offset-distance"] }
+    assert painted_reports([], on("offset-path: rect(0 auto auto 0); offset-distance: 5px"))? == ["BV5013 offset-path"]
+    // The radius in the box counts, not the one that is written.
+    for (box, wanted) in [("width: 200px; height: 50px", "BV5013"), ("width: 200px; height: 49px", "BV5010"), ("width: 0; height: 50px", "BV5013")] {
+        assert "$box ${std.text.join(painted_reports([], "<div style=\"position: relative; $box\"><div style=\"position: absolute; width: 9px; height: 9px; $path; offset-distance: 5%\"></div></div>")?, " ")}" == "$box $wanted offset-path"
+    }
+    assert painted_reports([], on("offset-path: rect(0 auto auto 0 round 24.9px); offset-distance: 5%"))? == ["BV5010 offset-path"]
+    assert first_box("<div>x<span style=\"$path\"></span></div>")?.contains("BV5001")
+}
+
+test "offset-path in keyframes and transitions" {
+    assert codes_with("@keyframes a { from { offset-distance: 0% } to { offset-distance: 100% } }")? == ""
+    assert codes_with("@keyframes a { from { offset-path: rect(0 auto auto 0) } to { offset-path: rect(0 auto auto 0 round 5px) } }")? == "BV2006"
+    let changes: fn(str, str) -> str = { a, b => std.text.join(changes_between(styled(a), styled(b)), " ") }
+    assert changes("offset-distance: 0%", "offset-distance: 5%") == "offset-distance"
+    assert changes("offset-path: rect(0 auto auto 0)", "offset-path: rect(0 auto auto 0 round 5px)") == "offset-path"
+    assert changes("offset-path: none", "offset-path: rect(0 auto auto 0)") == ""
+}
+
+/// The parts of a path one by one, with round numbers: 60 and 20 px of lines and four corners of 10 * pi px.
+test "a point of a path" {
+    let track = Track { top: .None, right: .None, bottom: .None, left: .None, radius: 20.0 }
+    let whole = 160.0 + 40.0 * 3.141592653589793
+    let near: fn((f64, f64, f64), (f64, f64, f64)) -> bool = { a, b => (a.0 - b.0).abs() < 0.0001 && (a.1 - b.1).abs() < 0.0001 && (a.2 - b.2).abs() < 0.0001 }
+    for (px, wanted) in [(0.0f64, (20.0f64, 0.0f64, 0.0f64)), (30.0, (50.0, 0.0, 0.0)), (60.0, (80.0, 0.0, 0.0)), (60.0 + 15.707963267948966, (94.142136, 5.857864, 45.0)), (60.0 + 31.41592653589793 + 10.0, (100.0, 30.0, 90.0)), (whole / 2.0, (80.0, 60.0, 180.0)), (whole - 15.707963267948966, (5.857864, 5.857864, 315.0)), (-15.707963267948966, (5.857864, 5.857864, 315.0))] {
+        assert "$px ${near(track.point(.Px(px), 100.0, 60.0), wanted)}" == "$px true"
+    }
+    assert near(track.point(.Percent(200.0 / 3.0), 90.0, 90.0), track.point(.Percent(-100.0 / 3.0), 90.0, 90.0))
+    assert track.point(.Px(whole), 100.0, 60.0) == (20.0, 0.0, 0.0) && track.point(.Percent(40.0), 0.0, 0.0) == (0.0, 0.0, 0.0)
+}

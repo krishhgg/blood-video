@@ -100,6 +100,9 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
+| `offset-path` | `none`, `rect()` with lengths, `%` and `auto`, also with `round` and one length. See [On a path](#on-a-path). |
+| `offset-distance` | length, `%` |
+| `offset-rotate`, `offset-anchor`, `offset-position` | only `auto`, `auto` and `normal`, which they start with |
 | `color` | colour |
 | `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`, and `font-variant-numeric` to `normal`. |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
@@ -114,6 +117,17 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
 | `overflow-wrap`, `word-wrap` | `normal`, `break-word`. A word that would be broken is reported (BV5001). Not `anywhere`, which also changes the narrowest width of a box. |
+
+## On a path
+
+An element with `offset-path` stands on a line around its holder and is turned with it, by [Motion Path Level 1](https://drafts.fxtf.org/motion-1/). Only `rect()` is supported, as in `rect(0 auto auto 0 round 50px)`. The rectangle lies in the border box of the element that establishes the containing block. The path starts at the left end of its upper line and goes around to the right.
+
+- **Without a radius** the place and the angle are those of Chromium, with an `offset-distance` in `%` or as a length, also below 0% and above 100%. At a corner the element has the direction of the line that ends there. That is our own recording, and differs from SVG 2, section 9.4. Two of 135 recorded elements had the other direction. Their percentage was not an exact number, and lay at the corner only after rounding.
+- **With a radius** we draw exact quarter circles. The lengths that Chromium has for them are a little different, and we do not know why. So the distance has to be in `%`, and a length is BV5010. A radius below 25 px is BV5010 too, because the angle is off by more the smaller the corner is. What counts is the radius after it is made small enough for the box, in each frame. We chose 25 px after the first recordings, in which the angle was up to 1.15 degrees off at a radius of 21.9 px and 0.27 degrees from 50 px on.
+- **The first style change.** Chromium shows a new element at the upper left corner of its holder, not turned, until its own style changes once. We always draw it on the path. So the first frame of a video can differ if the browser draws it before anything moves.
+- Every use has the warning BV5013, because of the last two points.
+
+`offset-distance` can change in keyframes and transitions, and `offset-path` cannot go from one path to another there (BV2006). In a line of text a path is BV5001.
 
 ## Layout
 
@@ -253,6 +267,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
+| An `offset-path` whose radius is below 25 px in its box, or an `offset-distance` that is a length on a path with a radius, see [On a path](#on-a-path) | Use a larger radius, and a distance in `%`. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
@@ -262,6 +277,7 @@ Drawn with the warning BV5013:
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. |
+| An element on an [`offset-path`](#on-a-path) with a radius | From a radius of 25 px on, in 1,157 random elements: up to 0.34 px in the place and 0.76 degrees in the angle. In the last 400 of them, for which the limits of the test were written down before, it was 0.25 px and 0.22 degrees. These are the largest differences that we have seen, and not a proven bound. The pictures of ten such elements are within the limits below. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -341,7 +357,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 71 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
@@ -364,6 +380,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `clips.tsv` has 360 shapes, with what a click on points 3 px apart hits, and 400 shapes between two keyframes. All are as in Chrome. A click counts for a whole pixel, so points less than 0.8 px from an edge are left out.
 
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
+
+`record_offsets.mjs` puts random elements on random paths and records three of their corners, which also say how they are turned. `offsets.tsv` has 600 of them, `offset-corners.tsv` has 144 that stand exactly on a corner or at the start. The limits of the test were written down before these files were recorded, on Linux x86-64.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 
