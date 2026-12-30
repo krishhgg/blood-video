@@ -427,9 +427,9 @@ priv fn read_offset(mut v: Values, em: f64) -> Size fails { BadValue } {
 /// One to four values, for top, right, bottom and left.
 priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) -> Four<T> fails E {
     let a = read(mut v)?
-    let b = if at_value(v) { read(mut v)? } else { a }
-    let c = if at_value(v) { read(mut v)? } else { a }
-    let d = if at_value(v) { read(mut v)? } else { b }
+    let b = if at_side(v) { read(mut v)? } else { a }
+    let c = if at_side(v) { read(mut v)? } else { a }
+    let d = if at_side(v) { read(mut v)? } else { b }
     Four { a, b, c, d }
 }
 
@@ -437,11 +437,12 @@ priv fn at_value(v: Values) -> bool {
     if v.is_empty() { return false }
     match v.tokens[v.at] {
         .Slash | .Comma | .Close => false,
-        // Before the corners of `inset()`.
-        .Word { name, .. } => name != "round",
         _ => true,
     }
 }
+
+/// In `inset()` the word `round` ends the sides.
+priv fn at_side(v: Values) -> bool { at_value(v) && !(v.tokens[v.at] is .Word { name: "round", .. }) }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
     let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?

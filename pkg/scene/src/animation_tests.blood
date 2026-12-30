@@ -152,6 +152,15 @@ test "an animation goes on, stops and starts again as in Chromium" {
     assert opacities(late, 13, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "500 500 500 500 500 500 0 167 333 500 667 833 500"
 }
 
+test "an animation can have the name of a word of another property" {
+    for style in ["animation: round 1s linear", "animation: 1s linear round", "animation-name: round; animation-duration: 1s; animation-timing-function: linear"] {
+        let found = Findings { list: [] }
+        let styles = styles_at("@keyframes round { from { opacity: 0 } to { opacity: 1 } }", style, [500.0], mut found)?
+        assert found.list == []
+        assert [s.opacity for s in styles] == [0.5]
+    }
+}
+
 test "what an animation cannot do is reported" {
     let reports: fn(str, str) -> Vec<str> = { css, style =>
         let found = Findings { list: [] }

@@ -326,6 +326,8 @@ test "shadows, transforms and origins" {
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
+    // A word that ends the sides of `inset()`, but nothing here.
+    assert styled("font-family: Foo round, round").text.families == ["Foo round", "round"]
     assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
     assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
