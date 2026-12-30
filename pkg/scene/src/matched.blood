@@ -232,6 +232,7 @@ priv fn report_notes(styles: bvideo.css.Styles, mut found: Findings) {
             .Import => found.error("BV2008", feature, "a style sheet on another server is not loaded", .None, "Copy the style sheet into the project."),
             .Unread => found.error("BV2012", feature, "this at-rule is not supported", .None, "Remove it."),
             .LayerOrder => found.error("BV2012", feature, "the place of this layer in the order depends on a condition that is not known", .None, "Name all layers in one `@layer` rule at the start."),
+            .Invalid => found.warning("BV2015", feature, "a browser cannot read this value and ignores the declaration", .None, "Correct the value, or remove it."),
             .Dropped => if !is_foreign(n.text) { found.warning("BV2010", feature, "a browser does not know this name and ignores it", .None, "Check the spelling, or remove it.") },
         }
     }

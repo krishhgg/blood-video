@@ -1,0 +1,36 @@
+namespace bvideo.css
+
+/// Whatever is called invalid here, Chromium drops: in a rule, after a `var()` and in a keyframe. The other way around it
+/// need not be so. What Chromium drops and this does not know is still reported as an error.
+test "Chromium drops every value that is invalid here" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (proven, dropped, kept) = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/css/testdata/dropped.tsv")?.lines() {
+            let c = line.split("\t")
+            let is_dropped = c[2] == "earlier" && c[3] == "initial" && c[4] == "earlier" && c[5] == "no"
+            if is_dropped { dropped += 1 } else { kept += 1 }
+            if is_invalid(c[0], c[1]) {
+                proven += 1
+                if !is_dropped { wrong.push(line.clone()) }
+            }
+        }
+        assert std.text.join(wrong, " | ") == ""
+        assert "$proven of $dropped, $kept kept" == "485 of 509, 1030 kept"
+    }
+}
+
+test "a value is not called invalid if in doubt" {
+    for list in [GRADIENTS.to_vec(), NOT_NAMES.to_vec(), REPLACED.to_vec()] { for i in 1..list.len() { assert list[i - 1] < list[i] } }
+    for (name, value) in [("--a", "calc(5px+2px)"), ("width", "calc(var(--a) 5px)"), ("width", "calc(env(a) 5px)"), ("width", "calc(attr(a px) 5px)"), ("width", "calc(--f() 5px)"), ("transition", "var(--a) all infinite"), ("width", "calc(5px\\+2px)"), ("width", "calc(5px, 6px)"), ("content", "\"calc(5px+2px)\""), ("background-image", "url(calc(5px+2px))"), ("color", "rgb(1 2 3 / 5%)"), ("transition-property", "a b"), ("animation", "a 1s infinite b")] {
+        assert "$name: $value ${is_invalid(name, value)}" == "$name: $value false"
+    }
+    assert is_invalid("width", "CALC(5px+2px)") && is_invalid("-webkit-transition", "All 1s Infinite") && is_invalid("background", "red Linear-Gradient(red/5%, blue)")
+}
+
+test "a rule loses only the declaration that a browser drops" {
+    let s = Styles.new(640, 360)
+    s.add("a.css", ".a {\n width: 5px;\n width: calc(5px+2px);\n --x: calc(5px+2px) }\n@keyframes k { from { width: calc(1px 2px); height: 1px } }")
+    assert std.text.join(["${s.text(i).name}: ${s.text(i).value}" for i in 0..s.declarations.len()], "; ") == "box-sizing: border-box; margin: 0; width: 5px; --x: calc(5px+2px)"
+    assert std.text.join(["${n.kind} ${n.text} ${n.sheet}:${n.line}" for n in s.notes], "; ") == "NoteKind.Invalid width: calc(5px+2px) a.css:3; NoteKind.Invalid width: calc(1px 2px) a.css:5"
+}

@@ -74,9 +74,24 @@ These are reported once for a style sheet:
 | BV2008 | `@import`. The bundler puts files of the project in its place, so this is one from another server. |
 | BV2009 | A limit, see below. |
 | BV2010 | A warning: a name that Chromium does not know. Names such as `-moz-…` are left out. |
+| BV2015 | A warning: a value that no browser can read, see [below](#values-that-are-dropped). |
 | BV2012 | `@scope`, `@namespace` and unknown at-rules, an `@property` in a condition that is *not known*, and a layer whose place in the order depends on one. |
 
 `@keyframes`, `@font-face`, `@page` and others that say nothing by themselves are not reported. What uses them is.
+
+## Values that are dropped
+
+A browser leaves out a declaration whose value it cannot read, and goes on. We cannot do the same for everything that we do not read, because a browser may know more. So a value is an error, unless one of these rules proves that no browser reads it. Then it is dropped with the warning BV2015:
+
+| Form | Standard |
+|---|---|
+| Two values in `calc()` with nothing between them, or a `+` or `-` without white space on both sides, such as `calc(5px+2px)` | [CSS Values 4](https://www.w3.org/TR/css-values-4/), section 10.8 |
+| A `/` in a gradient outside of its functions, such as `linear-gradient(red/10%, blue)` | [CSS Images 4](https://www.w3.org/TR/css-images-4/), section 3 |
+| Two names in one part of `transition`, such as `all 1s infinite` | [CSS Transitions 1](https://www.w3.org/TR/css-transitions-1/), section 2.5 |
+
+- **In a rule or a keyframe** an earlier declaration counts again.
+- **With a `var()`** a browser sees it only later. Then the property has its initial or inherited value, and an earlier declaration does not count.
+- **In a `style` attribute without `var()`** it stays an error. React changes only what is new, so the element would keep the value of the frame before.
 
 ## Before and after
 
@@ -164,6 +179,8 @@ The work for one selector grows with its length and the number of elements that 
 `pkg/css/testdata/cases.mjs` has style sheets of eight kinds and short texts with one question each: damaged strings, addresses and brackets, every at-rule in every place, and what a nested rule can start with. `compare.mjs` also breaks them, by chance but the same for each seed. It writes our answer out as a clean sheet and gives this one and the original to Chrome Headless Shell 161.0.8219.4. Both must give the same rules. Every rule and custom property of ours must be in Chromium too, except for the points above, which it counts.
 
 `sheets.jsonl` has the answers for 923 texts, and the tests compare all of them. In longer runs about 130,000 texts had no difference, among them parts of the style sheets of Tailwind CSS, Bootstrap, Bulma and other public packages.
+
+`record_dropped.mjs` records whether Chromium drops a value in a rule, after a `var()` and in a keyframe. `dropped.tsv` has 1,539 values, most of them random. Chromium drops every one that we call invalid. The other way around it need not be so: what we do not prove stays an error.
 
 `selectors.mjs` makes random trees with text, comments and SVG, and random selectors with few names, some of them inside each other and some of them damaged. Every rule sets a custom property, and the computed styles of all elements say where Chromium applied it. A second rule with exactly the specificity that we give has to win if it comes later and to lose if it comes first. `selectors.jsonl` has 100 trees with 2,400 rules. Longer runs with about 260,000 rules, among them those of Bootstrap, Bulma, Pico, KaTeX and Tailwind CSS, had no difference.
 

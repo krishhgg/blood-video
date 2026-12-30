@@ -1,0 +1,95 @@
+/// Values that no browser can read, so that it drops the declaration. A value that is only not supported here must never
+/// be among them. So each form here has its own rule in a standard, and `testdata/dropped.tsv` has what Chromium does.
+namespace bvideo.css
+
+// These lists are sorted, for [[knows]].
+priv const GRADIENTS: [str; 6] = ["conic-gradient", "linear-gradient", "radial-gradient", "repeating-conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient"]
+
+/// The words of `transition` that cannot be the name of a property: CSS Easing Functions 2, section 2, and CSS Transitions
+/// 2, section 2.1.
+priv const NOT_NAMES: [str; 9] = ["allow-discrete", "ease", "ease-in", "ease-in-out", "ease-out", "linear", "normal", "step-end", "step-start"]
+
+/// Functions that other text takes the place of, as with `var()`. What is around them says nothing before that.
+priv const REPLACED: [str; 8] = ["attr", "env", "first-valid", "ident", "if", "inherit", "random-item", "var"]
+
+/// Whether it is proven that a browser drops a declaration with this value. False for a value that still has a `var()`,
+/// for a custom property, and always if in doubt.
+///
+/// - Two values in `calc()` without a `+`, `-`, `*` or `/` between them, or a `+` or `-` without white space on both sides:
+///   CSS Values and Units 4, section 10.8. `5%+20%` is the first of the two, because the sign belongs to the number:
+///   CSS Syntax 3, section 4.3.1. A comment is no white space.
+/// - A `/` in a gradient that is not in another function there: CSS Images 4, section 3.
+/// - Two names in one part of `transition`, such as `opacity 1s infinite`: CSS Transitions 1, section 2.5. One alone can be
+///   the name of a property, also `infinite`.
+pub fn is_invalid(name: str, value: str) -> bool {
+    let is_transition = name == "transition" || name == "-webkit-transition"
+    if is_custom_name(name) || value.contains("\\") || !(is_transition || value.contains("(")) { return false }
+    let .Ok(Tokens { text, list }) = try tokens_of(value) else { return false }
+    let names = [if t.kind == .Function { ascii_lower(text[t.start..t.end - 1]) } else { "" } for t in list]
+    if names.any({ n => knows(REPLACED, n) || n.starts_with("--") }) || list.any({ t => is_bad(t) || t.kind == .Semicolon || t.kind == .Marker }) { return false }
+    if is_transition && has_two_names(text, list) { return true }
+    for i in 0..list.len() {
+        if names[i] == "calc" && is_wrong_sum(text, list, i + 1, list[i].pair) { return true }
+        if knows(GRADIENTS, names[i]) && has_slash(text, list, i + 1, list[i].pair) { return true }
+    }
+    false
+}
+
+/// Whether two values stand together here, or a sign without white space. Brackets inside count too, but not functions.
+priv fn is_wrong_sum(text: str, list: Vec<Token>, from: u64, end: u64) -> bool {
+    // Whether the last thing was a value, and whether white space came after it.
+    let (is_after_value, is_apart) = (false, false)
+    let i = from
+    while i < end {
+        let t = list[i]
+        let written: str = text[t.start..t.end].clone()
+        if t.kind == .Space { is_apart = true } else if t.kind == .Number || t.kind == .Word || t.kind == .Function || (t.kind == .Open && written == "(") {
+            if is_after_value { return true }
+            if t.kind == .Open && is_wrong_sum(text, list, i + 1, t.pair) { return true }
+            if t.kind == .Open || t.kind == .Function { i = t.pair }
+            is_after_value = true
+            is_apart = false
+        } else if t.kind == .Other && (written == "+" || written == "-") {
+            if !(is_after_value && is_apart && has_space(list, i + 1, end)) { return true }
+            is_after_value = false
+        } else if t.kind == .Other && (written == "*" || written == "/") {
+            is_after_value = false
+        } else if t.kind != .Comment {
+            // Nothing else is known here.
+            return false
+        }
+        i += 1
+    }
+    false
+}
+
+/// Whether white space comes before the next thing that is no comment.
+priv fn has_space(list: Vec<Token>, from: u64, end: u64) -> bool {
+    for t in list[from..end] { if t.kind != .Comment { return t.kind == .Space } }
+    false
+}
+
+priv fn has_slash(text: str, list: Vec<Token>, from: u64, end: u64) -> bool {
+    let i = from
+    while i < end {
+        let t = list[i]
+        if t.kind == .Other && text[t.start..t.end] == "/" { return true }
+        i = if t.kind == .Open || t.kind == .Function { t.pair + 1 } else { i + 1 }
+    }
+    false
+}
+
+priv fn has_two_names(text: str, list: Vec<Token>) -> bool {
+    let count = 0u64
+    let i = 0u64
+    while i < list.len() {
+        let t = list[i]
+        if t.kind == .Comma { count = 0 }
+        if t.kind == .Word && !knows(NOT_NAMES, ascii_lower(text[t.start..t.end])) {
+            count += 1
+            if count == 2 { return true }
+        }
+        i = if t.kind == .Open || t.kind == .Function { t.pair + 1 } else { i + 1 }
+    }
+    false
+}
