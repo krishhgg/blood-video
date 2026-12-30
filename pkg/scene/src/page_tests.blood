@@ -232,9 +232,9 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
                 let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
                 wanted = .Some((n[0], n[1], n[2], n[3]))
             }
-            // Chromium rounds some shares the other way, so 1/32 px is allowed.
+            // Chromium rounds some places the other way, so 1/64 px is allowed.
             let off = miss(got[k], wanted) ?? 1000000.0
-            if off > 2.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
+            if off > 1.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
             worst = std.f64.max(worst, off)
         }
         if worst > 0.0 { inexact += 1 }
@@ -250,7 +250,7 @@ test "random blocks are as in Chromium" {
 test "what is outermost in a composition is in a column as in Chromium" {
     // Refused are `align-content` 13 times, `align-self` 6, `flex-wrap` in a column 5, a margin in % and an image next
     // to text, all as docs/css.md lists them. In 10 layouts a box is 1/64 px off.
-    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 10) }
+    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 7) }
     // A component can also return nothing. Text needs a font, which nothing around it gives.
     assert page("", 640, 360, [], true)? == ([], []) && page("The river", 640, 360, [], true)? == ([], ["BV4004"])
 }
@@ -290,8 +290,12 @@ test "random flex boxes are as in Chromium" {
     provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
 }
 
+test "flex items share what is left in the whole units of Chromium" {
+    provide { std.sys.Host } { assert compare("flex-rounding.txt")? == (0, 0) }
+}
+
 test "layouts with every other word are as in Chromium" {
-    provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
+    provide { std.sys.Host } { assert compare("words.txt")? == (51, 5) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {
