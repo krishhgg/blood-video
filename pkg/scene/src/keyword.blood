@@ -183,6 +183,8 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "box-shadow" => to.shadows = from.shadows.clone(),
         "transform" => to.transform = from.transform.clone(),
+        "offset-path" => to.offset = offset_with(from.track(), to.distance()),
+        "offset-distance" => to.offset = offset_with(to.track(), from.distance()),
         "transform-origin" => {
             to.origin_x = from.origin_x
             to.origin_y = from.origin_y
@@ -206,12 +208,12 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 98] = [
+priv const EVERY: [str; 100] = [
     "color", "-webkit-text-fill-color", "-webkit-text-stroke-color", "-webkit-text-stroke-width", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "overflow-wrap", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "aspect-ratio", "container-type", "container-name", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin", "offset-path", "offset-distance",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 

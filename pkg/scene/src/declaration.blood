@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 52] = [
+priv const WITHOUT_EFFECT: [(str, str); 55] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -32,6 +32,7 @@ priv const WITHOUT_EFFECT: [(str, str); 52] = [
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
+    ("offset-anchor", "auto"), ("offset-position", "normal"), ("offset-rotate", "auto"),
     ("outline", "none"), ("outline-style", "none"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
@@ -307,6 +308,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "transform" => c.style.transform = read_transforms(mut v, em)?,
+        "offset-path" => c.style.offset = offset_with(read_track(mut v, em)?, c.style.distance()),
+        "offset-distance" => c.style.offset = offset_with(c.style.track(), read_length(mut v, em)?),
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
             c.style.origin_x = x

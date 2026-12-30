@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>path-beams-large</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <script>
+      // Chromium leaves a new element where a holder without a size would have it, until its style changes once.
+      addEventListener("load", () => {
+        for (const { style } of document.querySelectorAll("#root div div")) {
+          const distance = style.offsetDistance;
+          style.offsetDistance = "7px";
+          document.body.getBoundingClientRect();
+          style.offsetDistance = distance;
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 50px; top: 50px; width: 220px; height: 250px; border: 1px solid #d8d2c4; border-radius: 10px; background-color: #ffffff">
+        <div style="position: absolute; width: 100px; height: 100px; background-image: linear-gradient(to left, #ffaa40, #9c40ff, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 100px); offset-distance: 18.4%"></div>
+      </div>
+      <div style="position: absolute; left: 370px; top: 40px; width: 210px; height: 270px; border: 1px solid #d8d2c4; border-radius: 10px; background-color: #ffffff; overflow: hidden">
+        <div style="position: absolute; width: 200px; height: 200px; background-image: linear-gradient(to left, #c0566a, #18282e, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 200px); offset-distance: 63.7%"></div>
+      </div>
+    </div>
+  </body>
+</html>
