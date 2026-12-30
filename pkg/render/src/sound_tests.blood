@@ -70,12 +70,12 @@ priv fn little(n: u32) -> Vec<u8> { [((n >> (8 * i)) & 0xFF).to_u8() for i in 0u
 /// A WAV file with one channel, a second long, in which every sample is a half.
 priv fn half_loud() -> Vec<u8> {
     let out = std.bytes.of_str("RIFF")
-    out.append(little(96036))
-    out.append(std.bytes.of_str("WAVEfmt "))
+    out.push_bytes(little(96036))
+    out.push_bytes(std.bytes.of_str("WAVEfmt "))
     // 16 bytes: PCM, one channel, 48,000 samples and 96,000 bytes a second, two bytes with 16 bits for each.
-    for n in [16u32, 0x00010001, 48000, 96000, 0x00100002] { out.append(little(n)) }
-    out.append(std.bytes.of_str("data"))
-    out.append(little(96000))
+    for n in [16u32, 0x00010001, 48000, 96000, 0x00100002] { out.push_bytes(little(n)) }
+    out.push_bytes(std.bytes.of_str("data"))
+    out.push_bytes(little(96000))
     for _ in 0u64..48000 { out.push(0); out.push(0x40) }
     out
 }
