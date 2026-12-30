@@ -1,12 +1,27 @@
 // What stands in for a function or class of the browser that does not exist here. Packages look for one while they load, as in
 // `typeof window.fetch` or `!!document.createElement`, to find out where they are, and most never use it. A look gives what it gives in a
 // browser, and every use is reported with the name.
-import { isPagePart } from "./environment.ts";
+import { isPagePart, only } from "./environment.ts";
 import { refuse } from "./problem.ts";
 
 const known = new Map<string, object>();
 const standIns = new WeakSet<object>();
 export const isStandIn = (value: unknown): boolean => standIns.has(value as object);
+
+let isElement: (value: unknown) => boolean = () => false;
+/** element.ts cannot be imported here, because it needs environment.ts, which needs this. */
+export const knowElements = (given: typeof isElement): void => void (isElement = given);
+
+/** The few that can be made. */
+const MAKES: Record<string, () => object> = {
+  // Only a canvas can show what is in a path, and there is none. Packages try addPath() while they load.
+  Path2D: () =>
+    only("Path2D", {
+      addPath(other: unknown): void {
+        if (Object(other) !== other || !isPagePart(other as object)) throw new TypeError("addPath() needs a Path2D");
+      },
+    }, "there is no canvas that could draw it", "Use an <svg> with a <path>."),
+};
 
 /** The same one each time, because `window.fetch === fetch`. */
 export function missingFunction(name: string, why: string, fix: string): object {
@@ -15,7 +30,9 @@ export function missingFunction(name: string, why: string, fix: string): object 
   const report = (use: string) => refuse("browserGlobal", use, why, fix);
   const part = (key: string | symbol) => `${name}${typeof key === "symbol" ? `[${key.description}]` : `.${key}`}`;
   // https://webidl.spec.whatwg.org/#es-interfaces: an object is one of a class only if the browser made it. What we made may be one.
-  const isOne = (value: unknown): boolean => (isPagePart(value as object) || isStandIn(value) ? report(`instanceof ${name}`) : false);
+  // An element behind a ref knows whether it is of HTML or SVG, but not the class of its tag. https://dom.spec.whatwg.org/#interface-element
+  const isOne = (value: unknown): boolean =>
+    isPagePart(value as object) || isStandIn(value) || (isElement(value) && /^EventTarget$|Element$/.test(name)) ? report(`instanceof ${name}`) : false;
   const made: object = new Proxy(function () {}, {
     get(target, key) {
       if (key === "name") return name.slice(name.lastIndexOf(".") + 1);
@@ -27,7 +44,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
       return report(part(key));
     },
     apply: () => report(`${name}()`),
-    construct: () => report(`new ${name}()`),
+    construct: () => (Object.hasOwn(MAKES, name) ? MAKES[name]!() : report(`new ${name}()`)),
     has: (_, key) => report(part(key)),
     set: (_, key) => report(`${part(key)} =`),
     defineProperty: (_, key) => report(`${part(key)} =`),
