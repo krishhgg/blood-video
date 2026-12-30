@@ -9,7 +9,9 @@ Package {
         Dep { name: "bvideo.render", allow_ffi: true, caps: [.Fs, .Stdio, .Scheduler] }
         Dep { name: "bvideo.video_file", allow_ffi: true, caps: [.Fs] }
     ]
+    test_deps: [Dep { name: "bvideo.mp4" }]
     // For `std.Unsafe`, which the calls to Apple need.
     ffi: Ffi {}
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    test_caps: [.Clock, .Env, .Fs, .Process, .Stdio, .Scheduler]
 }

@@ -57,7 +57,7 @@ priv fn watch(o: Options, folder: str, stop: bvideo.render.Stop, calls: bvideo.e
     while !over.load(.SeqCst) {
         let signal = std.sys.Signals.wait(signals, .Some(TICK_NS)) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
         if signal.is_some() { stop.ask() }
-        end_if_stuck(o, folder, calls)
+        end_if_stuck(o, folder, calls, bvideo.encode_mac.awake_ms())
     }
 }
 
