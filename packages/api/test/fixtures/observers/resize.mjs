@@ -1,4 +1,5 @@
-// What a ResizeObserver tells, written down before the first run of record.mjs. The scenes run in Chrome with react-dom, and in the tests here.
+// What a ResizeObserver tells, written down before the first run of record.mjs. Three answers of Chrome were different from what we had
+// taken from the specification, and are marked with "Chrome". The scenes run in Chrome with react-dom, and in the tests here.
 // https://drafts.csswg.org/resize-observer/#html-event-loop, "gather active observations" and "broadcast active observations"
 import { createElement as h, useEffect, useRef } from "react";
 
@@ -29,12 +30,13 @@ export const RESIZE = {
     },
     expected: [["a 0 0 10 5, b 0 0 7 7"], [], ["a 0 0 20 5"], []],
   },
-  "nothing for an empty element, until it has a size": {
+  // Chrome. The specification starts with a size of 0 x 0, so an empty element would not be told.
+  "the first call has an empty element too": {
     scene: ({ frame, say }) => {
       const [box] = useWatch(say, ["a", "b"]);
       return h("div", null, box("a", px(0, 0)), box("b", px(10, 10, { display: frame < 1 ? "none" : "block" })));
     },
-    expected: [[], ["b 0 0 10 10"], []],
+    expected: [["a 0 0 0 0, b 0 0 0 0"], ["b 0 0 10 10"], []],
   },
   "a width without a height is a size": {
     scene: ({ say }) => {
@@ -79,7 +81,8 @@ export const RESIZE = {
     },
     expected: [["a 0 0 10 10, b 0 0 3 3", "a 0 0 10 30"], ["b 0 0 3 4"]],
   },
-  "to watch it again, with the same box or another": {
+  // Chrome. By the specification, both times would begin anew.
+  "to watch it again does nothing with the same box, and begins anew with another": {
     scene: ({ frame, say }) => {
       const [box, refs, observer] = useWatch(say, ["a", "b"]);
       useEffect(() => {
@@ -88,7 +91,7 @@ export const RESIZE = {
       });
       return h("div", null, box("a", px(10, 10)), box("b", px(7, 7)));
     },
-    expected: [["a 0 0 10 10, b 0 0 7 7"], ["a 0 0 10 10"], ["a 0 0 10 10"], []],
+    expected: [["a 0 0 10 10, b 0 0 7 7"], [], ["a 0 0 10 10"], []],
   },
   "not any more": {
     scene: ({ frame, say }) => {
@@ -118,7 +121,6 @@ export const RESIZE = {
     },
     expected: [["first: a 0 0 10 10", "job", "second: b 0 0 7 7"], []],
   },
-  // disconnect() also empties the list of what is to be told, and unobserve() does not.
   "an observer that stops a later one": {
     scene: ({ say }) => {
       const later = useRef(null);
@@ -129,6 +131,7 @@ export const RESIZE = {
     },
     expected: [["first: a 0 0 10 10"], []],
   },
+  // Chrome. By the specification, only disconnect() empties the list of what is to be told.
   "an observer that takes the element from a later one": {
     scene: ({ say }) => {
       const later = useRef(null);
@@ -137,7 +140,17 @@ export const RESIZE = {
       later.current = [refs, observer];
       return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)));
     },
-    expected: [["first: a 0 0 10 10", "second: b 0 0 7 7"], []],
+    expected: [["first: a 0 0 10 10"], []],
+  },
+  "an observer that takes one of two elements from a later one": {
+    scene: ({ say }) => {
+      const later = useRef(null);
+      const [box] = useWatch((text) => { say(`first: ${text}`); const [refs, observer] = later.current; observer.current.unobserve(refs.current.b); }, ["a"]);
+      const [other, refs, observer] = useWatch((text) => say(`second: ${text}`), ["b", "c"]);
+      later.current = [refs, observer];
+      return h("div", null, box("a", px(10, 10)), other("b", px(7, 7)), other("c", px(8, 8)));
+    },
+    expected: [["first: a 0 0 10 10", "second: c 0 0 8 8"], []],
   },
   // There is no new layout between two calls, unless the project asks for a size. The element is as deep as the first, so the change waits.
   "an observer that changes the element of a later one": {
