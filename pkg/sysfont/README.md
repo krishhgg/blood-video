@@ -25,7 +25,7 @@ The answer can name a font that our font code cannot read, such as one with CFF 
 
 Chrome can draw an installed font differently from the same file as a web font. It moves the edges of the letters towards whole pixels (hinting) if fontconfig says so (`hintstyle`), and `--font-render-hinting=none` does not change that for installed fonts. We always draw without hinting. The warning BV4011 says so.
 
-Measured with one line of text in DejaVu Serif at 56 px, in Chrome 161 on Linux arm64 with `hintslight`: 1,281 pixels were more than 40 of 255 off, and the largest difference was 245. With `hintnone` in the settings of fontconfig none was, and the largest difference was 12. Other fonts and sizes are not measured.
+Measured with `testdata/hinting.mjs`: one page with four lines of PT Serif, 13 to 56 px, in Chrome 161 on Linux x86-64 and arm64. With `hintnone` in the settings of fontconfig the installed font gave the same bytes as the web font. With `hintslight`, 2,550 pixels were more than 40 of 255 off, and the largest difference was 255. The widths of the lines were the same in all three. Another font, DejaVu Serif, was so too in one line at 56 px on arm64. `hintmedium` and `hintfull` are not measured.
 
 ## The rules
 
