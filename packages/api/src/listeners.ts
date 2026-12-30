@@ -49,8 +49,9 @@ export interface Listeners {
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
 
 /**
- * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isRunning` says for window and document whether the modules
- * have loaded, and is null for an element. `hasImages` is true for document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isRunning` says for window and
+ * document whether the modules have loaded, and is null for an element. `hasImages` is true for document: the `load` of an image passes
+ * through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
  */
 export function quietListeners(report: (part: string, why: string) => never, isRunning: (() => boolean) | null, hasImages = false): Listeners {
   const heard = HEARD_BY[isRunning === null ? "element" : hasImages ? "document" : "window"];

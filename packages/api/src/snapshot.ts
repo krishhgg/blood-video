@@ -27,9 +27,12 @@ const isEffect = (value: unknown): boolean => isObject(value) && "create" in val
 export function snapshot(top: Fiber): unknown[] | null {
   const out: unknown[] = [];
   const inside: object[] = [];
+  /** Asked before anything is copied. */
+  const hasRoom = (more: number) => !(isTooLarge ||= out.length + more > MOST);
+  let isTooLarge = false;
 
   function add(value: unknown, sameInstance: boolean): void {
-    if (out.length > MOST) return;
+    if (!hasRoom(1)) return;
     if (typeof value === "function") return void out.push(FUNCTION); // A component makes new ones each time it runs.
     if (!isObject(value)) return void out.push(value);
     if (inside.includes(value)) return void out.push(LOOP, inside.length - inside.indexOf(value));
@@ -38,19 +41,20 @@ export function snapshot(top: Fiber): unknown[] | null {
     inside.pop();
   }
   function addObject(value: object, sameInstance: boolean): void {
-    const all = (kind: string, items: Iterable<unknown>) => {
-      const list = [...items];
-      out.push(kind, list.length);
-      for (const item of list) add(item, sameInstance);
+    const all = (kind: string, size: number, items: () => Iterable<unknown>) => {
+      if (!hasRoom(size)) return;
+      out.push(kind, size);
+      for (const item of items()) add(item, sameInstance);
     };
     if (isPagePart(value)) return void out.push(value);
     if (value instanceof Date) return void out.push("date", Date.prototype.getTime.call(value));
-    if (value instanceof Map) return all("map", [...Map.prototype.entries.call(value)].flat());
-    if (value instanceof Set) return all("set", Set.prototype.values.call(value));
-    if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return all("numbers", value as unknown as Iterable<unknown>);
+    if (value instanceof Map) return all("map", value.size * 2, () => [...Map.prototype.entries.call(value)].flat());
+    if (value instanceof Set) return all("set", value.size, () => Set.prototype.values.call(value));
+    if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return all("numbers", (value as Uint8Array).length, () => value as Uint8Array);
     const prototype: unknown = Object.getPrototypeOf(value);
     // What is in an instance of a class is its own business. Reading it could run code of the project.
     if (!Array.isArray(value) && prototype !== null && prototype !== Object.prototype) return void out.push(sameInstance ? value : INSTANCE);
+    if (Array.isArray(value) && !hasRoom(value.length)) return;
     const found = Object.getOwnPropertyDescriptors(value) as Record<string, PropertyDescriptor>;
     const names = Object.keys(found);
     out.push(Array.isArray(value) ? "array" : "object", names.length);
@@ -77,7 +81,7 @@ export function snapshot(top: Fiber): unknown[] | null {
     for (let child = fiber.child; child !== null; child = child.sibling) visit(child);
   }
   visit(top);
-  return out.length > MOST ? null : out;
+  return isTooLarge ? null : out;
 }
 
 export const isSameSnapshot = (one: readonly unknown[] | null, other: readonly unknown[] | null): boolean => one !== null && other !== null && one.length === other.length && one.every((value, index) => Object.is(value, other[index]));
