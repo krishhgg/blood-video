@@ -1,15 +1,16 @@
 namespace bvideo.scene
 
 /// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
-/// `warnings` is how many warnings there have to be.
-priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: u64) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+/// `warnings` are the codes and features of the warnings that there have to be.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: str) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
     let Painted { list, found, .. } = paint(move laid, images, faces, width, height)
     for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
-    if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
+    let warned = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+    if warned != warnings { return .Err("the warnings $warned") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
     for (path, bytes) in files {
         if path.ends_with(".png") {
@@ -167,7 +168,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
         // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "decorations" || name.starts_with("border-widths") { 1 } else { 0 })? {
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
