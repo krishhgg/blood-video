@@ -161,11 +161,11 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         return
     }
     if n.text == "img" || made[0].style.display != .Inline {
-        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Give it `display: block` or `display: flex`, and put the text beside it in an element of its own.")
+        b.found.error("BV5001", "${shown_name(n)} among text", "only text and inline elements can be in a line of text", n.source, "Give it `display: block` or `display: flex`, and put the text beside it in an element of its own.")
         return
     }
     if made[0].style.position != .Static || made[0].style.margin != ZERO_SIZES || made[0].style.padding != ZERO_LENGTHS || made[0].style.border != NO_BORDERS {
-        b.found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
+        b.found.error("BV5001", "margin, padding, border or position of inline ${shown_name(n)}", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
     }
     if made[0].style.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")

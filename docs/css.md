@@ -276,7 +276,7 @@ In a browser they run by a clock. An animation takes the time of the video inste
 - **BV2006 names what is left out:** `font-size`, `display`, custom properties and `all` in a keyframe, different values of `background-image`, transforms that do not fit together, `animation-composition` other than `replace`, animations of the page around the video, and `@keyframes` of which one with the same name is in a condition that is not known. A property or a value that is not supported elsewhere is not in a keyframe either.
 - An element whose `opacity` or `transform` is animated is painted as one group from its start to its end, also where the value does nothing.
 
-`moves.jsonl` has 1,140 animations with what Chromium computes at 4 to 16 times each: timing, easing, keyframes and pairs of values for 27 properties. 1,006 of them give the same 10,705 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64.
+`moves.jsonl` has 1,140 animations with what Chromium computes at 4 to 16 times each: timing, easing, keyframes and pairs of values for 27 properties. 1,006 of them give the same 10,705 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64, and the same scripts gave the same files on x86-64.
 
 `transitions.jsonl` has 1,546 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
 

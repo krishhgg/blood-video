@@ -29,6 +29,10 @@ priv struct Matches {
     /// initial one: CSS Values and Units Level 4, section 6.1.1.
     is_root: bool = false
     now: Now = Now { before: Map.new(), values: Map.new() }
+    /// The tree of this frame with a node for each `::before` and `::after`, if it has any.
+    with_parts: Option<Tree> = .None
+    /// For each place that only this tree has: the element that the part belongs to, and whether it is an `::after`.
+    part_owners: Vec<(u64, bool)> = []
 }
 
 priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }
@@ -62,12 +66,26 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
     let c = bvideo.css.Cascader.new()
     let done = try {
         read_page(styles, page, outside, width, height, mut c, mut m, mut found)?
+        let parts: Vec<NewPart> = []
         for (place, at) in pairs {
-            let winners = look_at(t.node(place), m.inner_lists.contains(place), at, styles, page, mut c)?
+            let n = t.node(place)
+            let winners = look_at(n, m.inner_lists.contains(place), at, styles, page, mut c)?
             keep_texts(styles, winners, mut m.texts)
             keep_frame_values(styles, winners, t.node(place), place, at, mut c, mut m)?
+            for (content, part) in [(winners.before, bvideo.css.Pseudo.Before), (winners.after, bvideo.css.Pseudo.After)] {
+                // Recorded: these two have no parts.
+                if content.is_none() || n.text == "img" || n.text == "br" { continue }
+                let w = c.look_part(styles, page, at, part)?
+                keep_texts(styles, w, mut m.texts)
+                if read_content(w, m, n.source, mut found) is .Some(text) {
+                    // Only this function reads it.
+                    w.wins.retain({ win => !(win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content") })
+                    parts.push(NewPart { owner: place, part, text, winners: move w })
+                }
+            }
             m.elements[place] = winners
         }
+        if !parts.is_empty() { add_parts(t, parts, mut m) }
         true
     } catch {
         bvideo.css.TooMuchWork { .. } => false,
@@ -75,6 +93,51 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
     if !done { found.error("BV2009", "style sheets", "it takes too long to find the rules for the elements of this frame", .None, "Use shorter selectors, or fewer elements.") }
     m
 }
+
+/// A `::before` or `::after` that a frame has. `text` is what its `content` says.
+priv struct NewPart { owner: u64, part: bvideo.css.Pseudo, text: str, winners: bvideo.css.Winners }
+
+/// The text of a `::before` or `::after`, or none if there is no such box: CSS Generated Content 3, section 2.
+priv fn read_content(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Option<str> {
+    let content: Option<(str, u64)> = .None
+    for win in w.wins {
+        if win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content" { content = .Some(((win.value ?? d.value).clone(), i)) }
+    }
+    if content is .Some((value, i)) && !(value.trim().lower() is "none" | "normal" | "initial" | "unset") {
+        if bvideo.css.strings_of(value) is .Some(text) { return .Some(text) }
+        if m.texts.lookup(i) is .Some(d) {
+            found.error("BV2002", rule_text(bvideo.css.SheetText { value, ..d.clone() }), "only text in quotes is supported for `content`", source, "Use text in quotes, or an element of its own.")
+        }
+        return .None
+    }
+    // There is no box, but a rule that is not certain could still make one.
+    let doubts = [d for d in w.doubts if m.texts.lookup(d.declaration) is .Some(text) && text.name == "content"]
+    report_doubts(bvideo.css.Winners { wins: [], doubts }, m, source, mut found)
+    .None
+}
+
+/// Makes the tree with these parts. A `::before` is the first child of its element and an `::after` the last one, and
+/// both are like a `<span>` with one text.
+priv fn add_parts(t: Tree, parts: Vec<NewPart>, mut m: Matches) {
+    let new = t.clone()
+    // The last place was for the page around the video.
+    m.elements.truncate(t.nodes.len())
+    for p in parts {
+        let owner = new.nodes[p.owner]
+        let (tag, source) = (owner.text.clone(), owner.source.clone())
+        let place = new.add_child(p.owner, new_node(0, .Element, "#${match p.part { .Before => "before", .After => "after" }} of <$tag>", source), p.part == .Before)
+        m.elements.push(bvideo.css.Winners { wins: p.winners.wins.clone(), doubts: p.winners.doubts.clone() })
+        m.part_owners.push((p.owner, p.part == .After))
+        if p.text.is_empty() { continue }
+        let _ = new.add_child(place, new_node(0, .Text, p.text, .None), false)
+        m.elements.push(no_winners())
+        m.part_owners.push((p.owner, p.part == .After))
+    }
+    m.with_parts = .Some(move new)
+}
+
+/// What to call an element in a report: `<div>`, or `::before of <div>`.
+priv fn shown_name(n: Node) -> str { if n.text.starts_with("#") { "::${n.text[1..]}" } else { "<${n.text}>" } }
 
 priv fn look_at(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
     c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img")?
@@ -143,7 +206,7 @@ priv fn report_doubts(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.c
         match doubt.why {
             .Condition => found.error("BV2012", "${shortened(text.condition ?? "")} (${text.sheet}:${text.line})", "it is not known whether this holds in a video, and `${shortened(on_one_line(text.selector))}` in it might change this element", source, "Move the rule out of it, or remove it."),
             .Selector => found.error("BV2011", rule_text(text), "it is not known whether this selector matches this element", source, "Use a simpler selector, such as a class."),
-            .PseudoElement => found.error("BV2011", rule_text(text), "`::before`, `::after`, `::first-letter` and `::first-line` are not supported", source, "Use an element of its own instead."),
+            .PseudoElement => found.error("BV2011", rule_text(text), "`::first-letter` and `::first-line` are not supported, and `::before` and `::after` only for elements of the video", source, "Use an element of its own instead."),
         }
     }
 }

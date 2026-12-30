@@ -5,10 +5,12 @@
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] variables > pkg/scene/testdata/variables.jsonl
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] conditions > pkg/scene/testdata/conditions.jsonl
 //   node pkg/scene/testdata/record_cascade.mjs [count] [seed] embedded > pkg/scene/testdata/embedded.jsonl
+//   node pkg/scene/testdata/record_cascade.mjs [count] [seed] parts > pkg/scene/testdata/parts.jsonl
 //
 // The second one has custom properties, `var()` and `@property` nearly everywhere, and the third one several style
 // sheets with `@layer`, `@media` and `@supports`. In the last one some of these are in `<style>` elements among the
-// others, whose text is in the line. The window has the size 0 there, because it is not displayed.
+// others, whose text is in the line. "parts" has rules for `::before` and `::after`, and for each such box its element,
+// its text and its values. The window has the size 0 there, because it is not displayed.
 //
 // Each line has the style sheets, the elements of the video (the place of the parent or null, the tag, class, id and
 // inline style), and for each element all computed values that a plain element with the same tag does not have, and
@@ -46,6 +48,11 @@ const PROPERTIES = {
   overflow: ["hidden", "visible"], opacity: ["0.5", "20%", "1"], background: ["red", "none", "linear-gradient(red, blue)"], "background-color": COLORS, "background-image": ["none", "linear-gradient(90deg, #111, #222 30%)"],
   "box-shadow": ["1px 2px 3px red", "none", "0 0 4px"], "-webkit-box-shadow": ["5px 5px blue"], transform: ["scale(2)", "translate(10%, 2px)", "none"], "transform-origin": ["0 0", "left"], "-webkit-transform": ["rotate(30deg)"],
 };
+const parts = process.argv[4] === "parts";
+// These need `computedStyleMap()`, which a part does not have.
+if (parts) for (const name of Object.keys(PROPERTIES)) if (name.includes("transform")) delete PROPERTIES[name];
+const CONTENTS = ['""', '""', '"a b"', "'c'", '"\\201C"', '"d" "e"', '"\\66 g\\"" /* h */', "none", "normal", "initial", "var(--t)", 'var(--u, "i")', "revert-layer", "unset"];
+const TEXTS = ['--t: "j"', "--t: none", '--u: "k"', "--t: initial", '--u: ""'];
 /** Lengths in `--a`, `--b` and `--c`, colours in `--d`, and lists in `--e`, so that most values can be read in the end. */
 const variables = process.argv[4] === "variables";
 const LENGTH_NAMES = ["--a", "--b", "--c"];
@@ -81,6 +88,8 @@ const WORDS = ["inherit", "initial", "unset", "revert", "revert-layer", "INHERIT
 const property = (some) => (chance(70) ? one(some) : one(NAMES));
 const declaration = (some, inline) => {
   if (variables && chance(90)) return `${one([custom, used])()}${!inline && chance(15) ? " !important" : ""}`;
+  if (parts && !inline && chance(12)) return `content: ${one(CONTENTS)}${chance(15) ? " !important" : ""}`;
+  if (parts && chance(8)) return one(TEXTS);
   if (chance(2)) return `all: ${one(WORDS)}`;
   const name = property(some);
   const value = chance(14) ? one(WORDS) : one(PROPERTIES[name]);
@@ -88,7 +97,10 @@ const declaration = (some, inline) => {
 };
 const list = (some, most, inline) => Array.from({ length: 1 + pick(most) }, () => declaration(some, inline)).join("; ");
 const simple = () => one([".a", ".a", ".b", ".b", ".c", "#x", "#y", "div", "p", "span", "h1", "strong", "*", ".a.b", "p.a", "[id]", ":where(.a)", ":is(.b, #y)", ":not(.c)", "body", "html", ":root"]);
-const selector = () => one([simple, simple, simple, () => `${simple()} ${simple()}`, () => `${simple()} > ${simple()}`, () => `${simple()}, ${simple()}`])();
+const PARTS = ["::before", "::before", "::after", ":before", ":AFTER", "::first-letter"];
+const with_part = (text) => (parts && chance(65) && !/^(body|html|:root)$/.test(text) ? `${text === "*" && chance(50) ? "" : text}${one(chance(97) ? PARTS.slice(0, 5) : PARTS)}` : text);
+const last = () => with_part(simple());
+const selector = () => one([last, last, last, () => `${simple()} ${last()}`, () => `${simple()} > ${last()}`, () => `${last()}, ${last()}`])();
 const rule = (some) => {
   const inner = chance(15) ? `; ${one(["&", "& &", "&.a", ".b", "> *"])} { ${list(some, 2)} }${chance(50) ? ` ${list(some, 2)}` : ""}` : "";
   return `${selector()} { ${list(some, 4)}${inner} }`;
@@ -124,6 +136,7 @@ const cases = Array.from({ length: count }, () => {
   });
   const css = Array.from({ length: 2 + pick(7) }, () => rule(some));
   if (variables) css.push(...(chance(40) ? [registered()] : []), ...(chance(70) ? [SHOWN] : []));
+  if (parts) css.push(...Array.from({ length: 1 + pick(3) }, () => `${one([".a", ".b", "div", "p", ""])}${one(["::before", "::after"])} { content: ${one(CONTENTS)}; ${list(some, 3)} }`));
   if (conditions) return { css: Array.from({ length: 1 + pick(3) }, sheet), nodes };
   return { css: [css.join("\n")], nodes };
 });
@@ -132,13 +145,13 @@ const browser = await launch();
 const page = await browser.newPage();
 // In a frame that is not displayed nothing is laid out, so that a `%` stays as it is.
 const around = ('<!doctype html><html lang="en"><style>* { box-sizing: border-box } :where(body) { margin: 0 }</style><body style="background: transparent"><div id="video-container"><div id="remotion-canvas" style="width: 640px; height: 360px; display: flex; background-color: transparent"><div style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div></body></html>');
-const lines = await page.evaluate(({ cases, around }) => {
+const lines = await page.evaluate(({ cases, around, withParts }) => {
   const frame = document.body.appendChild(document.createElement("iframe"));
   frame.style.display = "none";
   const document_ = frame.contentDocument;
   document_.write(around);
   document_.close();
-  const getComputedStyle = (e) => frame.contentWindow.getComputedStyle(e);
+  const getComputedStyle = (e, part) => frame.contentWindow.getComputedStyle(e, part);
   const sides = ["top", "right", "bottom", "left"];
   const all = [
     "color", "font-size", "font-weight", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
@@ -147,9 +160,9 @@ const lines = await page.evaluate(({ cases, around }) => {
     "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
   ];
   const host = document_.querySelector("body > div > div > div");
-  const values = (e) => {
-    const style = getComputedStyle(e);
-    return all.map((name) => (name.startsWith("transform") ? e.computedStyleMap().get(name).toString() : style.getPropertyValue(name).replace(/^flow-(start|end)$/, "flex-$1")));
+  const values = (e, part) => {
+    const style = getComputedStyle(e, part);
+    return all.map((name) => (name.startsWith("transform") && !part ? e.computedStyleMap().get(name).toString() : style.getPropertyValue(name).replace(/^flow-(start|end)$/, "flex-$1")));
   };
   return cases.map((one) => {
     const plain = one.nodes.map(({ tag }) => {
@@ -177,10 +190,23 @@ const lines = await page.evaluate(({ cases, around }) => {
       const changes = style.position === "absolute" || (up.display === "flex");
       return values(e).map((v, k) => (all[k] === "display" ? (changes && v !== "none" ? "display: ?" : `display: ${v}`) : v === plain[i][k] && !/^margin-/.test(all[k]) ? "" : `${all[k]}: ${v}`)).filter(Boolean).join("; ");
     });
+    // What a part has without rules is what a `span` has.
+    const span = host.appendChild(document_.createElement("span"));
+    for (const s of sheets) s.disabled = true;
+    const usual = values(span);
+    for (const s of sheets) s.disabled = false;
+    span.remove();
+    const found = !withParts ? {} : { parts: made.flatMap((e, of) => ["::before", "::after"].flatMap((part) => {
+      const style = getComputedStyle(e, part);
+      if (style.content === "none" || style.content === "normal") return [];
+      const changes = style.position === "absolute" || getComputedStyle(e).display === "flex";
+      const seen = values(e, part).map((v, k) => (all[k] === "display" ? (changes && v !== "none" ? "display: ?" : `display: ${v}`) : all[k].startsWith("transform") || (v === usual[k] && !/^margin-/.test(all[k])) ? "" : `${all[k]}: ${v}`)).filter(Boolean).join("; ");
+      return [{ of, part, content: style.content, values: seen }];
+    })) };
     host.replaceChildren();
     for (const s of sheets) s.remove();
-    return JSON.stringify({ ...one, values: out });
+    return JSON.stringify({ ...one, values: out, ...found });
   });
-}, { cases, around });
+}, { cases, around, withParts: parts });
 await browser.close();
 console.log(lines.join("\n"));

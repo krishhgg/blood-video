@@ -20,6 +20,8 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "p" => [("display", "block"), ("margin-top", "1em"), ("margin-bottom", "1em")],
         // The one around the video. No element of a project can have this name, so its own `<body>` stays an error.
         "#body" => [("display", "block"), ("margin", "8px")],
+        // The parts of an element, see `add_parts`.
+        name if name.starts_with("#before") || name.starts_with("#after") => [],
         "address" => [("display", "block"), ("font-style", "italic")],
         "pre" => [("display", "block"), ("font-family", "monospace"), ("margin-top", "1em"), ("margin-bottom", "1em"), ("white-space", "pre")],
         "blockquote" | "figure" => [("display", "block"), ("margin", "1em 40px")],
