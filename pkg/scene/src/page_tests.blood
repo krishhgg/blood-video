@@ -49,8 +49,20 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
 }
 
 /// The inline elements with blocks in them. A browser gives them a box around the letters of the text and the blocks,
-/// and ours is around the lines. Nothing shows either, so these boxes are not compared. What is in them is.
-priv fn split_elements(laid: Laid) -> Vec<u64> { [b.place for b in laid.boxes if b.holds_blocks] }
+/// and ours is around the lines. Nothing shows either, so these boxes are not compared. What is in them is. This fails if
+/// one shows: if it has text at any depth, and a background, a shadow or a border.
+priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
+    let has_text = Vec.filled(laid.boxes.len(), false)
+    for i in 0..laid.boxes.len() {
+        let at = laid.boxes.len() - 1 - i
+        let b = laid.boxes[at]
+        if !b.holds_blocks { continue }
+        has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
+        let s = style_of(t.node(b.place), TextStyle {}, mut Findings { list: [] })
+        assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
+    }
+    [b.place for b in laid.boxes if b.holds_blocks]
+}
 
 /// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
 /// document. None for an element without a box.
@@ -214,7 +226,7 @@ test "the layout pages are as in Chromium" {
             assert got.len() == wanted.elements.len()
             let spots = spots_of(t, laid)
             let places = [p for p in in_order(t) if is_element(t, p)]
-            let split = split_elements(laid)
+            let split = split_elements(t, laid)
             for i in 0..got.len() {
                 let e = wanted.elements[i]
                 // Not only within half a pixel, but exact.
@@ -547,6 +559,51 @@ test "the work grows evenly with blocks in inline elements" {
     provide { std.sys.Host } {
         let fonts = faces()?
         for one in ["<span><div>a</div></span>", "<span>a<div>b</div>c</span><div>d</div>"] { assert_grows_evenly(fonts, "width: 90px", one)? }
+    }
+}
+
+test "each element is looked at once for the blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for inside in ["a<div>b</div>", "<div>b</div>", "<div>b</div>a", "<div></div><span></span><div></div>"] {
+            for level in ["<span>", "<span><i></i>", "a<span>"] {
+                let steps: Vec<u64> = []
+                for count in [120u64, 240] {
+                    let t = Tree.new()
+                    t.apply(operations("<div style=\"font-family: 'PT Serif'\">${repeated(level, count)}$inside${repeated("</span>", count)}</div>"))?
+                    let b = build(t, [], fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                    assert b.holders.steps >= count
+                    steps.push(b.holders.steps)
+                }
+                assert steps[1] * 10 <= steps[0] * 23
+            }
+        }
+    }
+}
+
+test "what an inline element has is not lost if its text is in an element inside of it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Without a block in it, nothing is refused.
+        for html in ["<span style=\"background: yellow\"><b>text</b></span>", "a <span style=\"background-color: yellow; padding: 2px 6px\"><b>text</b> b</span> c"] {
+            assert page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1.is_empty()
+        }
+        for (style, with_text, without) in [
+            ("background-color: red", true, false), ("background-color: red; border-radius: 4px", true, false), ("background-image: linear-gradient(red, blue)", true, false), ("box-shadow: 0 0 3px red", true, false)
+            ("border: 1px solid red", true, true), ("padding: 0 1px", true, true), ("font-size: 30px", true, false), ("line-height: 3", true, false), ("text-align: right", true, false), ("vertical-align: top", true, false)
+            // These have no box to show, or hold for the blocks too.
+            ("border-radius: 4px", false, false), ("opacity: 0.5", false, false), ("color: red", false, false)
+        ] {
+            for (before, after) in [("", ""), ("<span>", "</span>"), ("<span><span>", "</span></span>"), ("<span><div>c</div><span>", "</span></span>")] {
+                for (outer, end) in [("", ""), ("<span>", "</span>")] {
+                    for (inside, wanted) in [("a<div>b</div>", with_text), ("<div>b</div>a", with_text), ("<div>b</div><img src=\"lantern.png\" />", with_text), ("<div>b</div>", without), ("<div>b<span>a</span></div>", without)] {
+                        let html = "$outer<span style=\"$style\">$before$inside$after</span>$end"
+                        let codes = page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1
+                        assert "$html ${std.text.join(codes, " ")}" == "$html ${if wanted { "BV5001" } else { "" }}"
+                    }
+                }
+            }
+        }
     }
 }
 

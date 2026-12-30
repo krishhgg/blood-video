@@ -130,7 +130,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         if style.display == .None { continue }
         if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
         if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, place) {
-            let has_text = holds_line(mut b.holders, t, place, style.text.spaces)
+            let has_text = holds_line(mut b.holders, t, place, style.text)
             style = as_block(move style, b.boxes[around].style.text, has_text, n.source, mut b.found)
             holders.push(place)
         }

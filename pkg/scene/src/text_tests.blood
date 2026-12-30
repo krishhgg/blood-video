@@ -42,7 +42,7 @@ priv fn keeps_spaces(laid: Laid, node: u64) -> bool {
 priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fails { std.Malformed, std.Overflow } {
     let got = [if b is .Some((x, y, w, h)) { "$x,$y,$w,$h" } else { "-" } for b in boxes_of(t, laid)]
     let wanted = [w.clone() for w in boxes.split(" ")]
-    let split = split_elements(laid)
+    let split = split_elements(t, laid)
     let element = 0u64
     for place in in_order(t) {
         if !is_element(t, place) { continue }
@@ -281,9 +281,9 @@ test "spaces and line feeds that white-space keeps are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
 }
 
-/// 59 of them have something that is reported.
+/// 61 of them have something that is reported.
 test "blocks in inline elements are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("blocks-in-elements.txt")? == (394, 59, 0) }
+    provide { std.sys.Host } { assert compare_texts("blocks-in-elements.txt")? == (394, 61, 0) }
 }
 
 /// 5 of them have something that is reported.

@@ -2,8 +2,15 @@
 /// lines of its own. Such an element is laid out like a block, if that is the same.
 namespace bvideo.scene
 
-/// What is known about the inline elements: whether each has a block in it, in the flow.
-priv struct Holders { known: Vec<Option<bool>> = [] }
+/// What is known about the inline elements: whether each has a block in it, in the flow. Then also whether it has
+/// something for a line in it, outside of its blocks, and what is at its start and its end.
+priv struct Holders {
+    known: Vec<Option<bool>> = []
+    lines: Vec<Option<bool>> = []
+    edges: Vec<(Option<Edge>, Option<Edge>)> = []
+    /// How many children were looked at for `lines` and `edges`.
+    steps: u64 = 0
+}
 
 /// Whether a child is out of the way of lines and blocks: `display: none`, or an absolute box.
 priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Absolute }
@@ -54,39 +61,51 @@ priv enum Edge {
 }
 
 /// What there is at the start of an inline element with blocks in it, or with `is_last` at its end. `around` is the
-/// text of the block around it.
+/// text of the block around it, which is the same for all such elements in it. Each element is looked at once.
 priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: TextStyle, around: TextStyle, spaces: KeptSpaces, is_last: bool) -> Edge {
+    if h.edges.is_empty() { h.edges = Vec.filled(t.nodes.len(), (Option<Edge>.None, Option<Edge>.None)) }
     let ignored = Findings { list: [] }
-    let at = place
-    let text = own.clone()
-    let has_strut = !is_same_height(text, around)
+    // The elements on the way down, and whether an empty piece of each makes a line higher.
+    let way: Vec<(u64, bool)> = []
+    let (at, text) = (place, own.clone())
+    let end = Edge.Block
     while true {
+        let known = if is_last { h.edges[at].1 } else { h.edges[at].0 }
+        if known is .Some(edge) {
+            end = edge
+            break
+        }
+        way.push((at, !is_same_height(text, around)))
         let children = t.children(at)
         if is_last { children.reverse() }
         let next: Option<u64> = .None
         for child in children {
+            h.steps += 1
             let n = t.node(child)
             if n.kind == .Text {
-                if has_effect(n.text, spaces, false) { return .Line }
-                continue
+                if !has_effect(n.text, spaces, false) { continue }
+                end = .Line
+                break
             }
             let s = style_of(n, text, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) { continue }
-            if !is_inline_element(n, s) {
-                if s.display.is_in_line() { return .Line }
-                break
-            }
-            if !holds_block(mut h, t, child) { return .Line }
-            next = .Some(child)
-            text = s.text.clone()
+            if is_inline_element(n, s) && holds_block(mut h, t, child) {
+                next = .Some(child)
+                text = s.text.clone()
+            } else if s.display.is_in_line() { end = .Line }
             break
         }
         let .Some(child) = next else { break }
-        if !is_same_height(text, around) { has_strut = true }
         at = child
     }
-    if has_strut { .Strut } else { .Block }
+    // What is at the end of the way holds for all, but an empty piece only for those around it.
+    way.reverse()
+    for (element, has_strut) in way {
+        if end == .Block && has_strut { end = .Strut }
+        if is_last { h.edges[element].1 = .Some(end) } else { h.edges[element].0 = .Some(end) }
+    }
+    end
 }
 
 /// Whether both make a line equally high, with the baseline at the same place.
@@ -94,18 +113,37 @@ priv fn is_same_height(a: TextStyle, b: TextStyle) -> bool {
     a.size == b.size && a.families == b.families && a.weight == b.weight && a.italic == b.italic && a.line_height == b.line_height
 }
 
-/// Whether there is text or something else for a line right in this element, or in elements without a block.
-priv fn holds_line(mut h: Holders, t: Tree, place: u64, spaces: KeptSpaces) -> bool {
+/// Whether there is text or something else for a line in this element, at any depth, but not in its blocks. It has a
+/// part around each such line. `own` is its text style. Each element is looked at once.
+priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: TextStyle) -> bool {
+    if h.lines.is_empty() { h.lines = Vec.filled(t.nodes.len(), .None) }
+    if h.lines[place] is .Some(known) { return known }
     let ignored = Findings { list: [] }
-    for child in t.children(place) {
-        let n = t.node(child)
-        if n.kind == .Text {
-            if has_effect(n.text, spaces, false) { return true }
+    // The elements on the way down, each with the children that are left and its text style.
+    let open: Vec<(u64, Vec<u64>, TextStyle)> = [(place, t.children(place), own.clone())]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        if open[last].1.is_empty() {
+            h.lines[open[last].0] = .Some(false)
+            open.truncate(last)
             continue
         }
-        let s = style_of(n, TextStyle {}, mut ignored)
-        ignored.list.clear()
-        if !is_no_flow(s) && s.display.is_in_line() && !(is_inline_element(n, s) && holds_block(mut h, t, child)) { return true }
+        let child = open[last].1.pop() ?? break
+        h.steps += 1
+        let n = t.node(child)
+        let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.spaces, false) } else {
+            let s = style_of(n, open[last].2, mut ignored)
+            ignored.list.clear()
+            if is_no_flow(s) || !s.display.is_in_line() { continue }
+            if is_inline_element(n, s) && holds_block(mut h, t, child) {
+                if h.lines[child].is_none() { open.push((child, t.children(child), s.text.clone())) }
+                h.lines[child] == .Some(true)
+            } else { true }
+        }
+        if is_line {
+            for (at, _, _) in open { h.lines[at] = .Some(true) }
+            return true
+        }
     }
     false
 }
