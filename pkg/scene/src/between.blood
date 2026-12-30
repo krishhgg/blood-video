@@ -22,6 +22,8 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         }
         if !is_same { fail BadValue {} }
     }
+    // What these make of `currentcolor` changes with it, and a keyframe keeps only the result.
+    if colors_move && (a.mixes_current || b.mixes_current) && name != "color" && (name.ends_with("color") || name == "box-shadow") { fail BadValue {} }
     match name {
         // What `em` means in all other values would change too.
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
@@ -162,8 +164,8 @@ priv fn whole_weight(weight: f64) -> u32 {
 priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) fails { BadValue } {
     let color = s.text.color
     if color != old {
-        // A gradient does not keep which of its colours that was.
-        if has_stop(s, old) { fail BadValue {} }
+        // A gradient does not keep which of its colours that was, and no colour keeps that it was made from this one.
+        if has_stop(s, old) || s.mixes_current { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }

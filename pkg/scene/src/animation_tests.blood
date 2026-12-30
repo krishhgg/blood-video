@@ -179,6 +179,11 @@ test "what an animation cannot do is reported" {
     assert reports("@keyframes a { to { color: #fff } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: color"]
     assert reports("@keyframes a { from { background-color: #fff } to { background-color: #000 } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: background-color"]
     assert reports("@keyframes a { from { background-color: #fff } to { background-color: #000 } }", "animation: a 1s") == []
+    // A part of the text colour, which changes.
+    let half = "background-color: color-mix(in srgb, currentcolor 50%, transparent)"
+    assert reports("@keyframes a { from { color: #000 } to { color: #fff } }", "animation: a 1s; $half") == ["BV2006 @keyframes a: color"]
+    assert reports("@keyframes a { from { color: #000 } to { color: #fff; $half } }", "animation: a 1s") == ["BV2006 @keyframes a: background-color"]
+    assert reports("@keyframes a { to { top: 0 } }", "animation: a 1s; $half") == []
     // It never runs, so nothing in it counts.
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
 }

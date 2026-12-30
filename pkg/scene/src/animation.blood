@@ -180,7 +180,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         if !done { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: $name", "the values between these keyframes are not supported", source, "Give the keyframes values of the same kind, or compute them from useCurrentFrame().") }
         if !s.motion[0].moved.contains(name) { s.motion[0].moved.push(name.clone()) }
     }
-    if (try { renew_colors(mut s, old, old_wide)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a gradient with `currentcolor` cannot change with this animation", source, "Write the colours into the gradient.") }
+    if (try { renew_colors(mut s, old, old_wide)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a gradient or a mixed colour with `currentcolor` cannot change with this animation", source, "Write the colours out, without `currentcolor`.") }
 }
 
 /// What a keyframe says for this element.
