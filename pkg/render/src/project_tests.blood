@@ -142,6 +142,16 @@ test "a script of up to 16 MiB opens and runs" {
     }
 }
 
+test "a project reads the props of the render while it loads" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(r#"[{ id: "A", width, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str("const { width = 8 } = JSON.parse(bloodVideo.inputProps); $script"), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20), ("{}", 8)] { assert p.composition(props, .Some("A"))?.width == width }
+    }
+}
+
 test "a bundle that changed is refused, with the name of the file" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
