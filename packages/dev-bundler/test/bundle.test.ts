@@ -1249,6 +1249,37 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
   assert.deepEqual(await found({ ...use("types"), ...npmPackage("types", { "index.js": development }), ...reactIs("react-is", "16.13.1") }), []);
 });
 
+test("the major version of React decides, also of an odd version, which is not shown", async (t) => {
+  const withReact = (version: unknown) => run(installSample(tempFolder(t), { "node_modules/react/package.json": JSON.stringify({ name: "react", version }) }));
+  for (const [version, shown] of [["19.2.0-canary-abcdef12-20251201", "19"], ["19.2.0+build.1", "19"], ["19.9.0", "19.9.0"]]) {
+    const result = succeeded(await withReact(version));
+    assert.deepEqual([result.diagnostics, result.react.project], [[], shown], version);
+  }
+  for (const [version, feature] of [["18.3.0-canary-abcdef12-20251201", "react 18"], ["18.3.1", "react 18.3.1"], ["190.1.0+a", "react 190"], ["x19.1.0", "react of an unknown version"], [19, "react of an unknown version"]] as const) {
+    const { ok, diagnostics } = await withReact(version);
+    assert.deepEqual([ok, diagnostics.map((one) => [one.code, one.feature])], [false, [["BV1015", feature]]], String(version));
+  }
+});
+
+test("what the API package brings along may read import.meta.env too", async (t) => {
+  const api = tempFolder(t);
+  cpSync(apiPackage, api, { recursive: true });
+  const reads = "export const mode = import.meta.env?.MODE;\n";
+  const same = (folder: string) => npmPackage(folder, { "index.js": reads }, { name: "inner", type: "module" });
+  write(api, { ...npmPackage("outer", { "index.js": 'export { mode } from "inner";\n' }, { type: "module" }), ...same("outer/node_modules/inner") });
+  for (const name of readdirSync(join(repository, "node_modules"))) if (!existsSync(join(api, "node_modules", name))) symlinkSync(join(repository, "node_modules", name), join(api, "node_modules", name));
+  write(api, { "src/setup.ts": `${readFileSync(join(api, "src/setup.ts"), "utf8")}\nimport { mode } from "outer";\nObject.assign(globalThis, { outerMode: mode });\n` });
+  const found = async (files: Files) => succeeded(await run(installSample(tempFolder(t), files), { apiPackage: api })).diagnostics.map((one) => [one.severity, one.code, one.message.split(",")[0], one.source?.file]);
+  const own = "blood-video:npm/outer/node_modules/inner";
+  assert.deepEqual(await found({}), [["warning", "BV1010", 'the package "inner" reads this', `${own}/index.js`]]);
+  // The project may have the same package. No path of this machine is shown.
+  const twins = await found({ ...same("inner"), "src/index.ts": 'import { mode } from "inner";\nconsole.log(mode);\n' });
+  assert.deepEqual(twins.map((one) => one.slice(2)).sort(), [
+    [`the package "inner" in ${own} reads this`, `${own}/index.js`],
+    ['the package "inner" in node_modules/inner reads this', "node_modules/inner/index.js"],
+  ]);
+});
+
 test("wrong entries and roots are errors", async (t) => {
   const root = installSample(tempFolder(t));
   for (const options of [{ root: join(root, "public") }, { root: join(root, "gone") }, { entry: join(root, "src") }, { entry: join(root, "gone.ts") }]) {
