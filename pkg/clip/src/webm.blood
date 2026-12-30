@@ -21,6 +21,8 @@ priv const STEP: u64 = 47
 priv const MAX_HEADER: u64 = 1_048_576
 /// Most elements in a file. A clip of a million pictures has far fewer, with its sound.
 priv const MAX_ELEMENTS: u64 = 20_000_000
+/// Most sound tracks.
+priv const MAX_SOUNDS: u64 = 64
 /// Times stay below this many ticks, so that no sum of them is too large.
 priv const MAX_TICKS: u64 = 1_000_000_000_000_000
 
@@ -303,7 +305,11 @@ priv fn WebmReader.read_tracks(mut r: WebmReader, b: [u8]) -> () fails { Error }
         let parts = elements_in(entry)?
         let (track, kind) = (value(entry, parts, 0xd7, 0)?, value(entry, parts, 0x83, 0)?)
         if track == 0 { fail damaged("the list of tracks") }
-        if kind == 2 { r.sounds.push(track) }
+        if kind == 2 {
+            // Every block is looked up in this list.
+            if r.sounds.len() == MAX_SOUNDS { fail other("a WebM file with more than $MAX_SOUNDS sound tracks") }
+            r.sounds.push(track)
+        }
         if kind != 1 { continue }
         videos += 1
         if videos > 1 { fail other("a file with several picture tracks") }

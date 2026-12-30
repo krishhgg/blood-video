@@ -75,7 +75,7 @@ No element takes colours from a WebM file yet: those of VP9 clips were not recor
 
 ## Limits
 
-1,000,000 pictures, 256 MiB for the index, and 139,264 blocks of 16 by 16 for a picture, which is the largest frame of any level in table A-1 of H.264. A WebM file may have 20 million elements, and 1 MiB for each of its two headers. Each count is compared with the size of its box before memory is taken. There is no recursion.
+1,000,000 pictures, 256 MiB for the index, and 139,264 blocks of 16 by 16 for a picture, which is the largest frame of any level in table A-1 of H.264. A WebM file may have 20 million elements, 64 sound tracks, and 1 MiB for each of its two headers. Each count is compared with the size of its box before memory is taken. There is no recursion.
 
 ## Tests
 

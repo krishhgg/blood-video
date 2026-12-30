@@ -157,6 +157,39 @@ test "a WebM file that contradicts itself, or says what we cannot show, is refus
     assert webm_refusal(join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], put([0x1f, 0x43, 0xb6, 0x75], []))])).starts_with("damaged: the list of tracks")
 }
 
+test "a size that is not known ends at the next cluster, at another part of the file or at its end" {
+    let first = join([put([0xe7], [0]), put([0xa3], block(0, 128, KEY))])
+    let second = join([put([0xe7], [50]), put([0xa3], block(0, 0, NEXT))])
+    let whole = made([], [], [])
+    // Everything up to the segment, which gets no size, and then clusters without one.
+    let start = whole.view_of()[0..12].to_vec()
+    start.push_bytes([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])
+    start.push_bytes(whole.view_of()[24..whole.len()])
+    let open = [0x1fu8, 0x43, 0xb6, 0x75, 0xff]
+    let cues = put([0x1c, 0x53, 0xbb, 0x6b], [0, 0, 0])
+    let all = join([start, open.to_vec(), first, cues.clone(), open.to_vec(), second, cues])
+    let info = read_webm(all)?
+    assert [p.start for p in info.pictures] == [0, 50]
+    // A block of unknown size has no end.
+    let endless = all.clone()
+    endless.push_bytes([0xa3, 0xff, 0x81, 0, 60, 0])
+    assert webm_refusal(endless) == "damaged: an element without a size"
+}
+
+test "sizes in a file are only claims" {
+    // 4096 terabytes for the header, and a header of 2 MiB that is really there.
+    let whole = made([], [], [two()])
+    let claim = whole.clone()
+    // The size of `Info` starts after the EBML header, the segment and four bytes of its own name.
+    for i in 0..6u64 { claim[24 + 4 + 2 + i] = 255 }
+    assert webm_refusal(claim) == "damaged: the end of the file, which is missing"
+    assert webm_refusal(made([], put([0xec], Vec.filled<u8>(2_097_152, 0)), [two()])) == "a WebM file with a header of more than a megabyte"
+    let tracks: Vec<u8> = []
+    for i in 0..65u8 { tracks.append_cloned(put([0xae], join([put([0xd7], [i + 2]), put([0x83], [2])]))) }
+    let many = join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], put([0x16, 0x54, 0xae, 0x6b], tracks))])
+    assert webm_refusal(many) == "a WebM file with more than 64 sound tracks"
+}
+
 test "the stream and the container can contradict each other about colours" {
     assert says([put([0x55, 0xb9], [2])])? == .Contradiction
     let .Says(c) = says([put([0x55, 0xb1], [9]), put([0x55, 0xbb], [9])])? else { assert false; return }
