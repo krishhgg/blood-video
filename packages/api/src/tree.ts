@@ -127,6 +127,26 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
   }
   return out;
 }
+/**
+ * Whether what differs between the first two pictures of a frame would also differ if no listener was called, as in the last two. Only a text
+ * whose numbers rise by the same step each time counts. A listener was called after the first two and not after the third, so what it counts gives
+ * uneven steps. If it cannot be told, the answer is no.
+ */
+export function countsByItself(first: readonly unknown[], second: readonly unknown[], third: readonly unknown[], fourth: readonly unknown[]): boolean {
+  const all = [first, second, third, fourth];
+  if (all.some(({ length }) => length !== first.length)) return false;
+  return first.every((value, at) => Object.is(value, second[at]) || hasEvenSteps(all.map((picture) => picture[at])));
+}
+function hasEvenSteps(values: readonly unknown[]): boolean {
+  if (!values.every((value) => typeof value === "string")) return false;
+  const [pattern, ...others] = values.map((text) => text.replace(/\d+/g, "0"));
+  if (others.some((other) => other !== pattern)) return false;
+  const numbers = values.map((text) => (text.match(/\d+/g) ?? []).map(Number));
+  return numbers[0]!.every((_, at) => {
+    const [a, b, c, d] = numbers.map((list) => list[at]!) as [number, number, number, number];
+    return Number.isSafeInteger(d) && b - a === d - c && c - b === d - c;
+  });
+}
 const TEXT_NODE = Symbol("text");
 const END = Symbol("end");
 
