@@ -59,7 +59,7 @@ test("6000 random texts, and 6000 that were made after the code was finished", (
 });
 test("the language decides nothing in Chrome, so there is no warning here", () => {
   assert.ok(Object.values(seen.languages).every(Boolean));
-  for (const language of [undefined, "de", ["ja", "en"]]) assert.equal([...new Intl.Segmenter(language).segment("né")].length, 2);
+  for (const language of [undefined, "de", "und", ["ja", "en"]]) assert.equal([...new Intl.Segmenter(language).segment("né")].length, 2);
   assert.deepEqual(takeNoted(), []);
 });
 test("the parts of a text", () => {
@@ -75,8 +75,9 @@ test("the parts of a text", () => {
 });
 test("what is not supported is named, and wrong values are errors as in a browser", () => {
   const refused: [run: () => unknown, feature: string][] = [
-    [() => new Intl.Segmenter("en", { granularity: "word" }), 'granularity "word" of Intl.Segmenter()'], [() => new Intl.Segmenter("en", { granularity: "sentence" }), 'granularity "sentence" of Intl.Segmenter()'],
-    [() => segmenter.segment("a \u0915"), "Intl.Segmenter().segment() of a text with U+0915"], [() => segmenter.segment("\u0b95\u0bbf"), "Intl.Segmenter().segment() of a text with U+0BBF"],
+    [() => new Intl.Segmenter("en", { granularity: "word" }).segment("a"), 'Intl.Segmenter().segment() with the granularity "word"'], [() => new Intl.Segmenter("en", { granularity: "sentence" }).segment("a"), 'Intl.Segmenter().segment() with the granularity "sentence"'],
+    [() => segmenter.segment("a \u0995"), "Intl.Segmenter().segment() of a text with U+0995"], [() => segmenter.segment("\u0b95\u0bbf"), "Intl.Segmenter().segment() of a text with U+0BBF"],
+    [() => new Intl.Segmenter("en-u-ca-buddhist"), 'Intl.Segmenter() for "en-u-ca-buddhist"'],
     [() => segmenter.resolvedOptions(), "Intl.Segmenter().resolvedOptions"], [() => Intl.Segmenter.supportedLocalesOf("en"), "Intl.Segmenter.supportedLocalesOf"],
   ];
   for (const [run, feature] of refused) assert.throws(run, (error: Error) => refusalOf(error)?.code === "BV3007" && refusalOf(error)?.feature === feature);

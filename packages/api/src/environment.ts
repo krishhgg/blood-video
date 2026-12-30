@@ -511,14 +511,20 @@ interface Segment {
 function Segmenter(locales?: unknown, options?: unknown): object {
   if (new.target === undefined) throw new TypeError("Constructor Intl.Segmenter requires 'new'");
   // The language decides nothing here, so none is needed, and there is no warning. In Chrome it is the same, see test/observed-graphemes.json.
-  getCanonicalLocales(locales);
+  for (const code of Array.isArray(locales) ? (locales as unknown[]) : locales === undefined ? [] : [locales]) {
+    if (typeof code !== "string" || !/^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?$/i.test(code)) refuse("browserGlobal", `${SEGMENTER} for ${typeof code === "string" ? `"${code}"` : typeof code}`, "only simple language codes are supported", 'Use a code such as "en" or "pt-BR", or none.');
+  }
   if (options !== undefined && Object(options) !== options) throw new TypeError("Incorrect options information provided");
   const { localeMatcher = "best fit", granularity = "grapheme" } = (options ?? {}) as Record<string, unknown>;
   for (const [name, value, known] of [["localeMatcher", localeMatcher, ["lookup", "best fit"]], ["granularity", granularity, ["grapheme", "word", "sentence"]]] as const) {
     if (!(known as readonly string[]).includes(String(value))) throw new RangeError(`Value ${String(value)} out of range for Intl.Segmenter options property ${name}`);
   }
-  if (String(granularity) !== "grapheme") refuse("browserGlobal", `granularity "${String(granularity)}" of ${SEGMENTER}`, 'only "grapheme" is supported', "Split the text yourself, or pass the parts in as a prop.");
-  return only(SEGMENTER, { segment: (text?: unknown) => segmentsOf(String(text)) }, "only segment() is supported here", "Use segment().");
+  const segment = (text?: unknown) => {
+    // Some projects make one at the top of a file and never use it in the film, so only the use is an error.
+    if (String(granularity) !== "grapheme") refuse("browserGlobal", `${SEGMENTER}.segment() with the granularity "${String(granularity)}"`, 'only "grapheme" is supported', "Split the text yourself, or pass the parts in as a prop.");
+    return segmentsOf(String(text));
+  };
+  return only(SEGMENTER, { segment }, "only segment() is supported here", "Use segment().");
 }
 function segmentsOf(input: string): object {
   const feature = `${SEGMENTER}.segment()`;

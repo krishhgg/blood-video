@@ -5,8 +5,8 @@ import { refuse } from "./problem.ts";
 
 const EXTEND = String.raw`\p{Grapheme_Extend}\p{Emoji_Modifier}`;
 const JOINER = String.raw`\u200d`;
-/** What stays with the character before it. The two letters of Thai and Lao at the end are named in table 2 of the report. */
-const TRAILING = String.raw`[${EXTEND}${JOINER}\u0e33\u0eb3]`;
+/** What stays with the character before it. Two letters of Thai and Lao are named in table 2 of the report, then the marks of Devanagari with a width of their own. */
+const TRAILING = String.raw`[${EXTEND}${JOINER}\u0e33\u0eb3\u0903\u093b\u093e-\u0940\u0949-\u094c\u094e\u094f]`;
 const PICTURE = String.raw`\p{Extended_Pictographic}`;
 
 /** Korean syllables are in the order of the Unicode Standard, section 3.12: every 28th one has no last consonant. */
@@ -15,19 +15,24 @@ function korean(): string {
   const open = `[${Array.from({ length: 399 }, (_, at) => String.fromCharCode(0xac00 + at * 28)).join("")}]`;
   return `${first}*(?:${open}${vowel}*|${vowel}+|[\\uac00-\\ud7a3])${last}*|${first}+|${last}+`;
 }
+/** Consonants of Devanagari with a virama between them are one character, by rule GB9c. Both are in the names of https://www.unicode.org/charts/PDF/U0900.pdf. */
+function hindi(): string {
+  const [consonant, virama, mark] = [String.raw`[\u0915-\u0939\u0958-\u095f\u0978-\u097f]`, String.raw`\u094d`, String.raw`(?!\u200c)[${EXTEND}${JOINER}]`];
+  return `${consonant}(?:(?:(?!${virama})${mark})*${virama}(?:${mark})*${consonant})*`;
+}
 function clusters(): RegExp {
   // The report also counts half of a surrogate pair here. Chrome does not: an accent after it stays with it.
   const control = String.raw`(?!${TRAILING})[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]`;
   const picture = `${PICTURE}(?:(?:(?!${JOINER})[${EXTEND}])*${JOINER}${PICTURE})*`;
-  return new RegExp(String.raw`\r\n|${control}|(?:${picture}|\p{Regional_Indicator}{2}|${korean()}|[^])${TRAILING}*`, "gu");
+  return new RegExp(String.raw`\r\n|${control}|(?:${picture}|\p{Regional_Indicator}{2}|${korean()}|${hindi()}|[^])${TRAILING}*`, "gu");
 }
 
 /**
  * What we refuse: marks with a width of their own, characters that hold on to the next one, scripts in which consonants join, and what
  * has no meaning in Unicode yet. For these the report needs lists that a regular expression does not have.
  */
-const SCRIPTS = "Bengali Chakma Devanagari Dives_Akuru Gujarati Kawi Kharoshthi Khmer Kirat_Rai Malayalam Masaram_Gondi Meetei_Mayek Myanmar Oriya Sharada Soyombo Sundanese Tai_Tham Telugu Tulu_Tigalari Zanabazar_Square";
-const UNSUPPORTED = String.raw`[\p{Mc}\p{Cn}\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\u{110bd}\u{110cd}]`;
+const SCRIPTS = "Balinese Bengali Chakma Dives_Akuru Gujarati Javanese Kawi Kharoshthi Khmer Kirat_Rai Malayalam Masaram_Gondi Meetei_Mayek Myanmar Oriya Sharada Soyombo Sundanese Tai_Tham Telugu Tulu_Tigalari Zanabazar_Square";
+const UNSUPPORTED = String.raw`(?!\p{Script=Devanagari})[\p{Mc}\p{Cn}\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\u{110bd}\u{110cd}]`;
 
 // Made when they are first needed, because most projects never ask.
 let made: { all: RegExp; unsupported: RegExp } | undefined;
