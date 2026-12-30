@@ -40,7 +40,6 @@ test "what a pattern cannot have yet is reported" {
         let (_, reports) = drawn(with_pattern(attributes, inside))?
         if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
     }
-    assert drawn("<linearGradient id=\"g\"></linearGradient><rect width=\"9\" height=\"9\" fill=\"url(#g)\"></rect>")?.1.contains("BV5010 url(#g)")
     assert drawn("${with_pattern(PLAIN, inner)}<rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#p)\"></rect>")?.1.contains("BV5010 stroke: url(#p)")
 }
 
@@ -53,6 +52,7 @@ test "a pattern takes its style from the elements around it" {
     assert std.text.join(["${r.code} ${r.feature}" for r in found.list], "; ") == ""
     assert d.tiles.len() == 1 && d.tiles[0].width == 4.0 && d.tiles[0].marks.len() == 1
     let .Shape { fill, stroke, .. } = d.tiles[0].marks[0] else { assert false }
+    let (.Color(fill), .Color(stroke)) = (fill, stroke) else { assert false; return }
     assert fill == CLEAR && stroke == BLACK
 }
 

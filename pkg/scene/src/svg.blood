@@ -36,9 +36,8 @@ priv enum Mark {
     Close,
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
-    /// `matrix` has all transforms between the `<svg>` and the shape. `tile` is the place of the pattern in `Drawing.tiles`,
-    /// and `fill` is clear then.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+    /// `matrix` has all transforms between the `<svg>` and the shape.
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: Filling, stroke: Filling, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -47,6 +46,7 @@ priv struct Drawing {
     view: Option<[f64; 4]> = .None
     marks: Vec<Mark> = []
     tiles: Vec<Tile> = []
+    fades: Vec<Fade> = []
     /// What each reference in it stands for.
     targets: Vec<(str, Target)> = []
     /// The place of the `<svg>` in the tree, and the style that it gives to what is in it.
@@ -105,7 +105,7 @@ priv fn presentation(n: Node) -> Vec<(str, str)> {
     // The only style that a browser has for it itself: SVG 2, "User Agent Style Sheet".
     let out: Vec<(str, str)> = if n.text == "svg" { [("overflow", "hidden")] } else { [] }
     for a in n.attributes {
-        if holds(PRESENTATION, a.name) { out.push((a.name.clone(), a.value.clone())) }
+        if holds(PRESENTATION, a.name) || (n.text == "stop" && is_of_stop(a.name)) { out.push((a.name.clone(), a.value.clone())) }
         // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
         if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
     }
@@ -151,6 +151,7 @@ priv fn number_in(n: Node, name: str) -> Option<f64> {
     .None
 }
 
+/// The four numbers of `viewBox`. A width or a height may be 0, see `drawing_of`.
 priv fn view_box(text: str) -> Option<[f64; 4]> {
     let v = Values.read(text) catch { BadValue { .. } => return .None }
     let out = [0.0f64; 4]
@@ -161,7 +162,7 @@ priv fn view_box(text: str) -> Option<[f64; 4]> {
         if value.abs() > MAX_LENGTH { return .None }
         out[i] = value
     }
-    if !v.is_empty() || out[2] <= 0.0 || out[3] <= 0.0 { return .None }
+    if !v.is_empty() || out[2] < 0.0 || out[3] < 0.0 { return .None }
     .Some(out)
 }
 
@@ -222,6 +223,12 @@ priv fn is_known_on_svg(a: Named) -> bool {
 priv fn drawing_of(t: Tree, place: u64, style: Style, mut links: Links, mut found: Findings) -> Drawing {
     let d = Drawing { root: place, text: style.text.clone() }
     for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
+    if d.view is .Some(v) && (v[2] == 0.0 || v[3] == 0.0) {
+        // SVG 2, 8.6: nothing is drawn then. The box of the `<svg>` is, and it has no ratio. An animation could change the `viewBox`.
+        d.view = .None
+        refuse_effects(t, place, true, mut found)
+        return d
+    }
     for child in t.children(place) { add_marks(t, child, style.text, SAME_PLACE, mut d, mut links, mut found) }
     d
 }
@@ -233,8 +240,8 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     }
     let declarations: Vec<Named> = []
     for s in n.style {
-        // The other properties can mean something in an `<svg>`, but not the same as on a box.
-        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+        // The other properties can mean something in an `<svg>`, but not the same as on a box. Those of a `<stop>` do nothing on another element.
+        if holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
@@ -287,20 +294,14 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found) } else { refuse_element(inner, mut found) }
         }
         let shape = s.text.shape.clone()
-        let (tile, is_filled) = tile_for(t, shape.fill, n, mut d, mut links, mut found)
-        let fill = if tile.is_some() || !is_filled { CLEAR } else { ink_color(shape.fill, shape.fill_opacity, s.text.color) }
-        let line = ink_color(shape.stroke, shape.stroke_opacity, s.text.color)
-        if shape.stroke is .Link { id, .. } && shape.stroke_width > 0.0 {
-            // A stroke with the id of nothing is one in the colour behind it, or none.
-            if !(target_of(t, id, n, mut d, mut links, mut found) is .Missing) { found.error("BV5010", "stroke: url(#$id)", "only a fill can be a pattern", n.source, "Use one colour for the stroke.") }
-        }
-        let stroke = if shape.stroke_width > 0.0 { line } else { CLEAR }
+        let fill = filling_of(t, shape.fill, shape.fill_opacity, s.text.color, false, n, mut d, mut links, mut found)
+        let stroke = if shape.stroke_width > 0.0 { filling_of(t, shape.stroke, shape.stroke_opacity, s.text.color, true, n, mut d, mut links, mut found) } else { Filling.Color(CLEAR) }
         // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
         let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
-        if !has_no_area && (fill.a > 0.0 || tile.is_some() || stroke.a > 0.0) {
+        if !has_no_area && !(paints_nothing(fill) && paints_nothing(stroke)) {
             let path = path_of(n, mut found)
             let own = parts ?? NO_PARTS
-            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, tile, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -322,16 +323,23 @@ priv fn refuse_effects(t: Tree, place: u64, all: bool, mut found: Findings) {
     }
 }
 
-/// The pattern that fills a shape. The second value is whether the colour of the paint counts if there is none.
-priv fn tile_for(t: Tree, ink: Ink, n: Node, mut d: Drawing, mut links: Links, mut found: Findings) -> (Option<u64>, bool) {
-    let .Link { id, is_current, color } = ink else { return (.None, true) }
+/// What a paint stands for on the shape `n`, or on its line. What cannot be drawn is reported and clear.
+priv fn filling_of(t: Tree, ink: Ink, opacity: f64, current: bvideo.contract.Color, is_stroke: bool, n: Node, mut d: Drawing, mut links: Links, mut found: Findings) -> Filling {
+    let color = ink_color(ink, opacity, current)
+    let .Link { id, is_current, color: behind } = ink else { return .Color(color) }
+    let feature = if is_stroke { "stroke: url(#$id)" } else { "fill: url(#$id)" }
     match target_of(t, id, n, mut d, mut links, mut found) {
-        .Tile(i) => (.Some(i), false),
-        .Missing => {
-            if !is_current && color.is_none() { found.warning("BV3021", "fill: url(#$id)", "nothing with this id can fill a shape. A browser leaves the shape empty, and so does this picture", n.source, "Correct the id, or write a colour behind it.") }
-            (.None, true)
+        .Tile(i) => {
+            if !is_stroke { return .Tile(i) }
+            found.error("BV5010", feature, "only a fill can be a pattern", n.source, "Use one colour for the stroke.")
+            .Color(CLEAR)
         },
-        .Refused => (.None, false),
+        .Fade(i) => .Fade(i, color),
+        .Missing => {
+            if !is_current && behind.is_none() { found.warning("BV3021", feature, "nothing with this id can paint a shape. A browser leaves it out, and so does this picture", n.source, "Correct the id, or write a colour behind it.") }
+            .Color(color)
+        },
+        .Refused => .Color(CLEAR),
     }
 }
 
@@ -477,7 +485,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         p.layers += 1
         p.check_depth(at, "border-radius")
     }
-    p.marks(at, d.marks, d.tiles, m, page, (whole_width, whole_height), is_on_page)
+    p.marks(at, d.marks, d.tiles, d.fades, m, page, (whole_width, whole_height), is_on_page)
     p.layers = before
     if is_double { p.commands.push(.PopClip) }
     p.commands.push(.PopClip)
@@ -486,7 +494,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
 
 /// Paints these marks. `m` is the transform between them and what is around them, and `page` the one from there to the surface that they
 /// are drawn on. Percentages refer to `whole`. Reports only what can be seen, which is what `is_on_page` says.
-fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, m: [f64; 6], page: [f64; 6], whole: (f64, f64), is_on_page: bool) {
+fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fades: Vec<Fade>, m: [f64; 6], page: [f64; 6], whole: (f64, f64), is_on_page: bool) {
     for mark in marks {
         match mark {
             .Open(opacity) => {
@@ -498,37 +506,74 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, m:
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, tag, source } => {
+            .Shape { path: written, rect: fixed, parts, matrix, fill: filled, stroke: lined, style: s, tag, source } => {
                 let (path, rect) = placed(written, fixed, parts, whole.0, whole.1)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
                 p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
                 let map = matrix_of(times(page, own))
-                if tile is .Some(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
-                if fill.a > 0.0 {
-                    p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
+                if filled is .Tile(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
+                // Without the line: SVG 2, 14.2.2 and 8.10.
+                let box = if rect is .Some(_) { rect } else { bvideo.draw.box_of_path(path) }
+                if p.paint_of(filled, fades, box, whole, s.fill_opacity, is_on_page, tag, source) is .Some(paint) {
+                    p.commands.push(if rect is .Some(rect) {
+                        if paint is .Solid { color } { .FillRect { rect, color } } else { .FillPaint { shape: bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }, paint } }
+                    } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint } })
                 }
                 let (width, dashes) = (f(s.stroke_width), [f(v) for v in s.dashes])
                 let dash_offset = dash_start(s.dashes, s.dash_offset)
-                if stroke.a > 0.0 && bvideo.draw.is_thin_and_stretched(width, map) {
-                    if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }
-                } else if stroke.a > 0.0 && width > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
-                    let has_hole = inner.rect.width > 0.0 && inner.rect.height > 0.0
-                    p.commands.push(if has_hole { .FillRing { outer, inner, color: stroke } } else { .FillRect { rect: outer.rect, color: stroke } })
-                } else if stroke.a > 0.0 && width > 0.0 {
-                    if is_on_page && bvideo.draw.has_dash_end_on_curve(path, dashes, dash_offset, s.cap, map) {
-                        p.found.warning("BV5013", "stroke-dasharray", "dashes on a curve can sit a little further along than in a browser", source, "Compare this frame with a browser. If you see a difference, draw the curve in one dash, or with straight lines.")
+                if p.paint_of(lined, fades, box, whole, s.stroke_opacity, is_on_page, tag, source) is .Some(paint) && width > 0.0 {
+                    let frame = frame_of_line(rect, s, map)
+                    if bvideo.draw.is_thin_and_stretched(width, map) {
+                        if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }
+                    } else if frame is .Some((outer, inner)) && paint is .Solid { color } {
+                        let has_hole = inner.rect.width > 0.0 && inner.rect.height > 0.0
+                        p.commands.push(if has_hole { .FillRing { outer, inner, color } } else { .FillRect { rect: outer.rect, color } })
+                    } else {
+                        if is_on_page && bvideo.draw.has_dash_end_on_curve(path, dashes, dash_offset, s.cap, map) {
+                            p.found.warning("BV5013", "stroke-dasharray", "dashes on a curve can sit a little further along than in a browser", source, "Compare this frame with a browser. If you see a difference, draw the curve in one dash, or with straight lines.")
+                        }
+                        if is_on_page && frame is .Some((outer, inner)) {
+                            if !lies_on_pixels(outer.rect, map) || !lies_on_pixels(inner.rect, map) { p.found.warning("BV5013", "stroke of a <$tag>", "a line with a gradient around a <rect> that lies between two pixels can have other edges than in a browser", source, "Compare this frame with a browser. If you see a difference, move the <rect> to whole pixels, or use one colour.") }
+                        }
+                        // Only miter joins have a limit, and only dashes an offset.
+                        p.commands.push(.StrokePath {
+                            path: path.clone(), width, cap: s.cap, join: s.join, miter_limit: if s.join is .Miter { f(s.miter_limit) } else { bvideo.contract.DEFAULT_MITER_LIMIT },
+                            dashes, dash_offset, smooth: true, paint,
+                        })
                     }
-                    // Only miter joins have a limit, and only dashes an offset.
-                    p.commands.push(.StrokePath {
-                        path: path.clone(), width, cap: s.cap, join: s.join, miter_limit: if s.join is .Miter { f(s.miter_limit) } else { bvideo.contract.DEFAULT_MITER_LIMIT },
-                        dashes, dash_offset, smooth: true, paint: .Solid { color: stroke },
-                    })
                 }
                 p.commands.push(.PopTransform)
             },
         }
     }
+}
+
+/// The paint for a shape with this `box`, or none if nothing of it is painted.
+fn Painter.paint_of(mut p: Painter, own: Filling, fades: Vec<Fade>, box: Option<bvideo.contract.Rect>, whole: (f64, f64), opacity: f64, is_on_page: bool, tag: str, source: Option<bvideo.contract.SourcePos>) -> Option<bvideo.contract.Paint> {
+    let color = match own {
+        .Color(c) => c,
+        .Tile(_) => return .None,
+        .Fade(i, behind) => match fade_on(fades[i], box, whole.0, whole.1, opacity) {
+            .Paint { paint } => return .Some(paint.clone()),
+            .Nothing => return .None,
+            .Fallback => behind,
+            .Refused { why } => {
+                if is_on_page { p.found.error("BV5010", "<$tag> with a gradient", why.text(), source, "Change the numbers of the gradient, or use one colour.") }
+                return .None
+            },
+        },
+    }
+    if color.a > 0.0 { .Some(.Solid { color }) } else { .None }
+}
+
+/// Whether all sides of a box lie on whole pixels after a transform that keeps it upright.
+priv fn lies_on_pixels(r: bvideo.contract.Rect, m: bvideo.contract.Transform) -> bool {
+    let is_whole: fn(f64) -> bool = { v => (v - (v + 0.5).floor()).abs() < 0.001 }
+    for (x, y) in [(r.x.to_f64(), r.y.to_f64()), (r.x.to_f64() + r.width.to_f64(), r.y.to_f64() + r.height.to_f64())] {
+        if !is_whole(m.a.to_f64() * x + m.c.to_f64() * y + m.e.to_f64()) || !is_whole(m.b.to_f64() * x + m.d.to_f64() * y + m.f.to_f64()) { return false }
+    }
+    true
 }
 
 /// Fills a shape with copies of the pattern `i`. The space of the shape is open, and `map` leads from it to the surface.
@@ -559,7 +604,7 @@ fn Painter.pattern(mut p: Painter, at: u64, tiles: Vec<Tile>, i: u64, rect: Opti
     let inner = bvideo.draw.transform_in_pattern(tile, map)
     let picture = [inner.a.to_f64(), 0.0, 0.0, inner.d.to_f64(), inner.e.to_f64(), inner.f.to_f64()]
     // The contents begin at the corner of the copy. No pattern is in another one, so they need no list of them.
-    p.marks(at, t.marks, [], [1.0f64, 0.0, 0.0, 1.0, t.x, t.y], picture, whole, is_on_page)
+    p.marks(at, t.marks, [], t.fades, [1.0f64, 0.0, 0.0, 1.0, t.x, t.y], picture, whole, is_on_page)
     p.commands.push(.PopPattern)
     if is_faint {
         p.commands.push(.PopLayer)
