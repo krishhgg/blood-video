@@ -34,6 +34,7 @@ export const CODES = {
   motionComponent: "BV3016",
   ownRandom: "BV3017",
   caughtBrowserGlobal: "BV3018",
+  reactRemoved: "BV3019",
   listIncomplete: "BV3032",
   fontSource: "BV4001",
   fontFailed: "BV4002",

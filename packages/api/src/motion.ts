@@ -9,6 +9,8 @@ export interface Fiber {
   tag: number;
   key: string | null;
   elementType: unknown;
+  /** What a lazy component or a simple memo() turned out to be. Otherwise the same. */
+  type: unknown;
   memoizedProps: Record<string, unknown>;
   subtreeFlags: number;
   memoizedState: unknown;

@@ -1,0 +1,84 @@
+// What React 19 took away without an error. fixtures/react-19 has one composition for each case.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { ask, Replayer, shuffled } from "./engine-host.ts";
+
+const script = await bundled(join(import.meta.dirname, "fixtures/react-19/src/index.jsx"));
+async function viewer(realm = bareRealm()) {
+  const host = await load(realm, script);
+  const replayer = new Replayer();
+  return async (composition: string, frame = 0) => {
+    const { diagnostics, ...result } = await ask(host, { kind: "frame", composition, props: "{}", frame });
+    const text = result.status === "frame" ? (replayer.apply(result.bytes).tree()[0]?.children?.[0]?.text ?? null) : null;
+    return { text, said: diagnostics.map(({ severity, code, feature }) => `${severity} ${code} ${feature}`), found: diagnostics };
+  };
+}
+async function inBoth(run: (show: Awaited<ReturnType<typeof viewer>>) => Promise<void>): Promise<void> {
+  await run(await viewer());
+  const quickjs = await quickJsRealm();
+  try {
+    await run(await viewer(quickjs));
+  } finally {
+    quickjs.dispose();
+  }
+}
+const lost = (name: string) => `error BV3019 <${name}> defaultProps`;
+const CASES: Record<string, [text: string | null, ...said: string[]]> = {
+  Missing: ["given undefined", lost("Plain")],
+  Created: ["given 5"],
+  Given: ["given 1"],
+  Null: ["null 1"],
+  Cloned: ["given 9"],
+  CreatedMemo: ["undefined undefined", lost("Plain")],
+  Named: ["undefined", lost("Named")],
+  Remembered: ["undefined undefined", lost("Plain")],
+  Outside: ["undefined", lost("Simple")],
+  Compared: ["undefined", lost("Simple")],
+  Children: ["many undefined", lost("Plain")],
+  Breaks: [null, "error BV3001 component"],
+  Late: ["late undefined", lost("Plain")],
+  Whole: ["default"],
+  Once: ["once undefined", lost("Plain")],
+  Package: ["undefined", lost("Badge")],
+  Context: [null, "error BV3019 <Reads> contextTypes"],
+  NoContext: ["undefined"],
+  Caught: ["caught", lost("Needs")],
+  Crashes: [null, lost("Needs"), "error BV3001 component"],
+};
+
+test("a function component that needed its defaultProps is an error, and one that got every value is not", () =>
+  inBoth(async (show) => {
+    for (const [scene, [text, ...said]] of Object.entries(CASES)) for (const at of [0, 3]) assert.deepEqual(await show(scene, at).then(({ text, said }) => [text, ...said]), [text, ...said], `${scene} in frame ${at}`);
+  }));
+
+test("the first frame of a runtime says the same", async () => {
+  for (const [scene, [text, ...said]] of Object.entries(CASES)) assert.deepEqual(await (await viewer())(scene, 2).then(({ text, said }) => [text, ...said]), [text, ...said], scene);
+});
+
+test("the list of compositions says it too", async () => {
+  const list = async (code: string) => (await ask(await load(bareRealm(), code), { kind: "list" })).diagnostics.map(({ feature }) => feature);
+  assert.deepEqual([await list(`globalThis.oldRoot = true; ${script}`), await list(script)], [["<Rows> defaultProps"], []]);
+});
+
+test("the report says which values are missing, what to write, and where", async () => {
+  const show = await viewer();
+  const [found] = (await show("Remembered")).found;
+  assert.equal(found!.message, "React 19 ignores defaultProps of a function component, so it got no text, size");
+  assert.match(found!.fix, /default values in the parameters, such as \(\{ size = 10 \}\)/);
+  assert.match(found!.source!.file, /src\/index\.jsx$/);
+  assert.match((await show("Context")).found[0]!.message, /so it got no color$/);
+});
+
+test("1, 4 and 8 workers say the same in any order", async () => {
+  const scenes = Object.entries(CASES);
+  const jobs = Array.from({ length: 60 }, (_, index) => index);
+  for (const [count, order] of [[1, jobs], [1, shuffled(jobs)], [4, shuffled(jobs, 2)], [8, shuffled(jobs, 3)]] as const) {
+    const workers = await Promise.all(Array.from({ length: count }, () => viewer()));
+    for (const [index, job] of order.entries()) {
+      const [scene, [text, ...said]] = scenes[job % scenes.length]!;
+      assert.deepEqual(await workers[index % count]!(scene, job % 9).then(({ text, said }) => [text, ...said]), [text, ...said], `${scene}, ${count} workers`);
+    }
+  }
+});
