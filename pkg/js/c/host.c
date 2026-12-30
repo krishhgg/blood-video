@@ -62,6 +62,7 @@ typedef struct Host {
     size_t gc_threshold; /* to go back to after limits.ran_out */
     JSAtom undefined_names[MAX_NAMES]; /* that code used and nobody defined, in the order of their first use */
     int undefined_count;
+    bool more_undefined; /* than MAX_NAMES, since the list was last taken */
     bool names_taken; /* once, so the names from loading are gone */
     BvWatch *watch; /* the built-in objects as they were after loading */
     char text[128]; /* an error that must not need memory */
@@ -137,6 +138,8 @@ void bv_note_undefined(JSContext *ctx, JSAtom name) {
     }
     if (h->undefined_count < MAX_NAMES) {
         h->undefined_names[h->undefined_count++] = JS_DupAtom(ctx, name);
+    } else {
+        h->more_undefined = true;
     }
 }
 
@@ -709,7 +712,7 @@ static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
 }
 
-/* bloodVideo.takeUndefinedNames(), an array of strings. */
+/* bloodVideo.takeUndefinedNames(), an array of strings. Its `more` says whether names are missing. */
 static JSValue js_take_names(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     (void)argc;
@@ -723,7 +726,12 @@ static JSValue js_take_names(JSContext *ctx, JSValueConst this_val, int argc, JS
             names = JS_EXCEPTION;
         }
     }
+    if (!JS_IsException(names) && JS_DefinePropertyValueStr(ctx, names, "more", JS_NewBool(ctx, h->more_undefined), JS_PROP_C_W_E) < 0) {
+        JS_FreeValue(ctx, names);
+        names = JS_EXCEPTION;
+    }
     forget_names(h);
+    h->more_undefined = false;
     h->names_taken = true;
     return names;
 }
