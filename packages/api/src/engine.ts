@@ -4,7 +4,7 @@ import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
@@ -12,6 +12,7 @@ import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Sc
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
+import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
@@ -107,6 +108,7 @@ const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].
  * A listener can also change something at the top of a module, which no tree shows and which stays for all frames. So the same frame is
  * rendered once more from a fresh tree, and has to give the same picture. If it does not, two more renders without any call show which places
  * change by themselves, for example because a package counts up for every id that it makes.
+ * Not if the time follows the video: there every frame builds on those before, and always in the same order.
  */
 function renderAgain(result: Extract<Result, { status: "frame" }>, stage: HostElement): Result {
   done = { result, picture: pictureOf(stage.children), name: listenerFor(heard), more: [] };
@@ -137,6 +139,14 @@ function compareAgain(picture: unknown[] | null): Result {
   unmount();
   return { ...result, diagnostics: [...problemsWhileLoading(), ...result.diagnostics] };
 }
+
+/**
+ * If the time follows the video, frame n is what frames 0 to n have led to. So each one is rendered in turn, and `frame` is where we are.
+ * `soFar` is what was noted on the way. A frame answers with all of it, so the answer does not depend on which frames were asked for.
+ */
+let order: { frame: number; isBetween: boolean; soFar: Diagnostic[] } | null = null;
+let forgetList: (() => void) | null = null;
+
 function unmount() {
   if (!mounted) return;
   mounted.mount.render(null);
@@ -146,6 +156,8 @@ function unmount() {
   scene.leaveTree();
   forget();
   leaving = true;
+  forgetList?.();
+  forgetList = null;
 }
 /** Puts everything that the environment owns back to where loading has left it. */
 function forget() {
@@ -159,7 +171,10 @@ function forget() {
 }
 
 function collect() {
-  for (const found of takeNoted()) addNew(diagnostics, found);
+  for (const found of takeNoted()) {
+    addNew(diagnostics, found);
+    if (order !== null) addNew(order.soFar, found);
+  }
 }
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
@@ -174,6 +189,9 @@ function start(given: Request): void {
   unanswered = false;
   done = null;
   stillLoading ||= !loaded && pendingFonts().length > 0;
+  if (order !== null && (next.kind === "list" || mounted?.key !== keyOf(next) || next.frame <= order.frame)) {
+    throw new Error("The time follows the video, so the frames of one composition have to come in order. Load the bundle again to go back.");
+  }
   if (mounted && mounted.key !== keyOf(next)) unmount();
   if (stillLoading || leaving) finished = false;
   else begin(next);
@@ -189,16 +207,19 @@ function copyOf(given: Request): Request {
 }
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
+function callsBegin(): void {
+  calls = 0;
+  heardAgain = [];
+  heard = new Set();
+  remembered = null;
+}
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
   const first = !loaded;
   stillLoading = false;
   loaded = true;
   finished = true; // Until nothing below can throw any more.
-  calls = 0;
-  heardAgain = [];
-  heard = new Set();
-  remembered = null;
+  if (order === null) callsBegin(); // In order, poll() still has to finish the last frame, which has heard them.
   beginEvaluating();
   if (first) tellLoaded?.();
   else forgetCaughtNames();
@@ -206,7 +227,15 @@ function begin(next: Request): void {
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
   finished = false;
+  const isNew = !mounted;
   if (!mounted) {
+    if (videoTime !== null) {
+      if (next.kind === "list") forgetList = leaveOut();
+      else {
+        order = { frame: 0, isBetween: false, soFar: [] };
+        videoTime.goTo(0, 1);
+      }
+    }
     resetHolds();
     setPageSize(null);
     if (inputProps === null) setInputProps(next.props ?? "{}");
@@ -214,11 +243,25 @@ function begin(next: Request): void {
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
-  setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${next.frame} of composition "${next.composition}"`);
   diagnostics = [];
   thrown = null; // Also what a clean-up function has thrown just now.
-  mounted.mount.render(createElement(Playhead.Provider, { value: next.kind === "list" ? 0 : next.frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
+  settles = true;
+  // Of a video that goes on in order, poll() sees that the last frame is at rest, and goes on from there.
+  if (order === null || isNew) render(next, next.kind === "list" ? 0 : (order?.frame ?? next.frame));
+}
+function render(next: Request, frame: number): void {
+  setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${frame} of composition "${next.composition}"`);
+  mounted!.mount.render(createElement(Playhead.Provider, { value: frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
   settles = finishReactWork();
+}
+/** Calls something that runs code of the project. An error counts like one in a component. */
+function runs(call: () => boolean): boolean {
+  try {
+    return call();
+  } catch (error) {
+    thrown ??= { error };
+    return true;
+  }
 }
 function fail(...found: Diagnostic[]): Result {
   collect();
@@ -227,8 +270,14 @@ function fail(...found: Diagnostic[]): Result {
   const stack = error instanceof Error ? stackOf(error) : null;
   finished = true;
   reportCaughtNames([...diagnostics, ...found]);
+  const earlier = order?.soFar ?? [];
+  if (order !== null) {
+    broken = new Error("An earlier frame has failed, and later ones would need it. Load the bundle again.");
+    order = null;
+    for (const one of diagnostics.splice(0)) addNew(earlier, one);
+  }
   unmount(); // React has dropped the tree, or its state cannot be trusted.
-  return { status: "failed", diagnostics: [...problemsWhileLoading(), ...diagnostics, ...found], stack };
+  return { status: "failed", diagnostics: [...problemsWhileLoading(), ...earlier, ...diagnostics, ...found], stack };
 }
 
 /**
@@ -281,9 +330,20 @@ function poll(): Result {
     return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, name ? `It happened in a component named ${name}.` : ""));
   }
   if (wasCancelled()) return fail();
+  if (order !== null) {
+    const tooMuch = videoTime!.tooMuch();
+    if (tooMuch !== null) return fail(tooMuch);
+    if (order.isBetween) {
+      if (!runs(() => videoTime!.before())) {
+        order.isBetween = false;
+        render(request, order.frame);
+      }
+      return waiting([], pendingFonts());
+    }
+  }
 
   const tops = find(mounted.mount.container, request.kind === "list" ? LISTED : STAGE);
-  const wanted = request.kind === "frame" ? request.frame : 0;
+  const wanted = request.kind === "frame" ? (order?.frame ?? request.frame) : 0;
   // While a component is loading, React commits nothing, keeps the last frame, or shows the fallback of a <Suspense>.
   const isLoading = commitCount() === mounted.commits || mounted.mount.isWaiting() || (request.kind === "frame" && tops.some((stage) => stage.props["frame"] !== wanted));
   const fonts = pendingFonts();
@@ -292,7 +352,11 @@ function poll(): Result {
   if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) frameStillWaits();
   try {
-    if (on.length === 0 ? fireShortTimer() : fonts.length > 0 || fireNextTimer()) return waiting(on, fonts);
+    const goesOn = () => {
+      if (videoTime !== null) return on.length > 0 && (fonts.length > 0 || videoTime.early());
+      return on.length === 0 ? fireShortTimer() : fonts.length > 0 || fireNextTimer();
+    };
+    if (goesOn()) return waiting(on, fonts);
   } catch (error) {
     thrown = { error };
     return poll();
@@ -315,17 +379,28 @@ function poll(): Result {
   const named = `composition "${composition}"`;
   if (!stage) return fail(problem("badComposition", named, "the project has no composition with this id", "Check the id. Upper and lower case matter."));
   if (tops.length > 1) return fail(problem("badComposition", named, "more than one composition has this id", "Give each one its own id."));
-  const { durationInFrames } = stage.props["info"] as CompositionInfo;
+  const { durationInFrames, fps } = stage.props["info"] as CompositionInfo;
   if (!(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames)) return fail(problem("badComposition", named, `it has no frame ${frame}`, `Use a frame from 0 to ${durationInFrames - 1}.`));
 
   try {
+    // Before the clock goes on, so that every frame hears them, whichever frames are asked for.
     if (sendPageEvents(mounted.mount)) return waiting([], []);
   } catch (error) {
     thrown = { error };
     return poll();
   }
-
   if (done !== null) return compareAgain(pictureOf(stage.children));
+  if (order !== null) {
+    if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLarge", named, `it uses the time or random numbers, and then only the first ${MOST_FRAMES_IN_ORDER} frames can be made`, "Calculate everything from useCurrentFrame(), or make the video shorter."));
+    if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    if (order.frame < frame) {
+      videoTime!.goTo(++order.frame, fps);
+      callsBegin();
+      order.isBetween = true;
+      return waiting([], []);
+    }
+  }
+
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
@@ -335,14 +410,18 @@ function poll(): Result {
   const fontsToUse = addedFonts();
   for (const { font, added, by, failedIn } of missingFonts()) {
     if (!couldUse(stage, [font.family])) continue;
+    if (order !== null && failedIn === null) continue; // The frames before are always the same ones.
     const what = failedIn !== null ? `this font could not be read in ${failedIn}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
     diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failedIn !== null ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
   for (const found of [...mounted.mount.motionProblems(), ...mounted.mount.removedProblems()]) addNew(diagnostics, found);
-  diagnostics.push(...dropTimers());
+  if (order === null) diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
-  if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
-  leaveIfChanged(mounted.mount);
+  if (order !== null) for (const found of order.soFar) addNew(diagnostics, found);
+  else {
+    if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
+    leaveIfChanged(mounted.mount);
+  }
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }
 

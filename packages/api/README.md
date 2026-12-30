@@ -268,6 +268,23 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Time that follows the video
+
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+
+- `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
+- `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
+- `requestAnimationFrame()` has a fixed number of calls for each frame of the video, evenly spread, and the last is exactly at the frame: 3 at 24 fps, 2 at 25 and 30, and 1 at 50 and 60. That is 60 calls in a second at 30 and 60 fps, 72 at 24, and 50 at 25 and 50. Code that looks at the time moves at the right speed at every rate. Code that only counts its calls is faster or slower than on a screen with 60 pictures per second.
+- `Math.random()` and `crypto` give one fixed series for the whole project. Each call takes the next number, so two components get different ones. If the project changes the order of its calls, its numbers change.
+- While `delayRender()` holds a frame, the clock stands, and timers of the next 30 seconds run early.
+- Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
+
+The start date, the number of animation frames, the seed and the limits below are our own choices.
+
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. The answer has the warnings and errors of all of them. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+
+These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV9001). Components of `motion` still stop with BV3016 as above.
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.

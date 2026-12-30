@@ -36,6 +36,8 @@ export const CODES = {
   caughtBrowserGlobal: "BV3018",
   reactRemoved: "BV3019",
   listIncomplete: "BV3032",
+  timeFollows: "BV3033",
+  randomRepeats: "BV3034",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",
