@@ -89,6 +89,24 @@ test "three layers with a translucent gradient warn, and two do not" {
     }
 }
 
+test "a copy that reaches into the box without a pixel of it is reported" {
+    let image = "background-image: linear-gradient(red, blue)"
+    let clear = "background-image: linear-gradient(transparent, transparent)"
+    for (style, place, wanted) in [
+        (image, "-19.7px 5px", true), (image, "99.7px 5px", true), (image, "5px -19.7px", true), (image, "5px 49.7px", true), (image, "-19.7px -19.7px", true), (image, "99.7px 49.7px", true), (image, "-19.7px 49.7px", true)
+        // Half a pixel: the first pixel is there, and the last one is not.
+        (image, "-19.5px 5px", false), (image, "99.5px 5px", true), (image, "99.4px 5px", false)
+        (image, "-19px 5px", false), (image, "5px 49px", false), (image, "-20px 5px", false), (image, "100px 5px", false), (image, "5px 300px", false), (image, "-19.7px 300px", false), (clear, "-19.7px 5px", false)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 100px; height: 50px; $style; background-size: 20px 20px; background-position: $place; background-repeat: no-repeat\"></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+        assert "$style $place ${found.list.len()} ${found.list.all({ d => d.code == "BV5013" && d.severity == .Warning && d.feature == "background-position" })}" == "$style $place ${if wanted { 1 } else { 0 }} true"
+    }
+}
+
 test "the place of a background can be inherited or reset" {
     let outside = "background: linear-gradient(red, blue) 3px 40% / cover no-repeat blue"
     let found = Findings { list: [] }
