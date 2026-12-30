@@ -66,7 +66,7 @@ priv fn sum_value(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } 
                 "px" => number,
                 "em" => number * em,
                 "rem" => number * v.units.rem,
-                _ => v.units.in_view(number, unit)?,
+                _ => v.in_unit(number, unit)?,
             }
             has_px: true
         },

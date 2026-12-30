@@ -36,13 +36,26 @@ pub enum Token {
 pub struct BadValue {}
 
 /// The tokens of one value, read from left to right.
-pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units }
+pub struct Values {
+    priv tokens: Vec<Token>
+    priv at: u64
+    priv units: Units
+    /// The `line-height` that `lh` counts from. None if it is `normal`, because only the font knows that one.
+    priv line: Option<f64> = .None
+}
 
 /// Whether one of the units counts from the size of a container.
 fn Values.asks_container(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit, .. } && unit.starts_with("cq") }) }
 
 /// Whether one of the units counts from the `line-height`.
 fn Values.asks_line(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit: "lh", .. } }) }
+
+/// A length in one of the units that count from the view, a container or the line.
+fn Values.in_unit(v: Values, number: f64, unit: str) -> f64 fails { BadValue } {
+    if unit != "lh" { return v.units.in_view(number, unit)? }
+    let .Some(line) = v.line else { fail BadValue {} }
+    number * line
+}
 
 /// Whether a value may have the unit `lh`. It can also find other words with these letters.
 fn may_ask_line(value: str) -> bool { value.lower().contains("lh") }
