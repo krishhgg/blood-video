@@ -2,7 +2,11 @@
 /// painted exactly is reported.
 namespace bvideo.scene
 
-pub struct Painted { pub list: bvideo.contract.DisplayList, pub found: Findings }
+pub struct Painted { pub list: bvideo.contract.DisplayList, pub found: Findings, pub shown: Vec<ShownImage> }
+
+/// One of the images that `paint` was given, and the first element in the list that shows it. The list itself knows only
+/// digests, and two files can have the same one.
+pub struct ShownImage { pub image: u64, pub source: Option<bvideo.contract.SourcePos> }
 
 /// Where a box is, and what cuts it off.
 priv struct Site {
@@ -22,11 +26,11 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
-    let Painter { commands, resources, found, .. } = move p
-    Painted { list: bvideo.contract.DisplayList { width, height, resources, commands }, found }
+    let Painter { commands, resources, shown, found, .. } = move p
+    Painted { list: bvideo.contract.DisplayList { width, height, resources, commands }, found, shown }
 }
 
 /// Whether a display list can hold all this. Counts at least the bytes that it takes.
@@ -49,6 +53,7 @@ priv struct Painter {
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
+    shown: Vec<ShownImage>
     found: Findings
     /// The boxes whose clips are open.
     open: Vec<u64>
@@ -726,6 +731,7 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     }
     if p.is_on_page(raw) { p.seen += 1 }
     let number = p.resource(.Image, images[image].sha256)
+    if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {
         image: number
         from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: width.to_f32(), height: height.to_f32() }

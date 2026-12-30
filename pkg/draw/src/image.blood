@@ -39,7 +39,12 @@ priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], place
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
-    a.pictures.push(Loaded { sha256, raster: Raster { width, height, pixels: move picture.pixels } })
+    put(mut a, sha256, Raster { width, height, pixels: move picture.pixels })
+}
+
+/// In the place of the same picture, if it was there before.
+priv fn put(mut a: Album, sha256: [u8; 32], move raster: Raster) {
+    if find_picture(a, sha256) is .Some(i) { a.pictures[i].raster = move raster } else { a.pictures.push(Loaded { sha256, raster }) }
 }
 
 priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.pictures.find_index { p => p.sha256 == sha256 } }

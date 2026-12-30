@@ -65,7 +65,10 @@ priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
     Unreadable { url: url.clone(), why, fix }
 }
 
-priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", "<img src=\"${u.url}\">", u.why, .Some(u.fix.clone())) }
+priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", feature_of(u.url), u.why, .Some(u.fix.clone())) }
+
+/// How reports name an image.
+fn feature_of(url: str) -> str { "<img src=\"$url\">" }
 
 /// Layout knows only that a picture is missing. This says why, if its file is there.
 priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {

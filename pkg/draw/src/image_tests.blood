@@ -435,10 +435,12 @@ test "check gives the answer of draw, and needs only the sizes of pictures" {
             }
             assert sizes.picture_bytes() == 0 && real.picture_bytes() >= 48
         }
-        // What `check` leaves without pixels gets them when it is drawn.
+        // Nothing is drawn from a size alone. The picture takes its place, and what `check` left without pixels gets them.
         let d = Drawer.new(0, 1000)
-        d.add_picture(hash(7), six())
+        d.add_picture_size(hash(7), 6, 2)
         d.check(draw_image(all, half))?
+        assert (try d.draw(draw_image(all, half), [])).err() == .Some(Error.Missing { resource: 0 })
+        d.add_picture(hash(7), six())
         assert reds(d.draw(draw_image(all, half), [])?) == [45, 65, 85, 0, 0, 0]
     }
 }

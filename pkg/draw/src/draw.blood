@@ -55,8 +55,9 @@ pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: fo
 /// `bvideo.picture.decode` returns them. A colour above its alpha would give wrong colours, and nothing checks it.
 pub fn Drawer.add_picture(mut d: Drawer, sha256: [u8; 32], move picture: bvideo.picture.Picture) { put_picture(mut d.album, sha256, move picture) }
 
-/// Like `add_picture`, but only its size, which is enough for `check`. Such a drawer cannot draw the picture.
-pub fn Drawer.add_picture_size(mut d: Drawer, sha256: [u8; 32], width: u32, height: u32) { d.album.pictures.push(Loaded { sha256, raster: Raster { width: width.to_u64(), height: height.to_u64(), pixels: [] } }) }
+/// Like `add_picture`, but only its size, which is enough for `check`. `draw` fails with `Missing` for it, until
+/// `add_picture` brings its pixels.
+pub fn Drawer.add_picture_size(mut d: Drawer, sha256: [u8; 32], width: u32, height: u32) { put(mut d.album, sha256, Raster { width: width.to_u64(), height: height.to_u64(), pixels: [] }) }
 
 /// Bytes of the pictures and of their smaller copies, as they are now.
 pub fn Drawer.picture_bytes(d: Drawer) -> u64 { bytes_of(d.album) }
@@ -103,6 +104,9 @@ pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: 
     let bytes = move into
     trim(mut d.album)
     let plan = prepare(mut d, list, MAX_INK_BYTES)?
+    for i in 0..list.resources.len() {
+        if list.resources[i].kind == .Image && find_picture(d.album, list.resources[i].sha256) is .Some(n) && d.album.pictures[n].raster.pixels.is_empty() { fail Error.Missing { resource: i } }
+    }
     make_all(mut d.shadows, plan.shadows)
     make_copies(mut d.album)
     let stride = list.width.to_u64() * 4
