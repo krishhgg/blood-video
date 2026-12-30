@@ -24,7 +24,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `list-item`, which is a block with a marker, see `list-style`, and `table` with `min-width: 100%`, see [below](#layout) |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
@@ -78,7 +78,10 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+| `display: table` without `min-width: 100%`, with a `max-width` or a `height`, with `overflow: hidden`, with a negative margin at the left or right, as a flex item, inside an `inline-block` or `inline-flex`, where its baseline counts, or if its content is wider than the box around it | Use `display: block`. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
+
+An element with `display: table; min-width: 100%` around blocks or text is as wide as the box around it, and then it is a block whose margins stay inside. Scroll areas are often built with one. In all other cases a table finds its own size, which we do not work out. There are no rows and cells.
 
 Two results differ from what one may expect, and follow Chromium:
 
@@ -257,7 +260,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
-`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border. `tables.txt` has 450 with `display: table` around the children of many boxes; 129 of them have something that we report, and 3 are off by up to 1/32 px.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

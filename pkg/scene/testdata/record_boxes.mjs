@@ -5,12 +5,14 @@
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
 //   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
+//   node pkg/scene/testdata/record_boxes.mjs tables 1 450 > pkg/scene/testdata/tables.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
+// "tables" is "flex" with `display: table` around the children of many boxes, most of them as docs/css.md lists it.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -24,8 +26,9 @@ import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
 const withWords = process.argv[2] === "words";
+const withTables = process.argv[2] === "tables";
 const inPage = process.argv[2] === "page";
-const withFlex = process.argv[2] === "flex" || withWords || inPage;
+const withFlex = process.argv[2] === "flex" || withWords || inPage || withTables;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -165,8 +168,14 @@ function element(depth, parentIsFlex) {
   if (some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
   let inner = "";
   if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex);
+  if (withTables && inner !== "" && !flex && some(0.6)) inner = box(table(), inner);
   const tag = isInline && some(0.5) ? "span" : "div";
   return `<${tag} style="${isInline && tag === "div" && !flex ? "display: inline; " : ""}${css}">${inner}</${tag}>`;
+}
+
+function table() {
+  const own = [[0.12, "margin", side], [0.12, "padding", space], [0.1, "border", () => "2px solid red"], [0.08, "max-width", limit], [0.08, "min-height", limit], [0.05, "width", size], [0.05, "box-sizing", () => "border-box"], [0.05, "position", () => pick(["relative", "absolute"])]];
+  return ["display: table", some(0.95) ? "min-width: 100%" : "min-width: 50%", css(...own), some(0.05) ? "height: 90px" : ""].filter(Boolean).join("; ");
 }
 
 // Rules that random layouts rarely meet, one per layout.
