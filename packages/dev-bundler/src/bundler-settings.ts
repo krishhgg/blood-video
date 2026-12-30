@@ -22,15 +22,17 @@ const REQUIRED = "#required";
 /** The modules of Remotion that have `Config`. */
 const CONFIG = /^@remotion\/cli(\/config)?$/;
 const MADE_UP = "blood-video-config";
+const WHOLE = "_whole";
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/;
 
 const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js");
 
 /**
  * The code of the project that the config is made of, by file, and what it takes that cannot be read. esbuild follows the imports,
- * and nothing of it runs. `others` are names besides Config that it imports.
+ * and nothing of it runs. `others` are more names that it
+ * imports from the module of Config, each as its file writes it.
  */
-async function read(root: string, config: string, others: ReadonlySet<string> = new Set()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[] }> {
+async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[] }> {
   const files = new Map<string, string>();
   const unknown = new Set<string>();
   const publicFolders: Diagnostic[] = [];
@@ -52,7 +54,8 @@ async function read(root: string, config: string, others: ReadonlySet<string> = 
         return external;
       });
       build.onLoad({ filter: /.*/, namespace: MADE_UP }, () => ({
-        contents: `import { ${name} } from "${MADE_UP}";\nconst other = 0;\nexport { ${[`${name} as Config`, ...[...others].map((one) => `other as ${JSON.stringify(one)}`)].join(", ")} };\n`,
+        // The default export could be all of the module, with Config in it.
+        contents: `import { ${name} } from "${MADE_UP}";\nimport { ${name}${WHOLE} } from "${MADE_UP}";\nconst other = 0;\nexport { ${[`${name} as Config`, `${name}${WHOLE} as default`, ...[...others.values()].map((one) => `other as ${one}`)].join(", ")} };\n`,
       }));
       build.onLoad({ filter: /.*/ }, ({ path, suffix }) => {
         // For require(), only .json is data. Node reads any other file as JavaScript.
@@ -96,9 +99,16 @@ async function read(root: string, config: string, others: ReadonlySet<string> = 
   } catch (error) {
     const { errors } = error as Partial<esbuild.BuildFailure>;
     if (!errors?.length) throw error;
-    // The made-up module has only what is asked of it. A default export could be all of the module, so nobody can tell what it does.
-    const missing = errors.map(({ text }) => /^No matching export in [^]* for import "([^]*)"$/.exec(text)?.[1] ?? "").filter((one) => one !== "" && one !== "default" && !others.has(one));
-    if (missing.length > 0) return read(root, config, new Set([...others, ...missing]));
+    // The made-up module has only what is asked of it.
+    const more = new Map(others);
+    for (const { text, location } of errors) {
+      const missing = /^No matching export in [^]* for import ("[^]*")$/.exec(text)?.[1];
+      if (missing === undefined || location === null || more.has(missing)) continue;
+      const written = Buffer.from(location.lineText).subarray(location.column, location.column + location.length).toString();
+      // A name in quotes can go on in the next line.
+      more.set(missing, /^["']/.test(written) && !(written.length > 1 && written.endsWith(written.charAt(0))) ? missing : written);
+    }
+    if (more.size > others.size) return read(root, config, more);
     // The bundle does not need the config, so that is no error here.
     for (const { location } of errors) unknown.add(`needs ${location?.file ?? config}, which has an error`);
     // Nobody can tell what is code there.
@@ -132,10 +142,10 @@ function otherPublicFolders(root: string, config: string, files: ReadonlyMap<str
   const map = new SourceMap(payload);
   const found: Diagnostic[] = [];
   // Not in the import of the made-up module, and not in what the config itself exports.
-  const uses = new RegExp(`\\n|${name}(?! \\} from | as )`, "g");
+  const uses = new RegExp(`\\n|${name}(${WHOLE})?\\b(?! \\} from | as )`, "g");
   let line = 0;
   let start = 0;
-  for (const { 0: text, index } of output.matchAll(uses)) {
+  for (const { 0: text, 1: whole, index } of output.matchAll(uses)) {
     if (text === "\n") {
       line += 1;
       start = index + 1;
@@ -144,10 +154,10 @@ function otherPublicFolders(root: string, config: string, files: ReadonlyMap<str
     const entry = map.findEntry(line, index - start);
     const file = "originalSource" in entry ? sourcePath(entry.originalSource)?.replace(REQUIRED, "") : undefined;
     const known = "originalSource" in entry && file && files.has(file) ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : { file: config, line: 1, column: 1 };
-    const after = output.slice(index + name.length);
-    const member = MEMBER.exec(after)?.[1];
+    const after = output.slice(index + text.length);
+    const member = whole === undefined ? MEMBER.exec(after)?.[1] : undefined;
     if (member !== undefined && member !== "setPublicDir") continue;
-    const folder = FOLDER.exec(after)?.slice(1).find((text) => text !== undefined);
+    const folder = member === undefined ? undefined : FOLDER.exec(after)?.slice(1).find((text) => text !== undefined);
     if (folder === undefined) {
       found.push(uncertainFolder(known));
       continue;

@@ -1004,6 +1004,14 @@ test("the public folder in the config is found however Config is used, and only 
   await is(`${two}Config.setCodec("h264"); C.setPublicDir("static");`, folder("3:26"));
   await is(`import { Config, other, "a b" as more } from ${config};\nother.setPublicDir(more); Config.setCodec("h264");`);
   await is('import { Config, other } from "./tools/again";\nother(); Config.setPublicDir("static");', folder("2:10"));
+  await is(`import { Config, "a\\"b" as more, 'c\\'d' as most, "\\u{65}\\n" as last, \\u0065f } from ${config};\nexport { "a\\"b" as "x y" } from ${config};\nconsole.log(more, most, last, ef); Config.setPublicDir("static");`, folder("3:36"));
+  await is(`import { Config, "a\\\nb" as more } from ${config};\nconsole.log(more); Config["set"+"PublicDir"]("static");`, folder("3:20"));
+  // A default export could be the whole module.
+  await is('import cli, { Config } from "@remotion/cli";\nconsole.log(cli); Config["set"+"PublicDir"]("static");', maybe("2:13"), folder("2:19"));
+  await is('import cli from "@remotion/cli";\ncli.Config["set"+"PublicDir"]("static");', maybe("2:1"));
+  await is('import cli from "@remotion/cli";\nconsole.log(cli);', maybe("2:13"));
+  await is('import * as cli from "@remotion/cli";\ncli.default.Config["set"+"PublicDir"]("static");', maybe("2:5"));
+  await is('import cli, { Config } from "@remotion/cli";\nConfig.setCodec("h264");');
   // A source map in the config says nothing about its own places.
   for (const source of ["bad%XX", "foreign.js", "remotion.config.ts"]) {
     const map = JSON.stringify({ version: 3, sources: [source], names: [], mappings: "AAAA" });
