@@ -1,6 +1,6 @@
 // VTTCue, if the time follows the video: https://w3c.github.io/webvtt/#the-vttcue-interface. A cue is only data. There is no <video> that has
 // a list of them, so nothing here ever shows one. Which parts there are was recorded in Chrome.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { refuse } from "./problem.ts";
 
 let mayMake = false;

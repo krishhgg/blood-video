@@ -1,7 +1,7 @@
 // OffscreenCanvas, if the time follows the video: https://html.spec.whatwg.org/multipage/canvas.html#the-offscreencanvas-interface.
 // canvas-confetti tries while it starts whether a picture of one can become a pattern. That works as in a browser, and whatever would show
 // the picture or the pattern is an error with its name.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { Drawing, LARGEST, type Surface } from "./canvas.ts";
 import { only } from "./environment.ts";
 import { refuse } from "./problem.ts";
