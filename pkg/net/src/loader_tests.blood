@@ -286,4 +286,5 @@ test "no message has what follows a question mark or a header" {
 test "a host that can be allowed has no scheme and no path" {
     for text in ["localhost:3000", "LOCALHOST", "192.168.0.7:80", "[::1]:3000", "[::1]", "files.example.com:"] { assert allow_host_problem(text).is_none() }
     for text in ["", ":80", "http://localhost:3000", "localhost:3000/a", "localhost:0", "localhost:65536", "localhost:x", "::1", "a b", "*"] { assert allow_host_problem(text).is_some() }
+    assert !(allow_host_problem("http://me:SECRET@localhost:3000") ?? "SECRET").contains("SECRET")
 }

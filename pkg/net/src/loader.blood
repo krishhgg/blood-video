@@ -389,7 +389,8 @@ pub fn shown_address(url: str) -> str {
 }
 
 /// What is wrong with a host for `Config.allow_hosts`, or none. For the command, before anything is built.
+/// The text is not repeated, because it can be an address with a password.
 pub fn allow_host_problem(text: str) -> Option<str> {
     if host_and_port(text, HTTPS_PORT).is_some() { return .None }
-    .Some("\"$text\" is no host with a port, such as localhost:3000 or [::1]:3000. Leave out http:// and the path")
+    .Some("this is no host with a port, such as localhost:3000 or [::1]:3000. Leave out http:// and the path")
 }
