@@ -6,7 +6,7 @@
 // https://drafts.csswg.org/css-writing-modes-4/#propdef-writing-mode (it is inherited, and flex-direction is not) and https://drafts.csswg.org/css-display-4/#root (<html> is always a block).
 // The size was expected to be another one in three cases, and the first run gave the size of the viewport there too: with "display: none", with
 // "zoom", and with scroll bars that have a size of their own while the browser hides scroll bars, as Remotion lets it.
-type Part = "writingMode" | "flexDirection";
+type Part = "writingMode" | "flexDirection" | "direction";
 export interface PageCase {
   sheet?: string;
   /** Content of this size in the body. The viewport is 800 by 600. */
@@ -14,10 +14,12 @@ export interface PageCase {
   /** What a browser says. Without it: the first values of both, and the size of the viewport. */
   writingMode?: string;
   flexDirection?: string;
+  /** https://drafts.csswg.org/css-writing-modes-4/#direction. It is inherited too, and `all` does not reset it. */
+  direction?: string;
   /** Which of them we do not know for certain, so that they are errors. */
   unsure?: Part[];
   /** The same for <body>. */
-  body?: { writingMode?: string; flexDirection?: string; unsure?: Part[] };
+  body?: { writingMode?: string; flexDirection?: string; direction?: string; unsure?: Part[] };
 }
 /** What <body> has from <html>. */
 const INHERITS: PageCase["body"] = { writingMode: "vertical-rl", unsure: ["writingMode"] };
@@ -49,8 +51,14 @@ export const PAGE_CASES: Record<string, PageCase> = {
   "nested, for itself": { sheet: `:root { &:not(.a) { ${TWO} } }`, ...BOTH },
   "@media in it": { sheet: `:root { @media (min-width: 1px) { ${TWO} } }`, ...BOTH },
   "in @layer": { sheet: `@layer base { :root { ${TWO} } }`, ...BOTH },
-  "variables only": { sheet: ":root { --flex-direction: column; --writing-mode: vertical-rl; direction: rtl; display: flex }" },
-  all: { sheet: `:root { all: unset }`, unsure: ["writingMode", "flexDirection"], body: { unsure: ["writingMode"] } },
+  "variables only": { sheet: ":root { --flex-direction: column; --writing-mode: vertical-rl; --direction: rtl; display: flex }" },
+  "a direction": { sheet: ":root { direction: rtl }", direction: "rtl", unsure: ["direction"], body: { direction: "rtl", unsure: ["direction"] } },
+  "a direction of the body": { sheet: "body { direction: rtl }", body: { direction: "rtl", unsure: ["direction"] } },
+  "a direction of a class": { sheet: ".rtl, .rtl body { direction: rtl }" },
+  "a direction for everything": { sheet: "* { direction: rtl }", direction: "rtl", unsure: ["direction"], body: { direction: "rtl", unsure: ["direction"] } },
+  "a direction of an attribute": { sheet: `[dir="rtl"] { direction: rtl }`, unsure: ["direction"], body: { unsure: ["direction"] } },
+  all: { sheet: `:root { all: unset }`, unsure: ["writingMode", "flexDirection", "direction"], body: { unsure: ["writingMode", "direction"] } },
+  "all of a direction": { sheet: ":root { direction: rtl; all: unset }", direction: "rtl", unsure: ["writingMode", "flexDirection", "direction"], body: { direction: "rtl", unsure: ["writingMode", "direction"] } },
   "flex-flow": { sheet: ":root { flex-flow: column wrap }", flexDirection: "column", unsure: ["flexDirection"] },
   "older names": { sheet: ":root { -webkit-writing-mode: vertical-rl; -webkit-flex-direction: column }", ...BOTH },
   "another older name": { sheet: ":root { -epub-writing-mode: vertical-rl; -webkit-flex-flow: column }", ...BOTH },
