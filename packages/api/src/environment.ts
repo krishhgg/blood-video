@@ -729,7 +729,7 @@ const LOOKS = {
 };
 /** If there is a window, code goes on to look whether `document.createElement` is there. */
 const missingMethods = (): object =>
-  timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
+  timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
