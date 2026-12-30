@@ -22,6 +22,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   asks: ["['IntersectionObserver' in window, 'localStorage' in window, 'ontouchstart' in window, 'onresize' in window]", [true, true, false, true]],
   looks: ["[typeof window.fetch, typeof IntersectionObserver, typeof window.document.createElement, !!window.Worker, fetch === window.fetch, typeof window.fetch.bind(window)]", ["function", "function", "function", true, true, "function"]],
   isNone: ["[[], {}, null, () => {}].some((value) => value instanceof NodeList || value instanceof Worker || value instanceof Event)", false],
+  path: ["(new Path2D().addPath(new Path2D()), typeof Path2D)", "function"],
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
@@ -39,6 +40,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   extended: ["class extends window.Worker {}", "Worker.prototype"],
   part: ["window.Notification.permission", "Notification.permission"],
   mayBeOne: ["window.document instanceof Document", "instanceof Document"],
+  drawsPath: ["new Path2D().moveTo(0, 0)", "Path2D.moveTo"],
   element: ["window.document.createElement('div')", "document.createElement()"],
   attribute: ["window.localStorage", "window.localStorage"],
   chosen: ["window['resize' + 'To'](1, 1)", "resizeTo()"],
@@ -62,7 +64,7 @@ const script = await (async () => {
     writeFileSync(join(inPackage, "index.js"), 'exports.loaded = typeof window; exports.same = (w) => { const mine = window; return mine === w && typeof mine.addEventListener === "function" && mine.innerWidth; };');
     writeFileSync(join(folder, "package.json"), "{}");
     writeFileSync(join(folder, "index.jsx"), `
-      import { createElement as h, useEffect, useState } from "react";
+      import { createElement as h, useEffect, useRef, useState } from "react";
       import { Composition, registerRoot, useCurrentFrame } from "remotion";
       import { loaded, same } from "asks-window";
       const early = typeof window;
@@ -80,6 +82,8 @@ const script = await (async () => {
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
+        /** An element knows that it is one, and not which tag's class it is of. */
+        isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
         tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
         hears: () => {
           const [heard, setHeard] = useState("");
@@ -132,6 +136,7 @@ test("a listener that was added through a variable is called", () => inBoth(asyn
 
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
 
+test("whether an element is a <div> is an error and not false", () => inBoth(async (show) => assert.deepEqual((await show("isDiv")).said, ["BV3007 instanceof HTMLDivElement"])));
 test("reportError() is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("tells")).said, ["BV3001 reportError()"])));
 
 test("1, 4 and 8 workers give the same frames, also the last one alone", async () => {
