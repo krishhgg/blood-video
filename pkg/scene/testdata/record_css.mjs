@@ -139,6 +139,11 @@ for (const name of ["mask-image", "-webkit-mask-image", "mask"]) for (let i = 0;
   const value = pick(["none", kinds["background-image"](), kinds["background-image"](), kinds["background-image"]()]);
   cases.set(`${name}\t${value}`, [name, value]);
 }
+for (let i = 0; i < 40; i++) {
+  const colours = () => `${pick(["brightness", "grayscale", "saturate", "GrayScale"])}(${some(0, 1, () => pick([number(), percent()]))})`;
+  const value = pick([() => "none", () => some(1, 3, () => pick([colours, colours, () => `blur(${some(0, 1, length, " ")})`])(), pick([" ", " ", ", "]))])();
+  cases.set(`backdrop-filter\t${value}`, ["backdrop-filter", value]);
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 const browser = await chromium.launch({ headless: true });

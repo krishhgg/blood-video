@@ -1,0 +1,374 @@
+namespace bvideo.draw
+
+// The CSS property `backdrop-filter`. What lies behind such an element is drawn once more on a picture of its own, changed, and
+// put on top of itself. docs/contracts/display-list.md has the steps, "Backdrops".
+
+/// Most edges and letters that are drawn once more for the backdrops of one list.
+priv const MAX_REPEATED: u64 = 2097152
+
+/// How a picture is made from the steps of a part.
+@derive(Copy)
+priv enum Way {
+    /// The contents of `blur()` and `drop-shadow()`. Around them everything is clear.
+    Filter,
+    /// What lies behind an element. A blur mirrors it at these columns and rows, counted from the first one of the picture.
+    Behind { mirror: ((i64, i64), (i64, i64)) },
+    /// The contents of an element that begins between two pixels. If they are `cut`, they have no soft edges.
+    Moved { pane: Pane, cut: bool },
+}
+
+/// Where a box lies on the surface: the pixel that it begins in, what is left of that place, its columns and rows, and the end of the
+/// pixels that its exact place reaches.
+@derive(Copy)
+priv struct Pane { left: i64, top: i64, rest: Spot, width: i64, height: i64, right: i64, bottom: i64 }
+
+/// None if it has no size.
+priv fn pane_of(b: Bounds, m: Matrix) -> Option<Pane> {
+    let from = place(m, b.from)
+    let start: fn(f64) -> (i64, f64) = { v =>
+        let whole = (v + NEAR).floor()
+        (to_whole(whole), if v - whole < NEAR { 0.0 } else { v - whole })
+    }
+    let ((left, x), (top, y)) = (start(from.x), start(from.y))
+    let length: fn(f64, f64) -> i64 = { size, scale => std.f64.min((size * scale - NEAR).ceil(), 1.0e9).to_i64() }
+    let end: fn(f64, f64, f64) -> i64 = { start, size, scale => to_whole((start + size * scale - NEAR).ceil()) }
+    let (width, height) = (length(b.to.x - b.from.x, m.a), length(b.to.y - b.from.y, m.d))
+    if width <= 0 || height <= 0 { .None } else { .Some(Pane { left, top, rest: Spot { x, y }, width, height, right: end(from.x, b.to.x - b.from.x, m.a), bottom: end(from.y, b.to.y - b.from.y, m.d) }) }
+}
+
+/// Two scales are the same if they differ by less than this part. The numbers of the list have 32 bits.
+priv const ALIKE: f64 = 0.00001
+
+/// Why a backdrop cannot be drawn like Chromium here. `inside` says that it is on a picture for a filter or for another backdrop.
+priv fn reason_against_backdrop(functions: Vec<bvideo.contract.Filter>, m: Matrix, inside: bool) -> Option<str> {
+    if functions.any({ f => f is .DropShadow { .. } }) { return .Some("`drop-shadow()` in `backdrop-filter` is not supported") }
+    if m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0 { return .Some("`backdrop-filter` is not supported in an element that is turned, skewed or mirrored") }
+    if (m.a - m.d).abs() > ALIKE * std.f64.max(m.a, m.d) { return .Some("`backdrop-filter` is not supported in an element that is scaled more in one direction than in the other") }
+    if inside { return .Some("`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels") }
+    if functions.any({ f => if f is .Blur { deviation } { deviation.to_f64() * std.f64.max(m.a, m.d) > MAX_FILTER_BLUR } else { false } }) { return .Some("a blur of more than 200 pixels is not supported") }
+    .None
+}
+
+/// Prepares the picture of what lies behind `pane`, if any of it can be seen in `room`. Returns which part it is and where it lies.
+priv fn prepare_behind(mut plan: Plan, steps: Vec<Step>, groups: Vec<Group>, clips: u64, functions: Vec<bvideo.contract.Filter>, pane: Pane, scale: Spot, room: Area, command: u64, w: u32, h: u32) -> Option<(u64, Area)> fails { Error } {
+    let inside: fn(i64, u32) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
+    let (first, _) = root_of(groups)
+    let seen = if first > 0 { groups[first - 1].room } else { Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() } }
+    let box = common(seen, Area { left: inside(pane.left, w), top: inside(pane.top, h), right: inside(pane.left + pane.width, w), bottom: inside(pane.top + pane.height, h) })
+    let kept = common(box, room)
+    if is_empty(kept) { return .None }
+    // Colours do not depend on other pixels.
+    let working = if reaches_out(functions) { box } else { kept }
+    let passing = w.to_u64() * 4 * (working.bottom - working.top) + 3 * size_of(working)
+    plan.part_bytes += size_of(kept)
+    if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
+    let again = steps_behind(steps, groups, clips, working, w, h)
+    for step in again { plan.repeated += work_of(step) }
+    if plan.repeated > MAX_REPEATED { fail Error.TooManyFilters { command } }
+    let mirror = (mirror_of(working.left, working.right, pane.left, scale.x), mirror_of(working.top, working.bottom, pane.top, scale.y))
+    plan.parts.push(Inner { steps: again, width: w.to_u64(), contents: working, functions: functions.clone(), scale, working, kept, way: .Behind { mirror } })
+    .Some((plan.parts.len() - 1, kept))
+}
+
+/// Where a blur mirrors the pixels from `first` to `end`, counted from `first`, in a box that begins at `start`. It is at both ends, but
+/// Chromium scales their distance from the box a second time.
+priv fn mirror_of(first: u64, end: u64, start: i64, scale: f64) -> (i64, i64) {
+    let own = first.to_i64() - start
+    let from = std.f64.min(own.to_f64() * scale - NEAR, 1.0e9).ceil().to_i64()
+    let to = std.f64.min((end.to_i64() - start).to_f64() * scale + NEAR, 1.0e9).floor().to_i64()
+    (from - own, std.num.max(to, from + 1) - own)
+}
+
+/// Whether a backdrop is in the group that the command `at` opens.
+priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
+    let open = 0u64
+    for i in at + 1..list.commands.len() {
+        match list.commands[i] {
+            .PushBackdrop { .. } => return true,
+            .PushLayer { .. } => open += 1,
+            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            _ => {},
+        }
+    }
+    false
+}
+
+/// What the open clips leave, if all of them that belong to the innermost open group are boxes on the surface, and one of them ends between two pixels.
+priv fn edges_of_clips(fences: Vec<Fence>, groups: Vec<Group>, w: u32, h: u32) -> Option<Bounds> {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    let all = bounds_of_area(Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() })
+    for i in base..fences.len() {
+        let .Some(b) = fences[i].exact else { return .None }
+        all = shared(all, b)
+    }
+    let is_whole: fn(f64) -> bool = { v => (v - (v + 0.5).floor()).abs() < NEAR }
+    if !has_area(all) || is_whole(all.from.x) && is_whole(all.from.y) && is_whole(all.to.x) && is_whole(all.to.y) { .None } else { .Some(all) }
+}
+
+priv fn shape_of_box(b: Bounds, w: u32, h: u32) -> Shape {
+    joined([b.from, Spot { x: b.to.x, y: b.from.y }, b.to, Spot { x: b.from.x, y: b.to.y }], Spot { x: w.to_f64(), y: h.to_f64() }, true)
+}
+
+/// The box of a clip, with whole pixels on the sides where what is in it ends inside or at the clip.
+priv fn cut_where_more(clip: Bounds, inside: Bounds) -> Bounds {
+    let first: fn(f64, f64) -> f64 = { v, from => if from < v - NEAR { v } else { (v + NEAR).floor() } }
+    let last: fn(f64, f64) -> f64 = { v, to => if to > v + NEAR { v } else { (v - NEAR).ceil() } }
+    Bounds { from: Spot { x: first(clip.from.x, inside.from.x), y: first(clip.from.y, inside.from.y) }, to: Spot { x: last(clip.to.x, inside.to.x), y: last(clip.to.y, inside.to.y) } }
+}
+
+/// Whether a clip that is not a box belongs to the innermost open group.
+priv fn has_round_clip(fences: Vec<Fence>, groups: Vec<Group>) -> bool {
+    for i in (if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences })..fences.len() { if fences[i].exact is .None { return true } }
+    false
+}
+
+/// How a clip cuts the pixels at its edge.
+@derive(Copy, Eq)
+priv enum Share {
+    /// All that it touches stay whole.
+    Whole,
+    /// Each has the share that lies inside.
+    Exact,
+    /// Those whose middle is inside stay whole.
+    Middle,
+}
+
+/// Opens a clip with the box `b` of the surface, that takes the place of those in the innermost open group.
+priv fn push_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, b: Bounds, how: Share, groups: Vec<Group>, command: u64, w: u32, h: u32) -> () fails { Error } {
+    if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command } }
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    let middle: fn(f64) -> f64 = { v => (v + 0.5).floor() }
+    let to = match how {
+        .Whole => Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } },
+        .Exact => b,
+        .Middle => Bounds { from: Spot { x: middle(b.from.x), y: middle(b.from.y) }, to: Spot { x: middle(b.to.x), y: middle(b.to.y) } },
+    }
+    let shape = shape_of_box(to, w, h)
+    let area = common(room_of(fences, base, w, h), area_of(shape, w))
+    // No other clip becomes one with it.
+    fences.push(Fence { area, sides: sides_of(shape), frame: Frame { from: to.from, to: to.to, radii: SQUARE }, outside: base, exact: .Some(to), space: (0xffff_ffff, 0), used: .WithAll })
+    steps.push(Step.PushClip { shape, outside: base })
+}
+
+/// Closes such a clip. Those that it stood for count as used.
+priv fn pop_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, groups: Vec<Group>) {
+    fences.truncate(fences.len() - 1)
+    steps.push(Step.PopClip)
+    use_clips(mut fences, fences.len(), if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences })
+}
+
+/// How many groups there are up to the innermost one that a backdrop cannot look out of, and the first step in that one. 0 for the page.
+priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
+    let first = groups.len()
+    while first > 0 && !groups[first - 1].root { first -= 1 }
+    (first, if first > 0 { groups[first - 1].step + 1 } else { 0 })
+}
+
+/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
+priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contract.Rect) -> bool {
+    let only: Option<bvideo.contract.Rect> = match list.commands[at + 1] {
+        .FillRect { rect, .. } => .Some(rect),
+        .FillRoundedRect { shape, .. } => if is_box(shape.radii) { .Some(shape.rect) } else { .None },
+        _ => .None,
+    }
+    if only is .Some(rect) && list.commands[at + 2] is .PopBackdrop {
+        let (all, least) = (bounds_of(rect), bounds_of(own))
+        return all.from.x <= least.from.x && all.from.y <= least.from.y && all.to.x >= least.to.x && all.to.y >= least.to.y
+    }
+    false
+}
+
+/// About where a letter lies.
+priv fn bounds_of_letter(x: f64, y: f64, size: f64) -> Bounds { Bounds { from: Spot { x, y: y - size }, to: Spot { x: x + size, y: y + size / 2.0 } } }
+
+/// Whether a text can be seen on the surface in the PushBackdrop or PushLayer `at`, but not in a backdrop inside it. Then Chromium draws the
+/// contents where they are, and does not move them as a picture.
+priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, h: u32) -> bool {
+    let matrices: Vec<Matrix> = [m]
+    let (open, inner) = (0u64, 0u64)
+    for i in at + 1..list.commands.len() {
+        match list.commands[i] {
+            .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
+            .PopTransform => matrices.truncate(matrices.len() - 1),
+            .PushLayer { .. } => open += 1,
+            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            .PushBackdrop { .. } => {
+                open += 1
+                inner += 1
+            },
+            .PopBackdrop => if open == 0 { return false } else {
+                open -= 1
+                inner -= 1
+            },
+            .DrawGlyphs { size, glyphs, .. } => {
+                if inner > 0 { continue }
+                for g in glyphs {
+                    let b = moved(bounds_of_letter(g.x.to_f64(), g.y.to_f64(), size.to_f64()), matrices[matrices.len() - 1])
+                    if has_area(shared(b, Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: w.to_f64(), y: h.to_f64() } })) { return true }
+                }
+            },
+            _ => {},
+        }
+    }
+    false
+}
+
+/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
+/// something sticks out of the box, it goes to a whole px.
+priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds {
+    let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
+    let all = own
+    let inner = 0u64
+    let states: Vec<(Matrix, Option<Bounds>)> = [(IDENTITY, .None)]
+    let spread: Vec<Margin> = []
+    let open = 0u64
+    for i in at + 1..list.commands.len() {
+        let (m, cut) = states[states.len() - 1]
+        let within: fn(Option<Bounds>, Bounds) -> Bounds = { cut, b => if cut is .Some(c) { shared(c, b) } else { b } }
+        let drawn: Option<Bounds> = .None
+        match list.commands[i] {
+            .PushTransform { matrix, .. } => states.push((combine(m, matrix) ?? m, cut)),
+            .PushClip { shape } => states.push((m, .Some(within(cut, moved(bounds_of(shape.rect), m))))),
+            .PopTransform | .PopClip => {
+                if states.len() == 1 { break }
+                states.truncate(states.len() - 1)
+            },
+            .PushLayer { .. } => open += 1,
+            .PushBackdrop { shape, .. } => {
+                open += 1
+                inner += 1
+                if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
+            },
+            .PopLayer => if open == 0 { break } else { open -= 1 },
+            .PopBackdrop => if open == 0 { break } else {
+                open -= 1
+                inner -= 1
+            },
+            .PushFilter { functions } => spread.push(margin_of(functions, Spot { x: 1.0, y: 1.0 })),
+            .PopFilter => spread.truncate(spread.len() - 1),
+            .DrawGlyphs { size, glyphs, .. } => {
+                // The list does not have the box of a text. Only letters that begin outside count for one.
+                for g in glyphs {
+                    let (x, y) = (g.x.to_f64(), g.y.to_f64())
+                    if own is .Some(o) && x >= o.from.x && x <= o.to.x && y >= o.from.y && y <= o.to.y { continue }
+                    let b = bounds_of_letter(x, y, size.to_f64())
+                    drawn = .Some(if drawn is .Some(d) { around_both(d, b) } else { b })
+                }
+            },
+            command => drawn = bounds_of_drawing(command, Step.Nothing, m),
+        }
+        // Without a box, what is in a backdrop does not count.
+        if own is .None && inner > 0 { continue }
+        if drawn is .Some(b) {
+            let seen = within(cut, moved(b, m))
+            if has_area(seen) {
+                for s in spread { seen = Bounds { from: Spot { x: seen.from.x - s.left.to_f64(), y: seen.from.y - s.top.to_f64() }, to: Spot { x: seen.to.x + s.right.to_f64(), y: seen.to.y + s.bottom.to_f64() } } }
+                all = .Some(if all is .Some(a) { around_both(a, seen) } else { seen })
+            }
+        }
+    }
+    let .Some(found) = all else { return EMPTY }
+    // Without a box it is as it is.
+    if own is .None { return found }
+    let first: fn(f64, f64) -> f64 = { v, side => if v < side { (v + NEAR).floor() } else { side } }
+    let last: fn(f64, f64) -> f64 = { v, side => if v > side { (v - NEAR).ceil() } else { side } }
+    let least = own ?? Bounds { from: Spot { x: 1.0e30, y: 1.0e30 }, to: Spot { x: -1.0e30, y: -1.0e30 } }
+    Bounds { from: Spot { x: first(found.from.x, least.from.x), y: first(found.from.y, least.from.y) }, to: Spot { x: last(found.to.x, least.to.x), y: last(found.to.y, least.to.y) } }
+}
+
+priv fn around_both(a: Bounds, b: Bounds) -> Bounds {
+    Bounds { from: Spot { x: std.f64.min(a.from.x, b.from.x), y: std.f64.min(a.from.y, b.from.y) }, to: Spot { x: std.f64.max(a.to.x, b.to.x), y: std.f64.max(a.to.y, b.to.y) } }
+}
+
+/// Whether `room` leaves out a whole column or row of a picture.
+priv fn is_cut(pane: Pane, room: Area) -> bool {
+    let before: fn(u64, i64, f64) -> bool = { side, start, rest => (side.to_i64() - start).to_f64() - rest >= 1.0 }
+    before(room.left, pane.left, pane.rest.x) || before(room.top, pane.top, pane.rest.y) || pane.left + pane.width > room.right.to_i64() || pane.top + pane.height > room.bottom.to_i64()
+}
+
+/// The steps that drew what can be seen in `area`, since the innermost group that a backdrop cannot look out of. Groups that are only there
+/// because of a scale are closed at the end.
+priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Area, w: u32, h: u32) -> Vec<Step> {
+    let (first, from) = root_of(groups)
+    let around = if first > 0 { groups[first - 1].fences } else { 0 }
+    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h)
+    let out: Vec<Step> = []
+    // Clips are counted from the page. Those around the group do not cut what is in it.
+    for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
+    for at in from..steps.len() {
+        out.push(match steps[at] {
+            .PushLayer { area: lies, weight, plain, filters, masked, end } => Step.PushLayer { area: lies, weight, plain, filters: filters.clone(), masked, end: end + around - from },
+            step => if misses(step, area) { Step.Nothing } else { step.clone() },
+        })
+    }
+    let open = clips
+    for back in 0..groups.len() - first {
+        let g = groups[groups.len() - 1 - back]
+        for _ in g.fences..open { out.push(Step.PopClip) }
+        open = g.fences
+        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, end: out.len() }
+        out.push(Step.PopLayer)
+    }
+    out
+}
+
+/// Whether a drawing leaves `area` as it is. False if that is not certain.
+priv fn misses(step: Step, area: Area) -> bool {
+    match step {
+        .Fill { shape, .. } | .Image { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Ring { outer, .. } => outer.bottom <= area.top || outer.top >= area.bottom,
+        .Glyphs { text } => is_empty(common(area_of_text(text), area)),
+        .Shadow { area: lies, .. } | .Part { area: lies, .. } => is_empty(common(lies, area)),
+        _ => false,
+    }
+}
+
+priv fn work_of(step: Step) -> u64 {
+    match step {
+        .Fill { shape, .. } | .Image { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Ring { outer, inner, .. } => 1 + outer.edges.len() + inner.edges.len(),
+        .Glyphs { text } => 1 + text.stamps.len(),
+        _ => 1,
+    }
+}
+
+/// How much of a pixel lies in a picture from `first` to `end` that was moved by a part of a pixel. If it is `cut`, the middle of the pixel decides.
+priv fn edge_part(v: u64, first: u64, end: u64, part: f64, cut: bool) -> f64 {
+    // A middle that lies on the edge is in at the end only.
+    if v == first { if !cut { 1.0 - part } else if part < 0.5 { 1.0 } else { 0.0 } } else if v == end { if !cut { part } else if part >= 0.5 { 1.0 } else { 0.0 } } else { 1.0 }
+}
+
+/// The pixels of the contents, as a picture that is as large as the box or larger, and where they lie after they were moved. `left` and `top` are
+/// where the surface begins that they are drawn on.
+priv fn moved_area(pane: Pane, left: i64, top: i64, width: u64, height: u64) -> (Area, Area) {
+    let inside: fn(i64, u64) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
+    let from = Area { left: inside(pane.left - left, width), top: inside(pane.top - top, height), right: inside(pane.left + pane.width - left, width), bottom: inside(pane.top + pane.height - top, height) }
+    let to = spread_out(from, 0, 0, 0, 0, width, height)
+    // The last column and row are left out if the box does not reach them.
+    to.right = std.num.min(to.right, inside(pane.right - left, width))
+    to.bottom = std.num.min(to.bottom, inside(pane.bottom - top, height))
+    (from, to)
+}
+
+/// Moves a picture to the right and down by a part of a pixel. `from` and `to` are its areas before and after. Chromium has 16 places
+/// between two pixels for its colours, but its outer edges lie where they are.
+priv fn moved_by_a_part(pixels: Vec<u8>, from: Area, to: Area, rest: Spot, cut: bool) -> Vec<u8> needs { std.tasks.Tasks } {
+    let out = Vec.filled<u8>(size_of(to), 0)
+    let share: fn(f64) -> u32 = { v => if v == 0.0 { 16 } else { (16.0 * (1.0 - v)).floor().to_u32() } }
+    let (own_x, own_y) = (share(rest.x), share(rest.y))
+    std.tasks.par_for_chunks_mut(mut out, wide(to) * 4 * BAND) { chunk, mut rows => {
+        for i in 0..rows.len() / 4 {
+            let (x, y) = (to.left + i % wide(to), to.top + chunk * BAND + i / wide(to))
+            let (right, below) = (std.num.min(x, from.right - 1), std.num.min(y, from.bottom - 1))
+            let (left, above) = (std.num.max(x, from.left + 1) - 1, std.num.max(y, from.top + 1) - 1)
+            let part = edge_part(x, from.left, from.right, rest.x, cut) * edge_part(y, from.top, from.bottom, rest.y, cut)
+            let (row, before) = ((below - from.top) * wide(from), (above - from.top) * wide(from))
+            let (a, b, c, d) = ((row + right - from.left) * 4, (row + left - from.left) * 4, (before + right - from.left) * 4, (before + left - from.left) * 4)
+            for k in 0..4u64 {
+                let v = (pixels[a + k].to_u32() * own_x + pixels[b + k].to_u32() * (16 - own_x)) * own_y + (pixels[c + k].to_u32() * own_x + pixels[d + k].to_u32() * (16 - own_x)) * (16 - own_y)
+                rows[i * 4 + k] = to_byte(v.to_f64() * part / 256.0)
+            }
+        }
+    } }
+    out
+}

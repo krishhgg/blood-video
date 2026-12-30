@@ -43,6 +43,21 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushFilter { functions })
             open.push(.PopFilter)
         },
+        // The box and its radius, the opacity, and the functions. What follows is drawn in the element.
+        "backdrop" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..(v.len() - 6) / 2 {
+                let amount = v[i * 2 + 7]
+                functions.push(match word[7 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount },
+                    "blur" => .Blur { deviation: amount },
+                    "grayscale" => .Grayscale { amount },
+                    _ => .Saturate { amount },
+                })
+            }
+            add(mut s, .PushBackdrop { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]), functions, opacity: v[5] })
+            open.push(.PopBackdrop)
+        },
         "mask" => {
             // Where a gradient of CSS begins and ends, for this angle.
             let turn = v[4].to_f64() * std.f64.PI / 180.0

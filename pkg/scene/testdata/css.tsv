@@ -2008,6 +2008,27 @@ mask	linear-gradient(to top left, rgba(127.49 0 128) , #6a70115 100%, #e5c9 , hs
 mask	linear-gradient(hsl(2rad 10% 50% / 0) , rgb(33.3% 87.5% 87.5% / 0.25) normal, rgb(33.3% 87.5% 1 / .5) , #b6b721a )	0	
 mask	linear-gradient(rgb(0%, 10%, -4) normal)	0	
 mask	linear-gradient(grayish )	0	
+backdrop-filter	none	1	
+backdrop-filter	grayscale(0%)	1	
+backdrop-filter	blur() brightness(0%)	1	
+backdrop-filter	GrayScale(100) brightness(50%) blur()	1	
+backdrop-filter	GrayScale(12), blur()	0	
+backdrop-filter	blur(auto) blur(auto) blur()	0	
+backdrop-filter	blur()	1	
+backdrop-filter	blur(-0.75px)	0	
+backdrop-filter	saturate() GrayScale(7e1)	1	
+backdrop-filter	blur() saturate() brightness()	1	
+backdrop-filter	blur(0deg) GrayScale() blur(0px)	0	
+backdrop-filter	saturate(12), GrayScale(250), blur(7e1em)	0	
+backdrop-filter	blur(normal)	0	
+backdrop-filter	blur(), grayscale(), blur()	0	
+backdrop-filter	grayscale(10%) grayscale() grayscale(-1)	0	
+backdrop-filter	grayscale()	1	
+backdrop-filter	blur(auto)	0	
+backdrop-filter	GrayScale(250)	1	
+backdrop-filter	brightness(), blur(1rem)	0	
+backdrop-filter	saturate(33.3%) brightness(100%)	1	
+backdrop-filter	blur() saturate(1)	1	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)

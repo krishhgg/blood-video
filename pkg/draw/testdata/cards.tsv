@@ -1,0 +1,246 @@
+moved, square, glass fills it	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, square, glass fills it, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, square, glass fills it, two things	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+moved, square, glass fills it, two things, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+moved, square, glass at the right	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+moved, square, glass at the right, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+moved, square, glass at the right, text	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, square, glass at the right, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+moved, square, glass inside	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+moved, square, glass inside, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+moved, square, empty glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+moved, square, empty glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+moved, square, glass sticks out	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+moved, square, glass sticks out, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+moved, square, text in a group	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+moved, square, text	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, square, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+moved, square, image fills glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+moved, square, image fills glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+moved, square, faint glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, square, faint glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, square, group	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+moved, square, group, glass fills it	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, round, glass fills it	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, round, glass fills it, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, round, glass fills it, two things	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+moved, round, glass fills it, two things, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+moved, round, glass at the right	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+moved, round, glass at the right, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+moved, round, glass at the right, text	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, round, glass at the right, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+moved, round, glass inside	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+moved, round, glass inside, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+moved, round, empty glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+moved, round, empty glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+moved, round, glass sticks out	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+moved, round, glass sticks out, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+moved, round, text in a group	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+moved, round, text	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, round, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+moved, round, image fills glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+moved, round, image fills glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+moved, round, faint glass	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, round, faint glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, round, group	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+moved, round, group, glass fills it	move 1 0 0 1 0.3 0.6;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved, open, glass fills it	move 1 0 0 1 0.3 0.6;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+moved, open, glass fills it, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, open, glass fills it, two things	move 1 0 0 1 0.3 0.6;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end
+moved, open, glass fills it, two things, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+moved, open, glass at the right	move 1 0 0 1 0.3 0.6;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end
+moved, open, glass at the right, group around	move 1 0 0 1 0.3 0.6;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+moved, open, glass at the right, text	move 1 0 0 1 0.3 0.6;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+moved, open, glass at the right, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, open, glass inside	move 1 0 0 1 0.3 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end
+moved, open, glass inside, group around	move 1 0 0 1 0.3 0.6;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+moved, open, empty glass	move 1 0 0 1 0.3 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end
+moved, open, empty glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+moved, open, glass sticks out	move 1 0 0 1 0.3 0.6;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end
+moved, open, glass sticks out, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+moved, open, text in a group	move 1 0 0 1 0.3 0.6;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end
+moved, open, text	move 1 0 0 1 0.3 0.6;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+moved, open, text, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved, open, image fills glass	move 1 0 0 1 0.3 0.6;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end
+moved, open, image fills glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+moved, open, faint glass	move 1 0 0 1 0.3 0.6;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+moved, open, faint glass, group around	move 1 0 0 1 0.3 0.6;group 0.7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved, open, group	move 1 0 0 1 0.3 0.6;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end
+moved, open, group, glass fills it	move 1 0 0 1 0.3 0.6;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved back, square, glass fills it	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved back, square, glass fills it, two things	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+moved back, square, glass at the right	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+moved back, square, glass at the right, text	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, square, glass inside	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+moved back, square, empty glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+moved back, square, glass sticks out	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+moved back, square, text in a group	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, square, text	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, square, image fills glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+moved back, square, faint glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved back, square, group	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+moved back, square, group, glass fills it	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved back, round, glass fills it	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved back, round, glass fills it, two things	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+moved back, round, glass at the right	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+moved back, round, glass at the right, text	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, round, glass inside	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+moved back, round, empty glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+moved back, round, glass sticks out	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+moved back, round, text in a group	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, round, text	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+moved back, round, image fills glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+moved back, round, faint glass	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+moved back, round, group	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+moved back, round, group, glass fills it	move 1 0 0 1 -0.9 -0.4;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+moved back, open, glass fills it	move 1 0 0 1 -0.9 -0.4;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+moved back, open, glass fills it, two things	move 1 0 0 1 -0.9 -0.4;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end
+moved back, open, glass at the right	move 1 0 0 1 -0.9 -0.4;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end
+moved back, open, glass at the right, text	move 1 0 0 1 -0.9 -0.4;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+moved back, open, glass inside	move 1 0 0 1 -0.9 -0.4;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end
+moved back, open, empty glass	move 1 0 0 1 -0.9 -0.4;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end
+moved back, open, glass sticks out	move 1 0 0 1 -0.9 -0.4;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end
+moved back, open, text in a group	move 1 0 0 1 -0.9 -0.4;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end
+moved back, open, text	move 1 0 0 1 -0.9 -0.4;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+moved back, open, image fills glass	move 1 0 0 1 -0.9 -0.4;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end
+moved back, open, faint glass	move 1 0 0 1 -0.9 -0.4;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+moved back, open, group	move 1 0 0 1 -0.9 -0.4;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end
+moved back, open, group, glass fills it	move 1 0 0 1 -0.9 -0.4;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, square, glass fills it	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, square, glass fills it, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, square, glass fills it, two things	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+smaller, square, glass fills it, two things, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+smaller, square, glass at the right	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+smaller, square, glass at the right, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+smaller, square, glass at the right, text	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, square, glass at the right, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+smaller, square, glass inside	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+smaller, square, glass inside, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+smaller, square, empty glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+smaller, square, empty glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+smaller, square, glass sticks out	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+smaller, square, glass sticks out, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+smaller, square, text in a group	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, square, text	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, square, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+smaller, square, image fills glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+smaller, square, image fills glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+smaller, square, faint glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, square, faint glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, square, group	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+smaller, square, group, glass fills it	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, round, glass fills it	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, round, glass fills it, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, round, glass fills it, two things	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+smaller, round, glass fills it, two things, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+smaller, round, glass at the right	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+smaller, round, glass at the right, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+smaller, round, glass at the right, text	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, round, glass at the right, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+smaller, round, glass inside	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+smaller, round, glass inside, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+smaller, round, empty glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+smaller, round, empty glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+smaller, round, glass sticks out	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+smaller, round, glass sticks out, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+smaller, round, text in a group	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, round, text	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, round, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+smaller, round, image fills glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+smaller, round, image fills glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+smaller, round, faint glass	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, round, faint glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, round, group	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+smaller, round, group, glass fills it	move 0.9 0 0 0.9 1 2;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+smaller, open, glass fills it	move 0.9 0 0 0.9 1 2;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+smaller, open, glass fills it, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, open, glass fills it, two things	move 0.9 0 0 0.9 1 2;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end
+smaller, open, glass fills it, two things, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+smaller, open, glass at the right	move 0.9 0 0 0.9 1 2;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end
+smaller, open, glass at the right, group around	move 0.9 0 0 0.9 1 2;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+smaller, open, glass at the right, text	move 0.9 0 0 0.9 1 2;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+smaller, open, glass at the right, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, open, glass inside	move 0.9 0 0 0.9 1 2;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end
+smaller, open, glass inside, group around	move 0.9 0 0 0.9 1 2;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+smaller, open, empty glass	move 0.9 0 0 0.9 1 2;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end
+smaller, open, empty glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+smaller, open, glass sticks out	move 0.9 0 0 0.9 1 2;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end
+smaller, open, glass sticks out, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+smaller, open, text in a group	move 0.9 0 0 0.9 1 2;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end
+smaller, open, text	move 0.9 0 0 0.9 1 2;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+smaller, open, text, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+smaller, open, image fills glass	move 0.9 0 0 0.9 1 2;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end
+smaller, open, image fills glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+smaller, open, faint glass	move 0.9 0 0 0.9 1 2;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+smaller, open, faint glass, group around	move 0.9 0 0 0.9 1 2;group 0.7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+smaller, open, group	move 0.9 0 0 0.9 1 2;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end
+smaller, open, group, glass fills it	move 0.9 0 0 0.9 1 2;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, square, glass fills it	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, square, glass fills it, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, square, glass fills it, two things	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+larger, square, glass fills it, two things, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+larger, square, glass at the right	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+larger, square, glass at the right, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+larger, square, glass at the right, text	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, square, glass at the right, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+larger, square, glass inside	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+larger, square, glass inside, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+larger, square, empty glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+larger, square, empty glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+larger, square, glass sticks out	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+larger, square, glass sticks out, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+larger, square, text in a group	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+larger, square, text	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, square, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+larger, square, image fills glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+larger, square, image fills glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+larger, square, faint glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, square, faint glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 0;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, square, group	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+larger, square, group, glass fills it	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 0;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, round, glass fills it	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, round, glass fills it, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, round, glass fills it, two things	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+larger, round, glass fills it, two things, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end;end
+larger, round, glass at the right	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+larger, round, glass at the right, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end;end
+larger, round, glass at the right, text	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, round, glass at the right, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+larger, round, glass inside	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+larger, round, glass inside, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end;end
+larger, round, empty glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+larger, round, empty glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end;end
+larger, round, glass sticks out	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+larger, round, glass sticks out, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end;end
+larger, round, text in a group	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end;end
+larger, round, text	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, round, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end;end
+larger, round, image fills glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+larger, round, image fills glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end;end
+larger, round, faint glass	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, round, faint glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;clip 10 8 32 24 7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, round, group	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end;end
+larger, round, group, glass fills it	move 1.13 0 0 1.13 -4 -3;clip 10 8 32 24 7;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end;end
+larger, open, glass fills it	move 1.13 0 0 1.13 -4 -3;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+larger, open, glass fills it, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, open, glass fills it, two things	move 1.13 0 0 1.13 -4 -3;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end
+larger, open, glass fills it, two things, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end;end;end
+larger, open, glass at the right	move 1.13 0 0 1.13 -4 -3;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end
+larger, open, glass at the right, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end;end;end
+larger, open, glass at the right, text	move 1.13 0 0 1.13 -4 -3;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+larger, open, glass at the right, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, open, glass inside	move 1.13 0 0 1.13 -4 -3;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end
+larger, open, glass inside, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;end;end
+larger, open, empty glass	move 1.13 0 0 1.13 -4 -3;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end
+larger, open, empty glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end;end;end
+larger, open, glass sticks out	move 1.13 0 0 1.13 -4 -3;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end
+larger, open, glass sticks out, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end;end;end
+larger, open, text in a group	move 1.13 0 0 1.13 -4 -3;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end;end
+larger, open, text	move 1.13 0 0 1.13 -4 -3;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end
+larger, open, text, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end;end;end
+larger, open, image fills glass	move 1.13 0 0 1.13 -4 -3;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end
+larger, open, image fills glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end;end;end
+larger, open, faint glass	move 1.13 0 0 1.13 -4 -3;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end
+larger, open, faint glass, group around	move 1.13 0 0 1.13 -4 -3;group 0.7;backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end;end;end
+larger, open, group	move 1.13 0 0 1.13 -4 -3;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end;end
+larger, open, group, glass fills it	move 1.13 0 0 1.13 -4 -3;group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end;end

@@ -18,6 +18,14 @@
 //   mask 6 6 40 30 90 0,0,0,1 0,0,0,0    end            a box, and a linear gradient in it with its angle and two colours
 //
 // `MASKS=1 node capture_filters.mjs SEED` records 400 random ones.
+//
+// `node capture_filters.mjs cards` records cards.png and cards.tsv, such elements in boxes with `overflow: hidden` between two pixels.
+//
+// `node capture_filters.mjs backdrops` records backdrops.png and backdrops.tsv, elements with the CSS property `backdrop-filter`:
+//
+//   backdrop 6 6 40 30 8 0.5 blur 2 saturate 1.5    end     a box, its radius, its opacity, and the functions
+//
+// `BACKDROPS=1 node capture_filters.mjs SEED` records 400 random ones. With CONTROL=1 there is no `backdrop-filter`.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -93,6 +101,36 @@ const masks = () => [
   }).flatMap(([name, make]) => [[`${name}, down`, make(`mask 6 6 40 30 180 ${FADE}`)], [`${name}, right`, make(`mask 12 10 30 21 90 ${FADE}`)]]),
 ];
 
+const WHITE = "fill 6 6 40 30 255,255,255,0.4 0";
+const glass = ["blur 3", "saturate 0.6 brightness 1.1"];
+const backdrops = () => [
+  ...["blur 0", "blur 1", "blur 2.4", "blur 5", "blur 10", "blur 24", "blur 40", "brightness 1.3", "grayscale 1", "saturate 2", "blur 2 saturate 1.8", "grayscale 1 blur 2"].flatMap((f) => [[`${f}`, `backdrop 6 6 40 30 0 1 ${f};end`], [`${f}, white`, `backdrop 6 6 40 30 0 1 ${f};${WHITE};end`], [`${f}, opacity`, `backdrop 6 6 40 30 0 0.6 ${f};${WHITE};end`]]),
+  ...Object.entries({
+    "over drawings": (f) => `${A};${OVER};backdrop 10 8 30 24 0 1 ${f};end`, "edge of the page": (f) => `backdrop -8 -5 40 30 0 1 ${f};end`, "other edge of the page": (f) => `backdrop 30 20 40 40 0 1 ${f};end`, "whole page": (f) => `backdrop 0 0 56 44 0 1 ${f};end`,
+    "round": (f) => `backdrop 6 6 40 30 9 1 ${f};end`, "round, white": (f) => `backdrop 6 6 40 30 9 1 ${f};fill 6 6 40 30 255,255,255,0.4 9;end`, "contents reach out": (f) => `backdrop 14 12 26 18 0 1 ${f};fill 8 16 40 8 200,40,90,0.7 0;end`, "contents reach out, opacity": (f) => `backdrop 14 12 26 18 0 0.6 ${f};fill 8 16 40 8 200,40,90,0.7 0;${OVER};end`,
+    "clip around": (f) => `clip 12 10 24 20 0;backdrop 6 6 40 30 0 1 ${f};${WHITE};end;end`, "round clip around": (f) => `clip 10 9 30 24 9;backdrop 6 6 40 30 0 1 ${f};${WHITE};end;end`, "clip before": (f) => `clip 12 10 24 20 0;${A};end;backdrop 6 6 40 30 0 1 ${f};end`,
+    "in a group": (f) => `group 0.6;${A};backdrop 10 8 30 24 0 1 ${f};end;end`, "in a group, nothing": (f) => `group 0.6;backdrop 10 8 30 24 0 1 ${f};end;end`, "in a filter": (f) => `filter saturate 2;${A};backdrop 10 8 30 24 0 1 ${f};end;end`, "in a mask": (f) => `mask 6 6 40 30 90 ${FADE};${NOISE};backdrop 10 8 30 24 0 1 ${f};end;end`,
+    "in a group in a clip": (f) => `clip 12 10 24 20 0;group 0.6;${A};${OVER};backdrop 6 6 40 30 0 1 ${f};end;end;end`, "two": (f) => `backdrop 6 6 30 24 0 1 ${f};end;backdrop 20 14 30 24 0 1 ${f};end`, "one in another": (f) => `backdrop 6 6 40 30 0 1 ${f};${A};backdrop 12 10 26 20 0 1 ${f};end;end`,
+    "moved": (f) => `move 1 0 0 1 3 2;backdrop 6 6 40 30 0 1 ${f};${WHITE};end;end`, "moved by parts": (f) => `move 1 0 0 1 0.3 0.6;backdrop 6 6 40 30 0 1 ${f};${WHITE};${OVER};end;end`, "moved back by parts": (f) => `move 1 0 0 1 -0.3 -1.8;backdrop 6 6 40 30 0 1 ${f};${WHITE};${OVER};end;end`,
+    "moved by parts, image": (f) => `move 1 0 0 1 0.4 0;backdrop 6 6 40 30 0 1 ${f};${NOISE};end;end`, "moved by parts, opacity": (f) => `move 1 0 0 1 0.4 0.1;backdrop 6 6 40 30 0 0.6 ${f};${WHITE};${OVER};end;end`, "moved by parts, text": (f) => `move 1 0 0 1 0.4 0;backdrop 6 6 40 30 0 1 ${f};text 6 28 20 200,40,90,1 Hago;end;end`, "moved by parts, round": (f) => `move 1 0 0 1 0.4 0.7;backdrop 6 6 40 30 9 1 ${f};fill 6 6 40 30 255,255,255,0.4 9;end;end`,
+    "smaller": (f) => `move 0.9 0 0 0.9 0 0;backdrop 10 10 40 30 0 1 ${f};fill 10 10 40 30 255,255,255,0.4 0;end;end`, "smaller, between pixels": (f) => `move 0.9 0 0 0.9 1 2;backdrop 7 6 40 30 0 1 ${f};fill 7 6 40 30 255,255,255,0.4 0;end;end`, "smaller, odd size": (f) => `move 0.9 0 0 0.9 1 2;backdrop 7 6 37 27 0 1 ${f};fill 7 6 37 27 255,255,255,0.4 0;end;end`, "smaller, round": (f) => `move 0.9 0 0 0.9 1 2;backdrop 6 6 40 40 20 1 ${f};fill 6 6 40 40 255,255,255,0.4 20;end;end`,
+    "larger": (f) => `move 1.3 0 0 1.3 -4 -3;backdrop 10 10 30 20 0 1 ${f};fill 10 10 30 20 255,255,255,0.4 0;end;end`, "larger, odd size": (f) => `move 1.3 0 0 1.3 -4 -3;backdrop 9 7 27 21 0 1 ${f};fill 9 7 27 21 255,255,255,0.4 0;end;end`, "half": (f) => `move 0.5 0 0 0.5 5 5;backdrop 11 10 60 44 0 1 ${f};end;end`, "drawn before in a scale": (f) => `move 0.9 0 0 0.9 1 2;${A};clip 9 9 40 30 0;${OVER};backdrop 6 6 40 30 0 1 ${f};end;end;end`,
+    "a scale in it": (f) => `backdrop 6 6 40 30 0 1 ${f};move 1.3 0 0 1.3 -4 -3;${A};${OVER};end;end`, "a filter in it": (f) => `backdrop 6 6 40 30 0 1 ${f};filter grayscale 1;${A};end;end`,
+  }).flatMap(([name, make]) => glass.map((f) => [`${name}, ${f}`, make(f)])),
+];
+
+// Cards that cut what is in them, between two pixels, with glass in them.
+const cards = () => Object.entries({ "moved": "move 1 0 0 1 0.3 0.6", "moved back": "move 1 0 0 1 -0.9 -0.4", "smaller": "move 0.9 0 0 0.9 1 2", "larger": "move 1.13 0 0 1.13 -4 -3" }).flatMap(([how, move]) => [0, 7, -1].flatMap((radius) => Object.entries({
+  "glass fills it": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end", "glass fills it, two things": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end", "glass at the right": "fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end",
+  "glass at the right, text": "fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end", "glass inside": "fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end", "empty glass": "fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end", "glass sticks out": "backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end",
+  "text in a group": "group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end;text 14 28 20 0,0,0,1 H;end", "text": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end",
+  "image fills glass": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;image 8 8 37 24 alpha;end", "faint glass": "backdrop 10 8 32 24 0 0.6 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end",
+  "group": "group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 grayscale 1;end;end", "group, glass fills it": "group 0.6;fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 grayscale 1;fill 10 8 32 24 255,255,255,0.4 0;end;end",
+}).flatMap(([what, d]) => {
+  const name = `${how}, ${radius < 0 ? "open" : radius ? "round" : "square"}, ${what}`, [cut, end] = radius < 0 ? ["", ""] : [`clip 10 8 32 24 ${radius};`, ";end"];
+  return [[name, `${move};${cut}${d}${end};end`], ...(/group/.test(what) || how === "moved back" ? [] : [[`${name}, group around`, `${move};group 0.7;${cut}${d}${end};end;end`]])];
+})));
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -110,18 +148,43 @@ const random = (seed) => {
   const thing = () => { const [x, y, w, h] = [below(30), below(24), 6 + below(30), 6 + below(24)]; return pick([`fill ${x} ${y} ${w} ${h} ${color()} 0`, `run ${x} ${y} ${w} ${h} ${color()} ${color()}`, `image ${x} ${y} 37 24 alpha`, `image ${x - 9} ${y - 9} ${w + 12} ${h + 12} even`, `fill ${x} ${y} ${w} ${h} ${color()} ${below(6)}`, `text ${x} ${y + 14} 20 ${color()} Hago`]); };
   // With MASKS=1 there is a mask in place of a filter. The control is a clip with the same box around a group.
   const mask = () => { const at = `${below(16)} ${below(12)} ${20 + below(26)} ${16 + below(20)}`, look = `${pick([0, 90, 180, 270, below(360)])} ${color()} ${color()}`; return process.env.CONTROL ? [`clip ${at} 0`, "group 0.5"] : [`mask ${at} ${look}`]; };
+  // With BACKDROPS=1 there is a backdrop-filter in place of a filter, over one more drawing. Without it the element is a group.
+  const behind = () => {
+    const at = `${below(20) - 4} ${below(16) - 4} ${16 + below(30)} ${14 + below(24)}`, many = pick([[`blur ${part(0.5, 8)}`], [`blur ${part(0.5, 8)}`, `saturate ${pick([0.5, 1.5, 1.8])}`], [`brightness ${pick([0.7, 1.2])}`]]).join(" "), opacity = pick([1, 1, 1, 0.8, 0.4]), radius = pick([0, 0, 0, 7]);
+    return process.env.CONTROL ? [`group ${opacity === 1 ? 0.999 : opacity}`] : [`backdrop ${at} ${radius} ${opacity} ${many}`];
+  };
   const around = () => pick([null, null, () => `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} 0`, () => `group 0.${1 + below(9)}`, () => `move 1 0 0 1 ${below(12)} ${below(8)}`, () => `move 1.${below(6)} 0 0 1.${below(6)} -4 -3`]);
+  // With CARDS=1 or CARDS=inside too, all of it lies in a box with `overflow: hidden` that is between two pixels, often in a group.
+  const card = () => {
+    const scale = pick([1, 1, 1, 0.9, 1.05, 1.13]);
+    return [`move ${scale} 0 0 ${scale} ${part(-4, 4)} ${part(-3, 3)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${2 + below(12)} ${2 + below(9)} ${24 + below(20)} ${20 + below(14)} ${pick([0, 0, 0, 7])}`, pick([null, null, `group 0.${1 + below(9)}`])].filter(Boolean);
+  };
   return Array.from({ length: 400 }, (_, i) => {
+    if (process.env.CARDS === "inside") {
+      // Nothing reaches out of a card: the backdrop fills it or lies in it, and all else lies in one of the two.
+      const scale = pick([1, 1, 1, 0.9, 1.05, 1.13]), whole = [4 + below(6), 3 + below(5), 30 + below(14), 24 + below(8)], within = ([x, y, w, h], least) => { const [a, b] = [least + below(w - least + 1), least + below(h - least + 1)]; return [x + below(w - a + 1), y + below(h - b + 1), a, b]; };
+      const box = pick([whole, within(whole, 12)]), one = (b) => { const r = within(b, 5); return pick([`fill ${r.join(" ")} ${color()} 0`, `fill ${b.join(" ")} ${color()} 0`, `run ${r.join(" ")} ${color()} ${color()}`, `image ${r.join(" ")} even`, `fill ${r.join(" ")} ${color()} 3`, ...(b[2] > 18 && b[3] > 20 ? [`text ${b[0] + 2} ${b[1] + 17} 20 ${color()} H`] : [])]); };
+      const [effect] = behind(), words = effect.split(" "), start = process.env.CONTROL ? effect : `backdrop ${box.join(" ")} ${words.slice(5).join(" ")}`;
+      const all = [`move ${scale} 0 0 ${scale} ${part(-3, 3)} ${part(-2, 2)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${whole.join(" ")} ${pick([0, 0, 0, 7])}`, pick([null, null, null, `group 0.${1 + below(9)}`]), below(2) ? one(whole) : null, start].filter(Boolean), open = all.filter((p) => /^(move|clip|group|backdrop) /.test(p)).length;
+      return [`random ${seed} ${i}`, [...all, ...Array.from({ length: 1 + below(3) }, () => one(box)), ...Array(open).fill("end")].join(";")];
+    }
+    if (process.env.CARDS) {
+      // Every fourth has a second card with a backdrop in the first one.
+      const second = below(4) ? [] : [...(below(2) ? [`move 1 0 0 1 ${below(4)} ${below(4)}`] : [`move 1 0 0 1 ${part(0, 4)} ${part(0, 4)}`]), `clip ${8 + below(8)} ${6 + below(8)} ${14 + below(16)} ${12 + below(10)} ${pick([0, 0, 5])}`, ...(below(2) ? [thing()] : [])];
+      const all = [...card(), ...(below(2) ? [thing()] : []), ...second, ...behind()], open = all.filter((p) => /^(move|clip|group|backdrop) /.test(p)).length;
+      return [`random ${seed} ${i}`, [...all, ...Array.from({ length: 1 + below(3) }, thing), ...Array(open).fill("end")].join(";")];
+    }
     const [outer, inner] = [around(), around()], plain = process.env.CONTROL;
     const things = Array.from({ length: 1 + below(3) }, thing);
-    const effect = process.env.MASKS ? mask() : [`filter ${Array.from({ length: 1 + below(3) }, value).map((v) => (plain ? "brightness 1" : v)).join(" ")}`];
-    const parts = [outer?.(), ...effect, inner?.(), ...things, inner && "end", ...effect.map(() => "end"), outer && "end"];
+    const effect = process.env.BACKDROPS ? behind() : process.env.MASKS ? mask() : [`filter ${Array.from({ length: 1 + below(3) }, value).map((v) => (plain ? "brightness 1" : v)).join(" ")}`];
+    const parts = [outer?.(), process.env.BACKDROPS && thing(), ...effect, inner?.(), ...things, inner && "end", ...effect.map(() => "end"), outer && "end"];
     return [`random ${seed} ${i}`, parts.filter(Boolean).join(";")];
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : random(Number(wanted));
 
+const behindThings = wanted === "backdrops" || wanted === "cards" || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -142,9 +205,11 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
-    case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
+    // Chromium loses digits in `matrix(0.9, ...)` that it keeps in `scale(0.9)`, and a backdrop can then be one pixel off.
+    case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:${behindThings && +v[1] === 0 && +v[2] === 0 ? `translate(${v[4]}px,${v[5]}px) scale(${v[0]},${v[3]})` : `matrix(${v})`}`);
     // Inside, everything still counts from the corner of the page. A clip or a mask is two boxes, so its end closes two.
     case "mask": return box(...v.slice(0, 4), `mask-image:linear-gradient(${v[4]}deg,rgba(${v[5]}),rgba(${v[6]}))`, box(-v[0], -v[1], 0, 0, ""));
+    case "backdrop": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${v.slice(6).map((w, i, all) => (i % 2 ? "" : `${w}(${values(w, all[i + 1])})`)).join(" ")}`, box(-v[0], -v[1], 0, 0, ""));
     case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
     default: return "</div>";
   }
@@ -153,8 +218,8 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask"].includes(kind)) open.push(kind);
-    return kind === "end" && ["clip", "mask"].includes(open.pop()) ? ["end", "end"] : [part];
+    if (["group", "filter", "move", "clip", "mask", "backdrop"].includes(kind)) open.push(kind);
+    return kind === "end" && ["clip", "mask", "backdrop"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
 
@@ -169,6 +234,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks"].includes(wanted) ? wanted : `${process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

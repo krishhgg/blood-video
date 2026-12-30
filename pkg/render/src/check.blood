@@ -91,7 +91,7 @@ priv fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
         .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
         .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity, a filter, a mask or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
         .TooManyFilters { .. } => ("filter", "one frame has too many or too large elements with a blur or a drop shadow", "Use fewer or smaller ones.")
-        .Filter { why, .. } => ("filter", why.clone(), "Remove the filter, or draw the element without it.")
+        .Filter { why, .. } => (if why.contains("backdrop-filter") { "backdrop-filter" } else { "filter" }, why.clone(), "Remove the filter, or draw the element without it.")
         .TooManyShadows { .. } => ("box-shadow", "one frame has too many large blurred shadows", "Use fewer or smaller ones.")
     }
     problem("BV5011", feature, why, .Some(fix))

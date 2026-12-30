@@ -96,12 +96,13 @@ priv enum Step {
     PopLayer,
     /// Ends a layer that is a mask, and keeps it for the next one that is `masked`.
     KeepLayer,
-    /// The contents of a filter that needed a picture. `area` is where it lies, and `plain` as for a layer.
-    Part { part: u64, area: Area, plain: bool },
+    /// A picture that was made before the bands. `area` is where it lies, and `weight` and `plain` are as for a layer. `shape` cuts it.
+    Part { part: u64, area: Area, weight: u32, plain: bool, shape: Option<Shape> },
+    Nothing,
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, parts: Vec<Inner>, part_bytes: u64 }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, parts: Vec<Inner>, part_bytes: u64, repeated: u64 }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -141,7 +142,7 @@ priv fn is_opaque(bytes: [u8]) -> bool {
 priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64) -> Plan fails { Error } {
     let (w, h) = (list.width, list.height)
     if w == 0 || h == 0 || w > bvideo.contract.MAX_SIDE || h > bvideo.contract.MAX_SIDE { fail Error.Size { width: w, height: h } }
-    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, parts: [], part_bytes: 0 }
+    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, parts: [], part_bytes: 0, repeated: 0 }
     plan.steps = prepare_from(mut d, list, mut plan, Start { at: 0, matrix: IDENTITY, turns: 0, width: w, height: h, filters: 0, faint: false })?.steps
     plan
 }
@@ -168,6 +169,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     if begin.filters > 0 { groups.push(Group { real: true, faint: begin.faint, ..new_group(1.0, [], begin.at, 0, room_of(fences, 0, w, h), 0) }) }
     // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
+    // How many clips `loosen` and `tighten` opened, for each open backdrop and each group in `counted`.
+    let extra: Vec<u64> = []
     // The step and the area of each mask that is in use, and how many layers lie inside each other in it.
     let masks: Vec<(u64, Area, u64)> = []
     // Filters without a picture that are open here, and the end of the last one with a picture.
@@ -181,7 +184,10 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 if groups.len() > 0 { groups[groups.len() - 1].real = true }
                 // Chromium puts everything in such an element together before it applies the clips around it.
                 outer.push((matrix, pure_scale))
-                if pure_scale { begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h) }
+                if pure_scale {
+                    begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h)
+                    groups[groups.len() - 1].root = false
+                }
                 let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
                 matrix = next
                 culls.push(cull)
@@ -207,8 +213,14 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 }
                 if !is_in_reach(frame, matrix, begin.turns + outer.len() > 1) { fail Error.TooLarge { command: i } }
                 let shape = outline_of_clip(frame, matrix, begin.turns + outer.len() > 1, w, h)
+                let exact: Option<Bounds> = if is_axial(matrix) && is_box(frame.radii) { .Some(moved(Bounds { from: frame.from, to: frame.to }, matrix)) } else { .None }
+                if groups.len() > 0 && groups[groups.len() - 1].split && exact is .Some(b) && has_area(b) {
+                    // Between a group and a backdrop in it, contents that end at a clip are cut only once.
+                    let to = cut_where_more(b, moved(bounds_with_contents(list, i, .None), matrix))
+                    shape = shape_of_box(to, w, h)
+                }
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
-                fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, outside, space, used: .No })
+                fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, exact, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
             },
             .PopClip => {
@@ -229,13 +241,27 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
             .PushLayer { opacity } => {
-                counted.push(opacity < 1.0)
-                if opacity < 1.0 {
-                    begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
+                if opacity >= 1.0 {
+                    counted.push(false)
+                    continue
                 }
+                // What a backdrop in it draws is not cut like the rest of it.
+                let split = has_backdrop(list, i)
+                let edges: Option<Bounds> = if split { edges_of_clips(fences, groups, w, h) } else { .None }
+                if edges is .Some(b) { push_box(mut fences, mut steps, b, .Whole, groups, i, w, h)? }
+                begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
+                if split { groups[groups.len() - 1].split = true }
+                if edges is .Some(b) { push_box(mut fences, mut steps, cut_where_more(b, moved(bounds_with_contents(list, i, .None), matrix)), .Exact, groups, i, w, h)? }
+                counted.push(true)
+                extra.push(if edges is .Some(_) { 1 } else { 0 })
             },
             .PopLayer => {
-                if counted.pop() ?? false { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
+                if counted.pop() ?? false {
+                    let boxes = extra.pop() ?? 0
+                    if boxes > 0 { pop_box(mut fences, mut steps, groups) }
+                    end_group(mut groups, mut steps, list, matrix, fences, w, h)?
+                    if boxes > 0 { pop_box(mut fences, mut steps, groups) }
+                }
             },
             .PushFilter { functions } => {
                 let room = room_of(fences, fences.len(), w, h)
@@ -243,18 +269,78 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 if reaches_out(functions) && !flattens(matrix) && !is_empty(room) {
                     let turns = begin.turns + outer.len()
                     let faint = groups.len() > 0 && groups[groups.len() - 1].faint
-                    let (end, part) = prepare_part(mut d, list, mut plan, functions, Start { at: i + 1, matrix, turns, width: w, height: h, filters: begin.filters + 1, faint }, room)?
+                    let (end, part) = prepare_part(mut d, list, mut plan, functions, .Filter, Start { at: i + 1, matrix, turns, width: w, height: h, filters: begin.filters + 1, faint }, room)?
                     next = end + 1
-                    if part is .Some((number, area)) { steps.push(Step.Part { part: number, area, plain: is_plain(sides_around(fences, fences.len(), groups), area, h.to_u64(), false) }) }
+                    if part is .Some((number, area)) { steps.push(Step.Part { part: number, area, weight: 256, plain: is_plain(sides_around(fences, fences.len(), groups), area, h.to_u64(), false), shape: .None }) }
                 } else {
                     inside += 1
                     begin_group(mut groups, mut steps, 1.0, functions, i, fences, w, h)
                 }
             },
-            .PopFilter => {
+            .PopFilter | .PopBackdrop => {
                 if inside == 0 { return Prepared { steps, area: groups[0].area, end: i } }
                 inside -= 1
                 end_group(mut groups, mut steps, list, matrix, fences, w, h)?
+                if list.commands[i] is .PopBackdrop { for _ in 0..extra.pop() ?? 0 { pop_box(mut fences, mut steps, groups) } }
+            },
+            .PushBackdrop { shape, functions, opacity } => {
+                let edges = edges_of_clips(fences, groups, w, h)
+                if edges is .Some(b) { push_box(mut fences, mut steps, b, .Whole, groups, i, w, h)? }
+                before = steps.len()
+                let boxes = if edges is .Some(_) { 1u64 } else { 0 }
+                let all = bounds_with_contents(list, i, .Some(shape.rect))
+                let room = room_of(fences, fences.len(), w, h)
+                let between: Option<Pane> = .None
+                let weight = weight_of(opacity) ?? 0
+                if weight > 0 && !flattens(matrix) && !is_empty(room) {
+                    if reason_against_backdrop(functions, matrix, begin.filters > 0) is .Some(why) { fail Error.Filter { command: i, why } }
+                    if pane_of(bounds_of(shape.rect), matrix) is .Some(pane) {
+                        let rest = pane.rest
+                        between = pane_of(all, matrix)
+                        if prepare_behind(mut plan, steps, groups, fences.len(), functions, pane, Spot { x: matrix.a, y: matrix.d }, room, i, w, h)? is .Some((number, area)) {
+                            // Like a clip with this box, moved back to where the picture begins.
+                            let around = Matrix { e: matrix.e - rest.x, f: matrix.f - rest.y, ..matrix }
+                            let cut = outline_of_clip(frame_of(shape), around, begin.turns + outer.len() > 1, w, h)
+                            let sides = sides_of(cut)
+                            let is_whole = shape.radii == SQUARE && sides.whole
+                            // Its last column or row can lie outside of them.
+                            let is_uncut = is_whole && is_plain(Sides { whole: false, ..sides }, area, h.to_u64(), true)
+                            steps.push(Step.Part { part: number, area, weight, plain: is_whole && is_plain(sides_around(fences, fences.len(), groups), area, h.to_u64(), false), shape: if is_uncut { .None } else { .Some(cut) } })
+                            count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h)
+                            before = steps.len()
+                        }
+                    }
+                }
+                if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && !is_one_box(list, i, shape.rect) && !has_text(list, i, matrix, w, h) {
+                    let around = Matrix { e: matrix.e - pane.rest.x, f: matrix.f - pane.rest.y, ..matrix }
+                    let faint = groups.len() > 0 && groups[groups.len() - 1].faint
+                    let cut = is_cut(pane, room)
+                    let hard = cut && edges is .Some(_) && is_move(matrix)
+                    if hard && edges is .Some(b) { push_box(mut fences, mut steps, b, .Middle, groups, i, w, h)? }
+                    let (end, part) = prepare_part(mut d, list, mut plan, [], .Moved { pane, cut }, Start { at: i + 1, matrix: around, turns: begin.turns + outer.len(), width: w, height: h, filters: begin.filters + 1, faint }, room)?
+                    next = end + 1
+                    if part is .Some((number, area)) { steps.push(Step.Part { part: number, area, weight, plain: false, shape: .None }) }
+                    if boxes > 0 {
+                        if steps.len() > before { count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h) }
+                        if hard { pop_box(mut fences, mut steps, groups) }
+                        pop_box(mut fences, mut steps, groups)
+                        before = steps.len()
+                    }
+                } else {
+                    if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && is_move(matrix) && !is_one_box(list, i, shape.rect) && !has_round_clip(fences, groups) {
+                        // With a text the contents stay where they are, but their edge counts once more.
+                        let whole = moved(all, matrix)
+                        if edges is .Some(b) { whole = shared(whole, b) }
+                        if has_area(whole) {
+                            push_box(mut fences, mut steps, whole, if is_cut(pane, room) { .Middle } else { .Exact }, groups, i, w, h)?
+                            boxes += 1
+                        }
+                    }
+                    inside += 1
+                    extra.push(boxes)
+                    begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
+                    groups[groups.len() - 1].split = false
+                }
             },
             .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
                 // It would be under the box.
@@ -326,29 +412,34 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 steps.push(Step.Glyphs { text })
             },
         }
-        let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > before { bounds_of_drawing(list.commands[i], steps[steps.len() - 1], matrix) } else { .None }
-        if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {
-            let around = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
-            if list.commands[i] is .PushClip { .. } {
-                if groups.len() > 0 && has_area(cull) { use_clips(mut fences, std.num.min(fences[fences.len() - 1].outside, around), around) }
-            } else if bounds is .Some(b) && has_area(shared(cull, b)) {
-                use_clips(mut fences, if is_clear(list.commands[i]) { around } else { fences.len() }, around)
-            }
-        }
-        if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
+        count_step(list.commands[i], i, if steps.len() > before { steps } else { [] }, mut groups, mut fences, cull, matrix, w, h)
     }
     Prepared { steps, area: NO_AREA, end: list.commands.len() }
 }
 
+/// Counts what the command `i` did for the clips and the group around it. If it drew something, that is the last of `steps`.
+priv fn count_step(command: bvideo.contract.Command, i: u64, steps: Vec<Step>, mut groups: Vec<Group>, mut fences: Vec<Fence>, cull: Bounds, matrix: Matrix, w: u32, h: u32) {
+    let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > 0 { bounds_of_drawing(command, steps[steps.len() - 1], matrix) } else { .None }
+    if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {
+        let around = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+        if command is .PushClip { .. } {
+            if groups.len() > 0 && has_area(cull) { use_clips(mut fences, std.num.min(fences[fences.len() - 1].outside, around), around) }
+        } else if bounds is .Some(b) && has_area(shared(cull, b)) {
+            use_clips(mut fences, if is_clear(command) { around } else { fences.len() }, around)
+        }
+    }
+    if groups.len() > 0 && steps.len() > 0 { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
+}
+
 /// Prepares the contents of a filter that needs a picture. `outer` is where they begin and the surface that the filter is on, and `room` is what
 /// the clips leave of that. Returns the PopFilter, and which part it is and where it lies, unless nothing of it can be seen.
-priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, functions: Vec<bvideo.contract.Filter>, outer: Start, room: Area) -> (u64, Option<(u64, Area)>) fails { Error } {
+priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, functions: Vec<bvideo.contract.Filter>, way: Way, outer: Start, room: Area) -> (u64, Option<(u64, Area)>) fails { Error } {
     let command = outer.at - 1
     if reason_against(functions, outer.matrix) is .Some(why) { fail Error.Filter { command, why } }
     if outer.filters > MAX_FILTERS_INSIDE { fail Error.TooManyFilters { command } }
     let scale = Spot { x: outer.matrix.a, y: outer.matrix.d }
     // The surface has all pixels that count for one in `room`.
-    let more = margin_of(functions, scale)
+    let more = if way is .Moved { .. } { Margin { left: 1, top: 1, right: 0, bottom: 0 } } else { margin_of(functions, scale) }
     let (left, top) = (room.left.to_i64() - more.left, room.top.to_i64() - more.top)
     let (width, height) = (room.right.to_i64() + more.right - left, room.bottom.to_i64() + more.bottom - top)
     let most = bvideo.contract.MAX_SIDE.to_i64()
@@ -356,27 +447,27 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let m = Matrix { e: outer.matrix.e - left.to_f64(), f: outer.matrix.f - top.to_f64(), ..outer.matrix }
     let found = prepare_from(mut d, list, mut plan, Start { matrix: m, width: width.to_u32(), height: height.to_u32(), ..outer })?
     if is_empty(found.area) { return (found.end, .None) }
-    let working = working_area(found.area, functions, scale, width.to_u64(), height.to_u64())
+    let (contents, working) = if way is .Moved { pane, .. } { moved_area(pane, left, top, width.to_u64(), height.to_u64()) } else { (found.area, working_area(found.area, functions, scale, width.to_u64(), height.to_u64())) }
     let seen = Area { left: more.left.to_u64(), top: more.top.to_u64(), right: more.left.to_u64() + wide(room), bottom: more.top.to_u64() + room.bottom - room.top }
     let kept = common(working, seen)
     if is_empty(kept) { return (found.end, .None) }
     // While it is made: the rows of the contents, and three copies of the part that changes.
-    let passing = width.to_u64() * 4 * (found.area.bottom - found.area.top) + 3 * size_of(working)
+    let passing = width.to_u64() * 4 * (contents.bottom - contents.top) + 3 * size_of(working)
     plan.part_bytes += size_of(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let place: fn(u64, i64) -> u64 = { v, by => (v.to_i64() + by).to_u64() }
     let area = Area { left: place(kept.left, left), top: place(kept.top, top), right: place(kept.right, left), bottom: place(kept.bottom, top) }
-    plan.parts.push(Inner { steps: found.steps.clone(), width: width.to_u64(), contents: found.area, functions: functions.clone(), scale, working, kept })
+    plan.parts.push(Inner { steps: found.steps.clone(), width: width.to_u64(), contents, functions: functions.clone(), scale, working, kept, way })
     (found.end, .Some((plan.parts.len() - 1, area)))
 }
 
 priv fn new_group(opacity: f32, filters: Vec<bvideo.contract.Filter>, command: u64, step: u64, room: Area, fences: u64) -> Group {
-    Group { opacity, real: !filters.is_empty(), filters: filters.clone(), command, step, room, fences, masked: false, faint: false, area: NO_AREA, seen: 0, last: (0, 0), depth: 0 }
+    Group { opacity, real: !filters.is_empty(), filters: filters.clone(), root: true, command, step, room, fences, masked: false, split: false, faint: false, area: NO_AREA, seen: 0, last: (0, 0), depth: 0 }
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, filters: Vec<bvideo.contract.Filter>, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
     let faint = opacity < 0.0004 || (groups.len() > 0 && groups[groups.len() - 1].faint)
-    groups.push(Group { faint, ..new_group(opacity, filters, command, steps.len(), room_of(fences, fences.len(), width, height), fences.len()) })
+    groups.push(Group { faint, split: filters.is_empty() && groups.len() > 0 && groups[groups.len() - 1].split, ..new_group(opacity, filters, command, steps.len(), room_of(fences, fences.len(), width, height), fences.len()) })
     // Does nothing until `close` fills it in.
     steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, filters: [], masked: false, end: steps.len() })
 }
@@ -621,17 +712,22 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
                 }
             }
         },
-        .Part { part, area, plain } => {
+        .Part { part, area, weight, plain, shape } => {
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
-                for x in area.left..area.right { s.coverage[x] = 255 }
-                let span = clipped(Span { from: area.left, to: area.right, full_from: area.left, full_to: area.right }, clips, base, y - top, width, mut s.coverage)
+                let all = Span { from: area.left, to: area.right, full_from: area.left, full_to: area.right }
+                let whole = all
+                if shape is .Some(cut) {
+                    let own = cover(cut, y, mut s.cells, mut s.coverage)
+                    whole = Span { from: std.num.max(own.from, all.from), to: std.num.min(own.to, all.to), full_from: std.num.max(own.full_from, all.from), full_to: std.num.min(own.full_to, all.to) }
+                } else { for x in area.left..area.right { s.coverage[x] = 255 } }
+                let span = clipped(whole, clips, base, y - top, width, mut s.coverage)
                 let from = (y - area.top) * wide(area) * 4
                 for k in span.from * 4..span.to * 4 { s.colors[k] = made[part].bytes[from + k - area.left * 4] }
-                blend_layer(mut rows, (y - top) * width * 4, mut s.colors, 256, s.coverage, span, plain)
+                blend_layer(mut rows, (y - top) * width * 4, mut s.colors, weight, s.coverage, span, plain)
             }
         },
         // `draw_band` does these.
-        .PushLayer { .. } | .PopLayer | .KeepLayer => {},
+        .PushLayer { .. } | .PopLayer | .KeepLayer | .Nothing => {},
     }
 }
 
