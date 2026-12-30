@@ -15,7 +15,7 @@ const HOST = `{
   let taken = false;
   globalThis.__ask = (name, use) => (names.add(name), use());
   globalThis.__newFrame = () => { if (taken) names.clear(); };
-  const own = globalThis.bloodVideo = { takeUndefinedNames() { if (this !== own) throw new Error("not the host"); taken = true; const all = [...names]; names.clear(); return all; } };
+  const own = globalThis.bloodVideo = { takeUndefinedNames() { if (this !== own) throw new Error("not the host"); taken = true; const all = [...names].slice(0, 256); all.more = names.size > 256; names.clear(); return all; } };
 }; ""`;
 
 /** One runtime, as a worker has it. */
@@ -76,6 +76,17 @@ test("what a component asks for when it goes away is not said, because no pictur
   assert.deepEqual((await show("Leaves")).found, []);
   assert.deepEqual((await show("Typeof")).found, []);
   assert.deepEqual(short((await show("LeavesAtOnce")).found), ["warning BV3018 navigator"]);
+});
+
+test("too many names give one warning that the list is not complete", async () => {
+  const incomplete = (found: Diagnostic[]) => short(found).filter((said) => said.includes("BV3032"));
+  const show = await runtime();
+  assert.deepEqual(incomplete((await show("Names256")).found), []);
+  for (const scene of ["Names257", "Names257", "Storage"]) assert.deepEqual(incomplete((await show(scene)).found), ["warning BV3032 parts of the browser"], `${scene}: it stays, as the other names do`);
+  // Not for what a component asks for when it goes away.
+  const other = await runtime();
+  await other("LeavesMany");
+  assert.deepEqual((await other("Typeof")).found, []);
 });
 
 test("a name from listing the compositions is said with the frames of the same runtime", async () => {

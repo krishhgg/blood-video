@@ -40,6 +40,13 @@ const Leaves = () => {
   useEffect(() => () => void caught("indexedDB", () => indexedDB), []);
   return "leaves";
 };
+const many = (count) => {
+  for (let index = 0; index < count; index++) caught(`missing${index}`, () => { throw new ReferenceError("missing"); });
+  return String(count);
+};
+const Names256 = () => many(256);
+const Names257 = () => many(257);
+const LeavesMany = () => (useEffect(() => () => void many(300), []), "leaves");
 /** After an error that a boundary has caught, the tree goes away at the end of the frame. */
 const LeavesAtOnce = () => <><Leaves /><InBoundary /></>;
 let known;
@@ -47,5 +54,5 @@ const Once = () => (known ??= caught("matchMedia", () => matchMedia("print")));
 const InOneFrame = () => (useCurrentFrame() === 5 ? caught("sessionStorage", () => sessionStorage.a) : "no");
 const Mixed = () => <><Once /><InOneFrame /><Storage /><Misspelled /></>;
 
-const scenes = { Storage, Twice, Window, Misspelled, Typeof, Uncaught, Both, InBoundary, Rejected, Leaves, LeavesAtOnce, Once, Mixed };
+const scenes = { Storage, Twice, Window, Misspelled, Typeof, Uncaught, Both, InBoundary, Rejected, Leaves, LeavesAtOnce, Names256, Names257, LeavesMany, Once, Mixed };
 registerRoot(() => Object.entries(scenes).map(([id, component]) => <Composition key={id} id={id} component={component} width={6} height={4} fps={30} durationInFrames={24} />));

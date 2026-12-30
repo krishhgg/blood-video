@@ -291,7 +291,8 @@ export function warnOnce(feature: string, build: (packageName: string | null) =>
  * the first frame of each runtime, so anything more would depend on which frames a runtime gets.
  */
 export function reportCaughtNames(found: readonly Diagnostic[]): void {
-  const names = takeUndefinedNames?.() ?? [];
+  const names: string[] & { more?: boolean } = takeUndefinedNames?.() ?? [];
+  if (names.more) keep([problem("listIncomplete", "parts of the browser", "the code asked for more undefined names than are noted, and went on after the errors. So parts of the browser may be missing from this list, and the picture may differ", "Compare the picture. Look for code that tries many names, one after the other.", null, "warning")]);
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!;
     if (!isMissingPart(name) || found.some(({ code, feature }) => code === CODES.browserGlobal && feature === name)) continue;
@@ -300,7 +301,7 @@ export function reportCaughtNames(found: readonly Diagnostic[]): void {
     keep([problem("caughtBrowserGlobal", name, message, "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop. If an npm package asks, look for an option that works without a browser.", null, "warning")]);
   }
 }
-/** What a tree that is gone asked for while it was cleaned up. It is not in the next picture. */
+/** What a tree that is gone asked for while it was cleaned up. It is not in the next picture, so it does not count either if that was too much. */
 export const forgetCaughtNames = (): void => void takeUndefinedNames?.();
 
 let randomState = 1;

@@ -6,7 +6,8 @@ interface Offered {
   connect?: (project: object) => void;
   loaded?: () => void;
   onFailedLoad?: (explain: (error: unknown) => object) => void;
-  takeUndefinedNames?: () => string[];
+  /** `more` is true if there were too many names for the list. */
+  takeUndefinedNames?: () => string[] & { more?: boolean };
   SceneWriter?: typeof ScriptWriter;
 }
 const globals = globalThis as { bloodVideo?: Offered };
