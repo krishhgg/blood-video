@@ -24,10 +24,10 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 56] = [
+priv const WITHOUT_EFFECT: [(str, str); 55] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
-    ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
@@ -261,6 +261,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "clip-path" => c.style.clip = read_clip(mut v, em)?,
+        "clip" => c.style.rect = read_rect(mut v, em)?,
         "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
@@ -431,7 +433,15 @@ priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) 
     Four { a, b, c, d }
 }
 
-priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
+priv fn at_value(v: Values) -> bool {
+    if v.is_empty() { return false }
+    match v.tokens[v.at] {
+        .Slash | .Comma | .Close => false,
+        // Before the corners of `inset()`.
+        .Word { name, .. } => name != "round",
+        _ => true,
+    }
+}
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
     let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?
