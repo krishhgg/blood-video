@@ -31,7 +31,7 @@ These lines were written down before the first run.
 
 ## Results
 
-30 December 2026, on GitHub's machines. Ubuntu is 24.04 on x86-64, macOS is 15.8.3 on Apple silicon in a virtual machine.
+One run for each line of the table, on 30 December 2026, on GitHub's machines. Ubuntu is 24.04 on x86-64, macOS is 15.8.3 on Apple silicon in a virtual machine.
 
 | Player | Version | System | `sound.webm` | `silent.webm` |
 |---|---|---|---|---|
@@ -47,13 +47,20 @@ These lines were written down before the first run.
 
 Chrome, Edge, Firefox and VLC refused `wrong.webm` for the right reason. In VLC only the late sound shows it.
 
-**macOS does not open WebM by itself.** AVFoundation refuses ffmpeg's WebM file in the same words, and plays the MP4 file. Programs that rely on it cannot play our WebM files. A browser or VLC can.
+**macOS does not open WebM by itself.** AVFoundation refuses ffmpeg's WebM file in the same words, and plays the MP4 file. Programs that rely on it cannot play our WebM files. Chrome, Firefox and VLC can.
 
-**24 samples.** Chromium, and with it Chrome and Edge, gives 239,976 samples instead of 240,000 when a page decodes the whole sound. That is half a millisecond. It gives the same number for ffmpeg's file, and Firefox gives all 240,000 for both. The tone starts at 1.9996 seconds there and at 2.0001 in Firefox.
+**24 samples at the start.** Chromium, and with it Chrome and Edge, gives 239,976 samples instead of 240,000 when a page decodes the whole sound. That is half a millisecond. They are missing before the tone: it starts at 1.9996 seconds there and at 2.0001 in Firefox, which is a difference of 24 samples. Chrome and Edge do the same with ffmpeg's file, and Firefox gives all 240,000 for both. Whether they are missing in the running video too was not measured.
 
 **Colours in VLC.** Our files say BT.709. VLC writes its PNG files with the numbers of BT.601, an older rule: by that rule they are within 4. ffmpeg's file is off by the same 36, and converting our file with BT.601 on purpose gives 36 as well. This says nothing about the colours in VLC's window, which we have not checked.
 
 **Pictures in VLC on macOS.** VLC leaves out pictures when it is slow, and the machine was: Chrome needed 10 seconds there to play the files with sound, also the MP4 file. From ffmpeg's file VLC wrote 115 different pictures, fewer than from ours. On Ubuntu it wrote 146.
+
+**Not measured:**
+
+- what is on the screen or comes out of the loudspeaker. The browsers' pictures were read back from the page and their sound was decoded by it. VLC's came from the files that it wrote
+- Safari, QuickTime Player, Windows, phones and televisions
+- long files, other sizes and frame rates, and whether a player drops pictures while it plays
+- a second run, so how much the results vary
 
 ## Running it
 
