@@ -1,17 +1,19 @@
 // What a page answers, and listeners for `resize` and for media queries. One composition for each case.
 import { motion, motionValue } from "motion/react";
 import { Component, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Composition, registerRoot, useCurrentFrame } from "remotion";
+import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
 
 const say = (use) => () => <p>{JSON.stringify(use(useCurrentFrame()))}</p>;
 const matches = (query) => window.matchMedia(query).matches;
 const onResize = (run) => useEffect(() => (window.addEventListener("resize", run), () => window.removeEventListener("resize", run)));
-const outside = { count: 0, rootAsks: false };
+const outside = { count: 0 };
 const moved = motionValue(0);
 /** Made at the top of a module, before the size is known. */
 const wide = window.matchMedia("(min-width: 768px)");
 let fromTop = null;
 window.addEventListener("resize", () => fromTop?.());
+/** Written by listeners, and never by a state. */
+const module = { count: 0, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -35,7 +37,6 @@ class Counts extends Component {
 const cases = {
   Values: say((frame) => [frame, window.innerWidth, globalThis.innerHeight, self.devicePixelRatio, typeof window, typeof window.matchMedia, document.hidden, document.visibilityState]),
   Square: say(() => matches("(orientation: portrait)")),
-  LetsRootAsk: say(() => (outside.rootAsks = true)),
   Html: say(() => [document.documentElement.className, document.documentElement.classList.contains("dark"), document.documentElement.lang]),
   Queries: say(() => [
     wide.matches,
@@ -151,6 +152,30 @@ const cases = {
     onResize(() => (outside.count++, again({})));
     return <p>it is {outside.count}</p>;
   },
+  CountsModule: () => (onResize(() => void module.count++), <p>{module.count}</p>),
+  // The same value each time, but the first frame does not have it yet.
+  KeepsModule: () => (onResize(() => void (module.width = window.innerWidth)), <p>{module.width}</p>),
+  FailsLater: () => {
+    onResize(() => void module.list.push(1));
+    if (module.list.length > 0) throw new Error("too late");
+    return <p>fine</p>;
+  },
+  // An effect writes these, and only a second render of the same tree would show it. Every frame begins with a fresh one.
+  Previous: () => {
+    const last = useRef("nothing");
+    const [, set] = useState(0);
+    const shown = last.current;
+    useEffect(() => void (last.current = "drawn"));
+    onResize(() => set(0));
+    return <p>{shown}</p>;
+  },
+  WaitsForData: () => {
+    const [text, setText] = useState(null);
+    const [handle] = useState(() => delayRender("data"));
+    useEffect(() => void setTimeout(() => (setText("data"), continueRender(handle)), 50), [handle]);
+    onResize(() => {});
+    return <p>{text}</p>;
+  },
   Moves: () => {
     onResize(() => moved.set(window.innerWidth));
     return <motion.p>still</motion.p>;
@@ -180,7 +205,7 @@ if (globalThis.asksEarly) window.innerWidth;
 
 const sizes = { Values: [640, 360], Queries: [1920, 1080], Mobile: [640, 360], Square: [100, 100] };
 const Root = () => {
-  if (outside.rootAsks) window.innerWidth;
+  if (globalThis.rootAsks) window.innerWidth;
   return Object.entries(cases).map(([id, component]) => <Composition key={id} id={id} component={component} width={sizes[id]?.[0] ?? 1280} height={sizes[id]?.[1] ?? 720} fps={30} durationInFrames={24} />);
 };
 registerRoot(Root);

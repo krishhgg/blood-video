@@ -207,6 +207,8 @@ export function dropTimers(): Diagnostic[] {
 }
 const TIMER_FIX = "To show something later, compare the frame: frame >= 30 is true from second 1 on at 30 fps, with frame from useCurrentFrame(). To wait for data, call delayRender() first and continueRender() at the end. Stop a time limit with clearTimeout() once it is not needed.";
 
+/** For something that stays wrong for as long as the bundle is loaded. */
+export const keepForAllFrames = (found: Diagnostic): void => keep([found]);
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
 /**

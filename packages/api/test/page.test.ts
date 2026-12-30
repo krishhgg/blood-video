@@ -58,6 +58,8 @@ const SAME = {
   Later: () => "later",
   Mobile: () => "true",
   QuietQuery: () => "quiet",
+  Previous: () => "nothing",
+  WaitsForData: () => "data",
 };
 test("a listener for resize is called, and calling it again with the same values changes nothing", () =>
   inBoth(async (show) => {
@@ -79,6 +81,23 @@ test("a listener that does something else each time is an error in every frame",
     assert.deepEqual((await show("Sets")).said, [], "the next frame is not touched by it");
   }));
 
+test("a listener that writes to a module is an error, in every order of the frames", async () => {
+  const name = ['BV3008 a listener for "resize"'];
+  for (const scene of ["CountsModule", "KeepsModule", "FailsLater"]) {
+    for (const order of [[0, 1, 0], [5, 0], [1, 5, 0]]) {
+      const show = await viewer();
+      for (const at of order) assert.deepEqual((await show(scene, at)).said.slice(0, 1), name, `${scene} ${order.join()}`);
+      // What it did stays, so every later frame says it too.
+      assert.deepEqual((await show("Values")).said, name);
+    }
+  }
+  const quickjs = await quickJsRealm();
+  const { text, messages } = await (await viewer(quickjs))("CountsModule");
+  quickjs.dispose();
+  assert.equal(text, "0");
+  assert.match(messages[0]!, /the same frame gave another picture.*top of a module.*useVideoConfig\(\)/);
+});
+
 test("everything else about the page is an error that names it", () =>
   inBoth(async (show) => {
     const cases: Record<string, string> = {
@@ -96,9 +115,11 @@ test("everything else about the page is an error that names it", () =>
 
 test("the size is an error where the composition is not known yet", async () => {
   assert.throws(() => bareRealm().run(`globalThis.asksEarly = true; ${script}`), /BV3007: window\.innerWidth: .*not known yet which one is rendered/);
-  const show = await viewer();
+  const realm = bareRealm();
+  const show = await viewer(realm);
   // The size of one composition is not that of the next.
-  assert.deepEqual(await show("LetsRootAsk"), right("true"));
+  assert.deepEqual((await show("Sets")).said, []);
+  realm.run("globalThis.rootAsks = true");
   for (const at of [0, 1]) assert.deepEqual((await show("Values", at)).said, ["BV3007 window.innerWidth"]);
 });
 

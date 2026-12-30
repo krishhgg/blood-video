@@ -32,8 +32,9 @@ export interface Listeners {
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
 
 /**
- * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isPage` is true for window and document. `hasImages` is true for
- * document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isPage` is true for window and
+ * document. `hasImages` is true for document: the `load` of an image passes through it, but not through window
+ * (https://dom.spec.whatwg.org/#interface-document, "get the parent").
  */
 export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false): Listeners {
   const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {

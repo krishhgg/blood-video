@@ -111,6 +111,22 @@ export function take(parent: Container, child: HostNode): void {
   children.splice(children.indexOf(child), 1);
 }
 
+/** What is shown, as a flat list and without ids. Two lists are the same if the pictures are. */
+export function pictureOf(nodes: readonly HostNode[], out: unknown[] = []): unknown[] {
+  for (const node of nodes) {
+    if (node instanceof HostText) out.push(TEXT_NODE, node.hidden ? "" : node.text);
+    else if (node.tag !== PROBLEM) {
+      const { className, style, attributes } = node.content;
+      out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
+      pictureOf(node.children, out);
+      out.push(END);
+    }
+  }
+  return out;
+}
+const TEXT_NODE = Symbol("text");
+const END = Symbol("end");
+
 export function find(parent: Container, tag: string): HostElement[] {
   return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
 }
