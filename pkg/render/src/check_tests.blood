@@ -415,7 +415,7 @@ test "a composition whose numbers come from the time is read with the time of th
             write_bundle(dir.path(), std.bytes.of_str("$start bloodVideo.connect({ waitingFor: () => [], ${list.replace("() => [", "() => { $inside return [")} }, evaluate() {} })"), [])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            let c = p.composition("{}", .Some("A"), .Asks)?.video
+            let c = p.composition("{}", .Some("A"), .Asks)?
             assert c.width == 8 && c.time == .FollowsVideo
         }
     }
