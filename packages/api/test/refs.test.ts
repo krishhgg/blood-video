@@ -10,7 +10,7 @@ import { elementOfNode } from "../src/element.ts";
 import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { CASES, ONE_OF_TWO, READS, REFUSED } from "./fixtures/refs/cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./fixtures/refs/cases.mjs";
 // @ts-expect-error The same.
 import { OWNERS, QUESTIONS, TREE } from "./fixtures/kinds/questions.mjs";
 
@@ -174,6 +174,19 @@ test("reading a style back gives what Chrome gives, or an error if that is not c
   for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
 });
 
+test("a style has the names that it has in Chrome, however they are written", () => {
+  const { spelled, inStyle } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { spelled: string[]; inStyle: string };
+  const { style } = elementOfNode(new HostElement("div", {})) as { style: Record<string, unknown> };
+  const recorded = spelled.map((one) => JSON.parse(one) as [string, boolean]);
+  assert.deepEqual(recorded.map(([name]) => name), SPELLED);
+  assert.deepEqual(recorded.map(([name]) => [name, name in style]), recorded);
+  const all = inStyle.split(" ");
+  assert.ok(all.length > 700);
+  assert.deepEqual(all.filter((name) => !(name in style)), []);
+  // What no browser has is not there. Until now that was an error.
+  assert.deepEqual([style["nope"], style["MozTransform"], style["Transform"]], [undefined, undefined, undefined]);
+});
+
 test("without the switch, a ref refuses the first use as before", async () => {
   const at = cases.findIndex(({ steps }) => steps[1]![0][0] === "assign");
   const { status, errors } = await viewer(await load(bareRealm(), STEPS))(`case${at}`, 1);
@@ -270,7 +283,7 @@ const MORE = await scriptOf(`
     ...Object.fromEntries(Object.entries({
       innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click,
       looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; }, cssText: (el) => { el.style.cssText = "x"; },
-      style: (el) => { el.style = "color: red"; }, looksFor: (el) => "transform" in el.style, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.noSuchName, color: (el) => { el.style.color = "#fff"; return el.style.color; },
+      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
       caught: (el) => { try { el.innerHTML = "x"; } catch {} }, oldValue: (el) => { el.style.color = "#fff"; return String(el.style.removeProperty("color").length); },
@@ -293,7 +306,7 @@ test("reading gives what a browser gives", async () => {
 });
 
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
     assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (the list of what is in )?(Node|(HTML|SVG)?Element)\b)[^,]*$/, name);
   }
