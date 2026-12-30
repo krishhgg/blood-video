@@ -73,7 +73,7 @@ typedef struct Host {
     char *compositions; /* JSON, which `view` shows */
     char *diagnostics;  /* JSON from the last evaluate */
     size_t diagnostics_len;
-    char *details;      /* JSON { fonts, stack } from the last evaluate */
+    char *details;      /* JSON { made, fonts, stack } from the last evaluate */
     size_t details_len;
     uint64_t max_stack;
     uint64_t stack_limit;
@@ -1831,10 +1831,32 @@ static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t com
     return request;
 }
 
-/* { fonts, stack } of an evaluation. */
-static JSValue read_details(JSContext *ctx, JSValueConst result) {
+enum { MADE_NO, MADE_YES, MADE_ABSENT, MADE_WRONG };
+
+/* Whether the evaluation itself says that the frame was made. What it inherits does not count, because another version of
+ * the writing API does not say it. MADE_ABSENT stands for null too, and MADE_WRONG for all else that is no boolean.
+ * -1 with an exception. */
+static int read_made(JSContext *ctx, JSValueConst result) {
+    JSAtom name = JS_NewAtom(ctx, "made");
+    if (name == JS_ATOM_NULL) {
+        return -1;
+    }
+    int found = JS_GetOwnProperty(ctx, NULL, result, name);
+    JSValue made = found > 0 ? JS_GetProperty(ctx, result, name) : JS_NULL;
+    JS_FreeAtom(ctx, name);
+    if (found < 0 || JS_IsException(made)) {
+        return -1;
+    }
+    int answer = JS_IsNull(made) ? MADE_ABSENT : !JS_IsBool(made) ? MADE_WRONG : JS_VALUE_GET_BOOL(made) ? MADE_YES : MADE_NO;
+    JS_FreeValue(ctx, made);
+    return answer;
+}
+
+/* { made, fonts, stack } of an evaluation, where `made` is null if it is absent. */
+static JSValue read_details(JSContext *ctx, JSValueConst result, int made) {
     JSValue details = JS_NewObject(ctx);
-    if (set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
+    if (set_property(ctx, details, "made", made == MADE_ABSENT ? JS_NULL : JS_NewBool(ctx, made == MADE_YES)) < 0 ||
+        set_property(ctx, details, "fonts", JS_GetPropertyStr(ctx, result, "fonts")) < 0 ||
         set_property(ctx, details, "stack", JS_GetPropertyStr(ctx, result, "stack")) < 0) {
         JS_FreeValue(ctx, details);
         return JS_EXCEPTION;
@@ -1889,10 +1911,15 @@ static int32_t evaluate(Host *h, JSValue request) {
     }
     if (!JS_IsObject(result)) {
         JS_FreeValue(ctx, result);
-        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { ops, diagnostics, fonts, stack }");
+        return set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return { made, ops, diagnostics, fonts, stack }");
+    }
+    int made = read_made(ctx, result);
+    if (made < 0 || made == MADE_WRONG) {
+        JS_FreeValue(ctx, result);
+        return made < 0 ? finish(h, -1) : set_error(h, BVJS_BAD_FRAME_RESULT, "evaluate() must return made as true or false");
     }
     JSValue diagnostics = JS_GetPropertyStr(ctx, result, "diagnostics");
-    JSValue details = JS_IsException(diagnostics) ? JS_EXCEPTION : read_details(ctx, result);
+    JSValue details = JS_IsException(diagnostics) ? JS_EXCEPTION : read_details(ctx, result, made);
     JSValue ops = JS_IsException(details) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, result, "ops");
     JS_FreeValue(ctx, result);
     if (JS_IsException(ops)) {

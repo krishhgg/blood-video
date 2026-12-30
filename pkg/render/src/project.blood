@@ -91,6 +91,7 @@ priv fn explain(e: bvideo.js.Error) -> Found {
         .BadInput { reason } => (reason.clone(), ""),
         .BadFrameResult { reason } => (reason.clone(), ""),
         .OutOfMemory => ("there is not enough memory", ""),
+        .OtherVersion => return Found { frame: .None, diagnostic: problem("BV1030", "bundle.js", "it was made by another version of Blood Video", .Some("Bundle the project again with this version.")) },
         .NotConnected => ("the bundle does not use the writing API", ""),
         other => return Found { frame: .None, diagnostic: problem("BV9004", "JavaScript", "the engine answered with $other", .None) },
     }

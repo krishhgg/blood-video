@@ -7,7 +7,7 @@ let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
 rt.load_source("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
-let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
+let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.made, out.ops, out.diagnostics, out.fonts, out.stack
 ```
 
 Provide `bvideo.js.Engine`, and set `allow_ffi: true` on the dependency.
@@ -20,7 +20,7 @@ A bundled project connects once, while it loads:
 bloodVideo.connect({
   // The list that Runtime.compositions returns as JSON, or a promise of it. The host does not look inside it.
   compositions({ props }) {},
-  // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
+  // { made: true, ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
   waitingFor() {},
@@ -41,6 +41,8 @@ The bundle finds this text in `bloodVideo.inputProps`. Without the call, the pro
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
+
+**`made` says whether there is a picture.** It is `false` if a component threw, if the frame never got ready, or if there is no such composition or frame. Then `diagnostics` has an error, and the caller must not lay out its tree as this frame. It can be `true` with an error in `diagnostics`: then there is a picture, but a wrong one. The object must have it as its own property. If it is missing or `null`, the bundle is from another version of the writing API, and `evaluate` fails with `OtherVersion`. Anything else that is not a boolean is a `BadFrameResult`.
 
 **A failed frame gives an `ops` too.** From the writing API this is a message of 24 bytes with the frame number, no operations and no audio. By the contract it is right: `ops` is always one whole SceneOps message, and this one changes nothing. So the tree is still the one of the last good message, and the next message builds on it. It is not the tree of the failed frame. **If `diagnostics` has an error, do not draw the frame.** A host that calls the API's `start()` and `poll()` itself gets no message for a failed frame, and must keep its tree. That leads to the same tree. An empty `ops` of 0 bytes is not a SceneOps message.
 

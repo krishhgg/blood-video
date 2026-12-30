@@ -8,16 +8,25 @@ const PROJECT: str = r#"
         waitingFor: () => [...pending],
         async evaluate({ composition, frame, props }) {
             if (frame === 7) { pending.add("font Inter"); await new Promise(() => {}); }
-            if (frame === 8) return { ops: [1], diagnostics: [], fonts: [], stack: null };
+            if (frame === 8) return { made: true, ops: [1], diagnostics: [], fonts: [], stack: null };
             if (frame === 9) return { ops: new Uint8Array(1) };
             if (frame === 10) throw new Error("no such composition " + composition);
             await new Promise((done) => setTimeout(done, 40));
             const diagnostics = props.blend ? [{ code: "BV2001", severity: "error" }] : [];
             const font = { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
-            if (frame === 11) return { ops: new Uint8Array(1), diagnostics: [], stack: null };
-            if (frame === 12) return { ops: new Uint8Array(1), diagnostics: [], fonts: [{ ...font, url: undefined }], stack: null };
-            if (frame === 13) return { ops: new Uint8Array(1), diagnostics: [], fonts: [font], stack: 5 };
-            return { ops: new Uint8Array([composition.length, frame, props.size]), diagnostics, fonts: props.blend ? [font] : [], stack: props.blend ? "Error: x" : null };
+            if (frame === 11) return { made: true, ops: new Uint8Array(1), diagnostics: [], stack: null };
+            if (frame === 12) return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [{ ...font, url: undefined }], stack: null };
+            if (frame === 14) return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 15) return { made: 1, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 17) return { __proto__: { made: true }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 18) return { made: { toJSON: () => true }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 19) return { get made() { throw new Error("made is broken"); }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 20) return { made: null, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 21) return { made: undefined, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 22) return { get made() { return true; }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 16) return { made: false, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 13) return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [font], stack: 5 };
+            return { made: true, ops: new Uint8Array([composition.length, frame, props.size]), diagnostics, fonts: props.blend ? [font] : [], stack: props.blend ? "Error: x" : null };
         },
     })"#
 
@@ -36,7 +45,7 @@ test "lists compositions and evaluates frames with props" {
         defer Runtime.close(move rt)
         assert rt.compositions("{}")? == r#"[{"id":"Title","width":1920,"height":1080,"fps":30,"durationInFrames":60}]"#
         assert rt.compositions(r#"{"width":720}"#)?.contains("\"width\":720")
-        assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)? == Evaluation { ops: [5u8, 3u8, 12u8].to_vec(), diagnostics: "[]", fonts: Vec.new<FontRequest>(), stack: .None }
+        assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)? == Evaluation { made: true, ops: [5u8, 3u8, 12u8].to_vec(), diagnostics: "[]", fonts: Vec.new<FontRequest>(), stack: .None }
         let blended = rt.evaluate("Title", r#"{"size":1,"blend":true}"#, 2, 66.0)?
         assert blended.diagnostics == r#"[{"code":"BV2001","severity":"error"}]"#
         assert blended.fonts == [FontRequest { id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicode_range: "U+0-10FFFF" }]
@@ -53,17 +62,37 @@ test "a bad or endless evaluation says what is wrong" {
         assert evaluate_error(PROJECT, 9, "{}")?.contains("diagnostics as an array")
         assert evaluate_error(PROJECT, 11, "{}")?.contains("fonts as a list")
         assert evaluate_error(PROJECT, 12, "{}")?.contains("fonts as a list")
+        assert evaluate_error(PROJECT, 19, "{}")?.contains("made is broken")
+        for frame in [15u32, 18, 21] { assert evaluate_error(PROJECT, frame, "{}")?.contains("made as true or false") }
         assert evaluate_error(PROJECT, 10, "{}")?.contains("no such composition Title")
         assert evaluate_error(PROJECT, 1, "{not json")?.contains("SyntaxError")
     }
 }
 
-test "nothing runs after a frame with bad fonts or a bad stack" {
+test "a frame that was not made says so" {
     provide { Engine } {
-        for frame in [11u32, 12u32, 13u32] {
+        let rt = open_with(PROJECT)?
+        defer Runtime.close(move rt)
+        assert !rt.evaluate("Title", "{}", 16, 0.0)?.made
+        assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)?.made
+        assert rt.evaluate("Title", "{}", 22, 0.0)?.made
+    }
+}
+
+test "nothing runs after a frame with a bad answer" {
+    provide { Engine } {
+        for (frame, wanted) in [
+            (11u32, "BadFrameResult"), (12, "BadFrameResult"), (13, "BadFrameResult"), (14, "OtherVersion"), (15, "BadFrameResult")
+            // `made` is inherited, an object with a toJSON, a getter that throws, null, and undefined.
+            (17, "OtherVersion"), (18, "BadFrameResult"), (19, "Exception"), (20, "OtherVersion"), (21, "BadFrameResult")
+        ] {
             let rt = open_with(PROJECT)?
             defer Runtime.close(move rt)
-            assert try { rt.evaluate("Title", "{}", frame, 0.0)?; false } catch { Error.BadFrameResult { .. } => true, e => fail e }
+            let found = match try rt.evaluate("Title", "{}", frame, 0.0) {
+                .Ok(_) => "nothing",
+                .Err(e) => match e { .BadFrameResult { .. } => "BadFrameResult", .OtherVersion => "OtherVersion", .Exception { .. } => "Exception", _ => "$e" },
+            }
+            assert "$frame $found" == "$frame $wanted"
             assert try { rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)?; false } catch { Error.Failed => true, e => fail e }
             assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
         }
@@ -72,7 +101,7 @@ test "nothing runs after a frame with bad fonts or a bad stack" {
 
 const READING: str = r#"
     const nothing = []; nothing.toJSON = () => undefined;
-    const rest = { fonts: [], stack: null };
+    const rest = { made: true, fonts: [], stack: null };
     const reject = (text) => { Promise.reject(new Error(text)) };
     bloodVideo.connect({
         compositions: ({ props }) => props.nothing ? nothing : [{ toJSON() { reject("in list"); return {} } }],
@@ -132,7 +161,7 @@ test "a project cannot take reports or fonts out of a result with toJSON" {
                 waitingFor: () => [],
                 evaluate() {
                     if (at === "frame") spoil();
-                    return { ops: new Uint8Array(1), diagnostics: [{ code: "BV7001", line: 3 }], fonts: [font], stack: "Error: x" };
+                    return { made: true, ops: new Uint8Array(1), diagnostics: [{ code: "BV7001", line: 3 }], fonts: [font], stack: "Error: x" };
                 },
             })"#
         for when in ["\"never\"", "\"load\"", "\"frame\""] {
@@ -160,7 +189,7 @@ test "results have the text of JSON.stringify" {
                 new Proxy({ p: 1 }, {}), { get g() { return "got" } }, new Uint8Array(2), /x/g];
             bloodVideo.connect({
                 compositions: () => values, waitingFor: () => [],
-                evaluate: () => ({ ops: new Uint8Array(1), diagnostics: values, fonts: [], stack: JSON.stringify(values) }),
+                evaluate: () => ({ made: true, ops: new Uint8Array(1), diagnostics: values, fonts: [], stack: JSON.stringify(values) }),
             })"#
         let rt = open_with(source)?
         defer Runtime.close(move rt)
@@ -209,7 +238,7 @@ test "a toJSON gets its key and gives the text of JSON.stringify, also with one 
                 const results = [() => [all(), null], () => [[], seen()], () => [[], expected]];
                 bloodVideo.connect({
                     compositions: all, waitingFor: () => [],
-                    evaluate({ frame }) { const [diagnostics, stack] = results[frame](); return { ops: new Uint8Array(1), diagnostics, fonts: [], stack } },
+                    evaluate({ frame }) { const [diagnostics, stack] = results[frame](); return { made: true, ops: new Uint8Array(1), diagnostics, fonts: [], stack } },
                 })"#
             let rt = open_with("$WITH_TO_JSON${source.replace("BEFORE", before).replace("AFTER", after)}")?
             defer Runtime.close(move rt)
@@ -226,7 +255,7 @@ test "a toJSON gets its key and gives the text of JSON.stringify, also with one 
 test "a result that holds itself is an error" {
     provide { Engine } {
         for made in ["const a = []; a.push(a)", "const o = {}; o.o = o; const a = [o]"] {
-            let error = evaluate_error("${made}; bloodVideo.connect({ compositions: () => a, waitingFor: () => [], evaluate: () => ({ ops: new Uint8Array(1), diagnostics: a, fonts: [], stack: null }) })", 0, "{}")?
+            let error = evaluate_error("${made}; bloodVideo.connect({ compositions: () => a, waitingFor: () => [], evaluate: () => ({ made: true, ops: new Uint8Array(1), diagnostics: a, fonts: [], stack: null }) })", 0, "{}")?
             assert error.contains("inside each other")
         }
     }
@@ -238,7 +267,7 @@ test "the text of a result counts toward the memory limit" {
             const big = Array(80).fill("s".repeat(1 << 20));
             bloodVideo.connect({
                 compositions: () => big, waitingFor: () => [],
-                evaluate: ({ frame }) => ({ ops: new Uint8Array(1), diagnostics: frame === 0 ? big : [], fonts: [], stack: frame === 1 ? { big } : null }),
+                evaluate: ({ frame }) => ({ made: true, ops: new Uint8Array(1), diagnostics: frame === 0 ? big : [], fonts: [], stack: frame === 1 ? { big } : null }),
             })"#
         for request in 0u32..3u32 {
             let rt = Runtime.open(Config { memory_limit_bytes: 64000000 })?
@@ -279,17 +308,17 @@ test "setters of a project do not see the request of a frame, nor its result" {
     provide { Engine } {
         let rt = open_with(r#"
             const seen = [];
-            for (const name of ["frame", "composition", "props", "fonts", "stack", "diagnostics", "ops"]) {
+            for (const name of ["frame", "composition", "props", "fonts", "stack", "diagnostics", "ops", "made"]) {
                 Object.defineProperty(Object.prototype, name, { configurable: true, get() { seen.push("get " + name); return 9 }, set() { seen.push("set " + name) } });
             }
             bloodVideo.connect({
                 compositions: ({ props }) => [props.size],
                 waitingFor: () => [],
-                evaluate: ({ frame, composition, props }) => ({ ops: new Uint8Array([frame, composition.length, props.size]), diagnostics: [seen.join()], fonts: [], stack: "x" }),
+                evaluate: ({ frame, composition, props }) => ({ made: true, ops: new Uint8Array([frame, composition.length, props.size]), diagnostics: [seen.join()], fonts: [], stack: "x" }),
             })"#)?
         defer Runtime.close(move rt)
         let result = rt.evaluate("Title", r#"{"size":4}"#, 3, 0.0)?
-        assert result == Evaluation { ops: [3u8, 5u8, 4u8].to_vec(), diagnostics: "[\"\"]", fonts: Vec.new<FontRequest>(), stack: .Some("x") }
+        assert result == Evaluation { made: true, ops: [3u8, 5u8, 4u8].to_vec(), diagnostics: "[\"\"]", fonts: Vec.new<FontRequest>(), stack: .Some("x") }
         assert rt.compositions(r#"{"size":4}"#)? == "[4]"
     }
 }

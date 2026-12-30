@@ -206,8 +206,9 @@ Load fonts at the top of a module, as Remotion's documentation shows. A componen
 
 A bundle connects itself in one of two ways.
 
-**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. The bundle takes what the host offers before any module of the project runs, and removes the global, so a project cannot connect anything else or change the writer. `evaluate` returns two fields more than that host reads today:
+**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. The bundle takes what the host offers before any module of the project runs, and removes the global, so a project cannot connect anything else or change the writer. Besides `ops` and `diagnostics`, `evaluate` returns three fields:
 
+- `made` says whether there is a picture. It is `false` for the status `failed`. An error among the diagnostics does not say it, because a frame can be made and still be wrong, and an empty message does not either, because an unchanged frame has one. After a failure the caller keeps its tree as it was: the next message removes what is in it.
 - `fonts` lists the font files that text may use. They are in the order in which the project added them to `document.fonts`, and one that was deleted and added again counts from the last time. This order is a promise, because with several files for one family the one added last wins. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
 - `stack` belongs to an error that the project threw.
 
