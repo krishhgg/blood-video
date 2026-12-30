@@ -74,7 +74,11 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.text.color = from.text.color
             to.text.wide = from.text.wide.clone()
         },
-        "-webkit-text-fill-color" => to.text.text_fill = from.text.text_fill,
+        "-webkit-text-fill-color" => {
+            to.text.text_fill = from.text.text_fill
+            to.text.fill_is_new = from.text.fill_is_new
+            to.text.fill_from = from.text.fill_from.clone()
+        },
         "font-size" => {
             to.text.size = from.text.size
             to.text.has_size = from.text.has_size

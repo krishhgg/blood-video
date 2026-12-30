@@ -75,6 +75,11 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     }
     c.style.is_placed_in_line = !lines.list.is_empty()
     let Cascade { style, .. } = move c
+    // CSS Color 5, section 3: such a colour is made again of the text colour of the child, and only the result was kept.
+    if style.text.fill_from is .Some(old) && old != style.text.wide {
+        found.error("BV2002", "-webkit-text-fill-color", "this element takes over a colour that was made of `currentcolor`, but its own text colour is another one", source, "Give the element a `-webkit-text-fill-color` of its own.")
+        style.text.fill_from = .None
+    }
     let color = style.text.color
     let sides = style.sides
     style.transform = style.moves.in_order()
@@ -110,6 +115,10 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
                 v.finish()?
                 if v.mixes_current && name != "color" { c.style.mixes_current = true }
                 if v.has_new_color { c.style.has_new_color = true }
+                if name == "-webkit-text-fill-color" {
+                    c.style.text.fill_is_new = v.has_new_color
+                    c.style.text.fill_from = if v.mixes_current { .Some(c.style.text.wide.clone()) } else { .None }
+                }
             }
             if before is .Some(style) { for property in kept { keep_value(bvideo.css.property_name(property), style, mut c.style)? } }
         }

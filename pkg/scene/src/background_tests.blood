@@ -246,6 +246,13 @@ test "a background can be cut to the letters, and letters have a colour of their
     let child = child_of("color: red; background-clip: text; -webkit-text-fill-color: lime", "color: blue", mut found)
     assert !child.clips_to_text && child.text.text_fill == .Some(color(0, 255, 0))
     assert child_of("color: red; -webkit-text-fill-color: currentcolor", "color: blue", mut found).text.text_fill.is_none()
+    // A colour that was made of `currentcolor` is another one in a child with another text colour.
+    let half = "color: red; -webkit-text-fill-color: color-mix(in srgb, currentcolor 50%, blue)"
+    for (style, wanted) in [("color: blue", 1u64), ("color: red", 0), ("", 0), ("color: blue; -webkit-text-fill-color: lime", 0), ("color: blue; -webkit-text-fill-color: inherit", 1)] {
+        let own = Findings { list: [] }
+        let _ = child_of(half, style, mut own)
+        assert "$style ${own.list.len()} ${own.list.all({ d => d.code == "BV2002" && d.feature == "-webkit-text-fill-color" })}" == "$style $wanted true"
+    }
     assert child_of("background-clip: text", "background-clip: inherit", mut found).clips_to_text && child_of("-webkit-text-fill-color: lime", "-webkit-text-fill-color: initial", mut found).text.text_fill.is_none()
     assert found.list == []
 }

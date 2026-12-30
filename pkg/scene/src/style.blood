@@ -120,6 +120,10 @@ pub struct TextStyle {
     pub color: bvideo.contract.Color = BLACK
     /// `-webkit-text-fill-color`, the colour of the letters. None for `currentcolor`.
     pub text_fill: Option<bvideo.contract.Color> = .None
+    /// Whether that colour has one of the newer forms, like `Style.has_new_color`, but children take this over.
+    priv fill_is_new: bool = false
+    /// The text colour of which that colour was made, as with `color-mix(in srgb, currentcolor 50%, transparent)`.
+    priv fill_from: Option<Wide> = .None
     /// The same colour as it was written, for `currentcolor` inside of other colours.
     pub wide: Wide = BLACK_TEXT
     /// In order of preference. Empty means the browser's own choice.

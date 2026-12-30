@@ -56,6 +56,8 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
     same.text.color = c.style.text.color
     same.text.wide = c.style.text.wide.clone()
     same.text.text_fill = c.style.text.text_fill
+    same.text.fill_is_new = c.style.text.fill_is_new
+    same.text.fill_from = c.style.text.fill_from.clone()
     same.background = c.style.background
     same.border = c.style.border
     for i in 0..same.shadows.len() { same.shadows[i].color = c.style.shadows[i].color }
@@ -162,6 +164,17 @@ test "an animation can have the name of a word of another property" {
     }
 }
 
+/// What is reported for an element with the first style around one with the second one.
+priv fn reports_inside(css: str, outside: str, style: str) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 1280, 720)
+    let t = Tree.new()
+    t.apply(div(0, 1, outside))?
+    t.apply(div(1, 2, style))?
+    let before = lay_out(t, [], [], 1280, 720, sheets, true, .Some(0.0)).styled(t)
+    let laid = lay_out(t, [], [], 1280, 720, sheets, true, .Some(500.0), .Some(before))
+    std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")
+}
+
 test "what an animation cannot do is reported" {
     let reports: fn(str, str) -> Vec<str> = { css, style =>
         let found = Findings { list: [] }
@@ -184,6 +197,13 @@ test "what an animation cannot do is reported" {
     assert reports("@keyframes a { from { color: #000 } to { color: #fff } }", "animation: a 1s; $half") == ["BV2006 @keyframes a: color"]
     assert reports("@keyframes a { from { color: #000 } to { color: #fff; $half } }", "animation: a 1s") == ["BV2006 @keyframes a: background-color"]
     assert reports("@keyframes a { to { top: 0 } }", "animation: a 1s; $half") == []
+    // The colour of the letters comes from the parent, and with it the space of the mix and what it was made of.
+    let fill = "@keyframes a { to { -webkit-text-fill-color: #fff } }"
+    for (outside, wanted) in [("oklch(0.7 0.15 200)", "BV2006 @keyframes a: -webkit-text-fill-color"), ("#000", ""), ("currentcolor", "")] {
+        assert "$outside ${reports_inside(fill, "-webkit-text-fill-color: $outside", "animation: a 1s")?}" == "$outside $wanted"
+    }
+    let mixed = "-webkit-text-fill-color: color-mix(in srgb, currentcolor 50%, transparent)"
+    assert reports_inside("@keyframes a { from { color: #000 } to { color: #fff } }", mixed, "animation: a 1s")? == "BV2006 @keyframes a: color"
     // An infinite radius, such as `rounded-full` of Tailwind has, and another one.
     let full = "border-top-left-radius: calc(infinity * 1px)"
     assert reports("@keyframes a { from { border-top-left-radius: 4px } to { $full } }", "animation: a 1s") == ["BV2006 @keyframes a: border-top-left-radius"]

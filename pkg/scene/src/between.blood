@@ -9,8 +9,12 @@ priv fn mix(a: f64, b: f64, p: f64) -> f64 { a * (1.0 - p) + b * p }
 /// there that we do not compute.
 priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, mut to: Style) fails { BadValue, UnknownProperty } {
     // CSS Color 4, section 12: colours of the newer forms are mixed in Oklab, and a style does not say which of its colours
-    // has one, except for the text colour.
-    let has_new = name != "color" && (a.has_new_color || b.has_new_color)
+    // has one, except for the text colour and that of the letters.
+    let has_new = match name {
+        "color" => false,
+        "-webkit-text-fill-color" => a.text.fill_is_new || b.text.fill_is_new,
+        _ => a.has_new_color || b.has_new_color,
+    }
     let is_new = has_new || !a.text.wide.is_old || !b.text.wide.is_old
     if is_new && (name.ends_with("color") || name == "box-shadow") {
         let is_same = match name {
@@ -61,6 +65,8 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "-webkit-text-fill-color" => {
             let (x, y) = (a.text.text_fill, b.text.text_fill)
             if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
+            to.text.fill_is_new = a.text.fill_is_new
+            to.text.fill_from = if x == y { a.text.fill_from.clone() } else { .None }
             to.text.text_fill = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
         },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
@@ -165,7 +171,7 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) f
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was, and no colour keeps that it was made from this one.
-        if has_stop(s, old) || s.mixes_current { fail BadValue {} }
+        if has_stop(s, old) || s.mixes_current || s.text.fill_from.is_some() { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }
