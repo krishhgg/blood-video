@@ -207,6 +207,14 @@ test("every other way to make a style sheet is an error, also if the package cat
   assert.deepEqual(quiet, []);
 });
 
+test("a <head> in the video itself is an error, because the renderer would take it for document.head", async () => {
+  const code = await project({ "index.tsx": `
+    import { Composition, registerRoot } from "remotion";
+    registerRoot(() => <Composition id="a" component={() => <head><style>{"p { color: red }"}</style></head>} width={6} height={4} fps={30} durationInFrames={2} />);
+  ` });
+  assert.deepEqual((await show("a", { code })).said.map((one) => one.split(":")[0]), ["BV3020 <head>"]);
+});
+
 test("it comes before a <style> of a component", async () => {
   const { tree } = await show("inBody", { frame: 1 });
   assert.deepEqual(tree.map(({ tag }) => tag), ["head", "style", "p"]);
