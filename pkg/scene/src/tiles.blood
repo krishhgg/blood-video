@@ -51,14 +51,15 @@ priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Opt
             if first == side.size && side.after + side.raw > side.size {
                 fail NoTiles { feature: "background-position", why: "a gradient that starts where this element ends between two pixels is not supported", fix: "Give the element a place and a size in whole pixels, or move the gradient further away." }
             }
-            if first > 0 { return if first >= side.size { .None } else { .Some(CopyAt { start: first, size: own, repeats: false }) } }
+            // A copy that reaches into the painted box is kept, also if rounding leaves no pixel of it: `Painter.gradient` has a warning.
+            if first > 0 { return if side.after + start >= side.size { .None } else { .Some(CopyAt { start: first, size: own, repeats: false }) } }
             // It starts with the box or before it.
             if start > 0 { start = 0 }
             let (end, other) = (snap(start + own), snap(resolve(place, side.size - own) + own))
             if start < 0 && end != other && std.num.min(end, other) * PX < side.size {
                 fail NoTiles { feature: "background-position", why: "where this gradient ends in an element that starts or ends between two pixels is not known", fix: "Give the element a place and a size in whole pixels." }
             }
-            if start + own <= 0 { .None } else { .Some(CopyAt { start, size: own, repeats: false }) }
+            if start + own <= 0 && side.after + start + own <= 0 { .None } else { .Some(CopyAt { start, size: own, repeats: false }) }
         },
         .Always => {
             // The last copy that starts before the box, or with it.
