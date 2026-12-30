@@ -57,7 +57,7 @@ const SCENES = await scriptOf(`
     Module: () => h("p", null, useCurrentFrame() + " " + ticks),
     Roots: () => h("p", null, useCurrentFrame() + " " + roots),
     /** Two problems on the way. The project catches both. */
-    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString(); if (frame === 5) "a".localeCompare("b"); } catch {} return h("p", null, frame); },
+    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString("de"); if (frame === 5) "a".localeCompare("b", "de"); } catch {} return h("p", null, frame); },
     /** A wait takes no time of the video. */
     Holds: () => {
       const [text, setText] = useState("waiting");
