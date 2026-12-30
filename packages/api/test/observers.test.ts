@@ -1,4 +1,4 @@
-// ResizeObserver if the time follows the video. The scenes in fixtures/observers run in Chrome too, see record.mjs there. The layout here is
+// ResizeObserver and IntersectionObserver if the time follows the video. The scenes in fixtures/observers run in Chrome too, see record.mjs there. The layout here is
 // small and made up, with enough for these scenes: only when a size is looked at, and who hears of it, is tested. The real one is pkg/scene.
 import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask } from "./engine-host.ts";
+import { INTERSECTION } from "./fixtures/observers/intersection.mjs";
 import { RESIZE } from "./fixtures/observers/resize.mjs";
 
 /** Runs with the bundle, as the layout in pkg/js does, so it needs a reader of its own for the messages. It reads only letters of ASCII. */
@@ -23,10 +24,11 @@ const LAYOUT = `
     for (let count = u32(); count > 0; count--) {
       const op = u16(), id = u32(), node = nodes.get(id);
       if (op === 1) str(), source(), nodes.set(id, { children: [], style: {} });
-      else if (op === 2) str(), nodes.set(id, { children: [], style: {} });
+      else if (op === 2) { const text = str(); nodes.set(id, { children: [], style: {}, text }); }
       else if (op === 3) { leave(node); node.parent = nodes.get(u32()); u32(); node.parent.children.push(node); }
       else if (op === 4) leave(node);
-      else if (op === 32 || op === 33 || op === 37) str();
+      else if (op === 32) node.text = str();
+      else if (op === 33 || op === 37) str();
       else if (op === 34) { const name = str(); node.style[name] = str(); }
       else if (op === 35) delete node.style[str()];
       else if (op === 36) str(), str();
@@ -37,6 +39,35 @@ const LAYOUT = `
   const px = (text) => { if (!/^[\\d.]+px$/.test(text)) throw new Error("a length " + text); return parseFloat(text); };
   const isHidden = (node) => node !== undefined && (node.style.display === "none" || isHidden(node.parent));
   const widthOf = (node) => ("width" in node.style ? px(node.style.width) : node.parent ? widthOf(node.parent) : 800);
+  // Where a box is on the page, and its scale. What is not absolute is at the corner of what is around it.
+  const placeOf = (node) => {
+    if (!node.parent) return [0, 0, 1];
+    const [x, y, scale] = placeOf(node.parent), { left = "0px", top = "0px", transform = "none" } = node.style;
+    const sign = (text) => (text.startsWith("-") ? -px(text.slice(1)) : px(text));
+    const [, name, value] = /^(translateX|scale)\\((.*)\\)$/.exec(transform) ?? [];
+    if (transform !== "none" && name === undefined) throw new Error("a transform " + transform);
+    if (name === "scale" && node.style["transform-origin"] !== "0 0") throw new Error("a scale from the middle");
+    const moved = name === "translateX" ? sign(value) : 0;
+    return [x + scale * (sign(left) + moved), y + scale * sign(top), name === "scale" ? scale * Number(value) : scale];
+  };
+  const rectOf = (node) => {
+    const [x, y, scale] = placeOf(node);
+    return [x, y, scale * widthOf(node), scale * px(node.style.height ?? "0px")];
+  };
+  const visiblePart = (changes, id) => {
+    asked++;
+    if (changes) apply(changes);
+    const node = nodes.get(id);
+    if (isHidden(node)) return [0, 0, -1, -1];
+    let [x, y, w, h] = rectOf(node);
+    let [right, bottom] = [x + w, y + h];
+    for (let up = node.parent; up !== undefined; up = up.parent) {
+      if (up.style.overflow !== "hidden") continue;
+      const [ux, uy, uw, uh] = rectOf(up);
+      [x, y, right, bottom] = [Math.max(x, ux), Math.max(y, uy), Math.min(right, ux + uw), Math.min(bottom, uy + uh)];
+    }
+    return right < x || bottom < y ? [0, 0, -1, -1] : [x, y, right - x, bottom - y];
+  };
   const sizes = (changes, id) => {
     asked++;
     if (changes) apply(changes);
@@ -45,10 +76,12 @@ const LAYOUT = `
     if ("padding" in node.style && node.style["box-sizing"] !== "content-box") throw new Error("a padding without content-box");
     const padding = px(node.style.padding ?? "0px"), width = widthOf(node), height = px(node.style.height ?? "0px");
     const [w, h] = [width + 2 * padding, height + 2 * padding];
-    return [0, 0, w, h, 0, 0, w, h, -1, 0, 0, w, h, padding, padding, width, height, w, h];
+    const [x, y, scale] = placeOf(node);
+    return [x, y, scale * w, scale * h, 0, 0, w, h, -1, 0, 0, w, h, padding, padding, width, height, w, h];
   };
-  globalThis.bloodVideo = { time: "video", styles: "", sizes };
+  globalThis.bloodVideo = { time: "video", styles: "", sizes, visiblePart };
 `;
+const SCENES = { ...RESIZE, ...INTERSECTION };
 const OWN = `{
   // A call for each frame of the video, also those that nobody asked for. The sum is in the picture.
   Counts: () => {
@@ -60,6 +93,30 @@ const OWN = `{
     }, []);
     return h("div", null, h("p", { ref, style: { width: 10 + (frame % 3) + "px" } }), sum);
   },
+  Views: () => {
+    const frame = useCurrentFrame(), ref = useRef(null), [sum, setSum] = useState("");
+    useEffect(() => {
+      const observer = new IntersectionObserver(([{ intersectionRatio, time }]) => setSum((sum) => sum + intersectionRatio + "/" + Math.round(time) + " "), { threshold: [0, 0.5, 1] });
+      observer.observe(ref.current);
+      return () => observer.disconnect();
+    }, []);
+    return h("div", null, h("p", { ref, style: { position: "absolute", left: 40 * (frame % 7) - 100 + "px", width: "100px", height: "10px" } }), sum);
+  },
+  // The size comes first, and what is in view is looked at with it.
+  Both: () => {
+    const ref = useRef(null), [left, setLeft] = useState(900);
+    useEffect(() => {
+      new IntersectionObserver(([{ isIntersecting }]) => said.push("in view " + isIntersecting)).observe(ref.current);
+      new ResizeObserver(() => (said.push("size"), setLeft(0))).observe(ref.current);
+    }, []);
+    return h("p", { ref, style: { position: "absolute", left: left + "px", width: "10px", height: "10px" } });
+  },
+  Flickers: () => {
+    const ref = useRef(null), [isIn, setIn] = useState(false);
+    useEffect(() => new IntersectionObserver(([{ isIntersecting }]) => setIn(isIntersecting)).observe(ref.current), []);
+    return h("p", { ref, style: { position: "absolute", left: isIn ? "900px" : "0px", width: "10px", height: "10px" } });
+  },
+  Rooted: () => { const ref = useRef(null); useEffect(() => { try { new IntersectionObserver(() => {}, { root: ref.current }); } catch {} }, []); return h("p", { ref }); },
   // A size that was there only between two frames of the video.
   Between: () => {
     const ref = useRef(null);
@@ -111,13 +168,14 @@ let folder = "", script = "";
 before(async () => {
   folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   writeFileSync(join(folder, "package.json"), "{}");
-  copyFileSync(join(import.meta.dirname, "fixtures/observers/resize.mjs"), join(folder, "resize.mjs"));
+  for (const name of ["resize.mjs", "intersection.mjs"]) copyFileSync(join(import.meta.dirname, "fixtures/observers", name), join(folder, name));
   writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
     import { createElement as h, useEffect, useRef, useState } from "react";
     import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
+    import { INTERSECTION } from "./intersection.mjs";
     import { RESIZE } from "./resize.mjs";
     const say = (text) => void said.push(text);
-    const recorded = Object.values(RESIZE).map(({ scene }) => () => h(scene, { frame: useCurrentFrame(), say }));
+    const recorded = Object.values({ ...RESIZE, ...INTERSECTION }).map(({ scene }) => () => h(scene, { frame: useCurrentFrame(), say }));
     const scenes = { ...Object.fromEntries(recorded.map((scene, at) => ["R" + at, scene])), ...${OWN} };
     registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 800, height: 600, fps: 30, durationInFrames: 100 })));
   `);
@@ -130,14 +188,14 @@ async function open(composition: string, realm: ReturnType<typeof bareRealm> = b
   return async (frame: number) => {
     const result = await ask(host, { kind: "frame", composition, props: "{}", frame });
     if (result.status === "frame") realm.run(`apply(${JSON.stringify([...result.bytes])})`);
-    const [said, asked, tree] = JSON.parse(realm.run(`JSON.stringify([said.splice(0), asked, [...nodes].map(([, { style, children }]) => [style, children.length])])`)) as [unknown[], number, unknown];
+    const [said, asked, tree] = JSON.parse(realm.run(`JSON.stringify([said.splice(0), asked, [...nodes].map(([, { style, children, text }]) => [style, children.length, text])])`)) as [unknown[], number, unknown];
     return { status: result.status, said, asked, tree, errors: result.diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature }) => `${code} ${feature}`) };
   };
 }
 const last = <T>(all: readonly T[]): T => all[all.length - 1]!;
 
 test("the scenes of the recording, in V8 and in QuickJS", async (t) => {
-  for (const [at, [name, { expected }]] of Object.entries(RESIZE).entries()) {
+  for (const [at, [name, { expected }]] of Object.entries(SCENES).entries()) {
     for (const engine of ["V8", "QuickJS"]) {
       await t.test(`${name}, ${engine}`, async (t) => {
         const quickjs = engine === "QuickJS" ? await quickJsRealm() : null;
@@ -159,18 +217,20 @@ test("the scenes of the recording, in V8 and in QuickJS", async (t) => {
 
 test("a frame is the same with 1, 4 and 8 workers, each of which makes only some of the frames", async () => {
   const FRAMES = 24;
-  const made = async (workers: number) => {
-    const frames = [];
-    for (let first = 0; first < workers; first++) {
-      const show = await open("Counts");
-      for (let frame = first; frame < FRAMES; frame += workers) frames[frame] = (await show(frame)).tree;
-    }
-    return frames;
-  };
-  const one = await made(1);
-  assert.equal(new Set(one.map((tree) => JSON.stringify(tree))).size > 1, true);
-  assert.deepEqual(await made(4), one);
-  assert.deepEqual(await made(8), one);
+  for (const scene of ["Counts", "Views"]) {
+    const made = async (workers: number) => {
+      const frames = [];
+      for (let first = 0; first < workers; first++) {
+        const show = await open(scene);
+        for (let frame = first; frame < FRAMES; frame += workers) frames[frame] = (await show(frame)).tree;
+      }
+      return frames;
+    };
+    const one = await made(1);
+    assert.equal(new Set(one.map((tree) => JSON.stringify(tree))).size > 1, true);
+    assert.deepEqual(await made(4), one);
+    assert.deepEqual(await made(8), one);
+  }
 });
 
 test("what comes and goes between two frames of the video is not told", async () => {
@@ -179,6 +239,11 @@ test("what comes and goes between two frames of the video is not told", async ()
 
 test("calls that change the size without end are an error with a name", async () => {
   for (const scene of ["Endless", "EndlessState"]) assert.deepEqual((await (await open(scene))(0)).errors, ["BV3013 ResizeObserver"], scene);
+  assert.deepEqual((await (await open("Flickers"))(0)).errors, ["BV3013 IntersectionObserver"]);
+});
+
+test("what is in view is looked at when the sizes are at rest", async () => {
+  assert.deepEqual((await (await open("Both"))(1)).said, ["size", "in view true"]);
 });
 
 test("the call can end what the frame waits for", async () => {
@@ -205,5 +270,8 @@ test("what is not known is an error, also if the project catches it", async () =
   assert.deepEqual((await (await open("Page"))(0)).errors, ["BV3007 ResizeObserver.observe()"]);
   assert.deepEqual((await (await open("Pixels"))(0)).errors, ["BV3007 ResizeObserver.observe() with this box"]);
   assert.deepEqual((await (await open("Circle"))(0)).errors, ["BV3007 ResizeObserver.observe()"]);
-  assert.deepEqual((await (await open("Counts", bareRealm(), LAYOUT.replace(", sizes }", " }")))(0)).errors, ["BV3036 p ref: ResizeObserver"]);
+  assert.deepEqual((await (await open("Rooted"))(0)).errors, ["BV3007 new IntersectionObserver() with a root"]);
+  // A host that knows sizes, but not what cuts an element off.
+  assert.deepEqual((await (await open("Views", bareRealm(), LAYOUT.replace(", visiblePart }", " }")))(0)).errors, ["BV3036 p ref: IntersectionObserver"]);
+  assert.deepEqual((await (await open("Counts", bareRealm(), LAYOUT.replace(", sizes, visiblePart }", " }")))(0)).errors, ["BV3036 p ref: ResizeObserver"]);
 });

@@ -10,6 +10,7 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
+import { forgetViews, intersectionStep, isTellingViews } from "./intersection-observer.ts";
 import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
@@ -203,6 +204,7 @@ function forget() {
   dropTimers();
   videoTime?.endWait();
   forgetObservers();
+  forgetViews();
   try {
     undoChanges();
   } catch (error) {
@@ -317,6 +319,8 @@ function runs(call: () => boolean): boolean {
     return true;
   }
 }
+/** First the sizes, and only when they are at rest, what is in view. https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering */
+const observerStep = (frame: number): boolean => (!isTellingViews() && resizeStep(frame)) || intersectionStep(frame);
 function fail(...found: Diagnostic[]): Result {
   collect();
   if (done !== null) return compareAgain(null);
@@ -380,9 +384,9 @@ function poll(): Result {
     runs(() => (isBetween ? videoTime!.before() : videoTime!.at()));
     return waiting([], []);
   }
-  if (order !== null && isTelling() && thrown === null) {
+  if (order !== null && (isTelling() || isTellingViews()) && thrown === null) {
     const { frame } = order;
-    runs(() => resizeStep(frame));
+    runs(() => observerStep(frame));
     return waiting([], []);
   }
   const before = commitCount();
@@ -419,7 +423,7 @@ function poll(): Result {
   // What the frame waits for may be the call of an observer. With a font or a component on its way, there is no layout to look at yet.
   if (order !== null && on.length > 0 && fonts.length === 0 && !isLoading) {
     const { frame } = order;
-    if (runs(() => resizeStep(frame))) return waiting(on, []);
+    if (runs(() => observerStep(frame))) return waiting(on, []);
   }
   try {
     const goesOn = () => {
@@ -465,7 +469,7 @@ function poll(): Result {
     videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
     const now = order.frame;
-    if (runs(() => resizeStep(now))) return waiting([], pendingFonts());
+    if (runs(() => observerStep(now))) return waiting([], pendingFonts());
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
       // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
       order.frame = frame;
