@@ -7,7 +7,10 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { HEARD, LOADING, QUESTIONS } from "./questions.ts";
+import * as asked from "./questions.ts";
+
+const { HEARD, LOADING } = asked;
+const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING];
 
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
