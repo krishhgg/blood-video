@@ -255,7 +255,7 @@ fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std
 
 /// What is wrong in the frames from `first` to `last`, in a fixed order. The answer does not depend on `workers`, as
 /// long as every frame was checked. `props` is JSON. Warnings alone do not stop a render.
-pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     p.check_film(video, props, first, last, workers, stop)?.found
 }
 
@@ -263,7 +263,7 @@ pub fn Project.check(p: Project, video: Composition, props: str, first: u32, las
 pub struct Film { pub found: Vec<Found>, pub sounds: Option<Sounds> }
 
 /// Like `check`, and also reads the sounds. A sound that cannot be mixed is an error.
-pub fn Project.check_film(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Film needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+pub fn Project.check_film(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Film needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let Checked { found, sounds: all } = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }.check_all()?
     let sounds: Option<Sounds> = if errors_in(found) > 0 { .None } else { sounds_of(p.content, video, first, last, all, mut found) }
     limit(mut found)

@@ -47,7 +47,7 @@ pub fn Sounds.mix(s: Sounds, frame: u32, mut out: Vec<f32>) -> () fails { Stoppe
 priv fn cannot_play(feature: str, e: bvideo.sound.Error) -> bvideo.contract.Diagnostic {
     match e {
         .Damaged { why } => problem("BV7004", feature, why, .Some("Export the file again. If it was downloaded, check that all of it is there.")),
-        .Unsupported { why } => problem("BV7005", feature, why, .Some("Use a WAV file that is no longer than the film needs.")),
+        .Unsupported { why } => problem("BV7005", feature, why, .Some("Use a WAV or MP3 file that is no longer than the film needs.")),
         .Setting { feature: name, why } => problem(SOUND_SETTING, "<Audio $name>", why, .Some("Change this setting, or use another file.")),
         .Invalid { why } => problem("BV9004", feature, why, .None),
     }
@@ -55,7 +55,7 @@ priv fn cannot_play(feature: str, e: bvideo.sound.Error) -> bvideo.contract.Diag
 
 /// Reads the files of these sounds and checks every record, so that nothing about them can fail after the first
 /// picture. None if the film has no sound, or one that cannot be mixed. `all` can have the frames in any order.
-fn sounds_of(p: Content, video: Composition, first: u32, last: u32, all: Vec<Playing>, mut found: Vec<Found>) -> Option<Sounds> needs { std.sys.Fs } {
+fn sounds_of(p: Content, video: Composition, first: u32, last: u32, all: Vec<Playing>, mut found: Vec<Found>) -> Option<Sounds> needs { bvideo.mp3.Decoder, std.sys.Fs } {
     if all.is_empty() { return .None }
     let frames: Vec<Vec<bvideo.contract.AudioClip>> = [Vec<bvideo.contract.AudioClip>.new() for _ in first.to_u64()..last.to_u64() + 1]
     for one in all { frames[one.frame.to_u64() - first.to_u64()].push(one.clip.clone()) }
@@ -69,11 +69,6 @@ fn sounds_of(p: Content, video: Composition, first: u32, last: u32, all: Vec<Pla
                 if mixer.lacks(clip.asset) {
                     let .Some(a) = p.assets.find_index({ a => a.url == clip.asset }) else { fail problem("BV9004", "Audio", "its file was not looked for", .None) }
                     let bytes = read_listed(p.folder, p.assets[a].file) catch { Stopped { list } => fail list[0].diagnostic.clone() }
-                    // Without this, an MP3 file would be a damaged WAV file.
-                    if bytes.len() < 12 || bytes[0..4] != b"RIFF" || bytes[8..12] != b"WAVE" {
-                        refused.insert(clip.asset.clone())
-                        fail problem(SOUND_CODE, "<Audio src=\"${clip.asset}\">", "this is not a WAV file, and no other kind of sound file is supported yet", .Some("Convert the file to WAV, and use that one."))
-                    }
                     mixer.add_file(clip.asset, bytes) catch { e => {
                         refused.insert(clip.asset.clone())
                         fail cannot_play("<Audio src=\"${clip.asset}\">", e)

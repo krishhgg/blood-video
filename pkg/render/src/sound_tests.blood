@@ -81,7 +81,7 @@ priv fn half_loud() -> Vec<u8> {
 }
 
 /// The check of the frames from `first` to 11, with this file as the sound.
-priv fn film_of(folder: str, names: str, move file: Vec<u8>, first: u32, workers: u64) -> Film needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+priv fn film_of(folder: str, names: str, move file: Vec<u8>, first: u32, workers: u64) -> Film needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
     write_bundle(folder, std.bytes.of_str(film_with(names)), [("/public/a.wav", move file)])?
     let p = open_project(folder)?
     defer Project.close(move p)
@@ -91,7 +91,7 @@ priv fn film_of(folder: str, names: str, move file: Vec<u8>, first: u32, workers
 }
 
 test "the sounds of a film are there for each of its frames" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (first, workers) in [(0u32, 1u64), (0, 4), (4, 3)] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
@@ -110,7 +110,7 @@ test "the sounds of a film are there for each of its frames" {
 }
 
 test "a file or a setting that cannot be mixed is an error before anything is written" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for workers in [1u64, 4] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
@@ -118,12 +118,31 @@ test "a file or a setting that cannot be mixed is an error before anything is wr
             let other = half_loud()
             other[20] = 0x55
             for (names, file, want) in [
-                ("early", std.bytes.of_str("ID3 and the rest of an MP3 file"), "Error 9 BV7001 <Audio src=\"/public/a.wav\"> 0/1"), ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
+                ("early", std.bytes.of_str("OggS and the rest of a file"), "Error 9 BV7005 <Audio src=\"/public/a.wav\"> 0/1"), ("early", std.bytes.of_str("ID3 and the rest of an MP3 file"), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
                 ("fast", half_loud(), "Error 3 BV7003 <Audio playbackRate> 0/12"), ("loud", half_loud(), "Error 3 BV7003 <Audio volume> 8/4")
             ] {
                 let Film { found, sounds } = film_of(dir.path(), names, file.clone(), 0, workers)?
                 assert lines_said(found) == [want.clone()] && sounds.is_none()
             }
+        }
+    }
+}
+
+test "an MP3 file is heard, whatever its name says" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let Film { found, sounds } = film_of(dir.path(), "early", std.sys.Fs.read("pkg/mp3/testdata/loud-48000.mp3")?, 0, workers)?
+            assert found == []
+            let .Some(s) = sounds else { fail std.NotFound {} }
+            let (first, after): (Vec<f32>, Vec<f32>) = ([], [])
+            s.mix(0, mut first)?
+            s.mix(6, mut after)?
+            // It has 9,600 samples, which are six frames.
+            assert after.len() == 3200 && after.all({ v => v == 0.0 })
+            // The tone of this file goes past full level, and an MP3 is cut there. It has one channel, which this film plays as loud as it is.
+            assert first.len() == 3200 && first.contains(1.0f32) && first.contains(-1.0f32)
         }
     }
 }

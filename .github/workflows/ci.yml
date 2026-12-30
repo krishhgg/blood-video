@@ -89,8 +89,13 @@ jobs:
       - name: Check how the encoders use the memory of the C library
         if: runner.os == 'Linux'
         run: blood test --asan pkg/codecs
+      - name: Decode damaged MP3 files with a check of every memory access
+        if: runner.os == 'Linux'
+        run: blood test --asan pkg/mp3
       - name: Check that the JavaScript engine's C code gives the same results on every platform
         run: bash pkg/js/check-determinism.sh
+      - name: Check that the MP3 decoder gives the same samples on every platform
+        run: bash pkg/mp3/check-determinism.sh
       - name: Check the JavaScript engine for undefined behaviour and leaks
         if: runner.os == 'Linux'
         run: |
