@@ -1,0 +1,249 @@
+namespace bvideo.draw
+
+/// The segments of a path in the words of capture_paths.mjs, like `M1,2`.
+priv fn segments_of(words: [str]) -> Vec<bvideo.contract.Segment> {
+    let out: Vec<bvideo.contract.Segment> = []
+    for word in words {
+        let numbers = word[1..word.len()].clone()
+        let v = [(std.num.parse_f64(n) ?? 0.0).to_f32() for n in numbers.split(",")]
+        out.push(match word[0..1] {
+            "M" => .Move { to: at(v[0], v[1]) },
+            "L" => .Line { to: at(v[0], v[1]) },
+            "Q" => .Quad { control: at(v[0], v[1]), to: at(v[2], v[3]) },
+            "W" => .Conic { control: at(v[0], v[1]), to: at(v[2], v[3]), weight: v[4] },
+            "C" => .Cubic { first: at(v[0], v[1]), second: at(v[2], v[3]), to: at(v[4], v[5]) },
+            _ => .Close,
+        })
+    }
+    out
+}
+
+/// Draws the case of one line from paths.tsv on white.
+priv fn drawn_path(line: str) -> (str, Vec<u8>) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let field = line.split("\t")
+    let s = sheet()
+    s.list = small(64, 64, [fill(box(0.0, 0.0, 64.0, 64.0), 0xffffff)])
+    let open: Vec<bvideo.contract.Command> = []
+    for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+    (field[0].clone(), s.drawer.draw(s.list, [])?.bytes)
+}
+
+/// Compares two cells in the box around everything that is not white in the second one, 2 px larger on each side and at
+/// least as large as the window of the SSIM.
+priv fn compare_shape(got: Vec<u8>, want: Vec<u8>) -> Difference {
+    let (left, top, right, bottom) = (64u64, 64u64, 0u64, 0u64)
+    for i in 0..64u64 * 64 {
+        if want[i * 4] == 255 { continue }
+        left = std.num.min(left, i % 64)
+        right = std.num.max(right, i % 64 + 1)
+        top = std.num.min(top, i / 64)
+        bottom = std.num.max(bottom, i / 64 + 1)
+    }
+    let (from, to) = (std.num.min(left, 53) - std.num.min(left, 2), std.num.min(top, 53) - std.num.min(top, 2))
+    let (width, height) = (std.num.max(11, std.num.min(right + 2, 64).to_i64() - from.to_i64()).to_u64(), std.num.max(11, std.num.min(bottom + 2, 64).to_i64() - to.to_i64()).to_u64())
+    let part = [from, to, std.num.min(width, 64 - from), std.num.min(height, 64 - to)]
+    let d = compare(crop(got, 64, part), crop(want, 64, part), part[2], part[3])
+    // Nothing may be different outside of the box.
+    d.pixels = compare(got, want, 64, 64).pixels
+    d
+}
+
+/// What the cases of one kind add up to.
+@derive(Copy, Eq, Show)
+priv struct Total { cases: u64, equal: u64, pixels: u64, largest: u32 }
+
+/// Compares the cases of a recording with ours, and adds them up by kind, the word before the first comma.
+/// Gives the number of cases and the hash of all our bytes too.
+priv fn compare_recording(file: str) -> (Map<str, Total>, u64, str) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, font.OutOfRange, image.Error } {
+    let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/${file}.png")?, image.Caps.default())?
+    let (totals, i): (Map<str, Total>, u64) = (Map.new(), 0)
+    let all: Vec<u8> = []
+    for line in std.sys.Fs.read_text("pkg/draw/testdata/${file}.tsv")?.lines() {
+        let (name, bytes) = drawn_path(line)?
+        let d = compare_shape(bytes, crop(want.pixels, want.w.to_u64(), [i % 20 * 64, i / 20 * 64, 64, 64]))
+        let kind = name.split(",")[0].clone()
+        // A known miss may only get better. If it reaches 0.95 it is none any more.
+        assert if kind == "miss" { d.ssim > 0.9417 && d.ssim < 0.95 } else { d.ssim >= 0.95 }
+        assert d.flat <= 2
+        let t = totals.get(kind) ?? Total { cases: 0, equal: 0, pixels: 0, largest: 0 }
+        totals.insert(kind, Total { cases: t.cases + 1, equal: t.equal + (if d.pixels == 0 { 1u64 } else { 0 }), pixels: t.pixels + d.pixels, largest: std.num.max(t.largest, d.largest) })
+        all.push_bytes(bytes)
+        i += 1
+    }
+    (totals, i, std.enc.hex_str(std.crypto.sha256(all)))
+}
+
+test "paths differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (totals, count, hash) = compare_recording("paths")?
+        for (kind, cases, equal, pixels, largest) in [
+            ("curve", 88u64, 0u64, 7275u64, 112u32), ("arc", 17, 0, 1485, 37), ("rule", 10, 2, 670, 36), ("open", 3, 0, 170, 5), ("flat", 2, 2, 0, 0), ("lines", 10, 0, 3117, 51)
+            ("box", 79, 52, 1089, 6), ("transform", 9, 2, 866, 70), ("cut", 33, 4, 1749, 73), ("color", 2, 1, 86, 2), ("group", 8, 3, 592, 12), ("reach", 34, 34, 0, 0)
+        ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
+        assert count == 295
+        // The same on all machines, with any number of threads.
+        assert hash == "927707f2e2977d57bb392b148795955423305acb7cd47d916a85cac75327c6a3"
+    }
+}
+
+test "an edge almost between two quarters of a pixel falls to the side where Chromium has it" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (cases, upper) = (0u32, 0u32)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/path_ties.tsv")?.lines() {
+            let field = line.split("\t")
+            let row = std.num.parse_u64(field[0].clone())?
+            let y = std.num.parse_f64(field[2].clone())?
+            let path = segments_of(["M13,${y}", "L3,${y}", "L2,${y + 0.75}", "L3,${y + 1.5}", "L13,${y + 1.5}", "Z"])
+            let half = bvideo.contract.Transform { a: 0.5, b: 0.0, c: 0.0, d: 0.5, e: 4.0, f: 4.0 }
+            let ink: bvideo.contract.Command = .FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: hex(0x000000, 1.0) } }
+            let bytes = draw_once(small(32, 320, [fill(box(0.0, 0.0, 32.0, 320.0), 0xffffff), transform(half), ink, .PopTransform]), [])?.bytes
+            for i in 0..2u64 { assert (255 - bytes[((row + i) * 32 + 8) * 4]).to_u64() == std.num.parse_u64(field[3 + i].clone())? }
+            cases += 1
+            if field[3] == "128" { upper += 1 }
+        }
+        assert cases == 205 && upper == 145
+    }
+}
+
+/// A picture with every kind of path, over several bands.
+priv fn paths_of_all_kinds() -> bvideo.contract.DisplayList {
+    let commands: Vec<bvideo.contract.Command> = [.PushClip { shape: rounded(box(10.5, 8.25, 170.0, 130.0), 30.0, 12.5, 0.0, 45.0) }]
+    let star = ["M100,4", "L160,140", "L10,50", "L190,50", "L40,140", "Z"]
+    let leaf = ["M20,70", "C30,-20,190,0,180,90", "Q120,170,60,120", "Z"]
+    let turns: Vec<str> = ["M150,100"]
+    // More than 256 edges that cross each other in the same rows.
+    for i in 0..300u64 { turns.push("L${i * 37 % 100 + 80},${i * 53 % 90 + 40}") }
+    commands.push(filled_path(star, .EvenOdd, 0xc0566a, 0.8))
+    commands.push(.PushLayer { opacity: 0.7 })
+    commands.push(filled_path(leaf, .NonZero, 0x2f6f7a, 0.6))
+    commands.push(filled_path(turns, .EvenOdd, 0x7c9a5e, 1.0))
+    commands.push(.PopLayer)
+    // A small box alone, over the end of a band.
+    commands.push(filled_path(["M30.3,25.4", "L50.7,25.4", "L50.7,45.1", "L30.3,45.1", "Z"], .NonZero, 0xe8a35c, 1.0))
+    commands.push(.PopClip)
+    commands.push(line_along(["M20,130", "C-30,60,90,-40,60,80", "Q100,10,180,120", "L185,20", "Z"], 9.0, .Round, .Round))
+    commands.push(line_along(["M90,20", "L190,75", "L85,80"], 6.0, .Square, .Miter))
+    commands.push(line_along(["M20,125", "C-30,60,90,-40,60,80", "Q100,10,180,120", "L185,20", "L3,140", "L30,2", "Z"], 0.7, .Round, .Round))
+    small(200, 150, commands)
+}
+
+priv fn filled_path(words: [str], rule: bvideo.contract.FillRule, rgb: u32, alpha: f32) -> bvideo.contract.Command {
+    .FillPath { path: segments_of(words), rule, smooth: true, paint: .Solid { color: hex(rgb, alpha) } }
+}
+
+test "paths have the same bytes in bands of any height" { provide { std.tasks.PoolTasks } { assert is_same_in_bands(paths_of_all_kinds())? } }
+
+test "lines to two sides and back are no box, and draw nothing" {
+    provide { std.tasks.PoolTasks } {
+        let f = draw_once(small(40, 40, [filled_path(["M10,10", "L30,10", "L10,10", "L10,30", "Z"], .NonZero, WHITE, 1.0)]), [])?
+        assert f.bytes == Vec.filled<u8>(40 * 40 * 4, 0)
+    }
+}
+
+test "many places are sorted like few" {
+    let r = std.rand.seeded(7)
+    for count in [0u64, 1, 255, 256, 5000] {
+        // As far as the widest surface reaches.
+        let places = [r.below(4294967298) for _ in 0..count]
+        let (want, spare) = (places.clone(), Vec.new<u64>())
+        want.sort_by { a, b => a.cmp(b) }
+        sort_places(mut places, mut spare)
+        assert places == want
+    }
+}
+
+/// What a path alone on a surface costs, or its error.
+priv fn cost_of(path: Vec<bvideo.contract.Segment>, height: u32) -> (u64, u64) fails { Error } {
+    let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
+    let _ = trace_path(path, .NonZero, IDENTITY, 8, height, Area { left: 0, top: 0, right: 8, bottom: height.to_u64() }, mut all, 3)?
+    (all.pieces, all.work)
+}
+
+test "the straight pieces of all paths of a frame are counted, also level ones" {
+    // Back and forth on one level, and at last to the start.
+    let level = [if i % 2 == 0 { bvideo.contract.Segment.Line { to: at(1.0, 0.0) } } else { bvideo.contract.Segment.Line { to: at(0.0, 0.0) } } for i in 0..62500u64]
+    let path: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }]
+    path.append_move(move level)
+    let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
+    let room = Area { left: 0, top: 0, right: 1, bottom: 1 }
+    for i in 0..16u64 { let _ = trace_path(path, .NonZero, IDENTITY, 1, 1, room, mut all, i)? }
+    assert all.pieces == MAX_PIECES && all.work == 0 && all.list.is_empty()
+    let more: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }, .Line { to: at(1.0, 0.0) }]
+    assert (try trace_path(more, .NonZero, IDENTITY, 1, 1, room, mut all, 16)).err() == .Some(Error.TooManyEdges { command: 16 })
+}
+
+test "the rows and columns that edges cross are counted" {
+    // Two edges over 3 rows, one over the columns 0 to 3 and one over 3 to 7. The third one is level.
+    assert cost_of(segments_of(["M0,0.5", "L3.5,2.25", "L7.5,0.5"]), 8)? == (3, 2 * 3 * 16 + 4 + 5)
+    // 1,022 times over all rows, and twice over fewer of them.
+    let path: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }]
+    for i in 0..1022u64 { path.push(.Line { to: at(0.0, if i % 2 == 0 { 8192.0 } else { 0.0 }) }) }
+    let more = path.clone()
+    path.push(.Line { to: at(0.0, 8160.0) })
+    assert cost_of(path, 8192)? == (1024, MAX_WORK)
+    // As many rows, and one column more for each of the last two edges.
+    more.push(.Line { to: at(1.5, 8160.0) })
+    assert (try cost_of(more, 8192)).err() == .Some(Error.TooManyRows { command: 3 })
+}
+
+test "a path that reaches too far is refused" {
+    provide { std.tasks.PoolTasks } {
+        let still = transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        let cases: Vec<(Vec<str>, bool)> = [(["M0,0", "L1048576,1", "L0,-1048576"], true), (["M0,0", "L1048577,1", "L0,9"], false), (["M0,0", "Q1,-1048577,5,5"], false), (["M0,0", "C1,1,-1048577,1,5,5"], false), (["M0,0", "W1,1048577,5,5,0.6"], false)]
+        for (words, is_near) in cases {
+            let want: Option<Error> = if is_near { .None } else { .Some(Error.TooFar { command: 1 }) }
+            assert problem(small(10, 10, [still.clone(), filled_path(words, .NonZero, 0, 1.0), .PopTransform])) == want
+        }
+        // The place on the surface counts.
+        assert problem(small(10, 10, [scale_by(2.0), filled_path(["M0,0", "L600000,1", "L0,9"], .NonZero, 0, 1.0), .PopTransform])) == .Some(Error.TooFar { command: 1 })
+    }
+}
+
+test "wild paths neither crash nor leave a colour stronger than its alpha" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let (r, drawn) = (std.rand.seeded(seed), 0u64)
+        for _ in 0..200 {
+            // Huge numbers only in some, because one is enough to refuse a path.
+            let most = if r.below(4) == 0 { 1e33f32 } else { 1e5 }
+            let next: fn(mut std.rand.Rng, f32) -> bvideo.contract.Point = { r, most => at(std.num.clamp(wild(mut r), -most, most), std.num.clamp(wild(mut r), -most, most)) }
+            let path: Vec<bvideo.contract.Segment> = [.Move { to: next(mut r, most) }]
+            for _ in 0..r.below(12) + 1 {
+                let (a, b, c) = (next(mut r, most), next(mut r, most), next(mut r, most))
+                if r.below(6) == 0 && !(path[path.len() - 1] is .Move { .. }) { path.push(.Move { to: next(mut r, most) }) }
+                path.push(match r.below(5) {
+                    0 => .Line { to: a },
+                    1 => .Quad { control: a, to: b },
+                    2 => .Conic { control: a, to: b, weight: 0.5 + r.below(500).to_f32() / 1001.0 },
+                    3 => .Cubic { first: a, second: b, to: c },
+                    // Straight to the side.
+                    _ => .Line { to: at(a.x, 1.0) },
+                })
+            }
+            let k = [1.0f32, 0.1, 0.001, 0.0000001][r.below(4)]
+            // Every subpath is closed, also after the cut: as much goes down as up.
+            let m = Matrix { a: k.to_f64(), b: 0.5 * k.to_f64(), c: -k.to_f64(), d: k.to_f64(), e: 5.0, f: 3.0 }
+            let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
+            if (try trace_path(path, .NonZero, m, 23, 17, Area { left: 2, top: 3, right: 20, bottom: 12 }, mut all, 0)).is_ok() {
+                let down = 0i64
+                for e in all.list { down += e.sign * (e.by - e.ay) }
+                assert down == 0
+            }
+            let list = small(23, 17, [
+                transform(bvideo.contract.Transform { a: k, b: k * 0.5, c: -k, d: k, e: 5.0, f: 3.0 }),
+                .FillPath { path, rule: if r.below(2) == 0 { .NonZero } else { .EvenOdd }, smooth: true, paint: .Solid { color: hex(r.below(16777216).to_u32(), r.below(1001).to_f32() / 1000.0) } },
+                .PopTransform,
+            ])
+            match try draw_once(list, []) {
+                .Ok(f) => {
+                    drawn += 1
+                    for i in 0..23 * 17u64 {
+                        let alpha = f.bytes[i * 4 + 3]
+                        assert f.bytes[i * 4] <= alpha && f.bytes[i * 4 + 1] <= alpha && f.bytes[i * 4 + 2] <= alpha
+                    }
+                },
+                .Err(e) => assert e is .TooFar { .. },
+            }
+        }
+        assert drawn > 120
+    }
+}

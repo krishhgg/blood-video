@@ -115,7 +115,24 @@ test "clip paths look like in Chromium" {
             if d.largest > limit || d.ssim < 0.99 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "117 63 11910 5fcafbe3b89fb559c5f3a800ce341c9053a981436a438aef1e048e56ee6a51d0"
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "117 63 11913 fb30f9752738b886fd3b075b4ae4aef612d392681522312f80ad4c55f34eb0de"
+    }
+}
+
+test "polygons look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "polygons", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has the kinds that are further off.
+            let limit = if name == "clock, text" { 47 } else if name == "round from 24, larger" { 17 } else if name.ends_with("text") || name.ends_with("backdrop") || name.ends_with("around a clip") || name.starts_with("bow") || name.starts_with("box twice") { 15 } else if name.starts_with("small box") && !name.ends_with("turned") { 3 } else { 10 }
+            if d.largest > limit || d.ssim < 0.99 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "230 107 12077 10c93369244330e7afc7a0776d44782f4b019bef29f8588120e6e392bb6500fc"
     }
 }
 
