@@ -679,9 +679,20 @@ test("the advice for a CSS url from the root names a path only if the file is th
     ["public/a/mark.svg", ', such as "../../public/a/mark.svg".'],
     ["a/mark.svg", ', such as "../../a/mark.svg".'],
     ["src/mark.svg", "."],
+    ["public/a/mark.svg/inner", "."],
   ] as const) {
     const [error] = await errorsFor(t, { ...reset, [file]: "<svg/>" });
     assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, file);
+  }
+  for (const [url, advice] of [
+    ["/src", "."],
+    ["/", "."],
+    ["/icons", ', such as "../icons".'],
+    ["/src/a.svg#symbol", ', such as "./a.svg#symbol".'],
+    ["/src/.a.svg", ', such as "./.a.svg".'],
+  ] as const) {
+    const [error] = await errorsFor(t, { "src/Title.tsx": 'import "./x.css";\nexport const Title = () => null;\n', "src/x.css": `a { background: url(${url}) }`, "src/a.svg": "<svg/>", "src/.a.svg": "<svg/>", "public/icons/a.svg": "<svg/>", icons: "x" });
+    assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, url);
   }
 });
 

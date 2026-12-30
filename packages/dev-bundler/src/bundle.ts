@@ -203,8 +203,9 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
         if (kind !== "url-token" || pluginData === RESOLVING || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(path)) return undefined;
         if (path.startsWith("/")) {
           // Only a path that leads to a file is worth copying.
-          const file = [publicFolder, root].map((folder) => join(folder, path.replace(/[?#].*$/, ""))).find((one) => existsSync(one));
-          const example = file === undefined ? "" : `, such as "${toPosix(relative(dirname(importer), file)).replace(/^(?!\.)/, "./")}"`;
+          const file = [publicFolder, root].map((folder) => join(folder, path.replace(/[?#].*$/, ""))).find((one) => statSync(one, { throwIfNoEntry: false })?.isFile());
+          const part = /#.*$/.exec(path)?.[0] ?? "";
+          const example = file === undefined ? "" : `, such as "${toPosix(relative(dirname(importer), file)).replace(/^(?!\.\.\/)/, "./")}${part}"`;
           return failure({
             code: "cssRootUrl",
             feature: `url(${path})`,
