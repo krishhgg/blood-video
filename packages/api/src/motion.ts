@@ -130,18 +130,27 @@ function movesWithParent(fiber: Fiber): boolean {
   }
   return false;
 }
-/** The nearest context value above that is of this kind. A project may have contexts of its own with the same names. */
-function valueAbove(fiber: Fiber, isKind: (value: Values) => boolean): Values | null {
+/** What a property holds. Nothing for a getter: those of the packages have none, and one of a project could throw or change something. */
+const heldBy = (value: Values, name: string): unknown => Object.getOwnPropertyDescriptor(value, name)?.value;
+
+/** Whether a context value above is of this kind. The nearest one counts, and a project may have contexts of its own with the same names. */
+function answerAbove(fiber: Fiber, ask: (value: Values) => boolean | null): boolean | null {
   for (let above = fiber.return; above !== null; above = above.return) {
-    const value = above.tag === PROVIDER ? above.memoizedProps["value"] : null;
-    if (isPlain(value) && isKind(value)) return value;
+    if (above.tag !== PROVIDER) continue;
+    try {
+      const value = above.memoizedProps["value"];
+      const answer = isPlain(value) ? ask(value) : null;
+      if (answer !== null) return answer;
+    } catch {
+      // A Proxy of the project that does not want to be looked at.
+    }
   }
   return null;
 }
 /** Only <AnimatePresence> keeps a child that has left, and lets it move. Without one, `exit` does nothing. */
-const canLeaveSlowly = (fiber: Fiber): boolean => valueAbove(fiber, ({ isPresent, onExitComplete }) => typeof isPresent === "boolean" && typeof onExitComplete === "function") !== null;
+const canLeaveSlowly = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? true : null)) !== null;
 /** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
-const isStatic = (fiber: Fiber): boolean => valueAbove(fiber, (value) => "isStatic" in value && "reducedMotion" in value)?.["isStatic"] === true;
+const isStatic = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (Object.hasOwn(value, "isStatic") && Object.hasOwn(value, "reducedMotion") ? heldBy(value, "isStatic") === true : null)) === true;
 
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
