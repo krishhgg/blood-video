@@ -84,6 +84,7 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     }
     let lines = Findings { list: [] }
     let s = read_style(own ?? [], n.style, m.elements[place], m, move start, parent, mut found, mut lines, n.source)
+    if !s.motion.is_empty() { look_at_motion(n, place, m, allows_classes, mut s, mut found) }
     for d in n.style {
         if bvideo.css.is_property(d.name) || d.name.starts_with("--") { continue }
         found.warning("BV2010", "${d.name}: ${d.value}", "a browser does not know this CSS property and ignores it", n.source, "Check the spelling, or remove it.")

@@ -73,7 +73,7 @@ pub struct Border { pub width: u32 = 0, pub color: bvideo.contract.Color = BLACK
 pub struct Corner { pub x: Length, pub y: Length }
 
 @derive(Copy, Eq, Show)
-pub struct Shadow { pub x: f64, pub y: f64, pub blur: f64, pub spread: f64, pub color: bvideo.contract.Color }
+pub struct Shadow { pub x: f64, pub y: f64, pub blur: f64, pub spread: f64, pub color: bvideo.contract.Color, priv is_current: bool = false }
 
 /// Where the colours of a linear gradient go.
 @derive(Copy, Eq, Show)
@@ -181,10 +181,15 @@ pub struct Style {
     pub basis: Size = .Auto
     pub row_gap: Length = ZERO
     pub column_gap: Length = ZERO
+    /// Whether they are lengths, and not `normal`.
+    priv has_row_gap: bool = false
+    priv has_column_gap: bool = false
 
     /// `overflow: hidden`
     pub clips: bool = false
     pub background: bvideo.contract.Color = CLEAR
+    /// Whether it is `currentcolor`.
+    priv background_is_current: bool = false
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
@@ -200,6 +205,8 @@ pub struct Style {
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF
+    /// About transitions and animations. At most one, and none for the initial values, because most elements have those.
+    priv motion: Vec<Motion> = []
 }
 
 priv const ZERO: Length = Length.Px(0.0)

@@ -7,7 +7,7 @@
 - **BV2003:** an element has a class, and the frame has a style sheet that is not read.
 - **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
 - **BV2014:** a warning, once for a whole video. A package can make style sheets while it runs, and their rules are not seen. It names the first classes that no style sheet of the project has a rule for. It takes the place of BV2004.
-- **BV2006, BV2007:** an animation or a transition of a style sheet. They run by the clock of the browser, not by the frame.
+- **BV2006, BV2007:** an animation or a transition of a style sheet that would run, see [Transitions and animations](#transitions-and-animations).
 
 `Sheets.read` takes the style sheets and the size of the composition, for `@media`. There are two cases with style sheets that are not known:
 
@@ -255,6 +255,19 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
   - `type` is allowed. `disabled` is reported, because it changes the look.
 - **`width` and `height` of an `img`** are sizes in px, or in `%` with that sign, by the [HTML standard](https://html.spec.whatwg.org/multipage/rendering.html#dimRendering), section 15.4.3. Every rule of the project and the `style` attribute win over them, also `height: auto` in a reset sheet. What does not start with a number does nothing. If only one is set, the picture keeps its own shape.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
+
+## Transitions and animations
+
+They run by the clock of the browser, not by the frame, so they are errors. But only where one would really run: many components have a `transition` for a mouse that a video does not have.
+
+- **A transition starts if a computed value changes from one frame to the next,** whatever has changed it: a class, the `style` attribute, a custom property, or a value of an element around it. It has to be a property of `transition-property`, with a duration that is more than 0 s together with the delay, and with something between the two values. This is [CSS Transitions Level 1](https://www.w3.org/TR/css-transitions-1/#starting), section 3. BV2007 names the properties.
+- **None starts** on an element that is new in the frame, was not displayed in the frame before, or was put in another place of the page.
+- With an `@starting-style` in the project, every element with a transition is reported, because it can start when the element appears. So is a transition of a custom property that has a type.
+- **An animation is BV2006** if its `@keyframes` exist, and it has a duration or a fill mode.
+
+`lay_out` reports every transition that could start, unless its caller says with `compares_frames` that it looks at each frame and the one before. For that, `Laid.styled(tree)` keeps the computed styles of a frame, and `Styled.transitions_from(before)` gives the reports for the way from the frame before. A worker that starts at frame 40 has to lay out frame 39 first. `Laid.has_transitions()` is false if no change could start one, and then neither is needed for that frame.
+
+`transitions.jsonl` has 1,546 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
 
 ## What elements start with
 
