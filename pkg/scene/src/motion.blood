@@ -413,18 +413,20 @@ priv struct Kept { since: u64, style: Style, source: Option<bvideo.contract.Sour
 
 /// A transition that starts between `before` and these styles is at its first value now, and so is what is shown. For
 /// every other property the value of now counts: the element is new, or nothing moves it there.
-fn Styled.keep_started(mut now: Styled, before: Styled) {
-    for i in 0..std.num.min(before.outside.len(), now.outside.len()) { put_back(before.outside[i], mut now.outside[i]) }
+fn Styled.keep_started(mut now: Styled, before: Styled, mut found: Findings) {
+    for i in 0..std.num.min(before.outside.len(), now.outside.len()) { put_back(before.outside[i], .None, mut now.outside[i], mut found) }
     for place in now.order {
         let .Some(old) = before.elements.lookup(place) else { continue }
         let .Some(new) = now.elements.remove(place) else { continue }
-        if old.since == new.since { put_back(old.style, mut new.style) }
+        if old.since == new.since { put_back(old.style, new.source, mut new.style, mut found) }
         now.elements.insert(place, move new)
     }
 }
 
-priv fn put_back(from: Style, mut to: Style) {
-    for name in started(from, to) { copy_value(name, from, mut to) catch { UnknownProperty {} => {} } }
+priv fn put_back(from: Style, source: Option<bvideo.contract.SourcePos>, mut to: Style, mut found: Findings) {
+    for name in started(from, to) {
+        if (try { copy_value(name, from, mut to)? }) is .Err(_) { found.error("BV2006", "transition: $name", "a transition of this property is not supported", source, "Remove the transition, or compute the values from useCurrentFrame().") }
+    }
 }
 
 /// Whether any later change could start a transition.

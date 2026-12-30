@@ -73,7 +73,7 @@ test "an error in the middle of a frame is reported if a transition could start 
 
 test "an animation starts once, also with styles in the middle of its first frame" {
     let css = "@keyframes a { from { opacity: 0 } to { opacity: 1 } }"
-    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let sheets = Sheets.read([("1.css", css)], false, 640, 360)
     let shown: fn(Laid) -> f64 = { laid => laid.boxes[1].style.opacity }
     let t = Tree.new()
     let ops = all_of([div(0, 1, "animation: a 1s linear"), [.StylesNow], [set(1, "width", "5px")]])

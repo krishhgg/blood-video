@@ -461,7 +461,7 @@ pub fn styles_now(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32
 /// It draws nothing.
 pub fn styles_between(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
     let (now, found) = styles_now(t, images, faces, width, height, sheets, time, before)
-    if before is .Some(last) { now.keep_started(last) }
+    if before is .Some(last) { now.keep_started(last, mut found) }
     // The rest of the frame may change a style with an error, and then nothing else would report it.
     now.errors = [d.clone() for d in found.list if d.severity == .Error]
     now
