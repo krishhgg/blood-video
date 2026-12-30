@@ -56,10 +56,10 @@ fn Worker.load_pictures(mut w: Worker, p: Content, list: bvideo.contract.Display
 fn Worker.save(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, folder: str, move buffer: Vec<u8>) -> Vec<u8> needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
     let found: Vec<Found> = []
     let painted = w.look(mut rt, job, n, mut found) catch { e => fail Stopped { list: [Found { frame: .Some(n), frames: 1, ..explain(e) }] } }
-    let .Some(bvideo.scene.Painted { list, .. }) = painted else { fail Stopped { list: move found } }
+    let .Some(page) = painted else { fail Stopped { list: move found } }
     if errors_in(found) > 0 { fail Stopped { list: move found } }
-    w.load_pictures(job.project, list)?
-    let frame = w.drawer.draw(list, move buffer) catch { e => fail Stopped { list: [at_frame(n, cannot_draw(e))] } }
+    w.load_pictures(job.project, page.list)?
+    let frame = w.drawer.draw(page.list, move buffer) catch { e => fail Stopped { list: [at_frame(n, cannot_draw(e))] } }
     if frame.picture.alpha != .Opaque { divide_by_alpha(mut frame.bytes) }
     let path = png_name(folder, n)
     let picture = image.Image { w: frame.picture.width, h: frame.picture.height, pixels: move frame.bytes }
