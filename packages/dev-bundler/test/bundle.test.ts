@@ -942,7 +942,7 @@ test("the public folder in the config is found however Config is used, and only 
     const { publicFolders, usualPublicFolder } = await readConfig(root);
     // A folder that is not said to be public/ always comes with its message here.
     assert.equal(usualPublicFolder, publicFolders.length === 0, text);
-    return publicFolders.map(({ severity, message, source }) => [severity, /^("[^"]*"|the folder that is set here) is not used/.exec(message)?.[1] ?? "?", `${source?.file === "remotion.config.ts" ? "" : `${source?.file}:`}${source?.line}:${source?.column}`]);
+    return publicFolders.sort((a, b) => (a.source?.line ?? 0) - (b.source?.line ?? 0) || (a.source?.column ?? 0) - (b.source?.column ?? 0)).map(({ severity, message, source }) => [severity, /^("[^"]*"|the folder that is set here) is not used/.exec(message)?.[1] ?? "?", `${source?.file === "remotion.config.ts" ? "" : `${source?.file}:`}${source?.line}:${source?.column}`]);
   };
   const is = async (text: string, ...expected: string[][]) => assert.deepEqual(await found(text), expected, text);
   const folder = (place: string, name = '"static"') => ["error", name, place];
@@ -998,6 +998,18 @@ test("the public folder in the config is found however Config is used, and only 
   await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', folder("2:1"));
   await is('import { Config } from "./tools/again";\nConfig.setCodec("h264");');
   await is('import Config from "./tools/default";\nConfig.setPublicDir("static");', maybe("tools/default.ts:2:16"));
+  // Two names from two modules, and other names.
+  const two = 'import { Config } from "@remotion/cli/config";\nimport { Config as C } from "@remotion/cli";\n';
+  await is(`${two}Config.setCodec("h264"); C.setCodec("h264");`);
+  await is(`${two}Config.setCodec("h264"); C.setPublicDir("static");`, folder("3:26"));
+  await is(`import { Config, other, "a b" as more } from ${config};\nother.setPublicDir(more); Config.setCodec("h264");`);
+  await is('import { Config, other } from "./tools/again";\nother(); Config.setPublicDir("static");', folder("2:10"));
+  // A source map in the config says nothing about its own places.
+  for (const source of ["bad%XX", "foreign.js", "remotion.config.ts"]) {
+    const map = JSON.stringify({ version: 3, sources: [source], names: [], mappings: "AAAA" });
+    const comment = `\n//# sourceMappingURL=data:application/json,${encodeURIComponent(map)}\n`;
+    await is(`${direct}Config.setPublicDir("static"); Config.setPublicDir(process.env.DIR);${comment}`, folder("2:1"), maybe("2:32"));
+  }
   // One message for a file that is loaded in two ways, and one if the config has an error.
   await is('import { a } from "./tools/set";\nconsole.log(a, require("./tools/set"));', folder("tools/set.ts:2:1"));
   await is(`${direct}Config.setPublicDir("static"`, maybe("2:8"));
