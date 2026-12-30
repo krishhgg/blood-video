@@ -112,6 +112,15 @@ priv enum Value {
 /// An `@property`.
 priv struct Registered { syntax: str, inherits: bool, initial: Option<str> }
 
+/// The one name of an `@property`, or none if a browser drops the rule because of it.
+priv fn registered_name(rule: Rule) -> Option<str> {
+    let text = without_comments_in(rule.prelude).trim()
+    // White space can only be in a name behind a `\`.
+    if !text.contains("\\") && (text.contains(" ") || text.contains("\t") || text.contains("\n")) { return .None }
+    let name = name_of(std.bytes.of_str(text))
+    if is_custom_name(name) { .Some(name) } else { .None }
+}
+
 /// Reads the descriptors. None if a browser drops the rule, as section 2 says.
 priv fn registered(rule: Rule) -> Option<Registered> {
     let syntax: Option<str> = .None

@@ -91,6 +91,45 @@ pub fn read(css: str) -> Sheet fails { SheetError } {
     Sheet { rules, dropped: r.dropped }
 }
 
+/// Whether `insertRule()` takes this text, or throws. CSSOM, "insert a CSS rule": it has to be one rule and nothing
+/// else. What is wrong inside of the rule does not count. Recorded in testdata/inserted.tsv. It is not known for
+/// names that nobody has asked Chromium about, nor for `@import` and `@namespace`, which depend on the rules before.
+pub fn takes_rule(css: str) -> Answer {
+    if css.len() > MAX_BYTES { return .NotKnown }
+    let .Ok(Tokens { text, list }) = try tokens_of(css) else { return .NotKnown }
+    let end = list.len()
+    let r = Reader { text, list, at: 0, line: 1, line_from: 0, rules: 0, dropped: [] }
+    r.at = r.after_space(0, end)
+    if r.at == end { return .No }
+    let read = if r.list[r.at].kind == .AtWord { try r.at_rule(end, .Top) } else { try r.style_rule(end, .Top) }
+    let rule = match move read {
+        .Ok(.Some(rule)) => rule,
+        .Ok(.None) => return .No,
+        .Err(_) => return .NotKnown,
+    }
+    if r.after_space(r.at, end) != end { return .No }
+    match rule.kind {
+        .Style => is_selector(rule.prelude),
+        .Media | .FontFace | .Layer { .. } | .LayerOrder { .. } | .Keyframes { .. } => .Yes,
+        .Supports => is_condition(rule.prelude, false),
+        .Property => {
+            if registered_name(rule).is_none() { return .No }
+            if registered(rule) is .Some(one) {
+                // The first value has to fit the syntax. Which words are colours is not known here.
+                if one.syntax == "*" { return .Yes }
+                return if !one.syntax.contains("<color>") && typed(one.syntax, one.initial ?? "") is .Known(_) { .Yes } else { .NotKnown }
+            }
+            if rule.body.any({ item => item is .Declaration(d) && d.name == "syntax" }) { .NotKnown } else { .No }
+        },
+        .Unread { name, text } => match name {
+            "container" => if text.ends_with(";") || !text.contains("{") { .No } else { is_condition(rule.prelude, true) },
+            "starting-style" => if rule.prelude.is_empty() { .Yes } else { .NotKnown },
+            _ => .NotKnown,
+        },
+        .Import | .Unknown { .. } => .NotKnown,
+    }
+}
+
 priv fn line_at(b: [u8], to: u64) -> u64 {
     let n = 1u64
     for c in b[0..to] { if c == '\n' { n += 1 } }
