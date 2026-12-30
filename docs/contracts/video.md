@@ -30,24 +30,26 @@ The picture depends only on the file and on what one message says. It never depe
 | Whole frames: `loop` and `durationInFrames` | to the end of the parent | `trimBefore + (x modulo durationInFrames)` |
 | Whole file: `loop` without `durationInFrames` | to the end of the parent | `trimBefore + x`. The layout [does the rest](#a-clip-that-loops-over-its-whole-length). |
 
-Then `time = position / fps`, in seconds. If the remainder of the second row is less than 1 ns below a whole round, it counts as 0 (our choice, [see below](#the-frame-rate-and-how-exact-the-time-is)).
+Then `time = position / fps`, in seconds. **The full time** is the same without the remainder: `(trimBefore + x) / fps` in every row.
 
-- **Sources.** The formulas and "to the end of the parent": documented, [timing](https://www.remotion.dev/docs/timing). `trimBefore` counts frames at normal speed: documented there, and recorded. The loop over whole frames is recorded at normal speed only, and the effect of `from` for sound only.
+**At the seam of a round**, any error could show the end of a round in place of its start. So if the remainder of the second row is less than 1 ns below a whole round, it counts as 0 (our choice). The error is smaller than that, [see below](#the-frame-rate-and-how-exact-the-time-is), so a whole round is always recognised.
+
+- **Sources.** The formulas and "to the end of the parent": documented, [timing](https://www.remotion.dev/docs/timing). `trimBefore` counts frames at normal speed: documented there, and recorded. Both loops are recorded at normal speed only, and the effect of `from` for sound only.
 - **The end is not rounded.** Recorded: 20 frames at speed 1.5 are shown for 14 frames, and 25 for 17.
 - **Only `Video` has `loop`.** [OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo#looping-a-offthreadvideo) does not have it, as documented, so there it is an error (BV3004). Inside `<Loop>` the rows above hold with the frame that `<Loop>` gives.
 - **`playbackRate` as a function** is [documented for `Video`](https://www.remotion.dev/docs/media/video#playbackrate). In the recorded version it is an error, and it stays one here.
 
 ### The frame rate, and how exact the time is
 
-**`fps` is the number that the project wrote**, and not the exact fraction that the output file has. Our choice until it is recorded. The two differ on purpose. With 29.97, frame 1,000,000 reads the source at 33366.7000333667 s. In the output file it is shown at 33366.6666666667 s, because [there](media.md#time) the rate is 30000/1001. On a track of 90 kHz the first is another picture.
+**`fps` is the number that the project wrote**, and not the exact fraction that the output file has. This is a proposal until it is recorded. The two differ on purpose. With 29.97, frame 1,000,000 reads the source at 33366.7000333667 s. In the output file it is shown at 33366.6666666667 s, because [there](media.md#time) the rate is 30000/1001. On a track of 90 kHz the first is another picture.
 
 **The writing API makes the `f64`, and nobody before the layout changes it.** It calculates `position` and `time` for each frame anew, from the frame and the written props, in the order of the formulas. It never adds up from frame to frame.
 
-**How exact.** One operation on `f64` is wrong by at most 1.2e-16 of its result.
+**How exact.** One operation on `f64` is wrong by at most 1.2e-16 of its result. The remainder itself adds no error. But it makes the number smaller and keeps the error that was there before. So the size of the error follows the full time, and not `time`.
 
-- `time` takes four operations, and the terms are never negative. So it is wrong by at most 4.8e-16 of itself.
-- The layout needs up to nine more operations: for a loop over the whole file, for the start of a picture and for the 1 ms of rule 1. Together that is at most 13 times 1.2e-16 of the larger of two numbers: `time`, and the length of all rounds before it if they were not trimmed.
-- Neither may be more than 500,000 s, which is almost six days. So the error is at most 0.8 ns. Beyond that it is an error (BV3004).
+- **`time`** takes four other operations, and the terms are never negative. So it is wrong by at most 4.8e-16 of the full time.
+- **The writing API refuses a full time of more than 500,000 s** (BV3004), which is almost six days. It checks this before it takes the remainder, because nobody could see it afterwards. So `time` is wrong by at most 0.24 ns.
+- **The layout** needs up to nine more operations: for a loop over the whole file, for the start of a picture and for the 1 ms of rule 1. Together that is at most 13 times 1.2e-16 of the larger of two numbers: the full time, and the length of all rounds before it if they were not trimmed. The layout refuses more than 500,000 s for the second one. So the error is at most 0.8 ns.
 
 That is why the rules below allow **1 ns**. It is our choice. It cannot reach another picture by itself, because the ticks of a 90 kHz track are 11,111 ns apart.
 
@@ -83,6 +85,7 @@ time in the file = round_from + (time - round_from) modulo (length - round_from)
 
 - **The 1 ms of rule 1 does not reach over the end of a round.** Recorded with rounds of 1.0002, 1.0005, 1.0009 and 1.0015 s in a film of 30 fps: frame 30 still shows the last picture. Inside the next round the 1 ms counts as usual.
 - A remainder less than 1 ns below the length of the round counts as 0 (our choice, for the same reason as above).
+- The length of all rounds before this one, not trimmed, may not be more than 500,000 s ([why](#the-frame-rate-and-how-exact-the-time-is)). Beyond that it is an error.
 - If `round_from` is at or after the end of the file, there is no round. What is shown then was not recorded, so it is an error.
 
 ## Size
@@ -97,6 +100,7 @@ Recorded with a clip of 320 x 180 in boxes whose width and height are both given
 
 - **Without a word it is `contain` for both** (recorded), also for `OffthreadVideo`, although the default of CSS for an `img` is `fill`.
 - `OffthreadVideo` follows the CSS property `object-fit`. `Video` ignores it and follows its [prop `objectFit`](https://www.remotion.dev/docs/media/video#objectfit). Recorded with `contain`, `cover` and `fill`.
+- **The table is recorded, and everything beyond it is a proposal until it is recorded:** that a picture is centered in any other box in the same way, and how its edges are rounded to pixels.
 - The drawing gets the visible part of the picture and its place, as in DrawImage for images.
 
 A clip that `Video` cannot read gives the same places and sizes.
@@ -107,23 +111,32 @@ The element is an `img` for [`OffthreadVideo`](https://www.remotion.dev/docs/off
 
 | Number | Name | Fields | Meaning |
 |---|---|---|---|
-| 64 | SetVideo | `time: f64`, `rule: u8`, `looped: bool`, `round_from: f64`, `fit: u8` | The element shows a picture of the video in `src`. Each SetVideo replaces the one before. |
+| 64 | SetVideo | `time: f64`, `rule: u8`, `loop: u8`, `round_from: f64`, `round_length: f64`, `fit: u8` | The element shows a picture of the video in `src`. Each SetVideo replaces the one before. |
 
 - `time` is in seconds, from 0 to 500,000.
 - `rule` is 1 or 2, from the table above.
-- `looped` is only for a loop over the whole file, so never with rule 2.
-- `round_from` is `trimBefore / fps` if `looped` is set, and 0 otherwise. It is never more than `time`.
+- `loop` says which row of [the table of loops](#from-the-frame-to-the-time) holds. With rule 2 it is always 0. A `<Loop>` around the clip does not count.
+
+  | `loop` | `time` | `round_from` | `round_length` |
+  |---|---|---|---|
+  | 0 none | the full time | 0 | 0 |
+  | 1 whole frames | already inside its round, from `round_from` to less than `round_from + round_length` | `trimBefore / fps` | `durationInFrames / fps`, more than 0 |
+  | 2 whole file | the full time | `trimBefore / fps` | 0, because the writing API does not know it |
+
+- All numbers are finite, and `0 <= round_from <= time` always holds.
+- With `loop` 1 the layout does not calculate with the round. It only needs it to refuse a round that is longer than the rest of the file.
 - `fit` is 0 with rule 2: the CSS property `object-fit` decides, and without one it is `contain`. With rule 1 it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`. 4 `none` and 5 `scale-down` are reserved until they are recorded.
 
 **Who refuses what**
 
 | Who | What | How |
 |---|---|---|
-| The writing API | A prop with a wrong value, such as a negative `trimBefore`, a `playbackRate` of 0 or less, a number that is not finite, an `objectFit` of 4 or 5, or a `time` that is too large | BV3004, with the source position |
+| The writing API | A prop with a wrong value, such as a negative `trimBefore`, a `playbackRate` of 0 or less, a number that is not finite, an `objectFit` of 4 or 5, a full time of more than 500,000 s, or a loop at another speed than 1 (as long as that is [open](#open)) | BV3004, with the source position |
 | The message reader, and the writer before it | Any field that breaks the list above | The whole message is refused, as for every operation. That is a mistake of ours and not of the project, so it has no code of its own. |
 | The scene tree | SetVideo for an id that does not exist, for a text node, for an element that is not an `img` with rule 2 or a `canvas` with rule 1, or for a node that had the other rule before | An error, as for the other operations |
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
-| The layout | `round_from` at or after the end of the file, or too many rounds, as said above | BV3004 |
+| The layout | With `loop` 1: a round that ends more than 1 ns after the last picture of the file does. In every frame, not only in those after it. | BV3004 |
+| The layout | With `loop` 2: `round_from` at or after the end of the file, or more than 500,000 s of rounds, as said above | BV3004 |
 
 **How long it holds.** A node that has had a SetVideo shows a video until it is removed. There is no operation that turns it back into an image, so the writing API makes a new node for that. If only `src` changes, the last SetVideo holds for the new file.
 
@@ -164,10 +177,11 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 
 These must be recorded before code depends on them:
 
-- **The frame rate in the time of the source**, with a film of 29.97 fps: the written number, as here, or the exact fraction.
+- **The frame rate in the time of the source**, with a film of 29.97 fps: the written number, as proposed here, or the exact fraction.
 - **The length of a round** if the sound is shorter than the picture, or if the header of the file gives another length than its tracks. In one MKV file the sound looped by the 1.042 s of the header and not by its own 1.041667 s. Until then a loop over the whole of such a file is an error.
-- **A loop over whole frames** at another speed, and one that is longer than the rest of the file.
-- **Placing:** how the edges of a fitted picture are rounded to pixels, and `object-position`. Until then `object-position` is an error.
+- **A loop at another speed**, over whole frames or over the whole file. Until then the writing API refuses it.
+- **A loop over whole frames that is longer than the rest of the file**, such as 30 frames of a file of 10. Until then the layout refuses it.
+- **Placing:** a fitted picture in other boxes than the recorded ones, how its edges are rounded to pixels, and `object-position`. Until then `object-position` is an error.
 - **The size** if CSS gives no width, no height or neither, and `objectFit` with `none` and `scale-down`. Until then a missing width or height is an error.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. So a `canvas` needs rules of its own.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
