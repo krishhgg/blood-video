@@ -338,7 +338,7 @@ async function early() {
   const problems = [];
   const entry = "title-card/src/index.ts";
   for (const [code, text, output, ...more] of [
-    [1, `blood-video render ${join(root, "fixtures", entry)} TitleCard ${join(at, "a")}${VIDEO === "mp4" ? "/" : ".webm"} --crf=18`, `a.${OTHER}`, "--crf=18"],
+    [1, `blood-video render ${join(root, "fixtures", entry)} TitleCard ${join(at, "a")}.${VIDEO} --crf=18`, `a.${OTHER}`, "--crf=18"],
     [2, "error[BV6023]: --scale", "a/", "--scale", "2"],
     [2, "error[BV6023]: --new", "a/", "--new=2"],
   ]) {

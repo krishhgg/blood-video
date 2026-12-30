@@ -67,7 +67,7 @@ priv fn can_write(kind: Kind) -> bool { kind == .Png || (kind == .Webm && std.os
 /// Without an encoder it stops before any work. The command in `fix` works.
 priv fn no_video(o: Options) -> bvideo.render.Stopped {
     let format = if o.kind == .Mp4 { "H.264" } else { "VP9" }
-    let way = if can_write(.Webm) { "Write VP9 in a WebM file instead: ${o.with_webm}" } else if can_write(.Mp4) { "Give the output a name that ends with .mp4, or render a folder of PNG files: ${o.with_pictures}" } else { "Render a folder of PNG files: ${o.with_pictures}" }
+    let way = if can_write(.Webm) { "Write VP9 in a WebM file instead: ${o.with_webm}" } else if can_write(.Mp4) { "Write H.264 in an MP4 file instead: ${o.with_mp4}" } else { "Render a folder of PNG files: ${o.with_pictures}" }
     bvideo.render.stopped(bvideo.render.problem("BV6005", o.output, "this version cannot write a video with $format on this system yet", .Some(way)))
 }
 
