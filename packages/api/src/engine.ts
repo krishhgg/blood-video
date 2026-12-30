@@ -5,7 +5,6 @@ import { type CompositionInfo, Playhead, rootComponent, Selected } from "./compo
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
-import { beginElements } from "./react-19.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
@@ -200,7 +199,6 @@ function begin(next: Request): void {
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
-  beginElements();
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${next.frame} of composition "${next.composition}"`);
   diagnostics = [];
   thrown = null; // Also what a clean-up function has thrown just now.

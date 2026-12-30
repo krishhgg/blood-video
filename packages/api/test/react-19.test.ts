@@ -47,14 +47,15 @@ const CASES: Record<string, [text: string | null, ...said: string[]]> = {
   MemoContext: ["undefined", "warning BV3019 <ReadsAsFunction> contextTypes"],
   Circle: ["undefined", lost("Circle")],
   OtherThrows: [null, "error BV3001 component"],
-  SameThrows: [null, lost("Tag"), "error BV3001 component"],
+  SameThrows: [null, "error BV3001 component"],
+  BadgeThrows: [null, "error BV3001 component"],
   SharedName: [null, "error BV3001 component"],
   SharedMemo: [null, "error BV3001 component"],
   SharedRef: [null, "error BV3001 component"],
   SharedLazy: [null, "error BV3001 component"],
   NoContext: ["undefined"],
-  Caught: ["caught", lost("Needs")],
-  Crashes: [null, lost("Needs"), "error BV3001 component"],
+  Caught: ["caught"],
+  Crashes: [null, "error BV3001 component"],
 };
 
 test("a function component that needed its defaultProps gets a warning, and one that got every value does not", () =>
@@ -80,25 +81,25 @@ test("a component that names itself as its inner one does not stop the search", 
   assert.doesNotThrow(() => bareRealm().run(`globalThis.oddMemo = true; ${script}`));
 });
 
-test("a component that throws is named only if every element of it lacks the same", async () => {
-  // Also after a frame in which another one lacked its colour.
-  const show = await viewer();
-  assert.deepEqual((await show("SameThrows")).said, [lost("Tag"), "error BV3001 component"]);
-  assert.deepEqual((await show("OtherThrows")).said, ["error BV3001 component"]);
-  const [found] = (await show("SameThrows")).found;
-  assert.equal(found!.source, null, "it is not known which of the two has thrown");
-  assert.notEqual((await show("Crashes")).found[0]!.source, null);
-});
-
-test("if two components have the name, the error says only the name", async () => {
+test("an error says the name of its component and blames nothing, whatever other frames had", async () => {
+  // Two components are called Badge, and only one of them has defaults.
+  const text = async (show: Awaited<ReturnType<typeof viewer>>, scene: string, frame = 0) => {
+    const { found, said } = await show(scene, frame);
+    return [said, found[0]!.message, found[0]!.fix, found[0]!.source];
+  };
+  const expected = (message: string, name: string) => [["error BV3001 component"], `it threw an error: ${message}`, `It happened in a component named ${name}.`, null];
+  const another = expected("Error: another one", "Badge");
   const quickjs = await quickJsRealm();
-  for (const scene of ["SharedName", "SharedMemo", "SharedRef", "SharedLazy"]) {
-    for (const realm of scene === "SharedLazy" ? [bareRealm(), quickjs] : [bareRealm()]) {
-      const [error] = (await (await viewer(realm))(scene)).found; // Alone, so no other scene has shown the second one.
-      assert.deepEqual([error!.message, error!.fix, error!.source], ["it threw an error: Error: another one", "It happened in a component named Badge.", null], scene);
-    }
+  for (const realm of [bareRealm(), quickjs]) {
+    const show = await viewer(realm);
+    for (const scene of ["SharedName", "SharedMemo", "SharedRef", "SharedLazy"]) assert.deepEqual(await text(show, scene), another, scene);
   }
   quickjs.dispose();
+  const show = await viewer();
+  // The middle frame has the other one too.
+  for (const scene of ["BadgeThrows", "SharedName", "BadgeThrows"]) assert.deepEqual((await text(show, scene))[0], ["error BV3001 component"], scene);
+  assert.deepEqual(await text(show, "BadgeThrows"), await text(await viewer(), "BadgeThrows"));
+  assert.deepEqual(await text(show, "SameThrows"), expected("Error: no such colour undefined", "Tag"));
 });
 
 test("the report says which values are missing, what to write, and where", async () => {
