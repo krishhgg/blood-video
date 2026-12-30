@@ -111,7 +111,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `ring-masks.html` has 108 boxes: each of three operators with an opaque or a clear mask in each of the three boxes, above and below. All corners are square, and no pixel may differ by more than 3 of 255.
 
-`ring-masks-round.html` has 32 rings with round corners, in the four forms that projects use. Some are 2 or 3 px wide, between two pixels, moved by whole pixels, or in a group with an opacity. Next to each one is the same ring as a border without a mask, for comparison. RINGNUMBERS
+`ring-masks-round.html` has 32 rings with round corners, in the four forms that projects use. Some are 2 or 3 px wide, placed between two pixels, moved by whole pixels, or in a group with an opacity. Next to each one is the same ring as a border without a mask, for comparison. No pixel outside of the corners may differ by more than 3 of 255; it was at most 2. At the corners of the rings it was up to 37, and at those of the plain borders up to 95. The limits, 48 and 100, were set before the recording.
 
 ### Images in groups with an opacity
 
