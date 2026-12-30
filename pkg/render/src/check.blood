@@ -166,7 +166,11 @@ priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo
             let rt = job.project.open_runtime(job.engine)?
             defer bvideo.js.Runtime.close(move rt)
             w.check(mut rt, job, n, mut found)
-        } catch { e => { collect(mut found, [explain(e), cut("the project's code cannot be loaded")]); .None } }
+        } catch { Stopped { list } => {
+            collect(mut found, list)
+            collect(mut found, [cut("the project's code cannot be loaded")])
+            .None
+        } }
     }
     limit(mut found)
     found

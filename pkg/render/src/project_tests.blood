@@ -164,3 +164,28 @@ test "errors of the script are reports, with their stack" {
         }
     }
 }
+
+test "a load that failed says what the writing API knows of it" {
+    provide { std.sys.Host, bvideo.js.Engine } {
+        let one = "{ code: 'BV3007', severity: 'error', feature: 'document.body', message: 'it is not here', source: null, fix: 'Leave it out.' }"
+        let cases: Vec<(str, Vec<str>)> = [
+            ("{ diagnostics: [$one], explained: true }", ["BV3007 document.body"].to_vec())
+            // It was noted before, and something else stopped the load.
+            ("{ diagnostics: [$one], explained: false }", ["BV3007 document.body", "BV3030 JavaScript"].to_vec())
+            ("{ diagnostics: [], explained: true }", ["BV3030 JavaScript"].to_vec())
+            ("{ diagnostics: 3 }", ["BV3030 JavaScript"].to_vec())
+            ("null", ["BV3030 JavaScript"].to_vec())
+        ]
+        for (answer, wanted) in cases {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str("bloodVideo.onFailedLoad(() => ($answer)); throw new Error('Refusal: raw')"), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let found = match try p.composition("{}", "Film") { .Ok(_) => { let none: Vec<Found> = []; none }, .Err(Stopped { list }) => list }
+            assert ["${f.diagnostic.code} ${f.diagnostic.feature}" for f in found] == wanted
+            // Where the script stopped.
+            assert !found.is_empty() && found[found.len() - 1].stack.contains("bundle.js")
+        }
+    }
+}
