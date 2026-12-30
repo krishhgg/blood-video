@@ -14,6 +14,9 @@ pub struct ShapeOptions {
     pub language: Option<Language> = .None
     /// From `Font.weight_at`. It matters only in fonts that cover a range of weights.
     pub weight: Weight = Weight { place: 0 }
+    /// Only for tests: applies rules in context that look from one letter to the next. Layout cannot tell yet
+    /// where such a rule reaches across the end of a line.
+    any_reach: bool = false
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -114,20 +117,24 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         if plan.doubt != 0 { fail refuse(chars[line.places[0]], .Language, plan.doubt) }
         check_fractions(chars, line, plan)?
         if f.gsub is .Some(t) {
-            let hit = substitute(f.data, t, f.gdef, plan.substitutions, mut line, mut starters, mut work.left)?
+            let hit = substitute(f.data, t, f.gdef, plan.substitutions, chars, options.any_reach, mut line, mut starters, mut work.left)?
             if hit is .Some((h, feature)) { fail refuse(chars[h.glyph], feature, h.feature) }
             for c in mut chars {
                 if c.script == script { c.is_joined = true }
             }
             for i in 0..line.ids.len() {
                 if line.ids[i] >= f.glyphs { fail malformed(t, 0, .BadValue) }
+                // Chromium then takes the character from another font.
+                if line.ids[i] == 0 { fail refuse(chars[line.places[i]], .MissingGlyph, 0) }
                 chars[line.places[i]].glyph = line.ids[i]
                 chars[line.places[i]].is_joined = false
             }
-            // Not measured: a mark that becomes a part of a ligature, and one after a ligature.
-            for i in 1..chars.len() {
-                let c = chars[i]
-                if (c.is_mark || c.is_combining) && (c.is_joined || chars[i - 1].is_joined) { fail Unsupported { feature: .Substitution, at: c.at, codepoint: c.code } }
+            // Not measured: a mark in or after a ligature of several letters. A letter joined with its own marks is one letter.
+            let has_letters = false
+            for c in chars {
+                if c.is_joined && !c.is_mark { has_letters = true }
+                if has_letters && (c.is_mark || c.is_combining) { fail Unsupported { feature: .Substitution, at: c.at, codepoint: c.code } }
+                if !c.is_joined { has_letters = false }
             }
         }
         let moved = apply_positions(f, line, mut starters, plan, size, options.weight, mut shifts, mut work.left)?

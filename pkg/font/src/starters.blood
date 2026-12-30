@@ -93,19 +93,13 @@ priv fn may_skip(l: Lookup, line: Runs) -> bool { l.flags & 6 != 0 || (line.has_
 /// takes the ligatures that it made for ligatures, and all other glyphs that are not marks for bases.
 priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, line: Runs, mut work: u64) -> Runs fails { Malformed } {
     let seen = Runs { ids: [], places: [], slots: [], joined: [], marks: [], rows: [], spans: [] }
-    let classes = if gdef is .Some(g) { u16_at(d, g, 4)? } else { 0 }
     for (start, end) in line.spans {
         spend(mut work, 4, t, 8)?
         let from = seen.ids.len()
         for i in start..end {
             spend(mut work, 4, t, 8)?
-            if line.marks[i] {
-                if skips_mark(d, gdef, l, line.ids[i], mut work)? { continue }
-                seen.has_marks = true
-            } else {
-                let kind = if classes != 0 { glyph_kind(d, gdef, line.ids[i], mut work)? } else if line.joined[i] { 2 } else { 1 }
-                if (kind == 1 && l.flags & 2 != 0) || (kind == 2 && l.flags & 4 != 0) { continue }
-            }
+            if !sees(d, gdef, l, line.ids[i], line.marks[i], line.joined[i], mut work)? { continue }
+            if line.marks[i] { seen.has_marks = true }
             seen.ids.push(line.ids[i])
             seen.places.push(line.places[i])
             seen.slots.push(line.slots[i])
@@ -116,6 +110,13 @@ priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, line: Runs, m
         if seen.ids.len() > from { seen.spans.push((from, seen.ids.len())) }
     }
     seen
+}
+
+/// Whether a lookup sees a glyph.
+priv fn sees(d: [u8], gdef: Option<Table>, l: Lookup, glyph: u64, is_mark: bool, is_joined: bool, mut work: u64) -> bool fails { Malformed } {
+    if is_mark { return !skips_mark(d, gdef, l, glyph, mut work)? }
+    let kind = if is_joined && !has_kinds(d, gdef)? { 2 } else { glyph_kind(d, gdef, glyph, mut work)? }
+    !((kind == 1 && l.flags & 2 != 0) || (kind == 2 && l.flags & 4 != 0))
 }
 
 /// The line without marks, except where a run starts with one.

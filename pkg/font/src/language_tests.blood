@@ -100,12 +100,12 @@ test "text without letters is Latin only if all of it is plain" {
     let latin = two_scripts(0x6C61, 0x746E)
     for tag in ["", "en", "ru", "el", "ja"] {
         let options = ShapeOptions { language: .Some(Language.of(tag)) }
-        assert width_of(latin, " ", options) == "Feature.Substitution 0 ccmp"
+        assert width_of(latin, " ", options) == "450"
         // Without rules for Latin the default ones count.
         assert width_of(two_scripts(0x6379, 0x726C), " ", options) == "Feature.Substitution 0 rlig"
         assert width_of(two_scripts_with(0x6C61, 0x746E, 0x20AC), "€", options) == "Feature.Substitution 0 rlig"
         // Next to a letter it is Latin like the letter.
-        assert width_of(two_scripts_with(0x6C61, 0x746E, 0x20AC), "€A", options) == "Feature.Substitution 0 ccmp"
+        assert width_of(two_scripts_with(0x6C61, 0x746E, 0x20AC), "€A", options) == "1050"
     }
     // `COMMON` stands for the default rules.
     let edges: [(u32, u32); 9] = [(0x20, LATN), (0xFF, LATN), (0x2B9, COMMON), (0x200A, COMMON), (0x2010, LATN), (0x2027, LATN), (0x202F, MONG), (0x2030, COMMON), (0x20AC, COMMON)]

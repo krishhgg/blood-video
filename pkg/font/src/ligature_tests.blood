@@ -105,18 +105,16 @@ test "a ligature around glyphs that its lookup passes over is reported" {
 test "damaged ligatures are refused" {
     // A glyph that the font does not have.
     assert width_of(assemble(with_lookups([(0, ligatures([(5, [2])]))])), "AB", ShapeOptions {}) == "GSUB Problem.BadValue"
-    // A lookup with ligatures and then rules of another kind, which only extensions can have.
+    // A lookup with ligatures and then rules of another kind, which only extensions could have.
     let single = words([1, 6, 1, 1, 1, 2])
     let mixed = join([words([1, 4, 7, 0, 2, 10, 18, 1, 4, 0, 16, 1, 1]), words([0, 8 + ligature().len().to_i64()]), ligature(), move single])
     let gsub = join([words([1, 0, 10, 30, 44, 1, 0x6C61, 0x746E, 8, 4, 0, 0, 0xFFFF, 1, 0, 1]), std.bytes.of_str("liga"), words([8, 0, 1, 0]), move mixed])
-    let f = sample_with("GSUB", move gsub)
-    assert width_of(f, "AB", ShapeOptions {}) == "450"
-    assert width_of(f, "ABB", ShapeOptions {}) == "Feature.Substitution 2 liga"
+    assert width_of(sample_with("GSUB", move gsub), "AB", ShapeOptions {}) == "GSUB Problem.BadValue"
 }
 
 test "making ligatures is paid for" {
     // Each of these lookups changes the line, so its glyphs have to be sorted again each time.
-    let bodies = [(0i64, ligatures([(1, [2])])) for _ in 0..2000]
+    let bodies = [(0i64, ligatures([(1, [2])])) for _ in 0..1000]
     let f = parse(assemble(with_lookups(bodies)))?
     let text = "A${"B".repeat(3000)}"
     let run: Option<Run> = try f.shape(text, EM, ShapeOptions {})

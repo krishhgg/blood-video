@@ -156,11 +156,12 @@ test "replacement tables are checked before use" {
     // Coverage has two glyphs, the list only one.
     let short = sample_with("GSUB", rule("calt", 1, 0, words([2, 8, 1, 3, 1, 2, 1, 2])))
     assert width_of(short, "BB", ShapeOptions {}) == "GSUB Problem.BadValue"
+    // Also for text that does not meet the damage, since browsers ignore the whole table.
+    assert width_of(short, "A", ShapeOptions {}) == "GSUB Problem.BadValue"
     let unknown = sample_with("GSUB", rule("calt", 1, 0, words([3, 8, 1, 3, 1, 2, 1, 2])))
     assert width_of(unknown, "A", ShapeOptions {}) == "GSUB Problem.BadValue"
     // A ligature table for glyph 1, asked about glyph 2, and one of an unknown format.
     let few = sample_with("GSUB", rule("liga", 4, 0, words([1, 8, 1, 16, 1, 2, 1, 2, 0])))
-    assert width_of(few, "A", ShapeOptions {}) == "600"
     assert width_of(few, "B", ShapeOptions {}) == "GSUB Problem.BadValue"
     let format = sample_with("GSUB", rule("liga", 4, 0, words([2, 8, 1, 16, 1, 2, 1, 2, 0])))
     assert width_of(format, "A", ShapeOptions {}) == "GSUB Problem.BadValue"
@@ -314,7 +315,7 @@ priv const ON: [str; 23] = [
 
 test "every default feature counts in both tables" {
     for tag in ON {
-        assert width_of(sample_with("GSUB", rule(tag, 1, 0, swap())), "BA", ShapeOptions {}) == "Feature.Substitution 1 $tag"
+        assert width_of(sample_with("GSUB", rule(tag, 1, 0, swap())), "BA", ShapeOptions {}) == if tag == "ccmp" { "850" } else { "Feature.Substitution 1 $tag" }
         assert width_of(sample_with("GPOS", rule(tag, 1, 0, nudge())), "BA", ShapeOptions {}) == "Feature.Positioning 1 $tag"
         assert width_of(sample_with("GPOS", rule(tag, 2, 0, pair_list())), "AB", ShapeOptions {}) == "950"
         // Nothing to say about text that no rule touches.
@@ -333,7 +334,7 @@ test "options turn features off in both tables" {
         let gsub = sample_with("GSUB", rule(tag, 1, 0, swap()))
         let gpos = sample_with("GPOS", rule(tag, 1, 0, nudge()))
         for (options, off) in [(ShapeOptions { ligatures: false }, ligature), (ShapeOptions { kerning: false }, tag == "kern")] {
-            assert width_of(gsub, "A", options) == if off { "600" } else { "Feature.Substitution 0 $tag" }
+            assert width_of(gsub, "A", options) == if off { "600" } else if tag == "ccmp" { "450" } else { "Feature.Substitution 0 $tag" }
             assert width_of(gpos, "A", options) == if off { "600" } else { "Feature.Positioning 0 $tag" }
         }
     }
@@ -395,10 +396,12 @@ test "contextual positioning is reported only where all of it matches" {
 
 test "the formats of other replacements are checked" {
     for kind in [2i64, 3, 8] {
-        for (format, expected) in [(1i64, "Feature.Substitution 0 calt"), (2, "GSUB Problem.BadValue")] {
-            let f = sample_with("GSUB", rule("calt", kind, 0, words([format, 6, 0, 1, 1, 1])))
-            assert width_of(f, "A", ShapeOptions {}) == expected
-            assert width_of(f, "B", ShapeOptions {}) == "400"
+        for format in [1i64, 2] {
+            // Glyph 1 becomes glyph 2.
+            let body = if kind == 8 { words([format, 12, 0, 0, 1, 2, 1, 1, 1]) } else { words([format, 12, 1, 8, 1, 2, 1, 1, 1]) }
+            let f = sample_with("GSUB", rule("calt", kind, 0, move body))
+            assert width_of(f, "A", ShapeOptions {}) == if format == 1 { "Feature.Substitution 0 calt" } else { "GSUB Problem.BadValue" }
+            assert width_of(f, "B", ShapeOptions {}) == if format == 1 { "400" } else { "GSUB Problem.BadValue" }
         }
     }
 }

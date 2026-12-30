@@ -184,8 +184,7 @@ priv fn coverage(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> Optio
     let format = u16_at(d, t, at)?
     let count = u16_at(d, t, at + 2)?
     if format == 1 {
-        let i = search(d, t, at + 4, 2, count, glyph, mut work)?
-        return if i < count && u16_at(d, t, at + 4 + i * 2)? == glyph { .Some(i) } else { .None }
+        return find_span(d, t, at + 4, 2, 0, count, glyph, mut work)?
     }
     if format != 2 { fail malformed(t, at, .BadValue) }
     // Ranges are start, end, first index.
@@ -213,14 +212,20 @@ priv fn class_of(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> u64 f
 /// font several can have it. Then the order of the search matters, and it is
 /// Chromium's: with an even number left, the lower one of the middle two first. Recorded in `testdata/ranges.tsv`.
 priv fn find_range(d: [u8], t: Table, at: u64, count: u64, glyph: u64, mut work: u64) -> Option<u64> fails { Malformed } {
+    find_span(d, t, at, 6, 2, count, glyph, mut work)?
+}
+
+/// The same for entries of `step` bytes with their end at `end`, or without one if that is 0. Lists of single
+/// glyphs are searched like this too, as `testdata/compose_damage.tsv` shows.
+priv fn find_span(d: [u8], t: Table, at: u64, step: u64, end: u64, count: u64, glyph: u64, mut work: u64) -> Option<u64> fails { Malformed } {
     let lo = 0u64
     let hi = count
     while lo < hi {
         spend(mut work, 1, t, at)?
         let mid = (lo + hi - 1) / 2
-        if glyph < u16_at(d, t, at + mid * 6)? {
+        if glyph < u16_at(d, t, at + mid * step)? {
             hi = mid
-        } else if glyph > u16_at(d, t, at + 2 + mid * 6)? {
+        } else if glyph > u16_at(d, t, at + end + mid * step)? {
             lo = mid + 1
         } else {
             return .Some(mid)

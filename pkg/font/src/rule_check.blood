@@ -1,0 +1,207 @@
+namespace font
+
+// Chromium reads all of GSUB before it uses any of it, and ignores the whole table if a part is damaged. So text
+// without damaged rules changes too. Here such a font is refused. What counts as damaged follows from the
+// OpenType specification: a part that ends too early, an unknown format, a number that names nothing.
+
+/// Steps for the check of one font, each a read of a few bytes. The most of 1,206 real files needs fewer than 50,000.
+priv const CHECK_WORK: u64 = 4_000_000
+
+/// Fails if any part of GSUB is damaged.
+priv fn check_rules(d: [u8], t: Table) fails { Malformed } {
+    let work = CHECK_WORK
+    if u16_at(d, t, 0)? != 1 || u16_at(d, t, 2)? > 1 { fail malformed(t, 0, .BadValue) }
+    let scripts = part_at(d, t, 0, 4)?
+    let features = part_at(d, t, 0, 6)?
+    let lookups = part_at(d, t, 0, 8)?
+    let feature_count = u16_at(d, t, features)?
+    let lookup_count = u16_at(d, t, lookups)?
+    for i in 0..u16_at(d, t, scripts)? {
+        let script = part_at(d, t, scripts, scripts + 6 + 6 * i)?
+        let usual = follow(d, t, script, script)?
+        if usual != 0 { check_system(d, t, usual, feature_count, mut work)? }
+        for j in 0..u16_at(d, t, script + 2)? { check_system(d, t, part_at(d, t, script, script + 8 + 6 * j)?, feature_count, mut work)? }
+    }
+    for i in 0..feature_count {
+        let feature = part_at(d, t, features, features + 6 + 6 * i)?
+        check_indices(d, t, feature + 4, u16_at(d, t, feature + 2)?, lookup_count, mut work)?
+    }
+    for i in 0..lookup_count {
+        let l = read_lookup(d, t, i, mut work)?
+        let kind = 0u64
+        for j in 0..l.count {
+            let sub = read_subtable(d, t, l, j, 7)?
+            // All extensions of a lookup lead to the same kind.
+            if j > 0 && sub.kind != kind { fail malformed(t, sub.at, .BadValue) }
+            kind = sub.kind
+            check_rule(d, t, sub, lookup_count, mut work)?
+        }
+    }
+}
+
+/// Checks the rules of a script for one language.
+priv fn check_system(d: [u8], t: Table, at: u64, features: u64, mut work: u64) fails { Malformed } {
+    let required = u16_at(d, t, at + 2)?
+    if required != 0xFFFF && required >= features { fail malformed(t, at + 2, .BadValue) }
+    check_indices(d, t, at + 6, u16_at(d, t, at + 4)?, features, mut work)?
+}
+
+/// Checks `count` numbers that each have to be below `limit`.
+priv fn check_indices(d: [u8], t: Table, at: u64, count: u64, limit: u64, mut work: u64) fails { Malformed } {
+    spend(mut work, 4 + count, t, at)?
+    for i in 0..count {
+        if u16_at(d, t, at + 2 * i)? >= limit { fail malformed(t, at + 2 * i, .BadValue) }
+    }
+}
+
+priv fn check_rule(d: [u8], t: Table, sub: Subtable, lookups: u64, mut work: u64) fails { Malformed } {
+    let at = sub.at
+    let format = u16_at(d, t, at)?
+    let formats = match sub.kind {
+        1 => 2u64,
+        2 | 3 | 4 | 8 => 1,
+        5 | 6 => 3,
+        _ => 0,
+    }
+    if format == 0 || format > formats { fail malformed(t, at, .BadValue) }
+    if (sub.kind == 5 || sub.kind == 6) && format == 3 { return check_covered_rule(d, t, sub, lookups, mut work)? }
+    let covered = check_covered(d, t, part_at(d, t, at, at + 2)?, mut work)?
+    match sub.kind {
+        1 => {
+            if format == 1 { return need(t, at, 6)? }
+            let _ = check_room(d, t, at + 4, covered, mut work)?
+        }
+        2 | 3 => {
+            let _ = check_room(d, t, at + 4, covered, mut work)?
+            for i in 0..u16_at(d, t, at + 4)? {
+                // What a glyph is taken apart into, or the others that it can become.
+                let _ = check_room(d, t, part_at(d, t, at, at + 6 + 2 * i)?, 0, mut work)?
+            }
+        }
+        4 => {
+            let _ = check_room(d, t, at + 4, covered, mut work)?
+            for i in 0..u16_at(d, t, at + 4)? {
+                let set = part_at(d, t, at, at + 6 + 2 * i)?
+                let _ = check_room(d, t, set, 0, mut work)?
+                for j in 0..u16_at(d, t, set)? {
+                    let ligature = part_at(d, t, set, set + 2 + 2 * j)?
+                    let _ = check_middle(d, t, ligature + 2, mut work)?
+                }
+            }
+        }
+        8 => {
+            let after = check_covers(d, t, at, at + 4, mut work)?
+            let _ = check_room(d, t, check_covers(d, t, at, after, mut work)?, covered, mut work)?
+        }
+        _ => check_sets(d, t, sub, format, covered, lookups, mut work)?,
+    }
+}
+
+/// Checks a list of 16-bit numbers behind its count, which must be at least `least`. Returns where it ends.
+priv fn check_room(d: [u8], t: Table, at: u64, least: u64, mut work: u64) -> u64 fails { Malformed } {
+    let count = u16_at(d, t, at)?
+    if count < least { fail malformed(t, at, .BadValue) }
+    spend(mut work, 2 + count, t, at)?
+    need(t, at + 2, 2 * count)?
+    at + 2 + 2 * count
+}
+
+/// The same for the glyphs of a rule. The first is counted, but not in the list.
+priv fn check_middle(d: [u8], t: Table, at: u64, mut work: u64) -> u64 fails { Malformed } {
+    let count = u16_at(d, t, at)?
+    if count == 0 { fail malformed(t, at, .BadValue) }
+    spend(mut work, 1 + count, t, at)?
+    need(t, at + 2, 2 * (count - 1))?
+    at + 2 * count
+}
+
+/// The same for a list of coverage tables.
+priv fn check_covers(d: [u8], t: Table, base: u64, at: u64, mut work: u64) -> u64 fails { Malformed } {
+    let end = check_room(d, t, at, 0, mut work)?
+    for i in 0..u16_at(d, t, at)? { check_covered(d, t, part_at(d, t, base, at + 2 + 2 * i)?, mut work)? }
+    end
+}
+
+/// Checks a coverage table and returns the number of its glyphs.
+priv fn check_covered(d: [u8], t: Table, at: u64, mut work: u64) -> u64 fails { Malformed } {
+    let format = u16_at(d, t, at)?
+    if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
+    check_coverage(d, t, at)?
+    let count = u16_at(d, t, at + 2)?
+    if format == 1 { return count }
+    spend(mut work, 1 + count, t, at)?
+    let glyphs = 0u64
+    for i in 0..count {
+        let start = u16_at(d, t, at + 4 + 6 * i)?
+        let end = u16_at(d, t, at + 6 + 6 * i)?
+        // The number of its first glyph goes on from the range before.
+        if end < start || u16_at(d, t, at + 8 + 6 * i)? != glyphs { fail malformed(t, at + 4 + 6 * i, .BadValue) }
+        glyphs += end - start + 1
+    }
+    glyphs
+}
+
+/// Checks the calls of a rule that matches `glyphs` glyphs.
+priv fn check_calls(d: [u8], t: Table, at: u64, calls: u64, glyphs: u64, lookups: u64, mut work: u64) fails { Malformed } {
+    spend(mut work, 1 + 2 * calls, t, at)?
+    for i in 0..calls {
+        if u16_at(d, t, at + 4 * i)? >= glyphs || u16_at(d, t, at + 2 + 4 * i)? >= lookups { fail malformed(t, at + 4 * i, .BadValue) }
+    }
+}
+
+/// Checks a rule in context with a coverage table for each glyph.
+priv fn check_covered_rule(d: [u8], t: Table, sub: Subtable, lookups: u64, mut work: u64) fails { Malformed } {
+    let at = sub.at
+    if sub.kind == 5 {
+        let glyphs = u16_at(d, t, at + 2)?
+        if glyphs == 0 { fail malformed(t, at + 2, .BadValue) }
+        spend(mut work, 1 + glyphs, t, at)?
+        for i in 0..glyphs { check_covered(d, t, part_at(d, t, at, at + 6 + 2 * i)?, mut work)? }
+        return check_calls(d, t, at + 6 + 2 * glyphs, u16_at(d, t, at + 4)?, glyphs, lookups, mut work)?
+    }
+    let middle = check_covers(d, t, at, at + 2, mut work)?
+    let glyphs = u16_at(d, t, middle)?
+    if glyphs == 0 { fail malformed(t, middle, .BadValue) }
+    let after = check_covers(d, t, at, middle, mut work)?
+    let calls = check_covers(d, t, at, after, mut work)?
+    check_calls(d, t, calls + 2, u16_at(d, t, calls)?, glyphs, lookups, mut work)?
+}
+
+/// Checks rules in context that are listed by their first glyph, or by its class.
+priv fn check_sets(d: [u8], t: Table, sub: Subtable, format: u64, covered: u64, lookups: u64, mut work: u64) fails { Malformed } {
+    let at = sub.at
+    let chained = sub.kind == 6
+    let sets = at + 4
+    if format == 2 {
+        let tables = if chained { 3u64 } else { 1 }
+        for i in 0..tables {
+            // Without the table all glyphs are in class 0.
+            let classes = follow(d, t, at, at + 4 + 2 * i)?
+            if classes == 0 { continue }
+            let kind = u16_at(d, t, classes)?
+            if kind != 1 && kind != 2 { fail malformed(t, classes, .BadValue) }
+            check_classes(d, t, classes)?
+        }
+        sets += 2 * tables
+    }
+    let _ = check_room(d, t, sets, if format == 1 { covered } else { 0 }, mut work)?
+    for i in 0..u16_at(d, t, sets)? {
+        let set = follow(d, t, at, sets + 2 + 2 * i)?
+        if set == 0 { continue }
+        let _ = check_room(d, t, set, 0, mut work)?
+        for j in 0..u16_at(d, t, set)? {
+            let rule = part_at(d, t, set, set + 2 + 2 * j)?
+            if chained {
+                let middle = check_room(d, t, rule, 0, mut work)?
+                let calls = check_room(d, t, check_middle(d, t, middle, mut work)?, 0, mut work)?
+                check_calls(d, t, calls + 2, u16_at(d, t, calls)?, u16_at(d, t, middle)?, lookups, mut work)?
+            } else {
+                // The number of calls comes between the number of glyphs and the glyphs.
+                let glyphs = u16_at(d, t, rule)?
+                if glyphs == 0 { fail malformed(t, rule, .BadValue) }
+                need(t, rule + 4, 2 * (glyphs - 1))?
+                check_calls(d, t, rule + 2 + 2 * glyphs, u16_at(d, t, rule + 2)?, glyphs, lookups, mut work)?
+            }
+        }
+    }
+}

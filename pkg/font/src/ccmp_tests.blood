@@ -1,0 +1,167 @@
+namespace font
+
+// The rules of `ccmp`. testdata/compose_font.py builds the fonts, and testdata/capture_compose.mjs records which
+// glyphs Chromium takes and where it puts them.
+
+test "letters and marks are put together as in Chromium" {
+    provide { std.sys.Host } {
+        let counts: Map<str, (u64, u64)> = Map.new()
+        let off: Vec<str> = []
+        let name = ""
+        let f = parse(sample())?
+        for row in std.sys.Fs.read_text("pkg/font/testdata/compose.tsv")?.lines() {
+            let p = row.split("\t")
+            // `shape` has no option for these two.
+            if p[3] == "font-variant-ligatures:no-common-ligatures" || p[3] == "font-variant-ligatures:no-contextual" { continue }
+            if p[0] != name {
+                name = p[0].clone()
+                f = parse(testdata("compose_$name.ttf")?)?
+            }
+            let is_spaced = p[3].starts_with("letter-spacing")
+            let options = ShapeOptions {
+                kerning: p[3] != "font-kerning:none"
+                ligatures: !is_spaced && p[3] != "font-variant-ligatures:none"
+                weight: f.weight_at(std.num.parse_u64(p[2])?.to_u32(), 1, 1000)?
+                any_reach: true
+            }
+            let (same, refused) = counts.get(name) ?? (0u64, 0u64)
+            let run = try { f.shape(text_of(p[4].replace(" / ", " "))?, page_size(std.num.parse_f64(p[1])?), options)? } catch {
+                Unsupported { .. } => {
+                    counts.insert(name.clone(), (same, refused + 1))
+                    continue
+                },
+                _ => ?
+            }
+            // Spacing and the borders of elements are up to layout. They leave the glyphs alone.
+            let is_good = if is_spaced || p[4].contains("/") {
+                ["${g.id}" for g in run.glyphs] == [w.split(",")[0].clone() for w in p[6].split(" ")]
+            } else {
+                is_placed(run, p[5], p[6])?
+            }
+            if is_good { counts.insert(name.clone(), (same + 1, refused)) } else { off.push("$row | ${run.width * 64 / ONE} ${[(g.id, to_px(g.x), to_px(g.y)) for g in run.glyphs]}") }
+        }
+        assert std.text.join(off, "\n") == ""
+        let same = 0u64
+        let refused = ""
+        for (k, v) in counts.entries() {
+            same += v.0
+            if v.1 > 0 { refused.push(" $k:${v.1}") }
+        }
+        // One of the rules is in another feature.
+        let expected = ""
+        for (k, low, high) in [("locl", 15u64, 16u64), ("rlig", 16, 15), ("liga", 8, 10), ("clig", 9, 8), ("calt", 11, 10), ("rclt", 15, 13)] { expected.push(" order_${k}_low:$low order_${k}_high:$high") }
+        // Ligatures that reach beyond the rule that calls them, a letter that becomes a mark, and marks that a rule passes over.
+        assert "$same$refused" == "4251$expected order_both:7 context_reaches:23 marks_mark:8 marks_filter:9 context_again:27"
+    }
+}
+
+test "damaged rules do what they do in Chromium, or fail" {
+    provide { std.sys.Host } {
+        let texts: Map<str, str> = Map.new()
+        let (same, refused) = (0u64, 0u64)
+        let off: Vec<str> = []
+        let name = ""
+        let (whole, healthy, none) = (Vec.new<u8>(), "", "")
+        for row in std.sys.Fs.read_text("pkg/font/testdata/compose_damage.tsv")?.lines() {
+            let p = row.split("\t")
+            if p[0] == "texts" {
+                texts.insert(p[1].clone(), text_of(p[2])?)
+                continue
+            }
+            let text = texts.get(p[0].split("_")[0]) ?? ""
+            if p[0] != name {
+                name = p[0].clone()
+                whole = testdata("compose_$name.ttf")?
+                healthy = ids_of(move whole.clone(), text) ?? ""
+                let without = whole.clone()
+                without[entry_of(whole, "GSUB")] = 0x78
+                none = ids_of(move without, text) ?? ""
+            }
+            let data = whole.clone()
+            data[place_of(whole, "GSUB") + std.num.parse_u64(p[1])?] = std.num.parse_u64(p[2])?.to_u8()
+            let .Some(ours) = ids_of(move data, text) else {
+                refused += 1
+                continue
+            }
+            let shown = if p[3] == "healthy" { healthy.clone() } else if p[3] == "none" { none.clone() } else { p[3].clone() }
+            if ours == shown { same += 1 } else { off.push("$row | $ours") }
+        }
+        assert std.text.join(off, "\n") == ""
+        assert "$same the same, $refused refused" == "541 the same, 1129 refused"
+    }
+}
+
+/// The glyphs of a text, or none if the font or the text is refused.
+priv fn ids_of(move data: Vec<u8>, text: str) -> Option<str> {
+    try { .Some(std.text.join(["${g.id}" for g in parse(move data)?.shape(text, ONE, ShapeOptions { any_reach: true })?.glyphs], " ")) } catch {
+        Malformed { .. } | Unsupported { .. } => .None,
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => .None,
+    }
+}
+
+test "a rule that looks from one letter to another is refused" {
+    provide { std.sys.Host } {
+        for (name, text, expected) in [
+            // The rule looks ahead, behind, or takes both, or calls nothing.
+            ("context_ahead", "xx", "refused"), ("context_ahead", "xc", "25 4"), ("context_behind", "xx", "refused"), ("context_behind", "cx", "4 25")
+            ("context_first", "xx", "refused"), ("context_keeps", "ax", "refused"), ("context_keeps", "xx", "40 40")
+            // A letter and all its marks are one.
+            ("marks_base", "i\u{323}\u{301}a", "34 33 29 2"), ("marks_base", "A\u{301}\u{304}", "28 35 36")
+        ] {
+            let f = parse(testdata("compose_$name.ttf")?)?
+            let ours = try { std.text.join(["${g.id}" for g in f.shape(text, ONE, ShapeOptions {})?.glyphs], " ") } catch {
+                Unsupported { feature: .Substitution, tag: "ccmp", .. } => "refused",
+                _ => ?
+            }
+            assert "$name $text $ours" == "$name $text $expected"
+        }
+    }
+}
+
+/// A rule of `ccmp` for "A" that calls lookup `called` of the font: itself, or one with ligatures.
+priv fn calling(called: i64, flags: i64, list: Vec<(i64, Vec<i64>)>) -> Vec<u8> {
+    let rule = TestLookup { kind: 5, flags: 0, body: words([3, 1, 1, 12, 0, called, 1, 1, 1]) }
+    let ligature = TestLookup { kind: 4, flags, body: ligatures(list) }
+    sample_with("GSUB", rules([TestFeature { tag: "ccmp", lookups: [0] }], [move rule, move ligature], NO_FEATURE))
+}
+
+test "rules that call others in another way are refused" {
+    // One glyph that becomes another one is all inside of the rule. A ligature of two reaches beyond it.
+    assert width_of(calling(1, 0, [(3, [])]), "AB", ShapeOptions {}) == "850"
+    assert width_of(calling(1, 0, [(3, [2])]), "AB", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+    assert width_of(calling(1, 8, [(3, [])]), "AB", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+    assert width_of(calling(0, 0, [(3, [])]), "AB", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+    assert width_of(calling(2, 0, [(3, [])]), "AB", ShapeOptions {}) == "GSUB Problem.BadValue"
+    // Where the rule does not apply, nothing is refused.
+    assert width_of(calling(0, 8, [(3, [])]), "B", ShapeOptions {}) == "400"
+}
+
+test "the check of the whole table has a limit" {
+    // One rule with 8,000 references to one ligature, and `count` references to that rule.
+    for (count, expected) in [(20i64, "400"), (8000, "GSUB Problem.TooComplex")] {
+        let lookup: Vec<i64> = [1, 4, 4, 0, count]
+        for _ in 0..count { lookup.push(6 + 2 * count) }
+        let sets: Vec<i64> = [1, 8, 1, 14, 1, 1, 1, 8000]
+        for _ in 0..8000 { sets.push(16002) }
+        for v in [3i64, 1] { sets.push(v) }
+        let table = join([words([1, 0, 10, 30, 44, 1, 0x6C61, 0x746E, 8, 4, 0, 0, 0xFFFF, 1, 0, 1]), b"ccmp", words([8, 0, 1, 0]), words(lookup), words(sets)])
+        assert width_of(sample_with("GSUB", move table), "B", ShapeOptions {}) == expected
+    }
+}
+
+test "what a called rule reads is paid for" {
+    let many = [(3i64, [2i64, 2].to_vec()) for _ in 0..4000]
+    assert width_of(calling(1, 0, many), "AB".repeat(20), ShapeOptions {}) == "20000"
+    assert width_of(calling(1, 0, many), "AB".repeat(4000), ShapeOptions {}) == "GSUB Problem.TooComplex"
+}
+
+test "a letter that a rule replaces is no ligature" {
+    // Glyph 1 becomes 3, and then 3 and 2 become 4 in a lookup with the flags. The font does not say which glyphs are ligatures.
+    // 450 is glyph 4, and 850 are 3 and 2. Recorded in Chromium 161 on Linux arm64, in a font with the same rules.
+    for (flags, width) in [(0i64, "450"), (2, "850"), (4, "450")] {
+        let one = TestLookup { kind: 1, flags: 0, body: words([2, 8, 1, 3, 1, 1, 1]) }
+        let next = TestLookup { kind: 4, flags, body: words([1, 8, 1, 14, 1, 1, 3, 1, 4, 4, 2, 2]) }
+        let gsub = rules([TestFeature { tag: "ccmp", lookups: [0, 1] }], [move one, move next], NO_FEATURE)
+        assert "$flags ${width_of(assemble(replace(sample_parts(), "GSUB", move gsub)), "AB", ShapeOptions {})}" == "$flags $width"
+    }
+}

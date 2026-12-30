@@ -68,8 +68,8 @@ priv fn kern(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, drift: Drift, li
                 if sub.kind != 2 {
                     match other_rule(d, t, sub, ids, i - start, mut work)? {
                         .Differs => continue,
-                        .Keeps => break,
-                        .Replaces | .Joins { .. } => { return .Some(line.places[i]) },
+                        .Keeps { .. } => break,
+                        .Replaces | .Becomes { .. } | .Joins { .. } | .Calls { .. } => { return .Some(line.places[i]) },
                     }
                 }
                 if i + 1 == end { break }
@@ -97,7 +97,7 @@ priv fn other_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut wor
             i + 1 < ids.len() && has_anchor(d, t, at, ids[i], 2, mut work)? && has_anchor(d, t, at, ids[i + 1], 0, mut work)?
         }
         // GSUB has the same contextual rules, as kinds 5 and 6.
-        7 | 8 => { return in_context(d, t, Subtable { at, kind: sub.kind - 2 }, format, ids, i, mut work)? }
+        7 | 8 => { return in_context(d, t, Subtable { at, kind: sub.kind - 2 }, format, ids[..i], ids[i..], mut work)? }
         _ => true,
     }
     if acts { .Replaces } else { .Differs }

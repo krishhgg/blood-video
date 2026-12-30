@@ -235,7 +235,7 @@ priv fn joining_font(mark: i64) -> Vec<u8> {
 
 test "a mark in a new ligature or right after one is refused" {
     // Chromium was not measured for these.
-    for (text, mark, expected) in [("ABC", 3i64, "Feature.Substitution 2 "), ("AB", 2, "Feature.Substitution 1 ")] {
+    for (text, mark, expected) in [("ABC", 3i64, "Feature.Substitution 2 "), ("AB", 2, "Feature.Substitution 0 liga")] {
         assert "$text ${width_of(joining_font(mark), text, ShapeOptions {})}" == "$text $expected"
     }
     let f = parse(joining_font(3))?

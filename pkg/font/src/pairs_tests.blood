@@ -54,18 +54,16 @@ test "kerning at a weight is rounded as in Chromium" {
     }
 }
 
-/// Whether 'A' and 'B' keep their glyphs. Both are 8 units wide, and those that replace them are wider.
+/// The widths of 'A' and 'B' in 1/64 px. Both are 8 units wide, and the glyphs that replace them are wider. For 'A'
+/// that is only reported, since its rule is not one of `ccmp`.
 priv fn kept(f: Font, weight: Weight) -> str fails { Malformed, Unsupported, OutOfRange } {
     let out = ""
-    for (c, tag) in [("A", "rvrn"), ("B", "ccmp")] {
-        let word: str = try {
-            f.shape(c, 256 * ONE, ShapeOptions { weight })?
-            "kept"
-        } catch {
-            Unsupported { feature: .Substitution, tag, codepoint, at: 0 } => "$tag U+${hex(codepoint)}",
+    for c in ["A", "B"] {
+        let width: str = try { "${f.shape(c, 256 * ONE, ShapeOptions { weight })?.width * 64 / ONE}" } catch {
+            Unsupported { feature: .Substitution, at: 0, .. } => "wider",
             _ => ?
         }
-        out.push(if word == "kept" { "8192" } else { "wider" })
+        out.push(width)
         if c == "A" { out.push(",") }
     }
     out
@@ -74,7 +72,7 @@ priv fn kept(f: Font, weight: Weight) -> str fails { Malformed, Unsupported, Out
 priv fn same_glyphs(ours: str, shown: str) -> bool {
     let a = ours.split(",")
     let b = shown.split(",")
-    (a[0] == "wider") == (b[0] != "8192") && (a[1] == "wider") == (b[1] != "8192")
+    (a[0] == b[0] || a[0] == "wider" && b[0] != "8192") && a[1] == b[1]
 }
 
 test "a glyph that is replaced at some weights is reported there" {

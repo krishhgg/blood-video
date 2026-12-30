@@ -147,7 +147,10 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         if !moves_usable(d, t) { gvar = .None }
     }
 
-    if gsub is .Some(t) { check_swaps(d, t)? }
+    if gsub is .Some(t) {
+        check_swaps(d, t)?
+        check_rules(d, t)?
+    }
     if gpos is .Some(t) {
         check_swaps(d, t)?
         check_marks(d, t)?
