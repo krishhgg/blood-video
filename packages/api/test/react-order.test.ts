@@ -63,6 +63,14 @@ test("promise jobs, effects and renders come in the order of Chrome", async () =
   }
 });
 
+test("a promise that an effect starts can let the frame go", async () => {
+  for (const scene of ["HeldByPromise", "HeldByAsync"]) {
+    const result = await ask(await load(bareRealm(), script), { kind: "frame", composition: scene, props: "{}", frame: 0 });
+    assert.equal(result.status, "frame", JSON.stringify(result.diagnostics));
+    assert.equal(new Replayer().apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join(""), "done");
+  }
+});
+
 test("a component that changes its own state without end is still an error", async () => {
   const result = await ask(await load(bareRealm(), script), { kind: "frame", composition: "Endless", props: "{}", frame: 0 });
   assert.equal(result.status, "failed");
