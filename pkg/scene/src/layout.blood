@@ -366,7 +366,9 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             if s.margin.d == .Auto && free > 0 { left += if s.margin.b == .Auto { free / 2 } else { free } }
             l.placed[child].x = inside.x + left
             l.placed[child].y = inside.y + place
-            fill_to(mut l, at, inside.x + left + done.width + margin.right, inside.y + place + done.height + done.bottom.sum())
+            // Recorded: a negative margin below a box does not move the end of the contents above the start of the box.
+            let end = if done.is_through { y + strut.join(done.bottom).sum() } else { place + done.height + done.bottom.sum() }
+            fill_to(mut l, at, inside.x + left + done.width + margin.right, inside.y + std.num.max(place, end))
         }
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
         if done.last is .Some(b) { last = .Some(inside.y + place + b) }

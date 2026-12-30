@@ -9,6 +9,7 @@
 //
 // scroll-new.txt is seed 3 with "scroll", without the chosen layouts at the start, which scroll.txt has. scroll-more.txt has layouts written by
 // hand for what the others leave out, and two of seed 2.
+// scroll-ends.txt has layouts whose contents end in a way that an earlier version of our rules did not know.
 // The arguments are the seed and the number of layouts. The last one records the layouts of a file again.
 // With "visible" or "scroll", more boxes clip, and there is one group more, see below.
 //

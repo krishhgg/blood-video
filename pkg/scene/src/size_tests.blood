@@ -209,6 +209,15 @@ test "the contents are as large as in Chromium in layouts that were not known be
     }
 }
 
+/// Margins that join or are negative, contents beyond the edges, boxes without a size, and items that end on half a pixel.
+test "the contents end where they do in Chromium" {
+    provide { std.sys.Host } {
+        let (count, refused, skipped, wrong) = compare_scroll("pkg/scene/testdata/scroll-ends.txt")?
+        assert std.text.join(wrong, "\n") == ""
+        assert "$count $refused $skipped" == "328 0 16"
+    }
+}
+
 test "a size of the contents that we do not know does not hide the other one" {
     provide { std.sys.Host } {
         let t = Tree.new()

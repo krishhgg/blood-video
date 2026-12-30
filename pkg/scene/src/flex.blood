@@ -487,7 +487,7 @@ priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, items: Vec
         l.placed[item.at].x = inside.x + if column { across } else { along }
         l.placed[item.at].y = inside.y + if column { along } else { across }
         let (p, margin) = (l.placed[item.at], margins(boxes[item.at].style, inside.width))
-        fill_to(mut l, at, p.x + p.width + margin.right, p.y + p.height + margin.bottom)
+        fill_to(mut l, at, std.num.max(p.x, p.x + p.width + margin.right), std.num.max(p.y, p.y + p.height + margin.bottom))
     }
 }
 
