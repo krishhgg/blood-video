@@ -1222,7 +1222,7 @@ fn Painter.close_mask(mut p: Painter, at: u64) {
 
 priv fn is_drawing(c: bvideo.contract.Command) -> bool {
     match c {
-        .PushTransform { .. } | .PopTransform | .PushClip { .. } | .PopClip | .PushLayer { .. } | .PopLayer | .PushFilter { .. } | .PopFilter | .PushMask | .UseMask | .PopMask => false,
+        .PushTransform { .. } | .PopTransform | .PushClip { .. } | .PopClip | .PushLayer { .. } | .PopLayer | .PushFilter { .. } | .PopFilter | .PushMask | .UseMask | .PopMask | .PushGroup | .PushClipPath { .. } | .PushClipOutline { .. } | .PopClipPath => false,
         _ => true,
     }
 }

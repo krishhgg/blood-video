@@ -132,7 +132,10 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
                 let v = Values.read(value)?
                 v.units = c.units
                 if v.asks_container() { found.asks_container = true }
-                if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
+                if name == "font" { read_font(mut c, mut v, first)? } else {
+                    // The old name has other words, such as `xor`.
+                    declare(mut c, if written == "-webkit-mask-composite" { written } else { name }, mut v)?
+                }
                 v.finish()?
             }
             if before is .Some(style) { for property in kept { keep_value(bvideo.css.property_name(property), style, mut c.style)? } }

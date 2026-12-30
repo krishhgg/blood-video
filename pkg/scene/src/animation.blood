@@ -220,7 +220,7 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
             // Section 3: these do nothing in a keyframe.
             if name.starts_with("animation") || name.starts_with("transition") { continue }
             let tried = Findings { list: [] }
-            apply_declaration(mut c, name, value ?? "", m, .None, [], first, parent, mut tried, source)
+            apply_declaration(mut c, d.name, value ?? "", m, .None, [], first, parent, mut tried, source)
             if tried.asks_container { found.asks_container = true }
             if !tried.list.is_empty() {
                 found.error("BV2006", feature, "this value in a keyframe is not supported", source, "Use one of the values that docs/css.md lists for $name.")
