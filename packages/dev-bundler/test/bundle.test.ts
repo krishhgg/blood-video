@@ -413,7 +413,7 @@ test("files outside the project root are errors", async (t) => {
       for (const [at, to] of links) symlinkSync(to, join(temp, at));
       const result = await run(root);
       assert.deepEqual([result.ok, result.diagnostics.map(place)], [false, [expected]]);
-      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--root/);
+      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--also-read "\.\.[^"]*"/);
     });
   }
   await t.test("the fix works: a larger root", async (t) => {
@@ -432,6 +432,52 @@ test("files outside the project root are errors", async (t) => {
       assert.deepEqual((await run(root)).diagnostics.map(place), [{ code, file: "public", line: 1, column: 1 }]);
     }
   });
+});
+
+test("another folder can be allowed, and all settings stay those of the project", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "apps/video"), {
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+    "src/words.ts": 'export const words = "from the alias";',
+    "src/index.ts": 'import data from "../../../examples/a/data.json";\nimport { words } from "@/words";\nimport "./styles/reset.css";\nglobalThis.found = [data, words];\n',
+    "src/styles/reset.css": "a { background: url(../../../../examples/b/a.png) }",
+    "public/own.txt": "own",
+  });
+  // Settings of the folder around it must not count.
+  write(temp, {
+    "examples/a/data.json": '"from outside"',
+    "examples/b/a.png": "a",
+    "examples/c/linked.txt": "linked",
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./gone/*"] } } }',
+    "package.json": "{}",
+    "public/wrong.txt": "wrong",
+  });
+  symlinkSync("../../../examples/c", join(root, "public/c"));
+
+  const refused = await run(root);
+  const folders = refused.diagnostics.map(({ code, fix }) => [code, /--also-read "(.*)"/.exec(fix)?.[1] ?? fix]);
+  assert.deepEqual(folders.sort(), [["BV1020", "../../examples/a"], ["BV1020", "../../examples/b"], ["BV1020", "../../examples/c"]]);
+
+  const plain = succeeded(await run(root, { alsoRead: folders.map(([, folder]) => folder ?? "") }));
+  assert.deepEqual(plain.diagnostics, []);
+  assert.equal(await engines.QuickJS("", text(plain.files["bundle.js"]), "found.join()"), "from outside,from the alias");
+  const urls = plain.assets.map(({ url }) => url);
+  assert.ok(urls.includes("/public/own.txt") && urls.includes("/public/c/linked.txt") && urls.some((url) => /^\/imported\/.*a\.png$/.test(url)), urls.join());
+  assert.ok(!urls.some((url) => url.includes("wrong")), "public/ of the folder around it");
+  // One folder above all three gives the same bytes.
+  const once = succeeded(await run(root, { alsoRead: ["../../examples"] }));
+  assert.deepEqual(once.files, plain.files);
+});
+
+test("an allowed folder does not allow the npm packages that are refused elsewhere, or a folder beside it", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, { "shared/node_modules/remotion/index.js": DECOY, "shared/node_modules/react-dom/package.json": '{ "name": "react-dom" }', "shared/node_modules/react-dom/index.js": DECOY, "shared-too/a.js": "" });
+  for (const [path, code] of [["shared/node_modules/remotion/index.js", "BV1003"], ["shared/node_modules/react-dom/index.js", "BV1006"], ["shared-too/a.js", "BV1020"]] as const) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    assert.deepEqual((await run(root, { alsoRead: ["../shared"] })).diagnostics.map((d) => d.code), [code], path);
+  }
+  for (const folder of ["../gone", "../shared-too/a.js"]) assert.deepEqual((await run(root, { alsoRead: [folder] })).diagnostics.map((d) => [d.code, d.feature]), [["BV1018", folder]]);
 });
 
 test("installed packages may lie outside the project root", async (t) => {

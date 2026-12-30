@@ -9,6 +9,7 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
 
   --out <folder>       where to write the bundle
   --root <folder>      project root (default: the nearest folder above <entry> with a package.json)
+  --also-read <folder> allow files from this folder too, relative to the project root. Can be repeated
   --tsconfig <file>    default: tsconfig.json in the project root
   --api <folder>       package that implements the writing API (default: packages/api)
   --ignore-bundler-settings
@@ -23,6 +24,7 @@ function readArguments() {
       options: {
         out: { type: "string" },
         root: { type: "string" },
+        "also-read": { type: "string", multiple: true, default: [] },
         tsconfig: { type: "string" },
         api: { type: "string" },
         "ignore-bundler-settings": { type: "boolean", default: false },
@@ -52,6 +54,7 @@ if (args === "help") {
     entry,
     outFolder,
     ignoreBundlerSettings: args["ignore-bundler-settings"],
+    alsoRead: args["also-read"],
     ...(root !== undefined && { root }),
     ...(tsconfig !== undefined && { tsconfig }),
     ...(apiPackage !== undefined && { apiPackage }),
