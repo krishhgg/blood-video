@@ -179,19 +179,20 @@ priv fn step_of_clip(v: f64) -> f64 {
 /// corners counts with its straight sides. For one that is turned this is 0.
 ///
 /// `open` has all open transforms, the outermost first. How near a side has to be depends on their number and on how large
-/// the places are on the way: also moves that cancel each other out count with their size. If one of them is too large for an
-/// `f32`, the answer is 255. The picture has `width` by
+/// the places are on the way: also moves that cancel each other out count with their size. If a number on the way does not keep
+/// its digits in an `f32`, because it is too large or too small, the answer is 255. If the transforms cannot be combined at
+/// all, it is 0, because drawing refuses the list by itself. The picture has `width` by
 /// `height` pixels. This does not know what the clip cuts off, or which other clips hide its edge.
 pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>, width: u32, height: u32) -> u32 {
     match doubt_of(shape, open) {
-        .Some(d) => most_change(d, pixels_at(d.sides[0], d.sides[2], width), pixels_at(d.sides[1], d.sides[3], height)),
+        .Some(d) => if !d.known { 255 } else { most_change(d, pixels_at(d.sides[0], d.sides[2], width), pixels_at(d.sides[1], d.sides[3], height)) },
         .None => 0,
     }
 }
 
 /// The sides of a clip on the surface, the quarters where we put them, those where Chromium may put them, and how far it
-/// may be from our places before it rounds.
-priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4] }
+/// may be from our places before it rounds. That is not `known` if a number on the way loses digits in an `f32`.
+priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4], known: bool }
 
 /// None if the clip is turned, or if it cannot be drawn.
 priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.Transform>) -> Option<Doubt> {
@@ -204,7 +205,7 @@ priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.T
     let square = is_box(shape.radii)
     let r = frame_of(shape)
     let (p, q) = (place(m, r.from), place(m, r.to))
-    let (far, wide) = (largest_on_the_way(open, r.from), largest_on_the_way(open, r.to))
+    let ((far, one), (wide, two)) = (largest_on_the_way(open, r.from), largest_on_the_way(open, r.to))
     let sides = [p.x, p.y, q.x, q.y]
     let largest = [far.x, far.y, wide.x, wide.y]
     let ours = if square { quarters_of_clip(sides, open.len() > 1) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
@@ -217,22 +218,48 @@ priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.T
         // With one transform an exact tie is sure.
         if gap <= away[i] && (open.len() > 1 || gap > 0.0) { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
     }
-    .Some(Doubt { sides, ours, others, away })
+    .Some(Doubt { sides, ours, others, away, known: one && two && product_keeps_digits(open) })
 }
 
 /// The place of a point on the surface if nothing could cancel out: with the absolute value of every number. Whatever the
-/// order of the steps is, no number on the way is larger on the surface.
-priv fn largest_on_the_way(open: Vec<bvideo.contract.Transform>, p: Spot) -> Spot {
+/// order of the steps is, no number on the way is larger on the surface. And whether every number keeps its digits in an
+/// `f32`, if the transforms are applied from the point outwards. A later scale can bring a lost one back to an ordinary size.
+priv fn largest_on_the_way(open: Vec<bvideo.contract.Transform>, p: Spot) -> (Spot, bool) {
     let at = Spot { x: p.x.abs(), y: p.y.abs() }
+    let known = keeps_digits(at.x) && keeps_digits(at.y)
     for i in 0..open.len() {
-        let m = matrix_of(open[open.len() - 1 - i])
-        at = Spot { x: m.a.abs() * at.x + m.c.abs() * at.y + m.e.abs(), y: m.b.abs() * at.x + m.d.abs() * at.y + m.f.abs() }
+        let m = sizes_of(open[open.len() - 1 - i])
+        let parts = [m.a * at.x, m.c * at.y, m.e, m.b * at.x, m.d * at.y, m.f]
+        at = Spot { x: parts[0] + parts[1] + parts[2], y: parts[3] + parts[4] + parts[5] }
+        if !(parts.all { v => keeps_digits(v) } && keeps_digits(at.x) && keeps_digits(at.y)) { known = false }
     }
-    at
+    (at, known)
 }
 
-/// How far the rounding to `f32` after each step can move a place, if no number on the way is above `largest`. No limit is
-/// known if `largest` does not fit in an `f32`: then the result is above everything, or not a number.
+/// The same for the other order, where the transforms are multiplied from the outermost inwards.
+priv fn product_keeps_digits(open: Vec<bvideo.contract.Transform>) -> bool {
+    let m = IDENTITY
+    for t in open {
+        let n = sizes_of(t)
+        let parts = [m.a * n.a, m.c * n.b, m.b * n.a, m.d * n.b, m.a * n.c, m.c * n.d, m.b * n.c, m.d * n.d, m.a * n.e, m.c * n.f, m.b * n.e, m.d * n.f]
+        m = Matrix { a: parts[0] + parts[1], b: parts[2] + parts[3], c: parts[4] + parts[5], d: parts[6] + parts[7], e: parts[8] + parts[9] + m.e, f: parts[10] + parts[11] + m.f }
+        let sums = [n.a, n.b, n.c, n.d, n.e, n.f, m.a, m.b, m.c, m.d, m.e, m.f]
+        if !(parts.all { v => keeps_digits(v) } && sums.all { v => keeps_digits(v) }) { return false }
+    }
+    true
+}
+
+/// The absolute value of each number.
+priv fn sizes_of(t: bvideo.contract.Transform) -> Matrix {
+    let m = matrix_of(t)
+    Matrix { a: m.a.abs(), b: m.b.abs(), c: m.c.abs(), d: m.d.abs(), e: m.e.abs(), f: m.f.abs() }
+}
+
+/// Whether a size is 0, or an `f32` can hold it with all 24 binary digits. Not so below 1/2^126.
+priv fn keeps_digits(v: f64) -> bool { v == 0.0 || (v >= std.f32.from_bits(0x0080_0000).to_f64() && fits_f32(v)) }
+
+/// How far the rounding to `f32` after each step can move a place, if no number on the way is above `largest` and all keep
+/// their digits.
 priv fn rounding_of(largest: f64, transforms: u64) -> f64 {
     if transforms <= 1 { return UNSURE_ONE * step_of_clip(largest) }
     if transforms <= 3 { return UNSURE_MORE * step_of_clip(largest) }
@@ -245,8 +272,6 @@ priv fn rounding_of(largest: f64, transforms: u64) -> f64 {
 
 /// The most that one of these pixels can differ.
 priv fn most_change(d: Doubt, columns: Vec<f64>, rows: Vec<f64>) -> u32 {
-    // Before anything is compared.
-    if (d.away.any { v => !(v < std.f64.INFINITY) }) { return 255 }
     if columns.is_empty() || rows.is_empty() { return 0 }
     let most = 0.0f64
     for i in 0..4u64 {

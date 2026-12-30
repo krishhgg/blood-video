@@ -451,6 +451,42 @@ test "a warning for a clip does not trust sizes that an f32 cannot hold" {
     assert unsure_clip_steps(huge, [grow, matrix(1.0, 0.0, 0.0, 1.0)], 100, 100) == 255
 }
 
+priv fn power_of_two(p: i64) -> f64 {
+    let v = 1.0f64
+    for _ in 0..p.abs() { v = if p < 0 { v / 2.0 } else { v * 2.0 } }
+    v
+}
+
+/// The warning for a square clip from `2^y` to twice that, down or across, under scales by these powers of 2, the outermost
+/// first. The other way it goes from 0 to 40.
+priv fn warned_under(y: i64, scales: Vec<i64>, across: bool) -> u32 {
+    let v = power_of_two(y).to_f32()
+    let open: Vec<bvideo.contract.Transform> = []
+    for p in scales {
+        let s = power_of_two(p).to_f32()
+        open.push(bvideo.contract.Transform { a: if across { s } else { 1.0 }, b: 0.0, c: 0.0, d: if across { 1.0 } else { s }, e: 0.0, f: 0.0 })
+    }
+    unsure_clip_steps(rounded(if across { box(v, 0.0, v, 40.0) } else { box(0.0, v, 40.0, v) }, 0.0, 0.0, 0.0, 0.0), open, 100, 100)
+}
+
+test "a warning for a clip remembers a number that an f32 lost on the way" {
+    for across in [false, true] {
+        // 2^130 on the way, and then 16 to 32 px. Just below the limit, all of it is exact.
+        assert warned_under(30, [-126, 100], across) == 255
+        assert warned_under(27, [-123, 99], across) == 0 && warned_under(27, [-123, 100], across) == 255
+        // Turned around, the scales cannot be combined, and drawing refuses them.
+        assert warned_under(30, [100, -126], across) == 0
+        // Below 2^-126 a number loses digits, and no later scale brings them back.
+        assert warned_under(-26, [30, -100], across) == 0 && warned_under(-26, [30, -101], across) == 255
+        // The same if the transforms are multiplied first, while the place stays below 2^127.
+        assert warned_under(30, [-62, -64, 64, 32], across) == 0 && warned_under(30, [-63, -64, 64, 32], across) == 255
+    }
+    provide { std.tasks.PoolTasks } {
+        let scale: fn(i64) -> bvideo.contract.Command = { p => transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: power_of_two(p).to_f32(), e: 0.0, f: 0.0 }) }
+        assert problem(small(9, 9, [scale(100), scale(-126), .PopTransform, .PopTransform])) == .Some(Error.TooLarge { command: 0 })
+    }
+}
+
 priv fn round_clip(r: bvideo.contract.Rect, radius: f32) -> bvideo.contract.Command { .PushClip { shape: rounded(r, radius, radius, radius, radius) } }
 
 test "a clip whose sides an f32 cannot hold is refused if they are rounded as one" {
