@@ -206,8 +206,8 @@ pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.co
 
 /// The sides of a clip on the surface, the quarters where we put them, those where Chromium may put them, and how far it
 /// may be from our places before it rounds. That is not `known` if a number on the way loses digits in an `f32`. A clip is
-/// `settled` if it is a box, all its quarters are whole and no other quarter is near: then `sides_of_clip` takes the quarters,
-/// and the exact places do not matter.
+/// `settled` if it is a box, all its quarters are whole and no side may reach the middle of two quarters: then `sides_of_clip`
+/// takes the quarters, and the exact places do not matter.
 priv struct Doubt { sides: [f64; 4], ours: [f64; 4], others: [f64; 4], away: [f64; 4], known: bool, settled: bool }
 
 /// None if the clip is turned, or if it cannot be drawn.
@@ -225,16 +225,17 @@ priv fn doubt_of(shape: bvideo.contract.RoundedRect, open: Vec<bvideo.contract.T
     let sides = [p.x, p.y, q.x, q.y]
     let largest = [far.x, far.y, wide.x, wide.y]
     let ours = if square { quarters_of_clip(sides, open.len() > 1) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
-    let (others, away) = (ours, [0.0f64; 4])
+    let (others, away, settled) = (ours, [0.0f64; 4], square && ours.all { v => v == v.floor() })
     for i in 0..4u64 {
         away[i] = rounding_of(largest[i], open.len())
         if !square && i % 2 == 0 { continue }
         let half = to_step(sides[i] - 0.125, 4.0) + 0.125
         let gap = (sides[i] - half).abs()
+        // Also an exact tie: far away from the picture one rounding can move a side by a whole pixel.
+        if gap <= away[i] { settled = false }
         // With one transform an exact tie is sure.
         if gap <= away[i] && (open.len() > 1 || gap > 0.0) { others[i] = if ours[i] > half { half - 0.125 } else { half + 0.125 } }
     }
-    let settled = square && others == ours && ours.all { v => v == v.floor() }
     .Some(Doubt { sides, ours, others, away, settled, known: one && two && product_keeps_digits(open) })
 }
 

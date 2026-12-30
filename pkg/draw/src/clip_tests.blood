@@ -442,6 +442,12 @@ test "a clip that stays on whole pixels needs no warning under many transforms" 
     for r in [box(0.0, 0.0, 1919.5, 1080.0), box(0.0, 0.5, 1920.0, 1079.5), box(0.0, 0.0, 1920.0, 1079.8751)] { assert steps(r, 0.0, still, 10) >= 3 }
     // And with round corners they are never on quarters.
     assert steps(full, 8.0, still, 10) >= 3
+    // One transform puts the sides at exactly 0.875 and 18.875, and they go to 1 and 19. But 1.125 times the place is no
+    // `f32` here. Rounded to one before the move, it gives 0 and 18.
+    let moved: fn(f32, f32) -> u32 = { x, by => unsure_clip_steps(rounded(box(x, 0.0, 16.0, 10.0), 0.0, 0.0, 0.0, 0.0), [bvideo.contract.Transform { a: 1.125, b: 0.0, c: 0.0, d: 1.0, e: by, f: 0.0 }], 100, 100) }
+    assert moved(16777199.0, -18874348.0) == 255
+    // The same nearer to the picture, where the places are unsure by 1/32 px.
+    assert moved(100007.0, -112507.0) == 9
 }
 
 test "a warning for a clip does not trust sizes that an f32 cannot hold" {
