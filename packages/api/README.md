@@ -270,7 +270,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 ### Time that follows the video
 
-**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. `pkg/js` does this with `Config.time`, and its default is not to. With it, `n / fps` seconds have passed in frame `n`:
 
 - `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
 - `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
@@ -338,6 +338,16 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - In a picture that is seen at the edges only. A box of 40 px that turns once in a second is 0.12 degrees further in frame 20, and 24 of its edge pixels differ by more than 32 of 255. In Chrome, two boxes that stand still at these two angles differ as much.
 - With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, a component is made anew in each frame, and does not move by itself.
 - `whileInView`, `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
+
+Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007).
+
+**The page needs the time too**, because its parts keep what a frame before has done. So `usesTime()` is also called with an error about it: a part of the browser (BV3007), an element behind a ref (BV3006) or a component of `motion` that moves (BV3016).
+
+- **An error counts, and a look does not.** A package that only asks for `typeof window`, or uses a part that has an answer, such as `document.fonts.add()`, stays without the time. So does code that catches the error of a name that does not exist: its frame has a picture and a warning (BV3018). An error that we throw ourselves counts, also if the code catches it, because that frame has no valid picture.
+- Errors about JavaScript itself, languages and `process` do not count, such as those of `Intl`, `toLocaleString()` and `structuredClone()`. They are the same with the time.
+- If the frames then still have errors, only those of the second try are true. Show them, and not the first ones.
+
+**The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 
 ### Google Fonts
 

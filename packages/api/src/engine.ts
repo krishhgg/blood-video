@@ -5,12 +5,12 @@ import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
-import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, needsPage, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
-import { inputProps, tellLoaded } from "./host.ts";
+import { inputProps, tellLoaded, usesTime } from "./host.ts";
 import { listKey } from "./text.ts";
 import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
@@ -487,5 +487,11 @@ function poll(): Result {
 const repeated = (compositions: CompositionInfo[]) =>
   [...new Set(compositions.map(({ id }) => id).filter((id, index, ids) => ids.indexOf(id) !== index))].map((id) => problem("badComposition", `composition "${id}"`, "more than one composition has this id", "Give each one its own id."));
 
-export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoad()), start, poll, settleFont: settle } as const;
+/** Only what the host gets counts. What is noted and then dropped with its tree changes no picture. */
+function answer(): Result {
+  const result = poll();
+  if ("diagnostics" in result && needsPage(result.diagnostics)) usesTime();
+  return result;
+}
+export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoad()), start, poll: answer, settleFont: settle } as const;
 export type Engine = typeof engine;

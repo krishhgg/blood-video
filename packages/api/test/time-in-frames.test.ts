@@ -179,6 +179,94 @@ test("a frame that never comes to rest, and a video that is too long, are errors
   assert.match(long.diagnostics.at(-1)!.message, /only for the first 18000/);
 });
 
+test("a host can ask whether a project uses the time, without a change to anything else", async () => {
+  const script = await scriptOf(`
+    const scenes = {
+      Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
+      Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
+      Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
+    };`);
+  const seen = async (scene: string, frame: number, before: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0;\n${before}\n${script}`);
+    const { status, text } = await viewer(host)(scene, frame);
+    return { status, text, asked: realm.run("asked") };
+  };
+  const ASKS = `globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++ };`;
+  const asked = async (scene: string, frame = 0) => (await seen(scene, frame, ASKS)).asked;
+  assert.deepEqual([await asked("Plain"), await asked("OwnDate"), await asked("Late", 1)], ["0", "0", "0"]);
+  assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2)], ["1", "1", "1", "1", "1", "1"]);
+  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks"]) {
+    const { asked: _, ...without } = await seen(scene, 0, "");
+    const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
+    assert.deepEqual(withIt, without, scene);
+  }
+  assert.equal((await seen("Looks", 0, ASKS)).text, "undefined");
+  assert.equal((await seen("Looks", 0, `globalThis.bloodVideo = { time: "video", usesTime: () => void asked++ };`)).text, "function");
+});
+
+test("a host hears that a project needs the page, and the errors of the second try are the only ones that hold", async () => {
+  const script = await scriptOf(`
+    const Ref = (use) => () => { const ref = useRef(null); useLayoutEffect(() => { use(ref.current); }, []); return h("p", { ref }, "here"); };
+    const scenes = {
+      // Errors about the page.
+      Bare: () => h("p", null, String(innerWidth)),
+      Body: () => h("p", null, document.body.scrollTop),
+      Swallowed: () => { try { document.body.scrollTop; } catch {} return h("p", null, "here"); },
+      Style: Ref((p) => void (p.style.color = "red")),
+      Late: () => { if (useCurrentFrame() === 2) document.body.scrollTop; return h("p", null, "here"); },
+      Storage: () => h("p", null, window.localStorage.length),
+      // Only looks, or an answer that is there.
+      Looks: () => h("p", null, [typeof window, typeof document, typeof innerWidth, typeof fetch].join(" ")),
+      Fonts: () => { document.fonts.has; return h("p", null, "here"); },
+      Name: () => { try { localStorage; } catch {} return h("p", null, "here"); },
+      Unused: Ref(() => {}),
+      // Errors that the time does not change.
+      Locale: () => h("p", null, (1).toLocaleString()),
+      Intl: () => h("p", null, new Intl.NumberFormat("en").format(1)),
+      Day: () => h("p", null, new Date("tomorrow at noon").getTime()),
+      Throws: () => { throw new Error("own"); },
+    };`);
+  const seen = async (scene: string, frame: number, time: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0; globalThis.bloodVideo = { time: "${time}", usesTime: () => void asked++ };\n${script}`);
+    const { status, text, diagnostics } = await viewer(host)(scene, frame);
+    return { status, text, codes: diagnostics.filter(({ severity }) => severity === "error").map(({ code }) => code), asked: realm.run("asked") };
+  };
+  for (const [scene, code] of [["Bare", "BV3007"], ["Body", "BV3007"], ["Swallowed", "BV3007"], ["Style", "BV3006"], ["Storage", "BV3007"]] as const) {
+    const { asked, codes } = await seen(scene, 0, "asks");
+    assert.deepEqual([asked, codes], ["1", [code]], scene);
+  }
+  assert.deepEqual([(await seen("Late", 1, "asks")).asked, (await seen("Late", 2, "asks")).asked], ["0", "1"]);
+  for (const scene of ["Looks", "Fonts", "Name", "Unused", "Locale", "Intl", "Day", "Throws"]) assert.equal((await seen(scene, 0, "asks")).asked, "0", scene);
+
+  for (const [scene, text] of [["Bare", "6"], ["Swallowed", "here"], ["Style", "here"], ["Late", "here"]] as const) {
+    const { status, text: shown, codes } = await seen(scene, 2, "video");
+    assert.deepEqual([status, shown, codes], ["frame", text, []], scene);
+  }
+  assert.deepEqual((await seen("Storage", 0, "video")).codes, ["BV3007"]);
+});
+
+test("a host hears it from a module that needs the page, also if the project cannot load", async () => {
+  const seen = async (top: string, more = "") => {
+    const realm = bareRealm();
+    const script = await scriptOf(`${top}\nconst scenes = { One: () => h("p", null, "here") };`);
+    const offer = `globalThis.asked = 0; globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++${more} };`;
+    try {
+      await viewer(await load(realm, `${offer}\n${script}`))("One", 0);
+    } catch {
+      realm.run("globalThis.explain?.(globalThis.failure)");
+    }
+    return realm.run("asked");
+  };
+  assert.equal(await seen("try { document.body.scrollTop; } catch {}"), "1");
+  assert.equal(await seen("const looked = typeof window;"), "0");
+  const connected = ", connect() {}, onFailedLoad: (explain) => void (globalThis.explain = explain)";
+  const FAILS = (text: string) => `try { ${text} } catch (error) { globalThis.failure = error; throw error; }`;
+  assert.equal(await seen(FAILS("document.body.nodeName;"), connected), "1");
+  assert.equal(await seen(FAILS("throw new Error('own');"), connected), "0");
+});
+
 test("without the host's word, the time is an error as before", async () => {
   const host = await load(bareRealm(), await scriptOf(`const scenes = { Now: () => h("p", null, Date.now()), Random: () => h("p", null, Math.random()) };`));
   for (const scene of ["Now", "Random"]) assert.equal((await viewer(host)(scene, 0)).status, "failed", scene);

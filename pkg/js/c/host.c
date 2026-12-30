@@ -93,6 +93,8 @@ typedef struct Host {
     bool timers_spin;
     bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
+    uint64_t time; /* BVJS_TIME_* */
+    bool uses_time;
     bool load_began; /* so it is too late for bvjs_set_input_props */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
@@ -735,6 +737,15 @@ static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
 }
 
+/* bloodVideo.usesTime(), for a bundle whose project has asked for the time or for something that runs by it. */
+static JSValue js_uses_time(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    ((Host *)JS_GetContextOpaque(ctx))->uses_time = true;
+    return JS_UNDEFINED;
+}
+
 /* bloodVideo.takeUndefinedNames(), an array of strings. Its `more` says whether names are missing. */
 static JSValue js_take_names(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -772,6 +783,10 @@ static int install_globals(Host *h) {
     failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
     failed |= set_property(ctx, api, "loaded", JS_NewCFunction(ctx, js_loaded, "loaded", 0)) < 0;
     failed |= set_property(ctx, api, "takeUndefinedNames", JS_NewCFunction(ctx, js_take_names, "takeUndefinedNames", 0)) < 0;
+    failed |= set_property(ctx, api, "usesTime", JS_NewCFunction(ctx, js_uses_time, "usesTime", 0)) < 0;
+    if (h->time == BVJS_TIME_ASKS || h->time == BVJS_TIME_FOLLOWS_VIDEO) {
+        failed |= set_property(ctx, api, "time", JS_NewString(ctx, h->time == BVJS_TIME_ASKS ? "asks" : "video")) < 0;
+    }
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
     failed |= set_property(ctx, global, "setTimeout",
@@ -1122,6 +1137,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     h->wait_limit_ms = config->wait_limit_ms;
     h->run_limit_ms = config->run_limit_ms;
     h->epoch_ms = config->epoch_ms;
+    h->time = config->time;
     h->limits.memory = (size_t)config->memory_limit_bytes;
     h->limits.source = (size_t)(config->max_source_bytes > 0 ? config->max_source_bytes : BVJS_MAX_SOURCE);
 
@@ -1167,6 +1183,10 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     begin_turn(h, LOAD_TURN, 0);
     h->used_inputs = 0;
     return (uint64_t)(uintptr_t)h;
+}
+
+int32_t bvjs_uses_time(uint64_t handle) {
+    return host_of(handle)->uses_time;
 }
 
 void bvjs_close(uint64_t handle) {
