@@ -597,6 +597,16 @@ test "a clip path is no clip, and its box follows the same rules" {
     assert list_verdict([], [.PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }, .PopClipPath])? == "pop does not match the last push"
 }
 
+test "a picture has a box, a kind and its own end" {
+    let picture: fn(f32) -> Command = { width => .PushPicture { box: Rect { x: 0.0, y: 0.0, width, height: 1.0 }, kind: .Layer } }
+    assert list_verdict([], [picture(1.0), picture(0.0), .PopPicture, .PopPicture])? == "ok"
+    assert list_verdict([], [picture(-1.0), .PopPicture])? == "size is negative, or radii are negative or overlap"
+    assert list_verdict([], [picture(1.0), .PopLayer])? == "pop does not match the last push"
+    // The kind comes after the number of the command and the box.
+    let bytes = finish_message(raw_display([], [picture(1.0), .PopPicture])?)?
+    for kind in [0u8, 4, 255] { assert reason(display_error(patched(bytes, 50, kind))) == "unknown kind of picture" }
+}
+
 test "filters have functions with amounts in range" {
     assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
@@ -727,7 +737,7 @@ test "unknown numbers, flags and text are refused" {
     assert display_error(scale) == .None && display_error(patched(scale, 58, 1)) == .None
     assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
-    assert reason(display_error(patched(pop, 32, 11))) == "unknown command number"
+    assert reason(display_error(patched(pop, 32, 13))) == "unknown command number"
 }
 
 test "floats are finite and never negative zero" {

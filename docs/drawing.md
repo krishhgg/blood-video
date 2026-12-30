@@ -24,7 +24,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
-- **Filters.** The pictures of the groups with a blur or a drop shadow may take 512 MiB in one list (`MAX_FILTER_BYTES`), with the memory that is needed while they are made. A full one of 1920 by 1080 px takes 8 MB, and three times that for a moment. The pictures for `backdrop-filter` count too. For these a list may also draw at most 2,097,152 edges and letters again (`MAX_REPEATED`). At most 16 may be inside each other. More fails with `TooManyFilters`.
+- **Filters.** The pictures of the groups with a blur or a drop shadow may take 512 MiB in one list (`MAX_FILTER_BYTES`), with the memory that is needed while they are made. A full one of 1920 by 1080 px takes 8 MB, and three times that for a moment. The pictures for `backdrop-filter`, and those of a [PushPicture](#elements-with-a-picture-of-their-own) that is turned or lies between two pixels, count too. For these a list may also draw at most 2,097,152 edges and letters again (`MAX_REPEATED`). At most 16 may be inside each other. More fails with `TooManyFilters`.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -172,6 +172,64 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** Filter, clip, mask and opacity in this order: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That a clip path ends what a backdrop sees: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2. Read from recordings, each against other forms: that the numbers are not rounded, that `circle()` has the edges of a round box, and that with a backdrop inside all pixels that a square outline touches stay whole. The last one was wrong in the first version. We changed it after we had seen this list, so the fresh drawings had to confirm it.
 
+### Elements with a picture of their own
+
+[The contract](contracts/display-list.md#pictures) has the rules for `PushPicture`: an element that Chromium draws once by itself, and then moves as a finished picture, mostly because an animation runs on it. At whole pixels, neither scaled nor turned and in no round clip, it changes no byte. No part of the painter sends the command yet.
+
+`node pkg/draw/testdata/capture_pictures.mjs` records 441 drawings on Linux x86-64: 17 contents under nine moves, scales and turns, each with a running animation of `opacity`, `transform` or `filter`. 227 are within 2 steps in every pixel, the largest difference is 62, and the lowest SSIM is 0.9936. The rules were made while we looked at these and at 800 random ones.
+
+Then we wrote down bounds, and what we expected to miss them, and recorded 800 new ones: an SSIM of at least 0.99, and at most 10 steps, or 40 with a text or a round corner. **They are missed:**
+
+| New random drawings | Drawings | Within 2 steps | SSIM below 0.99 | More steps | Largest | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upright (seed 4801) | 394 | 241 | 2 | 5 | 180 | 0.953 |
+| Turned (seed 4802, `TURN=1`) | 258 | 73 | 0 | 21 | 221 | 0.991 |
+| Turned, with an animation of `filter` | 138 | 17 | 2 | 18 | 103 | 0.987 |
+| An image alone that is scaled unevenly, upright and turned | 10 | 0 | 6 | 10 | 102 | 0.927 |
+
+The table has the numbers after two repairs. In these sets we saw that a text under a box ends the rule for a box alone, and that a turned picture lost a row if its size was a whole number. 400 more drawings with just these cases (`AGAIN=1`, seed 4803) confirmed both.
+
+So these numbers are not fresh for the final rules. A last set of 400 was, and nothing was changed after it. **It misses the bounds too, with 36 drawings.** In the sets above it was 54 of 800:
+
+| The last set (seed 4804, `TURN=half`) | Drawings | Within 2 steps | SSIM below 0.99 | More steps | Largest | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upright | 199 | 116 | 2 | 9 | 153 | 0.967 |
+| Turned | 131 | 37 | 0 | 13 | 137 | 0.992 |
+| Turned, with an animation of `filter` | 65 | 8 | 0 | 9 | 55 | 0.996 |
+| An image alone that is scaled unevenly or cut | 5 | 0 | 4 | 5 | 157 | 0.915 |
+
+What is behind the misses of all sets:
+
+- **The last two rows** of both tables are classes that whoever writes the list has to warn about.
+- **An opaque image that covers the whole element, over a coloured box.** Chromium fills the last row and column then, and we do not, because our rule only looks at boxes and gradients. This is the upright one with 0.967. Whoever writes the list has to warn about these too. The next table says why the rule does not count images.
+- **Upright, and the page cuts off less than 1 px.** Our other edges are hard then, where Chromium's are soft. This is the upright one with 0.989.
+- **The two upright ones below 0.99 in seed 4801** are ties: a text whose baseline, and an edge that, lies exactly between two pixels.
+- **Turned, more steps:** mostly single pixels at the corners and edges.
+- **Turned opaque boxes with a text that the page cuts off.** Chromium gives a turned picture hard edges if a part of it is not needed. With a text in it, our rule for this is wrong in 8 of 133 drawings that were made for it, and in one of the random ones, down to an SSIM of 0.987. Without a text it was right in all. We did not find the rule.
+- **Upright, scaled by 1, with an opaque background and a text:** the last row and column are up to 50 steps off, with an SSIM of 0.9936. In the new sets it did not come up.
+- **An image that is alone, evenly scaled and smaller than its element:** its own edges are up to 44 steps off, with an SSIM of at least 0.998.
+- **Letters that reach out of the element, scaled:** a few pixels at their edges are up to 62 steps off, with an SSIM of at least 0.9983.
+
+**A rule for opaque images was tried, and missed.** We wrote it down first: an image whose file has no alpha channel counts as an opaque box. Then 400 new drawings (`OPAQUE=1 TURN=half`, seed 4805) were recorded on Linux x86-64 and compared once, with the bounds from above. 109 were outside, so the rule is not in `pkg/draw`:
+
+| Kind | The rule fills | Drawings | Outside of the bounds |
+| --- | --- | --- | --- |
+| An image without an alpha channel covers the element | yes | 80 | 29 |
+| A part of one does, by `object-fit: cover` | yes | 40 | 30 |
+| One and a box cover it together | yes | 40 | 22 |
+| One covers it, and something small lies on top | yes | 40 | 7 |
+| One covers it, and no colour has half of the size | no | 40 | 8 |
+| The file has an alpha channel, and all of it is 255 | no | 40 | 7 |
+| The image has clear pixels | no | 40 | 2 |
+| The image has round corners | no | 40 | 2 |
+| The image is 1 px too short | no | 40 | 2 |
+
+Of the 80 in the first row, all 21 over an opaque box with round corners are inside of the bounds. 11 of 36 over a smaller opaque box are outside, and 18 of 23 over a translucent one. We saw that only after the comparison, so it is a guess and no rule. The set has no control without the rule, so it does not say how much of a miss comes from the rule and how much from drawing an image in a picture.
+
+**Which kind it is** was recorded on Linux x86-64 for 33 combinations of animations, `will-change` and own transforms, each with 30 boxes in one colour that a scale moves between two pixels. Each drawing was compared with the same box that has only one animated property. In each combination all drawings in which two kinds differ show the same one, and [the contract](contracts/display-list.md#pictures) has the rule. An animated `transform` together with `backface-visibility: hidden`, a 3D function or `position: fixed` was not recorded.
+
+**Where these rules come from.** All of them were read from recordings, each against other forms: which elements get such a picture, what counts for its box, the whole number of its pixels, the colour in its last pixels, a box alone, an image alone, and the 2 px of a turned one that is cut. That Chromium counts with 32 bits here was tried because 25 px at 1.2 have 31 pixels, and it then held for 142 of 142 sizes.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.
@@ -266,7 +324,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
 - **A scaled image that is alone in a backdrop.** If it is the only thing in an element with `backdrop-filter`, or the only thing before it in the same group, Chromium scales it in another way. We did not find how. A smooth image differs by up to 84 steps in single pixels and 1.9 in the mean, and one of noise by up to 123 and 15. There is a [warning](css.md#painting). With a second drawing, on the page itself, or after the element with the backdrop, the image is the same.
 - **Backdrops.** An opaque flat background with something on it fills the last pixel of the contents in Chromium, where we draw a part. Nothing of the backdrop can be seen there. With `matrix(0.9, ...)` Chromium's backdrop was one pixel off in 4 of 35 places, and never with `scale(0.9)`, so we do not copy it. An element without any drawing that sticks out of the backdrop makes Chromium's picture of the contents larger. The display list has no such elements.
-- **Elements that an animation moves.** While `transform` or `opacity` is animated by CSS, and for elements with `translateZ(0)` or `will-change: transform`, Chromium puts the element on the page as a surface of its own, which rounds in another way. We recorded random stacks of 1 to 8 boxes on Linux x86-64, with and without the animation. A running `transform` animation changes a channel by at most 3 steps, the others by at most 2. This compares Chromium with itself, for plain boxes. In 12 other pages, with 8 translucent circles that have a border, a shadow and a moving scale each, flat areas of our picture are up to 4 steps off, and at most 1 if nothing moves. arm64 rounds in another way. We draw every element as one that is not animated.
+- **Elements that an animation moves.** While `transform` or `opacity` is animated by CSS, and for elements with `translateZ(0)` or `will-change: transform`, Chromium puts the element on the page as a surface of its own, which rounds in another way. We recorded random stacks of 1 to 8 boxes on Linux x86-64, with and without the animation. A running `transform` animation changes a channel by at most 3 steps, the others by at most 2. This compares Chromium with itself, for plain boxes. In 12 other pages, with 8 translucent circles that have a border, a shadow and a moving scale each, flat areas of our picture are up to 4 steps off, and at most 1 if nothing moves. arm64 rounds in another way. The display list has a [command](#elements-with-a-picture-of-their-own) for such elements, but the painter does not send it yet, so we draw every element as one that is not animated.
 - **Repeated images.** With seams in both directions a place can lie exactly between two sixteenths of a pixel, and Chromium then takes the other one in some rows or columns. This changed 61 of 428 upright cells by 3 to 17 steps. 2 of 622 cells with a seam in one direction also differ, by up to 18. The outlines of turned ones differ like those of single images, by up to 29 steps in a few pixels. Inside of the outline, 149 of 150 turned cells are within 2 steps. The other one, and one of 60 that we looked at before, differ in the whole area by up to 134 steps, with an SSIM of 0.92 and 0.96. Both have a seam in one direction. We do not know why.
 - **Smaller copies that Chromium still has.** Chromium keeps the smaller copies of an image, and makes a new one from an old one if it can. That one is a little different from one that is made from the image. So an image that shrinks in a video can depend on the frames before it there. Ours never does.
 - **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. The largest differences of two pages below are at such borders too: 90 steps on `shadows`, at a border at x = 256, and 35 on `image-scaled`, at one at y = 256. With the box moved off the border they fall to 68, and from 43 to 10 for a full box in place of the image. Chromium's own pixels change by 57 and 34 then, on Linux arm64. This depends on the browser's tiles and not on the page, so we do not copy it.

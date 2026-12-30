@@ -82,6 +82,11 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushClipPath { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClipPath)
         },
+        // The box, the kind, and for the recording the property that is animated.
+        "picture" => {
+            add(mut s, .PushPicture { box: box(v[0], v[1], v[2], v[3]), kind: match word[5] { "filter" => .Filter, "still" => .Still, _ => .Layer } })
+            open.push(.PopPicture)
+        },
         "clip" => {
             add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)

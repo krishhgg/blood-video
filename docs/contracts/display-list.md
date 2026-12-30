@@ -57,6 +57,8 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 6 | PopLayer | |
 | 9 | PushClipPath | `shape: RoundedRect` |
 | 10 | PopClipPath | |
+| 11 | PushPicture | `box: Rect`, `kind: u8`, 1 Layer, 2 Filter or 3 Still |
+| 12 | PopPicture | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -77,10 +79,11 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips, clip paths, layers, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, clip paths, pictures, layers, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushClipPath** and **PopClipPath** cut an element like the CSS property `clip-path`. [Clip paths](#clip-paths) has the rule.
+- **PushPicture** and **PopPicture** hold an element that the browser draws as a finished picture and then moves, such as one with a running animation. [Pictures](#pictures) says which elements these are, and what changes.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
@@ -140,6 +143,56 @@ For the writer:
 - **An outline without an area,** such as `inset(50%)` or an `inset()` whose sides cross, is sent with a width or height of 0. Then nothing is drawn. That is no error.
 - **It must not be left out** if a PushBackdrop is in it, also if it cuts nothing.
 - `path()`, `url()` and a box name such as `content-box` are errors, each with its name. `polygon()` follows with the paths.
+
+## Pictures
+
+Chromium draws some elements once by themselves, on whole pixels, and then moves the finished picture to its place. Its edges and its turned text look different from those of an element that is drawn where it is.
+
+**Which elements.** The writer sends a PushPicture for an element with one of these, and for no other:
+
+| What the element has | A picture of its own |
+|---|---|
+| An animation of `opacity`, `filter`, `transform` or `translate`: running, paused, or in its delay, with or without `backwards`. Also if its values are all the same | yes |
+| The same after its end, also with `forwards`. Without a duration or with 0 iterations it is at its end | no |
+| A transition of one of these, while it runs | yes |
+| `will-change` with `opacity`, `filter`, `backdrop-filter`, `transform` or `top`; `backface-visibility: hidden` | yes |
+| An animation of `scale` or `rotate`; `will-change` with `scale`, `rotate` or `translate`; a 3D function in `transform`, such as `translateZ(0)` or `translate3d()`; `position: fixed` | only while all its transforms together turn or scale it |
+| `will-change` with `right`, `bottom`, `left`, `inset`, `mix-blend-mode`, `offset`, `offset-path`, `offset-position`, `perspective` or `transform-style`, and the `-webkit-` forms of these and of the names above | while its transforms turn or scale it. For one that a transform only moves this is not recorded: then the writer sends no PushPicture, and warns |
+| Animations of other properties, such as `background-color`, `width`, `left` or `clip-path`; `opacity` or `filter` without an animation; `perspective`, `transform-style`, `isolation`, `contain` | no |
+
+Each line was recorded with an element that is scaled, and all but the one with `right` also with one that a transform moves by a part of a pixel. An element with `backdrop-filter` has its own command.
+
+**What is drawn.** `box` is the smallest one, in the space of the element, around its border box and all boxes in it. It cuts nothing.
+
+- Every box counts, also an empty one, one with `opacity: 0`, and that of a text. A text is as high as the ascent and the descent of its font, each in whole pixels, whatever the height of its line, and as wide as its advances. Where its ink reaches out of that, on any side, the ink counts, outwards to whole px. The box of a line does not count, and neither does one with `visibility: hidden`.
+- A child that is placed against an element further out counts like any other. One that is a picture of its own does not count, with all that is in it.
+- The transforms of the boxes count, and an `overflow` cuts what is inside of it.
+- A side that lies further out than the border box goes outwards to a whole px.
+- A backend adds the drawings that reach out of `box`: a shadow by `spread + 1.5 * blur`, a `blur()` by three deviations. A writer does not count them.
+- A box, a ring, a gradient, an image or the start of a text that sticks out of `box` by 1 px or more, after the clips inside, is an error. `box` was too small then.
+
+1. **The picture** has whole pixels: from the left and upper edge of `box`, or of a drawing that reaches out of it, `ceil` of its size on the surface. The size is multiplied with the scale as `f32`, so 25 px in a scale of 1.2 have 31 pixels. It is drawn upright, at the scale that all transforms together have now, and clear where nothing is.
+2. **Moved and scaled.** The picture is moved to its exact place like the contents of a [PushBackdrop](#backdrops) between two pixels, in sixteenths. Its outer edges are where they are, so the last pixels can lie outside of `box`. With the kind Filter, pixels that `box` does not touch are left out.
+3. **Turned.** The picture is read like a turned image of the same size, also if a text is in it. The weights of its pixels are exact, and only after a half turn they go down to sixteenths. If a part of the picture is not needed, the middle of each pixel decides at all four edges, except for the kind Filter. After a quarter or a half turn this is so if a clip or the edge of the surface leaves out a whole column or row. For other turns, take the box of whole pixels that can be seen of it, 2 px larger on each side, turn that back, and take the box around it in the picture: this is so if that box does not have the whole picture.
+4. **With a text** that can be seen, an upright element is drawn where it is, and the edges of the picture cut it once more.
+5. **Opaque contents.** If opaque square boxes in one colour or with a gradient leave nothing of the picture free, its last column and row are full: the whole picture gets one colour first, and then everything is drawn on it. That is the colour of the last drawing in one colour that has at least half of the size of the picture, also with round corners or turned. A translucent one is laid over the colour before it. Gradients and images give no colour, and without a colour nothing is filled.
+6. **A box alone.** If the last drawing is an opaque square box in one colour that covers the picture, only this box is drawn, whatever lies under it, and also a translucent one if it is the only drawing. A text under it ends this, also if nobody can see it. It lies at its exact place, or, if it is upright, goes up to the nearest whole pixels if the picture begins at a whole one in both directions.
+7. **An image alone.** If an image is all that can be seen, whole, without an opacity or a clip in the picture, and scaled by the same factor in both directions, it is drawn straight from the file to its exact place, as without a PushPicture. This does not hold for the kind Filter in a turned element. An image that is scaled unevenly or cut looks different in Chromium too, but we did not find how. It is drawn by the other rules, and the writer has to warn.
+
+For the kind Still, neither 5, 6 nor 7 happens.
+
+**`kind`** says what makes it a picture. The first line that fits counts:
+
+1. **Filter:** `filter` is animated, alone or together with anything else in the table.
+2. **Layer:** `opacity` is animated, or the element has a `will-change` that makes it a picture, alone or together with an animation of `transform`, `translate`, `rotate` or `scale`.
+3. **Still:** one of these four is animated, and the element's own transform now scales it or turns it, but moves nothing. That is the product of its `translate`, `rotate`, `scale` and `transform`, so `translate(3px) translate(-3px)` moves nothing, and `scale(2) scale(0.5)` does nothing at all. The place of the element, `transform-origin` and the transforms around it do not count.
+4. **Layer:** everything else, such as an own transform that does nothing in an element around it that scales.
+
+An `opacity` below 1 or a `filter` that is not animated, and animations of other properties such as `color`, change nothing about that. For a turn that is no half turn, Still and Layer look the same.
+
+**For the writer.** The command comes inside of the PushTransform and the PushLayer of the element, and around all that it draws. PushPicture is no backdrop root. An element that is not in the table gets no command.
+
+`pkg/draw` refuses the command by name for an element that is skewed, mirrored, or scaled more in one direction than in the other, and inside of another picture, of a `blur()`, a `drop-shadow()` or a PushBackdrop that is moved. The writer leaves it out there and warns. It also warns for the kind Filter in a turned element, whose edges are up to 103 of 255 steps off, for the images that rule 7 names, and for opaque images: if images whose files have no alpha channel, alone or together with the opaque square boxes of the element, leave nothing of `box` free, and something else is drawn in it too. A part of an image counts there like a whole one, as with `object-fit: cover`. An image with an opacity or in a round clip does not count. [The numbers](../drawing.md#elements-with-a-picture-of-their-own) are in drawing.md.
 
 ## Backdrops
 
