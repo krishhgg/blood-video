@@ -73,6 +73,10 @@ fn Styles.add_keyframes(mut s: Styles, name: str, is_prefixed: bool, rule: Rule,
             let .Declaration(d) = inner else { continue }
             if d.important { continue }
             let value = without_comments_in(d.value)
+            if is_invalid(d.name, value) {
+                s.notes.push(Note { kind: .Invalid, text: "${d.name}: $value", sheet: s.sheets[around.sheet].clone(), line: d.line })
+                continue
+            }
             let .Some(own) = own_of(d.name, value, mut s.templates, mut s.custom) else { continue }
             declarations.push(FrameValue { name: d.name.clone(), value, sheet: s.sheets[around.sheet].clone(), line: d.line, own })
         }

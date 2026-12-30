@@ -58,6 +58,10 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
         if !first && asks_zero { c.units.zero = zero_width(m.zeros, font_of(own, inline, w, m, c, parent)) ?? -1.0 }
         for win in w.wins {
             let .Some((name, value, sheet)) = written_in(win, own, inline, m) else { continue }
+            if first && is_dropped(win, name) {
+                let feature = if win.from is .Sheet(i) && m.texts.lookup(i) is .Some(text) { rule_text(text) } else { name.clone() }
+                found.warning("BV2015", feature, "a browser cannot read this value after `var()`, so the property has its initial or inherited value: `${shortened(win.value ?? "")}`", source, "Correct the value, or remove it.")
+            }
             if first && may_ask_zero(value) { asks_zero = true }
             if win.from is .Browser(_) && value == "outset" {
                 // Nobody wrote it, so the report says where it comes from.
@@ -79,14 +83,18 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     style
 }
 
+/// A value with a `var()` that no browser can read after its text is in place. Then the property has its initial or
+/// inherited value, and no weaker declaration counts: CSS Custom Properties 1, section 3.1.
+priv fn is_dropped(win: bvideo.css.Win, name: str) -> bool { if win.value is .Some(value) { bvideo.css.is_invalid(name, value) } else { false } }
+
 /// The property, the value and the sheet of a declaration that wins.
 priv fn written_in(win: bvideo.css.Win, own: Vec<(str, str)>, inline: Vec<Named>, m: Matches) -> Option<(str, str, Option<u64>)> {
     .Some(match win.from {
         .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
-        .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
+        .Inline(i) => (inline[i].name.clone(), if is_dropped(win, inline[i].name) { "unset" } else { (win.value ?? inline[i].value).clone() }, .None),
         .Sheet(i) => {
             let .Some(text) = m.texts.lookup(i) else { return .None }
-            (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
+            (text.name.clone(), if is_dropped(win, text.name) { "unset" } else { (win.value ?? text.value).clone() }, .Some(i))
         },
     })
 }

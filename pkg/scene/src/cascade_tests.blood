@@ -170,6 +170,20 @@ priv fn sheet_reports(css: str) -> str fails { BadScene } {
     std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
 }
 
+test "a value that no browser can read is dropped with a warning" {
+    let shiny = "background-position 1s cubic-bezier(.6, .6, 0, 1) infinite"
+    assert sheet_reports(".a { transition: $shiny }")? == "BV2015 transition: $shiny (1.css:1)"
+    assert sheet_reports(".a { width: 5px; width: calc(5px+2px) }")? == "BV2015 width: calc(5px+2px) (1.css:1)"
+    // After a `var()` it takes the place of what is weaker, and then does nothing.
+    assert styled("--p: 5px; width: calc(var(--p)+2px)").width == .Auto && refusals("--p: 5px; width: calc(var(--p)+2px)") == ["BV2015"]
+    assert styled("--p: 5px; width: calc(var(--p) + 2px)").width == .Set(.Px(7.0)) && refusals("--p: 5px; width: calc(var(--p) + 2px)") == []
+    let stops = "--c: oklch(.205 0 0); --x: -11.88455%; background-image: linear-gradient(-75deg, var(--c)/10% calc(var(--x)+20%), var(--c)/50% calc(var(--x)+25%))"
+    assert styled(stops).gradient == .None && refusals(stops) == ["BV2015"]
+    assert sheet_reports(".a { --p: 5px; width: 9px; width: calc(var(--p)+2px) }")? == "BV2015 .a { width: calc(var(--p)+2px) } (1.css:1)"
+    // An inline value without one leaves what the frame before had, and that is not known.
+    assert refusals("width: calc(5px+2px)") == ["BV2002"] && refusals("transition: $shiny") == ["BV2002"]
+}
+
 test "the style sheets of most projects have no report" {
     for css in [
         "* { margin: 0; padding: 0; box-sizing: border-box }",

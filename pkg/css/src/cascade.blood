@@ -49,6 +49,8 @@ pub enum NoteKind {
     LayerOrder
     /// A name that Chromium does not know. It drops what the name stands for, and so do we.
     Dropped
+    /// A declaration whose value no browser can read, so it drops that, and so do we: see [[is_invalid]].
+    Invalid
     /// An `@font-face`, with the value of its `font-family`. It says nothing by itself.
     FontFace
 }
@@ -391,6 +393,10 @@ priv fn Styles.body(mut s: Styles, items: Vec<Item>, around: Around, condition: 
                     place.rule = s.rules.len() - 1
                 }
                 let value = without_comments_in(d.value)
+                if is_invalid(d.name, value) {
+                    s.notes.push(Note { kind: .Invalid, text: "${d.name}: $value", sheet: s.sheets[around.sheet].clone(), line: d.line })
+                    continue
+                }
                 let .Some(own) = own_of(d.name, value, mut s.templates, mut s.custom) else { continue }
                 s.declarations.push(Stated { name: d.name.clone(), value, important: d.important, own, rule: place.rule })
             },
