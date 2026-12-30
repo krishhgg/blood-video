@@ -2,7 +2,7 @@
 
 **Not frozen, and not implemented.** `OffthreadVideo`, and `Video` of `@remotion/media`, are still errors. This page proposes which part decides what, so that the writing API, the layout, the drawing and a decoder can be built apart. Sound is not on this page.
 
-**Recorded** means: the output of Remotion and `@remotion/media` 4.0.550 with Chromium 158.0.8127.2 on Linux x64, on 30 December 2026 (UTC). In each film, one tab and four tabs gave the same picture in every frame, and so did the single stills that were taken. **Documented** means the linked public page. **Our choice** is neither. What is not known yet stands under [Open](#open).
+**Recorded** means: the output of Remotion and `@remotion/media` 4.0.550 with Chromium 158.0.8127.2 on Linux x64, on 30 December 2026 (UTC). In the films for [which picture is shown](#which-picture), for loops and for `trimBefore`, one tab and four tabs gave the same picture in every frame, and so did the single stills that were taken. This was not compared for the size, the colours, 29.97 fps and the loop with a sound shorter than the picture: those are stills taken once, and for the sound films made once with two tabs. **Documented** means the linked public page. **Our choice** is neither. What is not known yet stands under [Open](#open).
 
 ## Who does what
 
