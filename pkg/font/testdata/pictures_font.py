@@ -46,7 +46,7 @@ def face(w, h):
 
 def pictures(name):
     """For each strike the two pictures as rows of RGBA."""
-    return [{"noise": noise(w, h, f"{name} {ppem}"), "face": face(w, h)} for ppem, w, h, *_ in FONTS[name]]
+    return [{"noise": noise(w, h, f"second {name} {ppem}"), "face": face(w, h)} for ppem, w, h, *_ in FONTS[name]]
 
 
 def png(rows):

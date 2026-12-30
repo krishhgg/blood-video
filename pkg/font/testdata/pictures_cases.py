@@ -1,13 +1,13 @@
 """Writes pictures_cases.json. `x` and `y` are the origin of the first glyph on the page.
 
-Group "judged" has to follow the rule. Group "open" is only measured.
+Group "judged" has to follow the rule. Group "open" is only measured. Turned pictures have a lower line, see pictures_rule.py.
 """
 import json
 import pathlib
 import random
 
 TEXT = {"noise": "\U0001F600", "face": "\U0001F44B"}
-r = random.Random(20261230)
+r = random.Random(20261231)
 cases = []
 
 
@@ -25,35 +25,33 @@ def add(group, kind, picture, size, css="", font="one", at=(180, 330), text=None
                       line=ascent + descent, css=css, text=text or TEXT[picture]))
 
 
-SIZES = [12, 13.5, 14, 16, 17.3, 18, 20, 22.4, 24, 26.7, 30, 32, 36, 40, 44.3, 48, 56, 60, 64, 72.6, 80, 96, 109, 112, 128, 150, 171.5, 200]
+SIZES = [12, 13, 14, 14.4, 16, 18.7, 19.2, 21, 24, 25.6, 28, 32, 35.3, 40, 45, 48, 52.8, 60, 64, 70, 76.8, 88, 100, 109, 120, 133.7, 160, 200]
 for i, size in enumerate(SIZES):
     for picture in TEXT:
         add("judged", "upright", picture, size)
         if i % 2 == (picture == "face"):
             add("judged", "upright", picture, size, font="off")
-for size in (20, 31.5, 32, 32.6, 50, 140):
+for size in (18, 31.9, 32, 33.3, 47, 145):
     add("judged", "upright", "noise", size, font="two")
-for k in (0.37, 0.6, 1.1, 1.3, 1.75, 2.3):
-    for size in (24, 63):
+for k in (0.45, 0.8, 1.05, 1.27, 1.6, 2.7):
+    for size in (22, 57):
         add("judged", "scaled", r.choice(list(TEXT)), size, f"transform:scale({k})")
 for css in ("scaleX(-1)", "scaleY(-1)", "rotate(90deg)", "rotate(180deg)", "rotate(270deg)"):
-    for size, picture in ((16, "noise"), (33, "face"), (40, "noise"), (64, "face"), (109, "noise"), (150, "face")):
+    for size, picture in ((18, "noise"), (30, "face"), (44, "noise"), (72, "face"), (100, "noise"), (140, "face")):
         add("judged", "quarter", picture, size, f"transform:{css}", at=(320, 320))
-for size, picture in ((16, "noise"), (24, "face"), (40, "face"), (51, "noise"), (64, "noise"), (109, "face"), (150, "noise")):
+for size, picture in ((15, "noise"), (28, "face"), (36, "face"), (48, "noise"), (72, "noise"), (100, "face"), (140, "noise")):
     add("judged", "italic", picture, size, "font-style:italic")
 for picture in TEXT:
     add("judged", "opacity", picture, 48, "opacity:.6")
     add("judged", "colour", picture, 48, "color:rgba(200,0,90,.4)")
     add("judged", "bold", picture, 48, "font-weight:bold")
     add("judged", "shadow", picture, 48, "text-shadow:7px 4px 0 rgb(200,0,90)")
-for turn in (3, 10, 20, 30, 45, 60, 135, -14, -25):
-    for size, picture in ((40, "face"), (64, "face"), (120, "face"), (40, "noise"), (120, "noise")):
-        add("open", "turned", picture, size, f"transform:rotate({turn}deg)", at=(320, 320))
-for css in ("scale(1.5,.8)", "scale(.7,1.2)", "scale(2,1)", "scale(1,1.9)", "skewX(10deg)", "skewX(-20deg)", "skewY(12deg)"):
-    for size, picture in ((40, "face"), (96, "face"), (40, "noise")):
+for turn in (2, 8, 17, 33, 45, 70, 125, -11, -28):
+    for size, picture in ((36, "face"), (72, "face"), (130, "face"), (48, "noise"), (100, "noise")):
+        add("judged", "turned", picture, size, f"transform:rotate({turn}deg)", at=(320, 320))
+for css in ("scale(1.4,.9)", "scale(.6,1.3)", "scale(1.8,1)", "scale(1,1.6)", "skewX(8deg)", "skewX(-25deg)", "skewY(15deg)"):
+    for size, picture in ((44, "face"), (90, "face"), (44, "noise")):
         add("open", "stretched", picture, size, f"transform:{css}", at=(230, 320))
-for picture in TEXT:
-    add("open", "blurred shadow", picture, 48, "text-shadow:70px 4px 6px rgb(200,0,90)")
 out = pathlib.Path(__file__).with_name("pictures_cases.json")
 out.write_text("[\n" + ",\n".join(json.dumps(c, ensure_ascii=True) for c in cases) + "\n]\n")
 print(len(cases), "cases")
