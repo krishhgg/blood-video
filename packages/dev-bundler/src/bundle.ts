@@ -887,7 +887,15 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
-  const cleanMap = await withoutInlineMaps(map, (source) => built.metafile.inputs[inputPath(source, built.metafile.inputs) ?? ""]?.imports ?? []);
+  const inputOf = (source: string) => inputPath(source, built.metafile.inputs);
+  const { map: cleanMap, leftOut } = await withoutInlineMaps(map, (source) => built.metafile.inputs[inputOf(source) ?? ""]?.imports ?? []);
+  for (const { source, why } of leftOut.sort((a, b) => byText(a.source, b.source))) {
+    const file = inputOf(source) ?? source;
+    diagnostics.push({
+      ...problem("sourceTextLeftOut", file, `the source map has no text for this file: ${why}`, "Nothing has to change for the video. For the text, use a build of this file without source maps in it.", { file, line: 1, column: 1 }),
+      severity: "warning",
+    });
+  }
   return {
     ...report(diagnostics),
     ok: true,

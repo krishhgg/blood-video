@@ -15,7 +15,7 @@ export function dataText(url: string): string | null {
 
 /** How many data: URLs inside each other are looked at. The text of each is shorter than the URL, so this also limits the work. */
 const DEEPEST = 8;
-/** How many URLs and comments of one file are cut. For each of them the whole file is read again. */
+/** How many source maps of one file are cut, in URLs and comments together. For each of them the whole file is read again. */
 const MOST = 100;
 
 /** Whether a data: URL has a source map in it, also in another data: URL inside. Null if that goes too deep to tell. */
@@ -30,34 +30,61 @@ export function carriesMap(url: string, depth = DEEPEST): boolean | null {
   return false;
 }
 
+/** Where the data of each source map in a comment starts, but not more than `most` of them. Reads the text once. */
+export function mapComments(text: string, most: number): number[] {
+  const found: number[] = [];
+  const start = /[#@]\s*sourceMappingURL=data:/gi;
+  const end = /[,\r\n]|$/g;
+  while (found.length < most && start.test(text)) {
+    end.lastIndex = start.lastIndex;
+    const at = end.exec(text)?.index ?? text.length;
+    if (text[at] === ",") found.push(at + 1);
+    // Without a comma there is no data, also for all other starts up to here.
+    start.lastIndex = at;
+  }
+  return found;
+}
+
+export interface LeftOut {
+  /** As the map has it. */
+  source: string;
+  why: string;
+}
+
 /**
  * The source map that a file carries in itself can hold the texts of other files. It is in a comment, or in a data: URL that
  * the file imports. The same words in any other string stay as they are: only esbuild can tell the two apart, so a cut in a
- * comment is good if the code around it stays the same. A file with too much of this loses its text.
+ * comment is good if the code around it stays the same. Where that is not possible, the file loses its whole text.
  */
-export async function withoutInlineMaps(map: string, importsOf: (source: string) => readonly { original?: string }[]): Promise<string> {
+export async function withoutInlineMaps(map: string, importsOf: (source: string) => readonly { original?: string }[]): Promise<{ map: string; leftOut: LeftOut[] }> {
   const { sources, sourcesContent, ...rest } = JSON.parse(map) as SourceMapPayload;
-  const cut = async (text: string, name: string): Promise<string | null> => {
-    const urls = new Set(importsOf(name).flatMap(({ original }) => (original?.startsWith("data:") ? [original] : [])));
-    let cuts = 0;
+  const leftOut: LeftOut[] = [];
+  const cut = async (text: string, source: string): Promise<string | null> => {
+    const without = (why: string) => {
+      leftOut.push({ source, why });
+      return null;
+    };
+    const tooMany = `it carries more than ${MOST} source maps`;
+    const urls = new Set(importsOf(source).flatMap(({ original }) => (original?.startsWith("data:") ? [original] : [])));
+    let left = MOST;
     for (const url of urls) {
       const carries = carriesMap(url);
       if (carries === false) continue;
-      // Written with escapes, it cannot be found.
-      if (carries === null || ++cuts > MOST || !text.includes(url)) return null;
+      if (carries === null) return without(`it imports a data: URL with more than ${DEEPEST - 1} others inside each other`);
+      if (left-- === 0) return without(tooMany);
+      if (!text.includes(url)) return without("it imports a data: URL that has a source map and is written with escapes");
       text = text.replaceAll(url, /^.*?sourceMappingURL|^[^,]*,/s.exec(url)?.[0] ?? "data:,");
     }
-    const starts = [...text.matchAll(/[#@]\s*sourceMappingURL=data:[^,\r\n]*,/gi)];
+    const starts = mapComments(text, left + 1);
     if (starts.length === 0) return text;
-    if (starts.length > MOST) return null;
-    const loader = /\.(css|json)$/.exec(name)?.[1] as "css" | "json" | undefined ?? loaderOf(name);
+    if (starts.length > left) return without(tooMany);
+    const loader = /\.(css|json)$/.exec(source)?.[1] as "css" | "json" | undefined ?? loaderOf(source);
     const codeOf = (code: string) => transform(code, { loader, legalComments: "none", minifyWhitespace: true, logLevel: "silent", tsconfigRaw: ANY_DECORATORS }).then((made) => made.code, () => null);
     const code = await codeOf(text);
-    if (code === null) return null;
+    if (code === null) return without("the source map in it cannot be told from its code");
     // From the last one on, so that the places of the others stay.
-    for (const { 0: start, index } of starts.reverse()) {
-      const from = index + start.length;
-      const line = /^.*/.exec(text.slice(from))?.[0] ?? "";
+    for (const from of starts.reverse()) {
+      const line = /.*/y.exec(text.slice(from))?.[0] ?? "";
       for (const length of [line.length, line.indexOf("*/")]) {
         if (length < 1) continue;
         const shorter = text.slice(0, from) + text.slice(from + length);
@@ -69,5 +96,5 @@ export async function withoutInlineMaps(map: string, importsOf: (source: string)
     return text;
   };
   const texts = await Promise.all(sourcesContent.map((text, index) => (typeof text === "string" ? cut(text, sources[index] ?? "") : text)));
-  return JSON.stringify({ ...rest, sources, sourcesContent: texts });
+  return { map: JSON.stringify({ ...rest, sources, sourcesContent: texts }), leftOut };
 }

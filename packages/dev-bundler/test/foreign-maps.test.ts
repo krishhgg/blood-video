@@ -5,6 +5,7 @@ import type { SourceMapPayload } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bundle } from "../src/bundle.ts";
+import { mapComments } from "../src/inline-maps.ts";
 import { writeBundle } from "../src/output.ts";
 import { engines, project } from "./run-bundle.ts";
 
@@ -35,7 +36,7 @@ async function build(t: Parameters<typeof project>[0], files: Files) {
   const result = await bundle({ entry: join(root, "src/index.js"), root, apiPackage, outFolder });
   assert.ok(result.ok, JSON.stringify(result.diagnostics, null, 2));
   writeBundle(result, outFolder);
-  return { everything: everythingIn(outFolder), script: Buffer.from(result.files["bundle.js"]).toString(), map: JSON.parse(Buffer.from(result.files["bundle.js.map"]).toString()) as SourceMapPayload };
+  return { diagnostics: result.diagnostics, everything: everythingIn(outFolder), script: Buffer.from(result.files["bundle.js"]).toString(), map: JSON.parse(Buffer.from(result.files["bundle.js.map"]).toString()) as SourceMapPayload };
 }
 
 const LOOSE = "exports.a = (function () { return this ? 1 : 0; })();\nexports.b = 2;";
@@ -125,12 +126,41 @@ test("a file with too many data: URLs in each other, or with too many source map
     "many source maps": `out.push(2);\n${`//# sourceMappingURL=data:application/json,${encodeURIComponent(ABSOLUTE)}\n`.repeat(3000)}`,
     "many imports": `${Array.from({ length: 101 }, (_, i) => `import "${base64(`var a${i};${inline(ABSOLUTE)}`)}";\n`).join("")}out.push(2);\n`,
   };
-  for (const [name, code] of Object.entries(files)) {
-    const { everything, script, map } = await build(t, { "src/index.js": code });
+  // 60 of each: neither is over the limit alone.
+  const both = files["many imports"].split("\n").slice(0, 60).join("\n");
+  const reasons: Record<string, [code: string, why: RegExp]> = {
+    "in comments": [files["in comments"], /more than 7 others inside/],
+    "in imports": [files["in imports"], /more than 7 others inside/],
+    "many source maps": [files["many source maps"], /more than 100 source maps/],
+    "many imports": [files["many imports"], /more than 100 source maps/],
+    "many of both": [`${both}\nout.push(2);\n${`//# sourceMappingURL=data:application/json,${encodeURIComponent(ABSOLUTE)}\n`.repeat(60)}`, /more than 100 source maps/],
+    escapes: [`import "\\x64ata:text/javascript,1;${encodeURIComponent(inline(ABSOLUTE))}";\nout.push(2);\n`, /written with escapes/],
+  };
+  for (const [name, [code, why]] of Object.entries(reasons)) {
+    const { diagnostics, everything, script, map } = await build(t, { "src/index.js": code });
     assert.doesNotMatch(everything, SECRETS, name);
     assert.equal(map.sourcesContent[map.sources.indexOf("src/index.js")], null, name);
     assert.equal(await engines.V8("globalThis.out = [];", script, "JSON.stringify(out)"), "[2]", name);
+    assert.deepEqual(diagnostics.map(({ code, severity, source }) => [code, severity, source?.file]), [["BV1023", "warning", "src/index.js"]], name);
+    assert.match(diagnostics[0]?.message ?? "", why, name);
   }
+});
+
+test("the search for source maps in comments reads the text once and stops at the limit", () => {
+  const start = "//# sourceMappingURL=data:";
+  const some = `${start}a,b\n${start}\n${start}${start}x,y ${start},`;
+  assert.deepEqual(mapComments(some, 10).map((at) => some.slice(at)), [some.slice(some.indexOf("b\n")), `y ${start},`, ""]);
+  assert.equal(mapComments(`${start},\n`.repeat(50), 7).length, 7);
+  // 8 times the text takes 8 times as long, and 64 times if each start reads the rest of the line.
+  const time = (count: number) => {
+    const text = start.repeat(count);
+    return Math.min(...Array.from({ length: 5 }, () => {
+      const before = process.hrtime.bigint();
+      assert.deepEqual(mapComments(text, 10), []);
+      return Number(process.hrtime.bigint() - before);
+    }));
+  };
+  assert.ok(time(24_000) < 24 * time(3000));
 });
 
 test("only a comment loses its source map, and the same words in a string or in JSX stay", async (t) => {
