@@ -64,6 +64,7 @@ An option is written as `--name value` or `--name=value`.
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |
 | `--workers <n>` | How many frames are made at the same time, at most 64. The default is half the number of threads of the task pool, at least 1 and at most 8. That is a first choice, not measured. |
+| `--strict-fonts` | Text that needs a font of the computer is an error (BV4004), not a warning (BV4011). For films that have to look the same on every computer |
 | `--json` | Prints the problems as one [diagnostics report](contracts/diagnostics.md) on standard output, instead of text on standard error |
 
 ### Options of Remotion that are not followed
