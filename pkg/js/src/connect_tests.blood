@@ -18,6 +18,12 @@ const PROJECT: str = r#"
             if (frame === 12) return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [{ ...font, url: undefined }], stack: null };
             if (frame === 14) return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
             if (frame === 15) return { made: 1, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 17) return { __proto__: { made: true }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 18) return { made: { toJSON: () => true }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 19) return { get made() { throw new Error("made is broken"); }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 20) return { made: null, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 21) return { made: undefined, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+            if (frame === 22) return { get made() { return true; }, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
             if (frame === 16) return { made: false, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
             if (frame === 13) return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [font], stack: 5 };
             return { made: true, ops: new Uint8Array([composition.length, frame, props.size]), diagnostics, fonts: props.blend ? [font] : [], stack: props.blend ? "Error: x" : null };
@@ -56,8 +62,8 @@ test "a bad or endless evaluation says what is wrong" {
         assert evaluate_error(PROJECT, 9, "{}")?.contains("diagnostics as an array")
         assert evaluate_error(PROJECT, 11, "{}")?.contains("fonts as a list")
         assert evaluate_error(PROJECT, 12, "{}")?.contains("fonts as a list")
-        assert evaluate_error(PROJECT, 14, "{}")?.contains("OtherVersion")
-        assert evaluate_error(PROJECT, 15, "{}")?.contains("made as true or false")
+        assert evaluate_error(PROJECT, 19, "{}")?.contains("made is broken")
+        for frame in [15u32, 18, 21] { assert evaluate_error(PROJECT, frame, "{}")?.contains("made as true or false") }
         assert evaluate_error(PROJECT, 10, "{}")?.contains("no such composition Title")
         assert evaluate_error(PROJECT, 1, "{not json")?.contains("SyntaxError")
     }
@@ -69,15 +75,24 @@ test "a frame that was not made says so" {
         defer Runtime.close(move rt)
         assert !rt.evaluate("Title", "{}", 16, 0.0)?.made
         assert rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)?.made
+        assert rt.evaluate("Title", "{}", 22, 0.0)?.made
     }
 }
 
-test "nothing runs after a frame with bad fonts or a bad stack" {
+test "nothing runs after a frame with a bad answer" {
     provide { Engine } {
-        for frame in [11u32, 12u32, 13u32, 14u32] {
+        for (frame, wanted) in [
+            (11u32, "BadFrameResult"), (12, "BadFrameResult"), (13, "BadFrameResult"), (14, "OtherVersion"), (15, "BadFrameResult")
+            // `made` is inherited, an object with a toJSON, a getter that throws, null, and undefined.
+            (17, "OtherVersion"), (18, "BadFrameResult"), (19, "Exception"), (20, "OtherVersion"), (21, "BadFrameResult")
+        ] {
             let rt = open_with(PROJECT)?
             defer Runtime.close(move rt)
-            assert try { rt.evaluate("Title", "{}", frame, 0.0)?; false } catch { Error.BadFrameResult { .. } | Error.OtherVersion => true, e => fail e }
+            let found = match try rt.evaluate("Title", "{}", frame, 0.0) {
+                .Ok(_) => "nothing",
+                .Err(e) => match e { .BadFrameResult { .. } => "BadFrameResult", .OtherVersion => "OtherVersion", .Exception { .. } => "Exception", _ => "$e" },
+            }
+            assert "$frame $found" == "$frame $wanted"
             assert try { rt.evaluate("Title", r#"{"size":12}"#, 3, 100.0)?; false } catch { Error.Failed => true, e => fail e }
             assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
         }

@@ -269,6 +269,7 @@ priv fn recorded(workers: u64) -> str needs { std.sys.Fs } fails { std.sys.IoErr
 }
 
 test "a frame that was not made is not looked at, and the next one is as if nothing had failed" {
+    // Compares the reports by their order and their short form, not every field of each. The display lists are compared whole.
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let damaged = some_pictures(1)?[0].1.clone()
         let video = film(16)?

@@ -237,6 +237,7 @@ pub struct FontRequest {
 @derive(std.Json)
 @std.Json(deny_unknown_fields: true)
 priv struct Details {
+    /// None if the bundle does not say it. The host has checked that it is a boolean.
     made: Option<bool>
     fonts: Vec<FontRequest>
     stack: Option<str>
@@ -276,7 +277,7 @@ pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u3
     let details = try { std.json.decode<Details>(decode_text(raw_details))? } catch {
         std.json.Bad { .. } => {
             Engine.mark_failed(rt.host)
-            fail Error.BadFrameResult { reason: "evaluate() must return made as true or false, fonts as a list of font requests, and stack as text or null" }
+            fail Error.BadFrameResult { reason: "evaluate() must return fonts as a list of font requests, and stack as text or null" }
         },
     }
     let .Some(made) = details.made else {
