@@ -311,6 +311,34 @@ test("promise jobs run after each animation frame callback, and React's work aft
   assert.equal((await viewer(await open(script))("One", 0)).text, "2 2 a a' b b'");
 });
 
+test("a listener for resize that waits for an animation frame or a timer is called again before that comes", async () => {
+  const script = await scriptOf(`
+    const later = (change) => () => {
+      const [n, set] = useState(0);
+      const kept = useRef({ busy: false });
+      useEffect(() => { const run = () => change(kept.current, () => set((n) => n + 1)); window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+      return h("p", null, useCurrentFrame() + " " + n);
+    };
+    const waits = (start) => later((kept, run) => { if (kept.busy) return; kept.busy = true; start(() => { kept.busy = false; run(); }); });
+    let calls = 0;
+    const scenes = {
+      Frame: waits(requestAnimationFrame),
+      Zero: waits((run) => setTimeout(run, 0)),
+      Long: waits((run) => setTimeout(run, 100)),
+      Twice: later((kept, run) => requestAnimationFrame(run)),
+      Module: () => { useEffect(() => { const run = () => { calls++; requestAnimationFrame(() => {}); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []); return h("p", null, useCurrentFrame() + " " + (useCurrentFrame() === 6 ? calls : "")); },
+    };`);
+  const said: Record<string, unknown> = {};
+  for (const scene of ["Frame", "Zero", "Long", "Twice", "Module"]) {
+    const { text, diagnostics } = await viewer(await open(script))(scene, 6);
+    said[scene] = [text, errors(diagnostics)];
+  }
+  // One run for each frame, with this one. The long one starts in frame 0 and comes in frame 3, but after the
+  // event there. So the next one starts in frame 4 and comes in frame 7. A listener that neither stops nor waits starts its work
+  // once for each call, as it always did here, and what it counts in a module is an error.
+  assert.deepEqual(said, { Frame: ["6 7", []], Zero: ["6 7", []], Long: ["6 1", []], Twice: ["6 14", []], Module: ["6 14", ["BV3008"]] });
+});
+
 test("every frame hears resize, whichever frames were asked for, and what timers do is no fault of the listener", async (t) => {
   const script = await scriptOf(`
     let heard = 0;
@@ -318,7 +346,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
       Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
-      /** Twice for each frame. That it is in the picture is an error. */
+      /** Twice for each frame before this one. That it is in the picture is an error. */
       Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
@@ -334,5 +362,5 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
   const heard = await viewer(await open(script))("Heard", 6);
-  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 12", ["BV3008"]]);
 });

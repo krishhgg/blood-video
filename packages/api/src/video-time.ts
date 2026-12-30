@@ -46,6 +46,8 @@ export class VideoTime {
   #waiting = new Map<number, (time: number) => void>();
   /** Those of the animation frame that is running. One of them can cancel a later one. */
   #running = new Map<number, (time: number) => void>();
+  /** The events of animations run now, and the callbacks have not begun. */
+  #areEvents = false;
   #last = 0;
   #depth = 0;
   #calls = 0;
@@ -54,7 +56,7 @@ export class VideoTime {
   #to = 0;
   #ticks = 1;
   #tick = 1;
-  /** The time of the last animation frame. */
+  /** The time of the last animation frame, or of the frame that is being rendered. */
   shown = 0;
   /** Those of animations, which a browser calls at the start of each animation frame. */
   events: { areWaiting: () => boolean; take: () => (() => void)[] } = { areWaiting: () => false, take: () => [] };
@@ -114,6 +116,8 @@ export class VideoTime {
     if (first !== null && first[1].due < this.#to && first[1].due <= tickAt) return this.#fire(first);
     if (tickAt === Infinity) {
       this.now = this.#to;
+      // A player changes the frame in an animation frame, so what is rendered for it already reads this time from an animation.
+      this.shown = this.#to;
       this.#tick = this.#ticks;
       return false;
     }
@@ -187,11 +191,16 @@ export class VideoTime {
     }
     return true;
   }
-  /** Begins an animation frame with all that wait now. What they ask for comes in the next one. */
+  /**
+   * Begins an animation frame: first the events of animations, then all that wait. What these ask for comes in the next one, but what an event or
+   * its promise jobs ask for still comes in this one. Recorded in Chrome 161 with its own clock, 20 of 20 pages, and in the HTML standard:
+   * https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering
+   */
   #animate(): void {
     this.shown = this.now;
-    this.#running = new Map([...this.events.take().map((run, i): [number, () => void] => [-1 - i, run]), ...this.#waiting]);
-    this.#waiting = new Map();
+    this.#running = new Map(this.events.take().map((run, i): [number, () => void] => [-1 - i, run]));
+    this.#areEvents = true;
+    this.goesOn();
     this.#runNext();
   }
   /** One at a time, because in the HTML standard the promise jobs run after each. */
@@ -204,8 +213,13 @@ export class VideoTime {
     }
     return false;
   }
-  /** Whether an animation frame has begun and is not over. A browser renders nothing before its end. */
-  get isAnimating(): boolean {
+  /** Whether an animation frame has begun and is not over. A browser renders nothing before its end. To be asked after the promise jobs of each event. */
+  goesOn(): boolean {
+    if (this.#running.size === 0 && this.#areEvents) {
+      this.#areEvents = false;
+      this.#running = this.#waiting;
+      this.#waiting = new Map();
+    }
     return this.#running.size > 0;
   }
 }

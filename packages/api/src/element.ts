@@ -195,18 +195,22 @@ function styleOf(node: HostElement, reportElement: Report): object {
     },
   };
   const parts = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
+  /** What is no style is an ordinary part of the object, and nothing that can be seen. Older versions of `motion` write such as viewBox. */
+  const others = new Map<string, unknown>();
   return reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
+    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : others.get(part)),
     (part, value) => {
       if (part === "cssText") return writeAll(value === null ? "" : String(value));
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
-      if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
+      if (part.startsWith("--")) return; // A custom property can only be set with setProperty().
+      if (isStyle(part)) write(nameOf(part), value, part);
+      else others.set(part, value);
     },
     [],
     Object.prototype,
-    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
+    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype || others.has(part),
   );
 }
 
@@ -263,6 +267,8 @@ function hasSvgName(tag: string, name: string): boolean | null {
 /** Only HTML elements have these: https://drafts.csswg.org/cssom-view/#extensions-to-the-htmlelement-interface. They can be looked for, and are reported when they are read. */
 const SIZES = ["offsetHeight", "offsetLeft", "offsetParent", "offsetTop", "offsetWidth"];
 
+const FOCUSABLE = words("a area button frame iframe input object select textarea");
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
@@ -302,6 +308,11 @@ function build(node: HostElement): object {
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
+    // https://html.spec.whatwg.org/multipage/interaction.html#dom-tabindex. A <summary> is left out, because only the first one of a <details> counts.
+    tabIndex: () => {
+      const given = Number.parseInt(node.writable.attributes.get("tabindex") ?? "", 10);
+      return Number.isNaN(given) ? (FOCUSABLE.has(node.tag) ? 0 : node.tag === "summary" ? report("tabIndex") : -1) : given;
+    },
     // https://dom.spec.whatwg.org/#dom-node-nodetype
     nodeType: () => 1,
     // Above the project there is more of the page in a browser.
