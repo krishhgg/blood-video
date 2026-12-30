@@ -28,7 +28,7 @@ priv const MAX_TICKS: u64 = 1_000_000_000_000_000
 
 /// An element. Without `to` its size is not known, as in files that were written while they were recorded.
 @derive(Copy)
-priv struct Element { id: u32, from: u64, to: Option<u64> }
+priv struct WebmElement { id: u32, from: u64, to: Option<u64> }
 
 @derive(Copy)
 priv struct VideoTrack { number: u64, width: u32, height: u32, pixel: (u32, u32), step: Option<u64>, colours: Colours }
@@ -107,7 +107,7 @@ pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
     if r.segment is .None {
         if e.id != SEGMENT { return r.skip(e.to ?? r.file_size + 1)? }
         r.segment = .Some(e.to ?? r.file_size)
-        if e.to is .Some(to) && to > r.file_size { fail cut() }
+        if e.to is .Some(to) { if to > r.file_size { fail cut() } }
         r.at = e.from
         return
     }
@@ -117,7 +117,7 @@ pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
     }
     if e.id == CLUSTER {
         if r.video is .None { fail damaged("the list of tracks, which comes after the first picture or is missing") }
-        if e.to is .Some(to) && to > r.file_size { fail cut() }
+        if e.to is .Some(to) { if to > r.file_size { fail cut() } }
         // Where the size of a cluster is not known, the next one ends it.
         if r.cluster is .Some(_) { fail damaged("the size of a cluster") }
         r.is_in_cluster = true
@@ -213,7 +213,7 @@ priv fn WebmReader.skip(mut r: WebmReader, to: u64) -> () fails { Error } {
 }
 
 /// Where the element at `b[at]` has its content. `b` starts at `base` in the file.
-priv fn element(b: [u8], at: u64, base: u64) -> Element fails { Error } {
+priv fn element(b: [u8], at: u64, base: u64) -> WebmElement fails { Error } {
     let what = "the head of an element"
     if at >= b.len() { fail damaged(what) }
     let width = length_of(b[at])
@@ -225,7 +225,7 @@ priv fn element(b: [u8], at: u64, base: u64) -> Element fails { Error } {
     let start = base + from + bytes
     // Nothing is that large, and sums of it could not be counted.
     if size is .Some(n) && n > 1_000_000_000_000_000 { fail cut() }
-    Element { id, from: start, to: if size is .Some(n) { .Some(start + n) } else { .None } }
+    WebmElement { id, from: start, to: if size is .Some(n) { .Some(start + n) } else { .None } }
 }
 
 /// How many bytes a number has, by the zeros before its first bit.
