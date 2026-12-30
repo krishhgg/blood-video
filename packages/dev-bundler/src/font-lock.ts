@@ -183,3 +183,11 @@ export function readFontLock(projectRoot: string): { families: LockedFamily[]; p
   }
   return problems.length > 0 ? failed() : { families, problems };
 }
+
+/** The licence texts that are missing among the files of a bundle: a font may only be passed on together with its licence. */
+export function missingLicenses(families: readonly LockedFamily[], bundled: Iterable<{ sha256: string }>): string[] {
+  // By content, so it does not matter how a font got there: through loadFont(), an import, a url() or public/.
+  const known = new Set(Array.from(bundled, ({ sha256 }) => sha256));
+  const missing = families.filter(({ files }) => files.some(({ sha256 }) => known.has(sha256))).map(({ license }) => license).filter(({ sha256 }) => !known.has(sha256));
+  return [...new Map(missing.map(({ sha256, path }) => [sha256, path])).values()];
+}

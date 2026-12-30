@@ -18,7 +18,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
-| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
+| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256. If a font from the [font lock file](../../docs/contracts/font-lock.md) is among them, so is its licence text. |
 
 The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
 
@@ -32,6 +32,7 @@ The same project gives the same bytes in any folder. Files from this repository 
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
 - Equal files with the same name share one URL, and `bundle.json` lists it once.
+- The licence of any other font, such as one from an npm package or a file of the project's own, is the project's task: put its text into `public/`. The bundler does not know which text belongs to it.
 
 ### Which package a line comes from
 

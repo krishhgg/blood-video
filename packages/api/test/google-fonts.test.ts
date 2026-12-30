@@ -11,10 +11,13 @@ import { bareRealm, fixture, load, quickJsRealm } from "./bundle-host.ts";
 import { frame, type Host, type ReplayedNode, Replayer } from "./engine-host.ts";
 
 const LATIN = "U+0000-00FF, U+20AC";
-const POPPINS = fixture("fonts/poppins");
 
 interface Locked {
   family?: string;
+  /** The folder in fixtures/fonts that the files are copied from, and where they and the licence go in the project. */
+  from?: "poppins" | "ptserif";
+  folder?: string;
+  license?: string;
   subset?: string;
   weights?: [weight: number, style: string, from: string, range?: string][];
 }
@@ -23,16 +26,16 @@ const BOTH: Locked["weights"] = [[400, "normal", "Poppins-Regular.ttf"], [700, "
 function project(t: TestContext, code: string, families: Locked[] = [{}]): string {
   const root = mkdtempSync(join(tmpdir(), "blood-video-google-fonts-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const add = (from: string, path: string) => {
+  const add = (from: string, path: string, fonts: string = "poppins") => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
-    copyFileSync(join(POPPINS, from), join(root, path));
+    copyFileSync(join(fixture("fonts"), fonts, from), join(root, path));
     const contents = readFileSync(join(root, path));
     return { path, bytes: contents.length, sha256: createHash("sha256").update(contents).digest("hex") };
   };
-  const listed = families.map(({ family = "Titan One", subset = "latin", weights = BOTH }, index) => ({
+  const listed = families.map(({ family = "Titan One", from: fonts, folder, license, subset = "latin", weights = BOTH }, index) => ({
     family,
-    license: add("OFL.txt", `fonts/${index}/OFL.txt`),
-    files: weights!.map(([weight, style, from, range = LATIN], at) => ({ style, weight, subset, unicode_range: range, ...add(from, `fonts/${index}/${weight}-${style}${range === LATIN ? "" : at}.ttf`), source: null })),
+    license: add("OFL.txt", license ?? `fonts/${index}/OFL.txt`, fonts),
+    files: weights!.map(([weight, style, from, range = LATIN], at) => ({ style, weight, subset, unicode_range: range, ...add(from, `${folder ?? `fonts/${index}`}/${weight}-${style}${range === LATIN ? "" : at}.ttf`, fonts), source: null })),
   }));
   if (families.length > 0) writeFileSync(join(root, "blood-video.fonts.json"), JSON.stringify({ version: 0, families: listed }));
   writeFileSync(join(root, "package.json"), "{}");
@@ -79,7 +82,7 @@ test("gives the fonts of the project to the render, and their files to the bundl
     Shows = () => createElement("p", null, JSON.stringify([font.fontFamily, titan.fontFamily, font.fonts, font.unicodeRanges, done]));`);
   const { files, assets, copies } = await bundled(root);
   const [regular, bold] = [400, 700].map((weight) => assets.find(({ path }) => path === `fonts/0/${weight}-normal.ttf`)!);
-  assert.equal(assets.length, 2);
+  assert.deepEqual(assets.map(({ path }) => path), ["fonts/0/400-normal.ttf", "fonts/0/700-normal.ttf", "fonts/0/OFL.txt"]);
   for (const { url, sha256 } of [regular!, bold!]) {
     assert.match(url, /^\/imported\/[0-9a-f]{16}\/\d+-normal\.ttf$/);
     assert.deepEqual(createHash("sha256").update(readFileSync(copies.get(`assets/${sha256}.ttf`)!)).digest("hex"), sha256);
@@ -148,7 +151,7 @@ test("names every font that is missing, and where it belongs", async (t) => {
     [[], ["normal 400", "normal 500", "normal 700", "italic 400"]],
   ] as [Locked[], string[]][]) {
     const { files, assets } = await bundled(project(t, code, families));
-    assert.equal(assets.length, fonts.length === 2 ? 2 : 0, "only fonts that can be used are in the bundle");
+    assert.equal(assets.length, fonts.length === 2 ? 3 : 0, "only fonts that can be used are in the bundle, with their licence");
     await inBoth(files["bundle.js"], async (host, engine) => {
       const { bytes, diagnostics } = await frame(host, "Shows", 0);
       assert.deepEqual(said(diagnostics), fonts.map(missing), engine);
@@ -304,4 +307,39 @@ test("a family whose name starts with a small letter works from the lock file", 
   await inBoth((await bundled(root)).files["bundle.js"], async (host, engine) => {
     assert.equal(textOf(new Replayer().apply((await frame(host, "Shows", 0)).bytes).tree()), '"jsMath cmr10"', engine);
   });
+});
+
+test("the licence of a font goes into every bundle that has the font, and no other licence does", async (t) => {
+  const SERIF: Locked = { family: "Quiet Serif", from: "ptserif", weights: [[400, "normal", "PT_Serif-Web-Regular.ttf"]] };
+  const TITAN = SHOW("titan.fontFamily");
+  const serif = 'import * as serif from "@remotion/google-fonts/QuietSerif";\n' + SHOW("[titan.fontFamily, serif.fontFamily]");
+  const [poppins, ptserif] = ["poppins", "ptserif"].map((name) => readFileSync(fixture(`fonts/${name}/OFL.txt`), "utf8"));
+  const check = async (what: string, code: string, families: Locked[], expected: (string | undefined)[]) => {
+    const root = project(t, code, families);
+    const { files, copies } = await bundled(root);
+    const texts = [...copies].filter(([to]) => to.endsWith(".txt"));
+    assert.deepEqual(texts.map(([, from]) => readFileSync(from, "utf8")).sort(), expected.sort(), what);
+    // A bundle is replaced only if bundle.json lists every file in it.
+    const { assets } = JSON.parse(new TextDecoder().decode(files["bundle.json"])) as { assets: { url: string; file: { path: string } }[] };
+    assert.deepEqual(new Set(assets.map(({ file }) => file.path)), new Set(copies.keys()), what);
+    return assets.map(({ url }) => url).filter((url) => url.endsWith(".txt"));
+  };
+
+  await check("a family that nobody imports", TITAN, [{}, SERIF], [poppins]);
+  const names = await check("two licences with the same file name", serif, [{}, SERIF], [poppins, ptserif]);
+  assert.equal(new Set(names).size, 2);
+  assert.deepEqual(await check("everything in public/", TITAN, [{ folder: "public/titan", license: "public/titan/OFL.txt" }], [poppins]), ["/public/titan/OFL.txt"]);
+  await check("only the licence in public/", TITAN, [{ license: "public/OFL.txt" }], [poppins]);
+  await check("only the font in public/", TITAN, [{ folder: "public" }], [poppins]);
+  await check("the same licence for two families", serif, [{}, { ...SERIF, from: "poppins", weights: [[400, "normal", "Poppins-Regular.ttf"]] }], [poppins]);
+
+  // The project's other ways to a font of the lock file.
+  const unused = project(t, "", [{}]);
+  writeFileSync(join(unused, "index.ts"), 'import { registerRoot } from "remotion";\nregisterRoot(() => null);\n');
+  assert.deepEqual((await bundled(unused)).assets, [], "a lock file alone brings nothing in");
+  for (const [what, line] of [["an import", 'import "./fonts/0/400-normal.ttf";'], ["a url()", 'import "./fonts.css";']] as const) {
+    writeFileSync(join(unused, "fonts.css"), '@font-face { font-family: "T"; src: url("./fonts/0/400-normal.ttf"); }');
+    writeFileSync(join(unused, "index.ts"), `${line}\nimport { registerRoot } from "remotion";\nregisterRoot(() => null);\n`);
+    assert.deepEqual((await bundled(unused)).assets.map(({ path }) => path), ["fonts/0/400-normal.ttf", "fonts/0/OFL.txt"], what);
+  }
 });
