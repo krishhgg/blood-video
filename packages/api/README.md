@@ -122,7 +122,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 
 | Name | Supported |
 | --- | --- |
-| `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`. Not `calculateMetadata` or `lazyComponent`. `schema` is not applied, with a warning. |
+| `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`, [`calculateMetadata`](#calculate-metadata). Not `lazyComponent`. `schema` is not applied, with a warning. |
 | `Still`, `Folder` | Like `Composition`, always with one frame at 1 fps. A folder only checks its name. |
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `loop`, `layout`, `style`, `className`, `width`, `height`. Not `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
@@ -337,6 +337,23 @@ It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first 
 
 It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one, and names the npm package or the project as the one that caused it. The text of the error stays as it was. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
 
+<a id="calculate-metadata"></a>**`calculateMetadata()` runs once for a render**, apart from the frames, as [documented](https://www.remotion.dev/docs/calculate-metadata). The host does it in three steps:
+
+1. The list says `calculates: true` for each composition that has such a function. Its numbers may be missing or wrong until step 2, but other mistakes are there already.
+2. Ask for the list again with the id: `compositions({ props, composition })`. Only this function runs. The entry then has the final numbers and `metadata`, a text for step 3. If the entry has an error, there is no `metadata`, and nothing can be rendered. This also works for a composition without the function.
+3. Give that text to each context that makes frames, as `bloodVideo.metadata`, before the bundle runs. It must be another context than that of step 2, because the function may leave something in a module. A frame of a composition that calculates is an error without it (BV3004).
+
+`overrides` in step 2 is an object such as `{ width: 1080 }`, for options of a command. They win over what the function returns, as documented. If the first entry of the list has no `id`, it holds problems of the whole project. In step 2 it can also hold only warnings, which no frame tells again.
+
+What the function gets and what counts:
+
+- `props` are the input props over the `defaultProps`, one level deep. `abortSignal` never aborts, because nothing changes the props during a render. `isRendering` is `true`.
+- Returned `props` take the place of all others. They may hold what JSON holds, and dates, `Map` and `Set`. Anything else is an error that names the place. `getInputProps()` still gives the input props.
+- `useVideoConfig()` shows `defaultCodec`, `defaultOutName` and the other four fields for the format. The render command does not follow them, so each is a warning. A field that nobody knows is a warning too.
+- A promise may wait for timers for 30 seconds of its own clock, which costs no real time. `delayRender()` works as in a component.
+- `Date.now()` and `Math.random()` are errors as in a frame. If the time follows the video, it is that of the first frame, so two renders give the same film.
+- **Not recorded yet, so decided by us:** `null` or a value that is no object as a result is an error. So are `null` in a field, and another length than one frame for a `<Still>`.
+
 <a id="input-props"></a>**`bloodVideo.inputProps` gives the props of the render before the bundle loads**, so that `getInputProps()` also works at the top of a module, as in Remotion.
 
 - It is the JSON text of an object: what the user passed to the render, without any `defaultProps`. If the user passed nothing, it is `"{}"`. Anything else is a TypeError when the bundle loads.
@@ -348,7 +365,7 @@ It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before
 **Any other host** uses the global `bloodVideo`:
 
 1. Run the bundle in a context of its own, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.
-2. Call `start({ kind: "list", props })` or `start({ kind: "frame", composition, props, frame })`. `props` is the JSON text of an object, and anything else is a TypeError. Only a list may leave it out. Every field is read once.
+2. Call `start({ kind: "list", props, composition, overrides })` or `start({ kind: "frame", composition, props, frame })`. `props` is the JSON text of an object, and anything else is a TypeError. Only a list may leave it out. `composition` and `overrides`, also the JSON text of an object, are for [`calculateMetadata()`](#calculate-metadata). Every field is read once.
 3. Run the promise jobs until there are none, then call `poll()`.
 4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for. `poll()` may be called again only after at least one of the listed fonts has an answer. One at a time is fine. Calling it on a timer while a file is still being read is a mistake: with no new answer, the request fails with BV4002. A font keeps its `id`, so a later request for it can be answered without reading the file again.
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.

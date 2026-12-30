@@ -2,7 +2,7 @@
 import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
-import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
+import { calculationOf, type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
@@ -11,11 +11,13 @@ import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
-import { listKey } from "./text.ts";
+import { calculate, type Calculating, finishMetadata } from "./metadata.ts";
+import { listKey, objectText } from "./text.ts";
 import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
 /** `props` is a JSON object. */
-export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
+/** With `composition`, the calculateMetadata() of that one runs too. `overrides` is a JSON object with numbers that win over it. */
+export type Request = { kind: "list"; props?: string; composition?: string; overrides?: string } | { kind: "frame"; composition: string; props: string; frame: number };
 
 export type Result =
   /** Run the engine's promise jobs, settle the fonts, and call poll() again. */
@@ -56,6 +58,8 @@ let loaded = false;
 let leaving = false;
 /** The host has been given fonts, and has not settled any of them yet. */
 let unanswered = false;
+/** The calculateMetadata() that this list was asked for, once it has begun. */
+let calculating: Calculating | null = null;
 /** How often the listeners for events of the page were called in this frame. */
 let calls = 0;
 /** Before the last call. */
@@ -194,6 +198,7 @@ function start(given: Request): void {
   thrown = null;
   unanswered = false;
   done = null;
+  calculating = null;
   stillLoading ||= !loaded && pendingFonts().length > 0;
   if (order !== null && (next.kind === "list" || mounted?.key !== keyOf(next) || next.frame <= order.frame)) {
     throw new Error("The time follows the video, so the frames of one composition have to come in order. Load the bundle again to go back.");
@@ -205,8 +210,9 @@ function start(given: Request): void {
 /** Reads each field once. A getter could give the check one value and the frame another. */
 function copyOf(given: Request): Request {
   if (given.kind === "list") {
-    const { props } = given;
-    return props === undefined ? { kind: "list" } : { kind: "list", props };
+    const { props, composition, overrides } = given;
+    if (composition !== undefined && typeof composition !== "string") throw new TypeError("The composition of a list must be a text");
+    return { kind: "list", ...(props !== undefined && { props }), ...(composition !== undefined && { composition }), ...(overrides !== undefined && { overrides: objectText(overrides, "The overrides of a list") }) };
   }
   const { composition, props, frame } = given;
   return { kind: "frame", composition, props, frame };
@@ -359,7 +365,7 @@ function poll(): Result {
   // While a component is loading, React commits nothing, keeps the last frame, or shows the fallback of a <Suspense>.
   const isLoading = commitCount() === mounted.commits || mounted.mount.isWaiting() || (request.kind === "frame" && tops.some((stage) => stage.props["frame"] !== wanted));
   const fonts = pendingFonts();
-  const on = [...openHolds(), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : [])];
+  const on = [...openHolds(), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : []), ...(calculating?.state === "runs" ? [calculating.name] : [])];
   // Whatever React has just done may have started a promise.
   if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) frameStillWaits();
@@ -374,11 +380,30 @@ function poll(): Result {
     return poll();
   }
   if (on.length > 0) {
-    return fail(...on.map((name) => problem("neverContinued", name, "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers", "Call continueRender() with the handle, also after an error.")));
+    return fail(...on.map((name) => problem("neverContinued", name, "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers", name === calculating?.name ? "Check that every promise in it is settled, also after an error." : "Call continueRender() with the handle, also after an error.")));
   }
 
   if (request.kind === "list") {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
+    const { composition } = request;
+    if (calculating === null) {
+      const same = compositions.filter(({ id }) => id === composition);
+      const asked = same.length === 1 && !same[0]!.diagnostics.some(({ severity }) => severity === "error") ? calculationOf(same[0]!) : undefined;
+      if (asked !== undefined) {
+        calculating = calculate({ ...asked, inputProps: parse(request.props ?? inputProps ?? "{}") as Record<string, unknown>, overrides: parse(request.overrides ?? "{}") as Record<string, unknown> });
+        return waiting([calculating.name], []);
+      }
+    } else if (calculating.state === "threw") {
+      const { name, value: error, asked } = calculating;
+      thrown = { error };
+      if (refusalOf(error) !== null) return fail();
+      return fail(missingBrowserPart(error) ?? problem("badComposition", name, `it threw an error: ${errorText(error)}`, "", asked.source));
+    } else {
+      const at = compositions.findIndex(({ id }) => id === composition);
+      const { calculates: _, ...info } = compositions[at]!;
+      const { numbers, text, diagnostics: found } = finishMetadata(calculating);
+      compositions[at] = { ...info, ...numbers, ...(text !== null && { metadata: text }), diagnostics: [...info.diagnostics, ...found] };
+    }
     finished = true;
     for (const found of mounted.mount.removedProblems()) addNew(diagnostics, found);
     diagnostics.push(...dropTimers());

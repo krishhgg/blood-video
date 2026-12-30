@@ -96,7 +96,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time, a random number, or what a listener for `resize` has counted. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
-| BV3010 | Composition missing or not valid, or its id is there twice. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
+| BV3010 | Composition missing or not valid, or its id is there twice. Also a `calculateMetadata()` that throws or returns something that is not valid. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
