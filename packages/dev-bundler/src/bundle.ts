@@ -27,6 +27,7 @@ import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
+import { Tailwind, type UsedTailwind } from "./tailwind.ts";
 import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
@@ -74,9 +75,12 @@ export type BundleResult =
       inputs: BundleInput[];
       assets: Asset[];
       react: { bundled: string; project: string | null };
+      /** Each version of Tailwind that has compiled a stylesheet. */
+      tailwind: UsedTailwind[];
     })
   | (Report & { ok: false });
 
+const TAILWIND_PLUGIN = "blood-video-tailwind";
 /** Namespace for our own code and React. Their real location must not reach the output. */
 const OWN = "blood-video";
 const RESOLVING = Symbol("already in our resolver");
@@ -148,6 +152,7 @@ interface Context {
   fonts: LockedFamily[];
   /** The files that esbuild loaded as a part of the bundle, by absolute path. It reads files with settings too. */
   loaded: Set<string>;
+  tailwind: Tailwind;
 }
 
 const TAILWIND = {
@@ -239,6 +244,7 @@ function redirects(context: Context): esbuild.Plugin {
 
       // Tailwind 4 starts with an import. Its reset is plain CSS.
       build.onResolve({ filter: /^tailwindcss(\/|$)/ }, ({ path, kind }) =>
+        // Tailwind 4 never gets here, because its sheets are compiled whole.
         kind === "import-rule" && !/^tailwindcss\/preflight(\.css)?$/.test(path) ? failure({ ...TAILWIND, feature: `@import "${path}"` }) : undefined,
       );
 
@@ -404,28 +410,30 @@ async function hasJsx(path: string, code: string): Promise<boolean> {
 }
 
 /** The first place in a stylesheet that only Tailwind understands. */
-function tailwindSource(root: string, input: string): Diagnostic[] {
+function tailwindSource({ root, tailwind }: Context, input: string): Diagnostic[] {
+  if (tailwind.has(realPath(resolve(root, input)))) return [];
   const css = readFileSync(resolve(root, input), "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
   const directive = locate(input, css, /@(tailwind|theme|apply|source|utility|variant|custom-variant|plugin|config|reference)\b/);
   return directive ? [problem(TAILWIND.code, directive.found, TAILWIND.message, TAILWIND.fix, directive.at)] : [];
 }
 
 /** Tailwind and its plugins accept more than CSS. So a file for Tailwind is not reported as wrong CSS: it has to be compiled first. */
-function withTailwindErrors(root: string, errors: readonly Diagnostic[]): Diagnostic[] {
+function withTailwindErrors(context: Context, errors: readonly Diagnostic[]): Diagnostic[] {
   const files = new Set(errors.flatMap(({ code, source }) => (code === CODES.invalidCode && source?.file.endsWith(".css") && isOnDisk(source.file) ? [source.file] : [])));
-  const found = new Map([...files].flatMap((file) => tailwindSource(root, file).map((one): [string, Diagnostic] => [file, one])));
+  const found = new Map([...files].flatMap((file) => tailwindSource(context, file).map((one): [string, Diagnostic] => [file, one])));
   return [...errors.filter(({ code, source }) => code !== CODES.invalidCode || !found.has(source?.file ?? "")), ...found.values()];
 }
 
 /** Things esbuild accepts in silence and that would change or break the video. */
-async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
+async function silentProblems(context: Context, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
+  const { root } = context;
   const problems: Diagnostic[] = [];
   for (const input of Object.keys(inputs).sort(byText)) {
     if (input.startsWith(`${OWN}:`) || !isOnDisk(input)) continue;
     const file = resolve(root, input);
 
     if (input.endsWith(".css")) {
-      problems.push(...tailwindSource(root, input));
+      problems.push(...tailwindSource(context, input));
     } else if (/\.[jt]sx?$/.test(input)) {
       const code = readFileSync(file, "utf8");
       const classic = locate(input, code, /@jsxRuntime\s+classic\b/);
@@ -610,11 +618,17 @@ function isAboutCode({ root, loaded }: Context, { id, location }: esbuild.Messag
   return !/^(tsconfig|package)\.json/.test(id) && !/\.json$/i.test(location.file) && loaded.has(resolve(root, location.file));
 }
 
+/** esbuild gives the place in the CSS that Tailwind made. The author has another file. */
+function diagnosticOf(context: Context, message: esbuild.Message, severity: Diagnostic["severity"]): Diagnostic {
+  const found = fromEsbuild(message, severity, isAboutCode(context, message));
+  return found.source === null || message.pluginName === TAILWIND_PLUGIN ? found : { ...found, source: context.tailwind.placeOf(found.source) };
+}
+
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
 function failures(context: Context, error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
   const { errors } = error as Partial<esbuild.BuildFailure>;
   if (!Array.isArray(errors) || errors.length === 0) throw error;
-  return errors.map((message) => fromEsbuild(correct(message), "error", isAboutCode(context, message)));
+  return errors.map((message) => diagnosticOf(context, correct(message), "error"));
 }
 
 /** Whether the tsconfig asks for strict mode. It may do so through a file that it extends, so esbuild has to say. */
@@ -772,7 +786,7 @@ function inputPath(source: string, inputs: esbuild.Metafile["inputs"]): string |
  * in any path and any text, also under the name of a file that is in the bundle. So the texts are compared as well.
  * What is not from this build becomes null, and its code has no known place. The project itself is fine, so this is no error.
  */
-function withoutForeignSources({ root, assets }: Context, map: string, inputs: esbuild.Metafile["inputs"]): string {
+function withoutForeignSources({ root, assets, tailwind }: Context, map: string, inputs: esbuild.Metafile["inputs"]): string {
   const payload = JSON.parse(map) as SourceMapPayload;
   const { sources, sourcesContent = [], names } = payload;
   // Programs count the bytes that are not UTF-8 in different ways.
@@ -785,7 +799,7 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
       const url = source.slice("dataurl:".length);
       return text === dataText(url) && carriesMap(url) === false;
     }
-    const path = inputPath(source, inputs);
+    const path = inputPath(source, inputs) ?? tailwind.sheet(source);
     if (path === null) return false;
     if (path.startsWith(`${OWN}:`) || (text === "" && Object.hasOwn(inputs, `(disabled):${path}`))) return true;
     const file = resolve(root, path);
@@ -885,7 +899,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const { ignored, publicFolders, usualPublicFolder } = await readConfig(root);
   const lock = readFontLock(root);
-  const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
+  const styleAssets: Import[] = [];
+  const loaded = new Set<string>();
+  const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING) };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
   const settings = [...ofConfig, ...lock.problems];
@@ -934,6 +950,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           "unsupported-jsx-comment": "error",
         },
         plugins: [
+          // Before the others, which read the file as it is on disk.
+          { name: TAILWIND_PLUGIN, setup: (build) => build.onLoad({ filter: /\.css$/i, namespace: "file" }, ({ path, suffix }) => {
+              context.loaded.add(path);
+              return suffix === "" ? context.tailwind.load(build, path) : undefined;
+            }) },
           ...plugins,
           {
             name: "blood-video-setup",
@@ -977,7 +998,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       first = outputOf(second);
     }
   } catch (error) {
-    return fail(...withTailwindErrors(root, failures(context, error, (message) => withoutMark(root, message))).map((found) => explainMissing(root, found)), ...settings);
+    return fail(...withTailwindErrors(context, failures(context, error, (message) => withoutMark(root, message))).map((found) => explainMissing(root, found)), ...settings);
   }
 
   // The parts of react-dom are made up here.
@@ -994,7 +1015,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       if (!envPlaces.has(key) || isOwn(found.source.file)) envPlaces.set(key, { ...place, source: found.source });
       return [];
     }
-    const diagnostic = fromEsbuild(withoutMark(root, message), "warning", isAboutCode(context, message));
+    const diagnostic = diagnosticOf(context, withoutMark(root, message), "warning");
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");
     if (fromDependency && message.id === "import-is-undefined" && diagnostic.code === CODES.suspiciousCode) return [];
@@ -1011,7 +1032,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...envWarnings(envPlaces.values()),
-    ...(await silentProblems(root, built.metafile.inputs)),
+    ...(await silentProblems(context, built.metafile.inputs)),
     ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
@@ -1073,5 +1094,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     inputs,
     assets,
     react,
+    tailwind: context.tailwind.used,
   };
 }

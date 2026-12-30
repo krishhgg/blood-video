@@ -72,6 +72,7 @@ if (args === "help") {
       const project = result.react.project ?? "none";
       console.log(`Wrote ${Object.keys(result.files).join(", ")} to ${outFolder}`);
       console.log(`React ${result.react.bundled} (project has ${project}), ${result.inputs.length} source files, ${result.assets.length} assets`);
+      for (const { version, from } of result.tailwind) console.log(`Tailwind ${version}, ${from === "project" ? "as the project has it" : "from Blood Video, because the project has no version 4"}`);
       console.log(`Made with the temporary development bundler (${result.bundler.engine}). A Blood bundler replaces it before release.`);
     }
   }

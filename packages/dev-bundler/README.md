@@ -107,6 +107,29 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 - Video and audio: `.webm`, `.mov`, `.mp4`, `.mp3`, `.wav`, `.aac`, `.m4a`
 - Fonts: `.woff`, `.woff2`, `.otf`, `.ttf`, `.eot`
 
+## Tailwind
+
+A stylesheet for Tailwind 4 is compiled, so a project needs no step before. It is one if it, or a sheet that it imports, has `@import "tailwindcss"` or a directive such as `@theme` or `@apply`. All sheets that it imports become one, as with Tailwind's own command.
+
+- **Which version:** the `tailwindcss` that the project has installed, if it is a finished version 4, because its author sees that one. Otherwise ours, 4.3.5. The command prints which one it was. Compared with 4.0.0, 4.0.8, 4.0.17, 4.1.0, 4.1.5, 4.1.18, 4.2.0, 4.3.0 and 4.3.5.
+- **The installed package runs in the bundler, with all rights of the process.** It is the only code of a project that does. No other code of the project runs, so `@plugin` and `@config` are an error, BV1013.
+- **Only that one package is used.** Tailwind finds classes with a native program, and this bundler with its own code. It may find words that are no classes, and then a rule is in `styles.css` that nothing uses. It has found every word that Tailwind 4.3.5 finds, in 609 source files and 160,000 random texts.
+- **Rules that nothing can read are left out.** For a word such as `[state=open]:flex` Tailwind writes a rule whose selector is no CSS. A browser ignores it, so it is no error here. Such a mistake in a stylesheet of the project is still BV1017.
+- **Errors name the line of the project's own stylesheet.** Tailwind 4.0 does not say where a rule comes from, so there it is the line that imports Tailwind.
+
+These files are searched for classes, as Tailwind does:
+
+| Files | Why |
+| --- | --- |
+| All files below the project root | Tailwind starts in the folder where its command runs. With `source("../src")` it is that folder, and with `source(none)` none |
+| Those that `@source` names, also in `node_modules` | A folder outside the project needs `--also-read` |
+
+These are left out, unless a line of `@source` says otherwise: `node_modules` and `.git`, what `@source not` names, and what the `.gitignore` of the project names by a plain name, a path or an ending such as `*.log`. Other lines of `.gitignore`, and such files in folders below, are not followed. So more files can be searched than by Tailwind, but not fewer. Stylesheets, lock files, `.env` files, pictures, fonts, sound and video are not searched.
+
+**A file of the bundle is not searched because it is in the bundle.** A package in `node_modules` has no rules in Tailwind either unless `@source` names it, and with them the picture would be another one. A class that is put together while the video runs, such as `` `p-[${size}px]` ``, has no rule either, as in Tailwind. It stays on the element.
+
+A remote `@import` moves to the start of the sheet, because it counts only there. Stylesheets for Tailwind 3 are BV1013.
+
 ## Diagnostics
 
 The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
@@ -124,7 +147,6 @@ The public folder is always `public/`. If the config sets another one with `setP
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place. That is about scripts. A source map in a stylesheet is never followed.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
-- Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.
