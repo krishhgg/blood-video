@@ -93,6 +93,7 @@ export function needsPage(found: readonly Diagnostic[]): boolean {
 // Problems met while project code runs. A project can catch the error that refuse() throws, so the record is what counts.
 let noted: Diagnostic[] = [];
 export const note = (found: Diagnostic): void => append(noted, found);
+export const notedNeedsPage = (): boolean => needsPage(noted);
 export function takeNoted(): Diagnostic[] {
   const taken = noted;
   noted = [];

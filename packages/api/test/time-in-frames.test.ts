@@ -254,17 +254,19 @@ test("a host hears it from a module that needs the page, also if the project can
     const offer = `globalThis.asked = 0; globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++${more} };`;
     try {
       await viewer(await load(realm, `${offer}\n${script}`))("One", 0);
-    } catch {
-      realm.run("globalThis.explain?.(globalThis.failure)");
+    } catch (error) {
+      return `${realm.run("asked")} ${String(error)}`;
     }
     return realm.run("asked");
   };
-  assert.equal(await seen("try { document.body.scrollTop; } catch {}"), "1");
-  assert.equal(await seen("const looked = typeof window;"), "0");
-  const connected = ", connect() {}, onFailedLoad: (explain) => void (globalThis.explain = explain)";
-  const FAILS = (text: string) => `try { ${text} } catch (error) { globalThis.failure = error; throw error; }`;
-  assert.equal(await seen(FAILS("document.body.nodeName;"), connected), "1");
-  assert.equal(await seen(FAILS("throw new Error('own');"), connected), "0");
+  assert.deepEqual([await seen("try { document.body.scrollTop; } catch {}"), await seen("const looked = typeof window;")], ["1", "0"]);
+  // Such a host has to hear it without a call of explain(), and the error keeps its text.
+  const connected = ", connect() {}, onFailedLoad() {}";
+  assert.match(await seen("document.body.scrollTop;", connected), /^1 Refusal: document\.body: /);
+  assert.match(await seen("innerWidth;", connected), /^1 ReferenceError: innerWidth is not defined$/);
+  assert.match(await seen("try { document.body.scrollTop; } catch {} throw new Error('own');", connected), /^1 Error: own$/);
+  assert.match(await seen("throw new Error('own');", connected), /^0 Error: own$/);
+  assert.match(await seen("(1).toLocaleString();", connected), /^0 Refusal: Number/);
 });
 
 test("without the host's word, the time is an error as before", async () => {
