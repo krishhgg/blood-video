@@ -567,6 +567,32 @@ test "gradients have ordered stops" {
     assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
 }
 
+test "a mask has two parts, and each is closed before the next" {
+    let shade = Command.PushLayer { opacity: 0.5 }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([.PushMask, .UseMask, .PopMask], "ok"), ([.PushMask, .PushMask, .UseMask, .PopMask, .UseMask, .PushMask, .UseMask, .PopMask, .PopMask], "ok")
+        ([.PushMask, .PopMask], "pop does not match the last push"), ([.UseMask, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, .UseMask, .PopMask], "pop does not match the last push")
+        ([.PushMask, shade.clone(), .UseMask, .PopLayer, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, shade, .PopMask, .PopLayer], "pop does not match the last push")
+        ([.PushMask], "a push has no pop"), ([.PushMask, .UseMask], "a push has no pop")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "filters have functions with amounts in range" {
+    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
+    assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
+    let bad = [Filter.Brightness { amount: -0.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }, .Blur { deviation: -0.1 }, .DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: -0.1, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } }]
+    for f in bad { assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 1.0 }, f] }, .PopFilter])? == "the amount of a filter is out of range" }
+    let shadow = Filter.DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: 1.0, color: Color { r: 0.6, g: 0.0, b: 0.0, a: 0.5 } }
+    assert list_verdict([], [.PushFilter { functions: [shadow] }, .PopFilter])? == "colour is not premultiplied, or is outside 0 to 1"
+    let grey = Command.PushFilter { functions: [.Grayscale { amount: 1.0 }] }
+    assert list_verdict([], [grey.clone(), .PopLayer])? == "pop does not match the last push"
+    // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
+    let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
+    assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
+    assert reason(display_error(patched(bytes, 38, 6))) == "unknown filter function"
+}
+
 test "opacity and colours are in range everywhere" {
     let why = "colour is not premultiplied, or is outside 0 to 1"
     assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"

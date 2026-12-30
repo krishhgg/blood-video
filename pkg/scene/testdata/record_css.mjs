@@ -122,6 +122,7 @@ for (const word of special) {
   for (const value of [word, word.toUpperCase(), `${word} Foo`, `Foo ${word}`, `${word}, Arial`, `Arial, ${word}`, `Arial, ${word} Foo`, `"${word}"`, `"${word}" Foo`]) cases.set(`font-family\t${value}`, ["font-family", value]);
 }
 for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"]]) cases.set(`${name}\t${value}`, [name, value]);
+const here = state;
 // The other parts of a background, and all of them together.
 const share = () => pick([`${number()}px`, `${number()}%`, "0", "auto", "2em", "calc(10% - 3px)"]);
 const picture = () => pick(["none", "linear-gradient(red, blue)"]);
@@ -150,6 +151,24 @@ for (const [name, make] of [["background", cut], ["background-clip", () => some(
     const value = make();
     cases.set(`${name}\t${value}`, [name, value]);
   }
+}
+// Each of these two parts was added at the end once. Both go on from the same place, so their values stay the same.
+state = here;
+for (let i = 0; i < 40; i++) {
+  const amounts = () => some(0, 2, () => pick([number(), number(), percent(), length()]), pick([" ", ", "]));
+  const value = some(1, 3, () => `${pick(["brightness", "grayscale", "saturate", "GrayScale"])}(${amounts()})`, pick([" ", " ", "", ", "]));
+  cases.set(`filter\t${value}`, ["filter", value]);
+}
+for (let i = 0; i < 60; i++) {
+  const lengths = () => some(1, 4, () => pick([length(), length(), number()]), " ");
+  const blur = () => `blur(${some(0, 1, length, " ")})`;
+  const shadow = () => `drop-shadow(${pick([() => lengths(), () => `${lengths()} ${color()}`, () => `${color()} ${lengths()}`])()})`;
+  const value = some(1, 3, () => pick([blur, shadow, shadow])(), pick([" ", " ", ", "]));
+  cases.set(`filter\t${value}`, ["filter", value]);
+}
+for (const name of ["mask-image", "-webkit-mask-image", "mask"]) for (let i = 0; i < 20; i++) {
+  const value = pick(["none", kinds["background-image"](), kinds["background-image"](), kinds["background-image"]()]);
+  cases.set(`${name}\t${value}`, [name, value]);
 }
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);

@@ -84,6 +84,11 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
         "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
         "transform" => to.transform = mix_transforms(a.transform, b.transform, p)?,
+        // A browser has values between them.
+        "filter" | "mask" | "mask-image" => {
+            if a.filters != b.filters && name == "filter" || a.mask != b.mask && name.starts_with("mask") { fail BadValue {} }
+            copy_value(name, a, mut to)?
+        },
         "transform-origin" => {
             to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
@@ -104,7 +109,7 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue 
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was.
-        if has_stop(s, old) { fail BadValue {} }
+        if has_stop(s.gradient, old) || has_stop(s.mask, old) || has_drop(s.filters, old) { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }

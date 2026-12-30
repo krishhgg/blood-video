@@ -154,7 +154,7 @@ test "what an animation cannot do is reported" {
         ["${d.code} ${d.feature}" for d in found.list]
     }
     assert reports("@keyframes a { to { font-size: 40px } }", "animation: a 1s") == ["BV2006 @keyframes a: font-size"]
-    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: a 1s") == ["BV2006 @keyframes a { filter: blur(3px) } (1.css:1)"]
+    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: a 1s") == ["BV2006 @keyframes a: filter"]
     assert reports("@keyframes a { to { --x: 1 } }", "animation: a 1s") == ["BV2006 @keyframes a { --x: 1 } (1.css:1)"]
     assert reports("@keyframes a { from { transform: rotate(9deg) } to { transform: scale(2) } }", "animation: a 1s") == ["BV2006 @keyframes a: transform"]
     assert reports("@media (hover) { @keyframes a { to { top: 0 } } }", "animation: a 1s") == ["BV2006 @keyframes a"]

@@ -312,6 +312,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
     if a.transform != b.transform { out.push("transform") }
+    if a.filters != b.filters { out.push("filter") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }
     out
 }

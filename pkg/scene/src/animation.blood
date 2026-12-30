@@ -146,8 +146,9 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
     if now.is_there {
         for name in names {
             // Also where the value at this moment does nothing.
-            if name == "opacity" || name == "transform" { s.is_lifted = true }
-            if name == "transform" { s.holds_children = true }
+            let moves = name == "transform" || name == "filter"
+            if name == "opacity" || moves { s.is_lifted = true }
+            if moves { s.holds_children = true }
         }
     }
     let .Some(p) = now.at else { return }
