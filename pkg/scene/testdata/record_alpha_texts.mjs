@@ -11,14 +11,14 @@ let state = 78;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
 const forms = [(a) => `rgba(0, 0, 0, ${a})`, (a) => `rgb(0 0 0 / ${a})`, (a) => `hsla(0, 0%, 0%, ${a})`, (a) => `hsl(0 0% 0% / ${a})`, (a) => `hwb(0 0% 100% / ${a})`];
 const colors = [];
-for (const form of forms) for (const [unit, scale] of [["", 1], ["%", 100]]) {
+for (const calc of [false, true]) for (const form of forms) for (const [unit, scale] of [["", 1], ["%", 100]]) {
   for (let i = 0; i < 100; ) {
     const border = (Math.floor(random() * 255) + 0.5) / 255;
     const away = random() < 0.1 ? 0 : (random() < 0.5 ? -1 : 1) * 10 ** -(5 + random() * 7);
     const alpha = (border + away) * scale;
     const text = random() < 0.5 ? String(alpha) : alpha.toFixed(3 + Math.floor(random() * 13));
     if (text.includes("e")) continue;
-    colors.push(form(text + unit));
+    colors.push(form(calc ? `calc(${text}${unit})` : text + unit));
     i++;
   }
 }

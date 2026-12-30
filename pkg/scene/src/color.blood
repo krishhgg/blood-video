@@ -196,7 +196,8 @@ priv fn amount_product(mut v: Values, origin: Option<Origin>, depth: u64) -> Amo
 
 /// Chromium multiplies some alphas by 255 with 32 bits. This is the same number, or if that leads to another step of 255, one on the
 /// right side of the border between the two. The second value says whether `getComputedStyle` can name another step than the
-/// one that is painted, which it does if the product is less than 0.00003 below a border.
+/// one that is painted. In the recording that was seen up to 0.00003 below a border. Where it ends is not known, so everything up to
+/// 0.0001 below a border counts as unsure.
 priv fn alpha_in_32_bits(share: f64) -> (f64, bool) {
     let product = (share.to_f32() * 255.0f32).to_f64()
     let exact = share.to_f32().to_f64() * 255.0
@@ -255,8 +256,9 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
             if p.unit == .Angle { fail BadValue {} }
             let share = std.f64.clamp(if p.unit == .Percent { p.n / 100.0 } else { p.n }, 0.0, 1.0)
             // Recorded, see `testdata/alpha-texts.tsv`.
-            if start.is_some() || name == "color" || !is_srgb(space) { .Some(share) } else if letters != "hwb" && p.unit != .Percent {
-                .Some(std.f64.clamp(cut ?? share, 0.0, 1.0))
+            // A `calc()` is no single number, so nothing of it is cut.
+            if start.is_some() || name == "color" || !is_srgb(space) { .Some(share) } else if letters != "hwb" && p.unit != .Percent && cut is .Some(c) {
+                .Some(std.f64.clamp(c, 0.0, 1.0))
             } else if letters == "rgb" && commas { .Some(share) } else {
                 let (near, unsure) = alpha_in_32_bits(share)
                 is_unsure = unsure

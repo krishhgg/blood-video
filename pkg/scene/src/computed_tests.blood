@@ -189,8 +189,9 @@ test "an alpha with many digits becomes the step of Chromium, in the picture and
             if got.starts_with("no: ") { refused += 1 } else if got != p[2] { wrong.push("$line $got") }
         }
         assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
-        // Those whose product with 32 bits is less than 0.0001 below a border. Counted apart from this code.
-        assert all == 1000 && refused == 206
+        // Those whose product with 32 bits is less than 0.0001 below a border, counted apart from this code, and all 1,000 with a `calc()`,
+        // because a text is only given for plain numbers.
+        assert all == 2000 && refused == 206 + 1000
     }
 }
 
