@@ -8,7 +8,7 @@ import { elementOf, elementOfNode, reporting, searchHead } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { ruleAnswer, timeFollowsVideo } from "./host.ts";
 import { note, problem, refuse } from "./problem.ts";
-import { HostElement, HostText, wrote } from "./tree.ts";
+import { HostElement, HostText, NO_NODES, wrote } from "./tree.ts";
 
 const FIX = "Return the elements from the component instead.";
 const NOT_HERE = "only what is needed to put a <style> there is supported";
@@ -16,11 +16,15 @@ const NOT_HERE = "only what is needed to put a <style> there is supported";
 const [SHEET, RULES, INSERT, DELETE] = [["sh", "eet"], ["css", "Rules"], ["insert", "Rule"], ["delete", "Rule"]].map((parts) => parts.join("")) as [string, string, string, string];
 /** The longest rule that is asked about. */
 const LONGEST = 65_536;
+/** How many rules all of them may have together. The renderer reads each one again in every frame. The number is our own choice. */
+const MOST = 20_000;
 
 interface Made {
   readonly node: HostElement;
   /** The text nodes in it. */
   texts: HostText[];
+  /** The text of all of them, for the renderer. */
+  joined: HostText;
   /** What insertRule() has given, for as long as it is in the page and its text stays. */
   rules: HostText[];
   /** The sheet that the project sees. A new text makes a new one. */
@@ -53,7 +57,9 @@ export function headToSend(): HostElement | null {
   shownHead.children = inHead.map((one) => {
     const shown = one.shown!;
     shown.content = one.node.content;
-    shown.children = one.rules.length > 0 ? [...one.rules] : one.texts;
+    // All text nodes are one text for a browser: a rule may begin in one and end in the next.
+    one.joined.text = textIn(one);
+    shown.children = one.rules.length > 0 ? [...one.rules] : isBlank(one.joined.text) ? NO_NODES : [one.joined];
     return shown;
   });
   return shownHead;
@@ -61,11 +67,10 @@ export function headToSend(): HostElement | null {
 /** For a new page of the same bundle. The packages know which rules they have given, so the rules stay, but the renderer gets them again. */
 export function sendHeadAgain(): void {
   shownHead = null;
-  const again = (texts: readonly HostText[]) => texts.map(({ text }) => new HostText(text));
   for (const one of inHead) {
     one.shown = new HostElement("style", {});
-    one.rules = again(one.rules);
-    for (const text of one.texts) [text.id, text.sent] = [0, null];
+    one.rules = one.rules.map(({ text }) => new HostText(text));
+    one.joined = new HostText("");
   }
 }
 
@@ -133,6 +138,7 @@ function sheetOf(one: Made): object {
       const own = rules(`${INSERT}()`);
       if (at > own.length) throw outside(at, own.length);
       check(rule, report);
+      if (inHead.reduce((sum, other) => sum + other.rules.length, 0) >= MOST) report(`${INSERT}()`, `more than ${MOST} rules in document.head are not supported`, "A style that gets a new value in every frame leaves a rule behind each time. Use the style prop for such values.");
       own.splice(at, 0, new HostText(rule));
       changed();
       return at;
@@ -161,7 +167,7 @@ interface StyleParts {
 }
 /** What the element of a made <style> has beside the parts of all elements. */
 export function stylePartsOf(node: HostElement, report: (part: string, why?: string, fix?: string) => never): StyleParts {
-  const one: Made = { node, texts: [], rules: [], live: null, shown: null };
+  const one: Made = { node, texts: [], joined: new HostText(""), rules: [], live: null, shown: null };
   made.set(node, one);
   const nodes = new Map<HostText, object>();
   const appendChild = (value: unknown): unknown => {
@@ -236,8 +242,7 @@ function put(value: unknown, before: unknown, method: string): unknown {
   inHead = [...inHead.slice(0, at), one, ...inHead.slice(at)];
   one.node.isInHead = true;
   one.shown = new HostElement("style", {});
-  // Sent under new numbers, because the renderer may know the old ones as gone.
-  one.texts.forEach((text) => ([text.id, text.sent] = [0, null]));
+  one.joined = new HostText(""); // Sent under a new number, because the renderer knows the old one as gone.
   changed();
   return value;
 }

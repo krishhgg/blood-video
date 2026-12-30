@@ -49,6 +49,7 @@ const script = await project({
       code: ({ code }) => { useEffect(() => codes[code](), []); return <p />; },
       empty: () => { useEffect(() => { document.head.appendChild(document.createElement("style")); }, []); return <p />; },
       text: () => { const f = useCurrentFrame(); const text = useRef(null); useEffect(() => { if (text.current === null) { const s = document.createElement("style"); s.textContent = " "; document.head.appendChild(s); text.current = s.firstChild; } text.current.data = \`p { width: \${f}px }\`; }); return <p />; },
+      split: () => { useEffect(() => { const s = document.createElement("style"); for (const part of ["p { wid", "th: 1px } i {", "}"]) s.appendChild(document.createTextNode(part)); document.head.appendChild(s); }, []); return <p />; },
       inBody: () => { useInsertionEffect(() => once("p { width: 1px }")); return <><style>{"p { width: 2px }"}</style><p /></>; },
       computed: () => { const ref = useRef(null); useInsertionEffect(() => once("p { opacity: 0.5 }")); useEffect(() => void getComputedStyle(ref.current).opacity, []); return <p ref={ref} />; },
     };
@@ -59,6 +60,7 @@ const script = await project({
       bodyStyle: () => document.body.appendChild(document.createElement("style")), first: () => style().sheet.cssRules[0], replace: () => style().sheet.replaceSync("a{}"), disabled: () => { style().sheet.disabled = true; }, child: () => style().appendChild(document.createElement("b")),
       count: () => { const s = style(); s.textContent = "a{} b{}"; return s.sheet.cssRules.length; }, mixed: () => { const s = style(); s.textContent = "a{} b{}"; s.sheet.insertRule("i{}", 0); }, old: () => { const s = style(); const old = s.sheet; s.textContent = " "; old.insertRule("i{}", 0); },
       type: () => { const s = style(); s.setAttribute("type", "text/less"); return s.sheet; }, search: () => document.head.querySelector("style"), meta: () => document.head.querySelector('meta[name="viewport"]'), not: () => document.querySelector("style[data-a]:not(.b)"),
+      many: () => { const s = style().sheet; for (let i = 0; i <= 20000; i++) s.insertRule("a{}", i); },
       caught: () => { try { document.head.appendChild(document.createElement("link")); } catch {} },
     };
     registerRoot(() => <>{Object.entries({ ...scenes, ...own }).map(([id, component]) => <Composition key={id} id={id} component={component} width={6} height={4} fps={30} durationInFrames={60} />)}</>);
@@ -169,7 +171,7 @@ test("everything else of the head and of a sheet is an error with its name", asy
   const names: Record<string, string> = {
     div: "BV3007 document.head.appendChild", script: "BV3007 document.head.appendChild", text: "BV3007 document.head.appendChild", caught: "BV3007 document.head.appendChild", firstChild: "BV3007 document.head.firstChild", html: "BV3007 document.head.innerHTML", append: "BV3007 document.head.append",
     bodyText: "BV3007 document.body.appendChild", bodyStyle: "BV3007 document.body.appendChild", first: "BV3007 style.sheet.cssRules.0", replace: "BV3006 style.sheet.replaceSync", disabled: "BV3006 style.sheet.disabled", child: "BV3006 style ref: appendChild()",
-    count: "BV3006 style.sheet.cssRules.length", mixed: "BV3006 style.sheet.insertRule()", old: "BV3006 style.sheet.insertRule()", type: "BV3006 style ref: sheet",
+    count: "BV3006 style.sheet.cssRules.length", mixed: "BV3006 style.sheet.insertRule()", old: "BV3006 style.sheet.insertRule()", many: "BV3006 style.sheet.insertRule()", type: "BV3006 style ref: sheet",
     search: 'BV3007 document.head.querySelector("style")', meta: 'BV3007 document.head.querySelector("meta[name=\\"viewport\\"]")', not: 'BV3007 document.querySelector("style[data-a]:not(.b)")',
   };
   for (const [code, name] of Object.entries(names)) assert.deepEqual((await show("code", { props: { code } })).said, [name], code);
@@ -178,6 +180,31 @@ test("everything else of the head and of a sheet is an error with its name", asy
 test("a <style> without a rule is not sent, and one with a text is", async () => {
   assert.deepEqual((await show("empty")).tree.map(({ tag }) => tag), ["p"]);
   assert.deepEqual(stylesOf((await show("text", { frame: 3 })).tree), [{ attributes: [], rules: ["p { width: 3px }"] }]);
+  // One text, as in a browser.
+  assert.deepEqual(stylesOf((await show("split")).tree), [{ attributes: [], rules: ["p { width: 1px } i {}"] }]);
+});
+
+/** What the renderer takes for a sign that code may make style sheets, and other ways to make one. Each is an error here, so nothing is lost without a word. `XSLTProcessor` is not among them: Chrome 161 has none (src/window-names.ts). */
+const WAYS: Record<string, string> = {
+  "document.styleSheets": "document.styleSheets[0]", "document.adoptedStyleSheets": "document.adoptedStyleSheets", "writing it": "document.adoptedStyleSheets = []", "a sheet of its own": "new CSSStyleSheet()", "its replaceSync": "new CSSStyleSheet().replaceSync('a{}')",
+  "document.write": "document.write('<style>')", "DOMParser": "new DOMParser().parseFromString('<style>', 'text/html')", "a range": "document.createRange().createContextualFragment('<style>')", "Document.parseHTMLUnsafe": "Document.parseHTMLUnsafe('<style>')",
+  "execCommand": "document.execCommand('insertHTML')", "innerHTML": "ref.innerHTML = '<style>'", "outerHTML": "ref.outerHTML = '<style>'", "insertAdjacentHTML": "ref.insertAdjacentHTML('beforeend', '<style>')", "setHTML": "ref.setHTML('<style>')", "setHTMLUnsafe": "ref.setHTMLUnsafe('<style>')",
+  "a style in an element": "ref.appendChild(document.createElement('style'))", "append": "ref.append(document.createElement('style'))", "a style in the body": "document.body.appendChild(document.createElement('style'))", "a link": "document.head.appendChild(document.createElement('link'))", "the html element": "document.documentElement.appendChild(document.createElement('style'))",
+  "a shadow root": "ref.attachShadow({ mode: 'open' })", "a rule": "sheet().cssRules[0].style", "item": "sheet().cssRules.item(0)", "selectorText": "sheet().cssRules[0].selectorText = 'b'", "rules": "sheet().rules", "addRule": "sheet().addRule('a', 'b')", "removeRule": "sheet().removeRule(0)", "disabled": "sheet().disabled = true", "media": "sheet().media.mediaText = 'print'",
+  "disabled on the element": "style().disabled = true", "media on the element": "style().media = 'print'", "text of the element": "style().innerText = 'a{}'", "its html": "style().innerHTML = 'a{}'", "the head by its tag": "document.getElementsByTagName('head')[0]", "the head by a search": "document.querySelector('head')", "a style by its tag": "document.getElementsByTagName('style')",
+  "a clone": "style().cloneNode()",
+};
+test("every other way to make a style sheet is an error, also if the package catches it", async () => {
+  const code = await project({ "index.tsx": `
+    // @ts-nocheck
+    import { useEffect, useRef } from "react"; import { Composition, registerRoot } from "remotion";
+    const style = () => { const s = document.createElement("style"); document.head.appendChild(s); return s; }; const sheet = () => { const { sheet } = style(); sheet.insertRule("a{}"); return sheet; };
+    const ways = { ${Object.entries(WAYS).map(([name, way]) => `${JSON.stringify(name)}: (ref) => ${way.includes(" = ") ? `{ ${way}; }` : way}`).join(", ")} };
+    registerRoot(() => <Composition id="a" component={({ way }) => { const ref = useRef(null); useEffect(() => { try { ways[way](ref.current); } catch {} }, []); return <p ref={ref} />; }} width={6} height={4} fps={30} durationInFrames={2} />);
+  ` });
+  const quiet: string[] = [];
+  for (const way of Object.keys(WAYS)) if ((await show("a", { code, props: { way } })).said.length === 0) quiet.push(way);
+  assert.deepEqual(quiet, []);
 });
 
 test("it comes before a <style> of a component", async () => {
