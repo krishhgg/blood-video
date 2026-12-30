@@ -108,7 +108,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3009 | Nothing is left that could finish the frame |
 | BV3010 | Composition missing or not valid, or its id is there twice. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
-| BV3012 | HTML text as content |
+| BV3012 | HTML text as content, except in a `<style>` |
 | BV3013 | Component that changes its state without end |
 | BV3014 | Timer still running when the frame was complete |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |

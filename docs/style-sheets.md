@@ -119,6 +119,17 @@ Rules such as `*`, `div` or `body > div` also match the page in which a video is
 
 Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`. Every rule of the project wins against these two, except in an `@layer`. This is recorded for both: the page acts as if it had one sheet without a layer before those of the project.
 
+## `<style>` in the video
+
+A `<style>` in a component is a style sheet for the frames in which it is mounted. It comes after all sheets that the project imports, and several count in the order of the elements. It can change `html` and `body` too, and its `@layer`s share one order with the others. This is recorded from the output of version 4.0.550. React's `dangerouslySetInnerHTML` works for this tag only, and its value is the text.
+
+- **Every frame reads it again**, and nothing is kept. On top of the times below, this took 0.06 ms with Tailwind CSS as the imported sheet, 0.6 ms with Bootstrap and 1.8 ms with Bulma, most of it for copying the rules of that sheet.
+- **`media`** works as `@media` does, and is reported with BV2012 if it is *not known*. With a `type` other than `text/css` the text is no style sheet.
+- **BV3021** reports `href` together with `precedence`, because React moves such an element out of the video, where it stays for later frames. A plain `<style>` does not have this problem. It also reports `title` and `disabled`, which can turn the sheet off.
+- **`@font-face`** in a `<style>` loads no font. A text that needs the font is reported with BV4004, and BV4001 stands for a rule whose name another loaded font has.
+
+In reports the first one is named `<style>`, the second one `<style> 2`.
+
 ## Limits
 
 | Limit | Error |
@@ -148,9 +159,11 @@ For every tree the tests also compare the answers of the index with those withou
 
 `conditions.jsonl` there has 100 pages with several style sheets full of `@layer`, `@media` and `@supports`. Four longer runs with 3,000 pages each had no difference in 57,826 elements. 2,405 more had a report instead, mostly because of an `@media (hover: hover)` in them. 1,475 pages were left out, because such a report was about the elements around the video. Since `font` is among the properties, two runs with 3,000 pages each had no difference in 30,000 elements.
 
+`embedded.jsonl` has 100 pages of the same kind, where some of the sheets are `<style>` elements among the others. Two longer runs with 3,000 pages each, one of them recorded on Linux x86-64, had no difference in 23,179 elements. 1,640 more had a report, and 1,462 pages were left out as above.
+
 `conditions.mjs` in `pkg/css/testdata` makes random conditions, also wrong ones, in windows of five sizes. `conditions.jsonl` has 1,200. Two longer runs with 80,000 had no wrong answer, and 15% were *not known*.
 
-The browser ran on Linux arm64. On Linux x86-64 it gave the same `cascade.jsonl`, `variables.jsonl`, `conditions.jsonl` (both), `names.blood` and `supports.blood`, byte for byte, and our answers had no difference in 20,000 more conditions and 7,226 more elements. The rules of public packages were compared on arm64 only.
+The browser ran on Linux arm64. On Linux x86-64 it gave the same `cascade.jsonl`, `variables.jsonl`, `embedded.jsonl`, `conditions.jsonl` (both), `names.blood` and `supports.blood`, byte for byte, and our answers had no difference in 20,000 more conditions and 7,226 more elements. The rules of public packages were compared on arm64 only.
 
 ## Time and memory
 
