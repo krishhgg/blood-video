@@ -13,7 +13,7 @@ import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromE
 import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
-import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
+import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { cssLoaderOf, loaderOf, readable, readableCss } from "./loader.ts";
@@ -78,10 +78,13 @@ export type BundleResult =
 /** Namespace for our own code and React. Their real location must not reach the output. */
 const OWN = "blood-video";
 const RESOLVING = Symbol("already in our resolver");
+/** Marks an import that uses a file which another package turns off for browsers. */
+const TURNED_ON = Symbol("used, not turned off");
 const BANNER = "/* Blood Video development bundle, made with esbuild. A Blood bundler replaces this step before release. */";
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const CSS = /\.css$/;
+const CSS_URL = /^data:text\/css[;,]/;
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 
@@ -633,22 +636,46 @@ async function looseFiles({ root, own }: Context, inputs: esbuild.Metafile["inpu
 /**
  * Gives esbuild the readable() text of the files where that is another one. Not in the first build: a plugin is not told
  * when a package turns a file off for browsers, and the file would get its contents back. That build says which files these are.
+ * Only a style sheet can be told apart by its import. The lost "type" of a file that a plugin resolves means nothing for it.
  */
-function readableFiles(root: string, inputs: esbuild.Metafile["inputs"]): esbuild.Plugin | null {
+function readableFiles(context: Context, inputs: esbuild.Metafile["inputs"]): esbuild.Plugin | null {
+  const { root } = context;
+  const { nameOf } = inputNamesOf(context);
   const files = new Map<string, string>();
-  for (const input of Object.keys(inputs)) {
-    if (input.startsWith(`${OWN}:`) || !isOnDisk(input) || !(CODE.test(input) || CSS.test(input)) || Object.hasOwn(inputs, `(disabled):${input}`)) continue;
+  const turnedOff = new Set<string>();
+  const urls = new Map<string, string>();
+  for (const [input, { imports }] of Object.entries(inputs)) {
+    for (const { original = "" } of imports) {
+      const text = CSS_URL.test(original) ? readDataText(original) : "";
+      if (readableCss(text) !== text) urls.set(original, readableCss(text));
+    }
+    const isCss = CSS.test(input);
+    const isTurnedOff = Object.hasOwn(inputs, `(disabled):${input}`);
+    if (isOwn(input) || !isOnDisk(input) || !(CODE.test(input) || isCss) || (isTurnedOff && !isCss)) continue;
     const code = readFileSync(resolve(root, input), "utf8");
-    const text = CSS.test(input) ? readableCss(code) : readable(code);
-    if (text !== code) files.set(resolve(root, input), text);
+    const text = isCss ? readableCss(code) : readable(code);
+    if (text === code) continue;
+    files.set(resolve(root, input), text);
+    if (isTurnedOff) turnedOff.add(input);
   }
-  if (files.size === 0) return null;
+  if (files.size === 0 && urls.size === 0) return null;
   return {
     name: "blood-video-readable",
     setup(build) {
-      build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|css)$/, namespace: "file" }, ({ path }) => {
+      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData, with: attributes }) => {
+        const found = pluginData === RESOLVING ? undefined : inputs[nameOf(namespace, importer)]?.imports.find((one) => one.original === path && one.kind === kind);
+        if (found === undefined || !turnedOff.has(found.path)) return undefined;
+        const { errors, warnings: _, ...target } = await build.resolve(path, { kind, importer, namespace, resolveDir, with: attributes, pluginData: RESOLVING });
+        return errors.length > 0 ? { errors } : { ...target, pluginData: TURNED_ON };
+      });
+      build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|css)$/, namespace: "file" }, ({ path, pluginData }) => {
         const contents = files.get(path);
-        return contents === undefined ? undefined : { contents, loader: CSS.test(path) ? cssLoaderOf(path) : loaderOf(path) };
+        if (contents === undefined || (pluginData !== TURNED_ON && turnedOff.has(nameOf("file", path)))) return undefined;
+        return { contents, loader: CSS.test(path) ? cssLoaderOf(path) : loaderOf(path) };
+      });
+      build.onLoad({ filter: CSS_URL, namespace: "dataurl" }, ({ path }) => {
+        const contents = urls.get(path);
+        return contents === undefined ? undefined : { contents, loader: "css" };
       });
     },
   };
@@ -736,7 +763,7 @@ function inputPath(source: string, inputs: esbuild.Metafile["inputs"]): string |
 }
 
 /**
- * esbuild follows the source map of a file that readableFiles() has to leave alone, and of a data: URL. Such a map can bring
+ * esbuild follows the source map of a script that readableFiles() has to leave alone, and of one in a data: URL. Such a map can bring
  * in any path and any text, also under the name of a file that is in the bundle. So the texts are compared as well.
  * What is not from this build becomes null, and its code has no known place. The project itself is fine, so this is no error.
  */
@@ -768,10 +795,24 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
   return JSON.stringify({ ...payload, sources: kept(sources), sourcesContent: kept(sourcesContent), names: names.map(() => "") });
 }
 
-/** The map of the style sheet has no texts. The name of a data: URL is its whole text, so it is left out. */
-function withoutTexts(map: string): string {
+/**
+ * The source as the map of the style sheet may have it. The name of a data: URL is its whole text. A path that leads out of the
+ * project can hold private names. For a linked package it is replaced by the one in node_modules, if that is the same file.
+ */
+function sourceInProject(root: string, source: string | null): string | null {
+  const path = source === null ? null : sourcePath(source);
+  if (source === null || path === null) return null;
+  const file = resolve(root, path);
+  if (isInside(root, file)) return source;
+  const start = source.lastIndexOf("/node_modules/") + 1;
+  const linked = resolve(root, sourcePath(source.slice(start)) ?? "");
+  return start > 0 && existsSync(linked) && realPath(linked) === realPath(file) ? source.slice(start) : null;
+}
+
+/** The map of the style sheet has no texts and no names. A place in the map can have the number of a name, so the list keeps its length. */
+function withoutTexts(root: string, map: string): string {
   const { version, sources, names, mappings } = JSON.parse(map) as SourceMapPayload;
-  return JSON.stringify({ version, sources: sources.map((source) => (source?.startsWith("dataurl:") ? null : source)), names, mappings });
+  return JSON.stringify({ version, sources: sources.map((source) => sourceInProject(root, source)), names: names.map(() => ""), mappings });
 }
 
 const major = (version: string) => version.split(".")[0];
@@ -976,13 +1017,13 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
-  const cleaner = readableFiles(root, built.metafile.inputs);
+  const cleaner = readableFiles(context, built.metafile.inputs);
   const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
   const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error)));
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, styles, starts, sizes } = output;
-  const stylesMap = withoutTexts(withoutForeignSources(context, output.stylesMap, built.metafile.inputs));
+  const stylesMap = withoutTexts(root, withoutForeignSources(context, output.stylesMap, built.metafile.inputs));
   const map = withoutForeignSources(context, output.map, built.metafile.inputs);
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));
   // Each build may keep or drop other files, so only the last one can say what the script imports.
