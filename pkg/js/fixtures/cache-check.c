@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../c/bv_test.h"
 #include "../c/host.h"
@@ -27,6 +28,15 @@ static pthread_barrier_t start;
         if (!(condition)) { \
             fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
             __atomic_fetch_add(&failures, 1, __ATOMIC_RELAXED); \
+        } \
+    } while (0)
+
+/* Without one of the threads, the others would wait at the barrier for ever. So this ends the process at once. */
+#define REQUIRE(condition) \
+    do { \
+        if (!(condition)) { \
+            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+            _exit(1); \
         } \
     } while (0)
 
@@ -65,9 +75,9 @@ static void load_at_once(bool close_meanwhile) {
     pthread_t threads[THREADS];
     cache = compile();
     __atomic_store_n(&loaded, 0, __ATOMIC_RELAXED);
-    CHECK(pthread_barrier_init(&start, NULL, THREADS + 1) == 0);
+    REQUIRE(pthread_barrier_init(&start, NULL, THREADS + 1) == 0);
     for (int i = 0; i < THREADS; i++) {
-        CHECK(pthread_create(&threads[i], NULL, load_and_render, NULL) == 0);
+        REQUIRE(pthread_create(&threads[i], NULL, load_and_render, NULL) == 0);
     }
     pthread_barrier_wait(&start);
     if (close_meanwhile) {

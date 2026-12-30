@@ -104,3 +104,19 @@ test("neither does an error from a clean-up function while the tree is dropped",
   assert.equal(result.status, "frame");
   assert.deepEqual([replayer.apply(result.bytes).tree(), result.diagnostics], [shown, []]);
 });
+
+test("if the next tree throws too, its error is the one that is reported, and nothing keeps either", async () => {
+  await frame(host, "Scene", 7);
+  assert.equal(await left(), 5, "the tree that is shown is there");
+  throws.add("clean-up").add("render");
+  const failed = await ask(host, { kind: "frame", composition: "Scene", props: '{"other":3}', frame: 7 });
+  assert.deepEqual([...throws], ["render"], "both were thrown");
+  throws.clear();
+  assert.equal(failed.status, "failed");
+  const messages = failed.diagnostics.map(({ message }) => message).join();
+  for (const text of [messages, failed.stack ?? ""]) {
+    assert.match(text, /in a render/);
+    assert.doesNotMatch(text, /in a clean-up/);
+  }
+  assert.equal(await left(), 0);
+});

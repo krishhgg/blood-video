@@ -72,7 +72,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 **How large real code is:** we bundled 94 small projects with React, not minified. The middle one has 0.8 MB and the second largest 1.6 MB. The largest has 12.0 MB, because it contains every language and theme of shiki. For such a bundle, raise `max_source_bytes` in the runtime that compiles.
 
-**Give runtimes that load a cache a small `max_source_bytes`.** `rt.load(cache)` parses nothing, so the size of the bundle does not matter there. The limit then only counts for `eval` and `new Function`. We suggest 256 KiB (`262144`). We ran the 94 projects and 84 bundles with one npm package each, four frames of every composition. Only four of them parsed any code while they ran, and the longest text had 1,934 bytes. Not every bundle got through all its frames, and other options of a package can make longer texts. With this limit, eight runtimes that parsed the worst code below at the same time took 0.51 GB together, measured on x86-64 Linux. With 8 MiB each it would be about 18 GB, calculated.
+**Give runtimes that load a cache a small `max_source_bytes`.** `rt.load(cache)` parses nothing, so the size of the bundle does not matter there. The limit then only counts for `eval` and `new Function`. We suggest 256 KiB (`262144`). We ran the 94 projects and 84 bundles with one npm package each, four frames of every composition. Only four of them parsed any code while they ran, and the longest text had 1,934 bytes. Not every bundle got through all its frames, and other options of a package can make longer texts. With this limit, eight runtimes that parsed the worst code below at the same time took 0.51 GB together, measured on arm64 Linux. With 8 MiB each it would be about 18 GB, calculated.
 
 **One block can go over the limit, by its rounding.** The limit is compared with the size that the engine asks for. What counts as in use is the size that the system gives, which is rounded up. So the last block before the limit can end a little beyond it, and then nothing more fits until something is freed. How much that is depends on the system:
 
@@ -92,13 +92,13 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 Compiling eleven real bundles of 1.2 to 12 MB, with writing the cache, took 9 to 12 bytes for each byte of source. There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
-The parser cannot be interrupted either, so `run_limit_ms` does not see it. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+**`run_limit_ms` cannot interrupt the parser.** Its time counts, but the limit is only checked while JavaScript runs. So a call can take much longer than the limit, and it may fail only after the parser is done. The parser's time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
 
 **A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
 
 ## Projects from strangers
 
-**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. Neither `memory_limit_bytes` nor `run_limit_ms` stops [the parser](#memory). The limits of this package stop mistakes, not attacks.
+**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. Neither `memory_limit_bytes` nor `run_limit_ms` can stop [the parser](#memory). The limits of this package stop mistakes, not attacks.
 
 QuickJS-ng has open reports of memory faults that JavaScript can cause:
 
