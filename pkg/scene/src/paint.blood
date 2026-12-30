@@ -353,10 +353,10 @@ fn Painter.solid(p: Painter, at: u64) -> [f64; 16] {
 /// The space around a box, if its parent leaves it in one.
 fn Painter.space_around(p: Painter, at: u64) -> Option<Solid> { if at != 0 && is_deep(p.boxes[p.parents[at]].style) { p.space } else { .None } }
 
-/// Whether a box without a transform shows its back, together with all that is in it.
+/// Whether a box without a place of its own in the space shows its back, together with all that is in it.
 fn Painter.is_turned_away(p: Painter, at: u64) -> bool {
     let s = p.boxes[at].style
-    s.hides_back && s.transform.is_empty() && p.space_around(at) is .Some(o) && shows_back(o.m)
+    s.hides_back && s.transform.is_empty() && !is_deep(s) && p.space_around(at) is .Some(o) && shows_back(o.m)
 }
 
 /// Opens a box that is in a space, or has a transform with a depth.

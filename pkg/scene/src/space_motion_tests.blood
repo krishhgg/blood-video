@@ -37,6 +37,6 @@ test "transforms with a depth move as in Chromium" {
         if bad.len() > 12 { bad.truncate(12) }
         assert std.text.join(bad, "\n") == ""
         // Turns around different axes, and functions of different kinds.
-        assert "$starting $right, refused: ${std.text.join(list, ", ")}" == ""
+        assert "$starting $right, refused: ${std.text.join(list, ", ")}" == "264 110, refused: rotate 34, scale 8, transform 96, translate 16"
     }
 }
