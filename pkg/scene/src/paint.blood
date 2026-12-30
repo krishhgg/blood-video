@@ -947,7 +947,7 @@ fn Painter.open_mask(mut p: Painter, at: u64) {
         } else {
             problem = .Some(("two masks are supported only if each has one colour, fully opaque or fully clear, and `mask-composite` is `exclude`, `subtract` or `intersect`", "Use one gradient, or two such masks."))
         }
-        p.rings.push(OpenRing { start, clips, problem, is_round: p.shape(at).radii != SQUARE_RADII })
+        p.rings.push(OpenRing { start, clips, problem, is_round: p.shape(at).radii != SQUARE_RADII && p.commands.len() > start + 1 })
     } else {
         if layer_of(s.mask_layers.clips, 0, .Border) != .Border || layer_of(s.mask_layers.origins, 0, .Border) != .Border { p.refuse(at, "mask-clip", "a mask in another box than the border box is supported only with two masks", "Remove it.") }
         if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(first, square(p.shape(at)), x, y, w, h)) }
@@ -974,7 +974,9 @@ fn Painter.draw_ring(mut p: Painter, at: u64, left: [bool; 3]) -> Option<(str, s
     }
     if p.placed[at].width <= 0 || p.placed[at].height <= 0 { return problem }
     let inner = p.mask_shape(at, end)
-    if outer.radii != SQUARE_RADII && !p.has_even_ring(at, end) {
+    // Without a border and a padding nothing is left, and an empty mask is right everywhere.
+    if inner.rect == outer.rect { return .None }
+    if outer.radii != SQUARE_RADII && !p.has_even_ring(at, from, end) {
         return .Some(("two masks are supported on round corners only if all sides have the same width in whole pixels, and the curves fit into the box", "Give the `padding` or the `border` the same number of whole pixels on all sides, and use a radius that fits into the box."))
     }
     p.commands.push(.FillRing { outer, inner, color: BLACK })
@@ -991,9 +993,11 @@ fn Painter.mask_shape(p: Painter, at: u64, part: u64) -> bvideo.contract.Rounded
     less(p.shape(at), std.f64.max(y.to_f64() - top, 0.0), std.f64.max(left + width - (x + w).to_f64(), 0.0), std.f64.max(top + height - (y + h).to_f64(), 0.0), std.f64.max(x.to_f64() - left, 0.0))
 }
 
-/// Whether the ring up to this part has the same width on all sides, and curves that fit into the box.
-fn Painter.has_even_ring(p: Painter, at: u64, part: u64) -> bool {
+/// Whether the ring from one part to another has the same width on all sides, and curves that fit into the box.
+fn Painter.has_even_ring(p: Painter, at: u64, from: u64, part: u64) -> bool {
     let (b, i) = (p.placed[at].border, if part == 1 { Edges {} } else { p.placed[at].padding })
+    // The outer edge of a ring that begins inside of the border has corners of its own.
+    if from == 1 && [b.right, b.bottom, b.left].any({ side => side != b.top }) { return false }
     let sides = [b.top + i.top, b.right + i.right, b.bottom + i.bottom, b.left + i.left]
     // Recorded: with a padding of 1.5 px the corners are up to 183 of 255 off, and with 1 to 3 px up to 40.
     if sides[0] % PX != 0 || !sides.all({ side => side == sides[0] }) { return false }
@@ -1011,7 +1015,7 @@ fn Painter.close_mask(mut p: Painter, at: u64) {
     while p.commands[use] != .UseMask { use += 1 }
     if p.commands[use..].any({ c => is_drawing(c) }) {
         if problem is .Some((why, fix)) { p.refuse(at, "mask", why, fix) } else if is_round {
-            p.found.warning("BV5013", "mask", "the round corners of a ring that two masks cut out may differ: single pixels there can be lighter or darker", p.boxes[at].source.clone(), "Compare the corners, or use a `border` in one colour.")
+            p.found.warning("BV5013", "mask", "two masks cut a shape with round corners out of this element, so the picture may differ. Look at the corners: single pixels there can be lighter or darker", p.boxes[at].source.clone(), "Compare the corners, or use a `border` in one colour.")
         }
     } else {
         // With nothing in it, a mask changes nothing, and nobody has to know about it.
