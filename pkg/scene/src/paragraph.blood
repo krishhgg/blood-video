@@ -308,6 +308,16 @@ priv fn times_size(n: f64, size: f64) -> i64 {
     if size == 0.0 { 0 } else { units(share.to_f64() / 100.0) }
 }
 
+/// What `lh` is, in pixels: CSS Values and Units 4, section 5.1.1. Recorded in `testdata/lh.tsv`: a line height that
+/// is a number is cut to whole 1/64 px first, as for the line itself, and a length is not.
+fn TextStyle.line(t: TextStyle) -> Option<f64> {
+    match t.line_height {
+        .Normal => .None,
+        .Times(n) => .Some(times_size(n, t.letter_size()).to_f64() / PX.to_f64()),
+        .Px(px) => .Some(px),
+    }
+}
+
 /// Units of `font` in one of layout.
 priv const UNIT: i64 = 1024
 

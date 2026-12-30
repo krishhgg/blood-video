@@ -41,6 +41,12 @@ pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units }
 /// Whether one of the units counts from the size of a container.
 fn Values.asks_container(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit, .. } && unit.starts_with("cq") }) }
 
+/// Whether one of the units counts from the `line-height`.
+fn Values.asks_line(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit: "lh", .. } }) }
+
+/// Whether a value may have the unit `lh`. It can also find other words with these letters.
+fn may_ask_line(value: str) -> bool { value.lower().contains("lh") }
+
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }
 priv fn is_name(b: u8) -> bool { is_name_start(b) || is_digit(b) || b == '-' }

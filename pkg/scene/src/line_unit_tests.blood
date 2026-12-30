@@ -1,0 +1,47 @@
+/// The unit `lh` against what Chromium computes, in `testdata/lh.tsv`.
+namespace bvideo.scene
+
+test "lh is the line height of the element, as in Chromium" {
+    provide { std.sys.Host } {
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/lh.tsv")?.lines() {
+            let p = line.split("\t")
+            let (s, codes) = innermost([p[0].clone(), p[1].clone()])?
+            let got = match p[2] {
+                "letter-spacing" => s.text.letter_spacing,
+                "font-size" => s.text.size,
+                name => match if name == "width" { s.width } else { s.height } {
+                    .Set(.Px(px)) => units(px).to_f64() / 64.0,
+                    _ => -1.0,
+                },
+            }
+            let wanted = std.num.parse_f64(p[3].replace("px", ""))?
+            // Chromium prints six digits.
+            let is_same = codes == "" && (got - wanted).abs() <= wanted.abs() * 0.000006
+            assert "$line: ${if is_same { "" } else { "$got $codes" }}" == "$line: "
+            count += 1
+        }
+        assert count == 621
+    }
+}
+
+test "lh is refused where the line height is not known" {
+    for own in ["height: 1lh", "line-height: normal; height: 1lh", "line-height: 2lh", "font-size: 1lh", "line-height: 20px; height: 1rlh"] {
+        assert "$own: ${std.text.join(refusals(own), " ")}" == "$own: BV2002"
+    }
+    // The page has no line height, but the element has.
+    assert refusals("height: 1lh; line-height: 20px") == []
+}
+
+/// The codes for one element with this style, half a second into this style sheet.
+priv fn codes_later(sheet: str, style: str) -> str fails { BadScene } { innermost([style.clone()], sheet, .Some(500.0))?.1 }
+
+test "lh does not follow a line height that is animated" {
+    let own = "animation: a 1s linear; line-height: 20px"
+    assert codes_later("@keyframes a { from { line-height: 10px } to { line-height: 30px } }", own)? == ""
+    assert codes_later("@keyframes a { from { line-height: 10px } to { line-height: 30px } }", "$own; height: 1lh")? == "BV2006"
+    assert codes_later("@keyframes a { from { line-height: 10px; height: 1lh } }", own)? == "BV2006"
+    assert codes_later("@keyframes a { from { height: 1lh } to { height: 3lh } }", own)? == ""
+    let (s, _) = innermost([own.clone()], "@keyframes a { from { height: 1lh } to { height: 3lh } }", .Some(500.0))?
+    assert s.height == .Set(.Px(40.0))
+}
