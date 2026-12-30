@@ -143,6 +143,7 @@ static const char *const BUNDLES[] = {
     "bloodVideo.onFailedLoad((e) => ({ diagnostics: [{ message: e.message + ' \\u4e2d' }], explained: e instanceof TypeError })); Promise.reject(1); setTimeout(() => {}, 5); throw new TypeError('at the top')",
     "bloodVideo.onFailedLoad(async (e) => { throw e }); queueMicrotask(() => { throw 'in a job' })",
     "bloodVideo.onFailedLoad(() => { throw 1 }); throw undefined",
+    "const given = bloodVideo.inputProps; delete globalThis.bloodVideo.inputProps; bloodVideo.onFrame(() => Uint8Array.from(given, (c) => c.charCodeAt(0)))",
     "syntax error",
     "",
     "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
@@ -216,15 +217,24 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     if (cache) {
         fail_at = failing;
     }
-    int32_t rc = cache ? bvjs_load(host, cache) : load(host, source);
+    const uint8_t *props = bytes(PROPS);
+    size_t props_len = sizeof PROPS - 1;
+    int32_t rc = bvjs_set_input_props(host, props, props_len);
+    if (rc != BVJS_OK && !(cache == 0 && rc == BVJS_FAILED)) { /* If compiling has failed, loading says so too. */
+        record(run, host, rc);
+        CHECK(rc == BVJS_OUT_OF_MEMORY || rc == BVJS_EXCEPTION); /* for lack of memory */
+        bvjs_cache_close(cache);
+        fail_at = 0;
+        bvjs_close(host);
+        return true;
+    }
+    rc = cache ? bvjs_load(host, cache) : load(host, source);
     bvjs_cache_close(cache); /* The runtime goes on without it. */
     record(run, host, rc);
     if (rc != BVJS_OK) {
         record(run, host, bvjs_load_problems(host));
     }
     CHECK(bvjs_load_problems(host) == BVJS_FAILED); /* only once, and only after a failed load */
-    const uint8_t *props = bytes(PROPS);
-    size_t props_len = sizeof PROPS - 1;
     for (uint32_t frame = 0; frame < 2 && rc == BVJS_OK; frame++) {
         rc = bvjs_render(host, frame, frame * 1000.0 / 30.0);
         record(run, host, rc);

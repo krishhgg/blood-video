@@ -93,6 +93,7 @@ typedef struct Host {
     bool timers_spin;
     bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
+    bool load_began; /* so it is too late for bvjs_set_input_props */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
     uint64_t seed;
@@ -1247,6 +1248,24 @@ static int32_t end_load(Host *h, JSValue result) {
     return end_turn(h, rc);
 }
 
+int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+    Host *h = host_of(handle);
+    int32_t rc = begin_call(h);
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    if (h->load_began) {
+        return set_error(h, BVJS_BAD_INPUT, "the input props must be given before the bundle is loaded");
+    }
+    JSContext *ctx = h->ctx;
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue api = JS_GetPropertyStr(ctx, global, "bloodVideo"); /* No bundle has run yet, so it is ours. */
+    JS_FreeValue(ctx, global);
+    int done = set_property(ctx, api, "inputProps", JS_NewStringLen(ctx, props_len > 0 ? (const char *)props : "", props_len));
+    JS_FreeValue(ctx, api);
+    return finish(h, done);
+}
+
 int32_t bvjs_load(uint64_t handle, uint64_t id) {
     Host *h = host_of(handle);
     int32_t rc = begin_call(h);
@@ -1257,6 +1276,7 @@ int32_t bvjs_load(uint64_t handle, uint64_t id) {
     if (!cache) {
         return set_error(h, BVJS_BAD_CACHE, "the cache was closed");
     }
+    h->load_began = true;
     /* max_source_bytes bounds the parser, and nothing is parsed here. */
     begin_turn(h, LOAD_TURN, 0);
     JSValue result = read_cache(h, cache);
@@ -1275,6 +1295,7 @@ int32_t bvjs_load_source(uint64_t handle, const uint8_t *name, size_t name_len, 
     if (source_len > h->limits.source) {
         return refuse_source(h, source_len);
     }
+    h->load_began = true;
     begin_turn(h, LOAD_TURN, 0);
     return end_load(h, eval_source(h, name, name_len, source, source_len, 0));
 }

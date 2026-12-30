@@ -70,6 +70,7 @@ pub shareable extern service Engine {
     fn open(config: RawConfig) -> u64 = "bvjs_open"
     fn close(host: u64) = "bvjs_close"
     fn compile(host: u64, name: [u8], source: [u8], mut cache: u64) -> i32 = "bvjs_compile"
+    fn set_input_props(host: u64, props: [u8]) -> i32 = "bvjs_set_input_props"
     fn load(host: u64, cache: u64) -> i32 = "bvjs_load"
     fn load_source(host: u64, name: [u8], source: [u8]) -> i32 = "bvjs_load_source"
     fn load_problems(host: u64) -> i32 = "bvjs_load_problems"

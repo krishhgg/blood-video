@@ -293,3 +293,45 @@ test "setters of a project do not see the request of a frame, nor its result" {
         assert rt.compositions(r#"{"size":4}"#)? == "[4]"
     }
 }
+
+/// Keeps what it finds while it loads, as a module of a project may.
+const KEEPS_PROPS: str = r#"
+    const given = "inputProps" in bloodVideo ? [typeof bloodVideo.inputProps, bloodVideo.inputProps] : "none";
+    bloodVideo.connect({ compositions: () => [given], evaluate() {}, waitingFor: () => [] })"#
+
+test "a bundle finds the input props while it loads, and several runtimes with other props share one cache" {
+    provide { Engine } {
+        let maker = Runtime.open(Config {})?
+        defer Runtime.close(move maker)
+        let cache = maker.compile("test.js", KEEPS_PROPS)?
+        defer Cache.close(move cache)
+        for (props, found) in [
+            ("{}", r#"[["string","{}"]]"#),
+            (r#"{ "title": "\u0000 中 \ud83d" }"#, r#"[["string","{ \"title\": \"\\u0000 中 \\ud83d\" }"]]"#),
+            ("", r#"[["string",""]]"#), // Only the bundle knows what it takes.
+        ] {
+            let rt = Runtime.open(Config {})?
+            defer Runtime.close(move rt)
+            rt.set_input_props("{\"replaced\":1}")?
+            rt.set_input_props(props)?
+            rt.load(cache)?
+            assert rt.compositions("{}")? == found
+        }
+        let without = open_with(KEEPS_PROPS)?
+        defer Runtime.close(move without)
+        assert without.compositions("{}")? == "[\"none\"]"
+    }
+}
+
+test "input props that come too late are an error, and the runtime goes on" {
+    provide { Engine } {
+        let rt = open_with(KEEPS_PROPS)?
+        defer Runtime.close(move rt)
+        assert try { rt.set_input_props("{}")?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == "the input props must be given before the bundle is loaded"
+        assert rt.compositions("{}")? == "[\"none\"]"
+        let failed = Runtime.open(Config {})?
+        defer Runtime.close(move failed)
+        assert try { failed.load_source("test.js", "throw 1")?; false } catch { Error.Exception { .. } => true, e => fail e }
+        assert try { failed.set_input_props("{}")?; false } catch { Error.Failed => true, e => fail e }
+    }
+}
