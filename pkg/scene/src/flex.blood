@@ -103,7 +103,7 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !(s.width is .Set(.Px(_))) && !has_plain_columns(boxes, at, rows.len(), mut l)? {
         l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width in px, or remove flex-wrap.")
     }
-    if write { write_items(boxes, faces, items, inside, s, main, cross, mut l)? }
+    if write { write_items(boxes, faces, at, items, inside, s, main, cross, mut l)? }
 
     let baseline: Option<i64> = .None
     if !rows.is_empty() { baseline = .Some(first_baseline(boxes, faces, at, items, rows[if s.wrap == .Reverse { rows.len() - 1 } else { 0 }], inside, main, cross, mut l)?) }
@@ -474,7 +474,7 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
     false
 }
 
-priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, items: Vec<Item>, inside: Inside, s: Style, main: i64, cross: i64, mut l: Layout) -> () fails { TooComplex } {
+priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, items: Vec<Item>, inside: Inside, s: Style, main: i64, cross: i64, mut l: Layout) -> () fails { TooComplex } {
     let column = s.direction.column
     for item in items {
         if column && !boxes[item.at].knows_width && has_share_down(boxes, item.at, mut l)? {
@@ -486,6 +486,8 @@ priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, items: Vec<Item>, i
         let across = if s.wrap == .Reverse { cross - item.cross_at - item.cross } else { item.cross_at }
         l.placed[item.at].x = inside.x + if column { across } else { along }
         l.placed[item.at].y = inside.y + if column { along } else { across }
+        let (p, margin) = (l.placed[item.at], margins(boxes[item.at].style, inside.width))
+        fill_to(mut l, at, p.x + p.width + margin.right, p.y + p.height + margin.bottom)
     }
 }
 

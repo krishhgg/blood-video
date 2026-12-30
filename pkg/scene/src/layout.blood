@@ -73,7 +73,16 @@ priv struct Layout {
     columns: Vec<u64>
     /// What is in the boxes that hold text.
     lines: Vec<Lines>
+    /// How far the contents of each box reach to the right and down with their margins, from the top left of its border
+    /// box. Absolute boxes and moves do not count. None if there are none.
+    filled: Vec<Option<(i64, i64)>>
     found: Findings
+}
+
+/// Notes that the contents of a box reach this far.
+priv fn fill_to(mut l: Layout, at: u64, right: i64, bottom: i64) {
+    let (x, y) = l.filled[at] ?? (right, bottom)
+    l.filled[at] = .Some((std.num.max(x, right), std.num.max(y, bottom)))
 }
 
 priv fn spend(mut l: Layout, steps: u64) -> () fails { TooComplex } {
@@ -357,6 +366,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             if s.margin.d == .Auto && free > 0 { left += if s.margin.b == .Auto { free / 2 } else { free } }
             l.placed[child].x = inside.x + left
             l.placed[child].y = inside.y + place
+            fill_to(mut l, at, inside.x + left + done.width + margin.right, inside.y + place + done.height + done.bottom.sum())
         }
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
         if done.last is .Some(b) { last = .Some(inside.y + place + b) }
@@ -389,6 +399,7 @@ pub struct Laid {
     pub placed: Vec<Placed>
     pub lines: Vec<Lines>
     pub found: Findings
+    priv filled: Vec<Option<(i64, i64)>>
     /// How many steps the layout took, see `spend`.
     priv work: u64
 }
@@ -408,7 +419,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], filled: Vec.filled(n, .None)
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
@@ -423,8 +434,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, lines, found, work, .. } = move l
-    Laid { boxes, placed, lines, found, work: most - work }
+    let Layout { placed, lines, found, work, filled, .. } = move l
+    Laid { boxes, placed, lines, found, filled, work: most - work }
 }
 
 /// Where a line starts that leaves `free` empty.

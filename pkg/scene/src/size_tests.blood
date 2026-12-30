@@ -157,3 +157,35 @@ test "nothing is said of what is visible if rounding decides whether two clips t
     // Without a transform the edges are exact, and the clips touch.
     assert sizes.visible(8)? == .Some(.Part(SizeRect { x: 40.0, y: 40.0, width: 0.0, height: 10.0 }))
 }
+
+/// `scrollWidth` and `scrollHeight` of recorded layouts, of three lines each. Gives how many elements were compared, how many
+/// layouts and elements were refused, and what differs.
+priv fn compare_scroll(file: str) -> (u64, u64, u64, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, BadScene } {
+    let fonts = faces()?
+    let lines = std.sys.Fs.read_text(file)?.split("\n")
+    let (count, refused, skipped) = (0u64, 0u64, 0u64)
+    let wrong: Vec<str> = []
+    for i in 0..lines.len() / 3 {
+        let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
+        let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
+        let wanted = lines[3 * i + 1].split(" ")
+        if ids.len() != wanted.len() { wrong.push("$i has ${wanted.len()} elements"); continue }
+        for k in 0..ids.len() {
+            let size = try { sizes.of(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
+            let .Some(ElementSize { scroll: (.Some(width), .Some(height)), .. }) = size else { skipped += 1; continue }
+            count += 1
+            let last = wanted[k].split("|")[5]
+            if "$width,$height" != last { wrong.push("$i $k $width,$height $last") }
+        }
+    }
+    (count, refused, skipped, wrong)
+}
+
+test "the contents of an element are as large as in Chromium" {
+    provide { std.sys.Host } {
+        let (count, refused, skipped, wrong) = compare_scroll("pkg/scene/testdata/scroll.txt")?
+        assert std.text.join(wrong, "\n") == ""
+        assert "$count $refused $skipped" == "2061 12 51"
+    }
+}
