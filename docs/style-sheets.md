@@ -33,7 +33,8 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 | `:disabled`, `:enabled`, `:checked`, `:required`, `:optional`, `:indeterminate`, `:placeholder-shown`, `:in-range` and `:out-of-range` on a `<button>` | yes or no, but `:disabled` and `:enabled` are not known for one in a `<fieldset>` |
 | `:any-link`, `:link` and `:visited` on an `<a>` | `:any-link` is yes with `href`. The other two are known if it starts with `https://`, `mailto:` or `tel:`. A link to the page itself counts as visited. |
 | Other states of form controls, and those of media | no for other elements, otherwise not known |
-| `:has()`, `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:dir()`, `:defined`, `:read-only`, and every other name | not known |
+| `:has()`, `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:defined`, `:read-only`, and every other name | not known |
+| `:dir()` | yes or no, see [Direction](#direction) |
 | `[style]`, and attributes with a namespace such as `xlink:href` | not known |
 
 - **The rest of a selector still counts.** `.a:has(b)` is a clear no for an element without the class.
@@ -41,6 +42,17 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 - **Pseudo-elements:** `Selector.pseudo_element` has the name, and the answer is about the element that it belongs to.
 - **`@namespace`** can change what a tag means. `read` gives it as `Unread`, and the caller has to report it.
 - **Text:** `:empty` is no for an element with any text, even a space. Comments and empty text nodes change nothing.
+
+### Direction
+
+`:dir(ltr)` and `:dir(rtl)` go by the attribute `dir`, never by the property `direction`. All of this is recorded.
+
+- **The element itself, else the nearest one around it, decides**, with `dir="ltr"` or `dir="rtl"` in any case. Without any, it is `ltr`. A wrong value, such as `dir="rlt"`, counts as no attribute.
+- **`dir="auto"` depends on the text**, so the answer is *not known*, also for everything inside that has no `dir` of its own. The same holds for a `<bdi>` without `dir`.
+- **An `<input type="tel">`** without `dir` is `ltr` whatever is around it. A `dir` on an SVG element does nothing.
+- **Other names**, such as `:dir(auto)`, match nothing. Without exactly one name, Chromium drops the rule.
+
+This is only about selectors. In a video, `dir="ltr"` is the only value that an element can have, and every other one is BV3021.
 
 `Index` saves asking every selector for every element. It files each one under an id, a class, a tag or an attribute that its last part needs, and leaves out those that need a mouse and the like. `Matcher.all` gives the selectors that match an element or are not known for it, in the order in which they were added. The answers are the same as those of `Matcher.look`, but take fewer steps of the limit below.
 
@@ -141,6 +153,8 @@ The work for one selector grows with its length and the number of elements that 
 `sheets.jsonl` has the answers for 923 texts, and the tests compare all of them. In longer runs about 130,000 texts had no difference, among them parts of the style sheets of Tailwind CSS, Bootstrap, Bulma and other public packages.
 
 `selectors.mjs` makes random trees with text, comments and SVG, and random selectors with few names, some of them inside each other and some of them damaged. Every rule sets a custom property, and the computed styles of all elements say where Chromium applied it. A second rule with exactly the specificity that we give has to win if it comes later and to lose if it comes first. `selectors.jsonl` has 100 trees with 2,400 rules. Longer runs with about 260,000 rules, among them those of Bootstrap, Bulma, Pico, KaTeX and Tailwind CSS, had no difference.
+
+`directions.jsonl` has 300 random trees with `dir` attributes, right and wrong ones, and 35 ways to write `:dir()`, recorded in Chromium. The tests compare 2,005 of the 2,648 elements, and the other 643 depend on their text.
 
 For every tree the tests also compare the answers of the index with those without it.
 

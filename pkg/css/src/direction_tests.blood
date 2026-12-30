@@ -1,0 +1,55 @@
+namespace bvideo.css
+
+/// A tree, or a selector on three elements. See record_directions.mjs.
+@derive(std.Json)
+priv struct DirectionCase { nodes: Option<Vec<CaseNode>>, is: Option<str>, text: Option<str>, keeps: Option<bool>, on: Option<str> }
+
+test "directions are those of Chromium" { provide { std.sys.Host } {
+    let three = Page.new()
+    let html = three.add(.None, "html", true, [])
+    let body = three.add(.Some(html), "body", true, [named("dir", "rtl")])
+    let _ = three.add(.Some(body), "p", true, [named("dir", "LTR")])
+    let wrong: Vec<str> = []
+    let sure = 0u64
+    let open = 0u64
+    let ways = 0u64
+    for line in std.sys.Fs.read_text("pkg/css/testdata/directions.jsonl")?.lines() {
+        let case = std.json.decode<DirectionCase>(line)?
+        if case.text is .Some(text) {
+            let got = letters(three, [text.clone()])?
+            let want = if case.keeps == .Some(true) { case.on ?? "" } else { "dropped" }
+            if got != want { wrong.push("$text $got, not $want") }
+            ways += 1
+            continue
+        }
+        let page = Page.new()
+        let places: Vec<u64> = []
+        for n in case.nodes ?? [] {
+            let up = n.parent.map({ move i => places[i] })
+            places.push(if n.tag is .Some(tag) { page.add(up, tag, !(n.svg ?? false), n.attributes.clone() ?? []) } else { 0 })
+        }
+        let left = [c for c in letters(page, [":dir(ltr)"])?.chars()]
+        let right = [c for c in letters(page, [":dir(rtl)"])?.chars()]
+        let want = [c for c in (case.is ?? "").chars()]
+        assert want.len() == left.len()
+        for i in 0..want.len() {
+            if left[i] == '?' && right[i] == '?' {
+                open += 1
+                continue
+            }
+            sure += 1
+            let got = if left[i] == 'y' && right[i] == 'n' { 'l' } else if left[i] == 'n' && right[i] == 'y' { 'r' } else { '-' }
+            if got != want[i] { wrong.push("$line: $i is $got") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    // The open ones have `dir="auto"` or a `<bdi>` around them.
+    assert "$sure known, $open not, $ways ways to write it" == "2005 known, 643 not, 35 ways to write it"
+} }
+
+test "the way up to a dir attribute counts as work" {
+    let page = Page.new()
+    let up = page.add(.None, "div", true, [])
+    for _ in 0..6_400 { up = page.add(.Some(up), "div", true, []) }
+    assert outcome_on(page, [":dir(rtl)"]) == "too much work"
+}
