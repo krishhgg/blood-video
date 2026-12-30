@@ -137,10 +137,11 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5011 | Frame that cannot be drawn |
 | BV5012 | Picture that cannot be read |
 | BV5013 | Drawn, but the picture may differ. A warning, and its message says what to look at. [css.md](../css.md#painting) says for each use how far it can be off |
-| BV6005 | This version has no H.264 encoder for this system |
+| BV6005 | This version cannot write a video of this kind on this system |
 | BV6020 | The output cannot be written |
 | BV6021 | Stopped by the user |
 | BV6022 | The thread of a worker cannot be started |
+| BV6023 | Argument of the render command that is wrong, not known or not followed. An error if another film would come out. A warning if it is the same film. |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |

@@ -1,0 +1,98 @@
+/// Gives the finished frames the name of the output, also if an older render has it.
+namespace bvideo.render
+
+/// Whether every entry of the folder is a frame that a render stored, or could be one.
+priv fn has_only_frames(folder: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in std.sys.Fs.list(folder)? {
+        let digits = if e.kind == .File && e.name.ends_with(".png") { e.name[0..e.name.len() - 4].clone() } else { "" }
+        if digits.len() < 6 || !std.bytes.of_str(digits).all({ b => b >= '0' && b <= '9' }) { return false }
+    }
+    true
+}
+
+/// Fails if `output` cannot be the name of the new folder: with `overwrite` if anything but a folder of frames has it,
+/// and without it if anything has it, also a link to nothing. Says whether there is an old folder.
+priv fn look_at_place(output: str, overwrite: bool) -> bool needs { std.sys.Fs } fails { Stopped } {
+    let found = std.sys.Fs.stat(output) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return false
+        e => fail disk(output, e)
+    }
+    if !overwrite { fail stopped(problem("BV6020", output, "something with this name exists", .Some("Give the name of a new folder, or remove the old one."))) }
+    let is_old = found.kind == .Dir && (has_only_frames(output) catch { e => fail disk(output, e) })
+    if !is_old { fail stopped(problem("BV6020", output, "something with this name exists that is not a folder with only frames, so it is not replaced", .Some("Give the name of a new folder, or remove the old one."))) }
+    true
+}
+
+/// Renames the finished `folder` to `output`. An old folder keeps its name until then, and gets it back if this fails.
+/// Returns a warning if the old one could not be deleted.
+priv fn put_in_place(folder: str, output: str, overwrite: bool) -> Vec<Found> needs { std.sys.Fs } fails { Stopped } {
+    if !look_at_place(output, overwrite)? {
+        // This fails if somebody made something with the name and content meanwhile.
+        std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
+        return []
+    }
+    let old = beside(output, "old")
+    std.sys.Fs.rename(output, old) catch { e => fail disk(output, e) }
+    try {
+        // Somebody may have put something into it just now.
+        let _ = look_at_place(old, true)?
+        std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
+    } catch { Stopped { list } => {
+        std.sys.Fs.rename(old, output) catch { e => fail Stopped { list: [Found { frame: .None, diagnostic: problem("BV6020", old, "the old frames are in this folder now, and cannot get their name back: ${e.kind.message()}", .Some("Rename it.")) }] } }
+        fail Stopped { list }
+    } }
+    std.sys.Fs.remove_tree(old) catch { e => {
+        let d = problem("BV6020", old, "the old frames cannot be deleted: ${e.kind.message()}", .Some("Delete them."))
+        d.severity = .Warning
+        return [Found { frame: .None, diagnostic: d }]
+    } }
+    []
+}
+
+priv fn write_text(path: str, text: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.write(path, std.bytes.of_str(text))? }
+
+/// A finished folder with one frame.
+priv fn new_frames() -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/v/new")?
+    write_text("/v/new/000000.png", "new")?
+}
+
+test "an old folder of frames is replaced, and nothing else is" {
+    provide { std.sys.MemFs } {
+        // Nothing has the name.
+        new_frames()?
+        assert put_in_place("/v/new", "/v/out", true)?.is_empty()
+        assert std.sys.Fs.read("/v/out/000000.png")? == std.bytes.of_str("new")
+        // Frames of an older and longer render go away as a whole.
+        write_text("/v/out/000001.png", "old")?
+        write_text("/v/out/1000000.png", "old")?
+        new_frames()?
+        assert put_in_place("/v/new", "/v/out", true)?.is_empty()
+        assert [e.name.clone() for e in std.sys.Fs.list("/v/out")?] == ["000000.png"] && std.sys.Fs.list("/v")?.len() == 1
+        // Not without the permission.
+        new_frames()?
+        assert reasons_of(try put_in_place("/v/new", "/v/out", false)) == "BV6020 something with this name exists"
+        // Not if there is anything else in it.
+        for name in ["notes.txt", "00000.png", "00000a.png", "000000.jpg"] {
+            write_text("/v/out/$name", "mine")?
+            assert reasons_of(try put_in_place("/v/new", "/v/out", true)).starts_with("BV6020 something with this name exists that is not")
+            assert std.sys.Fs.read("/v/out/$name")? == std.bytes.of_str("mine") && std.sys.Fs.list("/v")?.len() == 2
+            std.sys.Fs.remove("/v/out/$name")?
+        }
+        write_text("/v/file", "mine")?
+        assert reasons_of(try put_in_place("/v/new", "/v/file", true)).starts_with("BV6020 something")
+        assert std.sys.Fs.read("/v/file")? == std.bytes.of_str("mine")
+    }
+}
+
+test "if the new folder cannot get its name, the old one keeps it" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/v/out")?
+        std.sys.Fs.write("/v/out/000000.png", [7])?
+        assert reasons_of(try put_in_place("/v/missing", "/v/out", true)).starts_with("BV6020 cannot be written")
+        assert std.sys.Fs.read("/v/out/000000.png")? == [7] && std.sys.Fs.list("/v")?.len() == 1
+    }
+}
+
+/// The code and the message of the first problem.
+priv fn reasons_of(result: Result<Vec<Found>, Stopped>) -> str { match result { .Ok(_) => "", .Err(s) => "${s.list[0].diagnostic.code} ${s.list[0].diagnostic.message}" } }
