@@ -27,6 +27,7 @@ priv struct Site {
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    p.has_modes = p.boxes.any({ b => b.style.blend.is_some() })
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -47,7 +48,7 @@ priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
-priv struct Painter {
+struct Painter {
     boxes: Vec<LayoutBox>
     placed: Vec<Placed>
     lines: Vec<Lines>
@@ -67,8 +68,11 @@ priv struct Painter {
     maps: Vec<[f64; 6]>
     /// How many of them were opened outside of the group that is being painted. They stay open in it.
     base: u64
-    /// Opacities, filters, backdrops and masks that are open.
+    /// Opacities, blend modes, filters, backdrops and masks that are open.
     layers: u64 = 0
+    /// Whether an element of the page has a `mix-blend-mode`, and how many of them are open.
+    has_modes: bool = false
+    modes: u64 = 0
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
@@ -130,7 +134,7 @@ priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || !s.filters.is_empty() || !s.backdrop.is_empty() }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || !s.filters.is_empty() || !s.backdrop.is_empty() || s.mask.is_some() }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || !s.filters.is_empty() || !s.backdrop.is_empty() || s.mask.is_some() || s.blend.is_some() }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -186,7 +190,9 @@ fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
+    let holds_mode = p.has_modes && p.mixes_with(at)
     let outer = p.enter(at)
+    let group = if holds_mode { p.open_group(at) } else { Option<u64>.None }
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
     p.raised(at, mut raised)
@@ -195,6 +201,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.blocks(images, at)
     p.contents(images, faces, at)
     for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
+    if group is .Some(base) { p.close_group(base) }
     p.leave(at, outer)
 }
 
@@ -246,6 +253,13 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     if !is_group(s) { return before }
     p.clip_to(p.sites[at].clips.clone(), at)
     p.base = p.open.len()
+    // Outside of its transform: a pure scale is a surface of its own, and there would be nothing below to mix with.
+    if s.backdrop.is_empty() && s.blend is .Some(mode) {
+        p.check_mode(p.boxes[at].source.clone())
+        p.commands.push(.PushBlend { mode, opacity: f(s.opacity) })
+        p.layers += 1
+        p.modes += 1
+    }
     if !s.transform.is_empty() {
         let m = p.matrix(at)
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
@@ -257,7 +271,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     if !s.backdrop.is_empty() {
         p.open_backdrop(at)
         p.layers += 1
-    } else if s.opacity < 1.0 {
+    } else if s.blend.is_none() && s.opacity < 1.0 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
         p.layers += 1
     }
@@ -275,7 +289,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.open_filter(at, s.filters)
         p.layers += 1
     }
-    p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.mask.is_some() { "mask-image" } else if !s.backdrop.is_empty() { "backdrop-filter" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
+    p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.mask.is_some() { "mask-image" } else if !s.backdrop.is_empty() { "backdrop-filter" } else if s.blend.is_some() { "mix-blend-mode" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
     before
 }
 
@@ -305,6 +319,8 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
         } else if (m[0] - m[3]).abs() > 0.00001 * std.f64.max(m[0], m[3]) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is scaled more in one direction than in the other", "Use the same scale in both directions, or put it on an element inside of the one with the filter.")
+        } else if s.blend.is_some() || p.modes > 0 {
+            p.refuse(at, "backdrop-filter", "it is not supported on an element with `mix-blend-mode`, or inside of one", "Put the element beside the one with `mix-blend-mode`.")
         } else if !s.filters.is_empty() || s.mask.is_some() {
             p.refuse(at, "backdrop-filter", "it is not supported together with `filter` or a mask on the same element", "Put one of them on an element around it or in it.")
         } else if !p.around.is_empty() {
@@ -400,13 +416,18 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.commands.push(.PopBackdrop)
         p.layers -= 1
         if (try p.glasses.pop()) is .Ok((_, true)) { p.warn_of_cut_backdrop(at) }
-    } else if s.opacity < 1.0 {
+    } else if s.blend.is_none() && s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1
     }
     if !s.transform.is_empty() {
         p.commands.push(.PopTransform)
         p.maps.truncate(p.maps.len() - 1)
+    }
+    if s.backdrop.is_empty() && s.blend.is_some() {
+        p.commands.push(.PopBlend)
+        p.layers -= 1
+        p.modes -= 1
     }
     p.base = before
 }

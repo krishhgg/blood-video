@@ -20,9 +20,9 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 23] = [
+priv const WITHOUT_EFFECT: [(str, str); 22] = [
     ("animation", "none"), ("clip-path", "none"), ("direction", "ltr"), ("float", "none"),
-    ("hyphens", "manual"), ("isolation", "auto"), ("mix-blend-mode", "normal"),
+    ("hyphens", "manual"), ("isolation", "auto"),
     ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
     ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
@@ -160,6 +160,10 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
+        // The others are read by a browser, but `pkg/draw` does not draw them.
+        "mix-blend-mode" => c.style.blend = pick(mut v, [
+            ("normal", .None), ("screen", .Some(bvideo.contract.BlendMode.Screen)), ("multiply", .Some(.Multiply)), ("luminosity", .Some(.Luminosity)), ("overlay", .Some(.Overlay)), ("difference", .Some(.Difference))
+        ])?,
         "filter" => c.style.filters = read_filters(mut v, em, current)?,
         "backdrop-filter" => {
             let functions = read_filters(mut v, em, current)?
