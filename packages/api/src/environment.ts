@@ -2,7 +2,7 @@
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
-import { checkLanguage, dateRules, englishDate, numberRules, numberText } from "./english.ts";
+import { checkLanguage, compareNames, dateRules, englishDate, numberRules, numberText, sortRules } from "./english.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
@@ -410,7 +410,6 @@ function refuseLocales(): void {
     // Engines without languages do not hand the language on to what is in the list.
     [Array.prototype, "Array", ["toLocaleString"], "Call it for each value, and join the texts."],
     [Object.getPrototypeOf(Uint8Array.prototype) as object, "TypedArray", ["toLocaleString"], "Call it for each value, and join the texts."],
-    [String.prototype, "String", ["localeCompare"], "Compare with < and >."],
     [String.prototype, "String", ["toLocaleLowerCase", "toLocaleUpperCase"], "Use toLowerCase() or toUpperCase()."],
   ];
   for (const [prototype, type, names, fix] of refused) {
@@ -446,6 +445,21 @@ function installDateTexts(): void {
     Object.defineProperty(Date.prototype, name, { value: method, writable: true, configurable: true });
   }
 }
+function installNameOrder(): void {
+  const feature = "String.localeCompare()";
+  const { localeCompare } = {
+    localeCompare(this: unknown, other?: unknown, locales?: unknown, options?: unknown): number {
+      if (this === null || this === undefined) throw new TypeError("String.prototype.localeCompare called on null or undefined");
+      const [ours, theirs] = [String(this), String(other)];
+      checkLanguage(locales, feature, warnOrder);
+      return compareNames(ours, theirs, sortRules(options, feature), feature);
+    },
+  };
+  Object.defineProperty(String.prototype, "localeCompare", { value: localeCompare, writable: true, configurable: true });
+}
+function warnOrder(feature: string): void {
+  warnOnce(feature, (name) => problem("notRepeatable", feature, `${name === null ? "" : `the npm package "${name}" uses it, and `}no language is named. In a browser the order is that of the language of the computer, and here it is always the English one`, 'Write the language into the call, such as a.localeCompare(b, "en-US") or new Intl.Collator("en-US").', null, "warning"));
+}
 function warnLanguage(feature: string): void {
   warnOnce(feature, (name) => problem("notRepeatable", feature, `${name === null ? "" : `the npm package "${name}" uses it, and `}no language is named. In a browser the text is in the language of the computer, and here it is always in English`, 'Write the language into the call, such as toLocaleString("en-US").', null, "warning"));
 }
@@ -476,6 +490,14 @@ function DateTimeFormat(locales?: unknown, options?: unknown): object {
     return englishDate(date, rules);
   };
   return only(DATE_FORMAT, { format }, "only format() is supported here", "Use format(), or build the text yourself.");
+}
+
+// ---- Intl.Collator, with or without `new`. https://tc39.es/ecma402/#collator-objects
+const COLLATOR = "Intl.Collator()";
+function Collator(locales?: unknown, options?: unknown): object {
+  checkLanguage(locales, COLLATOR, warnOrder);
+  const rules = sortRules(options, COLLATOR);
+  return only(COLLATOR, { compare: (a?: unknown, b?: unknown) => compareNames(String(a), String(b), rules, COLLATOR) }, "only compare() is supported here", "Use compare().");
 }
 
 // ---- Fonts. The engine loads the file and says whether it worked.
@@ -757,6 +779,7 @@ export function installEnvironment(): void {
   globals["Date"] = utcDates(clock);
   refuseLocales();
   installDateTexts();
+  installNameOrder();
   installProcess();
   // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
@@ -766,7 +789,7 @@ export function installEnvironment(): void {
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
-    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported."), DateTimeFormat: only("Intl.DateTimeFormat", DateTimeFormat, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported."), DateTimeFormat: only("Intl.DateTimeFormat", DateTimeFormat, NO_LOCALE, "Only the constructor is supported."), Collator: only("Intl.Collator", Collator, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.

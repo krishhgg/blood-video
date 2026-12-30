@@ -125,7 +125,9 @@ const refused: Record<string, [run: () => unknown, code: string, feature: string
   DateText: [() => new Date(0).toLocaleDateString("en-GB"), "BV3007", 'Date.toLocaleDateString() for "en-GB"'],
   DateZone: [() => new Date(0).toLocaleTimeString("en-US", { timeZone: "Asia/Tokyo" }), "BV3007", "timeZone of Date.toLocaleTimeString()"],
   DateWord: [() => new Date("2020-02-30"), "BV3007", 'the date "2020-02-30"'],
-  Compare: [() => "a".localeCompare("b"), "BV3007", "String.localeCompare()"],
+  Compare: [() => "a".localeCompare("b", "sv"), "BV3007", 'String.localeCompare() for "sv"'],
+  CompareAccent: [() => "a".localeCompare("ä", "en"), "BV3007", "String.localeCompare() of a text with other characters than those of ASCII"],
+  IntlOrder: [() => new Intl.Collator("en", { caseFirst: "upper" }), "BV3007", "caseFirst of Intl.Collator()"],
   Upper: [() => "i".toLocaleUpperCase(), "BV3007", "String.toLocaleUpperCase()"],
 };
 
