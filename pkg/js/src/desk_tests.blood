@@ -208,6 +208,45 @@ test "a question for the length of a sound has the asset and nothing of the elem
     }
 }
 
+/// The first request comes while the bundle loads.
+priv const FETCHES: str = r#"const { fetch, body } = bloodVideo, early = [fetch("early"), body(1, true)];
+bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const got = [...early], codes = (text) => Array.from(text, (c) => c.codePointAt(0).toString(16)).join(" ");
+    got.push(fetch("[\"größe\"]"), Array.from(new Uint8Array(body(2, false))), body(3).byteLength, codes(body(2, true)), body(3, true), body(4294967295) instanceof ArrayBuffer);
+    for (const run of [() => fetch("refuse"), () => fetch("number"), () => body(5), () => fetch(), () => body("1"), () => body(-1), () => body(1.5), () => body(NaN), () => body(4294967296)]) try { got.push(run()); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a script gets files from the web, as a text about them and as bytes" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, FETCHES) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        // A BOM, a letter, then wrong bytes: part of a longer character, one that cannot begin a character, half of a surrogate pair, and an end too early.
+        let mixed: Vec<u8> = [0xef, 0xbb, 0xbf, 0xc3, 0xa4, 0xe2, 0x82, 0x61, 0xff, 0xed, 0xa0, 0x80, 0xf0, 0x9f, 0x98, 0x80, 0x00, 0xef, 0xbb, 0xbf, 0xf0, 0x9f]
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${if q.about == .Fetch { "fetch" } else { "body" }} ${q.node} ${q.name} ${q.ops.is_some() || q.fonts.len() > 0}")
+            match (q.about, q.name, q.node) {
+                (.Fetch, "refuse", _) => desk.refuse("no network"),
+                (.Fetch, "number", _) => desk.answer([1.0]),
+                (.Fetch, name, _) => desk.answer_text("ä $name"),
+                (_, _, 2) => desk.answer_bytes(mixed),
+                (_, _, 3) => desk.answer_bytes([]),
+                (_, _, 5) => desk.answer_text("7"),
+                _ => desk.answer_bytes([0x61]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "fetch 0 early false, body 1  false, fetch 0 [\"größe\"] false, body 2  false, body 3  false, body 2  false, body 3  false, body 4294967295  false, fetch 0 refuse false, fetch 0 number false, body 5  false"
+        let wrong = "[\"the renderer gave an answer of the wrong kind\"]"
+        let number = "[\"bloodVideo.body needs the number of a body\"]"
+        assert std.sys.Thread.join(move script) == "[\"ä early\",\"a\",\"ä [\\\"größe\\\"]\",[239,187,191,195,164,226,130,97,255,237,160,128,240,159,152,128,0,239,187,191,240,159],0,\"e4 fffd 61 fffd fffd fffd fffd 1f600 0 feff fffd\",\"\",true,[\"no network\"],$wrong,$wrong,[\"bloodVideo.fetch needs the requests as text\"],$number,$number,$number,$number,$number]"
+    }
+}
+
 test "1, 4 and 8 workers get the same answers" {
     provide { Engine, std.sys.Threads.Live } {
         let alone = with_workers(1, 64)?

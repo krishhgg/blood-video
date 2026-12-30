@@ -211,16 +211,31 @@ uint64_t bvjs_desk_name_read(uint64_t id, uint8_t *out, size_t out_len) {
     return read_part(id, NAME, out, out_len);
 }
 
-static const char WRONG_KIND[] = "the renderer gave an answer of the wrong kind";
+typedef enum Kind { NUMBERS, TEXT, BYTES } Kind;
+
+static Kind answer_to(int32_t about) {
+    return about == BVJS_ABOUT_COMPUTED || about == BVJS_ABOUT_FETCH ? TEXT : about == BVJS_ABOUT_BODY ? BYTES : NUMBERS;
+}
+
+/* True if the desk waits for an answer of this kind. One of another kind refuses the question. */
+static bool expects(BvDesk *desk, Kind kind) {
+    static const char WRONG_KIND[] = "the renderer gave an answer of the wrong kind";
+    if (!desk || desk->state != TAKEN) {
+        return false;
+    }
+    if (answer_to(desk->about) != kind) {
+        refuse(desk, WRONG_KIND, sizeof WRONG_KIND - 1);
+        return false;
+    }
+    return true;
+}
 
 void bvjs_desk_answer(uint64_t id, const double *numbers, size_t count) {
     static const char TOO_MANY[] = "the renderer answered with too many numbers";
     pthread_mutex_lock(&desks_lock);
     BvDesk *desk = find(id);
-    if (desk && desk->state == TAKEN) {
-        if (desk->about == BVJS_ABOUT_COMPUTED) {
-            refuse(desk, WRONG_KIND, sizeof WRONG_KIND - 1);
-        } else if (count > BVJS_MAX_NUMBERS) {
+    if (expects(desk, NUMBERS)) {
+        if (count > BVJS_MAX_NUMBERS) {
             refuse(desk, TOO_MANY, sizeof TOO_MANY - 1);
         } else {
             if (count > 0) {
@@ -234,22 +249,37 @@ void bvjs_desk_answer(uint64_t id, const double *numbers, size_t count) {
     pthread_mutex_unlock(&desks_lock);
 }
 
-void bvjs_desk_answer_text(uint64_t id, const uint8_t *text, size_t text_len) {
+static void answer_with(uint64_t id, Kind kind, const uint8_t *bytes, size_t len) {
     static const char NO_ROOM[] = "there is no memory for the answer of the renderer";
+    /* Before the lock, because it can be many megabytes and other desks need the lock too. */
+    uint8_t *made = NULL;
+    size_t made_len = 0;
+    bool is_copied = copy(&made, &made_len, bytes, len);
     pthread_mutex_lock(&desks_lock);
     BvDesk *desk = find(id);
-    if (desk && desk->state == TAKEN) {
-        if (desk->about != BVJS_ABOUT_COMPUTED) {
-            refuse(desk, WRONG_KIND, sizeof WRONG_KIND - 1);
-        } else if (!copy((uint8_t **)&desk->text, &desk->text_len, text, text_len)) {
+    if (expects(desk, kind)) {
+        if (!is_copied) {
             refuse(desk, NO_ROOM, sizeof NO_ROOM - 1);
         } else {
+            free(desk->text);
+            desk->text = (char *)made;
+            desk->text_len = made_len;
+            made = NULL;
             desk->count = 0;
             desk->state = ANSWERED;
             pthread_cond_broadcast(&desk->changed);
         }
     }
     pthread_mutex_unlock(&desks_lock);
+    free(made);
+}
+
+void bvjs_desk_answer_text(uint64_t id, const uint8_t *text, size_t text_len) {
+    answer_with(id, TEXT, text, text_len);
+}
+
+void bvjs_desk_answer_bytes(uint64_t id, const uint8_t *bytes, size_t len) {
+    answer_with(id, BYTES, bytes, len);
 }
 
 void bvjs_desk_refuse(uint64_t id, const uint8_t *text, size_t text_len) {
