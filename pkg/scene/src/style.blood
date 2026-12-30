@@ -252,7 +252,7 @@ pub struct Style {
     is_button: bool = false
     /// Whether this is what is left of an inline element with a block in it. See `as_block`.
     lost_values: bool = false
-    /// What `display` was before the box became a block, if a browser still tells that. Only for scripts that ask.
+    /// What `display` was before the box became a block, if a browser still tells that. Scripts ask for it, and children can inherit it.
     told_display: Option<Display> = .None
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES

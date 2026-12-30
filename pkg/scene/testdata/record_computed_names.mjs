@@ -23,6 +23,9 @@ for (const value of [
   "animation-name: a; animation: 1s", "animation: a 1s; animation-name: none", "animation: a 1s; animation-name: inherit", "animation: a 1s; animation-name: initial", "animation: a 1s; animation-name: 5", "animation-duration: 1s", "transition: all 1s", "animation: ease 1s", "animation: a 1s forwards", "animation: a 1s paused",
 ]) for (const tag of ["div", "span"]) cases.push([tag, "", value, "-"], [tag, "animation-name: b, c", value, "-"]);
 
+// The value of a box that is alone in its parent goes to its children as it was written.
+for (const outer of [...around, ...around.slice(1).map((one) => `${one}; position: absolute`)]) for (const own of ["display: inherit", "display: inherit; position: absolute", "all: inherit"]) for (const tag of ["div", "span"]) cases.push([tag, outer, own, "-"]);
+
 const browser = await launch();
 const page = await browser.newPage();
 await page.setContent("<!DOCTYPE html><style>@keyframes a { to { opacity: 0.5 } } @keyframes b { to { top: 1px } }</style><body></body>");

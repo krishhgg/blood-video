@@ -9,7 +9,8 @@ pub struct NoValue { pub reason: str }
 /// The computed value of a property of the element with this id, as a browser writes it.
 ///
 /// `running animations` is no property but a question of our own: the names of the animations that the element or anything in it
-/// has now, or `none`. A browser sends events for exactly these, and they bubble: CSS Animations Level 1, section 5.
+/// has, or `none`. A browser sends events for these, and they bubble: CSS Animations Level 1, section 5. Those that are over count too, as
+/// long as the element names them. One of them can have started and ended between two frames, and its events must not be missed.
 ///
 /// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]].
 pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) -> str fails { NoValue } {

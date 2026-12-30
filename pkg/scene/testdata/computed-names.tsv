@@ -865,3 +865,57 @@ div		animation: a 1s paused	-	block	a
 div	animation-name: b, c	animation: a 1s paused	-	block	a
 span		animation: a 1s paused	-	inline	a
 span	animation-name: b, c	animation: a 1s paused	-	inline	a
+div		display: inherit	-	block	none
+span		display: inherit	-	block	none
+div		display: inherit; position: absolute	-	block	none
+span		display: inherit; position: absolute	-	block	none
+div		all: inherit	-	block	none
+span		all: inherit	-	block	none
+div	display: flex	display: inherit	-	flex	none
+span	display: flex	display: inherit	-	flex	none
+div	display: flex	display: inherit; position: absolute	-	flex	none
+span	display: flex	display: inherit; position: absolute	-	flex	none
+div	display: flex	all: inherit	-	flex	none
+span	display: flex	all: inherit	-	flex	none
+div	display: inline-flex; flex-direction: column	display: inherit	-	flex	none
+span	display: inline-flex; flex-direction: column	display: inherit	-	flex	none
+div	display: inline-flex; flex-direction: column	display: inherit; position: absolute	-	flex	none
+span	display: inline-flex; flex-direction: column	display: inherit; position: absolute	-	flex	none
+div	display: inline-flex; flex-direction: column	all: inherit	-	flex	none
+span	display: inline-flex; flex-direction: column	all: inherit	-	flex	none
+div	display: inline-block	display: inherit	-	inline-block	none
+span	display: inline-block	display: inherit	-	inline-block	none
+div	display: inline-block	display: inherit; position: absolute	-	block	none
+span	display: inline-block	display: inherit; position: absolute	-	block	none
+div	display: inline-block	all: inherit	-	inline-block	none
+span	display: inline-block	all: inherit	-	inline-block	none
+div	display: inline	display: inherit	-	inline	none
+span	display: inline	display: inherit	-	inline	none
+div	display: inline	display: inherit; position: absolute	-	block	none
+span	display: inline	display: inherit; position: absolute	-	block	none
+div	display: inline	all: inherit	-	inline	none
+span	display: inline	all: inherit	-	inline	none
+div	display: flex; position: absolute	display: inherit	-	flex	none
+span	display: flex; position: absolute	display: inherit	-	flex	none
+div	display: flex; position: absolute	display: inherit; position: absolute	-	flex	none
+span	display: flex; position: absolute	display: inherit; position: absolute	-	flex	none
+div	display: flex; position: absolute	all: inherit	-	flex	none
+span	display: flex; position: absolute	all: inherit	-	flex	none
+div	display: inline-flex; flex-direction: column; position: absolute	display: inherit	-	flex	none
+span	display: inline-flex; flex-direction: column; position: absolute	display: inherit	-	flex	none
+div	display: inline-flex; flex-direction: column; position: absolute	display: inherit; position: absolute	-	flex	none
+span	display: inline-flex; flex-direction: column; position: absolute	display: inherit; position: absolute	-	flex	none
+div	display: inline-flex; flex-direction: column; position: absolute	all: inherit	-	flex	none
+span	display: inline-flex; flex-direction: column; position: absolute	all: inherit	-	flex	none
+div	display: inline-block; position: absolute	display: inherit	-	block	none
+span	display: inline-block; position: absolute	display: inherit	-	block	none
+div	display: inline-block; position: absolute	display: inherit; position: absolute	-	block	none
+span	display: inline-block; position: absolute	display: inherit; position: absolute	-	block	none
+div	display: inline-block; position: absolute	all: inherit	-	block	none
+span	display: inline-block; position: absolute	all: inherit	-	block	none
+div	display: inline; position: absolute	display: inherit	-	block	none
+span	display: inline; position: absolute	display: inherit	-	block	none
+div	display: inline; position: absolute	display: inherit; position: absolute	-	block	none
+span	display: inline; position: absolute	display: inherit; position: absolute	-	block	none
+div	display: inline; position: absolute	all: inherit	-	block	none
+span	display: inline; position: absolute	all: inherit	-	block	none

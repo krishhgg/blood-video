@@ -99,7 +99,8 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "text-align" => to.text.align = from.text.align,
         "white-space" => to.text.wraps = from.text.wraps,
         "display" => {
-            to.display = from.display
+            // A box of its own that is alone in its parent is a block here, but hands down what it was: `testdata/computed-names.tsv`.
+            to.display = from.told_display ?? from.display
             to.is_list_item = from.is_list_item
         },
         "position" => to.position = from.position,

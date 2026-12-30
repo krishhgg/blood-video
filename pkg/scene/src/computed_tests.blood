@@ -55,7 +55,9 @@ test "display and animation-name are written as Chromium does" {
         for line in std.sys.Fs.read_text("pkg/scene/testdata/computed-names.tsv")?.lines() {
             let p = line.split("\t")
             let t = Tree.new()
-            t.apply(div(0, 2, p[1]))?
+            // The one around it is in a plain block, as in the page of the recording.
+            t.apply(div(0, 4, ""))?
+            t.apply(div(4, 2, p[1]))?
             let ops: Vec<bvideo.contract.Op> = [.Create { id: 1, tag: p[0].clone(), source: .None }]
             for d in declarations(p[2]) { ops.push(.SetStyle { id: 1, name: d.name.clone(), value: d.value.clone() }) }
             if p[0] == "img" { ops.push(.SetAttribute { id: 1, name: "src", value: "a.png" }) }
@@ -74,8 +76,8 @@ test "display and animation-name are written as Chromium does" {
             }
         }
         assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
-        // A <br> has no box, and names that need quotes or an escape are refused.
-        assert "$known known, $refused refused" == "1578 known, 156 refused"
+        // A <br> has no box, names that need quotes or an escape are refused, and so is an absolute box in an inline element without a place.
+        assert "$known known, $refused refused" == "1654 known, 188 refused"
     }
 }
 
@@ -175,14 +177,24 @@ test "an alpha with many digits becomes the step of Chromium, in the picture and
 }
 
 /// `inner` is the style of an element in it, or `before` for a `::before` with an animation.
-priv fn running_in(outer: str, own: str, inner: str) -> str fails { BadScene } {
+priv fn running_in(outer: str, own: str, inner: str) -> str fails { BadScene } { running_after(outer, own, inner, [0.0])? }
+
+/// The same in the last of these frames.
+priv fn running_after(outer: str, own: str, inner: str, times: [f64]) -> str fails { BadScene } {
     let css = "@keyframes a { to { opacity: 0.5 } } @keyframes empty {} .q::before { content: \"\"; position: absolute; animation: a 50ms }"
     let t = Tree.new()
     t.apply(div(0, 2, outer))?
     t.apply(div(2, 1, own))?
     if inner == "before" { t.apply([.SetClass { id: 1, class: "q" }])? } else { t.apply(div(1, 3, inner))? }
-    let (now, found) = styles_now(t, [], [], 640, 360, Sheets.read([("1.css", css)], false, 640, 360), 0.0)
-    Asked { t, now, found }.value(1, "running animations")
+    let sheets = Sheets.read([("1.css", css)], false, 640, 360)
+    let before: Option<Styled> = .None
+    let last = ""
+    for time in times {
+        let (now, found) = styles_now(t, [], [], 640, 360, sheets, time, before)
+        last = try { now.computed(t, found, 1, "running animations")? } catch { NoValue { reason } => "no: $reason" }
+        before = .Some(move now)
+    }
+    last
 }
 
 test "the running animations are those for which Chromium sends events" {
@@ -193,5 +205,9 @@ test "the running animations are those for which Chromium sends events" {
         ("", "", "", "none"), ("", "animation: none 50ms", "", "none"), ("", "animation: missing 50ms", "", "none"), ("", "display: none; animation: a 50ms", "", "none"), ("", "", "display: none; animation: a 50ms", "none"), ("animation: a 50ms", "", "", "none"), ("", "transition: all 1s", "", "none"),
     ] {
         assert "$outer / $own / $inner: ${running_in(outer, own, inner)?}" == "$outer / $own / $inner: $wanted"
+    }
+    // One that is over stays in the list. It may have ended since the frame before, and then its events came.
+    for own in ["a 50ms", "a 50ms forwards", "a 50ms infinite", "a 50ms paused", "a 0s", "a 50ms 2s"] {
+        assert "$own: ${running_after("", "animation: $own", "", [0.0, 33.0, 1000.0])?}" == "$own: a"
     }
 }
