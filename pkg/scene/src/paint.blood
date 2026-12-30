@@ -501,18 +501,24 @@ fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
 /// How the gradient of a box repeats. What cannot be drawn is reported.
 fn Painter.copies(mut p: Painter, at: u64) -> Copies {
     let raw = p.padding_units(at)
-    let on_pixels = raw.0 % PX == 0 && raw.1 % PX == 0 && raw.2 % PX == 0 && raw.3 % PX == 0
-    let found = copies_of(p.boxes[at].style.lie, raw.2, raw.3, on_pixels) catch {
+    let (width, height) = (side_of(raw.0, raw.2), side_of(raw.1, raw.3))
+    let found = copies_of(p.boxes[at].style.lie, width, height) catch {
         NoTiles { feature, why, fix } => {
             if p.is_box_on_page(at) { p.refuse(at, feature, why, fix) }
             return .Nowhere
         },
     }
+    let m = p.map()
+    let is_between = width.size != width.raw || width.after != 0 || height.size != height.raw || height.after != 0
+    if (found is .One { .. } | .Many { .. }) && is_between && (m[0..4] != [1.0, 0.0, 0.0, 1.0] || m[4].floor() != m[4] || m[5].floor() != m[5]) && p.is_box_on_page(at) {
+        p.refuse(at, "background-size", "a gradient with a size or a place of its own is not supported on an element that starts or ends between two pixels, if a transform moves it by a part of a pixel or does more than move it", "Give the element a place and a size in whole pixels.")
+        return .Nowhere
+    }
     if found is .Many { .. } && !stays_upright(p.map()) && p.is_box_on_page(at) {
         p.refuse(at, "background-size", "a gradient that repeats is not supported in an element that is turned, skewed or mirrored", "Remove the turn, or let the gradient fill the element.")
         return .Nowhere
     }
-    if found is .One { x, y } && (x.has_part(raw.2) || y.has_part(raw.3)) && p.map()[0..4] != [1.0, 0.0, 0.0, 1.0] && p.is_box_on_page(at) {
+    if found is .One { x, y } && (x.has_part(width.size) || y.has_part(height.size)) && p.map()[0..4] != [1.0, 0.0, 0.0, 1.0] && p.is_box_on_page(at) {
         p.refuse(at, "background-size", "one copy of a gradient with a size between whole pixels is not supported in an element with a transform that does more than move it", "Give it a size in whole pixels.")
         return .Nowhere
     }
