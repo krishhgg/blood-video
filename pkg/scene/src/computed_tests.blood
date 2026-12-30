@@ -1,0 +1,72 @@
+/// The computed values that a script gets, against those of Chromium.
+namespace bvideo.scene
+
+priv struct Asked { t: Tree, now: Styled, found: Findings }
+
+/// An element with this style, id 1, in another one with id 2 around it.
+priv fn asked(css: str, outer: str, style: str, time: f64 = 0.0) -> Asked fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 2, outer))?
+    t.apply(div(2, 1, style))?
+    let (first, _) = styles_now(t, [], [], 640, 360, sheets, 0.0)
+    let (now, found) = styles_now(t, [], [], 640, 360, sheets, time, .Some(first))
+    Asked { t, now, found }
+}
+
+/// The value, or `no: ` and the reason.
+fn Asked.value(a: Asked, id: u32, name: str) -> str {
+    try { a.now.computed(a.t, a.found, id, name)? } catch { NoValue { reason } => "no: $reason" }
+}
+
+priv fn background(css: str, outer: str, style: str, time: f64 = 0.0) -> str fails { BadScene } { asked(css, outer, style, time)?.value(1, "background-color") }
+
+test "a background colour is written as Chromium does" {
+    provide { std.sys.Host } {
+        let (known, refused, unpainted) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/color-texts.tsv")?.lines() {
+            let p = line.split("\t")
+            let got = background("", "", "color: rgb(1, 2, 3); background-color: ${p[1]}")?
+            if got.starts_with("no: the page has an error") && p[0].starts_with("oklch") {
+                // Translucent and outside of sRGB: such a colour cannot be painted, see `Wide.painted`.
+                unpainted += 1
+            } else if got.starts_with("no: ") {
+                refused += 1
+                if p[0] != "refused" && p[0] != "border" { wrong.push("$line $got") }
+            } else {
+                known += 1
+                if p[0] == "refused" || got != p[2] { wrong.push("$line $got") }
+            }
+        }
+        assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
+        assert "$known known, $refused refused, $unpainted not painted" == "1005 known, 15 refused, 60 not painted"
+    }
+}
+
+test "the value is the one that wins" {
+    assert background("", "", "")? == "rgba(0, 0, 0, 0)"
+    assert background("", "", "background: none")? == "rgba(0, 0, 0, 0)"
+    assert background("", "", "background-color: red; background: linear-gradient(red, blue)")? == "rgba(0, 0, 0, 0)"
+    assert background("", "", "background: oklch(.205 0 0)")? == "oklch(0.205 0 0)"
+    assert background("div { background-color: #123 }", "", "")? == "rgb(17, 34, 51)"
+    assert background("div { background-color: #123 }", "", "background-color: initial")? == "rgba(0, 0, 0, 0)"
+    assert background("", "background-color: oklch(0.5 0.1 30)", "background-color: inherit")? == "oklch(0.5 0.1 30)"
+    assert background("", "--c: oklch(20.5% 0 0)", "background-color: var(--c)")? == "oklch(0.205 0 0)"
+}
+
+test "a value that is not known is an error and not a guess" {
+    for (style, why) in [("background-color: currentcolor", "how a browser writes"), ("display: none; background-color: red", "has no box"), ("background-color: oklch(0.95 0.3 264 / 0.14)", "the page has an error")] {
+        let got = background("", "", style)?
+        assert if got.starts_with("no: ") && got.contains(why) { "" } else { "$style: $got" } == ""
+    }
+    let a = asked("", "", "background-color: red")?
+    assert a.value(1, "color").contains("no computed value for `color`")
+    assert a.value(9, "background-color").contains("not in the page")
+}
+
+test "between two keyframes only a colour that stays has a text" {
+    let moving = "@keyframes a { from { background-color: red } to { background-color: blue } } @keyframes b { from { background-color: red } to { background-color: red } }"
+    assert background(moving, "", "animation: a 1s linear", 500.0)?.contains("how a browser writes")
+    assert background(moving, "", "animation: b 1s linear", 500.0)? == "rgb(255, 0, 0)"
+}

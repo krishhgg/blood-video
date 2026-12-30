@@ -240,6 +240,8 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     /// Whether it is `currentcolor`.
     priv background_is_current: bool = false
+    /// The background colour as it was written, for [[Styled.computed]]. None if we have no recorded text for its form.
+    priv background_wide: Option<Wide> = .Some(CLEAR_TEXT)
     /// `background-clip: text`: the background is seen only where the letters are.
     pub clips_to_text: bool = false
     /// The gradients and pictures behind the box.

@@ -45,8 +45,15 @@ priv fn difference(style: Style, tag: str, values: str) -> str {
     let list = declarations(values)
     for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" } } }
     let found = Findings { list: [] }
-    let wanted = plain_style(Node { style: list, ..element(tag, [], "") }, Style {}, false, mut found)
+    let wanted = plain_style(Node { style: list.clone(), ..element(tag, [], "") }, Style {}, false, mut found)
     if !found.list.is_empty() { return "unread ${found.list}" }
+    // The text that a script would get. `transparent` is short for what Chromium writes.
+    if style.background_wide is .Some(color) {
+        for d in list {
+            let theirs = if d.value == "transparent" { "rgba(0, 0, 0, 0)" } else { d.value }
+            if d.name == "background-color" && color.text() != .Some(theirs.clone()) { return "background-color is ${color.text()} and not $theirs" }
+        }
+    }
     if are_near(seen(style), seen(wanted)) { "" } else { "is ${changes(seen(style), seen(wanted))}" }
 }
 

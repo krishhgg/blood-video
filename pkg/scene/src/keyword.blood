@@ -172,6 +172,7 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "background-color" => {
             to.background = from.background
             to.background_is_current = from.background_is_current
+            to.background_wide = from.background_wide.clone()
         },
         "background-image" => to.back.images = from.back.images.clone(),
         "background-clip" => to.clips_to_text = from.clips_to_text,

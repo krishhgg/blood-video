@@ -1,0 +1,86 @@
+/// The computed values that a script gets from `getComputedStyle`: CSSOM, https://www.w3.org/TR/cssom-1/#resolved-values.
+/// Only `background-color` so far. Its texts are those of `testdata/color-texts.tsv`, recorded in Chromium.
+namespace bvideo.scene
+
+/// We cannot tell the value. The reason is a sentence for the user.
+pub struct NoValue { pub reason: str }
+
+/// The computed value of a property of the element with this id, as a browser writes it.
+///
+/// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]].
+pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) -> str fails { NoValue } {
+    if name != "background-color" { fail NoValue { reason: "we have no computed value for `${shortened(name)}`, only for `background-color`" } }
+    // What a rule or a declaration with an error would have changed is not known.
+    for d in found.list { if d.severity == .Error { fail NoValue { reason: "the page has an error, so its styles could be wrong: ${d.message}" } } }
+    let place = try { place_of(t, id)? } catch { _ => fail NoValue { reason: "the element is not in the page" } }
+    let .Some(kept) = s.elements.lookup(place) else { fail NoValue { reason: "the element has no box, for example because of `display: none`" } }
+    let .Some(color) = kept.style.background_wide else { fail NoValue { reason: "we do not know how a browser writes this colour: only names, `#`, `rgb()`, `hsl()`, `hwb()` and `oklch()` with plain numbers are known" } }
+    color.text() ?? fail NoValue { reason: "we do not know how a browser writes this colour: a number in it is too small" }
+}
+
+/// Whether a colour is next that is a name, `#` or one of these functions with nothing but numbers in it.
+fn Values.is_plain_color(v: Values) -> bool {
+    for i in v.at..v.tokens.len() {
+        match v.tokens[i] {
+            .Open(name) => if i > v.at || !(name == "rgb" || name == "rgba" || name == "hsl" || name == "hsla" || name == "hwb" || name == "oklch") { return false },
+            .Word { name, .. } => if i > v.at && name != "none" { return false },
+            _ => {},
+        }
+    }
+    true
+}
+
+/// Whether the form of the colour is a recorded one.
+fn Wide.has_text(w: Wide) -> bool { w.is_old || w.space is .Oklch }
+
+/// None if a number in it has no recorded form.
+fn Wide.text(w: Wide) -> Option<str> {
+    if !w.is_old {
+        let parts: Vec<str> = []
+        for part in w.x { parts.push(channel_text(part)?) }
+        let alpha = channel_text(w.alpha)?
+        return .Some("oklch(${std.text.join(parts, " ")}${if alpha == "1" { "" } else { " / $alpha" }})")
+    }
+    let c = converted(w.space, .Srgb, w.numbers())
+    let bytes = "${channel(c[0] * 255.0)}, ${channel(c[1] * 255.0)}, ${channel(c[2] * 255.0)}"
+    let alpha = channel((w.alpha ?? 0.0) * 255.0)
+    .Some(if alpha == 255 { "rgb($bytes)" } else { "rgba($bytes, ${byte_share(alpha)})" })
+}
+
+/// CSSOM, https://www.w3.org/TR/cssom-1/#serialize-an-alphavalue: two decimals if they lead back to the same byte, else three.
+priv fn byte_share(alpha: u8) -> str {
+    let share = alpha.to_f64() / 255.0
+    let two = (share * 100.0 + 0.5).floor()
+    if channel(two / 100.0 * 255.0) == alpha { decimal(two.to_i64(), 2) } else { decimal((share * 1000.0 + 0.5).floor().to_i64(), 3) }
+}
+
+/// Recorded: a number of 32 bits, with the six digits that count.
+priv fn channel_text(part: Option<f64>) -> Option<str> {
+    let .Some(n) = part else { return .Some("none") }
+    let x = n.to_f32().to_f64()
+    if x == 0.0 { return .Some("0") }
+    // A smaller one is written with an exponent.
+    if !(x >= 0.000001 && x < 1000.0) { return .None }
+    let (places, scaled) = (3u64, x * 1000.0)
+    while scaled < 99999.5 {
+        places += 1
+        scaled = x * power_of_ten(places)
+    }
+    .Some(decimal((scaled + 0.5).floor().to_i64(), places))
+}
+
+priv fn power_of_ten(n: u64) -> f64 {
+    let out = 1.0
+    for _ in 0..n { out *= 10.0 }
+    out
+}
+
+/// `n` with so many of its digits after the point, without the zeros at the end.
+priv fn decimal(n: i64, places: u64) -> str {
+    let digits = "$n"
+    while digits.len() <= places { digits = "0$digits" }
+    let point = digits.len() - places
+    let end = digits.len()
+    while end > point && digits.byte(end - 1) == '0' { end -= 1 }
+    if end == point { digits[..point].clone() } else { "${digits[..point]}.${digits[point..end]}" }
+}

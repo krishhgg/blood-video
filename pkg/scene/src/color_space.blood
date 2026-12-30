@@ -26,6 +26,9 @@ priv struct Numbers { x: [Option<f64>; 3] }
 
 priv const BLACK_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(1.0), is_old: true }
 
+/// `transparent`
+priv const CLEAR_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(0.0), is_old: true }
+
 /// Largest number in a colour, so that nothing here gets infinite.
 priv const MAX_CHANNEL: f64 = 100_000_000.0
 

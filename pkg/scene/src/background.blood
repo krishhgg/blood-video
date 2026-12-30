@@ -153,7 +153,7 @@ priv const BOXES: [(str, BackgroundBox); 4] = [("padding-box", BackgroundBox.Pad
 /// initial value, section 3.10.
 priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> () fails { BadValue } {
     let back = Back {}
-    let last = LastPart { color: .None, is_current: false, is_text: false }
+    let last = LastPart { color: .None, wide: .None, is_current: false, is_text: false }
     while true {
         last = read_background_layer(mut v, em, current, mut back)?
         if !v.take(.Comma) { break }
@@ -163,19 +163,29 @@ priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> 
     if last.is_text && back.images.len() > 1 { fail BadValue {} }
     back.shorten()
     s.background = last.color ?? CLEAR
+    s.background_wide = if last.color.is_none() { .Some(CLEAR_TEXT) } else { last.wide.clone() }
     s.background_is_current = last.is_current
     s.back = move back
     s.clips_to_text = last.is_text
 }
 
+/// Reads a colour for the background, and keeps it in `kept` as it was written if a browser's text for it is recorded.
+fn read_kept_color(mut v: Values, current: Wide, mut kept: Option<Wide>) -> bvideo.contract.Color fails { BadValue } {
+    let is_plain = v.is_plain_color()
+    let wide = read_wide(mut v, current)?
+    let painted = wide.painted()?
+    if is_plain && wide.has_text() { kept = .Some(move wide) }
+    painted
+}
+
 /// What only one of the parts can say.
-@derive(Copy)
-priv struct LastPart { color: Option<bvideo.contract.Color>, is_current: bool, is_text: bool }
+priv struct LastPart { color: Option<bvideo.contract.Color>, wide: Option<Wide>, is_current: bool, is_text: bool }
 
 /// Up to the next comma, or the end.
 priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back) -> LastPart fails { BadValue } {
     let lie = Lie {}
     let color: Option<bvideo.contract.Color> = .None
+    let wide: Option<Wide> = .None
     let image = BackImage.None
     let is_current = false
     let (has_image, has_place, has_repeat, has_scroll) = (false, false, false, false)
@@ -204,7 +214,7 @@ priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back
             boxes.push(pick(mut v, BOXES)?)
         } else if color.is_none() {
             is_current = v.take_word("currentcolor")
-            color = .Some(if is_current { current.painted()? } else { read_color(mut v, current)? })
+            color = .Some(if is_current { current.painted()? } else { read_kept_color(mut v, current, mut wide)? })
         } else { fail BadValue {} }
     }
     // The first box is `background-origin`, and the second one `background-clip`. Only their initial values and `text` are
@@ -216,7 +226,7 @@ priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back
     b.places_x.push(lie.x)
     b.places_y.push(lie.y)
     b.repeats.push((lie.repeat_x, lie.repeat_y))
-    LastPart { color, is_current, is_text }
+    LastPart { color, wide, is_current, is_text }
 }
 
 priv fn starts_gradient(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Open(name) && gradient_named(name).is_some() }
